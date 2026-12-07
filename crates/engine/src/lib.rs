@@ -5,6 +5,9 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+pub mod player;
+pub use player::{PLAYER_EYE_HEIGHT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput};
+
 pub const WORLD_SIZE: u8 = 64;
 pub const REGION_SIZE: f32 = 128.0;
 pub const FIXED_DT: f32 = 1.0 / 60.0;

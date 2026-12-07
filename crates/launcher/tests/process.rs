@@ -213,6 +213,21 @@ fn missing_client_fails_with_actionable_error() {
 }
 
 #[test]
+fn no_subcommand_launches_interactive_client() {
+    let output = launcher()
+        .arg("--client")
+        .arg(stub_client())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert!(stdout.contains("ARG:--workers"));
+    assert!(stdout.contains("ARG:2"));
+    assert!(!stdout.contains("ARG:--headless"));
+    assert!(!stdout.contains("ARG:--frames"));
+}
+
+#[test]
 fn invalid_workers_and_zero_limits_are_rejected_before_launch() {
     for args in [
         vec!["smoke", "--workers", "0"],

@@ -13,6 +13,11 @@ Unity не выполнялись. Отдельно прочитаны `Regions.
 `DatParser.cs`, `DatTokenizer.cs`, `DatTokenizerTests.cs`. Остальные строки
 матрицы ниже подтверждают наличие исходных файлов, но не аудит их поведения.
 
+Для первого игрового среза дополнительно сверены базовые параметры и ветки
+движения в `PlayerMovement.cs`, `PlayerLook.cs`, `PlayerStance.cs`, а также
+гравитация проекта. Подробный охват и отличия нового контроллера:
+[PLAYER.md](PLAYER.md). Это не полный аудит всех состояний персонажа.
+
 В дереве **1959 файлов C#**, включая генерируемый код, тесты, редакторские
 инструменты и сторонние интеграции. Из них **1658** находятся в
 `Assets/Runtime/Assembly-CSharp/`, а **1118** — в его подкаталоге `Unturned/`.
@@ -58,7 +63,7 @@ Unity не выполнялись. Отдельно прочитаны `Regions.
 | Реестр и типы ресурсов | `U/Bundles/Assets.cs`, `U/Bundles/Asset.cs`, `U/Bundles/ItemAsset.cs`, `U/Bundles/Bundle.cs` | Нет. Демо-кубы не являются оригинальными моделями или AssetBundle. |
 | Карта, объекты и ландшафт | `U/Level/Level.cs`, `U/Level/LevelInfo.cs`, `U/Level/LevelObjects.cs`, `U/Level/LevelGround.cs`, `F/Landscapes/Landscape.cs` | Нет. Есть собственная генерируемая тестовая сцена и плоскость. |
 | Освещение, эффекты и звук | `U/Level/LevelLighting.cs`, `U/Managers/LightingManager.cs`, `U/Managers/EffectManager.cs` | Нет эквивалентности. Новый Vulkan-путь выводит тестовую цветную геометрию; оригинальные материалы, свет, эффекты и звук не перенесены. |
-| Персонаж и выживание | `U/Player/PlayerInput.cs`, `U/Player/PlayerMovement.cs`, `U/Player/PlayerLife.cs` | Нет. Свободная камера и новая кубическая физика с гравитацией, полом и статическими AABB не воспроизводят контроллер и состояния персонажа SDK. |
+| Персонаж и выживание | `U/Player/PlayerInput.cs`, `U/Player/PlayerMovement.cs`, `U/Player/PlayerLife.cs` | Частично: управляемый персонаж с базовыми параметрами SDK, WASD, бегом, прыжком, мышью и новым AABB-контроллером. Полная модель движения, выживание и состояния `PlayerLife` ещё не перенесены. См. `PLAYER.md`. |
 | Инвентарь, экипировка и крафт | `U/Player/PlayerInventory.cs`, `U/Player/PlayerEquipment.cs`, `U/Player/PlayerCrafting.cs` | Нет. |
 | Оружие и предметы в мире | `U/Useable/UseableGun.cs`, `U/Managers/ItemManager.cs`, `U/Bundles/ItemAsset.cs` | Нет. |
 | Строительство | `U/Managers/BarricadeManager.cs`, `U/Managers/StructureManager.cs` | Нет. |

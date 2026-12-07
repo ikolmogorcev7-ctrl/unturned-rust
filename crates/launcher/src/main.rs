@@ -14,12 +14,12 @@ struct Cli {
     #[arg(long, global = true, value_name = "PATH")]
     client: Option<PathBuf>,
     #[command(subcommand)]
-    command: Action,
+    command: Option<Action>,
 }
 
 #[derive(Debug, Subcommand)]
 enum Action {
-    /// Open the Vulkan client. WASD moves the camera; Escape exits.
+    /// Open the Vulkan client. This is also the default when no command is given.
     Play {
         /// Prefer uncapped presentation for GPU measurements.
         #[arg(long)]
@@ -80,7 +80,11 @@ fn run_child(path: &Path, args: &[OsString]) -> Result<i32, String> {
 
 fn run(cli: Cli) -> Result<i32, String> {
     let path = client_path(cli.client)?;
-    let args: Vec<OsString> = match cli.command {
+    let args: Vec<OsString> = match cli.command.unwrap_or(Action::Play {
+        frames: None,
+        workers: 2,
+        uncapped: false,
+    }) {
         Action::Play {
             frames,
             workers,

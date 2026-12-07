@@ -2,7 +2,10 @@ mod renderer;
 
 use clap::Parser;
 use glam::Vec3;
-use native_engine::{Simulator, World};
+use native_engine::{
+    Aabb, Simulator, World,
+    player::{PLAYER_EYE_HEIGHT, Player, PlayerInput},
+};
 use renderer::Renderer;
 use std::{
     collections::HashSet,
@@ -12,10 +15,10 @@ use std::{
 };
 use winit::{
     application::ApplicationHandler,
-    event::{ElementState, WindowEvent},
+    event::{DeviceEvent, DeviceId, ElementState, MouseButton, WindowEvent},
     event_loop::{ActiveEventLoop, ControlFlow, EventLoop},
     keyboard::{KeyCode, PhysicalKey},
-    window::{Window, WindowId},
+    window::{CursorGrabMode, Window, WindowId},
 };
 
 #[derive(Parser)]
@@ -34,6 +37,9 @@ struct Args {
     /// Exit automatically after this many presented frames (GPU smoke check).
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
     frames: Option<u64>,
+    /// Exercise walking, sprinting and one jump with one fixed player tick per frame.
+    #[arg(long, requires = "frames", conflicts_with = "headless")]
+    player_smoke: bool,
     /// Require Khronos Vulkan validation layer and fail on validation errors.
     #[arg(long)]
     validation: bool,
@@ -78,6 +84,20 @@ struct Report {
     measured_frames: usize,
     width: u32,
     height: u32,
+    player: Option<PlayerReport>,
+}
+
+#[derive(serde::Serialize)]
+struct PlayerReport {
+    position: [f32; 3],
+    velocity: [f32; 3],
+    grounded: bool,
+    camera_position: [f32; 3],
+    horizontal_distance: f32,
+    maximum_foot_height: f32,
+    jumps_started: u64,
+    ticks: u64,
+    scripted: bool,
 }
 
 struct GpuInfo {
@@ -105,6 +125,7 @@ fn finish(
     frames: u64,
     gpu: Option<GpuInfo>,
     frame_times_ms: &[f64],
+    player: Option<PlayerReport>,
 ) -> Result<(), Box<dyn Error>> {
     // Inter-present intervals start at frame 2. For longer runs, measure only
     // frames after the first 30 warmup presentations.
@@ -138,6 +159,7 @@ fn finish(
         measured_frames: measured.len(),
         width: gpu.as_ref().map_or(0, |info| info.width),
         height: gpu.as_ref().map_or(0, |info| info.height),
+        player,
     };
     let json = serde_json::to_string_pretty(&report)?;
     println!("{json}");
@@ -160,7 +182,15 @@ struct App {
     renderer: Option<Renderer>,
     window: Option<Window>,
     keys: HashSet<KeyCode>,
-    eye: Vec3,
+    player: Player,
+    jump_pending: bool,
+    mouse_captured: bool,
+    player_ticks: u64,
+    horizontal_distance: f32,
+    maximum_foot_height: f32,
+    jumps_started: u64,
+    last_scripted_frame: Option<u64>,
+    last_title: Instant,
     yaw: f32,
     pitch: f32,
     last_frame: Instant,
@@ -175,6 +205,86 @@ struct App {
 }
 
 impl App {
+    fn eye(&self) -> Vec3 {
+        Vec3::from_array(self.player.position) + Vec3::Y * PLAYER_EYE_HEIGHT
+    }
+    fn player_report(&self) -> PlayerReport {
+        PlayerReport {
+            position: self.player.position,
+            velocity: self.player.velocity,
+            grounded: self.player.grounded,
+            camera_position: self.eye().to_array(),
+            horizontal_distance: self.horizontal_distance,
+            maximum_foot_height: self.maximum_foot_height,
+            jumps_started: self.jumps_started,
+            ticks: self.player_ticks,
+            scripted: self.args.player_smoke,
+        }
+    }
+    fn capture_mouse(&mut self, capture: bool) {
+        if let Some(window) = &self.window {
+            if capture {
+                self.mouse_captured = window
+                    .set_cursor_grab(CursorGrabMode::Locked)
+                    .or_else(|_| window.set_cursor_grab(CursorGrabMode::Confined))
+                    .is_ok();
+            } else {
+                let _ = window.set_cursor_grab(CursorGrabMode::None);
+                self.mouse_captured = false;
+            }
+            window.set_cursor_visible(!self.mouse_captured);
+        }
+    }
+    fn step_player(&mut self) {
+        let input = if self.args.player_smoke {
+            PlayerInput {
+                wish_direction: if self.player_ticks < 90 {
+                    [0., -1.]
+                } else {
+                    [0.; 2]
+                },
+                sprint: true,
+                jump: self.player_ticks == 30,
+            }
+        } else {
+            let forward = Vec3::new(self.yaw.sin(), 0., -self.yaw.cos());
+            let right = Vec3::new(self.yaw.cos(), 0., self.yaw.sin());
+            let mut wish = Vec3::ZERO;
+            for (key, direction) in [
+                (KeyCode::KeyW, forward),
+                (KeyCode::KeyS, -forward),
+                (KeyCode::KeyD, right),
+                (KeyCode::KeyA, -right),
+            ] {
+                if self.keys.contains(&key) {
+                    wish += direction;
+                }
+            }
+            PlayerInput {
+                wish_direction: [wish.x, wish.z],
+                sprint: self.keys.contains(&KeyCode::ShiftLeft),
+                jump: std::mem::take(&mut self.jump_pending),
+            }
+        };
+        let previous = self.player.position;
+        let grounded = self.player.grounded;
+        self.player.step(input, &self.world.obstacles);
+        // The prototype floor is finite. Keep the controller on its visible playground.
+        for axis in [0, 2] {
+            let bounded = self.player.position[axis].clamp(-31., 31.);
+            if bounded != self.player.position[axis] {
+                self.player.velocity[axis] = 0.;
+            }
+            self.player.position[axis] = bounded;
+        }
+        self.horizontal_distance += ((self.player.position[0] - previous[0]).powi(2)
+            + (self.player.position[2] - previous[2]).powi(2))
+        .sqrt();
+        self.maximum_foot_height = self.maximum_foot_height.max(self.player.position[1]);
+        self.jumps_started +=
+            u64::from(grounded && !self.player.grounded && self.player.velocity[1] > 0.);
+        self.player_ticks += 1;
+    }
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: impl ToString) {
         self.error = Some(error.to_string());
         event_loop.exit();
@@ -204,29 +314,30 @@ impl App {
             self.pitch -= dt;
         }
         self.pitch = self.pitch.clamp(-1.5, 1.5);
-        let forward = self.forward();
-        let right = forward.cross(Vec3::Y).normalize();
-        let mut movement = Vec3::ZERO;
-        for (key, direction) in [
-            (KeyCode::KeyW, forward),
-            (KeyCode::KeyS, -forward),
-            (KeyCode::KeyD, right),
-            (KeyCode::KeyA, -right),
-            (KeyCode::Space, Vec3::Y),
-            (KeyCode::ShiftLeft, -Vec3::Y),
-        ] {
-            if self.keys.contains(&key) {
-                movement += direction;
+        if self.args.player_smoke {
+            if self.last_scripted_frame != Some(self.frames) {
+                self.step_player();
+                self.simulator.step(&mut self.world);
+                self.last_scripted_frame = Some(self.frames);
+            }
+        } else {
+            self.accumulator += delta;
+            let step = Duration::from_secs_f64(1. / 60.);
+            while self.accumulator >= step {
+                self.step_player();
+                self.simulator.step(&mut self.world);
+                self.accumulator -= step;
             }
         }
-        self.eye += movement.normalize_or_zero() * dt * 8.;
-        self.accumulator += delta;
-        let step = Duration::from_secs_f64(1. / 60.);
-        while self.accumulator >= step {
-            self.simulator.step(&mut self.world);
-            self.accumulator -= step;
-        }
+        let eye = self.eye();
+        let forward = self.forward();
         let window = self.window.as_ref().unwrap();
+        if self.last_title.elapsed() >= Duration::from_millis(250) {
+            window.set_title(&format!("Native Survival | WASD move, Shift sprint, Space jump | {} | X {:.1} Y {:.1} Z {:.1} | {}",
+                if self.mouse_captured { "Esc: release mouse" } else { "Click: mouse look; Esc: quit" },
+                self.player.position[0], self.player.position[1], self.player.position[2], if self.player.grounded { "Grounded" } else { "Airborne" }));
+            self.last_title = Instant::now();
+        }
         let size = window.inner_size();
         if size.width == 0 || size.height == 0 {
             return Ok(());
@@ -238,12 +349,7 @@ impl App {
             self.resized = false;
         }
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
-        let outcome = r.draw(
-            &renderer::scene(&self.world),
-            self.eye,
-            self.eye + forward,
-            capture,
-        )?;
+        let outcome = r.draw(&renderer::scene(&self.world), eye, eye + forward, capture)?;
         if outcome.presented {
             self.frames += 1;
             self.captured |= capture.is_some();
@@ -264,7 +370,7 @@ impl ApplicationHandler for App {
         }
         let window = match event_loop.create_window(
             Window::default_attributes()
-                .with_title("Native Survival Prototype | WASD, arrows, Space/Shift, Esc")
+                .with_title("Native Survival | Click: mouse look | WASD: move | Shift: sprint | Space: jump | Esc: quit")
                 .with_inner_size(winit::dpi::PhysicalSize::new(
                     self.args.width,
                     self.args.height,
@@ -295,12 +401,29 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(_) => self.resized = true,
-            WindowEvent::Focused(false) => self.keys.clear(),
+            WindowEvent::Focused(false) => {
+                self.keys.clear();
+                self.jump_pending = false;
+                self.capture_mouse(false);
+            }
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Left,
+                ..
+            } => self.capture_mouse(true),
             WindowEvent::KeyboardInput { event, .. } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
                     if event.state == ElementState::Pressed {
-                        if key == KeyCode::Escape {
-                            event_loop.exit();
+                        if key == KeyCode::Escape && !event.repeat {
+                            if self.mouse_captured {
+                                self.capture_mouse(false);
+                            } else {
+                                event_loop.exit();
+                            }
+                            return;
+                        }
+                        if key == KeyCode::Space && !event.repeat && !self.keys.contains(&key) {
+                            self.jump_pending = true;
                         }
                         self.keys.insert(key);
                     } else {
@@ -319,6 +442,22 @@ impl ApplicationHandler for App {
             _ => {}
         }
     }
+    fn device_event(
+        &mut self,
+        _event_loop: &ActiveEventLoop,
+        _device_id: DeviceId,
+        event: DeviceEvent,
+    ) {
+        if self.mouse_captured
+            && let DeviceEvent::MouseMotion { delta } = event
+        {
+            self.yaw += delta.0 as f32 * 0.002;
+            self.pitch = (self.pitch - delta.1 as f32 * 0.002).clamp(-1.5, 1.5);
+        }
+    }
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        self.capture_mouse(false);
+    }
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(window) = &self.window {
             let size = window.inner_size();
@@ -334,7 +473,7 @@ impl ApplicationHandler for App {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
-    let world = if let Some(path) = &args.load {
+    let mut world = if let Some(path) = &args.load {
         World::from_json(&std::fs::read_to_string(path)?)?
     } else {
         World::demo(42, 64)
@@ -345,7 +484,18 @@ fn run() -> Result<(), Box<dyn Error>> {
         for _ in 0..args.ticks {
             simulator.step(&mut world);
         }
-        return finish(&args, &world, &simulator, 0, None, &[]);
+        return finish(&args, &world, &simulator, 0, None, &[], None);
+    }
+    if args.load.is_none() {
+        for (min, max) in [
+            ([-2., 0., 1.], [2., 0.5, 4.]),
+            ([3., 0., -1.], [6., 1., 2.]),
+            ([-6., 0., -6.], [6., 2., -5.5]),
+            ([-8., 0., -5.], [-7.5, 2., 6.]),
+            ([7.5, 0., -5.], [8., 2., 6.]),
+        ] {
+            world.obstacles.push(Aabb { min, max });
+        }
     }
     let event_loop = EventLoop::new()?;
     let mut app = App {
@@ -355,9 +505,17 @@ fn run() -> Result<(), Box<dyn Error>> {
         renderer: None,
         window: None,
         keys: HashSet::new(),
-        eye: Vec3::new(17., 14., 23.),
-        yaw: -0.6,
-        pitch: -0.45,
+        player: Player::spawn([0., 0., 10.]),
+        jump_pending: false,
+        mouse_captured: false,
+        player_ticks: 0,
+        horizontal_distance: 0.,
+        maximum_foot_height: 0.,
+        jumps_started: 0,
+        last_scripted_frame: None,
+        last_title: Instant::now(),
+        yaw: 0.,
+        pitch: -0.12,
         last_frame: Instant::now(),
         accumulator: Duration::ZERO,
         frames: 0,
@@ -371,7 +529,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     event_loop.run_app(&mut app)?;
     // Drop Vulkan while the native window still exists; include shutdown validation in the report.
     app.renderer.take();
-    if let Some(error) = app.error {
+    if let Some(error) = app.error.take() {
         return Err(error.into());
     }
     if app.args.frames.is_some_and(|limit| app.frames < limit) {
@@ -380,6 +538,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     if app.args.capture.is_some() && !app.captured {
         return Err("Window closed before a Vulkan frame could be captured".into());
     }
+    let player_report = app.player_report();
     finish(
         &app.args,
         &app.world,
@@ -387,6 +546,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         app.frames,
         app.gpu,
         &app.frame_times_ms,
+        Some(player_report),
     )
 }
 fn main() -> std::process::ExitCode {

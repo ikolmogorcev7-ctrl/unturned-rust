@@ -11,7 +11,7 @@ use std::{
 /// Keep it opt-in so normal unit tests work without a window system or Vulkan.
 #[test]
 #[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
-fn vulkan_renders_visible_opaque_scene_without_validation_errors() {
+fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_errors() {
     let temp = tempfile::tempdir().expect("create isolated GPU test directory");
     let capture_path = temp.path().join("frame.png");
     let report_path = temp.path().join("report.json");
@@ -19,7 +19,14 @@ fn vulkan_renders_visible_opaque_scene_without_validation_errors() {
     let stderr_path = temp.path().join("stderr.log");
     let mut child = Command::new(env!("CARGO_BIN_EXE_native-client"))
         .current_dir(temp.path())
-        .args(["--frames", "45", "--validation", "--workers", "2"])
+        .args([
+            "--frames",
+            "90",
+            "--player-smoke",
+            "--validation",
+            "--workers",
+            "2",
+        ])
         .arg("--capture")
         .arg(&capture_path)
         .arg("--report")
@@ -61,7 +68,29 @@ fn vulkan_renders_visible_opaque_scene_without_validation_errors() {
     assert_eq!(report["mode"], "vulkan");
     assert_eq!(report["validation_enabled"], true);
     assert_eq!(report["validation_errors"], 0);
-    assert_eq!(report["presented_frames"], 45);
+    assert_eq!(report["presented_frames"], 90);
+    let player = &report["player"];
+    assert_eq!(player["scripted"], true);
+    assert_eq!(player["ticks"], 90);
+    assert!(
+        player["horizontal_distance"].as_f64().unwrap() > 5.0,
+        "scripted character must travel"
+    );
+    assert!(
+        player["maximum_foot_height"].as_f64().unwrap() > 0.5,
+        "scripted character must jump"
+    );
+    assert_eq!(player["jumps_started"], 1);
+    let position = player["position"].as_array().unwrap();
+    let camera = player["camera_position"].as_array().unwrap();
+    for axis in [0, 2] {
+        assert_eq!(
+            position[axis], camera[axis],
+            "camera must follow player horizontally"
+        );
+    }
+    let eye_height = camera[1].as_f64().unwrap() - position[1].as_f64().unwrap();
+    assert!((eye_height - f64::from(native_engine::player::PLAYER_EYE_HEIGHT)).abs() < 0.00001);
     assert!(
         report["gpu"].as_str().is_some_and(|gpu| !gpu.is_empty()),
         "report must identify the Vulkan device"
