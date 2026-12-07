@@ -1,0 +1,69 @@
+name: Native Rust checks
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  checks:
+    name: Rust / ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust tools
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Install Linux window-system headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libxkbcommon-dev libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev
+      - name: Verify preserved SDK notices
+        shell: pwsh
+        run: |
+          $expected = @{
+            'LICENSE.txt' = '122F386DAA860E8F662C2AAB3E692D3EAB5D75DADFAD313824B151C9478D0EB8'
+            'THIRDPARTYNOTICES.txt' = 'FE0C0131EBC7A5D1BB553222642054F5E973D03C948781020351E66791B8ADCB'
+          }
+          foreach ($file in $expected.Keys) {
+            $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            if ($actual -ne $expected[$file]) { throw "SDK notice changed: $file" }
+          }
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Build native executables
+        run: cargo build --locked -p native-client -p native-launcher
+      - name: Client headless smoke
+        run: cargo run --locked -p native-client -- --headless --ticks 120 --workers 2
+      - name: Launcher smoke
+        run: cargo run --locked -p native-launcher -- smoke --ticks 120 --workers 2
+      - name: Install software Vulkan for rendering checks
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers xvfb
+      - name: Render and validate a captured Vulkan frame
+        if: runner.os == 'Linux'
+        env:
+          VK_VALIDATION_VALIDATE_SYNC: '1'
+          VK_LAYER_VALIDATE_SYNC: '1'
+        run: xvfb-run -a cargo test --locked -p native-client --test gpu -- --ignored --nocapture

@@ -1,0 +1,125 @@
+use std::{
+    ffi::OsString,
+    path::{Path, PathBuf},
+    process::Command,
+};
+
+use clap::{Parser, Subcommand};
+
+/// Launch the native, non-commercial PC port without Unity or C#.
+#[derive(Debug, Parser)]
+#[command(version, about)]
+struct Cli {
+    /// Path to native-client; by default it must be next to this launcher.
+    #[arg(long, global = true, value_name = "PATH")]
+    client: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Action,
+}
+
+#[derive(Debug, Subcommand)]
+enum Action {
+    /// Open the Vulkan client. WASD moves the camera; Escape exits.
+    Play {
+        /// Prefer uncapped presentation for GPU measurements.
+        #[arg(long)]
+        uncapped: bool,
+        /// Exit after this many rendered frames (useful for GPU smoke tests).
+        #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+        frames: Option<u64>,
+        /// Number of CPU simulation workers.
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
+        workers: u16,
+    },
+    /// Run a bounded CPU simulation with no window or GPU required.
+    Smoke {
+        #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(u64).range(1..))]
+        ticks: u64,
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
+        workers: u16,
+    },
+    /// Check the local client installation and print version information.
+    Doctor,
+}
+
+fn client_path(override_path: Option<PathBuf>) -> Result<PathBuf, String> {
+    if let Some(path) = override_path {
+        // Resolve relative overrides explicitly: a bare filename must not search PATH.
+        return std::fs::canonicalize(&path)
+            .map_err(|error| format!("Cannot locate client {}: {error}", path.display()));
+    }
+    let executable = std::env::current_exe()
+        .map_err(|error| format!("Cannot find the launcher executable: {error}"))?;
+    let directory = executable
+        .parent()
+        .ok_or_else(|| "Launcher has no parent directory".to_owned())?;
+    Ok(directory.join(format!("native-client{}", std::env::consts::EXE_SUFFIX)))
+}
+
+fn run_child(path: &Path, args: &[OsString]) -> Result<i32, String> {
+    if !path.is_file() {
+        return Err(format!(
+            "Native client is missing: {}. Build with cargo build --workspace, or use --client PATH.",
+            path.display()
+        ));
+    }
+    // Arguments are separate OS strings. No shell is involved, including for paths with spaces.
+    let status = Command::new(path)
+        .args(args)
+        .status()
+        .map_err(|error| format!("Cannot start {}: {error}", path.display()))?;
+    match status.code() {
+        Some(0) => Ok(0),
+        Some(code) => {
+            eprintln!("Native client exited with status {code}.");
+            Ok(code)
+        }
+        None => Err("Native client was terminated by a signal".to_owned()),
+    }
+}
+
+fn run(cli: Cli) -> Result<i32, String> {
+    let path = client_path(cli.client)?;
+    let args: Vec<OsString> = match cli.command {
+        Action::Play {
+            frames,
+            workers,
+            uncapped,
+        } => {
+            let mut args = vec!["--workers".into(), workers.to_string().into()];
+            if uncapped {
+                args.push("--uncapped".into());
+            }
+            if let Some(frames) = frames {
+                args.extend(["--frames".into(), frames.to_string().into()]);
+            }
+            args
+        }
+        Action::Smoke { ticks, workers } => vec![
+            "--headless".into(),
+            "--ticks".into(),
+            ticks.to_string().into(),
+            "--workers".into(),
+            workers.to_string().into(),
+        ],
+        Action::Doctor => {
+            println!("Native launcher {}", env!("CARGO_PKG_VERSION"));
+            println!("Client: {}", path.display());
+            println!("Client file present: {}", path.is_file());
+            vec!["--version".into()]
+        }
+    };
+    run_child(&path, &args)
+}
+
+fn main() {
+    let code = match run(Cli::parse()) {
+        Ok(code) => code,
+        Err(error) => {
+            eprintln!("Launcher error: {error}");
+            1
+        }
+    };
+    // Unlike ExitCode::from(u8), this preserves Windows' full native exit status.
+    std::process::exit(code);
+}

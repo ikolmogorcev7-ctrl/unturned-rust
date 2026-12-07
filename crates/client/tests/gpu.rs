@@ -1,0 +1,127 @@
+use std::{
+    collections::HashSet,
+    fs::{self, File},
+    io::BufReader,
+    process::{Command, Stdio},
+    thread,
+    time::{Duration, Instant},
+};
+
+/// This checks pixels read back from Vulkan, rather than a CPU-generated preview.
+/// Keep it opt-in so normal unit tests work without a window system or Vulkan.
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn vulkan_renders_visible_opaque_scene_without_validation_errors() {
+    let temp = tempfile::tempdir().expect("create isolated GPU test directory");
+    let capture_path = temp.path().join("frame.png");
+    let report_path = temp.path().join("report.json");
+    let stdout_path = temp.path().join("stdout.log");
+    let stderr_path = temp.path().join("stderr.log");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_native-client"))
+        .current_dir(temp.path())
+        .args(["--frames", "45", "--validation", "--workers", "2"])
+        .arg("--capture")
+        .arg(&capture_path)
+        .arg("--report")
+        .arg(&report_path)
+        .stdin(Stdio::null())
+        .stdout(File::create(&stdout_path).expect("create stdout log"))
+        .stderr(File::create(&stderr_path).expect("create stderr log"))
+        .spawn()
+        .expect("start native-client");
+
+    // Files avoid pipe deadlocks if validation produces a large error log.
+    let deadline = Instant::now() + Duration::from_secs(90);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("check GPU child status") {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!(
+                "Vulkan child exceeded 90 seconds\nstdout:\n{}\nstderr:\n{}",
+                fs::read_to_string(&stdout_path).unwrap_or_default(),
+                fs::read_to_string(&stderr_path).unwrap_or_default(),
+            );
+        }
+        thread::sleep(Duration::from_millis(25));
+    };
+    let stdout = fs::read_to_string(&stdout_path).expect("read child stdout");
+    let stderr = fs::read_to_string(&stderr_path).expect("read child stderr");
+    assert!(
+        status.success(),
+        "Vulkan child failed ({status})\nstdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+
+    let report_text = fs::read_to_string(&report_path).expect("GPU run wrote JSON report");
+    let report: serde_json::Value =
+        serde_json::from_str(&report_text).expect("GPU report is valid JSON");
+    println!("GPU report:\n{report_text}");
+    assert_eq!(report["mode"], "vulkan");
+    assert_eq!(report["validation_enabled"], true);
+    assert_eq!(report["validation_errors"], 0);
+    assert_eq!(report["presented_frames"], 45);
+    assert!(
+        report["gpu"].as_str().is_some_and(|gpu| !gpu.is_empty()),
+        "report must identify the Vulkan device"
+    );
+
+    let decoder = png::Decoder::new(BufReader::new(
+        File::open(&capture_path).expect("GPU run wrote PNG capture"),
+    ));
+    let mut reader = decoder.read_info().expect("decode PNG header");
+    let mut pixels = vec![
+        0;
+        reader
+            .output_buffer_size()
+            .expect("captured PNG has a representable output size")
+    ];
+    let info = reader
+        .next_frame(&mut pixels)
+        .expect("decode captured frame");
+    assert!(
+        info.width >= 320 && info.height >= 200,
+        "unexpectedly small capture: {}x{}",
+        info.width,
+        info.height
+    );
+    assert_eq!(info.color_type, png::ColorType::Rgba);
+    assert_eq!(info.bit_depth, png::BitDepth::Eight);
+    let pixels = &pixels[..info.buffer_size()];
+    let clear_color = [pixels[0], pixels[1], pixels[2]];
+    let pixel_count = pixels.len() / 4;
+    let mut colors = HashSet::new();
+    let mut non_clear_pixels = 0;
+    let mut chromatic_pixels = 0;
+    for rgba in pixels.as_chunks::<4>().0 {
+        assert_eq!(rgba[3], 255, "captured scene must be fully opaque");
+        let rgb = [rgba[0], rgba[1], rgba[2]];
+        colors.insert(rgb);
+        non_clear_pixels += usize::from(rgb != clear_color);
+        let brightest = *rgb.iter().max().unwrap();
+        let darkest = *rgb.iter().min().unwrap();
+        chromatic_pixels += usize::from(brightest.saturating_sub(darkest) >= 20);
+    }
+    println!(
+        "Captured {}x{} pixels: {} RGB colors, {} non-clear pixels, {} chromatic pixels",
+        info.width,
+        info.height,
+        colors.len(),
+        non_clear_pixels,
+        chromatic_pixels
+    );
+    assert!(
+        colors.len() >= 5,
+        "expected ground and scene geometry, found only {} RGB colors",
+        colors.len()
+    );
+    assert!(
+        non_clear_pixels * 100 >= pixel_count,
+        "at least 1% of the frame must differ from the top-corner clear sky"
+    );
+    assert!(
+        chromatic_pixels * 100 >= pixel_count,
+        "capture must contain color, rather than an empty black/white image"
+    );
+}
