@@ -2,7 +2,18 @@ name: Native Rust checks
 
 on:
   push:
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - 'README.md'
   pull_request:
+    # Push already checks each implementation commit. Avoid duplicating every
+    # synchronization run, and let checkpoint-only pushes leave checks running.
+    types: [opened, reopened, ready_for_review]
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - 'README.md'
   workflow_dispatch:
 
 permissions:
