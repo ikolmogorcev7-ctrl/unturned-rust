@@ -11,7 +11,7 @@
 //! implement SDK slopes, steps, stamina, skills, crouching, swimming, vehicles,
 //! network prediction or the original airborne acceleration/friction model.
 
-use crate::{Aabb, FIXED_DT, POSITION_LIMITS};
+use crate::{Aabb, FIXED_DT, POSITION_LIMITS, terrain::HeightField};
 
 pub const PLAYER_HEIGHT: f32 = 2.0;
 pub const PLAYER_EYE_HEIGHT: f32 = 1.75;
@@ -34,7 +34,8 @@ pub struct PlayerInput {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Player {
-    /// Center of the player's feet; Y=0 is the infinite prototype floor.
+    /// Center of the player's feet. `step` uses the prototype Y=0 floor;
+    /// `step_on_terrain` uses the supplied bounded heightfield instead.
     pub position: [f32; 3],
     pub velocity: [f32; 3],
     pub grounded: bool,
@@ -54,10 +55,52 @@ impl Player {
         player
     }
 
-    /// One FIXED_DT tick. Obstacles must have validated finite, increasing
-    /// bounds (as enforced by World::validate). Moving bodies are not obstacles.
+    /// Spawn on a bounded patch. A position below ground is lifted onto its
+    /// surface; a position above remains airborne. Static AABB intersections
+    /// must still be excluded by the caller when choosing a spawn.
+    pub fn spawn_on_terrain(position: [f32; 3], terrain: &HeightField) -> Self {
+        let mut player = Self {
+            position,
+            velocity: [0.0; 3],
+            grounded: false,
+        };
+        player.clamp_for_surface(Some(terrain));
+        if let Some(height) = player.terrain_support(terrain) {
+            player.position[1] = player.position[1].max(height);
+            player.grounded = (player.position[1] - height).abs() <= CONTACT_EPSILON;
+        }
+        player
+    }
+
+    /// One FIXED_DT tick on the infinite demo floor. Obstacles must have
+    /// validated finite, increasing bounds (World::validate). Moving bodies
+    /// are not obstacles. Original AABB-only movement remains available to QA.
     pub fn step(&mut self, input: PlayerInput, obstacles: &[Aabb]) {
-        self.clamp_to_world();
+        self.step_on_surface(input, obstacles, None);
+    }
+
+    /// One tick on a bounded native terrain patch, with no infinite Y=0 floor.
+    /// The box is supported by the highest triangle point under its footprint.
+    /// Gentle slopes (up to 45 degrees) are followed while grounded; steeper
+    /// ascents block horizontal movement. The patch edge is a temporary closed
+    /// boundary until adjacent-region streaming exists. This is not SDK capsule
+    /// or step/slope physics parity.
+    pub fn step_on_terrain(
+        &mut self,
+        input: PlayerInput,
+        obstacles: &[Aabb],
+        terrain: &HeightField,
+    ) {
+        self.step_on_surface(input, obstacles, Some(terrain));
+    }
+
+    fn step_on_surface(
+        &mut self,
+        input: PlayerInput,
+        obstacles: &[Aabb],
+        terrain: Option<&HeightField>,
+    ) {
+        self.clamp_for_surface(terrain);
         let direction = normalize_input(input.wish_direction);
         let speed = if input.sprint {
             SPRINT_SPEED
@@ -71,81 +114,145 @@ impl Player {
         } else {
             0.0
         };
-
-        let can_jump = self.grounded && self.supported(obstacles);
-        if input.jump && can_jump {
-            self.velocity[1] = JUMP_SPEED;
+        let can_jump = self.grounded && self.supported(obstacles, terrain);
+        let jumping = input.jump && can_jump;
+        self.velocity[1] = if jumping {
+            JUMP_SPEED
         } else {
-            self.velocity[1] = (self.velocity[1] - GRAVITY * FIXED_DT).max(-TERMINAL_SPEED);
-        }
+            (self.velocity[1] - GRAVITY * FIXED_DT).max(-TERMINAL_SPEED)
+        };
+        let previous_position = self.position;
+        let previous_support = terrain.and_then(|grid| self.terrain_support(grid));
         self.grounded = false;
 
-        // Horizontal axes first permit wall sliding; Y then finds support at
-        // the new horizontal position (walking off a platform starts falling).
-        for axis in [0, 2, 1] {
-            let delta = self.velocity[axis] * FIXED_DT;
-            let mut target = self.position[axis] + delta;
-            let mut collided = false;
-            // Contact tests must not round position +/- extent back into an
-            // obstacle. In f32, for example, -8.4 + 0.4 is greater than -8.
-            // Compute planes in f64, then round the final center outward.
-            let min_offset = [
-                -f64::from(PLAYER_HALF_WIDTH),
-                0.0,
-                -f64::from(PLAYER_HALF_WIDTH),
-            ];
-            let max_offset = [
-                f64::from(PLAYER_HALF_WIDTH),
-                f64::from(PLAYER_HEIGHT),
-                f64::from(PLAYER_HALF_WIDTH),
-            ];
-            let body_min: [f64; 3] =
-                std::array::from_fn(|i| f64::from(self.position[i]) + min_offset[i]);
-            let body_max: [f64; 3] =
-                std::array::from_fn(|i| f64::from(self.position[i]) + max_offset[i]);
-            for obstacle in obstacles {
-                let overlaps_other_axes = (0..3).filter(|other| *other != axis).all(|other| {
-                    body_max[other] > f64::from(obstacle.min[other])
-                        && body_min[other] < f64::from(obstacle.max[other])
-                });
-                if !overlaps_other_axes {
-                    continue;
-                }
-                // Tolerance repairs only tiny pre-existing contact roundoff;
-                // general initial intersections remain unsupported.
-                if delta > 0.0
-                    && body_max[axis] <= f64::from(obstacle.min[axis]) + f64::from(CONTACT_EPSILON)
-                {
-                    let contact = outward_below(f64::from(obstacle.min[axis]) - max_offset[axis]);
-                    if target >= contact {
-                        target = contact;
-                        collided = true;
+        // Horizontal axes first preserve sliding along static AABB walls.
+        for axis in [0, 2] {
+            self.move_axis(axis, self.velocity[axis] * FIXED_DT, obstacles);
+        }
+        self.clamp_for_surface(terrain);
+        if let Some(grid) = terrain {
+            let support = self.terrain_support(grid);
+            if let (Some(before), Some(after)) = (previous_support, support) {
+                let travel = (self.position[0] - previous_position[0])
+                    .hypot(self.position[2] - previous_position[2]);
+                let on_ground = can_jump
+                    && !jumping
+                    && (previous_position[1] - before).abs() <= CONTACT_EPSILON;
+                let gentle = (after - before).abs() <= travel + CONTACT_EPSILON;
+                let landing_on_rise = self.velocity[1] <= 0.0
+                    && after > self.position[1]
+                    && after - self.position[1] <= travel + CONTACT_EPSILON;
+                if gentle && (on_ground || landing_on_rise) {
+                    // Sweep the vertical ground adjustment too: an overhang or
+                    // platform may occupy the interval between the two heights.
+                    let old_height = self.position[1];
+                    self.move_axis(1, after - old_height, obstacles);
+                    if self.position[1] < after {
+                        // Insufficient headroom: discard this horizontal move
+                        // instead of pushing the box through the ceiling.
+                        self.position = previous_position;
+                        self.velocity[0] = 0.0;
+                        self.velocity[2] = 0.0;
                     }
-                } else if delta < 0.0
-                    && body_min[axis] >= f64::from(obstacle.max[axis]) - f64::from(CONTACT_EPSILON)
-                {
-                    let contact = outward_above(f64::from(obstacle.max[axis]) - min_offset[axis]);
-                    if target <= contact {
-                        target = contact;
-                        collided = true;
-                    }
+                } else if after > self.position[1] + (self.velocity[1] * FIXED_DT).max(0.0) {
+                    // Airborne feet cannot enter a hillside sideways, and a
+                    // sharp rise cannot teleport the player onto a cliff.
+                    self.position = previous_position;
+                    self.velocity[0] = 0.0;
+                    self.velocity[2] = 0.0;
                 }
-            }
-            self.position[axis] = target;
-            if collided {
-                if axis == 1 && delta < 0.0 {
-                    self.grounded = true;
-                }
-                self.velocity[axis] = 0.0;
             }
         }
-        self.clamp_to_world();
-        if self.position[1] == 0.0 && self.velocity[1] <= 0.0 {
+        self.move_axis(1, self.velocity[1] * FIXED_DT, obstacles);
+        self.clamp_for_surface(terrain);
+        if let Some(grid) = terrain {
+            if let Some(height) = self.terrain_support(grid)
+                && self.position[1] <= height
+                && self.velocity[1] <= 0.0
+            {
+                self.position[1] = height;
+                self.velocity[1] = 0.0;
+                self.grounded = true;
+            }
+        } else if self.position[1] == 0.0 && self.velocity[1] <= 0.0 {
             self.velocity[1] = 0.0;
             self.grounded = true;
-        } else if self.velocity[1] <= 0.0 && self.supported(obstacles) {
+        }
+        if self.velocity[1] <= 0.0 && self.supported(obstacles, terrain) {
             self.grounded = true;
         }
+    }
+
+    /// Sweeps a single axis, keeping contact planes outside the solid in f64.
+    fn move_axis(&mut self, axis: usize, delta: f32, obstacles: &[Aabb]) {
+        let mut target = self.position[axis] + delta;
+        let mut collided = false;
+        let min_offset = [
+            -f64::from(PLAYER_HALF_WIDTH),
+            0.0,
+            -f64::from(PLAYER_HALF_WIDTH),
+        ];
+        let max_offset = [
+            f64::from(PLAYER_HALF_WIDTH),
+            f64::from(PLAYER_HEIGHT),
+            f64::from(PLAYER_HALF_WIDTH),
+        ];
+        let body_min: [f64; 3] =
+            std::array::from_fn(|i| f64::from(self.position[i]) + min_offset[i]);
+        let body_max: [f64; 3] =
+            std::array::from_fn(|i| f64::from(self.position[i]) + max_offset[i]);
+        for obstacle in obstacles {
+            let overlaps_other_axes = (0..3).filter(|other| *other != axis).all(|other| {
+                body_max[other] > f64::from(obstacle.min[other])
+                    && body_min[other] < f64::from(obstacle.max[other])
+            });
+            if !overlaps_other_axes {
+                continue;
+            }
+            // Repairs only tiny existing contact roundoff, not general overlap.
+            if delta > 0.0
+                && body_max[axis] <= f64::from(obstacle.min[axis]) + f64::from(CONTACT_EPSILON)
+            {
+                let contact = outward_below(f64::from(obstacle.min[axis]) - max_offset[axis]);
+                if target >= contact {
+                    target = contact;
+                    collided = true;
+                }
+            } else if delta < 0.0
+                && body_min[axis] >= f64::from(obstacle.max[axis]) - f64::from(CONTACT_EPSILON)
+            {
+                let contact = outward_above(f64::from(obstacle.max[axis]) - min_offset[axis]);
+                if target <= contact {
+                    target = contact;
+                    collided = true;
+                }
+            }
+        }
+        self.position[axis] = target;
+        if collided {
+            if axis == 1 && delta < 0.0 {
+                self.grounded = true;
+            }
+            self.velocity[axis] = 0.0;
+        }
+    }
+
+    fn terrain_support(&self, terrain: &HeightField) -> Option<f32> {
+        let (min, max) = terrain.bounds();
+        terrain.max_height_in_rect(
+            [
+                outward_below(f64::from(self.position[0]) - f64::from(PLAYER_HALF_WIDTH))
+                    .max(min[0]),
+                outward_below(f64::from(self.position[2]) - f64::from(PLAYER_HALF_WIDTH))
+                    .max(min[1]),
+            ],
+            [
+                outward_above(f64::from(self.position[0]) + f64::from(PLAYER_HALF_WIDTH))
+                    .min(max[0]),
+                outward_above(f64::from(self.position[2]) + f64::from(PLAYER_HALF_WIDTH))
+                    .min(max[1]),
+            ],
+        )
     }
 
     fn bounds(&self) -> ([f32; 3], [f32; 3]) {
@@ -163,8 +270,12 @@ impl Player {
         )
     }
 
-    fn supported(&self, obstacles: &[Aabb]) -> bool {
-        if self.position[1] <= CONTACT_EPSILON {
+    fn supported(&self, obstacles: &[Aabb], terrain: Option<&HeightField>) -> bool {
+        let on_ground = terrain.map_or(self.position[1] <= CONTACT_EPSILON, |grid| {
+            self.terrain_support(grid)
+                .is_some_and(|height| (self.position[1] - height).abs() <= CONTACT_EPSILON)
+        });
+        if on_ground {
             return true;
         }
         let (min, max) = self.bounds();
@@ -178,16 +289,35 @@ impl Player {
     }
 
     fn clamp_to_world(&mut self) {
-        let minimum = [
+        self.clamp_for_surface(None);
+    }
+
+    fn clamp_for_surface(&mut self, terrain: Option<&HeightField>) {
+        let mut minimum = [
             -POSITION_LIMITS[0] + PLAYER_HALF_WIDTH,
-            0.0,
+            if terrain.is_some() {
+                -POSITION_LIMITS[1]
+            } else {
+                0.0
+            },
             -POSITION_LIMITS[2] + PLAYER_HALF_WIDTH,
         ];
-        let maximum = [
+        let mut maximum = [
             POSITION_LIMITS[0] - PLAYER_HALF_WIDTH,
             POSITION_LIMITS[1] - PLAYER_HEIGHT,
             POSITION_LIMITS[2] - PLAYER_HALF_WIDTH,
         ];
+        if let Some(grid) = terrain {
+            let (min, max) = grid.bounds();
+            for (horizontal, axis) in [0, 2].into_iter().enumerate() {
+                minimum[axis] = minimum[axis].max(outward_above(
+                    f64::from(min[horizontal]) + f64::from(PLAYER_HALF_WIDTH),
+                ));
+                maximum[axis] = maximum[axis].min(outward_below(
+                    f64::from(max[horizontal]) - f64::from(PLAYER_HALF_WIDTH),
+                ));
+            }
+        }
         for axis in 0..3 {
             if !self.position[axis].is_finite() {
                 self.position[axis] = 0.0;
@@ -241,6 +371,190 @@ fn normalize_input([x, z]: [f32; 2]) -> [f32; 2] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn sloped_terrain(gradient: [f32; 2], base: f32) -> HeightField {
+        let heights = (0..33)
+            .flat_map(|z| {
+                (0..33).map(move |x| {
+                    base + (x as f32 - 16.0) * gradient[0] + (z as f32 - 16.0) * gradient[1]
+                })
+            })
+            .collect();
+        HeightField::new([-16.0; 2], 1.0, [33, 33], heights).unwrap()
+    }
+
+    #[test]
+    fn terrain_walk_follows_gentle_uphill_and_downhill_in_every_direction() {
+        for axis in 0..2 {
+            for slope in [-0.5, 0.5] {
+                for sign in [-1.0, 1.0] {
+                    let mut gradient = [0.0; 2];
+                    gradient[axis] = slope;
+                    let terrain = sloped_terrain(gradient, -10.0);
+                    let mut player = Player::spawn_on_terrain([0.0, -100.0, 0.0], &terrain);
+                    let mut wish = [0.0; 2];
+                    wish[axis] = sign;
+                    for _ in 0..120 {
+                        player.step_on_terrain(
+                            PlayerInput {
+                                wish_direction: wish,
+                                ..Default::default()
+                            },
+                            &[],
+                            &terrain,
+                        );
+                        assert!(
+                            player.grounded,
+                            "slope {slope}, sign {sign}, axis {axis}: {player:?}"
+                        );
+                        assert_eq!(player.velocity[1], 0.0);
+                        assert_eq!(
+                            player.position[1],
+                            player.terrain_support(&terrain).unwrap()
+                        );
+                    }
+                    close(player.position[axis * 2], 9.0 * sign);
+                    assert!(player.position[1] < 0.0, "no implicit Y=0 floor");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn terrain_jump_and_fast_fall_land_without_adding_airborne_impulses() {
+        let terrain = sloped_terrain([0.25, 0.125], 30.0);
+        let mut player = Player::spawn_on_terrain([0.0; 3], &terrain);
+        let launch_height = player.position[1];
+        let mut peak = launch_height;
+        for tick in 0..90 {
+            player.step_on_terrain(
+                PlayerInput {
+                    wish_direction: [1.0, 0.0],
+                    jump: tick < 20,
+                    sprint: true,
+                },
+                &[],
+                &terrain,
+            );
+            peak = peak.max(player.position[1]);
+            assert!(player.position[1] >= player.terrain_support(&terrain).unwrap());
+            if tick < 10 {
+                assert!(!player.grounded);
+            }
+        }
+        assert!(peak > launch_height + 0.7);
+        assert!(player.grounded);
+        close(player.position[0], 10.5);
+        player.position[1] = 100.0;
+        player.velocity[1] = -TERMINAL_SPEED;
+        player.grounded = false;
+        for _ in 0..100 {
+            player.step_on_terrain(PlayerInput::default(), &[], &terrain);
+            assert!(player.position[1] >= player.terrain_support(&terrain).unwrap());
+        }
+        assert!(player.grounded);
+        assert_eq!(
+            player.position[1],
+            player.terrain_support(&terrain).unwrap()
+        );
+    }
+
+    #[test]
+    fn terrain_patch_edges_keep_complete_box_inside_and_allow_retreat() {
+        let terrain = HeightField::new([-3000.0; 2], 4.0, [3, 3], vec![-15.0; 9]).unwrap();
+        let (min, max) = terrain.bounds();
+        for axis in 0..2 {
+            for sign in [-1.0, 1.0] {
+                let mut player = Player::spawn_on_terrain([-2996.0, -100.0, -2996.0], &terrain);
+                let mut wish = [0.0; 2];
+                wish[axis] = sign;
+                for _ in 0..180 {
+                    player.step_on_terrain(
+                        PlayerInput {
+                            wish_direction: wish,
+                            sprint: true,
+                            jump: false,
+                        },
+                        &[],
+                        &terrain,
+                    );
+                    assert!(
+                        f64::from(player.position[axis * 2]) - f64::from(PLAYER_HALF_WIDTH)
+                            >= f64::from(min[axis])
+                    );
+                    assert!(
+                        f64::from(player.position[axis * 2]) + f64::from(PLAYER_HALF_WIDTH)
+                            <= f64::from(max[axis])
+                    );
+                    assert_eq!(player.position[1], -15.0);
+                    assert!(player.grounded);
+                }
+                let edge_position = player.position[axis * 2];
+                wish[axis] = -sign;
+                player.step_on_terrain(
+                    PlayerInput {
+                        wish_direction: wish,
+                        ..Default::default()
+                    },
+                    &[],
+                    &terrain,
+                );
+                assert!(sign * (player.position[axis * 2] - edge_position) < 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn steep_terrain_blocks_climbing_from_both_signs_and_axes() {
+        for axis in 0..2 {
+            for sign in [-1.0, 1.0] {
+                let mut gradient = [0.0; 2];
+                gradient[axis] = 2.0 * sign;
+                let terrain = sloped_terrain(gradient, 0.0);
+                let mut player = Player::spawn_on_terrain([0.0, -100.0, 0.0], &terrain);
+                let start = player.position;
+                let mut wish = [0.0; 2];
+                wish[axis] = sign;
+                for _ in 0..120 {
+                    player.step_on_terrain(
+                        PlayerInput {
+                            wish_direction: wish,
+                            sprint: true,
+                            jump: false,
+                        },
+                        &[],
+                        &terrain,
+                    );
+                    assert_eq!(player.position, start);
+                    assert!(player.grounded);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn terrain_ascent_does_not_push_player_into_overhang() {
+        let terrain = sloped_terrain([0.25, 0.0], 0.0);
+        let ceiling = Aabb {
+            min: [-1.0, 3.0, -2.0],
+            max: [10.0, 4.0, 2.0],
+        };
+        let mut player = Player::spawn_on_terrain([0.0, -100.0, 0.0], &terrain);
+        for _ in 0..150 {
+            player.step_on_terrain(
+                PlayerInput {
+                    wish_direction: [1.0, 0.0],
+                    ..Default::default()
+                },
+                std::slice::from_ref(&ceiling),
+                &terrain,
+            );
+            assert!(f64::from(player.position[1]) + f64::from(PLAYER_HEIGHT) <= 3.0);
+            assert!(player.position[1] >= player.terrain_support(&terrain).unwrap());
+        }
+        assert!(player.position[0] > 3.0 && player.position[0] < 3.7);
+        assert!(player.grounded);
+    }
 
     fn close(actual: f32, expected: f32) {
         assert!((actual - expected).abs() < 0.0001, "{actual} != {expected}");

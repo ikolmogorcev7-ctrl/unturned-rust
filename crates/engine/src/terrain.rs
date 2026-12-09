@@ -1,0 +1,332 @@
+//! Bounded, immutable heightfield shared by the CPU controller and presentation.
+//!
+//! This is the native cache's triangulation, not a claim that Unity's terrain
+//! collider uses the same diagonal. Samples are world Y in metres, stored with
+//! X varying fastest. Every cell is split along its minimum-X/Z to maximum-X/Z
+//! diagonal; `cell_triangles` is the authoritative presentation topology.
+
+use crate::{PLAYER_HEIGHT, POSITION_LIMITS};
+use std::fmt;
+
+pub const MAX_HEIGHT_SAMPLES: usize = 1_048_576;
+/// Keeps a standing player's footprint query to at most 5 by 5 grid cells.
+pub const MIN_HEIGHT_SPACING: f32 = 0.25;
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct HeightField {
+    origin: [f32; 2],
+    spacing: f32,
+    dimensions: [usize; 2],
+    heights: Vec<f32>,
+    maximum: [f32; 2],
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct HeightFieldError(pub &'static str);
+
+impl fmt::Display for HeightFieldError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "invalid heightfield: {}", self.0)
+    }
+}
+
+impl std::error::Error for HeightFieldError {}
+
+impl HeightField {
+    /// Validates the complete grid before it can enter simulation or rendering.
+    /// The caller bounds its input allocation; this constructor takes ownership
+    /// without copying. A patch must span at least a metre on each axis so a
+    /// standing controller's complete 0.8 metre footprint fits within it.
+    pub fn new(
+        origin: [f32; 2],
+        spacing: f32,
+        dimensions: [usize; 2],
+        heights: Vec<f32>,
+    ) -> Result<Self, HeightFieldError> {
+        if dimensions.iter().any(|size| *size < 2) {
+            return Err(HeightFieldError("at least two samples per axis required"));
+        }
+        let count = dimensions[0]
+            .checked_mul(dimensions[1])
+            .filter(|count| *count <= MAX_HEIGHT_SAMPLES)
+            .ok_or(HeightFieldError("sample budget exceeded"))?;
+        if count != heights.len() {
+            return Err(HeightFieldError("sample count does not match dimensions"));
+        }
+        if !spacing.is_finite() || spacing < MIN_HEIGHT_SPACING {
+            return Err(HeightFieldError(
+                "spacing must be finite and at least 0.25m",
+            ));
+        }
+        let mut maximum = [0.0; 2];
+        for axis in 0..2 {
+            let limit = POSITION_LIMITS[axis * 2];
+            let span = (dimensions[axis] - 1) as f64 * f64::from(spacing);
+            let end = f64::from(origin[axis]) + span;
+            if !origin[axis].is_finite()
+                || origin[axis] < -limit
+                || span < 1.0
+                || end > f64::from(limit)
+            {
+                return Err(HeightFieldError(
+                    "horizontal bounds exceed world or are too small",
+                ));
+            }
+            maximum[axis] = end as f32;
+        }
+        if heights.iter().any(|height| {
+            !height.is_finite()
+                || *height < -POSITION_LIMITS[1]
+                || *height > POSITION_LIMITS[1] - PLAYER_HEIGHT
+        }) {
+            return Err(HeightFieldError("non-finite or out-of-world height"));
+        }
+        Ok(Self {
+            origin,
+            spacing,
+            dimensions,
+            heights,
+            maximum,
+        })
+    }
+
+    pub fn origin(&self) -> [f32; 2] {
+        self.origin
+    }
+
+    pub fn spacing(&self) -> f32 {
+        self.spacing
+    }
+
+    /// `[columns along X, rows along Z]`.
+    pub fn dimensions(&self) -> [usize; 2] {
+        self.dimensions
+    }
+
+    pub fn heights(&self) -> &[f32] {
+        &self.heights
+    }
+
+    /// Inclusive world X/Z bounds.
+    pub fn bounds(&self) -> ([f32; 2], [f32; 2]) {
+        (self.origin, self.maximum)
+    }
+
+    pub fn vertex(&self, x: usize, z: usize) -> Option<[f32; 3]> {
+        if x >= self.dimensions[0] || z >= self.dimensions[1] {
+            return None;
+        }
+        Some([
+            self.axis_coordinate(0, x),
+            self.heights[z * self.dimensions[0] + x],
+            self.axis_coordinate(1, z),
+        ])
+    }
+
+    /// Upward winding in right-handed X/Y/Z coordinates. The renderer must use
+    /// these same triangles rather than bilinear interpolation or another split.
+    pub fn cell_triangles(&self, x: usize, z: usize) -> Option<[[[f32; 3]; 3]; 2]> {
+        if x >= self.dimensions[0] - 1 || z >= self.dimensions[1] - 1 {
+            return None;
+        }
+        let p00 = self.vertex(x, z)?;
+        let p01 = self.vertex(x, z + 1)?;
+        let p11 = self.vertex(x + 1, z + 1)?;
+        let p10 = self.vertex(x + 1, z)?;
+        Some([[p00, p01, p11], [p00, p11, p10]])
+    }
+
+    /// Exact piecewise planar height, including the last row/column. Returns
+    /// `None` outside this patch; no implicit infinite ground is introduced.
+    pub fn height_at(&self, x: f32, z: f32) -> Option<f32> {
+        let grid = self.grid_point([x, z])?;
+        let cell: [usize; 2] = std::array::from_fn(|axis| {
+            (grid[axis].floor() as usize).min(self.dimensions[axis] - 2)
+        });
+        Some(self.cell_height(cell, [grid[0] - cell[0] as f64, grid[1] - cell[1] as f64]) as f32)
+    }
+
+    /// Maximum of the triangle surface under an inclusive world X/Z rectangle.
+    /// The rectangle must fit in the patch. Evaluates clipped triangle vertices,
+    /// including diagonal intersections; corner-only sampling misses ridges.
+    /// A fixed query budget prevents a very large rectangle becoming tick work.
+    /// The returned f32 rounds upwards so a box on this plane cannot penetrate.
+    pub fn max_height_in_rect(&self, min: [f32; 2], max: [f32; 2]) -> Option<f32> {
+        if min[0] > max[0] || min[1] > max[1] {
+            return None;
+        }
+        let lower = self.grid_point(min)?;
+        let upper = self.grid_point(max)?;
+        let first: [usize; 2] = std::array::from_fn(|axis| {
+            (lower[axis].floor() as usize).min(self.dimensions[axis] - 2)
+        });
+        let last: [usize; 2] = std::array::from_fn(|axis| {
+            (upper[axis].floor() as usize).min(self.dimensions[axis] - 2)
+        });
+        if (last[0] - first[0] + 1).checked_mul(last[1] - first[1] + 1)? > 4096 {
+            return None;
+        }
+        let mut highest = f64::NEG_INFINITY;
+        for z in first[1]..=last[1] {
+            for x in first[0]..=last[0] {
+                let low = [
+                    (lower[0] - x as f64).max(0.0),
+                    (lower[1] - z as f64).max(0.0),
+                ];
+                let high = [
+                    (upper[0] - x as f64).min(1.0),
+                    (upper[1] - z as f64).min(1.0),
+                ];
+                for u in [low[0], high[0]] {
+                    for v in [low[1], high[1]] {
+                        highest = highest.max(self.cell_height([x, z], [u, v]));
+                    }
+                }
+                // The diagonal cuts the rectangle in a segment [start, end].
+                // Its endpoints are the remaining vertices of the two clipped
+                // triangles; no heap allocation or polygon clipping is needed.
+                let start = low[0].max(low[1]);
+                let end = high[0].min(high[1]);
+                if start <= end {
+                    for value in [start, end] {
+                        highest = highest.max(self.cell_height([x, z], [value, value]));
+                    }
+                }
+            }
+        }
+        Some(outward_above(highest))
+    }
+
+    fn grid_point(&self, point: [f32; 2]) -> Option<[f64; 2]> {
+        if (0..2).any(|axis| {
+            !point[axis].is_finite()
+                || point[axis] < self.origin[axis]
+                || point[axis] > self.maximum[axis]
+        }) {
+            return None;
+        }
+        Some(std::array::from_fn(|axis| {
+            let approximate =
+                (f64::from(point[axis]) - f64::from(self.origin[axis])) / f64::from(self.spacing);
+            let mut cell = (approximate.floor() as usize).min(self.dimensions[axis] - 2);
+            // Vertex positions are f32, including at a distant world origin.
+            // Locate/interpolate those actual rendered coordinates, so even a
+            // spacing that is not exactly representable shares the same plane.
+            while cell > 0 && point[axis] < self.axis_coordinate(axis, cell) {
+                cell -= 1;
+            }
+            while cell < self.dimensions[axis] - 2
+                && point[axis] > self.axis_coordinate(axis, cell + 1)
+            {
+                cell += 1;
+            }
+            let low = f64::from(self.axis_coordinate(axis, cell));
+            let high = f64::from(self.axis_coordinate(axis, cell + 1));
+            cell as f64 + (f64::from(point[axis]) - low) / (high - low)
+        }))
+    }
+
+    fn axis_coordinate(&self, axis: usize, index: usize) -> f32 {
+        (f64::from(self.origin[axis]) + index as f64 * f64::from(self.spacing)) as f32
+    }
+
+    fn cell_height(&self, [x, z]: [usize; 2], [u, v]: [f64; 2]) -> f64 {
+        let width = self.dimensions[0];
+        let a = f64::from(self.heights[z * width + x]);
+        let b = f64::from(self.heights[z * width + x + 1]);
+        let c = f64::from(self.heights[(z + 1) * width + x]);
+        let d = f64::from(self.heights[(z + 1) * width + x + 1]);
+        if v >= u {
+            a + (d - c) * u + (c - a) * v
+        } else {
+            a + (b - a) * u + (d - b) * v
+        }
+    }
+}
+
+fn outward_above(value: f64) -> f32 {
+    let rounded = value as f32;
+    if f64::from(rounded) < value {
+        rounded.next_up()
+    } else {
+        rounded
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grid_validation_rejects_bad_dimensions_coordinates_and_samples() {
+        assert!(HeightField::new([0.0; 2], 1.0, [2, 2], vec![0.0; 4]).is_ok());
+        for (origin, spacing, dimensions, heights) in [
+            ([0.0; 2], 1.0, [usize::MAX, 2], vec![]),
+            ([0.0; 2], 1.0, [1, 2], vec![0.0; 2]),
+            ([0.0; 2], 1.0, [2, 2], vec![0.0; 3]),
+            ([0.0; 2], 0.0, [2, 2], vec![0.0; 4]),
+            ([0.0; 2], f32::NAN, [2, 2], vec![0.0; 4]),
+            ([f32::NAN, 0.0], 1.0, [2, 2], vec![0.0; 4]),
+            ([4095.0, 0.0], 1.0, [2, 2], vec![0.0; 4]),
+            ([0.0; 2], 1.0, [2, 2], vec![f32::INFINITY; 4]),
+            ([0.0; 2], 1.0, [2, 2], vec![1024.0; 4]),
+            ([0.0; 2], 0.25, [2, 2], vec![0.0; 4]),
+        ] {
+            assert!(HeightField::new(origin, spacing, dimensions, heights).is_err());
+        }
+    }
+
+    #[test]
+    fn triangle_height_is_not_bilinear_and_matches_both_faces() {
+        let field = HeightField::new([10.0, -4.0], 4.0, [2, 2], vec![0.0, 0.0, 0.0, 4.0]).unwrap();
+        assert_eq!(field.height_at(11.0, -1.0), Some(1.0));
+        assert_eq!(field.height_at(13.0, -3.0), Some(1.0));
+        assert_eq!(field.height_at(12.0, -2.0), Some(2.0));
+        assert_eq!(field.height_at(14.0, 0.0), Some(4.0));
+        assert_eq!(field.height_at(10.0, -4.0), Some(0.0));
+        assert_eq!(field.height_at(10.0_f32.next_down(), -4.0), None);
+        assert_eq!(field.height_at(14.0_f32.next_up(), 0.0), None);
+        assert_eq!(field.height_at(f32::NAN, 0.0), None);
+        assert_eq!(field.vertex(1, 1), Some([14.0, 4.0, 0.0]));
+        assert_eq!(field.cell_triangles(1, 0), None);
+        let triangles = field.cell_triangles(0, 0).unwrap();
+        for [a, b, c] in triangles {
+            let ab = [b[0] - a[0], b[2] - a[2]];
+            let ac = [c[0] - a[0], c[2] - a[2]];
+            assert!(ab[1] * ac[0] - ab[0] * ac[1] > 0.0);
+        }
+    }
+
+    #[test]
+    fn footprint_checks_internal_ridge_and_grid_vertices_not_only_corners() {
+        let ridge = HeightField::new([0.0; 2], 4.0, [2, 2], vec![2.0, 0.0, 0.0, 2.0]).unwrap();
+        assert_eq!(ridge.max_height_in_rect([1.0, 1.0], [3.0, 3.0]), Some(2.0));
+        let hill = HeightField::new(
+            [0.0; 2],
+            1.0,
+            [3, 3],
+            vec![0.0, 0.0, 0.0, 0.0, 2.0, 0.0, 0.0, 0.0, 0.0],
+        )
+        .unwrap();
+        assert_eq!(hill.max_height_in_rect([0.25; 2], [1.75; 2]), Some(2.0));
+        assert_eq!(hill.max_height_in_rect([-0.01, 0.0], [1.0; 2]), None);
+        assert_eq!(
+            hill.max_height_in_rect([0.0; 2], [f32::INFINITY, 1.0]),
+            None
+        );
+        assert_eq!(hill.max_height_in_rect([1.0; 2], [0.0; 2]), None);
+    }
+
+    #[test]
+    fn footprint_rounding_never_places_box_below_exact_plane() {
+        let field =
+            HeightField::new([-3000.0; 2], 1.0, [2, 2], vec![10.0, 11.0, 11.0, 12.0]).unwrap();
+        for x in 0..100 {
+            let min = [-3000.0 + x as f32 * 0.001, -3000.0];
+            let max = [min[0] + 0.8, -2999.2];
+            let support = field.max_height_in_rect(min, max).unwrap();
+            let exact = 10.0 + (f64::from(max[0]) + 3000.0) + (f64::from(max[1]) + 3000.0);
+            assert!(f64::from(support) >= exact);
+        }
+    }
+}
