@@ -24,6 +24,17 @@ pub const JUMP_SPEED: f32 = 7.0;
 pub const GRAVITY: f32 = 9.81 * 3.0;
 pub const TERMINAL_SPEED: f32 = 100.0;
 const CONTACT_EPSILON: f32 = 0.0001;
+/// PlayerInput.RATE in the pinned SDK (four 0.02s input samples). The original
+/// jump applies velocity 7 for this entire first movement interval, then updates
+/// gravity at the next interval. Replacing that interval with 1/60 changed the
+/// reachable height even though both constants were copied correctly.
+const SDK_MOVEMENT_INTERVAL: f64 = 0.08;
+
+struct VerticalStep {
+    delta: f32,
+    /// Upward excursion before a possible source-interval apex inside this tick.
+    peak: f32,
+}
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PlayerInput {
@@ -41,6 +52,10 @@ pub struct Player {
     pub position: [f32; 3],
     pub velocity: [f32; 3],
     pub grounded: bool,
+    /// Time remaining at the current SDK jump velocity. Vertical motion is
+    /// integrated over this piecewise source curve while collision stays 60 Hz.
+    /// Walking off a ledge still uses the prototype's ordinary fixed-tick fall.
+    source_jump_remaining: Option<f64>,
 }
 
 impl Player {
@@ -51,6 +66,7 @@ impl Player {
             position,
             velocity: [0.0; 3],
             grounded: false,
+            source_jump_remaining: None,
         };
         player.clamp_to_world();
         player.grounded = player.position[1] == 0.0;
@@ -65,6 +81,7 @@ impl Player {
             position,
             velocity: [0.0; 3],
             grounded: false,
+            source_jump_remaining: None,
         };
         player.clamp_for_surface(Some(terrain));
         if let Some(height) = player.terrain_support(terrain) {
@@ -132,10 +149,21 @@ impl Player {
         };
         let can_jump = self.grounded && self.supported(obstacles, terrain, scene);
         let jumping = input.jump && can_jump;
-        self.velocity[1] = if jumping {
-            JUMP_SPEED
+        if jumping {
+            self.velocity[1] = JUMP_SPEED;
+            self.source_jump_remaining = Some(SDK_MOVEMENT_INTERVAL);
+        } else if can_jump {
+            self.source_jump_remaining = None;
+        }
+        let vertical_step = if self.source_jump_remaining.is_some() {
+            self.advance_source_jump(f64::from(FIXED_DT))
         } else {
-            (self.velocity[1] - GRAVITY * FIXED_DT).max(-TERMINAL_SPEED)
+            self.velocity[1] = (self.velocity[1] - GRAVITY * FIXED_DT).max(-TERMINAL_SPEED);
+            let delta = self.velocity[1] * FIXED_DT;
+            VerticalStep {
+                delta,
+                peak: delta.max(0.0),
+            }
         };
         let previous_position = self.position;
         let previous_support = terrain.and_then(|grid| self.terrain_support(grid));
@@ -170,7 +198,7 @@ impl Player {
                         self.velocity[0] = 0.0;
                         self.velocity[2] = 0.0;
                     }
-                } else if after > self.position[1] + (self.velocity[1] * FIXED_DT).max(0.0) {
+                } else if after > self.position[1] + vertical_step.delta.max(0.0) {
                     // Airborne feet cannot enter a hillside sideways, and a
                     // sharp rise cannot teleport the player onto a cliff.
                     self.position = previous_position;
@@ -179,7 +207,25 @@ impl Player {
                 }
             }
         }
-        self.move_axis(1, self.velocity[1] * FIXED_DT, obstacles, scene);
+        // A terrain adjustment may already have hit a floor or ceiling.
+        if self.velocity[1] != 0.0 {
+            if vertical_step.peak > vertical_step.delta.max(0.0) {
+                // A source velocity change can put the apex *inside* a 60 Hz
+                // tick. Sweep to that peak, then down to the endpoint, so a
+                // ceiling between those two heights cannot be missed.
+                self.move_axis(1, vertical_step.peak, obstacles, scene);
+                if self.velocity[1] != 0.0 {
+                    self.move_axis(
+                        1,
+                        vertical_step.delta - vertical_step.peak,
+                        obstacles,
+                        scene,
+                    );
+                }
+            } else {
+                self.move_axis(1, vertical_step.delta, obstacles, scene);
+            }
+        }
         self.clamp_for_surface(terrain);
         if let Some(grid) = terrain {
             if let Some(height) = self.terrain_support(grid)
@@ -196,6 +242,36 @@ impl Player {
         }
         if self.velocity[1] <= 0.0 && self.supported(obstacles, terrain, scene) {
             self.grounded = true;
+        }
+        if self.grounded {
+            self.source_jump_remaining = None;
+        }
+    }
+
+    /// Split a 60 Hz displacement at each SDK 0.08s jump boundary. The first
+    /// interval has no gravity deduction, matching PlayerMovement.simulate's
+    /// grounded-jump branch; later velocities are held for the source interval.
+    /// No additional impulse, wall boost or change to JUMP_SPEED is introduced.
+    fn advance_source_jump(&mut self, mut elapsed: f64) -> VerticalStep {
+        let mut remaining = self.source_jump_remaining.unwrap_or(SDK_MOVEMENT_INTERVAL);
+        let mut displacement = 0.0;
+        let mut peak = 0.0_f64;
+        while elapsed > 0.0 {
+            let interval = remaining.min(elapsed);
+            displacement += f64::from(self.velocity[1]) * interval;
+            peak = peak.max(displacement);
+            remaining -= interval;
+            elapsed -= interval;
+            if remaining <= 1e-12 {
+                self.velocity[1] = (self.velocity[1] - GRAVITY * SDK_MOVEMENT_INTERVAL as f32)
+                    .max(-TERMINAL_SPEED);
+                remaining = SDK_MOVEMENT_INTERVAL;
+            }
+        }
+        self.source_jump_remaining = Some(remaining);
+        VerticalStep {
+            delta: displacement as f32,
+            peak: peak as f32,
         }
     }
 
@@ -280,6 +356,9 @@ impl Player {
         }
         self.position[axis] = target;
         if collided {
+            if axis == 1 {
+                self.source_jump_remaining = None;
+            }
             if axis == 1 && delta < 0.0 {
                 self.grounded = true;
             }
@@ -395,9 +474,15 @@ impl Player {
             if self.position[axis] < minimum[axis] {
                 self.position[axis] = minimum[axis];
                 self.velocity[axis] = self.velocity[axis].max(0.0);
+                if axis == 1 {
+                    self.source_jump_remaining = None;
+                }
             } else if self.position[axis] > maximum[axis] {
                 self.position[axis] = maximum[axis];
                 self.velocity[axis] = self.velocity[axis].min(0.0);
+                if axis == 1 {
+                    self.source_jump_remaining = None;
+                }
             }
         }
     }
@@ -925,6 +1010,247 @@ mod tests {
         }
         assert_eq!(player.position[1], 0.0);
         assert_eq!(player.velocity[1], 0.0);
+        assert!(player.grounded);
+    }
+
+    #[test]
+    fn jump_curve_matches_sdk_movement_samples_and_sixty_hz_interpolation() {
+        // Independent source reference: PlayerInput.RATE=.08, first grounded
+        // jump interval uses 7m/s; each later interval deducts gravity first.
+        let mut source_positions = vec![0.0_f32];
+        let mut velocity = JUMP_SPEED;
+        for _ in 0..8 {
+            source_positions.push(source_positions.last().unwrap() + velocity * 0.08);
+            velocity -= GRAVITY * 0.08;
+        }
+        for (index, expected) in [(1, 0.56), (2, 0.931648), (3, 1.114944), (4, 1.109888)] {
+            close(source_positions[index], expected);
+        }
+        let mut player = Player::spawn([0.0; 3]);
+        let mut peak = 0.0_f32;
+        for tick in 0..36 {
+            player.step(
+                PlayerInput {
+                    jump: tick == 0,
+                    ..Default::default()
+                },
+                &[],
+            );
+            let time = (tick + 1) as f64 * f64::from(FIXED_DT);
+            let index = (time / SDK_MOVEMENT_INTERVAL).floor() as usize;
+            let fraction =
+                ((time - index as f64 * SDK_MOVEMENT_INTERVAL) / SDK_MOVEMENT_INTERVAL) as f32;
+            let expected = (source_positions[index]
+                + (source_positions[index + 1] - source_positions[index]) * fraction)
+                .max(0.0);
+            assert!(
+                (player.position[1] - expected).abs() < 0.00001,
+                "tick {tick}: native {}, source {expected}",
+                player.position[1]
+            );
+            peak = peak.max(player.position[1]);
+        }
+        assert!(peak > 1.11 && peak < 1.116);
+        assert_eq!(JUMP_SPEED, 7.0);
+        assert!(player.grounded);
+        assert_eq!(player.source_jump_remaining, None);
+    }
+
+    #[test]
+    fn sdk_jump_phase_cancels_on_ceiling_and_resets_after_landing() {
+        let ceiling = Aabb {
+            min: [-1.0, 2.2, -1.0],
+            max: [1.0, 3.0, 1.0],
+        };
+        let mut player = Player::spawn([0.0; 3]);
+        for tick in 0..3 {
+            player.step(
+                PlayerInput {
+                    jump: tick == 0,
+                    ..Default::default()
+                },
+                std::slice::from_ref(&ceiling),
+            );
+        }
+        assert!(player.position[1] <= 0.2);
+        assert_eq!(player.source_jump_remaining, None);
+        for _ in 0..90 {
+            player.step(PlayerInput::default(), &[]);
+        }
+        assert!(player.grounded);
+        assert_eq!(player.source_jump_remaining, None);
+        let mut fresh = Player::spawn([0.0; 3]);
+        for tick in 0..60 {
+            let input = PlayerInput {
+                jump: tick == 0,
+                ..Default::default()
+            };
+            player.step(input, &[]);
+            fresh.step(input, &[]);
+            assert_eq!(player, fresh);
+        }
+    }
+
+    #[test]
+    fn ceiling_between_sixty_hz_endpoint_and_source_apex_is_not_missed() {
+        // The source apex is 1.114944 at t=.24, while the next 60 Hz endpoint
+        // t=.25 is 1.114312. A net-displacement-only sweep misses this ceiling.
+        let ceiling = Aabb {
+            min: [-1.0, PLAYER_HEIGHT + 1.1146, -1.0],
+            max: [1.0, 4.0, 1.0],
+        };
+        let mut player = Player::spawn([0.0; 3]);
+        for tick in 0..15 {
+            player.step(
+                PlayerInput {
+                    jump: tick == 0,
+                    ..Default::default()
+                },
+                std::slice::from_ref(&ceiling),
+            );
+            assert!(
+                f64::from(player.position[1]) + f64::from(PLAYER_HEIGHT)
+                    <= f64::from(ceiling.min[1])
+            );
+        }
+        assert_eq!(player.source_jump_remaining, None);
+        assert_eq!(player.velocity[1], 0.0);
+        assert!((player.position[1] - 1.1146).abs() < 0.00001);
+    }
+
+    fn closed_mesh_box(min: [f32; 3], max: [f32; 3]) -> Vec<[[f32; 3]; 3]> {
+        let mut triangles = Vec::new();
+        for axis in 0..3 {
+            let others: Vec<_> = (0..3).filter(|other| *other != axis).collect();
+            for high in [false, true] {
+                let point = |u: bool, v: bool| {
+                    let mut p = [0.0; 3];
+                    p[axis] = if high { max[axis] } else { min[axis] };
+                    p[others[0]] = if u { max[others[0]] } else { min[others[0]] };
+                    p[others[1]] = if v { max[others[1]] } else { min[others[1]] };
+                    p
+                };
+                let [a, b, c, d] = [
+                    point(false, false),
+                    point(false, true),
+                    point(true, true),
+                    point(true, false),
+                ];
+                triangles.extend([[a, b, c], [a, c, d]]);
+            }
+        }
+        triangles
+    }
+
+    #[test]
+    fn source_jump_clears_low_mesh_and_box_barriers_from_both_axes_and_sides() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        for height in [0.2, 0.4, 0.5, 0.75, 0.9, 1.0, 1.1] {
+            for axis in [0, 2] {
+                for sign in [-1.0, 1.0] {
+                    for sprint in [false, true] {
+                        for diagonal in [false, true] {
+                            for mesh in [false, true] {
+                                let mut barrier = Aabb {
+                                    min: [-2.0, 0.0, -2.0],
+                                    max: [2.0, height, 2.0],
+                                };
+                                barrier.min[axis] = if sign > 0.0 { 0.0 } else { -1.0 };
+                                barrier.max[axis] = if sign > 0.0 { 1.0 } else { 0.0 };
+                                let scene = StaticTriangleScene::new(if mesh {
+                                    closed_mesh_box(barrier.min, barrier.max)
+                                } else {
+                                    vec![]
+                                })
+                                .unwrap();
+                                let obstacles = if mesh { vec![] } else { vec![barrier] };
+                                let mut start = [0.0; 3];
+                                start[axis] = -2.0 * sign;
+                                let mut player = Player::spawn_on_terrain(start, &terrain);
+                                let input = |tick: i32, jump| {
+                                    let mut wish = [0.0; 2];
+                                    wish[axis / 2] = sign;
+                                    if diagonal {
+                                        wish[(2 - axis) / 2] =
+                                            if tick % 2 == 0 { 1.0 } else { -1.0 };
+                                    }
+                                    PlayerInput {
+                                        wish_direction: wish,
+                                        sprint,
+                                        jump,
+                                    }
+                                };
+                                // Press into the side before jumping, matching the report.
+                                for tick in 0..60 {
+                                    player.step_on_scene(
+                                        input(tick, false),
+                                        &obstacles,
+                                        &terrain,
+                                        &scene,
+                                    );
+                                }
+                                for tick in 0..180 {
+                                    player.step_on_scene(
+                                        input(tick, tick == 0),
+                                        &obstacles,
+                                        &terrain,
+                                        &scene,
+                                    );
+                                    let center = [
+                                        f64::from(player.position[0]),
+                                        f64::from(player.position[1]) + 1.0,
+                                        f64::from(player.position[2]),
+                                    ];
+                                    assert!(
+                                        scene
+                                            .first_overlap_box(
+                                                center,
+                                                [
+                                                    f64::from(PLAYER_HALF_WIDTH),
+                                                    1.0,
+                                                    f64::from(PLAYER_HALF_WIDTH)
+                                                ]
+                                            )
+                                            .is_none()
+                                    );
+                                }
+                                assert!(
+                                    sign * player.position[axis] > 1.0 + PLAYER_HALF_WIDTH,
+                                    "height {height} axis {axis} sign {sign} sprint {sprint} diagonal {diagonal} mesh {mesh}: {player:?}"
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn source_jump_does_not_add_wall_boost_or_clear_a_taller_barrier() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        let barrier = Aabb {
+            min: [0.0, 0.0, -2.0],
+            max: [1.0, 1.2, 2.0],
+        };
+        let scene = StaticTriangleScene::new(closed_mesh_box(barrier.min, barrier.max)).unwrap();
+        let mut player = Player::spawn_on_terrain([-0.5, 0.0, 0.0], &terrain);
+        let mut peak = 0.0_f32;
+        for tick in 0..180 {
+            player.step_on_scene(
+                PlayerInput {
+                    wish_direction: [1.0, 0.0],
+                    sprint: true,
+                    jump: tick == 0,
+                },
+                &[],
+                &terrain,
+                &scene,
+            );
+            peak = peak.max(player.position[1]);
+            assert!(f64::from(player.position[0]) + f64::from(PLAYER_HALF_WIDTH) <= 0.0);
+        }
+        assert!(peak > 1.11 && peak < 1.116);
         assert!(player.grounded);
     }
 

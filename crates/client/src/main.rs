@@ -1,6 +1,8 @@
+mod camera;
 mod renderer;
 mod scene;
 
+use camera::CameraMotion;
 use clap::Parser;
 use glam::Vec3;
 use native_assets::cache::SceneCache;
@@ -48,6 +50,9 @@ struct Args {
     /// Exercise walking, sprinting and one jump with one fixed player tick per frame.
     #[arg(long, requires = "frames", conflicts_with = "headless")]
     player_smoke: bool,
+    /// Internal probe: scripted input with the real fixed-step clock and interpolated presentation.
+    #[arg(long, hide = true, requires = "player_smoke")]
+    realtime_player_smoke: bool,
     /// Internal GPU probe for swapchain rebuilds without UI automation.
     #[arg(long, hide = true, requires = "frames", conflicts_with = "headless", value_parser = clap::value_parser!(u64).range(1..))]
     recreate_at_frame: Option<u64>,
@@ -101,6 +106,9 @@ struct Report {
     forced_swapchain_recreation: bool,
     vertex_stride: usize,
     scene: Option<SceneReport>,
+    simulation_hz: u32,
+    monitor_refresh_hz: Option<f64>,
+    camera_interpolation_enabled: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -165,9 +173,10 @@ struct GpuInfo {
     mesh: MeshReport,
     swapchain_builds: u64,
     forced_swapchain_recreation: bool,
+    monitor_refresh_hz: Option<f64>,
 }
 impl GpuInfo {
-    fn from_renderer(renderer: &Renderer) -> Self {
+    fn from_renderer(renderer: &Renderer, window: &Window) -> Self {
         let [width, height] = renderer.dimensions();
         Self {
             name: renderer.device_name().to_owned(),
@@ -177,6 +186,11 @@ impl GpuInfo {
             mesh: MeshReport::default(),
             swapchain_builds: renderer.swapchain_builds(),
             forced_swapchain_recreation: false,
+            monitor_refresh_hz: window
+                .current_monitor()
+                .and_then(|m| m.refresh_rate_millihertz())
+                .filter(|v| *v > 0)
+                .map(|v| f64::from(v) / 1000.),
         }
     }
 }
@@ -245,6 +259,10 @@ fn finish(
             .is_some_and(|info| info.forced_swapchain_recreation),
         vertex_stride: std::mem::size_of::<scene::Vertex>(),
         scene: scene.map(SceneReport::from),
+        simulation_hz: 60,
+        monitor_refresh_hz: gpu.as_ref().and_then(|g| g.monitor_refresh_hz),
+        camera_interpolation_enabled: !args.headless
+            && (!args.player_smoke || args.realtime_player_smoke),
     };
     let json = serde_json::to_string_pretty(&report)?;
     println!("{json}");
@@ -268,6 +286,7 @@ struct App {
     window: Option<Window>,
     keys: HashSet<KeyCode>,
     player: Player,
+    camera_motion: CameraMotion,
     jump_pending: bool,
     mouse_captured: bool,
     player_ticks: u64,
@@ -296,7 +315,14 @@ struct App {
 
 impl App {
     fn eye(&self) -> Vec3 {
-        Vec3::from_array(self.player.position) + Vec3::Y * PLAYER_EYE_HEIGHT
+        // Scripted GPU probes deliberately use one whole tick per frame. Real
+        // presentation interpolates the last two completed 60Hz physics states.
+        let alpha = if self.args.player_smoke && !self.args.realtime_player_smoke {
+            1.
+        } else {
+            self.accumulator.as_secs_f64() * 60.
+        };
+        self.camera_motion.sample(alpha) + Vec3::Y * PLAYER_EYE_HEIGHT
     }
     fn player_report(&self) -> PlayerReport {
         PlayerReport {
@@ -383,6 +409,7 @@ impl App {
         self.jumps_started +=
             u64::from(grounded && !self.player.grounded && self.player.velocity[1] > 0.);
         self.player_ticks += 1;
+        self.camera_motion.record_tick(self.player.position);
     }
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: impl ToString) {
         self.error = Some(error.to_string());
@@ -413,7 +440,7 @@ impl App {
             self.pitch -= dt;
         }
         self.pitch = self.pitch.clamp(-1.5, 1.5);
-        if self.args.player_smoke {
+        if self.args.player_smoke && !self.args.realtime_player_smoke {
             if self.last_scripted_frame != Some(self.frames) {
                 self.step_player();
                 self.simulator.step(&mut self.world);
@@ -448,7 +475,7 @@ impl App {
         }
         if self.resized {
             r.recreate(window)?;
-            self.gpu = Some(GpuInfo::from_renderer(r));
+            self.gpu = Some(GpuInfo::from_renderer(r, window));
             self.resized = false;
         }
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
@@ -507,7 +534,7 @@ impl ApplicationHandler for App {
             self.imported_scene.as_ref(),
         ) {
             Ok(r) => {
-                self.gpu = Some(GpuInfo::from_renderer(&r));
+                self.gpu = Some(GpuInfo::from_renderer(&r, &window));
                 self.renderer = Some(r);
                 self.window = Some(window);
                 self.last_frame = Instant::now();
@@ -678,6 +705,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         .map(SceneGeometry::from_cache)
         .transpose()?
         .unwrap_or_default();
+    let camera_motion = CameraMotion::new(player.position);
     let mut app = App {
         args,
         world,
@@ -686,6 +714,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         window: None,
         keys: HashSet::new(),
         player,
+        camera_motion,
         jump_pending: false,
         mouse_captured: false,
         player_ticks: 0,
