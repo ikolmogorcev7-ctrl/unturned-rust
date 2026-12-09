@@ -84,23 +84,55 @@ impl Player {
         // the new horizontal position (walking off a platform starts falling).
         for axis in [0, 2, 1] {
             let delta = self.velocity[axis] * FIXED_DT;
-            let mut movement = delta;
-            let (body_min, body_max) = self.bounds();
+            let mut target = self.position[axis] + delta;
+            let mut collided = false;
+            // Contact tests must not round position +/- extent back into an
+            // obstacle. In f32, for example, -8.4 + 0.4 is greater than -8.
+            // Compute planes in f64, then round the final center outward.
+            let min_offset = [
+                -f64::from(PLAYER_HALF_WIDTH),
+                0.0,
+                -f64::from(PLAYER_HALF_WIDTH),
+            ];
+            let max_offset = [
+                f64::from(PLAYER_HALF_WIDTH),
+                f64::from(PLAYER_HEIGHT),
+                f64::from(PLAYER_HALF_WIDTH),
+            ];
+            let body_min: [f64; 3] =
+                std::array::from_fn(|i| f64::from(self.position[i]) + min_offset[i]);
+            let body_max: [f64; 3] =
+                std::array::from_fn(|i| f64::from(self.position[i]) + max_offset[i]);
             for obstacle in obstacles {
                 let overlaps_other_axes = (0..3).filter(|other| *other != axis).all(|other| {
-                    body_max[other] > obstacle.min[other] && body_min[other] < obstacle.max[other]
+                    body_max[other] > f64::from(obstacle.min[other])
+                        && body_min[other] < f64::from(obstacle.max[other])
                 });
                 if !overlaps_other_axes {
                     continue;
                 }
-                if delta > 0.0 && body_max[axis] <= obstacle.min[axis] {
-                    movement = movement.min(obstacle.min[axis] - body_max[axis]);
-                } else if delta < 0.0 && body_min[axis] >= obstacle.max[axis] {
-                    movement = movement.max(obstacle.max[axis] - body_min[axis]);
+                // Tolerance repairs only tiny pre-existing contact roundoff;
+                // general initial intersections remain unsupported.
+                if delta > 0.0
+                    && body_max[axis] <= f64::from(obstacle.min[axis]) + f64::from(CONTACT_EPSILON)
+                {
+                    let contact = outward_below(f64::from(obstacle.min[axis]) - max_offset[axis]);
+                    if target >= contact {
+                        target = contact;
+                        collided = true;
+                    }
+                } else if delta < 0.0
+                    && body_min[axis] >= f64::from(obstacle.max[axis]) - f64::from(CONTACT_EPSILON)
+                {
+                    let contact = outward_above(f64::from(obstacle.max[axis]) - min_offset[axis]);
+                    if target <= contact {
+                        target = contact;
+                        collided = true;
+                    }
                 }
             }
-            self.position[axis] += movement;
-            if movement != delta {
+            self.position[axis] = target;
+            if collided {
                 if axis == 1 && delta < 0.0 {
                     self.grounded = true;
                 }
@@ -168,6 +200,26 @@ impl Player {
                 self.velocity[axis] = self.velocity[axis].min(0.0);
             }
         }
+    }
+}
+
+/// A cast rounds to nearest; a contact needs the representable point outside
+/// the solid. One adjacent f32 value is sufficient after an f64 plane solve.
+fn outward_below(value: f64) -> f32 {
+    let rounded = value as f32;
+    if f64::from(rounded) > value {
+        rounded.next_down()
+    } else {
+        rounded
+    }
+}
+
+fn outward_above(value: f64) -> f32 {
+    let rounded = value as f32;
+    if f64::from(rounded) < value {
+        rounded.next_up()
+    } else {
+        rounded
     }
 }
 
@@ -357,5 +409,195 @@ mod tests {
             second.step(input, &obstacles);
             assert_eq!(first, second);
         }
+    }
+
+    #[test]
+    fn default_gray_boxes_block_repeated_approaches_from_every_horizontal_face() {
+        let boxes = [
+            Aabb {
+                min: [-2.0, 0.0, 1.0],
+                max: [2.0, 0.5, 4.0],
+            },
+            Aabb {
+                min: [3.0, 0.0, -1.0],
+                max: [6.0, 1.0, 2.0],
+            },
+            Aabb {
+                min: [-6.0, 0.0, -6.0],
+                max: [6.0, 2.0, -5.5],
+            },
+            Aabb {
+                min: [-8.0, 0.0, -5.0],
+                max: [-7.5, 2.0, 6.0],
+            },
+            Aabb {
+                min: [7.5, 0.0, -5.0],
+                max: [8.0, 2.0, 6.0],
+            },
+        ];
+        for (box_index, obstacle) in boxes.iter().enumerate() {
+            for axis in [0, 2] {
+                let tangent = 2 - axis;
+                for sign in [-1.0_f32, 1.0] {
+                    for sprint in [false, true] {
+                        for diagonal in [false, true] {
+                            let mut position = [0.0; 3];
+                            position[tangent] =
+                                (obstacle.min[tangent] + obstacle.max[tangent]) * 0.5;
+                            position[axis] = if sign > 0.0 {
+                                obstacle.min[axis] - PLAYER_HALF_WIDTH - 3.0
+                            } else {
+                                obstacle.max[axis] + PLAYER_HALF_WIDTH + 3.0
+                            };
+                            let mut player = Player::spawn(position);
+                            for tick in 0..180 {
+                                let mut wish = [0.0; 2];
+                                wish[axis / 2] = sign;
+                                if diagonal {
+                                    wish[tangent / 2] = if tick % 2 == 0 { 1.0 } else { -1.0 };
+                                }
+                                player.step(
+                                    PlayerInput {
+                                        wish_direction: wish,
+                                        sprint,
+                                        jump: false,
+                                    },
+                                    std::slice::from_ref(obstacle),
+                                );
+                                let (min, max) = player.bounds();
+                                let blocked = if sign > 0.0 {
+                                    max[axis] <= obstacle.min[axis] + CONTACT_EPSILON
+                                } else {
+                                    min[axis] >= obstacle.max[axis] - CONTACT_EPSILON
+                                };
+                                assert!(
+                                    blocked,
+                                    "passed gray box {box_index} axis {axis} sign {sign} sprint {sprint} diagonal {diagonal} tick {tick}: {:?}",
+                                    player.position
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn translated_contacts_stay_outside_and_allow_retreat() {
+        for plane in [
+            -3000.125_f32,
+            -1000.3,
+            -8.0,
+            -0.05,
+            0.0,
+            0.05,
+            7.5,
+            8.0,
+            1000.3,
+            3000.125,
+        ] {
+            for axis in [0, 2] {
+                for sign in [-1.0_f32, 1.0] {
+                    for sprint in [false, true] {
+                        let mut wall = Aabb {
+                            min: [-1.0, 0.0, -1.0],
+                            max: [1.0, 5.0, 1.0],
+                        };
+                        wall.min[axis] = plane;
+                        wall.max[axis] = plane + 0.001;
+                        let mut position = [0.0; 3];
+                        position[axis] = if sign > 0.0 {
+                            wall.min[axis] - PLAYER_HALF_WIDTH - 0.5
+                        } else {
+                            wall.max[axis] + PLAYER_HALF_WIDTH + 0.5
+                        };
+                        let mut player = Player::spawn(position);
+                        let mut wish = [0.0; 2];
+                        wish[axis / 2] = sign;
+                        for _ in 0..120 {
+                            player.step(
+                                PlayerInput {
+                                    wish_direction: wish,
+                                    sprint,
+                                    jump: false,
+                                },
+                                std::slice::from_ref(&wall),
+                            );
+                            // Test the actual mathematical box, without f32
+                            // extent-addition rounding or an assertion epsilon.
+                            if sign > 0.0 {
+                                assert!(
+                                    f64::from(player.position[axis]) + f64::from(PLAYER_HALF_WIDTH)
+                                        <= f64::from(wall.min[axis]),
+                                    "plane {plane}, axis {axis}, sign {sign}, sprint {sprint}"
+                                );
+                            } else {
+                                assert!(
+                                    f64::from(player.position[axis]) - f64::from(PLAYER_HALF_WIDTH)
+                                        >= f64::from(wall.max[axis]),
+                                    "plane {plane}, axis {axis}, sign {sign}, sprint {sprint}"
+                                );
+                            }
+                        }
+                        assert_eq!(player.velocity[axis], 0.0);
+                        let before = player.position[axis];
+                        wish[axis / 2] = -sign;
+                        player.step(
+                            PlayerInput {
+                                wish_direction: wish,
+                                sprint,
+                                jump: false,
+                            },
+                            std::slice::from_ref(&wall),
+                        );
+                        let velocity = -sign * if sprint { SPRINT_SPEED } else { WALK_SPEED };
+                        assert_eq!(player.velocity[axis], velocity);
+                        assert_eq!(player.position[axis], before + velocity * FIXED_DT);
+                        assert!(player.grounded);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn repeated_ceiling_contacts_and_platform_landings_stay_outside() {
+        let platform = Aabb {
+            min: [-1.0, 0.0, -1.0],
+            max: [1.0, 0.5, 1.0],
+        };
+        let ceiling = Aabb {
+            min: [-1.0, 2.55, -1.0],
+            max: [1.0, 3.55, 1.0],
+        };
+        let obstacles = [platform, ceiling];
+        let mut player = Player::spawn([0.0, 0.5, 0.0]);
+        let mut jumps = 0;
+        for _ in 0..600 {
+            let jump = player.grounded;
+            jumps += usize::from(jump);
+            player.step(
+                PlayerInput {
+                    jump,
+                    ..Default::default()
+                },
+                &obstacles,
+            );
+            assert!(player.position[1] >= obstacles[0].max[1]);
+            assert!(
+                f64::from(player.position[1]) + f64::from(PLAYER_HEIGHT)
+                    <= f64::from(obstacles[1].min[1])
+            );
+            assert_eq!(player.position[0], 0.0);
+            assert_eq!(player.position[2], 0.0);
+        }
+        assert!(jumps > 20, "exercise repeated departure and landing");
+        for _ in 0..30 {
+            player.step(PlayerInput::default(), &obstacles);
+        }
+        assert_eq!(player.position[1], 0.5);
+        assert_eq!(player.velocity[1], 0.0);
+        assert!(player.grounded);
     }
 }
