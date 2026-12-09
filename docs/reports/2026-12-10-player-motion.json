@@ -908,5 +908,14 @@
     "AABB controller and ordinary ledge fall remain partial; no stepOffset/skills implementation",
     "Interpolation affects camera presentation, not physical tick frequency",
     "Short real-time validation run is not proof of perfect frame pacing or minimum hardware FPS"
-  ]
+  ],
+  "ci": {
+    "run": 48318772905,
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48318772905",
+    "head": "4cd3cc0908d83c662f3ff338f338f6c08d7549e43864d36be17e7560604f8700",
+    "windows": "success",
+    "ubuntu_with_vulkan": "success",
+    "msrv_1_88": "success"
+  },
+  "client_executable_sha256": "a0655121c0c342fe401fe3eab87168e90f63f8dc301cec073ade3ad4c73de100"
 }
