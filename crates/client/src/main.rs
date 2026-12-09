@@ -3,6 +3,9 @@ mod scene;
 
 use clap::Parser;
 use glam::Vec3;
+use native_assets::cache::SceneCache;
+use native_engine::collision::StaticTriangleScene;
+use native_engine::terrain::HeightField;
 use native_engine::{
     Aabb, Simulator, World,
     player::{PLAYER_EYE_HEIGHT, Player, PlayerInput},
@@ -29,6 +32,9 @@ use winit::{
     about = "Native Rust/Vulkan survival development prototype (U3 SDK based)"
 )]
 struct Args {
+    /// Load a separately imported native scene cache; original Steam files are never opened here.
+    #[arg(long, conflicts_with_all = ["load", "save", "headless"])]
+    scene: Option<PathBuf>,
     /// Run deterministic CPU simulation without opening a window or loading Vulkan.
     #[arg(long)]
     headless: bool,
@@ -93,6 +99,38 @@ struct Report {
     mesh: MeshReport,
     swapchain_builds: u64,
     forced_swapchain_recreation: bool,
+    vertex_stride: usize,
+    scene: Option<SceneReport>,
+}
+
+#[derive(serde::Serialize)]
+struct SceneReport {
+    map: String,
+    cache_schema: u32,
+    instances: usize,
+    source_files: usize,
+    terrain_dimensions: [usize; 2],
+    textures: usize,
+    texture_bytes: usize,
+    box_colliders: usize,
+    triangle_colliders: usize,
+    diagnostics: Vec<String>,
+}
+impl From<&SceneCache> for SceneReport {
+    fn from(scene: &SceneCache) -> Self {
+        Self {
+            map: scene.map.clone(),
+            cache_schema: scene.schema,
+            instances: scene.instances.len(),
+            source_files: scene.sources.len(),
+            terrain_dimensions: scene.terrain.dimensions,
+            textures: scene.textures.len(),
+            texture_bytes: scene.textures.iter().map(|t| t.rgba.len()).sum(),
+            box_colliders: scene.box_colliders.len(),
+            triangle_colliders: scene.triangle_colliders.len(),
+            diagnostics: scene.diagnostics.clone(),
+        }
+    }
 }
 
 #[derive(Clone, Copy, Default, serde::Serialize)]
@@ -143,15 +181,28 @@ impl GpuInfo {
     }
 }
 
+#[derive(Default)]
+struct RunOutcome<'a> {
+    frames: u64,
+    gpu: Option<GpuInfo>,
+    frame_times_ms: &'a [f64],
+    player: Option<PlayerReport>,
+    scene: Option<&'a SceneCache>,
+}
+
 fn finish(
     args: &Args,
     world: &World,
     simulator: &Simulator,
-    frames: u64,
-    gpu: Option<GpuInfo>,
-    frame_times_ms: &[f64],
-    player: Option<PlayerReport>,
+    outcome: RunOutcome<'_>,
 ) -> Result<(), Box<dyn Error>> {
+    let RunOutcome {
+        frames,
+        gpu,
+        frame_times_ms,
+        player,
+        scene,
+    } = outcome;
     // Inter-present intervals start at frame 2. For longer runs, measure only
     // frames after the first 30 warmup presentations.
     let measured = if frames > 30 {
@@ -192,6 +243,8 @@ fn finish(
         forced_swapchain_recreation: gpu
             .as_ref()
             .is_some_and(|info| info.forced_swapchain_recreation),
+        vertex_stride: std::mem::size_of::<scene::Vertex>(),
+        scene: scene.map(SceneReport::from),
     };
     let json = serde_json::to_string_pretty(&report)?;
     println!("{json}");
@@ -236,6 +289,9 @@ struct App {
     frame_times_ms: Vec<f64>,
     geometry: SceneGeometry,
     forced_recreation_done: bool,
+    imported_scene: Option<SceneCache>,
+    terrain: Option<HeightField>,
+    triangle_scene: Option<StaticTriangleScene>,
 }
 
 impl App {
@@ -273,7 +329,11 @@ impl App {
         let input = if self.args.player_smoke {
             PlayerInput {
                 wish_direction: if self.player_ticks < 90 {
-                    [0., -1.]
+                    if self.imported_scene.is_some() {
+                        [self.yaw.sin(), -self.yaw.cos()]
+                    } else {
+                        [0., -1.]
+                    }
                 } else {
                     [0.; 2]
                 },
@@ -302,9 +362,14 @@ impl App {
         };
         let previous = self.player.position;
         let grounded = self.player.grounded;
-        self.player.step(input, &self.world.obstacles);
+        if let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) {
+            self.player
+                .step_on_scene(input, &self.world.obstacles, terrain, triangles);
+        } else {
+            self.player.step(input, &self.world.obstacles);
+        }
         // The prototype floor is finite. Keep the controller on its visible playground.
-        for axis in [0, 2] {
+        for axis in [0, 2].into_iter().filter(|_| self.terrain.is_none()) {
             let bounded = self.player.position[axis].clamp(-31., 31.);
             if bounded != self.player.position[axis] {
                 self.player.velocity[axis] = 0.;
@@ -439,6 +504,7 @@ impl ApplicationHandler for App {
             self.args.validation,
             self.args.capture.is_some(),
             self.args.uncapped,
+            self.imported_scene.as_ref(),
         ) {
             Ok(r) => {
                 self.gpu = Some(GpuInfo::from_renderer(&r));
@@ -525,7 +591,19 @@ impl ApplicationHandler for App {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
-    let mut world = if let Some(path) = &args.load {
+    let imported_scene = args.scene.as_deref().map(SceneCache::load).transpose()?;
+    let mut world = if let Some(scene) = &imported_scene {
+        let mut world = World::demo(42, 0);
+        world.obstacles = scene
+            .box_colliders
+            .iter()
+            .map(|b| Aabb {
+                min: b[0],
+                max: b[1],
+            })
+            .collect();
+        world
+    } else if let Some(path) = &args.load {
         World::from_json(&std::fs::read_to_string(path)?)?
     } else {
         World::demo(42, 64)
@@ -536,9 +614,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         for _ in 0..args.ticks {
             simulator.step(&mut world);
         }
-        return finish(&args, &world, &simulator, 0, None, &[], None);
+        return finish(&args, &world, &simulator, RunOutcome::default());
     }
-    if args.load.is_none() {
+    if args.load.is_none() && imported_scene.is_none() {
         for (min, max) in [
             ([-2., 0., 1.], [2., 0.5, 4.]),
             ([3., 0., -1.], [6., 1., 2.]),
@@ -550,6 +628,56 @@ fn run() -> Result<(), Box<dyn Error>> {
         }
     }
     let event_loop = EventLoop::new()?;
+    let terrain = imported_scene
+        .as_ref()
+        .map(|s| {
+            HeightField::new(
+                s.terrain.origin,
+                s.terrain.spacing,
+                s.terrain.dimensions,
+                s.terrain.heights.clone(),
+            )
+        })
+        .transpose()?;
+    let triangle_scene = imported_scene
+        .as_ref()
+        .map(|s| StaticTriangleScene::new(s.triangle_colliders.clone()))
+        .transpose()?;
+    let player = if let (Some(scene), Some(terrain)) = (&imported_scene, &terrain) {
+        Player::spawn_on_terrain(scene.spawn, terrain)
+    } else {
+        Player::spawn([0., 0., 10.])
+    };
+    if let Some(triangles) = &triangle_scene {
+        let [x, y, z] = player.position.map(f64::from);
+        if triangles
+            .first_overlap_box([x, y + 1., z], [0.4, 1., 0.4])
+            .is_some()
+        {
+            return Err(
+                "Imported spawn intersects a static mesh; repair/reimport the scene before playing"
+                    .into(),
+            );
+        }
+        if world.obstacles.iter().any(|b| {
+            x + 0.4 > f64::from(b.min[0])
+                && x - 0.4 < f64::from(b.max[0])
+                && y + 2. > f64::from(b.min[1])
+                && y < f64::from(b.max[1])
+                && z + 0.4 > f64::from(b.min[2])
+                && z - 0.4 < f64::from(b.max[2])
+        }) {
+            return Err("Imported spawn intersects an original box collider".into());
+        }
+    }
+    let yaw = imported_scene
+        .as_ref()
+        .map_or(0., |s| s.yaw_degrees.to_radians());
+    let geometry = imported_scene
+        .as_ref()
+        .map(SceneGeometry::from_cache)
+        .transpose()?
+        .unwrap_or_default();
     let mut app = App {
         args,
         world,
@@ -557,7 +685,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         renderer: None,
         window: None,
         keys: HashSet::new(),
-        player: Player::spawn([0., 0., 10.]),
+        player,
         jump_pending: false,
         mouse_captured: false,
         player_ticks: 0,
@@ -566,7 +694,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         jumps_started: 0,
         last_scripted_frame: None,
         last_title: Instant::now(),
-        yaw: 0.,
+        yaw,
         pitch: -0.12,
         last_frame: Instant::now(),
         accumulator: Duration::ZERO,
@@ -577,8 +705,11 @@ fn run() -> Result<(), Box<dyn Error>> {
         captured: false,
         previous_present: None,
         frame_times_ms: vec![],
-        geometry: SceneGeometry::default(),
+        geometry,
         forced_recreation_done: false,
+        imported_scene,
+        terrain,
+        triangle_scene,
     };
     event_loop.run_app(&mut app)?;
     // Drop Vulkan while the native window still exists; include shutdown validation in the report.
@@ -597,10 +728,13 @@ fn run() -> Result<(), Box<dyn Error>> {
         &app.args,
         &app.world,
         &app.simulator,
-        app.frames,
-        app.gpu,
-        &app.frame_times_ms,
-        Some(player_report),
+        RunOutcome {
+            frames: app.frames,
+            gpu: app.gpu,
+            frame_times_ms: &app.frame_times_ms,
+            player: Some(player_report),
+            scene: app.imported_scene.as_ref(),
+        },
     )
 }
 fn main() -> std::process::ExitCode {

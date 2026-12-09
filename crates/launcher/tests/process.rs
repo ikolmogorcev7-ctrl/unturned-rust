@@ -106,6 +106,33 @@ fn play_forwards_uncapped_presentation_request() {
 }
 
 #[test]
+fn play_forwards_scene_path_with_spaces_unicode_and_shell_metacharacters_as_one_argument() {
+    let directory = tempfile::tempdir().unwrap();
+    let scene_path = directory.path().join("scene ' & Русский.json");
+    let output = launcher()
+        .arg("--client")
+        .arg(stub_client())
+        .args(["play", "--scene"])
+        .arg(&scene_path)
+        .args(["--frames", "3"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{:?}", output);
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_eq!(
+        stdout.lines().collect::<Vec<_>>(),
+        [
+            "ARG:--workers".to_owned(),
+            "ARG:2".to_owned(),
+            "ARG:--scene".to_owned(),
+            format!("ARG:{}", scene_path.display()),
+            "ARG:--frames".to_owned(),
+            "ARG:3".to_owned(),
+        ]
+    );
+}
+
+#[test]
 fn child_failure_is_returned_to_caller() {
     let output = launcher()
         .env("NATIVE_TEST_EXIT", "42")

@@ -1,4 +1,4 @@
-//! Read-only SDK text metadata inventory. This tool never loads Unity bundles.
+//! Read-only SDK inventory and offline import. Never loads Unity/CLR or changes original files.
 mod source;
 use clap::{Parser, Subcommand};
 use rayon::prelude::*;
@@ -22,6 +22,21 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Import the first original Tutorial patch into a separate native preview cache.
+    #[cfg(feature = "import-bundles")]
+    ImportTutorial {
+        /// Explicitly selected original Unturned installation (read-only).
+        installation: PathBuf,
+        /// Directory for bounded decoded bundle storage, e.g. on D:.
+        #[arg(long)]
+        scratch: PathBuf,
+        /// New cache file outside the original installation. Existing files are refused.
+        #[arg(long)]
+        output: PathBuf,
+        /// Caller-provided game version, or an explicit unverified label.
+        #[arg(long, default_value = "installed-version-unverified")]
+        source_version: String,
+    },
     /// Inventory SDK .dat/.asset text metadata without following links or loading Unity assets.
     Inspect {
         path: PathBuf,
@@ -501,6 +516,42 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             let parsed = native_dat::parse_report(source)?;
             println!("{}", serde_json::to_string_pretty(&parsed)?);
             Ok(parsed.diagnostics.is_empty())
+        }
+        #[cfg(feature = "import-bundles")]
+        Action::ImportTutorial {
+            installation,
+            scratch,
+            output,
+            source_version,
+        } => {
+            let installation = fs::canonicalize(installation)?;
+            let scratch = fs::canonicalize(scratch)?;
+            let output_parent = output
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new("."));
+            let output_parent = fs::canonicalize(output_parent)?;
+            if scratch.starts_with(&installation) || output_parent.starts_with(&installation) {
+                return Err("Scratch and cache must be outside the original installation".into());
+            }
+            if output.exists() {
+                return Err("Cache already exists; choose a new output file".into());
+            }
+            let scene =
+                native_assets::preview::import_tutorial(&installation, &scratch, &source_version)?;
+            scene.save_new(&output)?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "cache":output, "map":scene.map,"schema":scene.schema,
+                    "terrain_dimensions":scene.terrain.dimensions,"spawn":scene.spawn,
+                    "instances":scene.instances.len(),"vertices":scene.vertices.len(),
+                    "textures":scene.textures.len(),"box_colliders":scene.box_colliders.len(),
+                    "triangle_colliders":scene.triangle_colliders.len(),"sources":scene.sources.len(),
+                    "diagnostics":scene.diagnostics,
+                }))?
+            );
+            Ok(true)
         }
     }
 }

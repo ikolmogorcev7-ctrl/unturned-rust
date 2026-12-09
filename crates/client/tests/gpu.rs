@@ -84,7 +84,7 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
     );
     let uncached_bytes = (mesh["static_vertices"].as_u64().unwrap()
         + mesh["dynamic_vertices"].as_u64().unwrap())
-        * 24
+        * report["vertex_stride"].as_u64().unwrap()
         * 90;
     assert!(
         mesh["uploaded_vertex_bytes"].as_u64().unwrap() < uncached_bytes / 2,

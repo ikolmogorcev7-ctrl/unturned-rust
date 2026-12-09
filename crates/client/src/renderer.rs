@@ -1,5 +1,6 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
-use crate::scene::{FLOOR_VERTICES, SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
+mod textures;
+use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
 use glam::{Mat4, Vec3};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -11,6 +12,7 @@ use std::{
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
+use textures::Textures;
 use winit::window::Window;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
@@ -250,6 +252,7 @@ pub struct Renderer {
     uploaded_static_revision: Option<u64>,
     upload_stats: UploadStats,
     swapchain_builds: u64,
+    textures: Option<Textures>,
 }
 
 impl Renderer {
@@ -258,6 +261,7 @@ impl Renderer {
         validation: bool,
         capture_enabled: bool,
         uncapped: bool,
+        scene: Option<&native_assets::cache::SceneCache>,
     ) -> Result<Self> {
         let ctx = DeviceContext::new(window, validation)?;
         let mut r = Self {
@@ -289,6 +293,7 @@ impl Renderer {
             uploaded_static_revision: None,
             upload_stats: UploadStats::default(),
             swapchain_builds: 0,
+            textures: None,
         };
         // SAFETY: all handles are stored immediately so Drop also cleans partial initialization.
         unsafe {
@@ -330,6 +335,7 @@ impl Renderer {
             )?;
             d.bind_buffer_memory(r.buffer, r.memory, 0)?;
         }
+        r.textures = Some(Textures::new(&r.ctx, scene)?);
         r.recreate(window)?;
         Ok(r)
     }
@@ -655,7 +661,13 @@ impl Renderer {
                     size: 64,
                 }];
                 self.pipeline_layout = d.create_pipeline_layout(
-                    &vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&ranges),
+                    &vk::PipelineLayoutCreateInfo::default()
+                        .push_constant_ranges(&ranges)
+                        .set_layouts(&[self
+                            .textures
+                            .as_ref()
+                            .ok_or("Missing scene textures")?
+                            .layout]),
                     None,
                 )?;
                 let stages = [
@@ -685,6 +697,18 @@ impl Renderer {
                         binding: 0,
                         format: vk::Format::R32G32B32_SFLOAT,
                         offset: 12,
+                    },
+                    vk::VertexInputAttributeDescription {
+                        location: 2,
+                        binding: 0,
+                        format: vk::Format::R32G32_SFLOAT,
+                        offset: 24,
+                    },
+                    vk::VertexInputAttributeDescription {
+                        location: 3,
+                        binding: 0,
+                        format: vk::Format::R32_SFLOAT,
+                        offset: 32,
                     },
                 ];
                 let input = vk::PipelineVertexInputStateCreateInfo::default()
@@ -757,7 +781,8 @@ impl Renderer {
         let bytes = static_bytes
             .checked_add(dynamic_bytes)
             .ok_or("Vertex buffer size overflow")?;
-        if bytes as u64 > VERTEX_BUFFER_BYTES || static_vertices.len() < FLOOR_VERTICES {
+        let floor_vertices = geometry.floor_vertices();
+        if bytes as u64 > VERTEX_BUFFER_BYTES || static_vertices.len() < floor_vertices {
             return Err("Scene exceeds native vertex buffer capacity".into());
         }
         let upload_static = self.uploaded_static_revision != Some(geometry.static_revision());
@@ -837,6 +862,14 @@ impl Renderer {
                 vk::SubpassContents::INLINE,
             );
             d.cmd_bind_pipeline(self.command, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
+            d.cmd_bind_descriptor_sets(
+                self.command,
+                vk::PipelineBindPoint::GRAPHICS,
+                self.pipeline_layout,
+                0,
+                &[self.textures.as_ref().ok_or("Missing scene textures")?.set],
+                &[],
+            );
             d.cmd_set_viewport(
                 self.command,
                 0,
@@ -869,7 +902,7 @@ impl Renderer {
             );
             // Preserve the original primitive order: floor, dynamic bodies, then
             // obstacles. This also preserves depth ties between touching faces.
-            d.cmd_draw(self.command, FLOOR_VERTICES as u32, 1, 0, 0);
+            d.cmd_draw(self.command, floor_vertices as u32, 1, 0, 0);
             if !dynamic_vertices.is_empty() {
                 d.cmd_draw(
                     self.command,
@@ -879,9 +912,9 @@ impl Renderer {
                     0,
                 );
             }
-            let obstacles = static_vertices.len() - FLOOR_VERTICES;
+            let obstacles = static_vertices.len() - floor_vertices;
             if obstacles != 0 {
-                d.cmd_draw(self.command, obstacles as u32, 1, FLOOR_VERTICES as u32, 0);
+                d.cmd_draw(self.command, obstacles as u32, 1, floor_vertices as u32, 0);
             }
             d.cmd_end_render_pass(self.command);
             if capture.is_some() {
@@ -1079,6 +1112,7 @@ impl Drop for Renderer {
         unsafe {
             let _ = self.ctx.device.device_wait_idle();
             self.destroy_swapchain();
+            self.textures.take();
             let d = &self.ctx.device;
             d.destroy_buffer(self.buffer, None);
             d.free_memory(self.memory, None);

@@ -1,0 +1,352 @@
+//! Versioned local preview cache. Original content stays outside the repository.
+use serde::{Deserialize, Serialize};
+use std::{
+    error::Error,
+    fs,
+    io::{Read, Write},
+    path::Path,
+};
+
+pub const SCHEMA: u32 = 1;
+pub const MAX_CACHE_BYTES: u64 = 128 * 1024 * 1024;
+pub const MAX_VERTICES: usize = 220_000;
+pub const MAX_TEXTURE_BYTES: usize = 32 * 1024 * 1024;
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SourceFile {
+    /// Path relative to the selected original installation, never an output path.
+    pub path: String,
+    pub sha256: String,
+    pub bytes: u64,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Terrain {
+    pub origin: [f32; 2],
+    pub spacing: f32,
+    pub dimensions: [usize; 2],
+    pub heights: Vec<f32>,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RenderVertex {
+    pub position: [f32; 3],
+    pub color: [f32; 3],
+    pub uv: [f32; 2],
+    /// -1 for vertex colour; otherwise an index into texture layers.
+    pub texture: i32,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TextureLayer {
+    pub id: String,
+    /// RGBA8, top row first. Each layer has texture_side squared pixels.
+    pub rgba: Vec<u8>,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Instance {
+    pub id: String,
+    pub asset_guid: String,
+    pub asset_name: String,
+    pub vertices: [usize; 2],
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SceneCache {
+    pub schema: u32,
+    pub map: String,
+    pub sdk_revision: String,
+    pub source_version: String,
+    pub rights_status: String,
+    pub sources: Vec<SourceFile>,
+    pub terrain: Terrain,
+    pub spawn: [f32; 3],
+    pub yaw_degrees: f32,
+    pub vertices: Vec<RenderVertex>,
+    pub terrain_vertices: usize,
+    pub texture_side: u32,
+    pub textures: Vec<TextureLayer>,
+    pub instances: Vec<Instance>,
+    /// Exact imported axis-aligned box colliders only. Other shapes are diagnostics.
+    pub box_colliders: Vec<[[f32; 3]; 2]>,
+    pub triangle_colliders: Vec<[[f32; 3]; 3]>,
+    pub diagnostics: Vec<String>,
+}
+
+impl SceneCache {
+    pub fn validate(&self) -> Result<(), Box<dyn Error>> {
+        if self.schema != SCHEMA {
+            return Err("Unsupported native scene cache schema".into());
+        }
+        let t = &self.terrain;
+        let count = t.dimensions[0]
+            .checked_mul(t.dimensions[1])
+            .ok_or("Terrain dimensions overflow")?;
+        if t.dimensions.iter().any(|&v| !(2..=1025).contains(&v))
+            || count != t.heights.len()
+            || !t.spacing.is_finite()
+            || !(0.25..=64.).contains(&t.spacing)
+            || t.origin
+                .iter()
+                .chain(&t.heights)
+                .any(|v| !v.is_finite() || v.abs() > 8192.)
+        {
+            return Err("Invalid cached terrain".into());
+        }
+        if (0..2).any(|axis| {
+            (t.origin[axis] + (t.dimensions[axis] - 1) as f32 * t.spacing).abs() > 8192.
+        }) {
+            return Err("Cached terrain extent exceeds world bounds".into());
+        }
+        if self.vertices.len() > MAX_VERTICES
+            || !self.vertices.len().is_multiple_of(3)
+            || self.terrain_vertices > self.vertices.len()
+            || self.terrain_vertices != (t.dimensions[0] - 1) * (t.dimensions[1] - 1) * 6
+        {
+            return Err("Invalid cached vertex count".into());
+        }
+        if !self.texture_side.is_power_of_two()
+            || self.texture_side > 1024
+            || self.textures.len() > 32
+        {
+            return Err("Invalid cache texture dimensions".into());
+        }
+        let layer_bytes = self.texture_side as usize * self.texture_side as usize * 4;
+        if layer_bytes * self.textures.len() > MAX_TEXTURE_BYTES
+            || self
+                .textures
+                .iter()
+                .any(|t| t.rgba.len() != layer_bytes || t.id.len() > 1024)
+        {
+            return Err("Cache texture byte budget or length exceeded".into());
+        }
+        for v in &self.vertices {
+            if v.position
+                .iter()
+                .chain(&v.color)
+                .chain(&v.uv)
+                .any(|v| !v.is_finite())
+                || v.position.iter().any(|v| v.abs() > 8192.)
+                || v.texture < -1
+                || v.texture >= self.textures.len() as i32
+            {
+                return Err("Invalid cached render vertex or texture reference".into());
+            }
+        }
+        if self
+            .vertices
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .any(|tri| tri.iter().any(|v| v.texture != tri[0].texture))
+        {
+            return Err("A triangle must have exactly one texture layer".into());
+        }
+        // A cache cannot display one ground while the controller samples another.
+        let point = |x: usize, z: usize| {
+            [
+                t.origin[0] + x as f32 * t.spacing,
+                t.heights[z * t.dimensions[0] + x],
+                t.origin[1] + z as f32 * t.spacing,
+            ]
+        };
+        let mut index = 0;
+        for z in 0..t.dimensions[1] - 1 {
+            for x in 0..t.dimensions[0] - 1 {
+                for p in [
+                    point(x, z),
+                    point(x, z + 1),
+                    point(x + 1, z + 1),
+                    point(x, z),
+                    point(x + 1, z + 1),
+                    point(x + 1, z),
+                ] {
+                    if self.vertices[index].position != p {
+                        return Err(
+                            "Cached terrain geometry does not match collision samples".into()
+                        );
+                    }
+                    index += 1;
+                }
+            }
+        }
+        if self.spawn.iter().any(|v| !v.is_finite() || v.abs() > 8192.)
+            || !self.yaw_degrees.is_finite()
+            || self.box_colliders.len() > 10_000
+            || self.box_colliders.iter().any(|b| {
+                (0..3).any(|i| !b[0][i].is_finite() || !b[1][i].is_finite() || b[0][i] >= b[1][i])
+            })
+        {
+            return Err("Invalid cached spawn or collider".into());
+        }
+        if self.triangle_colliders.len() > 100_000
+            || self
+                .triangle_colliders
+                .iter()
+                .flatten()
+                .flatten()
+                .any(|v| !v.is_finite() || v.abs() > 8192.)
+        {
+            return Err("Invalid cached triangle collider or budget exceeded".into());
+        }
+        let mut ids = std::collections::BTreeSet::new();
+        if self.instances.len() > 10_000 {
+            return Err("Instance budget exceeded".into());
+        }
+        for instance in &self.instances {
+            if instance.vertices[0] > instance.vertices[1]
+                || instance.vertices[1] > self.vertices.len()
+                || instance.vertices.iter().any(|v| v % 3 != 0)
+                || instance.id.is_empty()
+                || instance.id.len() > 1024
+                || !ids.insert(&instance.id)
+            {
+                return Err("Invalid instance ID or vertex range".into());
+            }
+        }
+        if self.sources.len() > 10_000
+            || self.sources.iter().any(|s| {
+                s.sha256.len() != 64
+                    || !s.sha256.bytes().all(|v| v.is_ascii_hexdigit())
+                    || s.path.contains('\\')
+                    || s.path.contains(':')
+                    || s.path.split('/').any(|p| p == ".." || p.is_empty())
+            })
+        {
+            return Err("Invalid source provenance".into());
+        }
+        Ok(())
+    }
+
+    pub fn load(path: &Path) -> Result<Self, Box<dyn Error>> {
+        let file = fs::File::open(path)?;
+        if file.metadata()?.len() > MAX_CACHE_BYTES {
+            return Err("Scene cache exceeds 128 MiB".into());
+        }
+        let mut bytes = Vec::new();
+        file.take(MAX_CACHE_BYTES + 1).read_to_end(&mut bytes)?;
+        if bytes.len() as u64 > MAX_CACHE_BYTES {
+            return Err("Scene cache grew beyond budget".into());
+        }
+        let scene: Self = serde_json::from_slice(&bytes)?;
+        scene.validate()?;
+        Ok(scene)
+    }
+
+    pub fn save_new(&self, path: &Path) -> Result<(), Box<dyn Error>> {
+        self.validate()?;
+        let bytes = serde_json::to_vec(self)?;
+        if bytes.len() as u64 > MAX_CACHE_BYTES {
+            return Err("Scene cache exceeds 128 MiB".into());
+        }
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let mut file = tempfile::NamedTempFile::new_in(parent)?;
+        file.write_all(&bytes)?;
+        file.as_file().sync_all()?;
+        file.persist_noclobber(path).map_err(|e| e.error)?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn example() -> SceneCache {
+        let mut scene = SceneCache {
+            schema: SCHEMA,
+            map: "synthetic".into(),
+            sdk_revision: "test".into(),
+            source_version: "test".into(),
+            rights_status: "synthetic".into(),
+            sources: vec![],
+            terrain: Terrain {
+                origin: [0.; 2],
+                spacing: 4.,
+                dimensions: [2; 2],
+                heights: vec![0.; 4],
+            },
+            spawn: [1., 0., 1.],
+            yaw_degrees: 0.,
+            vertices: vec![
+                RenderVertex {
+                    position: [0.; 3],
+                    color: [1.; 3],
+                    uv: [0.; 2],
+                    texture: -1
+                };
+                6
+            ],
+            terrain_vertices: 6,
+            texture_side: 1,
+            textures: vec![],
+            instances: vec![],
+            box_colliders: vec![],
+            triangle_colliders: vec![],
+            diagnostics: vec![],
+        };
+        for (v, p) in scene.vertices.iter_mut().zip([
+            [0., 0., 0.],
+            [0., 0., 4.],
+            [4., 0., 4.],
+            [0., 0., 0.],
+            [4., 0., 4.],
+            [4., 0., 0.],
+        ]) {
+            v.position = p;
+        }
+        scene
+    }
+    #[test]
+    fn cache_roundtrip_is_atomic_and_never_overwrites() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("preview.json");
+        let scene = example();
+        scene.save_new(&path).unwrap();
+        let bytes = fs::read(&path).unwrap();
+        assert_eq!(
+            SceneCache::load(&path).unwrap().terrain.heights,
+            scene.terrain.heights
+        );
+        assert!(scene.save_new(&path).is_err());
+        assert_eq!(bytes, fs::read(&path).unwrap());
+    }
+    #[test]
+    fn rejects_invalid_lengths_references_versions_and_source_paths() {
+        let mut scene = example();
+        scene.schema += 1;
+        assert!(scene.validate().is_err());
+        scene = example();
+        scene.terrain.heights.pop();
+        assert!(scene.validate().is_err());
+        scene = example();
+        scene.vertices[0].texture = 0;
+        assert!(scene.validate().is_err());
+        scene = example();
+        scene.vertices[0].uv[0] = f32::NAN;
+        assert!(scene.validate().is_err());
+        scene = example();
+        scene.sources.push(SourceFile {
+            path: "../original".into(),
+            sha256: "0".repeat(64),
+            bytes: 0,
+        });
+        assert!(scene.validate().is_err());
+        scene = example();
+        scene.textures.push(TextureLayer {
+            id: "test".into(),
+            rgba: vec![255; 4],
+        });
+        scene.vertices[0].texture = 0;
+        assert!(scene.validate().is_err());
+    }
+}

@@ -21,6 +21,9 @@ struct Cli {
 enum Action {
     /// Open the Vulkan client. This is also the default when no command is given.
     Play {
+        /// Load an imported native preview scene.
+        #[arg(long)]
+        scene: Option<PathBuf>,
         /// Prefer uncapped presentation for GPU measurements.
         #[arg(long)]
         uncapped: bool,
@@ -84,13 +87,18 @@ fn run(cli: Cli) -> Result<i32, String> {
         frames: None,
         workers: 2,
         uncapped: false,
+        scene: None,
     }) {
         Action::Play {
             frames,
             workers,
             uncapped,
+            scene,
         } => {
             let mut args = vec!["--workers".into(), workers.to_string().into()];
+            if let Some(scene) = scene {
+                args.extend(["--scene".into(), scene.into_os_string()]);
+            }
             if uncapped {
                 args.push("--uncapped".into());
             }

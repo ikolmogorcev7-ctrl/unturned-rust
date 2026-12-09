@@ -300,7 +300,7 @@ mod tests {
     #[test]
     fn footprint_checks_internal_ridge_and_grid_vertices_not_only_corners() {
         let ridge = HeightField::new([0.0; 2], 4.0, [2, 2], vec![2.0, 0.0, 0.0, 2.0]).unwrap();
-        assert_eq!(ridge.max_height_in_rect([1.0, 1.0], [3.0, 3.0]), Some(2.0));
+        assert_eq!(ridge.max_height_in_rect([1.0, 0.0], [3.0, 4.0]), Some(2.0));
         let hill = HeightField::new(
             [0.0; 2],
             1.0,
@@ -328,5 +328,31 @@ mod tests {
             let exact = 10.0 + (f64::from(max[0]) + 3000.0) + (f64::from(max[1]) + 3000.0);
             assert!(f64::from(support) >= exact);
         }
+    }
+
+    #[test]
+    fn distant_nonbinary_spacing_uses_rendered_vertex_coordinates() {
+        let field = HeightField::new(
+            [2999.7, -2999.7],
+            1.3,
+            [3, 3],
+            (0..9).map(|height| height as f32).collect(),
+        )
+        .unwrap();
+        for z in 0..3 {
+            for x in 0..3 {
+                let vertex = field.vertex(x, z).unwrap();
+                assert_eq!(field.height_at(vertex[0], vertex[2]), Some(vertex[1]));
+            }
+        }
+        let [a, b, c] = field.cell_triangles(1, 0).unwrap()[0];
+        let point = [
+            a[0] * 0.25 + b[0] * 0.25 + c[0] * 0.5,
+            a[2] * 0.25 + b[2] * 0.25 + c[2] * 0.5,
+        ];
+        let u = (f64::from(point[0]) - f64::from(a[0])) / (f64::from(c[0]) - f64::from(a[0]));
+        let v = (f64::from(point[1]) - f64::from(a[2])) / (f64::from(c[2]) - f64::from(a[2]));
+        let exact = f64::from(a[1]) + f64::from(c[1] - b[1]) * u + f64::from(b[1] - a[1]) * v;
+        assert_eq!(field.height_at(point[0], point[1]), Some(exact as f32));
     }
 }

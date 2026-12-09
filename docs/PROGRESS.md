@@ -269,3 +269,33 @@ floor/ceiling/platform edge и BVH против brute force — PASS; Clippy wor
 Следующий исполнитель: завершить root-transform fix, создать новый кэш,
 повторить фактический CPU-маршрут, затем Vulkan/PNG. Не переключать desktop
 launcher на старый неправильный preview-v1. Временные ассеты не коммитить.
+
+## Контрольная запись — 9 декабря 2026, первый original Tutorial preview
+
+Root-transform исправлен по SDK LevelObject.Instantiate и ObjectAsset.useScale;
+spawn получает исходный +0.5м по Provider. Свежие Rubble Camera/Poster показывают
+Alive, без одновременного Dead. Финальный кэш только на D:
+`D:\UnturnedRust\cache\tutorial-current.native-scene.json`, SHA-256
+`e40274183b949bf37c215b0740fbeb39e35b658b92e3a5c10993ced3ed5ef6d8`.
+47 instances, 98658 visual vertices, 7 textures, 23 box +1664 triangle colliders.
+Core распакован потоком на D; исходные ресурсы не менялись и не включены в Git.
+
+**Проверено:** 132 обычных теста workspace, fmt, Clippy -D warnings, release —
+PASS. Два отдельных GPU-теста — PASS: прежняя сцена и synthetic native-cache
+с двумя настоящими texture-array слоями/цветами пикселей и recreation.
+Actual Tutorial current: 120 кадров с validation/PNG/recreation, ошибок 0,
+персонаж проходит10.5м, прыгает1раз и стоит на исходном полу Y33.82535.
+Пять actual CPU-маршрутов проверяли strict triangle overlap после каждого
+шага: проникновений нет, длинные маршруты останавливаются у стен.
+Статическая передача 1×3551688байт, динамических передач 0; textures7340032байта.
+Документы/границы: TUTORIAL_PREVIEW.md, DEPENDENCIES.md, CONTENT_PIPELINE.md.
+
+**Не завершено:** исходные шейдеры/освещение и визуальный паритет; terrain
+пока diffuse/splat bake512px; руки/анимации/весь gameplay, mesh-ступени/лестницы,
+streaming соседей, Workshop, плагины, editor. Collider — standing AABB, не
+полный Unity capsule. Точная игровая версия и 60FPS на старом GPU не подтверждены.
+Не называть этот подэтап полной приёмкой импорта/всей карты.
+
+Следующий шаг: сверить изображение/материалы и начальные состояния с эталоном
+оригинала, продолжить terrain shader/нормали/эффекты и mesh-лестницы/ступени,
+затем ограниченную загрузку соседнего региона и анимированную модель.

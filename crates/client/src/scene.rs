@@ -28,12 +28,55 @@ pub struct SceneGeometry {
     dynamic_vertices: Vec<Vertex>,
     obstacles: Vec<Aabb>,
     revision: u64,
+    imported: bool,
+    base_vertices: usize,
     pub static_builds: u64,
     pub dynamic_builds: u64,
 }
 
 impl SceneGeometry {
+    pub fn from_cache(
+        cache: &native_assets::cache::SceneCache,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        cache.validate()?;
+        let static_vertices: Vec<_> = cache
+            .vertices
+            .iter()
+            .map(|v| Vertex {
+                position: v.position,
+                color: v.color,
+                uv: v.uv,
+                texture: v.texture as f32,
+            })
+            .collect();
+        if std::mem::size_of_val(static_vertices.as_slice()) as u64 > VERTEX_BUFFER_BYTES {
+            return Err("Imported scene exceeds 8 MiB vertex budget".into());
+        }
+        Ok(Self {
+            static_vertices,
+            base_vertices: cache.terrain_vertices,
+            imported: true,
+            revision: NEXT_REVISION.fetch_add(1, Ordering::Relaxed),
+            static_builds: 1,
+            ..Self::default()
+        })
+    }
+    pub fn floor_vertices(&self) -> usize {
+        if self.imported {
+            self.base_vertices
+        } else {
+            FLOOR_VERTICES
+        }
+    }
     pub fn update(&mut self, world: &World) -> Result<(), &'static str> {
+        if self.imported {
+            // This preview scene is immutable. Collision proxies must not appear as grey cubes.
+            if !world.bodies.is_empty() {
+                return Err("Imported preview does not accept demo bodies");
+            }
+            self.dynamic_vertices.clear();
+            return Ok(());
+        }
         // Check before allocating or modifying the cached scene. A rejected world
         // leaves the previous geometry and its GPU cache revision intact.
         checked_vertex_count(world.bodies.len(), world.obstacles.len())?;
@@ -95,6 +138,8 @@ fn append_floor(vertices: &mut Vec<Vertex>) {
                 vertices.push(Vertex {
                     position: [x as f32 + p[0], 0., z as f32 + p[2]],
                     color,
+                    uv: [0.; 2],
+                    texture: -1.,
                 });
             }
         }
@@ -106,6 +151,8 @@ fn append_floor(vertices: &mut Vec<Vertex>) {
 pub struct Vertex {
     position: [f32; 3],
     color: [f32; 3],
+    uv: [f32; 2],
+    texture: f32,
 }
 
 #[cfg(test)]
@@ -129,6 +176,8 @@ fn reference_scene(world: &native_engine::World) -> Vec<Vertex> {
                 vertices.push(Vertex {
                     position: [x as f32 + p[0], 0., z as f32 + p[2]],
                     color,
+                    uv: [0.; 2],
+                    texture: -1.,
                 });
             }
         }
@@ -172,6 +221,8 @@ fn cube(out: &mut Vec<Vertex>, center: [f32; 3], size: [f32; 3], color: [f32; 3]
             out.push(Vertex {
                 position: std::array::from_fn(|j| center[j] + corners[index][j] * size[j]),
                 color: color.map(|v| v * light),
+                uv: [0.; 2],
+                texture: -1.,
             });
         }
     }
