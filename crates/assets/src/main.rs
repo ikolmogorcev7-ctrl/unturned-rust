@@ -381,7 +381,7 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
             if record.identity_status == "invalid_guid" {
                 record
                     .diagnostics
-                    .push("GUID is not a supported 32-hex or hyphenated GUID".into());
+                    .push("GUID is malformed or empty; SDK asset identity must be nonzero".into());
             }
             if let Some(bundle) = asset.get_str("Asset_Bundle_Name") {
                 record.bundle_references.push(bundle.to_owned());

@@ -99,8 +99,10 @@ pub fn canonical_guid(raw: &str) -> Option<String> {
     } else {
         return None;
     };
-    (compact.len() == 32 && compact.bytes().all(|b| b.is_ascii_hexdigit()))
-        .then(|| compact.to_ascii_lowercase())
+    (compact.len() == 32
+        && compact.bytes().all(|b| b.is_ascii_hexdigit())
+        && compact.bytes().any(|b| b != b'0'))
+    .then(|| compact.to_ascii_lowercase())
 }
 
 pub fn safe_relative_reference(value: &str) -> bool {

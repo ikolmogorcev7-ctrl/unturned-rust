@@ -444,6 +444,30 @@ fn containers_and_dlls_are_fingerprinted_without_becoming_parsed_resources() {
 }
 
 #[test]
+fn empty_sdk_guid_is_not_accepted_as_asset_identity() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("empty.dat");
+    for raw in [
+        "00000000000000000000000000000000",
+        "00000000-0000-0000-0000-000000000000",
+    ] {
+        let source = format!("Type Item\nGUID {raw}\n");
+        fs::write(&path, &source).unwrap();
+        let output = tool()
+            .arg("inspect")
+            .arg(&path)
+            .arg("--strict")
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1));
+        let report = json(&output);
+        assert_eq!(report["records"][0]["identity_status"], "invalid_guid");
+        assert!(report["records"][0]["canonical_guid"].is_null());
+        assert_eq!(fs::read_to_string(&path).unwrap(), source);
+    }
+}
+
+#[test]
 fn bundle_references_are_reported_but_unsafe_paths_are_never_resolved() {
     let temp = tempfile::tempdir().unwrap();
     let path = temp.path().join("bundle.dat");
