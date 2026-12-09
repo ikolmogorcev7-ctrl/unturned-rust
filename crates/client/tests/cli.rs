@@ -113,6 +113,9 @@ fn report_file_matches_stdout_and_confirms_headless_run_did_not_present_frames()
     assert!(report["present_mode"].is_null());
     assert_eq!(report["width"], 0);
     assert_eq!(report["height"], 0);
+    assert_eq!(report["mesh"]["static_geometry_builds"], 0);
+    assert_eq!(report["mesh"]["dynamic_geometry_builds"], 0);
+    assert_eq!(report["mesh"]["uploaded_vertex_bytes"], 0);
 }
 
 #[test]
@@ -126,6 +129,9 @@ fn invalid_cli_inputs_fail_before_starting_a_run() {
         vec!["--headless", "--uncapped"],
         vec!["--headless", "--width", "0"],
         vec!["--headless", "--height", "8193"],
+        vec!["--recreate-at-frame", "30"],
+        vec!["--headless", "--frames", "90", "--recreate-at-frame", "30"],
+        vec!["--frames", "90", "--recreate-at-frame", "0"],
         vec!["--unknown-native-option"],
     ] {
         let output = client().args(&args).output().unwrap();

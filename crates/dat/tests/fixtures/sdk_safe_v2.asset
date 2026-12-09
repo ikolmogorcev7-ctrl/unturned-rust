@@ -1,0 +1,27 @@
+
+		"Metadata"
+		{
+			"GUID" "4d362f61e4324509844feedd1a69ae19"
+			"Type" "SDG.Unturned.ItemAsset"
+		}
+		"Asset"
+		{
+			"Name" "Bear+Dog"
+			"Struct"
+			{
+				"X" "1"
+				"Y" "2"
+			}
+			"Array"
+			[
+				{
+					"A" "3"
+					"B" "4"
+				}
+				{
+					"A" "5"
+					"B" "6"
+				}
+			]
+		}
+	

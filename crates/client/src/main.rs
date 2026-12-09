@@ -1,4 +1,5 @@
 mod renderer;
+mod scene;
 
 use clap::Parser;
 use glam::Vec3;
@@ -7,6 +8,7 @@ use native_engine::{
     player::{PLAYER_EYE_HEIGHT, Player, PlayerInput},
 };
 use renderer::Renderer;
+use scene::SceneGeometry;
 use std::{
     collections::HashSet,
     error::Error,
@@ -40,6 +42,9 @@ struct Args {
     /// Exercise walking, sprinting and one jump with one fixed player tick per frame.
     #[arg(long, requires = "frames", conflicts_with = "headless")]
     player_smoke: bool,
+    /// Internal GPU probe for swapchain rebuilds without UI automation.
+    #[arg(long, hide = true, requires = "frames", conflicts_with = "headless", value_parser = clap::value_parser!(u64).range(1..))]
+    recreate_at_frame: Option<u64>,
     /// Require Khronos Vulkan validation layer and fail on validation errors.
     #[arg(long)]
     validation: bool,
@@ -85,6 +90,20 @@ struct Report {
     width: u32,
     height: u32,
     player: Option<PlayerReport>,
+    mesh: MeshReport,
+    swapchain_builds: u64,
+    forced_swapchain_recreation: bool,
+}
+
+#[derive(Clone, Copy, Default, serde::Serialize)]
+struct MeshReport {
+    static_vertices: usize,
+    dynamic_vertices: usize,
+    static_geometry_builds: u64,
+    dynamic_geometry_builds: u64,
+    uploaded_vertex_bytes: u64,
+    static_uploads: u64,
+    dynamic_uploads: u64,
 }
 
 #[derive(serde::Serialize)]
@@ -105,6 +124,9 @@ struct GpuInfo {
     present_mode: String,
     width: u32,
     height: u32,
+    mesh: MeshReport,
+    swapchain_builds: u64,
+    forced_swapchain_recreation: bool,
 }
 impl GpuInfo {
     fn from_renderer(renderer: &Renderer) -> Self {
@@ -114,6 +136,9 @@ impl GpuInfo {
             present_mode: format!("{:?}", renderer.present_mode()),
             width,
             height,
+            mesh: MeshReport::default(),
+            swapchain_builds: renderer.swapchain_builds(),
+            forced_swapchain_recreation: false,
         }
     }
 }
@@ -160,6 +185,13 @@ fn finish(
         width: gpu.as_ref().map_or(0, |info| info.width),
         height: gpu.as_ref().map_or(0, |info| info.height),
         player,
+        mesh: gpu
+            .as_ref()
+            .map_or_else(MeshReport::default, |info| info.mesh),
+        swapchain_builds: gpu.as_ref().map_or(0, |info| info.swapchain_builds),
+        forced_swapchain_recreation: gpu
+            .as_ref()
+            .is_some_and(|info| info.forced_swapchain_recreation),
     };
     let json = serde_json::to_string_pretty(&report)?;
     println!("{json}");
@@ -202,6 +234,8 @@ struct App {
     captured: bool,
     previous_present: Option<Instant>,
     frame_times_ms: Vec<f64>,
+    geometry: SceneGeometry,
+    forced_recreation_done: bool,
 }
 
 impl App {
@@ -343,13 +377,31 @@ impl App {
             return Ok(());
         }
         let r = self.renderer.as_mut().unwrap();
+        if !self.forced_recreation_done && self.args.recreate_at_frame == Some(self.frames) {
+            self.resized = true;
+            self.forced_recreation_done = true;
+        }
         if self.resized {
             r.recreate(window)?;
             self.gpu = Some(GpuInfo::from_renderer(r));
             self.resized = false;
         }
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
-        let outcome = r.draw(&renderer::scene(&self.world), eye, eye + forward, capture)?;
+        self.geometry.update(&self.world)?;
+        let outcome = r.draw(&self.geometry, eye, eye + forward, capture)?;
+        if let Some(gpu) = &mut self.gpu {
+            gpu.forced_swapchain_recreation = self.forced_recreation_done;
+            let uploads = r.upload_stats();
+            gpu.mesh = MeshReport {
+                static_vertices: self.geometry.static_vertices().len(),
+                dynamic_vertices: self.geometry.dynamic_vertices().len(),
+                static_geometry_builds: self.geometry.static_builds,
+                dynamic_geometry_builds: self.geometry.dynamic_builds,
+                uploaded_vertex_bytes: uploads.bytes,
+                static_uploads: uploads.static_uploads,
+                dynamic_uploads: uploads.dynamic_uploads,
+            };
+        }
         if outcome.presented {
             self.frames += 1;
             self.captured |= capture.is_some();
@@ -525,6 +577,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         captured: false,
         previous_present: None,
         frame_times_ms: vec![],
+        geometry: SceneGeometry::default(),
+        forced_recreation_done: false,
     };
     event_loop.run_app(&mut app)?;
     // Drop Vulkan while the native window still exists; include shutdown validation in the report.

@@ -1,0 +1,520 @@
+//! Read-only SDK text metadata inventory. This tool never loads Unity bundles.
+mod source;
+use clap::{Parser, Subcommand};
+use rayon::prelude::*;
+use serde::Serialize;
+use source::{Origin, SourceKind};
+use std::{
+    fs,
+    io::{self, Read},
+    path::{Path, PathBuf},
+    process::ExitCode,
+};
+
+const MAX_FILE_BYTES: u64 = 8 * 1024 * 1024;
+const MAX_FILES: usize = 10_000;
+
+#[derive(Parser)]
+#[command(version, about = "Inspect U3 SDK text .dat metadata without Unity")]
+struct Cli {
+    #[command(subcommand)]
+    command: Action,
+}
+#[derive(Subcommand)]
+enum Action {
+    /// Inventory SDK .dat/.asset text metadata without following links or loading Unity assets.
+    Inspect {
+        path: PathBuf,
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
+        workers: u16,
+        /// Return failure for SDK parser diagnostics as well as fatal errors.
+        #[arg(long)]
+        strict: bool,
+        /// Explicit source declaration; no Steam ownership is inferred from paths.
+        #[arg(long, value_enum, default_value_t = SourceKind::Unknown)]
+        source_kind: SourceKind,
+        #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
+        workshop_id: Option<u64>,
+        /// Caller-provided source version or pinned revision.
+        #[arg(long)]
+        source_version: Option<String>,
+        #[arg(long)]
+        report: Option<PathBuf>,
+    },
+    /// Parse one text file and print its recovered tree and diagnostics as JSON.
+    Dump { path: PathBuf },
+}
+
+#[derive(Serialize)]
+struct Record {
+    path: String,
+    status: &'static str,
+    bytes: u64,
+    nodes: usize,
+    asset_type: Option<String>,
+    id: Option<String>,
+    guid: Option<String>,
+    name: Option<String>,
+    diagnostics: Vec<String>,
+    sha256: Option<String>,
+    format: &'static str,
+    canonical_guid: Option<String>,
+    identity_status: &'static str,
+    bundle_references: Vec<String>,
+}
+impl Record {
+    fn new(path: String) -> Self {
+        Self {
+            path,
+            status: "error",
+            bytes: 0,
+            nodes: 0,
+            asset_type: None,
+            id: None,
+            guid: None,
+            name: None,
+            diagnostics: vec![],
+            sha256: None,
+            format: "unknown",
+            canonical_guid: None,
+            identity_status: "not_applicable",
+            bundle_references: vec![],
+        }
+    }
+}
+
+#[derive(Serialize)]
+struct Inventory {
+    schema: u32,
+    origin: Origin,
+    files: usize,
+    parsed: usize,
+    with_diagnostics: usize,
+    skipped_binary: usize,
+    skipped_unsupported_asset: usize,
+    errors: usize,
+    skipped_links: usize,
+    unsupported_containers: usize,
+    unsupported_executables: usize,
+    other_files: Vec<String>,
+    identity_conflicts: Vec<IdentityConflict>,
+    records: Vec<Record>,
+}
+
+#[derive(Serialize)]
+struct IdentityConflict {
+    guid: String,
+    paths: Vec<String>,
+}
+
+fn is_link(meta: &fs::Metadata) -> bool {
+    if meta.file_type().is_symlink() {
+        return true;
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        meta.file_attributes() & 0x400 != 0
+    }
+    #[cfg(not(windows))]
+    {
+        false
+    }
+}
+
+fn is_asset(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("asset"))
+}
+fn is_metadata(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|s| s.eq_ignore_ascii_case("dat"))
+        || is_asset(path)
+}
+
+fn is_candidate(path: &Path) -> bool {
+    is_metadata(path)
+        || path.extension().is_some_and(|s| {
+            ["masterbundle", "unity3d", "dll"]
+                .iter()
+                .any(|extension| s.eq_ignore_ascii_case(extension))
+        })
+}
+
+/// Iterative traversal avoids recursion in directory trees. Limit applies before reading file content.
+struct CollectedFiles {
+    paths: Vec<PathBuf>,
+    skipped_links: usize,
+    other_files: Vec<String>,
+}
+
+fn collect(root: &Path) -> Result<CollectedFiles, Box<dyn std::error::Error>> {
+    let meta = fs::symlink_metadata(root)?;
+    if is_link(&meta) {
+        return Err(
+            "The input path is a link or reparse point; select a regular file or directory".into(),
+        );
+    }
+    if meta.is_file() {
+        if !is_candidate(root) {
+            return Err("Select SDK metadata, a bundle, a DLL candidate, or a directory".into());
+        }
+        return Ok(CollectedFiles {
+            paths: vec![root.to_path_buf()],
+            skipped_links: 0,
+            other_files: vec![],
+        });
+    }
+    if !meta.is_dir() {
+        return Err("The input is neither a regular file nor a directory".into());
+    }
+    let mut pending = vec![root.to_path_buf()];
+    let mut files = vec![];
+    let mut skipped = 0;
+    let mut other_files = vec![];
+    let mut visited = 0_usize;
+    while let Some(directory) = pending.pop() {
+        // A directory may have changed since it was queued. Never traverse a new reparse point.
+        if is_link(&fs::symlink_metadata(&directory)?) {
+            skipped += 1;
+            continue;
+        }
+        for item in fs::read_dir(&directory)? {
+            let path = item?.path();
+            let meta = fs::symlink_metadata(&path)?;
+            visited += 1;
+            if visited > MAX_FILES * 10 {
+                return Err(
+                    "Directory inventory exceeds 100000 entries; select a smaller directory".into(),
+                );
+            }
+            if is_link(&meta) {
+                skipped += 1;
+                continue;
+            }
+            if meta.is_dir() {
+                pending.push(path);
+            } else if meta.is_file() {
+                if is_candidate(&path) {
+                    files.push(path);
+                } else {
+                    other_files.push(
+                        path.strip_prefix(root)?
+                            .to_string_lossy()
+                            .replace('\\', "/"),
+                    );
+                }
+                if files.len() + other_files.len() > MAX_FILES {
+                    return Err(
+                        "Inventory exceeds 10000 metadata files; select a smaller directory".into(),
+                    );
+                }
+            }
+        }
+    }
+    files.sort();
+    other_files.sort();
+    Ok(CollectedFiles {
+        paths: files,
+        skipped_links: skipped,
+        other_files,
+    })
+}
+
+fn read_bounded(path: &Path) -> io::Result<Vec<u8>> {
+    let meta = fs::symlink_metadata(path)?;
+    if !meta.is_file() || is_link(&meta) {
+        return Err(io::Error::other("File is no longer a regular file"));
+    }
+    if meta.len() > MAX_FILE_BYTES {
+        return Err(io::Error::other(
+            "File exceeds the 8 MiB text metadata limit",
+        ));
+    }
+    let mut bytes = Vec::new();
+    fs::File::open(path)?
+        .take(MAX_FILE_BYTES + 1)
+        .read_to_end(&mut bytes)?;
+    let after = fs::symlink_metadata(path)?;
+    if bytes.len() as u64 != meta.len()
+        || after.len() != meta.len()
+        || after.modified().ok() != meta.modified().ok()
+    {
+        return Err(io::Error::other(
+            "File changed while being read; retry with a stable source",
+        ));
+    }
+    if bytes.len() as u64 > MAX_FILE_BYTES {
+        return Err(io::Error::other(
+            "File grew beyond the 8 MiB text metadata limit",
+        ));
+    }
+    Ok(bytes)
+}
+
+fn text(bytes: &[u8]) -> Option<&str> {
+    let text = std::str::from_utf8(bytes)
+        .ok()?
+        .trim_start_matches('\u{feff}');
+    // Binary .dat map files are distinct formats. Do not feed control bytes into the text parser.
+    (!text
+        .chars()
+        .any(|c| c.is_control() && !matches!(c, '\t' | '\r' | '\n')))
+    .then_some(text)
+}
+
+fn inspect_file(path: &Path, root: &Path) -> Record {
+    let display = if path == root {
+        path.file_name().map(Path::new).unwrap_or(path)
+    } else {
+        path.strip_prefix(root).unwrap_or(path)
+    };
+    let mut record = Record::new(display.to_string_lossy().replace('\\', "/"));
+    if !is_metadata(path) {
+        match fs::symlink_metadata(path) {
+            Ok(meta) if meta.is_file() && !is_link(&meta) => (),
+            _ => {
+                record
+                    .diagnostics
+                    .push("Input is no longer a regular file".into());
+                return record;
+            }
+        }
+        match source::fingerprint(path) {
+            Ok((bytes, hash, header)) => {
+                record.bytes = bytes;
+                record.sha256 = Some(hash);
+                if path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("dll"))
+                {
+                    record.status = "unsupported_executable";
+                    record.format = if header.starts_with(b"MZ") {
+                        "pe_dll_candidate"
+                    } else {
+                        "unknown_dll"
+                    };
+                } else {
+                    record.status = "unsupported_container";
+                    record.format = [b"UnityFS\0".as_slice(), b"UnityRaw\0", b"UnityWeb\0"]
+                        .iter()
+                        .find(|signature| header.starts_with(signature))
+                        .map_or("unknown_bundle", |signature| {
+                            if signature.starts_with(b"UnityFS") {
+                                "unity_fs"
+                            } else if signature.starts_with(b"UnityRaw") {
+                                "unity_raw"
+                            } else {
+                                "unity_web"
+                            }
+                        });
+                }
+            }
+            Err(error) => record.diagnostics.push(error.to_string()),
+        }
+        return record;
+    }
+    let bytes = match read_bounded(path) {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            record.diagnostics.push(e.to_string());
+            return record;
+        }
+    };
+    record.bytes = bytes.len() as u64;
+    record.sha256 = Some(source::sha256(&bytes));
+    let Some(source) = text(&bytes) else {
+        record.status = "skipped_binary";
+        return record;
+    };
+    record.format = "sdk_text_candidate";
+    let header = source.trim_start();
+    if is_asset(path)
+        && ["%YAML", "%TAG !u!", "--- !u!"]
+            .iter()
+            .any(|prefix| header.starts_with(prefix))
+    {
+        record.status = "skipped_unsupported_asset";
+        record
+            .diagnostics
+            .push("Unity YAML .asset is a separate format, not SDK text metadata".into());
+        return record;
+    }
+    match native_dat::parse_report(source) {
+        Ok(parsed) => {
+            record.nodes = parsed.document.node_count();
+            let root = &parsed.document.root;
+            let metadata = root.get("Metadata").and_then(native_dat::Value::as_object);
+            if is_asset(path)
+                && !metadata.is_some_and(|m| {
+                    m.get_str("Type").is_some_and(|s| !s.is_empty())
+                        && m.get_str("GUID").is_some_and(|s| !s.is_empty())
+                })
+            {
+                record.status = "skipped_unsupported_asset";
+                record.diagnostics.push("Unrecognized .asset: expected SDK Metadata with Type and GUID; no Unity loading attempted".into());
+                return record;
+            }
+            let asset = root
+                .get("Asset")
+                .and_then(native_dat::Value::as_object)
+                .unwrap_or(root);
+            record.asset_type = metadata
+                .and_then(|m| m.get_str("Type"))
+                .or_else(|| asset.get_str("Type"))
+                .map(str::to_owned);
+            record.guid = metadata
+                .and_then(|m| m.get_str("GUID"))
+                .or_else(|| root.get_str("GUID"))
+                .map(str::to_owned);
+            record.id = asset.get_str("ID").map(str::to_owned);
+            record.name = asset.get_str("Name").map(str::to_owned);
+            record.diagnostics = parsed.diagnostics.iter().map(ToString::to_string).collect();
+            record.canonical_guid = record.guid.as_deref().and_then(source::canonical_guid);
+            record.identity_status = if record.canonical_guid.is_some() {
+                "guid"
+            } else if record.guid.is_some() {
+                "invalid_guid"
+            } else {
+                "unresolved_missing_guid"
+            };
+            if record.identity_status == "invalid_guid" {
+                record
+                    .diagnostics
+                    .push("GUID is not a supported 32-hex or hyphenated GUID".into());
+            }
+            if let Some(bundle) = asset.get_str("Asset_Bundle_Name") {
+                record.bundle_references.push(bundle.to_owned());
+                if !source::safe_relative_reference(bundle) {
+                    record.diagnostics.push("Bundle reference is rooted or contains parent traversal; it will not be resolved".into());
+                }
+            }
+            record.status = if record.diagnostics.is_empty() {
+                "parsed"
+            } else {
+                "parsed_with_diagnostics"
+            };
+        }
+        Err(e) => record.diagnostics.push(e.to_string()),
+    }
+    record
+}
+
+fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
+    match cli.command {
+        Action::Inspect {
+            path,
+            workers,
+            strict,
+            source_kind,
+            workshop_id,
+            source_version,
+            report,
+        } => {
+            let origin = Origin::new(source_kind, workshop_id, source_version)?;
+            let CollectedFiles {
+                paths: files,
+                skipped_links,
+                other_files,
+            } = collect(&path)?;
+            // Never replace an input metadata file with a report.
+            if let Some(output) = &report {
+                let absolute_output = std::path::absolute(output)?;
+                for input in &files {
+                    if std::path::absolute(input)? == absolute_output {
+                        return Err("The report path must differ from every input file".into());
+                    }
+                }
+                if output.exists() {
+                    return Err("Report already exists; choose a new output file".into());
+                }
+            }
+            let pool = rayon::ThreadPoolBuilder::new()
+                .num_threads(usize::from(workers))
+                .build()?;
+            let records: Vec<Record> =
+                pool.install(|| files.par_iter().map(|p| inspect_file(p, &path)).collect());
+            let mut guids = std::collections::BTreeMap::<String, Vec<String>>::new();
+            for record in &records {
+                if let Some(guid) = &record.canonical_guid {
+                    guids
+                        .entry(guid.clone())
+                        .or_default()
+                        .push(record.path.clone());
+                }
+            }
+            let identity_conflicts = guids
+                .into_iter()
+                .filter(|(_, paths)| paths.len() > 1)
+                .map(|(guid, paths)| IdentityConflict { guid, paths })
+                .collect();
+            let inventory = Inventory {
+                schema: 2,
+                origin,
+                files: records.len(),
+                parsed: records.iter().filter(|r| r.status == "parsed").count(),
+                with_diagnostics: records
+                    .iter()
+                    .filter(|r| r.status == "parsed_with_diagnostics")
+                    .count(),
+                skipped_binary: records
+                    .iter()
+                    .filter(|r| r.status == "skipped_binary")
+                    .count(),
+                skipped_unsupported_asset: records
+                    .iter()
+                    .filter(|r| r.status == "skipped_unsupported_asset")
+                    .count(),
+                errors: records.iter().filter(|r| r.status == "error").count(),
+                skipped_links,
+                unsupported_containers: records
+                    .iter()
+                    .filter(|r| r.status == "unsupported_container")
+                    .count(),
+                unsupported_executables: records
+                    .iter()
+                    .filter(|r| r.status == "unsupported_executable")
+                    .count(),
+                other_files,
+                identity_conflicts,
+                records,
+            };
+            let json = serde_json::to_string_pretty(&inventory)?;
+            if let Some(path) = report {
+                use std::io::Write;
+                let parent = path
+                    .parent()
+                    .filter(|p| !p.as_os_str().is_empty())
+                    .unwrap_or(Path::new("."));
+                let mut file = tempfile::NamedTempFile::new_in(parent)?;
+                file.write_all(json.as_bytes())?;
+                file.as_file().sync_all()?;
+                // Publish only a complete report and never replace an existing target.
+                file.persist_noclobber(path)?;
+            }
+            println!("{json}");
+            Ok(inventory.errors == 0
+                && (!strict
+                    || (inventory.with_diagnostics == 0
+                        && inventory.identity_conflicts.is_empty())))
+        }
+        Action::Dump { path } => {
+            let bytes = read_bounded(&path)?;
+            let source = text(&bytes).ok_or("Input is binary or unsupported text encoding; only UTF-8 text metadata is supported")?;
+            let parsed = native_dat::parse_report(source)?;
+            println!("{}", serde_json::to_string_pretty(&parsed)?);
+            Ok(parsed.diagnostics.is_empty())
+        }
+    }
+}
+
+fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(true) => ExitCode::SUCCESS,
+        Ok(false) => ExitCode::FAILURE,
+        Err(e) => {
+            eprintln!("native-assets: {e}");
+            ExitCode::FAILURE
+        }
+    }
+}

@@ -1,4 +1,5 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
+use crate::scene::{FLOOR_VERTICES, SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
 use glam::{Mat4, Vec3};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -14,7 +15,6 @@ use winit::window::Window;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 static VALIDATION_ERRORS: AtomicUsize = AtomicUsize::new(0);
-const BUFFER_BYTES: u64 = 8 * 1024 * 1024;
 
 unsafe extern "system" fn debug_callback(
     severity: vk::DebugUtilsMessageSeverityFlagsEXT,
@@ -209,84 +209,16 @@ impl DeviceContext {
     }
 }
 
-#[repr(C)]
-#[derive(Clone, Copy)]
-pub struct Vertex {
-    position: [f32; 3],
-    color: [f32; 3],
-}
-
-pub fn scene(world: &native_engine::World) -> Vec<Vertex> {
-    let mut vertices = Vec::with_capacity(4096);
-    for x in -32..32 {
-        for z in -32..32 {
-            let color = if (x + z) % 2 == 0 {
-                [0.19, 0.35, 0.12]
-            } else {
-                [0.23, 0.40, 0.14]
-            };
-            for p in [
-                [0., 0., 0.],
-                [1., 0., 0.],
-                [1., 0., 1.],
-                [0., 0., 0.],
-                [1., 0., 1.],
-                [0., 0., 1.],
-            ] {
-                vertices.push(Vertex {
-                    position: [x as f32 + p[0], 0., z as f32 + p[2]],
-                    color,
-                });
-            }
-        }
-    }
-    for (i, body) in world.bodies.iter().enumerate() {
-        let color = if i % 3 == 0 {
-            [0.55, 0.65, 0.30]
-        } else {
-            [0.62, 0.40, 0.22]
-        };
-        cube(&mut vertices, body.position, [1.; 3], color);
-    }
-    for obstacle in &world.obstacles {
-        let center = std::array::from_fn(|axis| (obstacle.min[axis] + obstacle.max[axis]) * 0.5);
-        let size = std::array::from_fn(|axis| obstacle.max[axis] - obstacle.min[axis]);
-        cube(&mut vertices, center, size, [0.42, 0.44, 0.48]);
-    }
-    vertices
-}
-
-fn cube(out: &mut Vec<Vertex>, center: [f32; 3], size: [f32; 3], color: [f32; 3]) {
-    let corners = [
-        [-0.5, -0.5, -0.5],
-        [0.5, -0.5, -0.5],
-        [0.5, 0.5, -0.5],
-        [-0.5, 0.5, -0.5],
-        [-0.5, -0.5, 0.5],
-        [0.5, -0.5, 0.5],
-        [0.5, 0.5, 0.5],
-        [-0.5, 0.5, 0.5],
-    ];
-    for (face, light) in [
-        ([0, 1, 2, 3], 0.65),
-        ([5, 4, 7, 6], 0.8),
-        ([4, 0, 3, 7], 0.7),
-        ([1, 5, 6, 2], 0.9),
-        ([3, 2, 6, 7], 1.0),
-        ([4, 5, 1, 0], 0.5),
-    ] {
-        for index in [face[0], face[1], face[2], face[0], face[2], face[3]] {
-            out.push(Vertex {
-                position: std::array::from_fn(|j| center[j] + corners[index][j] * size[j]),
-                color: color.map(|v| v * light),
-            });
-        }
-    }
-}
-
 pub struct DrawOutcome {
     pub presented: bool,
     pub needs_recreate: bool,
+}
+
+#[derive(Clone, Copy, Default)]
+pub struct UploadStats {
+    pub bytes: u64,
+    pub static_uploads: u64,
+    pub dynamic_uploads: u64,
 }
 
 pub struct Renderer {
@@ -315,6 +247,9 @@ pub struct Renderer {
     depth: vk::Image,
     depth_memory: vk::DeviceMemory,
     depth_view: vk::ImageView,
+    uploaded_static_revision: Option<u64>,
+    upload_stats: UploadStats,
+    swapchain_builds: u64,
 }
 
 impl Renderer {
@@ -351,6 +286,9 @@ impl Renderer {
             depth: vk::Image::null(),
             depth_memory: vk::DeviceMemory::null(),
             depth_view: vk::ImageView::null(),
+            uploaded_static_revision: None,
+            upload_stats: UploadStats::default(),
+            swapchain_builds: 0,
         };
         // SAFETY: all handles are stored immediately so Drop also cleans partial initialization.
         unsafe {
@@ -374,7 +312,7 @@ impl Renderer {
             )?;
             r.buffer = d.create_buffer(
                 &vk::BufferCreateInfo::default()
-                    .size(BUFFER_BYTES)
+                    .size(VERTEX_BUFFER_BYTES)
                     .usage(vk::BufferUsageFlags::VERTEX_BUFFER)
                     .sharing_mode(vk::SharingMode::EXCLUSIVE),
                 None,
@@ -398,6 +336,12 @@ impl Renderer {
 
     pub fn device_name(&self) -> &str {
         &self.ctx.name
+    }
+    pub fn upload_stats(&self) -> UploadStats {
+        self.upload_stats
+    }
+    pub fn swapchain_builds(&self) -> u64 {
+        self.swapchain_builds
     }
     pub fn present_mode(&self) -> vk::PresentModeKHR {
         self.present_mode
@@ -674,6 +618,7 @@ impl Renderer {
                 );
             }
             self.create_pipeline()?;
+            self.swapchain_builds += 1;
         }
         Ok(())
     }
@@ -800,15 +745,22 @@ impl Renderer {
     /// Presentation success and the need to recreate are independent on SUBOPTIMAL surfaces.
     pub fn draw(
         &mut self,
-        vertices: &[Vertex],
+        geometry: &SceneGeometry,
         eye: Vec3,
         target: Vec3,
         capture: Option<&Path>,
     ) -> Result<DrawOutcome> {
-        let bytes = mem::size_of_val(vertices);
-        if bytes as u64 > BUFFER_BYTES {
+        let static_vertices = geometry.static_vertices();
+        let dynamic_vertices = geometry.dynamic_vertices();
+        let static_bytes = mem::size_of_val(static_vertices);
+        let dynamic_bytes = mem::size_of_val(dynamic_vertices);
+        let bytes = static_bytes
+            .checked_add(dynamic_bytes)
+            .ok_or("Vertex buffer size overflow")?;
+        if bytes as u64 > VERTEX_BUFFER_BYTES || static_vertices.len() < FLOOR_VERTICES {
             return Err("Scene exceeds native vertex buffer capacity".into());
         }
+        let upload_static = self.uploaded_static_revision != Some(geometry.static_revision());
         if capture.is_some() && !self.capture_enabled {
             return Err("Renderer was not initialized for frame capture".into());
         }
@@ -835,11 +787,25 @@ impl Renderer {
             if bytes > 0 {
                 let mapped =
                     d.map_memory(self.memory, 0, bytes as u64, vk::MemoryMapFlags::empty())?;
-                ptr::copy_nonoverlapping(
-                    vertices.as_ptr().cast::<u8>(),
-                    mapped.cast::<u8>(),
-                    bytes,
-                );
+                if upload_static {
+                    ptr::copy_nonoverlapping(
+                        static_vertices.as_ptr().cast::<u8>(),
+                        mapped.cast::<u8>(),
+                        static_bytes,
+                    );
+                    self.upload_stats.bytes += static_bytes as u64;
+                    self.upload_stats.static_uploads += 1;
+                    self.uploaded_static_revision = Some(geometry.static_revision());
+                }
+                if dynamic_bytes != 0 {
+                    ptr::copy_nonoverlapping(
+                        dynamic_vertices.as_ptr().cast::<u8>(),
+                        mapped.cast::<u8>().add(static_bytes),
+                        dynamic_bytes,
+                    );
+                    self.upload_stats.bytes += dynamic_bytes as u64;
+                    self.upload_stats.dynamic_uploads += 1;
+                }
                 d.unmap_memory(self.memory);
             }
             d.reset_command_buffer(self.command, vk::CommandBufferResetFlags::empty())?;
@@ -901,7 +867,22 @@ impl Renderer {
                 0,
                 push,
             );
-            d.cmd_draw(self.command, vertices.len() as u32, 1, 0, 0);
+            // Preserve the original primitive order: floor, dynamic bodies, then
+            // obstacles. This also preserves depth ties between touching faces.
+            d.cmd_draw(self.command, FLOOR_VERTICES as u32, 1, 0, 0);
+            if !dynamic_vertices.is_empty() {
+                d.cmd_draw(
+                    self.command,
+                    dynamic_vertices.len() as u32,
+                    1,
+                    static_vertices.len() as u32,
+                    0,
+                );
+            }
+            let obstacles = static_vertices.len() - FLOOR_VERTICES;
+            if obstacles != 0 {
+                d.cmd_draw(self.command, obstacles as u32, 1, FLOOR_VERTICES as u32, 0);
+            }
             d.cmd_end_render_pass(self.command);
             if capture.is_some() {
                 self.record_capture(index);

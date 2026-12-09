@@ -41,6 +41,21 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Identify compiler for the build cache
+        id: rust-version
+        shell: pwsh
+        run: |
+          $compiler = (rustc -Vv) -join "`n"
+          $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($compiler)))
+          "compiler=$digest" >> $env:GITHUB_OUTPUT
+      - name: Reuse Rust dependencies and build outputs
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-v1-${{ runner.os }}-${{ steps.rust-version.outputs.compiler }}-${{ hashFiles('Cargo.lock') }}
       - name: Install Linux window-system headers
         if: runner.os == 'Linux'
         run: |
@@ -64,11 +79,13 @@ jobs:
       - name: Tests
         run: cargo test --workspace --locked
       - name: Build native executables
-        run: cargo build --locked -p native-client -p native-launcher
+        run: cargo build --locked -p native-client -p native-launcher -p native-assets
       - name: Client headless smoke
         run: cargo run --locked -p native-client -- --headless --ticks 120 --workers 2
       - name: Launcher smoke
         run: cargo run --locked -p native-launcher -- smoke --ticks 120 --workers 2
+      - name: SDK text metadata smoke
+        run: cargo run --locked -p native-assets -- inspect crates/dat/tests/fixtures/sdk_safe_v1.dat --workers 2 --strict --source-kind sdk
       - name: Install software Vulkan for rendering checks
         if: runner.os == 'Linux'
         run: sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers xvfb

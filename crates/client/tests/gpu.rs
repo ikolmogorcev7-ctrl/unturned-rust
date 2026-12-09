@@ -26,6 +26,8 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
             "--validation",
             "--workers",
             "2",
+            "--recreate-at-frame",
+            "30",
         ])
         .arg("--capture")
         .arg(&capture_path)
@@ -69,6 +71,25 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
     assert_eq!(report["validation_enabled"], true);
     assert_eq!(report["validation_errors"], 0);
     assert_eq!(report["presented_frames"], 90);
+    assert_eq!(report["forced_swapchain_recreation"], true);
+    assert!(
+        report["swapchain_builds"].as_u64().unwrap() >= 2,
+        "GPU probe must exercise swapchain rebuilding"
+    );
+    let mesh = &report["mesh"];
+    assert_eq!(mesh["static_geometry_builds"], 1);
+    assert_eq!(
+        mesh["static_uploads"], 1,
+        "static geometry must remain resident across frames"
+    );
+    let uncached_bytes = (mesh["static_vertices"].as_u64().unwrap()
+        + mesh["dynamic_vertices"].as_u64().unwrap())
+        * 24
+        * 90;
+    assert!(
+        mesh["uploaded_vertex_bytes"].as_u64().unwrap() < uncached_bytes / 2,
+        "GPU geometry writes must be materially smaller than uploading the full scene every frame"
+    );
     let player = &report["player"];
     assert_eq!(player["scripted"], true);
     assert_eq!(player["ticks"], 90);
