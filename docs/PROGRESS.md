@@ -349,3 +349,10 @@ realtime-player-smoke проверяет обычный clock. Эти правк
 два отдельныхGPU-теста, fmt/Clippy/release PASS. Предыдущий циклCI зелёный
 для4f21d5e; на новыйfixcommitзапускаетсясобственныйCI. Кэшschema1неизменён,
 повторныйимпортне требуется. DesktopповторнозапускаетобновлённыйexeнаD.
+
+Исправления опубликованы в `4cd3cc0` (10 декабря). Итог139CPU/process tests,
+2GPU-tests, release/fmt/Clippy PASS. Реальныйrealtime300-frameпрогонподтвердил
+144Hz/FIFO/interpolation,60Hzsimulation,validation0. Сводкадо/послеиSHAкэша:
+`docs/reports/2026-12-10-player-motion.json`. CIточного4cd3cc0:
+https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48318772905
+— пока выполняется, результат ещё не объявлен зелёным.
