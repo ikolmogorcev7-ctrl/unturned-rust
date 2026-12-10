@@ -10,6 +10,11 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- Последний принятый код: INT-002 `527dba5`; PR №4/№5 объединены,
+  Windows/Linux-Vulkan/MSRV CI PASS. [Receipt](reports/2026-12-10-integration-2.json).
+  Пользовательская сборка остаётся `releases/int-001-1bc11ca`, cache schema2.
+- Следующий шаг: ведущий DATA-001B, №2 CONTENT-003, №3 GPU-003.
+  Звук CONTENT-004/AUDIO-001 — следующая отдельная волна после этой подготовки.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
   конкретный минимальный ПК ещё не определён и не проверен.
@@ -836,3 +841,36 @@ identity/bindings, не весь DATA-001: shader/channel/vertex semantics и sc
 migration остаются DATA-001B до принятого GPU-002. Общий cache/ namespace
 защищён от изменений №2/№3. Published client/cache сохранены побайтно;
 в пользовательский launcher новый неиспользуемый API не публиковался.
+
+## INT-002: Workshop и требования материалов приняты — 10 декабря 2026
+
+PR №4 exactb06549f принят mergea15bff6:11 SDK/Rust source hashes и8 synthetic
+CPU references сверены ведущим, независимое review без blockers. Это требования
+и эталоны; production shader/material pipeline прежний. UnityStandard includes
+и original runtime golden остаются недоступны, BRDF/normal packing не угаданы.
+
+PR №5 exact01a8a7c принят merge527dba5 после review и зелёного exact worker CI.
+Локальный premerge tree74408bb4 совпал с GitHub merge tree. fmt/Clippy/release,
+309 workspace test invocations (19 повторяют модули),53 no-default lib +8
+Workshop CLI/library tests,8 material references PASS. Общий
+[CI48489522019](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48489522019)
+точного527dba5:Windows,Ubuntu/Vulkan,MSRV1.88 PASS; PR-only ownership job ожидаемо
+skipped. Новая scope policy CONTENT-003/GPU-003 локально21cases PASS.
+
+Integrated release CLI повторил synthetic Workshop report byte-identically:
+SHAe9b6fa07,6packages/15files/22nodes/1GUIDconflict/1cycle/missing999. Реального
+Workshop root304930 нет; CLI сообщил not_found и не создал папку. Наличие
+offline inventory не означает Steam ownership или runtime mod compatibility.
+Полный sanitised receipt: reports/2026-12-10-integration-2.json; сырые ассеты
+и отчёты с оригинальным payload в Git не добавлялись.
+
+Published int-001 client/cache и SDK notices сохранены побайтно. Новые binaries
+в desktop launcher не публиковались: текущая волна не меняла игровую графику.
+Main не сливался. DEPENDENCIES повторно сверяет Cargo.lock, пути runtime на D
+и запуск; новых библиотек нет. Агентские worktrees не переключались ведущим.
+
+Следующий шаг: №1 DATA-001B общий material/channel/vertex контракт; №2
+CONTENT-003 authored tangent/UV1/color presence/dimension; №3 GPU-003 backend
+SRGB/linear calibration. Назначения, границы и acceptance — TASKS/AGENTS.
+GPU-004 после этой подготовки. Звук CONTENT-004/AUDIO-001 — следующая отдельная
+волна, сначала шаги/прыжок/приземление; полного shader parity не ждёт.

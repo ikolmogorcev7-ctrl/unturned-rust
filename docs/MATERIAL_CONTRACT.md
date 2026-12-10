@@ -20,7 +20,7 @@ Audit graph не становится runtime DTO автоматически: `s
 | Compatibility | Версия, legacy/reimport policy: schema2 не содержит исходных normals/tangents и не восстанавливает их без данных |
 | Ownership | Assets — проверенные CPU-данные, renderer — GPU-ресурсы, simulation независима; editor использует тот же контракт |
 
-В GPU-002 агент №3 готовит `docs/agents/agent-3/MATERIAL_REQUIREMENTS.md`:
+В принятом GPU-002 агент №3 подготовил `docs/agents/agent-3/MATERIAL_REQUIREMENTS.md`:
 таблицу двух обнаруженных shader families и существенных properties/pass states
 со ссылками/hash исходников; channels/spaces; null textures/alpha/missing normals;
 отличия от baked preview. Нужны маленькие synthetic reference fixtures без
@@ -30,8 +30,35 @@ original payload, expected invariants и способ проверки. Недо
 Ведущий после требований выбирает минимальный полный material slice и
 реализует формат/валидацию/версию в отдельном PR. Нужны roundtrip, invalid
 references, finite/range/byte budgets, provenance и однозначная schema2/reimport
-политика. После этого GPU-003 подключает slice к production renderer.
+политика. После этого GPU-004 подключает slice к production renderer.
 Этот документ не означает готовности DTO, миграции или оригинального освещения.
+
+## DATA-001B после приёмки GPU-002
+
+Требования приняты в PR4:11source hashes и8 synthetic references проверены;
+отсутствие UnityStandard includes/original runtime golden сохранено как pending.
+Нельзя выдумывать BRDF, normal packing, raw Texture2D encoding или effective
+default по одному имени свойства. Код полного DTO и миграция ещё не готовы.
+
+Минимальная полевая матрица: отдельные material/shader source references,
+template/workflow/version/evidence; authored scalar/colorRGBA occurrences,
+keywords/tags/queue/disabled passes; texture metadata отдельно от подтверждённого
+encoding/sampler/UV set; raw fixed/bound state отдельно от effective depth/cull/
+blendRGB/alpha/mask с причиной; primitive→material link, authored position/
+normal/tangent sign/color/UV availability/spaces и отдельный lighting input.
+Дубли разрешаются только явной политикой, без случайного last-wins.
+
+CONTENT-003 сохраняет mesh channels без потери размерности. GPU-003 проверяет
+explicit SRGB/linear backend sampling независимо от scene DTO. Первый GPU-004
+исполняемый контроль — synthetic opaque unlit/base-color calibration с known
+sRGB RGBA,UV0/per-slot transform,explicit state/target/readback и alpha без
+opaque cutoff. Это проверка data→GPU/conversion/flip/binding, не Standard BRDF.
+Source-compatible этап требует конкретного shader/pass/variant с подтверждённой
+sampling/default/state семантикой; недоступные includes не заменяются догадками.
+
+Schema2 остаётся legacy baked-preview путём. Raw normals/tangents/material alpha
+нельзя восстановить из baked RGB: нужен reimport либо безопасный отказ.
+Существующий cache2 автоматически не переосвещается и не считается новым DTO.
 
 ## DATA-001A: независимый фундамент идентичности и bindings
 

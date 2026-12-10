@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 9 декабря 2026. Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, INT-002 (`527dba5`). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -11,9 +11,12 @@
 | --- | --- |
 | Активная рабочая копия | `D:\UnturnedRust\repo` |
 | SDK, отчёты, исследовательские инструменты | `D:\UnturnedRust\session` |
-| Cargo registry/cache | `D:\UnturnedRust\cargo-home` |
-| Сборки | `D:\UnturnedRust\repo\target` |
-| Временная распаковка/тесты | `D:\UnturnedRust\temp` |
+| Изолированные runtime агентов №1/№2/№3 | `D:\UnturnedRust\agents\agent-N\` |
+| Cargo registry/cache агента | `D:\UnturnedRust\agents\agent-N\cargo-home` |
+| Сборки агента | `D:\UnturnedRust\agents\agent-N\target` |
+| Временная распаковка/тесты агента | `D:\UnturnedRust\agents\agent-N\temp` |
+| Изменяемый кэш и результаты агента | `D:\UnturnedRust\agents\agent-N\cache`, `outputs` |
+| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\int-001-1bc11ca` |
 | Локальный кэш оригинального контента | `D:\UnturnedRust\cache` |
 | Original Unturned, только чтение | `D:\SteamLibrary\steamapps\common\Unturned` |
 | Зафиксированный U3 SDK | `D:\UnturnedRust\session\work\u3-sdk` |
@@ -22,6 +25,13 @@
 HEAD и чужие изменения, прежде чем продолжать. Не создавать проектную копию,
 кэш или временные ассеты в `.codex` на C. Компилятор использует общую установку
 Rust; перенос/удаление этой установки не является задачей проекта.
+
+Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
+Сейчас №2 назначен CONTENT-003, №3 — GPU-003; общий DATA-001B принадлежит
+ведущему. GPU-004 зависит от всех трёх результатов. CONTENT-004/AUDIO-001
+идут следующей отдельной волной после текущей подготовки материалов.
+Принятые PR №4/№5 и проверки объединённого кода —
+[receipt INT-002](reports/2026-12-10-integration-2.json).
 
 ## Связи модулей
 
@@ -53,7 +63,10 @@ scope и отличие diagnostic acquire wait описаны в PERFORMANCE.
 
 ## Библиотеки
 
-Версии ниже сверены с текущим lock. SPDX-выражение лицензии конкретного пакета
+Версии ниже повторно сверены с текущим lock 10 декабря. DATA-001A, CONTENT-002
+и GPU-002 новых библиотек не добавили; Cargo manifests/lock не изменялись.
+Точный Cargo.lock SHA-256: `33450e4550a2beb17edb7fa1f05cfd2d93ad3637c7364de586aa745eaae41021`.
+SPDX-выражение лицензии конкретного пакета
 проверять по его Cargo metadata/исходникам перед поставкой сборки.
 
 | Библиотека | Версия в lock | Для чего |
@@ -113,23 +126,32 @@ UnityFS оригинального core сообщает Unity `2022.3.62f3`; э
 SDK `[x,y,z]` → `[x,y,-z]`, строки высот и winding меняются один раз.
 New-player spawn использует `Provider.loadPlayerSpawn`: точка +0.5м по Y;
 это не общий offset для всех телепортаций/сохранений.
-Schema кэша 2 содержит Ladder trigger volumes и stable instance refs. Старый schema1 требует повторного импорта; текущий desktop уже использует tutorial-locomotion.native-scene.json.
+Schema кэша 2 содержит Ladder trigger volumes и stable instance refs. Старый
+schema1 требует повторного импорта. Текущий desktop запускает опубликованный
+`int-001-1bc11ca` через `D:\UnturnedRust\play-tutorial.cmd` с
+`D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json`.
+Новый `cache::materials` — отдельный входной контракт, не schema3 сцены;
+его наличие не означает переход опубликованного рендерера на новые материалы.
 
 ## Сборка на этом ПК
 
-Обычная сборка и проверки через D-обёртку:
+Обычная сборка и проверки через изолированную обёртку своей рабочей копии
+(№2/№3 подставляют свой номер и используют только свой worktree):
 
 ```powershell
-& 'D:\UnturnedRust\build.ps1' build --release --workspace --locked
-& 'D:\UnturnedRust\build.ps1' test --workspace --locked
-& 'D:\UnturnedRust\build.ps1' -CargoArgs @('fmt','--all','--','--check')
-& 'D:\UnturnedRust\build.ps1' -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')
+.\tools\dev.ps1 -Agent 1 -CargoArgs @('build','--release','--workspace','--locked')
+.\tools\dev.ps1 -Agent 1 -CargoArgs @('test','--workspace','--locked')
+.\tools\dev.ps1 -Agent 1 -CargoArgs @('fmt','--all','--','--check')
+.\tools\dev.ps1 -Agent 1 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')
 ```
 
 Для `-p` и аргументов после `--` использовать именно массив `-CargoArgs`:
 PowerShell может воспринять их как параметры самой обёртки.
-Без неё явно установить CARGO_HOME, CARGO_TARGET_DIR, TEMP и TMP на пути D
-из таблицы. Не менять глобальные переменные HOME/CODEX_HOME.
+Обёртка задаёт CARGO_HOME, CARGO_TARGET_DIR, TEMP и TMP на пути D из таблицы.
+GPU-проверки запускать через её `-Gpu`, который берёт общий exclusive lock
+`D:\UnturnedRust\coordination\gpu.lock`. Старые `D:\UnturnedRust\build.ps1`,
+`repo\target` и общий cargo-home сохранены для ведущего; №2/№3 их не используют.
+Не менять глобальные переменные HOME/CODEX_HOME.
 
 Windows: Rust MSVC и Visual Studio C++ Build Tools, Vulkan driver. Для GPU-тестов
 нужен Khronos validation layer; его проверенная локальная копия:
