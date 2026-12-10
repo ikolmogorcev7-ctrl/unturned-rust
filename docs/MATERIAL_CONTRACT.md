@@ -94,3 +94,7 @@ ownership policy21cases PASS. Независимое статическое revi
 
 Подмодуль работает без import-bundles. Владелец cache.rs и cache/ — ведущий;
 агенты контента/графики используют принятый API после согласования общей базы.
+
+Source7f8af3b прошёл [CI48484442452](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48484442452):
+Windows,Ubuntu/Vulkan,MSRV1.88 PASS. Exact source/hash, локальные проверки и
+границы сохранены в [material-inputs receipt](reports/2026-12-10-material-inputs.json).
