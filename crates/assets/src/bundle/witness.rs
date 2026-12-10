@@ -886,12 +886,15 @@ fn bind_colliders(
                     );
                 }
             }
-            if let Some(owner) = binding.owner_to_root.first() {
-                if !collider_member(&nodes[*owner], surface) {
-                    binding.status = WitnessStatus::OwnerMismatch;
-                    binding.diagnostic=Some("Accepted collider is not a unique reciprocal component of its claimed owner".into());
-                    contradictions.insert(*owner);
-                }
+            if let Some(owner) = binding.owner_to_root.first()
+                && !collider_member(&nodes[*owner], surface)
+            {
+                binding.status = WitnessStatus::OwnerMismatch;
+                binding.diagnostic = Some(
+                    "Accepted collider is not a unique reciprocal component of its claimed owner"
+                        .into(),
+                );
+                contradictions.insert(*owner);
             }
         }
         budget.charge(&binding)?;
