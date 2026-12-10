@@ -316,7 +316,7 @@ impl QueryBudget {
     }
     fn charge(&mut self, count: usize) -> Result<(), String> {
         let next = self
-            .reads
+            .units
             .checked_add(count)
             .filter(|n| *n <= MAX_SOURCE_WORK)
             .ok_or("Surface owner/hierarchy exceeds32768 work units per prefab")?;
