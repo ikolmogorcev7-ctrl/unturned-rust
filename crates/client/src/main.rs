@@ -123,6 +123,8 @@ struct Report {
     height: u32,
     player: Option<PlayerReport>,
     mesh: MeshReport,
+    texture_upload: Option<renderer::TextureStats>,
+    cull_mode: Option<&'static str>,
     swapchain_builds: u64,
     forced_swapchain_recreation: bool,
     vertex_stride: usize,
@@ -211,6 +213,7 @@ struct GpuInfo {
     width: u32,
     height: u32,
     mesh: MeshReport,
+    texture_upload: renderer::TextureStats,
     swapchain_builds: u64,
     forced_swapchain_recreation: bool,
     monitor_refresh_hz: Option<f64>,
@@ -224,6 +227,7 @@ impl GpuInfo {
             width,
             height,
             mesh: MeshReport::default(),
+            texture_upload: renderer.texture_stats(),
             swapchain_builds: renderer.swapchain_builds(),
             forced_swapchain_recreation: false,
             monitor_refresh_hz: window
@@ -306,6 +310,8 @@ fn finish(
         mesh: gpu
             .as_ref()
             .map_or_else(MeshReport::default, |info| info.mesh),
+        texture_upload: gpu.as_ref().map(|info| info.texture_upload),
+        cull_mode: gpu.as_ref().map(|_| "BACK"),
         swapchain_builds: gpu.as_ref().map_or(0, |info| info.swapchain_builds),
         forced_swapchain_recreation: gpu
             .as_ref()

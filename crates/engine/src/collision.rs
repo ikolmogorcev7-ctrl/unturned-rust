@@ -8,7 +8,7 @@ use crate::{Aabb, POSITION_LIMITS};
 use std::fmt;
 
 mod capsule;
-pub use capsule::{Capsule, overlaps_capsule_aabb, sweep_capsule_aabb};
+pub use capsule::{Capsule, overlaps_capsule_aabb, sweep_capsule_aabb, sweep_capsule_triangle};
 
 pub const MAX_STATIC_TRIANGLES: usize = 100_000;
 const LEAF_TRIANGLES: usize = 4;

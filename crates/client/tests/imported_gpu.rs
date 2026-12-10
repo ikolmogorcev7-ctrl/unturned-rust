@@ -80,6 +80,61 @@ fn imported_fixture() -> SceneCache {
     }
 }
 
+/// A front-facing, heavily minified checker must converge to the linear-light
+/// average. A solid blue foreground triangle has the opposite winding, so its
+/// complete absence verifies real raster culling rather than a report string.
+fn texture_filtering_fixture() -> SceneCache {
+    let mut scene = imported_fixture();
+    scene.map = "synthetic-mip-filtering-and-backface-culling".into();
+    scene.texture_side = 64;
+    scene.textures = vec![
+        TextureLayer {
+            id: "synthetic/solid-red-terrain".into(),
+            rgba: [255, 0, 0, 255].repeat(64 * 64),
+        },
+        TextureLayer {
+            id: "synthetic/minified-black-white-checker".into(),
+            rgba: (0..64)
+                .flat_map(|y| {
+                    (0..64).flat_map(move |x| {
+                        let value = if (x + y) % 2 == 0 { 0 } else { 255 };
+                        [value, value, value, 255]
+                    })
+                })
+                .collect(),
+        },
+        TextureLayer {
+            id: "synthetic/solid-blue-reverse-face".into(),
+            rgba: [0, 0, 255, 255].repeat(64 * 64),
+        },
+    ];
+    for (vertex, uv) in scene.vertices[6..9]
+        .iter_mut()
+        .zip([[0., 0.], [64., 0.], [32., 64.]])
+    {
+        vertex.uv = uv;
+    }
+    for (position, uv) in [[-4., 6., -6.], [-3., 9., -6.], [-2., 6., -6.]]
+        .into_iter()
+        .zip([[0., 0.], [0.5, 1.], [1., 0.]])
+    {
+        scene.vertices.push(RenderVertex {
+            position,
+            color: [1.; 3],
+            uv,
+            texture: 2,
+        });
+    }
+    scene.instances[0].asset_name = "synthetic-minified-checker".into();
+    scene.instances.push(Instance {
+        id: "synthetic/reverse-face/1".into(),
+        asset_guid: "5".repeat(32),
+        asset_name: "synthetic-blue-reverse-face".into(),
+        vertices: [9, 12],
+    });
+    scene
+}
+
 /// A separate semantic ladder and a thin physical landing, with clear headroom.
 /// The script approaches at ground level, climbs, then steps over the 0.15 m lip.
 /// Both its collider and visible upper face have the same 2.65 m landing height.
@@ -407,6 +462,84 @@ fn imported_scene_keeps_textures_resident_and_player_on_its_heightfield() {
         yellow * 500 >= pixel_count,
         "at least 0.2% of the capture must show texture layer 1 (yellow model)"
     );
+}
+
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn imported_mips_filter_distant_checker_and_cull_reverse_faces_after_recreation() {
+    let run = run_imported_gpu(texture_filtering_fixture());
+    let report = &run.report;
+    assert_eq!(report["mode"], "vulkan");
+    assert_eq!(report["validation_enabled"], true);
+    assert_eq!(report["validation_errors"], 0);
+    assert_eq!(report["presented_frames"], 90);
+    assert_eq!(report["bodies"], 0);
+    assert_eq!(report["cull_mode"], "BACK");
+    assert_eq!(report["forced_swapchain_recreation"], true);
+    assert!(report["swapchain_builds"].as_u64().unwrap() >= 2);
+    let texture = &report["texture_upload"];
+    assert_eq!(texture["side"], 64);
+    assert_eq!(texture["layers"], 3);
+    assert_eq!(texture["mip_levels"], 7);
+    assert_eq!(texture["upload_bytes"], 65_532);
+    let anisotropy = texture["anisotropy"].as_f64().unwrap();
+    assert!((1.0..=8.0).contains(&anisotropy));
+    let mesh = &report["mesh"];
+    assert_eq!(mesh["static_vertices"], 12);
+    assert_eq!(mesh["dynamic_vertices"], 0);
+    assert_eq!(mesh["static_geometry_builds"], 1);
+    assert_eq!(mesh["dynamic_geometry_builds"], 0);
+    assert_eq!(mesh["static_uploads"], 1);
+    assert_eq!(mesh["dynamic_uploads"], 0);
+    assert_eq!(
+        mesh["uploaded_vertex_bytes"].as_u64().unwrap(),
+        12 * report["vertex_stride"].as_u64().unwrap(),
+    );
+
+    let decoder = png::Decoder::new(BufReader::new(
+        File::open(&run.capture_path).expect("GPU run wrote filtering capture"),
+    ));
+    let mut reader = decoder.read_info().expect("decode filtering PNG header");
+    let mut pixels = vec![0; reader.output_buffer_size().unwrap()];
+    let info = reader
+        .next_frame(&mut pixels)
+        .expect("decode filtering frame");
+    assert!(info.width >= 320 && info.height >= 200);
+    assert_eq!(info.color_type, png::ColorType::Rgba);
+    assert_eq!(info.bit_depth, png::BitDepth::Eight);
+    let mut neutral = 0usize;
+    let mut averaged_gray = 0usize;
+    let mut red = 0usize;
+    let mut blue = 0usize;
+    for rgba in pixels[..info.buffer_size()].as_chunks::<4>().0 {
+        assert_eq!(rgba[3], 255);
+        red += usize::from(rgba[0] > 200 && rgba[1] < 40 && rgba[2] < 40);
+        blue += usize::from(rgba[2] > 200 && rgba[0] < 40 && rgba[1] < 40);
+        if rgba[0].abs_diff(rgba[1]) <= 4 && rgba[1].abs_diff(rgba[2]) <= 4 {
+            neutral += 1;
+            averaged_gray += usize::from(rgba[..3].iter().all(|c| (175..=201).contains(c)));
+        }
+    }
+    let pixel_count = info.buffer_size() / 4;
+    println!(
+        "Filtering pixels: {red} red, {neutral} checker, {averaged_gray} near sRGB188, {blue} blue"
+    );
+    assert!(
+        red * 100 >= pixel_count,
+        "red texture layer must remain visible"
+    );
+    assert!(
+        neutral * 500 >= pixel_count,
+        "the checker triangle must remain visible"
+    );
+    // At least 95% of the visible checker must converge near encoded linear
+    // 0.5 (sRGB188). Merely finding some gray pixels would also pass an aliased
+    // level-zero checker because bilinear sampling occasionally averages it.
+    assert!(
+        averaged_gray * 100 >= neutral * 95,
+        "distant checker must converge to its linear-light mip average",
+    );
+    assert_eq!(blue, 0, "reverse-facing foreground triangle must be culled");
 }
 
 #[test]

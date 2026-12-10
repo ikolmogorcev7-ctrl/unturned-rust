@@ -205,3 +205,15 @@ apex1.114944м. Ошибкой был grounded-only допуск UP→XZ→DOWN:
 прыжка, реальная верхняя нормаль опоры и общий height-budget; константы
 прыжка не усилены. Это адаптация текущего AABB, не полный Unity capsule.
 Источники/тесты/границы: [TABLE_JUMP.md](TABLE_JUMP.md).
+
+## Поверхности и крутые контакты Tutorial
+
+Сопоставлены исходные Landscape/heightmap/Holes, Tutorial mesh-пол и
+Tank_Fuel_0 render/physical mesh плюс enabled CLIP. Геометрия сохранена.
+Устранены native-завышение опоры и остановка падения на крутой грани;
+полный source slide16/friction/air feedback ещё не перенесён. Импортируются
+исходные vertex normals; checked shader passes требуют Back culling и
+LEqual, что отражено в pipeline. Mip/AF исправляют preview sampling;
+оригинальные lighting, specular, decals и terrain shader ещё отсутствуют.
+Доказательства, pinned SDK ссылки и ограничения:
+[SURFACE_CONTACT.md](SURFACE_CONTACT.md).

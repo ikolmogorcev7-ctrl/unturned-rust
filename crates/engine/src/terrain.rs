@@ -5,12 +5,23 @@
 //! X varying fastest. Every cell is split along its minimum-X/Z to maximum-X/Z
 //! diagonal; `cell_triangles` is the authoritative presentation topology.
 
+use crate::collision::{Capsule, sweep_capsule_triangle};
 use crate::{PLAYER_HEIGHT, POSITION_LIMITS};
 use std::fmt;
 
 pub const MAX_HEIGHT_SAMPLES: usize = 1_048_576;
 /// Keeps a standing player's footprint query to at most 5 by 5 grid cells.
 pub const MIN_HEIGHT_SPACING: f32 = 0.25;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TerrainSupport {
+    /// Lowest nonpenetrating foot height for the rounded lower hemisphere.
+    pub height: f32,
+    /// Radial contact normal of the lower sphere, including edges/ridges.
+    pub normal: [f64; 3],
+    /// Plane normal of the contacted authoritative heightfield triangle.
+    pub surface_normal: [f64; 3],
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct HeightField {
@@ -197,6 +208,70 @@ impl HeightField {
         Some(outward_above(highest))
     }
 
+    /// Exact rounded-foot support against local rendered cell triangles. The
+    /// rectangular maximum only bounds the initial sweep height; it is never
+    /// assigned as the support height. A capsule's lower hemisphere is enough
+    /// for a heightfield without overhangs, including its prone-sphere stance.
+    /// The complete circular footprint must fit in the bounded patch.
+    /// No per-query allocation or BVH construction is performed.
+    pub fn capsule_support(&self, center: [f32; 2], radius: f32) -> Option<TerrainSupport> {
+        if !radius.is_finite() || radius < 0.000001 {
+            return None;
+        }
+        let min = center.map(|value| outward_below(f64::from(value) - f64::from(radius)));
+        let max = center.map(|value| outward_above(f64::from(value) + f64::from(radius)));
+        let lower = self.grid_point(min)?;
+        let upper = self.grid_point(max)?;
+        let first: [usize; 2] = std::array::from_fn(|axis| {
+            (lower[axis].floor() as usize).min(self.dimensions[axis] - 2)
+        });
+        let last: [usize; 2] = std::array::from_fn(|axis| {
+            (upper[axis].floor() as usize).min(self.dimensions[axis] - 2)
+        });
+        if (last[0] - first[0] + 1).checked_mul(last[1] - first[1] + 1)? > 4096 {
+            return None;
+        }
+        let ceiling = f64::from(self.max_height_in_rect(min, max)?) + 0.001;
+        let floor = f64::from(self.height_at(center[0], center[1])?) - 0.001;
+        let distance = ceiling - floor;
+        let radius = f64::from(radius);
+        let sphere = Capsule::new(
+            [f64::from(center[0]), ceiling, f64::from(center[1])],
+            2.0 * radius,
+            radius,
+        )
+        .ok()?;
+        let delta = [0.0, -distance, 0.0];
+        let mut nearest = None;
+        for z in first[1]..=last[1] {
+            for x in first[0]..=last[0] {
+                for triangle in self.cell_triangles(x, z)? {
+                    if let Some(hit) = sweep_capsule_triangle(&sphere, &triangle, delta)
+                        && nearest
+                            .as_ref()
+                            .is_none_or(|old: &crate::collision::SweepHit| {
+                                hit.fraction < old.fraction
+                                    || (hit.fraction == old.fraction
+                                        && hit.surface_normal[1] > old.surface_normal[1])
+                            })
+                    {
+                        nearest = Some(hit);
+                    }
+                }
+            }
+        }
+        let hit = nearest?;
+        Some(TerrainSupport {
+            // The point directly below the center is part of the footprint.
+            // This analytic lower bound also preserves exact flat elevations
+            // when subtracting the sweep distance incurs f64 cancellation.
+            height: outward_above(ceiling - distance * hit.fraction)
+                .max(self.height_at(center[0], center[1])?),
+            normal: hit.normal,
+            surface_normal: hit.surface_normal,
+        })
+    }
+
     fn grid_point(&self, point: [f32; 2]) -> Option<[f64; 2]> {
         if (0..2).any(|axis| {
             !point[axis].is_finite()
@@ -253,9 +328,120 @@ fn outward_above(value: f64) -> f32 {
     }
 }
 
+fn outward_below(value: f64) -> f32 {
+    let rounded = value as f32;
+    if f64::from(rounded) > value {
+        rounded.next_down()
+    } else {
+        rounded
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rounded_support_matches_analytic_rotated_planes_and_f32_world_coordinates() {
+        for origin in [[0.0, 0.0], [-3000.125, 1000.3], [3000.125, -1000.3]] {
+            for gradient in [[0.0_f32, 0.0], [0.25, 0.0], [-0.5, 0.25], [0.5, -0.5]] {
+                let heights = (0..4)
+                    .flat_map(|z| {
+                        (0..4).map(move |x| 10.0 + gradient[0] * x as f32 + gradient[1] * z as f32)
+                    })
+                    .collect();
+                let field = HeightField::new(origin, 1.0, [4, 4], heights).unwrap();
+                let center = [origin[0] + 1.25, origin[1] + 1.25];
+                let radius = 0.4_f32;
+                let support = field.capsule_support(center, radius).unwrap();
+                let expected = f64::from(field.height_at(center[0], center[1]).unwrap())
+                    + f64::from(radius)
+                        * ((1.0 + f64::from(gradient[0]).powi(2) + f64::from(gradient[1]).powi(2))
+                            .sqrt()
+                            - 1.0);
+                assert!(
+                    (f64::from(support.height) - expected).abs() < 0.00001,
+                    "origin {origin:?} gradient {gradient:?}: {support:?}, expected {expected}"
+                );
+                let mut triangles = Vec::new();
+                for z in 0..3 {
+                    for x in 0..3 {
+                        triangles.extend(field.cell_triangles(x, z).unwrap())
+                    }
+                }
+                let scene = crate::collision::StaticTriangleScene::new(triangles).unwrap();
+                let sphere = Capsule::new(
+                    [
+                        f64::from(center[0]),
+                        f64::from(support.height),
+                        f64::from(center[1]),
+                    ],
+                    0.8_f64,
+                    0.4_f64,
+                )
+                .unwrap();
+                assert!(scene.first_overlap_capsule(&sphere).is_none());
+                assert!(
+                    (support.normal[1]
+                        - (1.0 + f64::from(gradient[0]).powi(2) + f64::from(gradient[1]).powi(2))
+                            .sqrt()
+                            .recip())
+                    .abs()
+                        < 0.00001
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn rounded_support_ignores_square_corner_peaks_and_matches_complete_triangle_scene() {
+        let mut heights = vec![0.0; 81];
+        heights[4 * 9 + 4] = 3.0;
+        let field = HeightField::new([0.0; 2], 0.25, [9, 9], heights).unwrap();
+        let center = [0.6; 2];
+        let radius = 0.4_f32;
+        let support = field.capsule_support(center, radius).unwrap();
+        let square = field.max_height_in_rect([0.2; 2], [1.0; 2]).unwrap();
+        assert!(support.height < square - 0.2);
+        let mut triangles = Vec::new();
+        for z in 0..8 {
+            for x in 0..8 {
+                triangles.extend(field.cell_triangles(x, z).unwrap())
+            }
+        }
+        let scene = crate::collision::StaticTriangleScene::new(triangles).unwrap();
+        let sphere = Capsule::new(
+            [f64::from(center[0]), 4.0, f64::from(center[1])],
+            2.0 * f64::from(radius),
+            f64::from(radius),
+        )
+        .unwrap();
+        let hit = scene.sweep_capsule(&sphere, [0.0, -4.0, 0.0]).unwrap();
+        assert!((f64::from(support.height) - (4.0 - 4.0 * hit.fraction)).abs() < 0.00001);
+        let resting = sphere
+            .with_feet([
+                f64::from(center[0]),
+                f64::from(support.height),
+                f64::from(center[1]),
+            ])
+            .unwrap();
+        assert!(scene.first_overlap_capsule(&resting).is_none());
+        assert!(support.normal[1] > 0.0);
+    }
+
+    #[test]
+    fn rounded_support_preserves_flat_zero_and_rejects_unbounded_or_outside_queries() {
+        let field = HeightField::new([0.0; 2], 1.0, [3, 3], vec![0.0; 9]).unwrap();
+        assert_eq!(field.capsule_support([1.0; 2], 0.4).unwrap().height, 0.0);
+        for (center, radius) in [
+            ([0.0; 2], 0.4),
+            ([1.0; 2], 0.0),
+            ([f32::NAN, 1.0], 0.4),
+            ([1.0; 2], f32::INFINITY),
+        ] {
+            assert!(field.capsule_support(center, radius).is_none());
+        }
+    }
 
     #[test]
     fn grid_validation_rejects_bad_dimensions_coordinates_and_samples() {

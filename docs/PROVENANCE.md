@@ -262,3 +262,21 @@ SHA-25612a50ead365a66c3dc8abf54ef89f6418c3a334e99df5f664fae7a40ce9a8526.
 Он объясняет различие airborne/grounded step; код/библиотека PhysX не
 включались и Unity не подключалась. [Точные ссылки и границы](TABLE_JUMP.md).
 Основная source-cache геометрия и SDK notices не изменяются.
+
+## Нормали и поверхности Tutorial — 10 декабря 2026
+
+Повторный импорт читает vertex normals из тех же оригинальных mesh и
+преобразует их обратной транспонированной матрицей. Новый preview-cache
+SHA256 a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771:
+все поля, кроме baked vertex colors, равны прежнему ab1cd022. Исходные
+positions, UV, высоты, collider, текстуры, ladder volumes и33source records
+не изменились. Schema2 сохранена; original mesh normals применены offline,
+нового runtime normal-map/shader-паритета не заявлено. Диагностик отсутствия
+normals на этих6импортированных asset types нет.
+
+Исходные compiled shader states всех6типов подтверждают Back/LEqual;
+состояния считывались для аудита, оригинальный shader-код в Vulkan не
+включался. Native mip-фильтр написан отдельно, без новых зависимостей.
+SDK LICENSE/THIRDPARTYNOTICES сохраняют прежние SHA256. Кэши, исходные ассеты
+и PNG с оригинальным контентом остаются локально на D, в Git не добавляются.
+Источники и ограничения: [SURFACE_CONTACT](SURFACE_CONTACT.md).

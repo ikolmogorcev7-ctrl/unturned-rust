@@ -632,3 +632,44 @@ terrain/skin/airfeedback описаны явно, полногоCCTпарите�
 по зависимостям. Нерешённыйterrain/slopeконтракт сохраняется вочереди;
 не расширять массовуюсимуляцию/карту без этихпроверок. Пользовательские
 идеи и техническиеуточнения сохранятьвBACKLOG, не прерывая текущийэтап.
+
+## Поверхности Tutorial и зависание на баке — 10 декабря 2026
+
+Устранено зависание на крутой грани Tank_Fuel_0: DOWN больше не обнуляет
+скорость без ходячей опоры, остаток падения скользит без нового подъёмного
+импульса. Исходный CLIP сохранён. Валидный 120-tick сценарий падает на пол
+к tick20, airborne stationary ticks0, strict capsule overlap0. Полный
+friction/slide16/air-feedback SDK этим исправлением не переносится.
+
+Точная округлая terrain-опора вместо квадратного максимума убрала ложное
+завышение на 11,4 см в нижней комнате: feet17,8253498 на настоящем mesh-полу
+вместо17,9393082. Исходный ландшафт не выравнивался. Heightmap и активный
+Landscape не выявили ошибки высот или скрытой hole-маски; вид в запущенном
+оригинальном Unturned в той же точке ещё не сравнивался.
+
+Renderer: полные mip-цепочки с RGB в линейном свете, trilinear, AF до8× при
+поддержке GPU; исходные vertex normals при импорте; Back culling и LEqual
+как у проверенных исходных shader passes. Новый schema2-cache a7232e7e:
+все non-color поля равны прежнему, включая positions/UV/terrain/colliders/
+sources/textures/ladders. Изменились цвета17837вершин; terraincolors прежние.
+Старый cache сохранён, файлы Steam только читались.
+
+Локально218обычных тестов,6GPU test functions/7fixture runs,fmt/Clippy/release
+PASS. Image-test: minified checker около gray188 и отсутствие backface;
+frozen baseline даёт муар и951синий пиксель, новый кадр — 0 синих и100% gray.
+Actual Tutorial seam before/after PNG просмотрены: полосы фильтруются ровнее.
+Static capture не доказывает отсутствие всех temporal artifacts.
+Original Vulkan table/ladder/crouch/prone PASS:0stalls,141climb ticks,
+grounded,validation0,10mips. Независимый CPU726/726+3058/3058,strict overlap0.
+
+420000 terrain queries:0alloc/0realloc, median0,967/1,681/8,304мкс по трём
+сценариям. Mips7×512²:10levels,9786700logical bytes (+2446668), CPU build
+83,77мс разово. 1080p/FIFO720frames: GPUmean0,334→0,291мс, p99frame7,847→
+8,326мс. Это короткий общий профиль изменений, не доказательство ускорения
+каждой функции или60FPS старогоПК. Источники и пределы:
+[SURFACE_CONTACT](SURFACE_CONTACT.md), [PERFORMANCE](PERFORMANCE.md).
+
+Следующий контроль: точный source commit и удалённый CI, receipt с профилем
+и fingerprints, desktop launcher на новый проверенный cache. Оригинальные
+lighting/shaders/terrain normals, terrain CCD/Unity diagonal/полный CCT
+parity остаются открытыми.

@@ -9,6 +9,55 @@ const CONTACT_GAP: f64 = 0.00001;
 const MAX_SLIDE_CONTACTS: usize = 8;
 
 impl Player {
+    /// Gravity may touch a face steeper than the walkable limit. Such contact
+    /// cannot support the player: stopping its vertical velocity would leave
+    /// an airborne body hovering forever. Project the remaining downward path
+    /// onto the real contact plane instead, with no added upward displacement.
+    /// Geometric support/step/ladder probes still use straight `move_axis`.
+    pub(super) fn move_downward(
+        &mut self,
+        delta: f32,
+        obstacles: &[Aabb],
+        scene: Option<&StaticTriangleScene>,
+    ) {
+        debug_assert!(delta < 0.0);
+        let mut remaining = [0.0, f64::from(delta), 0.0];
+        for _ in 0..MAX_SLIDE_CONTACTS {
+            let length = dot(remaining, remaining).sqrt();
+            if length <= 1e-10 {
+                break;
+            }
+            let Some(hit) = self.solid_capsule_hit(remaining, obstacles, scene) else {
+                self.translate_checked(remaining, obstacles, scene);
+                break;
+            };
+            let gap = if hit.triangle_index == usize::MAX {
+                0.0
+            } else {
+                CONTACT_GAP
+            };
+            let fraction = (hit.fraction - gap / length).max(0.0);
+            if !self.translate_checked(remaining.map(|value| value * fraction), obstacles, scene) {
+                break;
+            }
+            if hit.surface_normal[1] >= WALKABLE_NORMAL_Y && hit.normal[1] > 0.0 {
+                self.grounded = true;
+                self.velocity[1] = 0.0;
+                self.clear_jump_phase();
+                return;
+            }
+            remaining = remaining.map(|value| value * (1.0 - fraction));
+            let inward = dot(remaining, hit.normal);
+            if inward >= -1e-12 {
+                break;
+            }
+            remaining = std::array::from_fn(|axis| remaining[axis] - hit.normal[axis] * inward);
+            // A second contact can change the tangent direction. Gravity alone
+            // never climbs either face or acquires a new jump/step budget.
+            remaining[1] = remaining[1].min(0.0);
+        }
+    }
+
     /// A rounded foot may touch a top while its feet are still lower than that
     /// top. Step limits apply to the real supporting surface, not this foot
     /// coordinate, or successive corner poses could bypass the step budget.

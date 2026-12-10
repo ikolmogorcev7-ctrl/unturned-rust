@@ -9,7 +9,8 @@
 //!
 //! The upright capsule has the source radius and stance heights. Bounded steps
 //! and vertical ladder interaction do not claim complete Unity CCT parity;
-//! terrain support still uses a conservative rectangular footprint. Skills,
+//! terrain support uses its rendered triangles and rounded sole. Terrain motion
+//! still uses bounded height adjustments rather than full terrain CCD. Skills,
 //! stamina, swimming, vehicles,
 //! network prediction and airborne acceleration/friction remain separate work.
 
@@ -262,12 +263,11 @@ impl Player {
     }
 
     /// One tick on a bounded native terrain patch, with no infinite Y=0 floor.
-    /// Terrain support conservatively uses the highest triangle point under
-    /// the capsule's rectangular bounds; exact circular terrain support is separate.
+    /// The rounded sole is supported by the actual local heightfield triangles.
     /// Gentle slopes (up to 45 degrees) are followed while grounded; steeper
     /// ascents block horizontal movement. The patch edge is a temporary closed
-    /// boundary until adjacent-region streaming exists. This is not SDK capsule
-    /// or step/slope physics parity.
+    /// boundary until adjacent-region streaming exists. Height adjustments are
+    /// not a full terrain sweep or a claim of SDK step/slope physics parity.
     pub fn step_on_terrain(
         &mut self,
         input: PlayerInput,
@@ -543,12 +543,7 @@ impl Player {
         // the up-pass peak and the final 60 Hz pose. Downward movement follows
         // the complete side pass and its genuine radial contact projection.
         if self.velocity[1] != 0.0 && vertical_step.delta < vertical_step.peak {
-            self.move_axis(
-                1,
-                vertical_step.delta - vertical_step.peak,
-                obstacles,
-                scene,
-            );
+            self.move_downward(vertical_step.delta - vertical_step.peak, obstacles, scene);
         }
         self.clamp_for_surface(terrain);
         if let Some(grid) = terrain {
@@ -800,21 +795,9 @@ impl Player {
     }
 
     fn terrain_support(&self, terrain: &HeightField) -> Option<f32> {
-        let (min, max) = terrain.bounds();
-        terrain.max_height_in_rect(
-            [
-                outward_below(f64::from(self.position[0]) - f64::from(self.half_width()))
-                    .max(min[0]),
-                outward_below(f64::from(self.position[2]) - f64::from(self.half_width()))
-                    .max(min[1]),
-            ],
-            [
-                outward_above(f64::from(self.position[0]) + f64::from(self.half_width()))
-                    .min(max[0]),
-                outward_above(f64::from(self.position[2]) + f64::from(self.half_width()))
-                    .min(max[1]),
-            ],
-        )
+        terrain
+            .capsule_support([self.position[0], self.position[2]], self.half_width())
+            .map(|support| support.height)
     }
 
     #[cfg(test)]

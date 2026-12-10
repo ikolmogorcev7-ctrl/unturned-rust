@@ -196,6 +196,41 @@ pub fn overlaps_capsule_aabb(capsule: &Capsule, obstacle: &Aabb) -> bool {
         )
 }
 
+/// Continuous capsule contact with one finite, two-sided triangle, without
+/// constructing a scene or allocating query memory. The source index is
+/// usize::MAX because this primitive does not own an indexed triangle array.
+pub fn sweep_capsule_triangle(
+    capsule: &Capsule,
+    triangle: &[[f32; 3]; 3],
+    delta: [f64; 3],
+) -> Option<SweepHit> {
+    if !valid_motion(delta) || triangle.iter().flatten().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let points = triangle.map(|p| p.map(f64::from));
+    let face = cross(sub(points[1], points[0]), sub(points[2], points[0]));
+    if dot(face, face) == 0.0 {
+        return None;
+    }
+    let (min, max) = capsule.bounds([0.0; 3]);
+    if (0..3).any(|axis| {
+        delta[axis] == 0.0
+            && (points.iter().all(|p| min[axis] >= p[axis])
+                || points.iter().all(|p| max[axis] <= p[axis]))
+    }) {
+        return None;
+    }
+    let contact = conservative_sweep(capsule.radius, delta, |time| {
+        segment_triangle(capsule.segment(delta, time), points)
+    })?;
+    Some(SweepHit {
+        fraction: contact.time,
+        normal: contact.normal,
+        surface_normal: oriented_face(face, delta),
+        triangle_index: usize::MAX,
+    })
+}
+
 #[derive(Clone, Copy)]
 struct Closest {
     segment: [f64; 3],
@@ -454,6 +489,25 @@ fn scale(a: [f64; 3], factor: f64) -> [f64; 3] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn individual_triangle_primitive_matches_scene_and_rejects_malformed_geometry() {
+        let triangle = [[-2.0, 0.0, -2.0], [0.0, 0.0, 2.0], [2.0, 0.0, -2.0]];
+        let scene = StaticTriangleScene::new(vec![triangle]).unwrap();
+        let capsule = Capsule::new([0.0, 2.0, 0.0], 2.0, 0.4).unwrap();
+        for delta in [[0.0, -4.0, 0.0], [0.3, -4.0, 0.2], [0.0, 1.0, 0.0]] {
+            let a = sweep_capsule_triangle(&capsule, &triangle, delta);
+            let b = scene.sweep_capsule(&capsule, delta);
+            assert_eq!(
+                a.map(|h| (h.fraction, h.normal, h.surface_normal)),
+                b.map(|h| (h.fraction, h.normal, h.surface_normal))
+            );
+        }
+        assert!(sweep_capsule_triangle(&capsule, &[[0.0; 3]; 3], [0.0, -4.0, 0.0]).is_none());
+        let mut bad = triangle;
+        bad[0][0] = f32::NAN;
+        assert!(sweep_capsule_triangle(&capsule, &bad, [0.0, -4.0, 0.0]).is_none());
+    }
 
     fn capsule(feet: [f64; 3]) -> Capsule {
         Capsule::new(feet, 2.0, 0.4).unwrap()

@@ -2,12 +2,13 @@
 //! SDK [x,y,z] becomes native [x,y,-z]. Mesh winding and height rows are reversed.
 use crate::{
     bundle::{
-        BundleReader, ImportedLadder, ImportedPrefab, ImportedTexture, verify_ladder_contract,
+        BundleReader, ImportedLadder, ImportedPrefab, ImportedTexture, NormalTransform,
+        verify_ladder_contract,
     },
     cache::*,
     import_map, registry,
 };
-use glam::{Quat, Vec3};
+use glam::{Mat3, Quat, Vec3};
 use std::{collections::BTreeMap, error::Error, path::Path};
 
 const SIDE: u32 = 512;
@@ -144,6 +145,14 @@ pub fn import_tutorial(
                 .to_array(),
             )
         };
+        let normal_transform = placement_normal_transform(
+            rotation,
+            if prefab.use_placement_scale {
+                Vec3::from_array(placement.scale)
+            } else {
+                Vec3::ONE
+            },
+        )?;
         for primitive in &prefab.primitives {
             let texture = if let Some(image) = &primitive.material.texture {
                 add_texture(&mut scene, image, &bundle_source.sha256)?
@@ -175,11 +184,18 @@ pub fn import_tutorial(
                         .ok_or("Mesh index out of bounds")
                 });
                 let points = [points[0]?, points[1]?, points[2]?];
-                let normal = (Vec3::from_array(points[1]) - Vec3::from_array(points[0]))
+                let face_normal = (Vec3::from_array(points[1]) - Vec3::from_array(points[0]))
                     .cross(Vec3::from_array(points[2]) - Vec3::from_array(points[0]))
                     .normalize_or_zero();
-                let light = 0.65 + 0.35 * normal.dot(Vec3::new(0.3, 1., 0.2).normalize()).max(0.);
                 for (i, p) in indices.into_iter().zip(points) {
+                    let normal = vertex_normal(
+                        primitive.normals.as_deref(),
+                        i,
+                        normal_transform,
+                        face_normal,
+                    )?;
+                    let light =
+                        0.65 + 0.35 * normal.dot(Vec3::new(0.3, 1., 0.2).normalize()).max(0.);
                     let uv = primitive.uv.get(i).copied().ok_or("Missing UV vertex")?;
                     let color = primitive
                         .colors
@@ -302,6 +318,26 @@ fn transform_ladder(
 
 fn mirror([x, y, z]: [f32; 3]) -> [f32; 3] {
     [x, y, -z]
+}
+
+fn placement_normal_transform(rotation: Quat, scale: Vec3) -> Result<NormalTransform> {
+    let linear = Mat3::from_quat(rotation) * Mat3::from_diagonal(scale);
+    Ok(NormalTransform::from_columns(linear.to_cols_array_2d())?)
+}
+
+fn vertex_normal(
+    normals: Option<&[[f32; 3]]>,
+    index: usize,
+    transform: NormalTransform,
+    face: Vec3,
+) -> Result<Vec3> {
+    match normals {
+        Some(normals) => {
+            let normal = *normals.get(index).ok_or("Missing original normal vertex")?;
+            Ok(Vec3::from_array(mirror(transform.apply(normal)?)))
+        }
+        None => Ok(face),
+    }
 }
 
 fn add_texture(scene: &mut SceneCache, image: &ImportedTexture, source_hash: &str) -> Result<i32> {
@@ -499,4 +535,35 @@ fn fingerprint(root: &Path, relative: &str) -> Result<SourceFile> {
         sha256: format!("{:x}", hasher.finalize()),
         bytes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn original_normal_uses_inverse_scale_rotation_and_one_world_reflection() {
+        let transform = placement_normal_transform(
+            Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+            Vec3::new(2., 1., 4.),
+        )
+        .unwrap();
+        let actual = vertex_normal(Some(&[[1., 1., 1.]]), 0, transform, Vec3::ZERO).unwrap();
+        // Inverse scale gives (.5,1,.25), Y90 gives (.25,1,-.5),
+        // and the SDK-to-native Z reflection gives (.25,1,.5).
+        let expected = Vec3::new(1., 4., 2.) / 21_f32.sqrt();
+        assert!((actual - expected).abs().max_element() < 1e-6);
+    }
+
+    #[test]
+    fn face_fallback_is_only_used_when_original_normals_are_absent() {
+        let transform = placement_normal_transform(Quat::IDENTITY, Vec3::ONE).unwrap();
+        let face = Vec3::new(0., 1., 0.);
+        assert_eq!(vertex_normal(None, 0, transform, face).unwrap(), face);
+        let actual = vertex_normal(Some(&[[1., 0., 0.]]), 0, transform, face).unwrap();
+        assert_eq!(actual, Vec3::X);
+        assert!(vertex_normal(Some(&[[0.; 3]]), 0, transform, face).is_err());
+        assert!(vertex_normal(Some(&[[f32::NAN; 3]]), 0, transform, face).is_err());
+        assert!(vertex_normal(Some(&[]), 0, transform, face).is_err());
+    }
 }

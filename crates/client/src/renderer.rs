@@ -14,6 +14,7 @@ use std::{
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
+pub use textures::TextureStats;
 use textures::Textures;
 use winit::window::Window;
 
@@ -65,6 +66,9 @@ struct DeviceContext {
     queue: vk::Queue,
     family: u32,
     name: String,
+    /// One means anisotropy was unavailable; otherwise the enabled device
+    /// feature and physical sampler limit have both been checked.
+    texture_anisotropy: f32,
 }
 impl Drop for DeviceContext {
     fn drop(&mut self) {
@@ -173,13 +177,23 @@ impl DeviceContext {
                 .queue_family_index(family)
                 .queue_priorities(&priorities)];
             let extensions = [ash::khr::swapchain::NAME.as_ptr()];
+            let supported = base.instance.get_physical_device_features(physical);
+            let anisotropy_enabled = supported.sampler_anisotropy == vk::TRUE;
+            let features =
+                vk::PhysicalDeviceFeatures::default().sampler_anisotropy(anisotropy_enabled);
             let info = vk::DeviceCreateInfo::default()
                 .queue_create_infos(&queues)
+                .enabled_features(&features)
                 .enabled_extension_names(&extensions);
             let device = base.instance.create_device(physical, &info, None)?;
             let queue = device.get_device_queue(family, 0);
             let swap_api = ash::khr::swapchain::Device::new(&base.instance, &device);
             let props = base.instance.get_physical_device_properties(physical);
+            let texture_anisotropy = if anisotropy_enabled {
+                props.limits.max_sampler_anisotropy.clamp(1., 8.)
+            } else {
+                1.
+            };
             let name = CStr::from_ptr(props.device_name.as_ptr())
                 .to_string_lossy()
                 .into_owned();
@@ -191,6 +205,7 @@ impl DeviceContext {
                 queue,
                 family,
                 name,
+                texture_anisotropy,
             })
         }
     }
@@ -353,6 +368,11 @@ impl Renderer {
     }
     pub fn upload_stats(&self) -> UploadStats {
         self.upload_stats
+    }
+    pub fn texture_stats(&self) -> TextureStats {
+        self.textures
+            .as_ref()
+            .map_or_else(TextureStats::default, |textures| textures.stats)
     }
     /// Last completed GPU render sample, excluding capture/acquire/presentation.
     /// Opt-in measurement uses a TOP_OF_PIPE acquire wait, which may change
@@ -744,14 +764,17 @@ impl Renderer {
                     .scissor_count(1);
                 let raster = vk::PipelineRasterizationStateCreateInfo::default()
                     .polygon_mode(vk::PolygonMode::FILL)
-                    .cull_mode(vk::CullModeFlags::NONE)
+                    // All currently imported Standard/Decalable passes use
+                    // Back culling. Naga flips clip Y; native front winding is CCW.
+                    .cull_mode(vk::CullModeFlags::BACK)
+                    .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
                     .line_width(1.0);
                 let msaa = vk::PipelineMultisampleStateCreateInfo::default()
                     .rasterization_samples(vk::SampleCountFlags::TYPE_1);
                 let depth = vk::PipelineDepthStencilStateCreateInfo::default()
                     .depth_test_enable(true)
                     .depth_write_enable(true)
-                    .depth_compare_op(vk::CompareOp::LESS);
+                    .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL);
                 let color = [vk::PipelineColorBlendAttachmentState::default()
                     .color_write_mask(vk::ColorComponentFlags::RGBA)];
                 let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&color);

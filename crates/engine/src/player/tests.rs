@@ -180,7 +180,12 @@ fn terrain_ascent_does_not_push_player_into_overhang() {
         assert!(f64::from(player.position[1]) + f64::from(PLAYER_HEIGHT) <= 3.0);
         assert!(player.position[1] >= player.terrain_support(&terrain).unwrap());
     }
-    assert!(player.position[0] > 3.0 && player.position[0] < 3.7);
+    // On a plane, the rounded sole's offset is R*(sqrt(1+slope²)-1),
+    // rather than the old square-footprint offset R*abs(slope).
+    let support_offset = STANCE_RADIUS * ((1.0_f32 + 0.25 * 0.25).sqrt() - 1.0);
+    let last_clear_x = (3.0 - PLAYER_HEIGHT - support_offset) / 0.25;
+    assert!(player.position[0] <= last_clear_x);
+    assert!(player.position[0] > last_clear_x - WALK_SPEED * FIXED_DT - CONTACT_EPSILON);
     assert!(player.grounded);
 }
 
@@ -2290,6 +2295,56 @@ fn upward_pass_does_not_allow_sideways_penetration_of_steep_terrain() {
             "tick {tick}: {player:?}"
         );
         assert!(player.position[1] <= source_jump_apex() + CONTACT_EPSILON);
+    }
+}
+
+#[test]
+fn steep_mesh_faces_slide_down_instead_of_hovering_airborne_with_zero_velocity() {
+    let terrain = sloped_terrain([0.0; 2], -20.0);
+    for angle in [45.0_f32, 58.0, 60.0, 68.0, 75.0] {
+        for axis in [0, 2] {
+            for sign in [-1.0, 1.0] {
+                let slope = angle.to_radians().tan() * sign;
+                let point = |along: f32, across: f32| {
+                    let mut p = [0.0, 4.0 + slope * along, 0.0];
+                    p[axis] = along;
+                    p[2 - axis] = across;
+                    p
+                };
+                let scene = StaticTriangleScene::new(vec![
+                    [point(-2.0, -2.0), point(2.0, -2.0), point(2.0, 2.0)],
+                    [point(-2.0, -2.0), point(2.0, 2.0), point(-2.0, 2.0)],
+                ])
+                .unwrap();
+                let cap = Capsule::new([0.0, 20.0, 0.0], 2.0, f64::from(STANCE_RADIUS)).unwrap();
+                let contact = scene.sweep_capsule(&cap, [0.0, -20.0, 0.0]).unwrap();
+                let mut player = Player::spawn_on_terrain(
+                    [0.0, (20.0 - 20.0 * contact.fraction + 0.00002) as f32, 0.0],
+                    &terrain,
+                );
+                let start = player.position;
+                for tick in 0..120 {
+                    let before = player.position;
+                    player.step_on_scene(PlayerInput::default(), &[], &terrain, &scene);
+                    assert!(
+                        player.clear_of_solids(&[], Some(&terrain), Some(&scene)),
+                        "angle {angle} axis {axis} sign {sign} tick {tick}: {player:?}"
+                    );
+                    assert!(player.position[1] <= before[1] + CONTACT_EPSILON);
+                }
+                if angle < 59.0 {
+                    assert!(player.grounded);
+                    assert!((player.position[1] - start[1]).abs() < 0.001);
+                    assert!(player.position[axis].abs() < 0.001);
+                } else {
+                    assert!(
+                        player.position[1] < start[1] - 1.0,
+                        "angle {angle} axis {axis} sign {sign}: {player:?}"
+                    );
+                    assert!(sign * player.position[axis] < -0.5);
+                }
+            }
+        }
     }
 }
 

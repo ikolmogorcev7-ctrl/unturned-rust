@@ -100,6 +100,10 @@ pub struct ImportedPrimitive {
     /// Unity coordinates after descendant transforms and the retained root scale.
     /// Root position/rotation are replaced by the map instance (SDK Instantiate).
     pub positions: Vec<[f32; 3]>,
+    /// Original vertex normals, transformed with the inverse transpose of the
+    /// same combined prefab transform as positions. None explicitly requires
+    /// the preview's diagnosed face-normal fallback.
+    pub normals: Option<Vec<[f32; 3]>>,
     pub uv: Vec<[f32; 2]>,
     pub colors: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
@@ -856,6 +860,28 @@ impl BundleReader {
                 if positions.iter().flatten().any(|v| !v.is_finite()) {
                     return Err("Non-finite transformed mesh".into());
                 }
+                let normals = match geometry.mesh.normals {
+                    Some(normals) => {
+                        if normals.len() != positions.len() {
+                            return Err("Mesh normal count differs from vertex count".into());
+                        }
+                        let transform = NormalTransform::from_columns(std::array::from_fn(|c| {
+                            std::array::from_fn(|r| world[c][r])
+                        }))?;
+                        Some(
+                            normals
+                                .into_iter()
+                                .map(|normal| transform.apply(normal))
+                                .collect::<ImportResult<Vec<_>>>()?,
+                        )
+                    }
+                    None => {
+                        out.diagnostics.push(format!(
+                            "{name}: original mesh has no vertex normals; preview uses face normals"
+                        ));
+                        None
+                    }
+                };
                 let uv = geometry
                     .mesh
                     .uv0
@@ -892,6 +918,7 @@ impl BundleReader {
                     out.primitives.push(ImportedPrimitive {
                         name: format!("{name}/{}", geometry.mesh.name),
                         positions: positions.clone(),
+                        normals: normals.clone(),
                         uv: uv.clone(),
                         colors: colors.clone(),
                         indices: sub.indices,
@@ -1051,6 +1078,54 @@ fn multiply(a: Matrix, b: Matrix) -> Matrix {
 fn point(m: Matrix, p: [f32; 3]) -> [f32; 3] {
     std::array::from_fn(|r| m[0][r] * p[0] + m[1][r] * p[1] + m[2][r] * p[2] + m[3][r])
 }
+
+/// A direction transform, separate from positions: translation has no effect.
+/// f64 intermediates retain non-uniform scales without a determinant cutoff
+/// that would incorrectly reject a small but invertible object.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct NormalTransform([[f64; 3]; 3]);
+
+impl NormalTransform {
+    pub(crate) fn from_columns(columns: [[f32; 3]; 3]) -> ImportResult<Self> {
+        if columns.iter().flatten().any(|v| !v.is_finite()) {
+            return Err("Non-finite mesh normal transform".into());
+        }
+        let [a, b, c] = columns.map(|v| v.map(f64::from));
+        let cross = |a: [f64; 3], b: [f64; 3]| {
+            [
+                a[1] * b[2] - a[2] * b[1],
+                a[2] * b[0] - a[0] * b[2],
+                a[0] * b[1] - a[1] * b[0],
+            ]
+        };
+        let cofactor = [cross(b, c), cross(c, a), cross(a, b)];
+        let determinant: f64 = a.iter().zip(cofactor[0]).map(|(a, b)| a * b).sum();
+        if determinant == 0.0 || !determinant.is_finite() {
+            return Err("Singular mesh normal transform".into());
+        }
+        let inverse_transpose = cofactor.map(|column| column.map(|v| v / determinant));
+        if inverse_transpose.iter().flatten().any(|v| !v.is_finite()) {
+            return Err("Non-finite inverse-transpose mesh normal transform".into());
+        }
+        Ok(Self(inverse_transpose))
+    }
+
+    pub(crate) fn apply(&self, normal: [f32; 3]) -> ImportResult<[f32; 3]> {
+        if normal.iter().any(|v| !v.is_finite()) || normal.iter().all(|v| *v == 0.0) {
+            return Err("Original mesh contains a zero or non-finite vertex normal".into());
+        }
+        let transformed: [f64; 3] = std::array::from_fn(|row| {
+            (0..3)
+                .map(|column| self.0[column][row] * f64::from(normal[column]))
+                .sum()
+        });
+        let length = transformed.iter().map(|v| v * v).sum::<f64>().sqrt();
+        if length == 0.0 || !length.is_finite() {
+            return Err("Original vertex normal cannot be transformed safely".into());
+        }
+        Ok(transformed.map(|v| (v / length) as f32))
+    }
+}
 /// U3 SDK c8f74c4, ObjectAsset.validateModel and LevelObject constructor:
 /// Instantiate(prefab, point, rotation) REPLACES root position/rotation.
 /// Root scale is replaced only if every authored component is within 0.01 of 1.
@@ -1121,6 +1196,71 @@ fn flip_rows(pixels: &mut [u8], width: u32, height: u32) -> ImportResult<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn normal_inverse_transpose_preserves_the_plane_under_hierarchy_shear() {
+        let parent = trs([37., -19., 41.], [0., 0., 0., 1.], [2., 1., 1.]).unwrap();
+        let half_angle = std::f32::consts::FRAC_PI_8;
+        let child = trs(
+            [-7., 13., 5.],
+            [0., 0., half_angle.sin(), half_angle.cos()],
+            [1.; 3],
+        )
+        .unwrap();
+        let world = multiply(parent, child);
+        let linear = std::array::from_fn(|c| std::array::from_fn(|r| world[c][r]));
+        let transform = NormalTransform::from_columns(linear).unwrap();
+        let actual = transform.apply([1., 0., 0.]).unwrap();
+        // A Z45 child below X2 parent scale produces shear. Its transformed
+        // X-plane normal is (1,2,0)/sqrt(5), not the transformed position vector.
+        let expected = [1. / 5_f32.sqrt(), 2. / 5_f32.sqrt(), 0.];
+        for axis in 0..3 {
+            assert!((actual[axis] - expected[axis]).abs() < 1e-6);
+        }
+        let tangent = std::array::from_fn::<_, 3, _>(|axis| {
+            point(world, [0., 1., 0.])[axis] - point(world, [0.; 3])[axis]
+        });
+        assert!(
+            actual
+                .iter()
+                .zip(tangent)
+                .map(|(a, b)| a * b)
+                .sum::<f32>()
+                .abs()
+                < 1e-5
+        );
+        let translation_free = multiply(
+            trs([0.; 3], [0., 0., 0., 1.], [2., 1., 1.]).unwrap(),
+            trs(
+                [0.; 3],
+                [0., 0., half_angle.sin(), half_angle.cos()],
+                [1.; 3],
+            )
+            .unwrap(),
+        );
+        let transform = NormalTransform::from_columns(std::array::from_fn(|c| {
+            std::array::from_fn(|r| translation_free[c][r])
+        }))
+        .unwrap();
+        assert_eq!(transform.apply([1., 0., 0.]).unwrap(), actual);
+    }
+
+    #[test]
+    fn normal_transform_handles_reflection_and_small_scales_but_rejects_bad_data() {
+        let transform =
+            NormalTransform::from_columns([[-1., 0., 0.], [0., 2., 0.], [0., 0., 3.]]).unwrap();
+        let actual = transform.apply([1., 1., 0.]).unwrap();
+        assert!((actual[0] + 2. / 5_f32.sqrt()).abs() < 1e-6);
+        assert!((actual[1] - 1. / 5_f32.sqrt()).abs() < 1e-6);
+        let small =
+            NormalTransform::from_columns([[1e-20, 0., 0.], [0., 1e-20, 0.], [0., 0., 1e-20]])
+                .unwrap();
+        assert_eq!(small.apply([0., 1., 0.]).unwrap(), [0., 1., 0.]);
+        assert!(transform.apply([0.; 3]).is_err());
+        assert!(transform.apply([f32::INFINITY, 0., 0.]).is_err());
+        assert!(NormalTransform::from_columns([[0.; 3]; 3]).is_err());
+        assert!(NormalTransform::from_columns([[f32::NAN; 3]; 3]).is_err());
+    }
+
     #[test]
     fn transforms_compose_in_unity_order() {
         let parent = trs([10., 2., 3.], [0., 0., 0., 1.], [2.; 3]).unwrap();
