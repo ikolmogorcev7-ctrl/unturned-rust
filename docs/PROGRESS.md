@@ -10,10 +10,11 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- Последний принятый код: INT-002 `527dba5`; PR №4/№5 объединены,
-  Windows/Linux-Vulkan/MSRV CI PASS. [Receipt](reports/2026-12-10-integration-2.json).
+- Последний проверенный код: DATA-001B `9ded7c1` поверх INT-002;
+  Windows/Linux-Vulkan/MSRV CI PASS. [Receipt](reports/2026-12-10-material-scene.json).
   Пользовательская сборка остаётся `releases/int-001-1bc11ca`, cache schema2.
-- Следующий шаг: ведущий DATA-001B, №2 CONTENT-003, №3 GPU-003.
+- Следующий шаг: №2 CONTENT-003, №3 GPU-003; ведущий проверяет их результаты
+  и готовит подключение исходных данных к новому материалу/GPU-004.
   Звук CONTENT-004/AUDIO-001 — следующая отдельная волна после этой подготовки.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
@@ -905,3 +906,17 @@ int-001 client/cache/notices сохраняют прежние SHA; from_json н
 требует reimport legacy baked data. Source adapter и production renderer пока
 не подключены; полный shader/lighting parity не заявлен. Общие cache/контракты
 остаются у ведущего; CONTENT-003/GPU-003 можно продолжать независимо.
+
+## DATA-001B: release и exact CI завершены
+
+Source9ded7c16ddca5c17eb9c9a481c79bfa71b9ed092a24c5f03ecc2468dc8a80dde.
+[CI48496011038](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48496011038):
+Windows,Ubuntu с inherited Vulkan fixtures,MSRV1.88 PASS. Локально release
+workspace,341test invocations/85no-default/21scope,fmt/Clippy PASS.32новых tests;
+независимое review без blockers после обеих capacity regressions и UV orientation.
+Exact hashes/limits/лог-SHA и границы: reports/2026-12-10-material-scene.json.
+
+DATA-001B закрывает общий формат и legacy policy; source adapter и production
+material renderer не реализованы этим commit. Следующий integration slice —
+принять CONTENT-003/GPU-003 и подключить DTO в GPU-004 с synthetic calibration,
+затем подтверждёнными source shader/pass входами. Current desktop/cache2 прежние.
