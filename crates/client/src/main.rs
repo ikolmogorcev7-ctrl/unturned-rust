@@ -1,4 +1,5 @@
 mod camera;
+mod fps_counter;
 mod locomotion_probe;
 mod renderer;
 mod scene;
@@ -6,6 +7,7 @@ mod stance_controls;
 
 use camera::{CameraHeight, CameraMotion, camera_overlaps_solids, eye_position};
 use clap::Parser;
+use fps_counter::FpsCounter;
 use glam::Vec3;
 use locomotion_probe::StanceProbe;
 use native_assets::cache::SceneCache;
@@ -23,6 +25,7 @@ use stance_controls::{StanceControls, StanceKey};
 use std::{
     collections::HashSet,
     error::Error,
+    fmt::Write as _,
     path::PathBuf,
     time::{Duration, Instant},
 };
@@ -371,6 +374,7 @@ struct App {
     climb_up_distance: f32,
     last_scripted_frame: Option<u64>,
     last_title: Instant,
+    fps_counter: FpsCounter,
     yaw: f32,
     pitch: f32,
     last_frame: Instant,
@@ -690,15 +694,11 @@ impl App {
             self.pitch = self.pitch.clamp(minimum.max(-1.569), maximum.min(1.569));
         }
         let forward = self.forward();
+        self.update_title(now, false);
         let window = self.window.as_ref().unwrap();
-        if self.last_title.elapsed() >= Duration::from_millis(250) {
-            window.set_title(&format!("Native Survival | WASD, Shift, Space, X crouch, Z prone | {} | X {:.1} Y {:.1} Z {:.1} | {} {}",
-                if self.mouse_captured { "Esc: release mouse" } else { "Click: mouse look; Esc: quit" },
-                self.player.position[0], self.player.position[1], self.player.position[2], self.player.stance().as_str(), if self.player.is_climbing() { "Climbing: W/S, turn away to release" } else if self.player.grounded { "Grounded" } else { "Airborne" }));
-            self.last_title = Instant::now();
-        }
         let size = window.inner_size();
-        if size.width == 0 || size.height == 0 {
+        if size.width == 0 || size.height == 0 || window.is_minimized() == Some(true) {
+            self.fps_counter.reset_measurement();
             return Ok(());
         }
         let r = self.renderer.as_mut().unwrap();
@@ -738,6 +738,7 @@ impl App {
             self.frames += 1;
             self.captured |= capture.is_some();
             let now = Instant::now();
+            self.fps_counter.presented(now);
             if let Some(previous) = self.previous_present.replace(now) {
                 self.frame_times_ms
                     .push((now - previous).as_secs_f64() * 1000.);
@@ -745,6 +746,50 @@ impl App {
         }
         self.resized = outcome.needs_recreate;
         Ok(())
+    }
+
+    fn update_title(&mut self, now: Instant, force: bool) {
+        if !force && now.duration_since(self.last_title) < fps_counter::UPDATE_INTERVAL {
+            return;
+        }
+        let Some(window) = &self.window else {
+            return;
+        };
+        // Allocation/title work happens at 4Hz, not in the presentation counter.
+        let mut title = String::with_capacity(256);
+        if self.fps_counter.visible() {
+            if let Some(rate) = self.fps_counter.sample() {
+                let _ = write!(
+                    title,
+                    "FPS {:.0} | frame {:.2} ms | ",
+                    rate.fps, rate.frame_ms
+                );
+            } else {
+                title.push_str("FPS -- | frame -- ms | ");
+            }
+        }
+        let _ = write!(
+            title,
+            "Native Survival | F3: FPS | WASD, Shift, Space, X crouch, Z prone | {} | X {:.1} Y {:.1} Z {:.1} | {} {}",
+            if self.mouse_captured {
+                "Esc: release mouse"
+            } else {
+                "Click: mouse look; Esc: quit"
+            },
+            self.player.position[0],
+            self.player.position[1],
+            self.player.position[2],
+            self.player.stance().as_str(),
+            if self.player.is_climbing() {
+                "Climbing: W/S, turn away to release"
+            } else if self.player.grounded {
+                "Grounded"
+            } else {
+                "Airborne"
+            }
+        );
+        window.set_title(&title);
+        self.last_title = now;
     }
 }
 impl ApplicationHandler for App {
@@ -779,6 +824,8 @@ impl ApplicationHandler for App {
                 self.renderer = Some(r);
                 self.window = Some(window);
                 self.last_frame = Instant::now();
+                self.fps_counter.reset_measurement();
+                self.update_title(Instant::now(), true);
             }
             Err(e) => self.fail(event_loop, e),
         }
@@ -791,6 +838,7 @@ impl ApplicationHandler for App {
                 self.keys.clear();
                 self.jump_pending = false;
                 self.stance_controls.cancel_keys();
+                self.fps_counter.release_toggle_key();
                 self.capture_mouse(false);
             }
             WindowEvent::MouseInput {
@@ -805,6 +853,15 @@ impl ApplicationHandler for App {
             } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
+                    if key == KeyCode::F3 {
+                        if self
+                            .fps_counter
+                            .toggle_key(pressed, event.repeat, is_synthetic)
+                        {
+                            self.update_title(Instant::now(), true);
+                        }
+                        return;
+                    }
                     if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
                         let stance_key = match key {
                             KeyCode::KeyX => Some(StanceKey::Crouch),
@@ -872,10 +929,11 @@ impl ApplicationHandler for App {
     fn about_to_wait(&mut self, event_loop: &ActiveEventLoop) {
         if let Some(window) = &self.window {
             let size = window.inner_size();
-            if size.width != 0 && size.height != 0 {
+            if size.width != 0 && size.height != 0 && window.is_minimized() != Some(true) {
                 event_loop.set_control_flow(ControlFlow::Poll);
                 window.request_redraw();
             } else {
+                self.fps_counter.reset_measurement();
                 event_loop.set_control_flow(ControlFlow::Wait);
             }
         }
@@ -1007,6 +1065,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         climb_up_distance: 0.,
         last_scripted_frame: None,
         last_title: Instant::now(),
+        fps_counter: FpsCounter::new(true),
         yaw,
         pitch: -0.12,
         last_frame: Instant::now(),
