@@ -2,6 +2,10 @@
 //! Large LZMA blocks are streamed to a caller-selected scratch directory so the
 //! original core bundle does not require its 1.34 GiB decoded block in RAM.
 pub(crate) mod audit;
+mod channels;
+mod geometry_budget;
+mod mesh_preflight;
+pub use channels::{ImportedVertexChannels, VertexAttribute};
 use std::{
     collections::{HashMap, HashSet},
     fs,
@@ -13,7 +17,7 @@ use unity_rs_core::{
     bundle::{BundleParseLimits, CompressionType, UnityFsBundle},
     loader::{AssetCollection, AssetLoadLimits, LoadedResource, LoadedSerializedFile},
     material::{MaterialReadLimits, read_material},
-    mesh::{MeshReadLimits, read_mesh_geometry_with_collection},
+    mesh::{MeshReadLimits, MeshVertexAttribute, read_mesh_geometry_with_collection},
     renderer::{RendererReadLimits, read_mesh_renderer},
     scene::{
         SceneReadLimits, read_game_object, read_mesh_filter, read_transform,
@@ -36,6 +40,7 @@ const MAX_EXPANDED: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_BLOCK_RAM: u64 = 64 * 1024 * 1024;
 const MAX_PREFAB_NODES: usize = 4096;
 const MAX_PREFAB_VERTICES: usize = 200_000;
+const MAX_TEXTURE_ID_BYTES: usize = 256;
 // U3 SDK c8f74c4 ProjectSettings/TagManager.asset, confirmed against the installed
 // 2022.3.62f3 TagManager and Ladder_Wood_0 GameObject/BoxCollider metadata.
 const LADDER_TAG_ID: u16 = 20017;
@@ -105,7 +110,12 @@ pub struct ImportedPrimitive {
     /// same combined prefab transform as positions. None explicitly requires
     /// the preview's diagnosed face-normal fallback.
     pub normals: Option<Vec<[f32; 3]>>,
+    /// Decoded authored mesh-local channels and separately transformed prefab
+    /// tangents. Shared by material submeshes; no native Z or UV V reflection.
+    pub authored: Arc<ImportedVertexChannels>,
+    /// Legacy preview UV0; missing source becomes [0,0]. See authored.uv0.
     pub uv: Vec<[f32; 2]>,
+    /// Legacy preview RGBA; missing source/components become one. See authored.colors.
     pub colors: Vec<[f32; 4]>,
     pub indices: Vec<u32>,
     pub material: ImportedMaterial,
@@ -300,6 +310,9 @@ impl BundleReader {
             },
         )
         .map_err(text_error)?;
+        if bundle.header.common.unity_revision.full_version.len() > 128 {
+            return Err("Bundle Unity version exceeds128-byte import metadata budget".into());
+        }
         let expanded_bytes = bundle
             .blocks
             .iter()
@@ -506,6 +519,9 @@ impl BundleReader {
             height: image.height,
             rgba: Arc::new(image.pixels),
         };
+        if texture.id.len() > MAX_TEXTURE_ID_BYTES {
+            return Err("Imported texture ID exceeds metadata budget".into());
+        }
         self.textures.insert(key, texture.clone());
         Ok(texture)
     }
@@ -660,6 +676,9 @@ impl BundleReader {
                 out.use_placement_scale = use_placement_scale;
             }
             let world = multiply(parent, local);
+            if world.iter().flatten().any(|value| !value.is_finite()) {
+                return Err("Non-finite composed prefab transform".into());
+            }
             for child in transform.children {
                 let k = self.reference(tfi, child)?;
                 let (f, o) = self.locate(k)?;
@@ -700,8 +719,7 @@ impl BundleReader {
                 .ok_or("GameObject tag ID is missing or invalid")?;
             nodes.push((game.name, world, components, tag_id, game.layer));
         }
-        let mut vertices = 0usize;
-        let mut primitive_vertices = 0usize;
+        let mut geometry_budget = geometry_budget::GeometryBudget::default();
         for (name, world, components, tag_id, layer) in nodes {
             let mut mesh = None;
             let mut renderer = None;
@@ -801,6 +819,11 @@ impl BundleReader {
                         }
                         let key = self.reference(f, ptr)?;
                         let (mf, mo) = self.locate(key)?;
+                        mesh_preflight::check(
+                            &self.collection.serialized_files()[mf].file,
+                            mo,
+                            mesh_limits(),
+                        )?;
                         let mesh = unity_rs_core::mesh::read_mesh_with_collection(
                             &self.collection,
                             &self.collection.serialized_files()[mf].file,
@@ -808,8 +831,12 @@ impl BundleReader {
                             mesh_limits(),
                         )
                         .map_err(text_error)?;
+                        geometry_budget.charge_collider(&mesh)?;
                         let positions: Vec<_> =
                             mesh.vertices.into_iter().map(|p| point(world, p)).collect();
+                        if positions.iter().flatten().any(|value| !value.is_finite()) {
+                            return Err("Non-finite transformed collider mesh".into());
+                        }
                         for sub in mesh.sub_meshes {
                             if sub.indices.len() % 3 != 0 {
                                 return Err("Non-triangle mesh collider".into());
@@ -839,6 +866,11 @@ impl BundleReader {
             }
             if let (Some(mesh), Some((rfi, renderer))) = (mesh, renderer) {
                 let (f, o) = self.locate(mesh)?;
+                mesh_preflight::check(
+                    &self.collection.serialized_files()[f].file,
+                    o,
+                    mesh_limits(),
+                )?;
                 let geometry = read_mesh_geometry_with_collection(
                     &self.collection,
                     &self.collection.serialized_files()[f].file,
@@ -846,11 +878,47 @@ impl BundleReader {
                     mesh_limits(),
                 )
                 .map_err(text_error)?;
-                vertices = vertices
-                    .checked_add(geometry.mesh.vertices.len())
-                    .ok_or("Prefab vertex count overflow")?;
-                if vertices > MAX_PREFAB_VERTICES {
-                    return Err("Prefab exceeds 200000 vertices".into());
+                // Charge all decoded arrays and projected retained copies BEFORE
+                // transformation allocations, material decoding or submesh clones.
+                let expected_authored_bytes = geometry_budget.charge(&geometry, name.len())?;
+                if geometry
+                    .mesh
+                    .vertices
+                    .iter()
+                    .flatten()
+                    .any(|v| !v.is_finite())
+                {
+                    return Err("Non-finite source mesh position".into());
+                }
+                if geometry.mesh.uv0.as_ref().is_some_and(|uv| {
+                    uv.len() != geometry.mesh.vertices.len()
+                        || uv.iter().flatten().any(|v| !v.is_finite())
+                }) {
+                    return Err("Malformed or non-finite legacy mesh UV0".into());
+                }
+                let mut channels = geometry.channels;
+                let authored = Arc::new(
+                    ImportedVertexChannels {
+                        tangents: channels.tangents.take().map(retain_attribute),
+                        uv0: channels.uvs[0].take().map(retain_attribute),
+                        uv1: channels.uvs[1].take().map(retain_attribute),
+                        colors: channels.colors.take().map(retain_attribute),
+                        prefab_tangents: None,
+                    }
+                    .validated(
+                        geometry.mesh.vertices.len(),
+                        geometry.mesh.normals.as_deref(),
+                        std::array::from_fn(|c| std::array::from_fn(|r| world[c][r])),
+                    )?,
+                );
+                if authored.retained_bytes()? != expected_authored_bytes {
+                    return Err(
+                        "Authored mesh channels differ from the retained memory plan".into(),
+                    );
+                }
+                drop(channels);
+                if authored.tangents.is_some() && geometry.mesh.normals.is_none() {
+                    out.diagnostics.push(format!("{name}: authored tangents retained in mesh-local space; prefab tangent basis unavailable without authored normals"));
                 }
                 let positions: Vec<_> = geometry
                     .mesh
@@ -887,7 +955,7 @@ impl BundleReader {
                     .mesh
                     .uv0
                     .unwrap_or_else(|| vec![[0.; 2]; positions.len()]);
-                let colors = if let Some(c) = geometry.channels.colors {
+                let colors = if let Some(c) = &authored.colors {
                     (0..positions.len())
                         .map(|i| {
                             std::array::from_fn(|j| {
@@ -912,14 +980,11 @@ impl BundleReader {
                         "{name}: shader {:?} uses base-color preview; lighting/specular/decal parity is unverified",
                         material.shader
                     ));
-                    primitive_vertices += positions.len();
-                    if primitive_vertices > MAX_PREFAB_VERTICES {
-                        return Err("Prefab material primitives exceed 200000 vertices".into());
-                    }
                     out.primitives.push(ImportedPrimitive {
                         name: format!("{name}/{}", geometry.mesh.name),
                         positions: positions.clone(),
                         normals: normals.clone(),
+                        authored: Arc::clone(&authored),
                         uv: uv.clone(),
                         colors: colors.clone(),
                         indices: sub.indices,
@@ -980,10 +1045,26 @@ fn mesh_limits() -> MeshReadLimits {
         maximum_vertices: MAX_PREFAB_VERTICES,
         maximum_indices: 600_000,
         maximum_sub_meshes: 256,
+        maximum_string_bytes: 4096,
+        maximum_total_string_bytes: 64 * 1024,
+        maximum_bones: 4096,
+        maximum_skin_weights: MAX_PREFAB_VERTICES,
+        maximum_blend_shape_vertices: MAX_PREFAB_VERTICES,
+        maximum_blend_shape_frames: 4096,
+        maximum_blend_shape_channels: 4096,
+        maximum_array_elements: 600_000,
+        maximum_channels: 16,
+        maximum_compressed_data_bytes: 32 * 1024 * 1024,
+        maximum_auxiliary_bytes: 32 * 1024 * 1024,
         maximum_vertex_data_bytes: 32 * 1024 * 1024,
         maximum_decoded_bytes: 64 * 1024 * 1024,
         maximum_output_bytes: 64 * 1024 * 1024,
-        ..Default::default()
+    }
+}
+fn retain_attribute(attribute: MeshVertexAttribute) -> VertexAttribute {
+    VertexAttribute {
+        dimension: attribute.dimension,
+        values: attribute.values,
     }
 }
 fn field<'a>(value: &'a TypeValue, name: &str) -> Option<&'a TypeValue> {
@@ -1156,7 +1237,7 @@ fn trs(p: [f32; 3], q: [f32; 4], s: [f32; 3]) -> ImportResult<Matrix> {
         return Err("Non-finite prefab transform".into());
     }
     let len = q.iter().map(|v| v * v).sum::<f32>().sqrt();
-    if len < 0.0001 {
+    if !len.is_finite() || len < 0.0001 {
         return Err("Invalid prefab quaternion".into());
     }
     let [x, y, z, w] = q.map(|v| v / len);
@@ -1357,6 +1438,8 @@ mod tests {
         );
         assert!(trs([0.; 3], [0.; 4], [1.; 3]).is_err());
         assert!(trs([f32::NAN; 3], [0., 0., 0., 1.], [1.; 3]).is_err());
+        // A finite quaternion whose f32 norm overflows must not turn into identity.
+        assert!(trs([0.; 3], [1e30, 0., 0., 1e30], [1.; 3]).is_err());
     }
     #[test]
     fn lzma_limits_are_checked_before_decode() {

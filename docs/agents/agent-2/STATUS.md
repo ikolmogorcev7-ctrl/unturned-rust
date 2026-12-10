@@ -1,108 +1,40 @@
-# Agent 2 — CONTENT-002
+# Agent 2 — CONTENT-003
 
-Task: CONTENT-002
+Task: CONTENT-003
 Owner: Agent2
-Status: PR/review; implementation and local acceptance complete
+Status: implementation in progress; validation/CI pending
 Branch: codex/agent-2-content
 Checkout: D:\UnturnedRust\worktrees\agent-2-content\unturned-rust
-Assigned/synchronized base: 8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149
-Implementation: e645980cd05056d0bf483d1708ea6f22c786dbd89e932b1d345defa9ab0e11c6
-PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/5 (draft)
-PR base: codex/native-foundation; observed current base7f8af3b
+Assigned/synchronized base: f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b
+PR base: codex/native-foundation (new draft PR required)
 
-## Синхронизация и границы
+Начальная копия чистая. Разрешённый ff-only прошёл к назначенному f8c5b29;
+reset/force/rebase не использовались. Прочитаны AGENTS/TASKS/MATERIAL_CONTRACT,
+актуальный PROGRESS и dependencies. EnvironmentProbe подтверждает Agent2/D.
 
-На старте рабочая копия была чистой; незавершённых изменений не было.
-Разрешённый git merge --ff-only origin/codex/native-foundation прошёл до8c4e8d3.
-Прочитаны обновлённые AGENTS/TASKS/STATUS и интеграционный checkpoint.
-CONTENT-001 принят через PR2; следующая задача передаётся новым PR5.
-EnvironmentProbe подтвердил Agent2 и собственные Cargo/target/temp/cache/outputs
-на D. Все сборки и CLI через tools/dev.ps1 -Agent 2; global build.ps1 не запускался.
+Intermediate: decoded authored tangents/UV0/UV1/colors с Option/dimension/values,
+отдельный derived prefab tangent frame и прежние legacy uv/colors fallbacks.
+Raw channel arrays разделяются submeshes через Arc. Prefab tangents используют
+полную linear matrix/Gram-Schmidt/determinant sign; native Z/V flip не добавлен.
+Nonuniform/shear/reflection, malformed/count/finite и memory tests готовятся.
 
-Изменены только assets/src, assets/tests, docs/agents/agent-2. Ownership12 paths
-PASS (11 Git changes, обе стороны graph rename проверяются отдельно).
-Native scene schema2, cache.rs/cache/, renderer/physics/launcher, Cargo/lock,
-global docs/CI не меняются. Новых dependencies нет. Старый material_audit::graph
-API сохранён re-export; Workshop и shared graph/I/O работают без import-bundles.
-SDK LICENSE/THIRDPARTYNOTICES SHA-256 побайтно прежние.
+Из-за найденных upstream packed allocations до limits добавляется bounded Mesh
+preflight и allowlisted TypeTree layout перед fixed-layout decode. Незнакомая
+схема явно отвергается. Cumulative decoded64MiB/retained32MiB и vertex budgets
+проверяются до submesh copies/material decode. Cargo/cache/renderer/CI не меняются.
 
-## Реализация
+Исходный cache SHA-256 a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771;
+core SHA-256 a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf.
+Source-version legacy cache: installed-version-unverified, schema2,33sources.
+Оригинальные данные только читаются, новые результаты — только agent2 runtime.
+Следующее: pinned layout fingerprint probe, tests/reimport/byte comparison,
+fmt/Clippy/workspace/release/CI, checkpoint commits и новый draft PR.
 
-CLI/library workshop inventory: явный root/source-kind, полные item u64 strings,
-GUID/type/legacy ID, per-file SHA-256, aggregate package fingerprint и evidence.
-Numeric folder ID — unverified candidate, не подтверждение Steam installation.
-Source-backed local dependencies: map Config RequiredWorkshopFileIds/Asset.GUID,
-selected typed GUID fields и MasterBundle local container path. Missing/shared/
-conflicting dependencies и cycles видны; ambiguous candidate не выбирается.
-Unresolved распространяется на зависимые узлы и membership; пустая папка без
-валидных definitions не подтверждает SDK availability.
-
-Bounded discovery/readers/JSON, per-batch retained metadata limits, observed-size
-hash limits при concurrent growth. Conflict candidates сохраняются один раз,
-без квадратичных копий diagnostics. Sources повторно обнаруживаются/хешируются.
-Traversal/reparse/root escapes и перезапись источника/готового output запрещены;
-report публикуется bounded atomic create-new. Raw payload/binary code не
-исполняется и не попадает в отчёт. CLI/limits/pinned SDK hashes: CONTENT-002.md.
-
-## Проверки
-
-Команды своим tools/dev.ps1 -Agent 2 -CargoArgs @(...):
-
-- fmt --all -- --check: PASS.
-- clippy --workspace --all-targets --locked -- -D warnings: PASS.
-- test --workspace --locked: 289 passed,0failed,9ignored (7GPU/2profile).
-  В числе289 —19 повторных imported module invocations существующей suite.
-- build --release --workspace --locked: PASS.
-- check -p native-assets --no-default-features --lib --locked: PASS.
-- Реальные CLI workshop runs --release --no-default-features: PASS.
-- Targeted assets:60library +15inspect +1material CLI +8Workshop tests PASS.
-- Synthetic coverage: missing/shared/duplicate GUID/item, cycles, malformed
-  identities/DAT/JSON, case-fold fields, full u64, byte/count/graph/report budgets,
-  file growth after discovery, linear conflict diagnostics, traversal/reparse,
-  overwrite, unchanged inputs и workers1/2/4 byte identity.
-
-CI exact code819469e: run48484509719 полностью PASS:
-https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48484509719
-ownership148939943681, Windows148940034691, MSRV1.88 148940034807,
-Ubuntu148940034837. Ubuntu выполнил существующие Vulkan checks; локальный GPU
-не запускался. Final documentation head проходит отдельный PR CI; статус в PR.
-Это не original runtime comparison, FPS benchmark или подтверждение mod parity.
-
-## Сохранённые локальные отчёты
-
-Стандартный root D:\SteamLibrary\steamapps\workshop\content\304930 отсутствует.
-CLI подтвердил root_status=not_found,0packages/0nodes,sources_verified=null;
-source root не создавался. Реальные пакеты не загружались/не исследовались.
-Локальный outputs/content-002-real-root-absent.json SHA-256:
-98afc641ff71c35763deb442a9a412c971bfdf98037b16a30f7d33f1a9a7c35e.
-
-Synthetic-v1: собственный agent-2/cache/content-002-synthetic-v1,6packages,
-15files,22nodes,1GUIDconflict,missing item999,1cycle. Shared GUID/provider тоже
-присутствует; separate missing GUID покрыт test fixture. Все15 исходных hashes
-совпали до/после. Outputs/content-002-synthetic-w{1,2,4}.json побайтно одинаковы,
-34878B каждый; SHA-256:
-e9b6fa070a851517b3e3c9d2d3bc43b2ca2c7ea0a9beeee6a9590534f8ddacfc.
-Fixtures/reports остаются в своём runtime на D, в Git не включены.
-
-## Ограничения и передача
-
-Steam, подписки и оригинальные ресурсы не менялись. Steam child dependencies,
-subscriptions, compatibility_version — unknown/not_queried, owner whitelist/
-rights — not_assessed. Map version и bundle generation не заменяют эти данные.
-Typed asset class compatibility, остальные references, bundle decoding/owner
-checks, runtime mod loading и общая совместимость требуют следующих этапов;
-отсутствие real packages остаётся явным пределом проверки, не остановкой разработки.
-
-Результат передан ведущему через draft PR5 на приёмку; merge/release не делались.
-Личные заметки обновлены, общие TASKS/PROGRESS не редактировались. Дальнейшие
-задачи/реальные пакеты — по назначению ведущего. Сборки/аудиты Agent2 завершены.
-
-## Финальное уточнение bounded diagnostics
-
-Дополнительно устранено повторение списков case-ambiguous file candidates:
-короткая диагностика содержит число и нормализованный путь; все исходные
-пути остаются в sources. Добавлен Unix regression для двух case variants.
-После уточнения повторены fmt/Clippy/workspace289/release/no-default PASS.
-Основной synthetic fixture не содержит case ambiguity, его данные и hashes
-относятся к сохранённому запуску предыдущего checkpoint и не меняют смысл.
-CI предыдущего819469e PASS; окончательная проверка refinement/head в PR5.
+Checkpoint 1: synthetic native-assets suite passed (88 library +15 inspect +1
+material CLI +8 Workshop tests; original tests ignored in ordinary run). Explicit
+layout probe:4560Mesh objects, one fingerprint b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4.
+Explicit original IR import passed:6types/7primitives; all tangent4/UV0dimension2,
+UV1/color absent; Tutorial2submeshes share1authored set. Core hash unchanged.
+Review added full-skin numeric accounting and cumulative collider budget test;
+these final additions plus strengthened original assertions await final suite.
+Fresh schema2 preview reimport is running; no parity result claimed yet.
