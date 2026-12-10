@@ -1099,3 +1099,24 @@ surface mapping: CONTENT-005 всё ещё в работе. Desktop54e247b/cache
 Cargo.lock прежние; main не сливался. Receipt: reports/2026-12-10-original-audio-bank.json.
 B1 закрыт; B2 ждёт surface intermediate и отдельный source ground query/adapter,
 initial-touch/backface/layer/tag/finite terrain детали записаны в AUDIO.
+
+## INT-005: промежуточный checkpoint приёмки — 10 декабря 2026
+
+Принят GPU-006 PR10 exactff2ed998 → merge7f9eb166; затем CONTENT-005 PR11
+exact8d3a8a3c → merge729ada70. Оба independent read-only review без blockers;
+exact worker CI4/4 PASS:48524914018/48528365286. Ownership33policy/finalpaths
+проверены, common candidate tree7ae1d09f совпал с GitHub merge tree.
+Combined local tests/release/GPU ещё не запускались на этой записи.
+
+Сохранён результат контента: source report3e47da25/3514424bytes,28sources,
+6prefabs/47instances/7colliders/8terrain materials/4225points,0blockers.
+Source prefab ranges ещё не world contacts; layer/tag отсутствуют, terrain
+context unredirected. Не объявлять automatic ground sound mapping готовым.
+GPU6: v2 rectangular textures/explicit sampler, legacy/v1 прежние; worker
+34patches×4phases/validation0/residency PASS, root повторит combined GPU suite.
+
+Ведущий параллельно делает AUDIO-001B2A: read-only bounded sphere ground probe
+boxes/mesh/finite terrain, не меняет движение. Source query semantics и caveats
+сохранены в AUDIO. Для дальнейшего lighting calibration готовится отдельный
+SyntheticLambert workflow prerequisite; GPU-005 original Standard parity не закрыт.
+Следующие поручения назначаются после общей приёмки; worker checkouts не менялись.

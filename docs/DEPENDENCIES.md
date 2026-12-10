@@ -41,6 +41,27 @@ cache прошёл94no-default lib tests. Количество512clips при п
 SPSC128 прежний. Source1439491 CI48525530146 Windows/Linux-Vulkan/MSRV1.88 PASS.
 Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 
+## Зависимости текущей работы и восстановление контекста
+
+Сверять этот раздел с TASKS/PROGRESS и реальным Git HEAD перед продолжением.
+Если факт неясен, читать указанный контракт/реализацию, не заполнять пропуск
+догадкой. Проверка документации не заменяет проверку кода; найденный drift
+исправлять в том же checkpoint. Все источники/outputs/cache остаются на D.
+
+| Работа | Что уже принято | Что ещё необходимо | Где восстановить точные детали |
+| --- | --- | --- | --- |
+| Original audio bank/playback | AUDIO-001B1 source1439491;366clips/29definitions/24surfaces,32MiB/512cap | Обычная ground surface пока не подключена | AUDIO; cache/audio.rs; audio_inventory/playback.rs; client/audio/{route,selection}.rs; original-audio-bank receipt |
+| Sound ground probe | SDK radius=float32(.4-.001), length.125; native sphere-as-capsule sweeps | Finite terrain candidate query, native tie policy, подтверждённые source layer/tag/backface routing | AUDIO B2 notes; engine collision/capsule.rs и terrain.rs; новый motion_audio/ground.rs после проверки |
+| Physical surface import | CONTENT-005 PR11 exact8d3a8a3c принят; source identities/materials и prefab-local ranges | Layer/tag; world-placement mapping к box/globaltriangle indices; effective terrain defaults/redirect context | agents/agent-2/CONTENT-005*; bundle/surfaces.rs; surface_import.rs; terrain_surfaces.rs |
+| Runtime surface cache | Format ещё не реализован | Scene fingerprint/count binding; validated collider/splat companion без Unity parser вclient | Владелец — ведущий; TASKS AUDIO-001B2, AUDIO query caveats |
+| Material renderer | GPU-006 PR10 exactff2ed998 принят; native unlit v1/v2, rectangular sampling | Source adapter и original shader/lighting inputs; отдельный explicit normal/lighting calibration | MATERIAL_CONTRACT; agents/agent-3/GPU-006*; renderer/materials.rs; cache/materials/resources.rs |
+
+INT-005 code729ada70/tree7ae1d09f: worker exactCI4/4 и независимое review PASS;
+combined local проверки впереди на этом checkpoint. Не путать source-unredirected
+terrain с effective holiday/editor context и source material с visual texture.
+Когда появляется новый общий контракт, здесь фиксировать владельца, входы,
+выходы, сохранённый результат и потребителей; не копировать типы между модулями.
+
 CONTENT-004 использует уже закреплённый unity-rs-core0.6.3 audio decoder;
 новых Cargo packages/lock изменений нет. FSB5 Vorbis setup-header constants
 из fsbex0.3.0 используются по MIT option; точная notice copy сохранена в
