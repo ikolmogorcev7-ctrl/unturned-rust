@@ -98,8 +98,8 @@ Vulkan current: 120 кадров, движение/прыжок, PNG с GPU, п�
 - Материалы: base colour/diffuse preview; исходные specular, decals, тени,
   normal maps, вода, прозрачность, индивидуальные sampler modes и эффекты
   ещё не воспроизведены и не сверены с кадром оригинального клиента.
-- Standing AABB controller пока не равен Unity capsule. Автоподъём по
-  mesh-рампам и полный capsule/slope-паритет, stamina и swimming впереди.
+- Контроллер использует upright capsule; полный CCT/slope/skin-паритет,
+  stamina и swimming впереди. Контакт у кромки: CAPSULE_MOVEMENT.md.
   Ступени и вертикальные лестницы частично перенесены, см. STAIRS_AND_LADDERS.md;
   STAND/CROUCH/PRONE и camera clearance описаны в STANCES.md.
 - Анимации, предметы, AI, интерфейс, обучение, повреждение объектов,

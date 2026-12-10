@@ -201,6 +201,8 @@ struct PlayerReport {
     minimum_camera_height: f32,
     camera_ceiling_clamps: u64,
     camera_clearance_violations: Option<u64>,
+    horizontal_stall_ticks: Option<u64>,
+    maximum_horizontal_stall_ticks: Option<u64>,
 }
 
 struct GpuInfo {
@@ -348,6 +350,9 @@ struct App {
     minimum_camera_height: f32,
     camera_ceiling_clamps: u64,
     camera_clearance_violations: u64,
+    horizontal_stall_ticks: u64,
+    horizontal_stall_run: u64,
+    maximum_horizontal_stall_ticks: u64,
     jump_pending: bool,
     mouse_captured: bool,
     player_ticks: u64,
@@ -432,6 +437,14 @@ impl App {
                 .args
                 .stance_smoke
                 .map(|_| self.camera_clearance_violations),
+            horizontal_stall_ticks: self
+                .args
+                .player_smoke
+                .then_some(self.horizontal_stall_ticks),
+            maximum_horizontal_stall_ticks: self
+                .args
+                .player_smoke
+                .then_some(self.maximum_horizontal_stall_ticks),
         }
     }
     fn capture_mouse(&mut self, capture: bool) {
@@ -540,6 +553,32 @@ impl App {
                 self.player.velocity[axis] = 0.;
             }
             self.player.position[axis] = bounded;
+        }
+        // Scripted traversal reports distinguish merely reaching a platform
+        // from stopping at its edge first. A stall is <10% of commanded forward
+        // progress, excluding intentional rest and vertical ladder movement.
+        if self.args.player_smoke {
+            let wish_length = input.wish_direction[0].hypot(input.wish_direction[1]);
+            let stalled = if wish_length > 0.1 && !was_climbing && !self.player.is_climbing() {
+                let progress = ((self.player.position[0] - previous[0]) * input.wish_direction[0]
+                    + (self.player.position[2] - previous[2]) * input.wish_direction[1])
+                    / wish_length;
+                let commanded = wish_length.min(1.)
+                    * self.player.stance().speed(input.sprint)
+                    * native_engine::FIXED_DT;
+                progress < commanded * 0.1
+            } else {
+                false
+            };
+            self.horizontal_stall_ticks += u64::from(stalled);
+            self.horizontal_stall_run = if stalled {
+                self.horizontal_stall_run + 1
+            } else {
+                0
+            };
+            self.maximum_horizontal_stall_ticks = self
+                .maximum_horizontal_stall_ticks
+                .max(self.horizontal_stall_run);
         }
         self.horizontal_distance += ((self.player.position[0] - previous[0]).powi(2)
             + (self.player.position[2] - previous[2]).powi(2))
@@ -907,24 +946,14 @@ fn run() -> Result<(), Box<dyn Error>> {
         Player::spawn([0., 0., 10.])
     };
     if let Some(triangles) = &triangle_scene {
-        let [x, y, z] = player.position.map(f64::from);
-        if triangles
-            .first_overlap_box([x, y + 1., z], [0.4, 1., 0.4])
-            .is_some()
-        {
+        let capsule = player.collision_capsule()?;
+        if triangles.first_overlap_capsule(&capsule).is_some() {
             return Err(
                 "Imported spawn intersects a static mesh; repair/reimport the scene before playing"
                     .into(),
             );
         }
-        if world.obstacles.iter().any(|b| {
-            x + 0.4 > f64::from(b.min[0])
-                && x - 0.4 < f64::from(b.max[0])
-                && y + 2. > f64::from(b.min[1])
-                && y < f64::from(b.max[1])
-                && z + 0.4 > f64::from(b.min[2])
-                && z - 0.4 < f64::from(b.max[2])
-        }) {
+        if world.obstacles.iter().any(|b| capsule.overlaps_aabb(b)) {
             return Err("Imported spawn intersects an original box collider".into());
         }
     }
@@ -957,6 +986,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         minimum_camera_height: initial_eye_height,
         camera_ceiling_clamps: 0,
         camera_clearance_violations: 0,
+        horizontal_stall_ticks: 0,
+        horizontal_stall_run: 0,
+        maximum_horizontal_stall_ticks: 0,
         jump_pending: false,
         mouse_captured: false,
         player_ticks: 0,

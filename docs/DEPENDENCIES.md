@@ -82,6 +82,16 @@ scope и отличие diagnostic acquire wait описаны в PERFORMANCE.
 Unity Editor, Unity runtime, C# и CLR для запуска клиента не используются.
 Рендерер собственный, на `ash`; Bevy и готовый игровой движок отсутствуют.
 
+ПланCPU-профилирования10декабря: собственных tracing spans/subscriber и
+Tracy пока нет; tracing0.1.44 присутствует транзитивно через winit. Для
+следующего opt-in подэтапа проверены опубликованные metadata tracing-tracy0.12.0,
+tracy-client0.19.0 иtracy-client-sys0.30.0 (заявленныйMSRV1.70). Они не
+установлены, не собирались и не включены в runtime. До принятия проверить
+лицензии, native build requirements, protocol compatibility иactualMSRV/CI;
+metadata не заменяет compile. [Rayon API](https://docs.rs/rayon/1.12.0/rayon/iter/struct.MinLen.html),
+[Tracy candidate](https://docs.rs/crate/tracing-tracy/0.12.0). Layout/chunk/pool
+контракты и порядок внедрения зафиксированы в ARCHITECTURE/BACKLOG.
+
 Лицензии двух новых библиотек импортера сохраняются в `docs/licenses/`.
 Оригинальные LICENSE.txt и THIRDPARTYNOTICES.txt SDK сохраняются побайтно.
 Этот справочник не является полным пакетом уведомлений для публичного релиза.

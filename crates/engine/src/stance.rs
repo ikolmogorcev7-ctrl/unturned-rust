@@ -10,12 +10,11 @@
 //! (Assets/Resources/Characters/Player_Server.prefab:405-411). Its local center
 //! is half the requested height, so resizing preserves the feet position.
 //! Prone height 0.8m equals the capsule diameter; no requested stance height is
-//! below that diameter. The native controller currently uses an axis-aligned
-//! box with the same full height and horizontal half-width. That box is an
-//! explicit approximation, not identical capsule collision or a horizontal
-//! capsule following the prone character model.
+//! below that diameter. The native controller uses an upright capsule with
+//! these same dimensions. Terrain footprint, contact skin and velocity feedback
+//! remain separate from equivalence of the geometric shape.
 
-/// Radius of the source capsule, used as the native box's horizontal half-width.
+/// Radius shared by the source and native upright capsules.
 pub const STANCE_RADIUS: f32 = 0.4;
 /// Source cooldown applies to an attempted increase in stance height only.
 /// The caller checks elapsed time strictly greater than this value and updates
@@ -68,7 +67,7 @@ impl PlayerStance {
         }
     }
 
-    /// Full native AABB height, not its half-extent. The current source heights
+    /// Full native capsule height, including both rounded ends. Source heights
     /// all meet the source capsule's minimum diameter, including prone at 2R.
     pub const fn native_height(self) -> f32 {
         self.source_height()

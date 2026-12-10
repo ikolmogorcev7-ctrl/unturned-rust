@@ -55,11 +55,14 @@ impl Capsule {
         ]
     }
     fn bounds(&self, delta: [f64; 3]) -> ([f64; 3], [f64; 3]) {
-        let half = [self.radius, self.height * 0.5, self.radius];
-        let center = add(self.feet, [0.0, self.height * 0.5, 0.0]);
+        // Compute feet directly rather than (feet+height/2)-height/2. Exact
+        // native f32 floor heights must stay exact when converted to f64; a
+        // cancellation error here would turn tangent travel into a false hit.
+        let low = [-self.radius, 0.0, -self.radius];
+        let high = [self.radius, self.height, self.radius];
         (
-            std::array::from_fn(|i| center[i].min(center[i] + delta[i]) - half[i]),
-            std::array::from_fn(|i| center[i].max(center[i] + delta[i]) + half[i]),
+            std::array::from_fn(|i| self.feet[i].min(self.feet[i] + delta[i]) + low[i]),
+            std::array::from_fn(|i| self.feet[i].max(self.feet[i] + delta[i]) + high[i]),
         )
     }
 }
@@ -88,9 +91,21 @@ impl StaticTriangleScene {
         if !valid_motion(delta) {
             return None;
         }
+        let (min, max) = capsule.bounds([0.0; 3]);
         let mut nearest = None;
         self.visit_capsule_bounds(capsule.bounds(delta), |triangle| {
             let points = triangle.vertices.map(|p| p.map(f64::from));
+            // A stationary axis with touching/disjoint projection proves that
+            // this convex primitive cannot enter the capsule's interior during
+            // the entire translation. No tolerance or closing-speed guess is
+            // involved. Inward endpoint contact remains valid on moving axes.
+            if (0..3).any(|axis| {
+                delta[axis] == 0.0
+                    && (points.iter().all(|p| min[axis] >= p[axis])
+                        || points.iter().all(|p| max[axis] <= p[axis]))
+            }) {
+                return;
+            }
             if let Some(contact) = conservative_sweep(capsule.radius, delta, |time| {
                 segment_triangle(capsule.segment(delta, time), points)
             }) {
@@ -152,6 +167,14 @@ impl StaticTriangleScene {
 /// actual box face; support and contact sliding must not conflate them.
 pub fn sweep_capsule_aabb(capsule: &Capsule, obstacle: &Aabb, delta: [f64; 3]) -> Option<SweepHit> {
     if !valid_box(obstacle) || !valid_motion(delta) {
+        return None;
+    }
+    let (min, max) = capsule.bounds([0.0; 3]);
+    if (0..3).any(|axis| {
+        delta[axis] == 0.0
+            && (min[axis] >= f64::from(obstacle.max[axis])
+                || max[axis] <= f64::from(obstacle.min[axis]))
+    }) {
         return None;
     }
     let contact = conservative_sweep(capsule.radius, delta, |time| {
@@ -645,6 +668,43 @@ mod tests {
         assert_close(hit.fraction, (1.0 - 0.4 / 2.0_f64.sqrt()) / 2.0);
         assert_close(hit.normal[0], -1.0 / 2.0_f64.sqrt());
         assert_close(hit.normal[2], -1.0 / 2.0_f64.sqrt());
+    }
+
+    #[test]
+    fn near_corner_grazing_native_step_height_is_free_without_weakening_overlap() {
+        let step = Aabb {
+            min: [0.0, 0.0, -1.0],
+            max: [10.0, 0.2, 1.0],
+        };
+        // Use the actual f32 geometry/pose/radius values from the controller.
+        // Decimal .2 in f64 is 2.98nm below this native collision plane.
+        let sphere = Capsule::new(
+            [-3.6880374e-7, f64::from(step.max[1]), 0.0],
+            f64::from(0.8_f32),
+            f64::from(0.4_f32),
+        )
+        .unwrap();
+        let scene = StaticTriangleScene::new(box_mesh(&step)).unwrap();
+        let delta = [0.025, 0.0, 0.0];
+        assert!(sweep_capsule_aabb(&sphere, &step, delta).is_none());
+        assert!(scene.sweep_capsule(&sphere, delta).is_none());
+        for t in [0.0, 0.00001, 0.1, 0.5, 1.0] {
+            let pose = sphere
+                .with_feet(add(sphere.feet(), scale(delta, t)))
+                .unwrap();
+            assert!(!pose.overlaps_aabb(&step));
+            assert!(scene.first_overlap_capsule(&pose).is_none());
+        }
+        // With a real inward component this projection is not a separating
+        // proof. The sweep must still stop before genuine penetration.
+        let inward = [0.025, -0.0001, 0.0];
+        assert!(sweep_capsule_aabb(&sphere, &step, inward).is_some());
+        assert!(scene.sweep_capsule(&sphere, inward).is_some());
+        let penetrating = sphere
+            .with_feet([0.02, f64::from(step.max[1]) - 0.00001, 0.0])
+            .unwrap();
+        assert!(penetrating.overlaps_aabb(&step));
+        assert!(scene.first_overlap_capsule(&penetrating).is_some());
     }
 
     #[test]

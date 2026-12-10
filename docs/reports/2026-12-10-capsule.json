@@ -1,0 +1,1230 @@
+{
+  "report_schema": 1,
+  "date": "2026-12-10",
+  "implementation_commit": null,
+  "ci": {
+    "status": "pending"
+  },
+  "local_checks": {
+    "ordinary_tests": 204,
+    "player_tests": 50,
+    "fmt": "pass",
+    "desktop_frames": 3,
+    "gpu_test_functions": 5,
+    "engine_tests": 100,
+    "clippy": "pass",
+    "release": "pass",
+    "gpu_fixture_runs": 6,
+    "capsule_tests": 10
+  },
+  "qa": {
+    "report_schema": 1,
+    "scenario": "Original Tutorial tables, unmodified native-scene schema2; standing base jump, no skills",
+    "baseline_revision": "d1d79b86240373201127012ed3e7db00d373f1cdd787bdf408dd1dea1eafda5c",
+    "after_checkpoint_base_revision": "34808f721ba69d2ec54bc14088f87d17f03d856bfae104e269525c1b422aa714",
+    "source_binding": {
+      "stage": "Final semantic checkpoint after rounded capsule and ladder micro-edge topout fixes",
+      "frozen_engine_snapshot_matches_repository_at_capture": true,
+      "source_status": "Immutable full engine copy of the stable working tree. Git base plus all file SHA256 fingerprints identifies the tested implementation.",
+      "engine_files": [
+        {
+          "path": "crates/engine/Cargo.toml",
+          "sha256": "f28f968fe272243c24f69fb0db9a2264d1313b6f34dd5df7f421974c04c75bcb"
+        },
+        {
+          "path": "crates/engine/src/collision.rs",
+          "sha256": "351f16692a0d3eaaf815acf77ef855d68b82bb30107cc9bde3651f37a1e68680"
+        },
+        {
+          "path": "crates/engine/src/ladder.rs",
+          "sha256": "ee9aace5645c2d96776e672e5aab7a1f599222352c8d9afbb8d6f30ad5cae4b5"
+        },
+        {
+          "path": "crates/engine/src/lib.rs",
+          "sha256": "80417dbf76274bad7fb2a6c7908b636d2f053a5210b3f91f124cf598379869d8"
+        },
+        {
+          "path": "crates/engine/src/player.rs",
+          "sha256": "aef4a693466002e329137ecbf6937d42a76d83478c394f71c6f6a226c9c02bea"
+        },
+        {
+          "path": "crates/engine/src/stance.rs",
+          "sha256": "8b94a24b378d8bf493aabc6cefcf3804746f592ee0b26bd9fa2476b54a2dd563"
+        },
+        {
+          "path": "crates/engine/src/terrain.rs",
+          "sha256": "88e2a1ec848f934a6baf19e07f5266210df27e55faee3cdc2e882d7ee306de13"
+        },
+        {
+          "path": "crates/engine/src/collision/capsule.rs",
+          "sha256": "12c9cf94e51e3cdd5fbbddba03db8c6ae68ddbcf363f39ac188afe40e4490558"
+        },
+        {
+          "path": "crates/engine/src/player/motion.rs",
+          "sha256": "7c1c02051d3f360729529a6430dd989ac9998afa0e044376751005fca41f5083"
+        },
+        {
+          "path": "crates/engine/src/player/tests.rs",
+          "sha256": "ddf69aa97665af94093da0eb79a248695f3d9c6576f45264daa3b4050c90d442"
+        }
+      ]
+    },
+    "cache_sha256": "ab1cd022121f6c152ad8652908df000683af3cdf371940e5bf829d61e3964a1c",
+    "profile_sha256": "42a2f0608a8582290ae039fc9784060daec6ebdfa432fbd4970ab903ac424ba5",
+    "after_report_sha256": "5d4949a06eca2ad319e48f97a847d10526a2df1d2d7acd4411468dfaf586eb99",
+    "after_executable_sha256": "b42823e9eabbe2a2da3517d81666f570983f6e7f46bb572ffa590f10d7eabc89",
+    "timed_before_executable_sha256": "8384ad712c60a4874fdb8d079884a566bd5b25aa68171dcb977e1c31518e26ed",
+    "physics_hz": 60,
+    "table_height_metres": 1.1875,
+    "capsule": {
+      "radius_metres": 0.4,
+      "standing_height_metres": 2
+    },
+    "oracle_note": "Before uses historical AABB; after uses exact upright capsule against original triangle BVH and box solids. Rounded-foot AABB corner overlap is not penetration.",
+    "thresholds": {
+      "scope": "Own jump request through first tabletop support; intentional stationary commands and later unrelated obstacles excluded",
+      "physical_zero_metres": 0.0001,
+      "script_stall_fraction_of_command": 0.1
+    },
+    "canonical": {
+      "after_zero_pause_ms": 0,
+      "metrics": {
+        "strict_overlaps": {
+          "before": 0,
+          "after": 0
+        },
+        "first_zero_motion_tick": {
+          "before": 41,
+          "after": null
+        },
+        "tabletop_center_mount_tick": {
+          "before": 48,
+          "after": 49
+        },
+        "script_threshold_stall_ticks_before_mount": {
+          "before": 4,
+          "after": 0
+        },
+        "tabletop_edge_mount_tick": {
+          "before": 45,
+          "after": 49
+        },
+        "contact_to_mount_ticks": {
+          "before": 5,
+          "after": 9
+        },
+        "maximum_zero_motion_run_ticks": {
+          "before": 4,
+          "after": 0
+        },
+        "first_block_during_jump_tick": {
+          "before": 40,
+          "after": 40
+        },
+        "maximum_script_stall_run_ticks_before_mount": {
+          "before": 4,
+          "after": 0
+        },
+        "lost_commanded_distance_before_mount": {
+          "before": 0.5500122904777527,
+          "after": 0.0981673002243042
+        },
+        "full_forward_progress_resumed_tick": {
+          "before": 45,
+          "after": 43
+        }
+      },
+      "ticks": 110,
+      "move_ticks": 55,
+      "interpretation": "Grounded tabletop contact49 vs45 reflects an uninterrupted airborne arc; forward movement resumes43 vs45. Time until grounded support is not the pause metric.",
+      "after_grounded": true,
+      "jump_tick": 30,
+      "distance_loss_reduction_percent": 82.15179880088972,
+      "before_zero_pause_ms": 66.66666666666667
+    },
+    "matrix_726": {
+      "center_regressions": 0,
+      "before": {
+        "cases": 726,
+        "center_landings": 726,
+        "contact_to_mount_ticks": {
+          "max": 20,
+          "median": 15,
+          "min": 2,
+          "p99": 20
+        },
+        "edge_landings": 726,
+        "max_reachable_zero_run_ticks": {
+          "max": 13,
+          "median": 8,
+          "min": 0,
+          "p99": 13
+        },
+        "max_script_threshold_stall_run_ticks": {
+          "max": 20,
+          "median": 15,
+          "min": 0,
+          "p99": 20
+        },
+        "max_zero_run_ticks": {
+          "max": 20,
+          "median": 15,
+          "min": 0,
+          "p99": 20
+        },
+        "reachable_zero_ticks_total": 5976,
+        "script_threshold_stall_ticks_total": 8916,
+        "strict_overlaps": 0
+      },
+      "exact_inputs_unchanged": true,
+      "after": {
+        "cases": 726,
+        "center_landings": 726,
+        "contact_to_mount_ticks": {
+          "max": 20,
+          "median": 19,
+          "min": 3,
+          "p99": 20
+        },
+        "edge_landings": 726,
+        "max_reachable_zero_run_ticks": {
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "p99": 0
+        },
+        "max_script_threshold_stall_run_ticks": {
+          "max": 8,
+          "median": 8,
+          "min": 0,
+          "p99": 8
+        },
+        "max_zero_run_ticks": {
+          "max": 7,
+          "median": 7,
+          "min": 0,
+          "p99": 7
+        },
+        "reachable_zero_ticks_total": 0,
+        "script_threshold_stall_ticks_total": 3960,
+        "strict_overlaps": 0
+      }
+    },
+    "extended_13_tables": {
+      "center_regressions": 0,
+      "before": {
+        "cases": 3058,
+        "center_landings": 3045,
+        "contact_to_mount_ticks": {
+          "max": 20,
+          "median": 15,
+          "min": 2,
+          "p99": 20
+        },
+        "edge_landings": 3058,
+        "max_reachable_zero_run_ticks": {
+          "max": 13,
+          "median": 8,
+          "min": 0,
+          "p99": 13
+        },
+        "max_script_threshold_stall_run_ticks": {
+          "max": 20,
+          "median": 14,
+          "min": 0,
+          "p99": 20
+        },
+        "max_zero_run_ticks": {
+          "max": 20,
+          "median": 14,
+          "min": 0,
+          "p99": 20
+        },
+        "reachable_zero_ticks_total": 21662,
+        "script_threshold_stall_ticks_total": 34022,
+        "strict_overlaps": 0
+      },
+      "exact_inputs_unchanged": true,
+      "after": {
+        "cases": 3058,
+        "center_landings": 3058,
+        "contact_to_mount_ticks": {
+          "max": 20,
+          "median": 19,
+          "min": 3,
+          "p99": 20
+        },
+        "edge_landings": 3058,
+        "max_reachable_zero_run_ticks": {
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "p99": 0
+        },
+        "max_script_threshold_stall_run_ticks": {
+          "max": 8,
+          "median": 8,
+          "min": 0,
+          "p99": 8
+        },
+        "max_zero_run_ticks": {
+          "max": 7,
+          "median": 7,
+          "min": 0,
+          "p99": 7
+        },
+        "reachable_zero_ticks_total": 0,
+        "script_threshold_stall_ticks_total": 16692,
+        "strict_overlaps": 0
+      }
+    },
+    "remaining_low_contact": {
+      "interpretation": "Residual low-start contact occurs while tabletop remains above the rounded foot radius; it is not the former waiting at an already reachable edge.",
+      "maximum_traced_top_rise_metres": 0.9541664123535156,
+      "broad_max_physical_zero_ticks": 7,
+      "traced_zero_ticks": 72,
+      "minimum_traced_top_rise_metres": 0.45716094970703125,
+      "traced_cases": 18,
+      "broad_max_script_stall_ticks": 8,
+      "rounded_foot_reachable_zero_ticks": 0
+    },
+    "maximum_observed_rise_metres": 1.2490577697753906,
+    "source_apex_plus_step_limit_metres": 1.514944,
+    "timings": {
+      "before": {
+        "canonical_110": {
+          "process_cpu_ms": 0.0,
+          "wall_ms": 1.0964
+        },
+        "extended_3058": {
+          "process_cpu_ms": 3734.375,
+          "wall_ms": 3730.3671999999997
+        },
+        "matrix_726": {
+          "process_cpu_ms": 953.125,
+          "wall_ms": 941.0155
+        },
+        "method": "release, single process, Instant wall; GetProcessTimes user+kernel CPU; source/cache and case JSON loading excluded"
+      },
+      "boundary": "One release-process sample. Full QA route includes independent overlap/top-clear oracles, table-plane lookup, state/JSON allocation; cache/input loading and final JSON serialization excluded. This is not a pure controller benchmark or an FPS claim. Canonical CPU0 is clock granularity.",
+      "after": {
+        "canonical_110": {
+          "process_cpu_ms": 0.0,
+          "wall_ms": 1.5079
+        },
+        "extended_3058": {
+          "process_cpu_ms": 11343.75,
+          "wall_ms": 11352.589
+        },
+        "matrix_726": {
+          "process_cpu_ms": 2812.5,
+          "wall_ms": 2827.8902000000003
+        },
+        "method": "release, single process, Instant wall; GetProcessTimes user+kernel CPU; source/cache and case JSON loading excluded"
+      },
+      "process_cpu_ratio": {
+        "extended_3058": 3.0376569037656904,
+        "matrix_726": 2.9508196721311477
+      }
+    },
+    "actual_ladder_regression": {
+      "report_sha256": "4ec627c66d1c3829306ef5e21d6a19562c3a26f5e3c275dbc97a2463845e519a",
+      "cases": [
+        {
+          "instance": "original/Tutorial/7",
+          "ticks": 400,
+          "attach_ticks": [
+            0
+          ],
+          "attached_instances": [
+            "original/Tutorial/7"
+          ],
+          "exit_ticks": [
+            141
+          ],
+          "climb_ticks": 141,
+          "progress_after_first_exit_metres": 6.973725140094757,
+          "strict_capsule_overlaps": 0,
+          "maximum_feet": 33.82535171508789,
+          "final_grounded": true,
+          "final_climbing": false
+        },
+        {
+          "instance": "original/Tutorial/8",
+          "ticks": 400,
+          "attach_ticks": [
+            0,
+            139
+          ],
+          "attached_instances": [
+            "original/Tutorial/8",
+            "original/Tutorial/7"
+          ],
+          "exit_ticks": [
+            319
+          ],
+          "climb_ticks": 319,
+          "progress_after_first_exit_metres": 5.99996417760849,
+          "strict_capsule_overlaps": 0,
+          "maximum_feet": 33.82535171508789,
+          "final_grounded": true,
+          "final_climbing": false
+        }
+      ]
+    }
+  },
+  "query_benchmark": {
+    "BVH_build_ms_excluded": 0.4242,
+    "batches": 5,
+    "cache": "tutorial-locomotion.native-scene.json",
+    "cache_sha256": "ab1cd022121f6c152ad8652908df000683af3cdf371940e5bf829d61e3964a1c",
+    "capsule_source_sha256": "12c9cf94e51e3cdd5fbbddba03db8c6ae68ddbcf363f39ac188afe40e4490558",
+    "iterations_per_batch": 20000,
+    "mode": "release,opt-level3,thinLTO,codegenunits1; single thread; warm-cache fixed poses; comparison of query cost, not geometric equivalence or full-frame FPS",
+    "results": [
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            714.29,
+            659.02,
+            558.585,
+            573.85,
+            555.06
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 714.29,
+          "ns_per_query_median": 573.85,
+          "ns_per_query_min": 555.06,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1571.17,
+            1572.345,
+            1572.795,
+            1574.41,
+            1573.38
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1574.41,
+          "ns_per_query_median": 1572.795,
+          "ns_per_query_min": 1571.17,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1981.09,
+            1998.91,
+            2253.75,
+            2179.135,
+            2218.8
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 2253.75,
+          "ns_per_query_median": 2179.135,
+          "ns_per_query_min": 1981.09,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            2543.89,
+            2575.51,
+            2526.445,
+            2534.475,
+            2598.57
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 2598.57,
+          "ns_per_query_median": 2543.89,
+          "ns_per_query_min": 2526.445,
+          "query_calls": 100000
+        },
+        "delta": [
+          0.1166667,
+          0.0,
+          0.0
+        ],
+        "feet": [
+          -3.0506433963775637,
+          33.82533645629883,
+          11.831541538238525
+        ],
+        "height": 2.0,
+        "pose": "table_ground_approach"
+      },
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            782.695,
+            490.645,
+            454.445,
+            470.87,
+            549.565
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 782.695,
+          "ns_per_query_median": 490.645,
+          "ns_per_query_min": 454.445,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1287.395,
+            1369.12,
+            1474.795,
+            1412.22,
+            1256.51
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1474.795,
+          "ns_per_query_median": 1369.12,
+          "ns_per_query_min": 1256.51,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            2046.175,
+            1900.105,
+            2114.625,
+            1969.88,
+            1935.105
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 2114.625,
+          "ns_per_query_median": 1969.88,
+          "ns_per_query_min": 1900.105,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1631.175,
+            1497.46,
+            1757.2,
+            1553.305,
+            1710.58
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1757.2,
+          "ns_per_query_median": 1631.175,
+          "ns_per_query_min": 1497.46,
+          "query_calls": 100000
+        },
+        "delta": [
+          0.1166667,
+          0.04,
+          0.0
+        ],
+        "feet": [
+          -3.0506433963775637,
+          34.875336456298825,
+          11.831541538238525
+        ],
+        "height": 2.0,
+        "pose": "table_ascending_rounded_corner"
+      },
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            737.31,
+            449.515,
+            460.16,
+            449.465,
+            451.155
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 737.31,
+          "ns_per_query_median": 451.155,
+          "ns_per_query_min": 449.465,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1396.425,
+            1317.785,
+            1332.625,
+            1482.76,
+            1370.01
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1482.76,
+          "ns_per_query_median": 1370.01,
+          "ns_per_query_min": 1317.785,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1684.245,
+            1669.135,
+            1654.57,
+            1683.175,
+            1710.36
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1710.36,
+          "ns_per_query_median": 1683.175,
+          "ns_per_query_min": 1654.57,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1370.025,
+            1445.83,
+            1439.5,
+            1451.815,
+            1630.655
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1630.655,
+          "ns_per_query_median": 1445.83,
+          "ns_per_query_min": 1370.025,
+          "query_calls": 100000
+        },
+        "delta": [
+          0.1166667,
+          -0.001,
+          0.0
+        ],
+        "feet": [
+          -3.0506433963775637,
+          34.94028045629883,
+          11.831541538238525
+        ],
+        "height": 2.0,
+        "pose": "table_apex_corner"
+      },
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            340.62,
+            338.22,
+            342.84,
+            339.615,
+            341.525
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 342.84,
+          "ns_per_query_median": 340.62,
+          "ns_per_query_min": 338.22,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1238.19,
+            1225.02,
+            1301.84,
+            1225.28,
+            1219.88
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1301.84,
+          "ns_per_query_median": 1225.28,
+          "ns_per_query_min": 1219.88,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1057.17,
+            1115.775,
+            1143.49,
+            1074.85,
+            1066.905
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1143.49,
+          "ns_per_query_median": 1074.85,
+          "ns_per_query_min": 1057.17,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1144.965,
+            1107.675,
+            1099.31,
+            1076.685,
+            1083.215
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1144.965,
+          "ns_per_query_median": 1099.31,
+          "ns_per_query_min": 1076.685,
+          "query_calls": 100000
+        },
+        "delta": [
+          0.1166667,
+          -0.01,
+          0.0
+        ],
+        "feet": [
+          -3.0506433963775637,
+          35.01285645629883,
+          11.831541538238525
+        ],
+        "height": 2.0,
+        "pose": "tabletop_rest"
+      },
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            745.5,
+            624.84,
+            613.295,
+            715.645,
+            639.99
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 745.5,
+          "ns_per_query_median": 639.99,
+          "ns_per_query_min": 613.295,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1181.28,
+            1202.415,
+            1219.52,
+            1214.62,
+            1153.785
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1219.52,
+          "ns_per_query_median": 1202.415,
+          "ns_per_query_min": 1153.785,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            2422.915,
+            2296.795,
+            2313.26,
+            2286.965,
+            2329.08
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 2422.915,
+          "ns_per_query_median": 2313.26,
+          "ns_per_query_min": 2286.965,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            608.97,
+            619.91,
+            603.44,
+            643.825,
+            618.445
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 643.825,
+          "ns_per_query_median": 618.445,
+          "ns_per_query_min": 603.44,
+          "query_calls": 100000
+        },
+        "delta": [
+          0.025,
+          0.0,
+          0.0
+        ],
+        "feet": [
+          -1.663143366575241,
+          33.82533645629883,
+          11.831541538238525
+        ],
+        "height": 0.800000011920929,
+        "pose": "prone_under_table"
+      },
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            267.155,
+            267.47,
+            268.435,
+            268.555,
+            268.345
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 268.555,
+          "ns_per_query_median": 268.345,
+          "ns_per_query_min": 267.155,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            679.54,
+            654.375,
+            662.455,
+            654.95,
+            654.775
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 679.54,
+          "ns_per_query_median": 654.95,
+          "ns_per_query_min": 654.375,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1088.05,
+            1098.49,
+            1085.625,
+            1083.15,
+            1081.61
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1098.49,
+          "ns_per_query_median": 1085.625,
+          "ns_per_query_min": 1081.61,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1356.39,
+            1516.685,
+            1362.67,
+            1559.14,
+            1609.77
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1609.77,
+          "ns_per_query_median": 1516.685,
+          "ns_per_query_min": 1356.39,
+          "query_calls": 100000
+        },
+        "delta": [
+          -8.803151410829345E-08,
+          2.398668564523012E-14,
+          0.29999999999998705
+        ],
+        "feet": [
+          23.522658206255088,
+          27.492007573445637,
+          -47.81814982096351
+        ],
+        "height": 2.0,
+        "pose": "original_vertical_wall"
+      },
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            637.895,
+            638.125,
+            639.23,
+            668.885,
+            637.9
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 668.885,
+          "ns_per_query_median": 638.125,
+          "ns_per_query_min": 637.895,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            1634.245,
+            1696.64,
+            1618.315,
+            1628.555,
+            1610.82
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 1696.64,
+          "ns_per_query_median": 1628.555,
+          "ns_per_query_min": 1610.82,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            2657.575,
+            2680.115,
+            2624.55,
+            2623.495,
+            2623.565
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 2680.115,
+          "ns_per_query_median": 2624.55,
+          "ns_per_query_min": 2623.495,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            3025.085,
+            3015.445,
+            3017.07,
+            3043.46,
+            3014.21
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 3043.46,
+          "ns_per_query_median": 3017.07,
+          "ns_per_query_min": 3014.21,
+          "query_calls": 100000
+        },
+        "delta": [
+          0.08,
+          -0.02,
+          0.04
+        ],
+        "feet": [
+          17.016918182373047,
+          33.825340270996094,
+          -17.64507293701172
+        ],
+        "height": 2.0,
+        "pose": "original_spawn_floor"
+      },
+      {
+        "box_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            9.095,
+            9.13,
+            9.07,
+            9.295,
+            9.1
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 9.295,
+          "ns_per_query_median": 9.1,
+          "ns_per_query_min": 9.07,
+          "query_calls": 100000
+        },
+        "box_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            15.545,
+            15.825,
+            15.58,
+            15.41,
+            15.555
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 15.825,
+          "ns_per_query_median": 15.555,
+          "ns_per_query_min": 15.41,
+          "query_calls": 100000
+        },
+        "capsule_overlap": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            9.395,
+            9.465,
+            9.565,
+            9.395,
+            9.395
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 9.565,
+          "ns_per_query_median": 9.395,
+          "ns_per_query_min": 9.395,
+          "query_calls": 100000
+        },
+        "capsule_sweep": {
+          "alloc_or_realloc_calls": 0,
+          "batches_ns_per_query": [
+            16.965,
+            16.945,
+            17.25,
+            17.08,
+            17.2
+          ],
+          "checksum": 0,
+          "ns_per_query_max": 17.25,
+          "ns_per_query_median": 17.08,
+          "ns_per_query_min": 16.945,
+          "query_calls": 100000
+        },
+        "delta": [
+          0.08,
+          -0.02,
+          0.04
+        ],
+        "feet": [
+          1000.0,
+          300.0,
+          1000.0
+        ],
+        "height": 2.0,
+        "pose": "empty_space_outside_map_patch"
+      }
+    ],
+    "schema": 1,
+    "separate_AABB_colliders_not_in_this_query_benchmark": 23,
+    "triangles": 1664,
+    "warmup_calls_per_case": 2000
+  },
+  "original_gpu": [
+    {
+      "mode": "table",
+      "frames": 110,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "validation_errors": 0,
+      "gpu_p99_ms": 0.324544,
+      "player": {
+        "position": [
+          -1.9441454,
+          35.012848,
+          11.831541
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "grounded": true,
+        "camera_position": [
+          -1.9441454,
+          36.762848,
+          11.831541
+        ],
+        "horizontal_distance": 6.3185062,
+        "maximum_foot_height": 35.02593,
+        "jumps_started": 1,
+        "ticks": 110,
+        "scripted": true,
+        "climbing": false,
+        "climbing_ladder": null,
+        "climb_ticks": 0,
+        "ladder_attachments": 0,
+        "ladder_exits": 0,
+        "climb_up_distance": 0.0,
+        "stance": "stand",
+        "collider_height": 2.0,
+        "stance_changes": 0,
+        "blocked_stand_attempts": 0,
+        "crouch_ticks": 0,
+        "prone_ticks": 0,
+        "minimum_camera_height": 1.75,
+        "camera_ceiling_clamps": 0,
+        "camera_clearance_violations": null,
+        "horizontal_stall_ticks": 0,
+        "maximum_horizontal_stall_ticks": 0
+      },
+      "gpu_ms": 0.3057652658227849
+    },
+    {
+      "mode": "ladder",
+      "frames": 240,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "validation_errors": 0,
+      "gpu_p99_ms": null,
+      "player": {
+        "position": [
+          2.1730871,
+          33.82535,
+          10.8068695
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "grounded": true,
+        "camera_position": [
+          2.1730871,
+          35.57535,
+          10.8068695
+        ],
+        "horizontal_distance": 4.658338,
+        "maximum_foot_height": 33.82535,
+        "jumps_started": 0,
+        "ticks": 240,
+        "scripted": true,
+        "climbing": false,
+        "climbing_ladder": null,
+        "climb_ticks": 141,
+        "ladder_attachments": 1,
+        "ladder_exits": 1,
+        "climb_up_distance": 5.3167915,
+        "stance": "stand",
+        "collider_height": 2.0,
+        "stance_changes": 0,
+        "blocked_stand_attempts": 0,
+        "crouch_ticks": 0,
+        "prone_ticks": 0,
+        "minimum_camera_height": 1.7499981,
+        "camera_ceiling_clamps": 0,
+        "camera_clearance_violations": null,
+        "horizontal_stall_ticks": 0,
+        "maximum_horizontal_stall_ticks": 0
+      },
+      "gpu_ms": null
+    },
+    {
+      "mode": "crouch",
+      "frames": 360,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "validation_errors": 0,
+      "gpu_p99_ms": null,
+      "player": {
+        "position": [
+          8.999995,
+          33.82535,
+          -79.0
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "grounded": true,
+        "camera_position": [
+          8.999995,
+          35.57521,
+          -79.0
+        ],
+        "horizontal_distance": 7.499995,
+        "maximum_foot_height": 33.82535,
+        "jumps_started": 0,
+        "ticks": 360,
+        "scripted": true,
+        "climbing": false,
+        "climbing_ladder": null,
+        "climb_ticks": 0,
+        "ladder_attachments": 0,
+        "ladder_exits": 0,
+        "climb_up_distance": 0.0,
+        "stance": "stand",
+        "collider_height": 2.0,
+        "stance_changes": 2,
+        "blocked_stand_attempts": 1,
+        "crouch_ticks": 210,
+        "prone_ticks": 0,
+        "minimum_camera_height": 1.2000008,
+        "camera_ceiling_clamps": 0,
+        "camera_clearance_violations": 0,
+        "horizontal_stall_ticks": 0,
+        "maximum_horizontal_stall_ticks": 0
+      },
+      "gpu_ms": null
+    },
+    {
+      "mode": "prone",
+      "frames": 380,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "validation_errors": 0,
+      "gpu_p99_ms": null,
+      "player": {
+        "position": [
+          -1.6631434,
+          33.82535,
+          14.581465
+        ],
+        "velocity": [
+          0.0,
+          0.0,
+          0.0
+        ],
+        "grounded": true,
+        "camera_position": [
+          -1.6631434,
+          35.574997,
+          14.581465
+        ],
+        "horizontal_distance": 4.9999237,
+        "maximum_foot_height": 33.82535,
+        "jumps_started": 0,
+        "ticks": 380,
+        "scripted": true,
+        "climbing": false,
+        "climbing_ladder": null,
+        "climb_ticks": 0,
+        "ladder_attachments": 0,
+        "ladder_exits": 0,
+        "climb_up_distance": 0.0,
+        "stance": "stand",
+        "collider_height": 2.0,
+        "stance_changes": 2,
+        "blocked_stand_attempts": 1,
+        "crouch_ticks": 0,
+        "prone_ticks": 230,
+        "minimum_camera_height": 0.34999847,
+        "camera_ceiling_clamps": 0,
+        "camera_clearance_violations": 0,
+        "horizontal_stall_ticks": 0,
+        "maximum_horizontal_stall_ticks": 0
+      },
+      "gpu_ms": null
+    }
+  ],
+  "release_client_sha256": "06bbe456d09ee8575aef94bf13917e23eaa752238a6c28b11195295caebde1eb",
+  "cpu_scaling_plan": {
+    "dedicated_simulation_pool": true,
+    "tracy": "planned opt-in; no dependencies added",
+    "body_size_bytes": 24,
+    "runtime_background_pool": "planned bounded",
+    "soa": "planned with baseline",
+    "command_apply": "planned with stable logical order",
+    "chunk_sizes": [
+      64,
+      128,
+      256
+    ],
+    "status": "recorded in ARCHITECTURE and BACKLOG; not yet implemented"
+  },
+  "limits": [
+    "Terrain support retains conservative rectangular footprint",
+    "No full source contact velocity feedback, skin or CCT parity",
+    "Early too-low jumps can still contact a wall",
+    "Query benchmark and QA tick time do not verify minimum-PC FPS"
+  ]
+}

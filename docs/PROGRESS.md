@@ -580,3 +580,35 @@ PASS. Аналитические плоскости/углы, 200м sweep чер
 Контроллер пока интегрируется: это не результат устранения паузы и не
 подтверждение всех старых movement tests. Следующий шаг — тесты Player,
 независимая before/after timeline QA и CPU-профиль, затем общийGPU/release/CI.
+
+## Капсульный контроллер — 10 декабря 2026, локальная интеграция
+
+UP→SIDE radial-contact slide→DOWN заменяет ожидание descendingphase у края.
+Все static shape/resize/support/step/ladder queries Player используют Capsule;
+public collision_capsule возвращаетResult. PRONE — сфера, spawn проверяется
+тойжеформой. Движение вынесено вplayer/motion.rs; world/demo bodies не меняли.
+JUMP/source freecurve прежние; terrain rectangle, skin иairfeedback остаются
+явными границами. Прямоугольные bounds сохранены только как bounds/terrain.
+
+204обычных теста (100engine/50player/10capsule),fmt/Clippy/release PASS.
+5GPUтестов/6fixture runs PASS. ПервыйGPUпрогон выявил87µm partial-foot stall
+послевыходаслестницы: разрешено закончить контакт только на тойжеопоре
+в пределах прежнегоCONTACT_EPSILON; отрицательные.401/.5/highliptests
+сохранены. Точный90tickCPUfixture и8направлений/геометрий проверены.
+
+FinaloriginalCPU: canonical4→0stalls,0.550012→0.098167м lostprogress;
+726/726 и3058/3058 центровых приземлений, strictcapsule overlap0. Нули
+уже достижимой округлым низом кромки5976/21662→0/0; ранние слишкомнизкие
+контакты классифицированыотдельно. #7/#8 actualladders400ticks PASS.
+OriginalVulkan table110,ladder240,crouch360,prone380 PASS,validation0,
+recreation,upload1/dynamic0; desktop3frames PASS. Исходныйcache неизменён.
+
+CPUquerybench3,2млнзапросов:0alloc/0realloc, medianCapsuleSweep0,618..3,017µs;
+часть запросов дорожеbox, полныйQA~3x сдополнительнымoracle (~17,7µs/tick),
+это не FPS. Evidence:CAPSULE_MOVEMENT/PERFORMANCE иreports/2026-12-10-capsule.json.
+УдалённыйCI точнойинтеграции ещё ожидается, код/результат записатьследом.
+
+Предложения пользователяSoA/ReadOnly+Apply/чанки/пулы/Tracy внесены в
+ARCHITECTURE/BACKLOG сbenchacceptance ипроверяемымдетерминизмом. ТекущийBody24B,
+dedicatedsimulationpool ужеесть, hotMutexнет. SoA/командныйApply/runtimeBGpool/
+Tracy пока не внедрены; следующиеархитектурныеподэтапы до массовыхAI/streaming.

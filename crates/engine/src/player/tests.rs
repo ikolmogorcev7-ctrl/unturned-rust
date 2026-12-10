@@ -371,7 +371,7 @@ fn mesh_floor_ceiling_and_edge_support_remain_stable_with_repeated_jumps() {
 }
 
 #[test]
-fn mesh_slanted_wall_stops_box_at_actual_diagonal_from_both_sides() {
+fn mesh_slanted_wall_stops_capsule_at_radius_and_slides_from_both_sides() {
     let terrain = sloped_terrain([0.0; 2], 0.0);
     let scene = StaticTriangleScene::new(vec![
         [[-10.0, -2.0, -10.0], [10.0, -2.0, 10.0], [10.0, 5.0, 10.0]],
@@ -392,13 +392,22 @@ fn mesh_slanted_wall_stops_box_at_actual_diagonal_from_both_sides() {
                 &scene,
             );
             assert!(
-                f64::from(player.position[0]) * f64::from(sign)
-                    + 2.0 * f64::from(PLAYER_HALF_WIDTH)
+                (f64::from(player.position[0]) - f64::from(player.position[2])) * f64::from(sign)
+                    + 2.0_f64.sqrt() * f64::from(PLAYER_HALF_WIDTH)
                     <= 0.0
             );
             assert!(player.grounded);
         }
-        assert!((player.position[0].abs() - 0.8).abs() < 0.001);
+        // A circle has support R*sqrt(2) along x-z, whereas the old square
+        // footprint had support 2R. The tangent motion is now preserved too.
+        assert!(
+            ((player.position[0] - player.position[2]).abs() - 0.4 * 2.0_f32.sqrt()).abs() < 0.001
+        );
+        assert!(
+            scene
+                .first_overlap_capsule(&player.collision_capsule().unwrap())
+                .is_none()
+        );
     }
 }
 
@@ -667,21 +676,9 @@ fn source_jump_clears_low_mesh_and_box_barriers_from_both_axes_and_sides() {
                                     &terrain,
                                     &scene,
                                 );
-                                let center = [
-                                    f64::from(player.position[0]),
-                                    f64::from(player.position[1]) + 1.0,
-                                    f64::from(player.position[2]),
-                                ];
                                 assert!(
                                     scene
-                                        .first_overlap_box(
-                                            center,
-                                            [
-                                                f64::from(PLAYER_HALF_WIDTH),
-                                                1.0,
-                                                f64::from(PLAYER_HALF_WIDTH)
-                                            ]
-                                        )
+                                        .first_overlap_capsule(&player.collision_capsule().unwrap())
                                         .is_none()
                                 );
                             }
@@ -868,8 +865,14 @@ fn step_up_respects_headroom_and_requires_grounded_support() {
                 &terrain,
                 &scene,
             );
-            assert!(f64::from(player.position[0]) + f64::from(PLAYER_HALF_WIDTH) <= 0.0);
-            assert_eq!(player.position[1], 0.0);
+            // Rounded feet can approach the corner while the complete body
+            // still cannot fit between the .3m step and the 2.2m ceiling.
+            assert!(player.position[0] < 0.0);
+            assert!(
+                f64::from(player.position[1]) + f64::from(player.height())
+                    <= f64::from(obstacles.last().unwrap().min[1]),
+                "{player:?}"
+            );
             assert!(player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
         }
     }
@@ -890,7 +893,8 @@ fn step_up_respects_headroom_and_requires_grounded_support() {
     );
     assert!(airborne.position[1] < 0.2);
     assert!(!airborne.grounded);
-    assert!(airborne.position[0] <= -PLAYER_HALF_WIDTH);
+    assert!(airborne.position[0] < 0.0);
+    assert!(airborne.clear_of_solids(&[step], Some(&terrain), None));
 }
 
 fn test_ladder(center_y: f32, height: f32, anchor_x: f32) -> LadderVolume {
@@ -1178,6 +1182,79 @@ fn ladder_top_exit_steps_onto_a_supported_lip_and_ignores_space() {
 }
 
 #[test]
+fn ladder_gpu_route_rolls_across_the_last_submillimetre_of_the_landing_edge() {
+    let terrain = HeightField::new([-16.0; 2], 32.0, [2, 2], vec![0.0; 4]).unwrap();
+    for axis in [0, 2] {
+        for side in [-1.0, 1.0] {
+            for mesh in [false, true] {
+                let mut axes = [[0.0; 3]; 3];
+                axes[0][2 - axis] = 1.0;
+                axes[1][axis] = 1.0;
+                axes[2][1] = 1.0;
+                let ladders = [LadderVolume::new(
+                    [0.0, 1.5, 0.0],
+                    [0.0, 1.5, 0.0],
+                    [0.575, 0.075, 1.5],
+                    axes,
+                )
+                .unwrap()];
+                let mut platform = Aabb {
+                    min: [-2.0, 2.4, -2.0],
+                    max: [2.0, 2.65, 2.0],
+                };
+                platform.min[axis] = if side > 0.0 { -12.0 } else { 0.1 };
+                platform.max[axis] = if side > 0.0 { -0.1 } else { 12.0 };
+                let scene = StaticTriangleScene::new(if mesh {
+                    closed_mesh_box(platform.min, platform.max)
+                } else {
+                    vec![]
+                })
+                .unwrap();
+                let obstacles = if mesh { vec![] } else { vec![platform] };
+                let mut start = [0.0; 3];
+                start[axis] = side * 1.1;
+                let mut facing = [0.0; 2];
+                facing[axis / 2] = -side;
+                let mut player = Player::spawn_on_terrain(start, &terrain);
+                let mut attached = false;
+                let mut exited = false;
+                for tick in 0..90 {
+                    let previous = player.is_climbing();
+                    player.step_on_scene_with_ladders(
+                        PlayerInput {
+                            wish_direction: facing,
+                            sprint: true,
+                            jump: tick == 30,
+                        },
+                        LadderInput {
+                            view_forward: facing,
+                            forward: 1.0,
+                        },
+                        &obstacles,
+                        &terrain,
+                        &scene,
+                        &ladders,
+                    );
+                    attached |= player.is_climbing();
+                    exited |= previous && !player.is_climbing();
+                    assert!(
+                        player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)),
+                        "axis {axis} side {side} mesh {mesh} tick {tick}: {player:?}"
+                    );
+                }
+                assert!(attached && exited);
+                assert!(player.grounded);
+                assert!((player.position[1] - 2.65).abs() < 0.0001);
+                assert!(
+                    side * player.position[axis] <= -0.5,
+                    "the player must exit and continue onto the landing, axis {axis} side {side} mesh {mesh}: {player:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn ladder_top_assistance_cannot_bypass_ceiling_high_lip_or_missing_support() {
     let terrain = sloped_terrain([0.0; 2], 0.0);
     let scene = StaticTriangleScene::new(vec![]).unwrap();
@@ -1220,11 +1297,11 @@ fn ladder_top_assistance_cannot_bypass_ceiling_high_lip_or_missing_support() {
             assert!(player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
             if case == 0 {
                 assert!(player.position[1] < 3.1);
-                assert!(player.position[2] >= 0.4);
+                assert!(player.position[2] >= 0.0);
             }
             if case == 1 {
                 assert!(player.position[1] + PLAYER_HEIGHT <= 4.65);
-                assert!(player.position[2] >= 0.4);
+                assert!(player.position[2] >= 0.0);
             }
             if sideways {
                 assert!(player.ladder_exit.is_none());
@@ -1242,7 +1319,20 @@ fn ladder_top_assistance_cannot_bypass_ceiling_high_lip_or_missing_support() {
         min: [-2.0, 0.0, -10.0],
         max: [2.0, 2.7, 0.0],
     };
+    let mut genuinely_supported = false;
     for _ in 0..10 {
+        if !genuinely_supported {
+            assert!(
+                airborne
+                    .descending_jump_step(
+                        [0.0, -0.075],
+                        std::slice::from_ref(&platform),
+                        Some(&terrain),
+                        Some(&scene)
+                    )
+                    .is_none()
+            );
+        }
         airborne.step_on_scene_with_ladders(
             PlayerInput {
                 wish_direction: [0.0, -1.0],
@@ -1258,7 +1348,14 @@ fn ladder_top_assistance_cannot_bypass_ceiling_high_lip_or_missing_support() {
             &[],
         );
         assert!(airborne.ladder_exit.is_none());
-        assert!(airborne.position[2] >= 0.4);
+        // A genuine capsule landing on the rounded corner can become a normal
+        // ground step. It never acquires the special ladder exit state.
+        genuinely_supported |= airborne.grounded;
+        assert!(airborne.clear_of_solids(
+            std::slice::from_ref(&platform),
+            Some(&terrain),
+            Some(&scene)
+        ));
     }
 }
 
@@ -1708,7 +1805,9 @@ fn low_stances_pass_matching_clearance_and_standing_stays_blocked() {
                         "{stance:?}, clearance {clearance}, mesh {mesh}: {player:?}"
                     );
                 } else {
-                    assert!(player.position[0] <= -player.half_width());
+                    // The upper hemisphere can enter the corner's bounding
+                    // box, but the center cannot pass into the low passage.
+                    assert!(player.position[0] < 0.0);
                 }
             }
         }
@@ -2047,7 +2146,7 @@ fn descending_own_jump_mounts_table_height_edges_with_swept_clearance() {
 }
 
 #[test]
-fn ascending_jump_keeps_its_free_curve_and_does_not_step_before_descent() {
+fn rounded_foot_advances_on_table_edge_before_apex_without_jump_impulse() {
     let terrain = sloped_terrain([0.0; 2], 0.0);
     let scene = StaticTriangleScene::new(vec![]).unwrap();
     let ledge = Aabb {
@@ -2056,7 +2155,9 @@ fn ascending_jump_keeps_its_free_curve_and_does_not_step_before_descent() {
     };
     let mut wall = Player::spawn_on_terrain([-0.5, 0.0, 0.0], &terrain);
     let mut free = wall.clone();
-    for tick in 0..15 {
+    let mut sliding = false;
+    for tick in 0..14 {
+        let before = wall.position;
         let input = PlayerInput {
             wish_direction: [1.0, 0.0],
             sprint: true,
@@ -2064,10 +2165,131 @@ fn ascending_jump_keeps_its_free_curve_and_does_not_step_before_descent() {
         };
         wall.step_on_scene(input, std::slice::from_ref(&ledge), &terrain, &scene);
         free.step_on_scene(input, &[], &terrain, &scene);
-        assert_eq!(wall.position[1], free.position[1]);
+        // Source vertical velocity remains unchanged. Only a genuine radial
+        // contact can redirect some side movement upward along the edge.
+        assert!(wall.position[1] >= free.position[1]);
         assert_eq!(wall.velocity[1], free.velocity[1]);
         assert!(!wall.grounded);
         assert!(wall.source_jump_remaining.is_some());
+        assert!(wall.clear_of_solids(std::slice::from_ref(&ledge), Some(&terrain), Some(&scene)));
+        sliding |= wall.position[0] > -PLAYER_HALF_WIDTH + 0.001;
+        if sliding && before[0] < 0.0 {
+            assert!(
+                wall.position[0] - before[0] > 0.0001,
+                "tick {tick}: {wall:?}"
+            );
+        }
+    }
+    assert!(sliding);
+    assert!(
+        wall.position[0] > 0.0,
+        "the center must clear the edge before the .24s apex"
+    );
+}
+
+#[test]
+fn rounded_table_contacts_remain_clear_after_translated_f32_pose_rounding() {
+    for plane in [-3000.125, -1000.3, 0.0, 1000.3, 3000.125] {
+        for axis in [0, 2] {
+            for sign in [-1.0, 1.0] {
+                for mesh in [false, true] {
+                    let mut origin = [-8.0; 2];
+                    origin[axis / 2] += plane;
+                    let terrain = HeightField::new(origin, 1.0, [17, 17], vec![0.0; 289]).unwrap();
+                    let mut ledge = Aabb {
+                        min: [-2.0, 0.0, -2.0],
+                        max: [2.0, 1.1875, 2.0],
+                    };
+                    ledge.min[axis] = plane + if sign > 0.0 { 0.0 } else { -2.0 };
+                    ledge.max[axis] = plane + if sign > 0.0 { 2.0 } else { 0.0 };
+                    let scene = StaticTriangleScene::new(if mesh {
+                        closed_mesh_box(ledge.min, ledge.max)
+                    } else {
+                        vec![]
+                    })
+                    .unwrap();
+                    let obstacles = if mesh { vec![] } else { vec![ledge] };
+                    let mut start = [0.0; 3];
+                    start[axis] = plane - sign * 0.5;
+                    let mut player = Player::spawn_on_terrain(start, &terrain);
+                    let mut early_progress = false;
+                    let mut landed = false;
+                    for tick in 0..55 {
+                        let mut wish = [0.0; 2];
+                        wish[axis / 2] = sign;
+                        player.step_on_scene(
+                            PlayerInput {
+                                wish_direction: wish,
+                                sprint: true,
+                                jump: tick == 0,
+                            },
+                            &obstacles,
+                            &terrain,
+                            &scene,
+                        );
+                        assert!(
+                            player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)),
+                            "plane {plane}, axis {axis}, sign {sign}, mesh {mesh}, tick {tick}: {player:?}"
+                        );
+                        if tick < 14 && sign * (player.position[axis] - plane) > 0.0 {
+                            early_progress = true;
+                        }
+                        landed |= player.grounded && (player.position[1] - 1.1875).abs() < 0.001;
+                    }
+                    assert!(
+                        early_progress && landed,
+                        "plane {plane}, axis {axis}, sign {sign}, mesh {mesh}: {player:?}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn capsule_query_rejects_nonfinite_external_poses_and_step_recovers_finitely() {
+    for axis in 0..3 {
+        for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            let mut player = Player::spawn([0.0; 3]);
+            player.position[axis] = value;
+            assert!(player.collision_capsule().is_err());
+            player.step(PlayerInput::default(), &[]);
+            assert!(player.collision_capsule().is_ok());
+            assert!(
+                player
+                    .position
+                    .iter()
+                    .chain(&player.velocity)
+                    .all(|value| value.is_finite())
+            );
+        }
+    }
+    let mut player = Player::spawn([0.0; 3]);
+    player.try_set_stance(PlayerStance::Prone, &[], None, None);
+    let capsule = player.collision_capsule().unwrap();
+    assert_eq!(capsule.height(), capsule.radius() * 2.0);
+}
+
+#[test]
+fn upward_pass_does_not_allow_sideways_penetration_of_steep_terrain() {
+    let heights = (0..5).flat_map(|_| [0.0, 0.0, 0.0, 8.0, 8.0]).collect();
+    let terrain = HeightField::new([-2.0; 2], 1.0, [5, 5], heights).unwrap();
+    let mut player = Player::spawn_on_terrain([-0.8, 0.0, 0.0], &terrain);
+    for tick in 0..90 {
+        player.step_on_terrain(
+            PlayerInput {
+                wish_direction: [1.0, 0.0],
+                sprint: true,
+                jump: tick == 0,
+            },
+            &[],
+            &terrain,
+        );
+        assert!(
+            player.position[1] >= player.terrain_support(&terrain).unwrap(),
+            "tick {tick}: {player:?}"
+        );
+        assert!(player.position[1] <= source_jump_apex() + CONTACT_EPSILON);
     }
 }
 
@@ -2094,7 +2316,15 @@ fn airborne_edge_step_requires_own_jump_headroom_and_a_walkable_top() {
         } else {
             vec![ledge.clone(), roof.clone()]
         };
+        let mut genuinely_supported = false;
         for tick in 0..120 {
+            let before_y = p.position[1];
+            if no_own_jump && !genuinely_supported {
+                assert!(
+                    p.descending_jump_step([0.075, 0.0], &obstacles, Some(&terrain), Some(&empty))
+                        .is_none()
+                );
+            }
             p.step_on_scene(
                 PlayerInput {
                     wish_direction: [1.0, 0.0],
@@ -2105,7 +2335,23 @@ fn airborne_edge_step_requires_own_jump_headroom_and_a_walkable_top() {
                 &terrain,
                 &empty,
             );
-            assert!(p.position[0] <= -PLAYER_HALF_WIDTH);
+            if no_own_jump {
+                if !genuinely_supported && !p.grounded {
+                    assert!(
+                        p.position[1] <= before_y,
+                        "no airborne edge boost, tick {tick}: {p:?}"
+                    );
+                }
+                genuinely_supported |= p.grounded;
+                assert_eq!(p.jump_takeoff_y, None);
+                assert_eq!(p.source_jump_remaining, None);
+                assert!(p.position[1] <= ledge.max[1]);
+            } else {
+                assert!(
+                    p.position[0] < 0.0,
+                    "ceiling must block, tick {tick}: {p:?}"
+                );
+            }
             assert!(p.clear_of_solids(&obstacles, Some(&terrain), Some(&empty)));
         }
     }
@@ -2127,7 +2373,11 @@ fn airborne_edge_step_requires_own_jump_headroom_and_a_walkable_top() {
             &terrain,
             &wall,
         );
-        assert!(f64::from(p.position[0]) + f64::from(PLAYER_HALF_WIDTH) <= 0.0);
+        assert!(p.position[0] < 0.0);
+        assert!(
+            wall.first_overlap_capsule(&p.collision_capsule().unwrap())
+                .is_none()
+        );
         assert!(p.position[1] < 1.116);
     }
 }
@@ -2164,8 +2414,18 @@ fn edge_landing_clears_the_jump_and_cannot_chain_into_a_second_airborne_raise() 
             assert_eq!(p.source_jump_remaining, None);
             assert_eq!(p.jump_takeoff_y, None);
         }
-        assert!(p.position[1] <= 1.2001);
-        assert!(p.position[0] <= 1.0 - PLAYER_HALF_WIDTH);
+        // The real capsule can round the first edge while still rising. Once
+        // it lands, the source phase is gone and the second .5m riser cannot
+        // acquire a new airborne step budget.
+        assert!(
+            p.position[1]
+                <= if landed {
+                    1.2001
+                } else {
+                    source_jump_apex() + STEP_OFFSET
+                }
+        );
+        assert!(p.position[0] < 1.0);
         assert!(p.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
     }
     assert!(landed);

@@ -10,6 +10,7 @@ pub mod ladder;
 pub mod player;
 pub mod stance;
 pub mod terrain;
+pub use collision::{Capsule, CollisionError};
 pub use player::{
     PLAYER_EYE_HEIGHT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput, StanceChange,
 };

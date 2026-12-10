@@ -543,7 +543,7 @@ fn imported_stances_pass_low_roofs_without_camera_clipping_or_extra_uploads() {
 
 #[test]
 #[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
-fn base_jump_reaches_tabletop_without_skill_boost_or_extra_uploads() {
+fn base_jump_passes_table_edge_without_waiting_for_descent_or_extra_uploads() {
     let run = run_imported_gpu_script(table_jump_fixture(), 110, &["--smoke-move-ticks", "70"]);
     let report = &run.report;
     assert_eq!(report["mode"], "vulkan");
@@ -580,11 +580,15 @@ fn base_jump_reaches_tabletop_without_skill_boost_or_extra_uploads() {
         (position[1].as_f64().unwrap() - 1.1875).abs() < 0.0001,
         "the unskilled standing jump must finish on the tabletop, not at its side",
     );
-    // Unimpeded motion would end near -7.0667. The side contact can consume a
-    // few movement ticks before the bounded edge assist reaches the real top.
     assert!(
-        (-7.5..=-6.).contains(&position[2].as_f64().unwrap()),
-        "the approach must retain forward progress and stop on the back half of the table",
+        player["maximum_horizontal_stall_ticks"].as_u64().unwrap() <= 1,
+        "capsule contact must not wait several fixed ticks for the jump apex",
+    );
+    // Unimpeded motion ends near -7.0667. Curved contact may redirect some
+    // travel upward, but the old 0.55m loss from waiting at the box edge fails.
+    assert!(
+        (-7.068..=-6.816).contains(&position[2].as_f64().unwrap()),
+        "rounded contact must preserve progress within the 0.25m traversal budget",
     );
     assert!(run.capture_path.is_file());
 }

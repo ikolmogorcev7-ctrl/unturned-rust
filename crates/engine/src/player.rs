@@ -1,4 +1,4 @@
-//! Standing, crouched and prone player with fixed-step, swept AABB movement.
+//! Standing, crouched and prone player with fixed-step, swept capsule movement.
 //!
 //! Baselines from U3 SDK c8f74c43e229e0510f246b17c0650c050ae0d203:
 //! Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs:
@@ -7,18 +7,21 @@
 //! PlayerLook.cs HEIGHT_LOOK_STAND=1.75; PlayerStance.cs RADIUS=0.4.
 //! See repository LICENSE.txt and THIRDPARTYNOTICES.txt.
 //!
-//! This implementation uses a box instead of Unity's capsule. Bounded steps
-//! and vertical ladder interaction are implemented without claiming complete
-//! SDK slope/capsule parity. Stamina, skills, swimming, vehicles,
+//! The upright capsule has the source radius and stance heights. Bounded steps
+//! and vertical ladder interaction do not claim complete Unity CCT parity;
+//! terrain support still uses a conservative rectangular footprint. Skills,
+//! stamina, swimming, vehicles,
 //! network prediction and airborne acceleration/friction remain separate work.
 
 use crate::{
     Aabb, FIXED_DT, POSITION_LIMITS,
-    collision::StaticTriangleScene,
+    collision::{Capsule, CollisionError, StaticTriangleScene, overlaps_capsule_aabb},
     ladder::{self, LadderInput, LadderVolume},
     stance::{PlayerStance, RISE_COOLDOWN_SECONDS, STANCE_RADIUS},
     terrain::HeightField,
 };
+
+mod motion;
 
 /// Standing defaults retained for callers that do not yet select a stance.
 pub const PLAYER_HEIGHT: f32 = PlayerStance::Stand.native_height();
@@ -167,6 +170,16 @@ impl Player {
         self.stance.eye_height()
     }
 
+    /// Actual player shape, in world metres. The foot stays fixed on a stance
+    /// change; prone height equals the diameter and therefore forms a sphere.
+    pub fn collision_capsule(&self) -> Result<Capsule, CollisionError> {
+        Capsule::new(
+            self.position.map(f64::from),
+            f64::from(self.height()),
+            f64::from(self.half_width()),
+        )
+    }
+
     /// Queue the client's desired ground stance for the next movement tick.
     /// Ladder detection has priority in the SDK; queueing keeps a simultaneous
     /// crouch/prone request from suppressing an otherwise eligible attachment.
@@ -193,7 +206,7 @@ impl Player {
     }
 
     /// Resize at a fixed foot position. Increasing height checks the complete
-    /// destination box (all intermediate growth volumes are nested within it).
+    /// destination capsule (intermediate growth volumes are nested within it).
     /// Source CLIMB discards crouch/prone requests, so it remains standing.
     /// This immediate method is useful for setup and geometry tests. A running
     /// client should use `request_stance` to preserve ladder-before-stance order.
@@ -242,14 +255,15 @@ impl Player {
 
     /// One FIXED_DT tick on the infinite demo floor. Obstacles must have
     /// validated finite, increasing bounds (World::validate). Moving bodies
-    /// are not obstacles. Original AABB-only movement remains available to QA.
+    /// are not obstacles. Static AABBs retain their exact solid box geometry.
     pub fn step(&mut self, input: PlayerInput, obstacles: &[Aabb]) {
         self.clear_ladder_state();
         self.step_on_surface(input, obstacles, None, None);
     }
 
     /// One tick on a bounded native terrain patch, with no infinite Y=0 floor.
-    /// The box is supported by the highest triangle point under its footprint.
+    /// Terrain support conservatively uses the highest triangle point under
+    /// the capsule's rectangular bounds; exact circular terrain support is separate.
     /// Gentle slopes (up to 45 degrees) are followed while grounded; steeper
     /// ascents block horizontal movement. The patch edge is a temporary closed
     /// boundary until adjacent-region streaming exists. This is not SDK capsule
@@ -265,7 +279,7 @@ impl Player {
     }
 
     /// Adds exact two-sided static mesh contact to the terrain controller.
-    /// Collision uses the standing box with a bounded 0.4m ground step. The
+    /// Collision uses the current capsule with a bounded 0.4m ground step. The
     /// caller must choose a spawn outside meshes.
     pub fn step_on_scene(
         &mut self,
@@ -286,7 +300,7 @@ impl Player {
         self.climbing_ladder
     }
 
-    /// SDK-style yaw-ray ladder interaction, with native standing-box clearance.
+    /// SDK-style yaw-ray ladder interaction, with standing capsule clearance.
     /// Volumes are interaction targets, never solid obstacles. Space, strafe and
     /// sprint do not detach or accelerate a climb. Looking away or missing the
     /// trigger at its end returns to ordinary collision-checked movement.
@@ -323,10 +337,10 @@ impl Player {
             let displacement = std::array::from_fn(|axis| {
                 f64::from(attached.position[axis]) - f64::from(self.position[axis])
             });
-            let (center, half) = self.collision_box();
             if already_climbing
                 || (attached.clear_of_solids(obstacles, Some(terrain), Some(scene))
-                    && solid_sweep_fraction(center, half, displacement, obstacles, Some(scene))
+                    && self
+                        .solid_capsule_hit(displacement, obstacles, Some(scene))
                         .is_none())
             {
                 if !already_climbing {
@@ -454,14 +468,25 @@ impl Player {
         };
         let previous_position = self.position;
         let previous_support = terrain.and_then(|grid| self.terrain_support(grid));
+        // Keep the genuine support anchor before clearing grounded for this
+        // tick. A rounded foot may still be a few micrometres below its top.
+        let ground_support = (grounded_support && !jumping)
+            .then(|| self.support_surface_height(obstacles, scene))
+            .flatten();
         let step_start = self.clone();
         let desired_horizontal = [self.velocity[0] * FIXED_DT, self.velocity[2] * FIXED_DT];
         self.grounded = false;
 
-        // Horizontal axes first preserve sliding along static AABB walls.
-        for axis in [0, 2] {
-            self.move_axis(axis, self.velocity[axis] * FIXED_DT, obstacles, scene);
+        // CCT's upward pass precedes its side pass. A rounded lower hemisphere
+        // then slides continuously around a real edge while rising: no upward
+        // step-offset detour or waiting for the jump apex is needed.
+        if vertical_step.peak > 0.0 {
+            let available = self.jump_takeoff_y.map_or(f32::INFINITY, |takeoff| {
+                (takeoff + source_jump_apex() + STEP_OFFSET - self.position[1]).max(0.0)
+            });
+            self.move_axis(1, vertical_step.peak.min(available), obstacles, scene);
         }
+        self.move_horizontal(desired_horizontal, obstacles, scene, ground_support);
         if (grounded_support || self.ladder_exit.is_some())
             && !jumping
             && let Some(candidate) = step_start.ground_step_candidate(
@@ -497,38 +522,33 @@ impl Player {
                     self.move_axis(1, after - old_height, obstacles, scene);
                     if self.position[1] < after {
                         // Insufficient headroom: discard this horizontal move
-                        // instead of pushing the box through the ceiling.
+                        // instead of pushing the capsule through the ceiling.
                         self.position = previous_position;
                         self.velocity[0] = 0.0;
                         self.velocity[2] = 0.0;
                     }
-                } else if after > self.position[1] + vertical_step.delta.max(0.0) {
+                } else if after > self.position[1] + CONTACT_EPSILON {
                     // Airborne feet cannot enter a hillside sideways, and a
                     // sharp rise cannot teleport the player onto a cliff.
-                    self.position = previous_position;
+                    // The source UP pass has already happened. Reject only
+                    // the sideways entry, retaining that swept vertical move.
+                    self.position[0] = previous_position[0];
+                    self.position[2] = previous_position[2];
                     self.velocity[0] = 0.0;
                     self.velocity[2] = 0.0;
                 }
             }
         }
-        // A terrain adjustment may already have hit a floor or ceiling.
-        if self.velocity[1] != 0.0 {
-            if vertical_step.peak > vertical_step.delta.max(0.0) {
-                // A source velocity change can put the apex *inside* a 60 Hz
-                // tick. Sweep to that peak, then down to the endpoint, so a
-                // ceiling between those two heights cannot be missed.
-                self.move_axis(1, vertical_step.peak, obstacles, scene);
-                if self.velocity[1] != 0.0 {
-                    self.move_axis(
-                        1,
-                        vertical_step.delta - vertical_step.peak,
-                        obstacles,
-                        scene,
-                    );
-                }
-            } else {
-                self.move_axis(1, vertical_step.delta, obstacles, scene);
-            }
+        // Splitting the source apex also preserves a ceiling encounter between
+        // the up-pass peak and the final 60 Hz pose. Downward movement follows
+        // the complete side pass and its genuine radial contact projection.
+        if self.velocity[1] != 0.0 && vertical_step.delta < vertical_step.peak {
+            self.move_axis(
+                1,
+                vertical_step.delta - vertical_step.peak,
+                obstacles,
+                scene,
+            );
         }
         self.clamp_for_surface(terrain);
         if let Some(grid) = terrain {
@@ -549,7 +569,7 @@ impl Player {
         }
         // PhysX CCT disables its step offset for upward motion, rather than
         // requiring a grounded flag. A descending jump can therefore mount a
-        // nearby ledge which the native box cannot clear with its flat bottom.
+        // nearby ledge after rounded contact sliding has consumed its movement.
         // Limit this adaptation to one own-jump landing on a real support: no
         // free-flight impulse or repeated airborne correction is introduced.
         if vertical_step.delta <= 0.0 {
@@ -579,6 +599,7 @@ impl Player {
             *self = candidate;
         }
         if self.grounded {
+            self.velocity[1] = 0.0;
             self.clear_jump_phase();
             self.ladder_exit = None;
         }
@@ -605,6 +626,11 @@ impl Player {
         let candidate =
             self.ground_step_candidate(remaining, self.position, obstacles, terrain, scene)?;
         if candidate.position[1] > maximum + CONTACT_EPSILON {
+            return None;
+        }
+        if candidate.support_surface_height(obstacles, scene)?
+            > f64::from(maximum + CONTACT_EPSILON)
+        {
             return None;
         }
         Some(candidate)
@@ -664,8 +690,7 @@ impl Player {
         if lift <= CONTACT_EPSILON {
             return None;
         }
-        candidate.move_axis(0, desired[0], obstacles, scene);
-        candidate.move_axis(2, desired[1], obstacles, scene);
+        candidate.move_horizontal(desired, obstacles, scene, None);
         if progress(candidate.position) <= progress(ordinary_position) + CONTACT_EPSILON {
             return None;
         }
@@ -674,6 +699,11 @@ impl Player {
         let rise = candidate.position[1] - self.position[1];
         if rise <= CONTACT_EPSILON
             || rise > STEP_OFFSET + CONTACT_EPSILON
+            || candidate
+                .support_surface_height(obstacles, scene)
+                .is_some_and(|height| {
+                    height - f64::from(self.position[1]) > f64::from(STEP_OFFSET + CONTACT_EPSILON)
+                })
             || !candidate.clear_of_solids(obstacles, terrain, scene)
         {
             return None;
@@ -726,12 +756,13 @@ impl Player {
         }) {
             return false;
         }
-        if obstacles.iter().any(|obstacle| {
-            (0..3).all(|axis| {
-                center[axis] + half[axis] > f64::from(obstacle.min[axis])
-                    && center[axis] - half[axis] < f64::from(obstacle.max[axis])
-            })
-        }) || scene.is_some_and(|mesh| mesh.first_overlap_box(center, half).is_some())
+        let Ok(capsule) = self.collision_capsule() else {
+            return false;
+        };
+        if obstacles
+            .iter()
+            .any(|obstacle| overlaps_capsule_aabb(&capsule, obstacle))
+            || scene.is_some_and(|mesh| mesh.first_overlap_capsule(&capsule).is_some())
         {
             return false;
         }
@@ -768,93 +799,6 @@ impl Player {
         }
     }
 
-    /// Sweeps a single axis, keeping contact planes outside the solid in f64.
-    fn move_axis(
-        &mut self,
-        axis: usize,
-        delta: f32,
-        obstacles: &[Aabb],
-        scene: Option<&StaticTriangleScene>,
-    ) -> Option<[f64; 3]> {
-        let mut target = self.position[axis] + delta;
-        let mut collided = false;
-        let mut normal = [0.0; 3];
-        let min_offset = [
-            -f64::from(self.half_width()),
-            0.0,
-            -f64::from(self.half_width()),
-        ];
-        let max_offset = [
-            f64::from(self.half_width()),
-            f64::from(self.height()),
-            f64::from(self.half_width()),
-        ];
-        let body_min: [f64; 3] =
-            std::array::from_fn(|i| f64::from(self.position[i]) + min_offset[i]);
-        let body_max: [f64; 3] =
-            std::array::from_fn(|i| f64::from(self.position[i]) + max_offset[i]);
-        for obstacle in obstacles {
-            let overlaps_other_axes = (0..3).filter(|other| *other != axis).all(|other| {
-                body_max[other] > f64::from(obstacle.min[other])
-                    && body_min[other] < f64::from(obstacle.max[other])
-            });
-            if !overlaps_other_axes {
-                continue;
-            }
-            // Repairs only tiny existing contact roundoff, not general overlap.
-            if delta > 0.0
-                && body_max[axis] <= f64::from(obstacle.min[axis]) + f64::from(CONTACT_EPSILON)
-            {
-                let contact = outward_below(f64::from(obstacle.min[axis]) - max_offset[axis]);
-                if target >= contact {
-                    target = contact;
-                    collided = true;
-                    normal[axis] = -1.0;
-                }
-            } else if delta < 0.0
-                && body_min[axis] >= f64::from(obstacle.max[axis]) - f64::from(CONTACT_EPSILON)
-            {
-                let contact = outward_above(f64::from(obstacle.max[axis]) - min_offset[axis]);
-                if target <= contact {
-                    target = contact;
-                    collided = true;
-                    normal[axis] = 1.0;
-                }
-            }
-        }
-        if let Some(scene) = scene {
-            let (center, half) = self.collision_box();
-            // Existing AABBs may already have shortened this movement.
-            let remaining = f64::from(target) - f64::from(self.position[axis]);
-            let mut displacement = [0.0; 3];
-            displacement[axis] = remaining;
-            if let Some(hit) = scene.sweep_box(center, half, displacement) {
-                // Leave a 10 micrometre gap, rounded away from the contact. This
-                // absorbs SAT arithmetic error while retaining stable support.
-                let travel = (remaining.abs() * hit.fraction - 0.00001).max(0.0);
-                let contact = f64::from(self.position[axis]) + remaining.signum() * travel;
-                target = if remaining > 0.0 {
-                    outward_below(contact)
-                } else {
-                    outward_above(contact)
-                };
-                collided = true;
-                normal = hit.surface_normal;
-            }
-        }
-        self.position[axis] = target;
-        if collided {
-            if axis == 1 {
-                self.clear_jump_phase();
-            }
-            if axis == 1 && delta < 0.0 {
-                self.grounded = true;
-            }
-            self.velocity[axis] = 0.0;
-        }
-        collided.then_some(normal)
-    }
-
     fn terrain_support(&self, terrain: &HeightField) -> Option<f32> {
         let (min, max) = terrain.bounds();
         terrain.max_height_in_rect(
@@ -873,6 +817,7 @@ impl Player {
         )
     }
 
+    #[cfg(test)]
     fn bounds(&self) -> ([f32; 3], [f32; 3]) {
         (
             [
@@ -901,20 +846,8 @@ impl Player {
         if on_ground {
             return true;
         }
-        if let Some(scene) = scene {
-            let (center, half) = self.collision_box();
-            if scene.sweep_box(center, half, [0.0, -0.001, 0.0]).is_some() {
-                return true;
-            }
-        }
-        let (min, max) = self.bounds();
-        obstacles.iter().any(|obstacle| {
-            (self.position[1] - obstacle.max[1]).abs() <= CONTACT_EPSILON
-                && max[0] > obstacle.min[0]
-                && min[0] < obstacle.max[0]
-                && max[2] > obstacle.min[2]
-                && min[2] < obstacle.max[2]
-        })
+        self.solid_capsule_hit([0.0, -0.001, 0.0], obstacles, scene)
+            .is_some_and(|hit| hit.surface_normal[1] >= WALKABLE_NORMAL_Y)
     }
 
     fn clamp_to_world(&mut self) {
