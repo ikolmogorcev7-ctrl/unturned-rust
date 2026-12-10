@@ -53,6 +53,10 @@ pub struct SweepHit {
     /// Separating axis opposing the motion, normalized. Edge contacts can have
     /// a different normal from the triangle's own plane.
     pub normal: [f64; 3],
+    /// Actual triangle plane normal, oriented against the requested motion.
+    /// A vertical face's top edge can have an upward SAT contact axis without
+    /// being a walkable surface; support queries must distinguish the two.
+    pub surface_normal: [f64; 3],
     /// Stable index from the constructor's input, before BVH reordering.
     pub triangle_index: usize,
 }
@@ -197,7 +201,11 @@ impl StaticTriangleScene {
                             && nearest.is_none_or(|old| {
                                 hit.fraction < old.fraction
                                     || (hit.fraction == old.fraction
-                                        && hit.triangle_index < old.triangle_index)
+                                        && (dot(hit.surface_normal, displacement)
+                                            < dot(old.surface_normal, displacement)
+                                            || (dot(hit.surface_normal, displacement)
+                                                == dot(old.surface_normal, displacement)
+                                                && hit.triangle_index < old.triangle_index)))
                             })
                         {
                             nearest = Some(hit);
@@ -312,9 +320,17 @@ fn sweep_triangle(
     if entry < 0.0 || entry > 1.0 || exit <= 0.0 {
         return None;
     }
+    let plane = axes[3];
+    let plane_length = dot(plane, plane).sqrt();
+    let orientation = if dot(plane, displacement) > 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
     Some(SweepHit {
         fraction: entry,
         normal,
+        surface_normal: plane.map(|component| component / plane_length * orientation),
         triangle_index: triangle.source,
     })
 }
@@ -447,6 +463,46 @@ mod tests {
     }
 
     #[test]
+    fn a_vertical_triangle_edge_is_not_a_walkable_face() {
+        let scene = StaticTriangleScene::new(vec![
+            [[0.0, 0.0, -2.0], [0.0, 1.2, 2.0], [0.0, 1.2, -2.0]],
+            [[0.0, 0.0, -2.0], [0.0, 0.0, 2.0], [0.0, 1.2, 2.0]],
+        ])
+        .unwrap();
+        let hit = scene
+            .sweep_box([0.1, 3.0, 0.0], [0.4, 1.0, 0.4], [0.0, -3.0, 0.0])
+            .unwrap();
+        assert_eq!(hit.normal[1], 1.0);
+        assert_eq!(hit.surface_normal[1], 0.0);
+    }
+
+    #[test]
+    fn equal_time_floor_and_vertical_edge_prefer_the_real_support_face() {
+        let mut triangles = vec![
+            [[0.0, 0.0, -2.0], [0.0, 1.2, 2.0], [0.0, 1.2, -2.0]],
+            [[0.0, 0.0, -2.0], [0.0, 0.0, 2.0], [0.0, 1.2, 2.0]],
+        ];
+        triangles.extend([
+            [[0.0, 1.2, -2.0], [0.0, 1.2, 2.0], [2.0, 1.2, 2.0]],
+            [[0.0, 1.2, -2.0], [2.0, 1.2, 2.0], [2.0, 1.2, -2.0]],
+        ]);
+        for reversed in [false, true] {
+            let mut input = triangles.clone();
+            if reversed {
+                for triangle in &mut input {
+                    triangle.swap(0, 2);
+                }
+            }
+            let scene = StaticTriangleScene::new(input).unwrap();
+            let hit = scene
+                .sweep_box([0.1, 3.0, 0.0], [0.4, 1.0, 0.4], [0.0, -3.0, 0.0])
+                .unwrap();
+            assert!(hit.triangle_index >= 2);
+            assert_eq!(hit.surface_normal[1], 1.0);
+        }
+    }
+
+    #[test]
     fn slanted_wall_uses_continuous_edge_normal_axes() {
         let scene = StaticTriangleScene::new(vec![
             [
@@ -499,6 +555,9 @@ mod tests {
                 .min_by(|a, b| {
                     a.fraction
                         .total_cmp(&b.fraction)
+                        .then_with(|| {
+                            dot(a.surface_normal, delta).total_cmp(&dot(b.surface_normal, delta))
+                        })
                         .then(a.triangle_index.cmp(&b.triangle_index))
                 });
             assert_eq!(scene.sweep_box(center, half, delta), reference);

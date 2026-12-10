@@ -242,3 +242,23 @@ Native AABB и консервативный camera-box сохраняют явн
 от capsule/SphereCast. [Контракт и границы](STANCES.md).
 Scene cache schema 2, исходные ассеты и notices не меняются; QA-копии карты
 с иными spawn/yaw остаются локально на D и не включаются в Git.
+
+## Повторная сверка прыжка и CCT — 10 декабря 2026
+
+Дополнительные byte-exact SDK blobs той же ревизии:
+
+| Путь SDK | SHA-256 |
+| --- | --- |
+| ProjectSettings/DynamicsManager.asset | 9bf943747aec72a38ca83ef5d5ddb38af3521379c2edfe01af3e6e8e0343a9a4 |
+| ProjectSettings/TimeManager.asset | 80f41649412954e86ea1cd85ac62ce4755eaee19f3ba36170097c934dacb8e12 |
+| Assets/Runtime/Assembly-CSharp/Unturned/Utils/CharacterExtension.cs | b1eaf51ef5ed1e8b04b6c5e53399ed01494e88855c41e4d898cac5ac40866276 |
+| Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerSkills.cs | 2267a104a8034d6dbf8dfeb8d70e232f656ea73a10938acfe4e8ea40b148abe4 |
+
+SDK/installed metadata3.26.3.16 и Unity2022.3.62f3 сопоставлены только
+по разрешённым исходным/версионным файлам; закрытая runtime-логика не изучалась.
+Дополнительный открытый поведенческий эталон — PhysX4.1 CCT,
+commit a2c0428acab643e60618c681b501e86f7fd558cc; CctCharacterController.cpp
+SHA-25612a50ead365a66c3dc8abf54ef89f6418c3a334e99df5f664fae7a40ce9a8526.
+Он объясняет различие airborne/grounded step; код/библиотека PhysX не
+включались и Unity не подключалась. [Точные ссылки и границы](TABLE_JUMP.md).
+Основная source-cache геометрия и SDK notices не изменяются.

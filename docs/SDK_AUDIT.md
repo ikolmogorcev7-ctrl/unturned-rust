@@ -195,3 +195,13 @@ ladder→stance→movement. Реализация и проверки: [STANCES.m
 Дополнительные blob fingerprints Input/Controls — в PROVENANCE.
 Настраиваемые профили Hold/Toggle, stamina/skills, animation, swimming и
 Unity capsule/SphereCast parity этим объёмом не закрываются.
+
+## Прыжок на стол: свободный apex и доступная кромка
+
+Сообщение пользователя воспроизведено на Table_Wood_0 высотой1.187496м.
+Повторная сверка подтверждает JUMP7/gravity29.43/интервал0.08 и свободный
+apex1.114944м. Ошибкой был grounded-only допуск UP→XZ→DOWN: открытый CCT
+допускает step на фазе снижения. Добавлена ограниченная посадка собственного
+прыжка, реальная верхняя нормаль опоры и общий height-budget; константы
+прыжка не усилены. Это адаптация текущего AABB, не полный Unity capsule.
+Источники/тесты/границы: [TABLE_JUMP.md](TABLE_JUMP.md).

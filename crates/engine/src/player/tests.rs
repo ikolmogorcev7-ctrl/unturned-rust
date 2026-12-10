@@ -698,11 +698,13 @@ fn source_jump_clears_low_mesh_and_box_barriers_from_both_axes_and_sides() {
 }
 
 #[test]
-fn source_jump_does_not_add_wall_boost_or_clear_a_taller_barrier() {
+fn source_jump_does_not_add_wall_boost_or_clear_a_barrier_above_the_step_cap() {
     let terrain = sloped_terrain([0.0; 2], 0.0);
     let barrier = Aabb {
         min: [0.0, 0.0, -2.0],
-        max: [1.0, 1.2, 2.0],
+        // Descending CCT stepping legitimately adds up to .4m of edge reach.
+        // Keep this negative barrier above source apex + that bounded step.
+        max: [1.0, 1.6, 2.0],
     };
     let scene = StaticTriangleScene::new(closed_mesh_box(barrier.min, barrier.max)).unwrap();
     let mut player = Player::spawn_on_terrain([-0.5, 0.0, 0.0], &terrain);
@@ -1971,4 +1973,200 @@ fn held_jump_waits_for_standing_clearance_then_launches_on_the_same_tick() {
     assert!(!player.grounded);
     assert_eq!(player.velocity[1], JUMP_SPEED);
     assert!(player.position[1] > 0.0);
+}
+
+#[test]
+fn descending_own_jump_mounts_table_height_edges_with_swept_clearance() {
+    let terrain = sloped_terrain([0.0; 2], 0.0);
+    for height in [1.1875, 1.2, 1.45] {
+        for axis in [0, 2] {
+            for sign in [-1.0, 1.0] {
+                for mesh in [false, true] {
+                    for sprint in [false, true] {
+                        for diagonal in [false, true] {
+                            let mut ledge = Aabb {
+                                min: [-2.0, 0.0, -2.0],
+                                max: [2.0, height, 2.0],
+                            };
+                            ledge.min[axis] = if sign > 0.0 { 0.0 } else { -1.0 };
+                            ledge.max[axis] = if sign > 0.0 { 1.0 } else { 0.0 };
+                            let scene = StaticTriangleScene::new(if mesh {
+                                closed_mesh_box(ledge.min, ledge.max)
+                            } else {
+                                vec![]
+                            })
+                            .unwrap();
+                            let obstacles = if mesh { vec![] } else { vec![ledge] };
+                            let mut start = [0.0; 3];
+                            start[axis] = -sign * 0.5;
+                            let mut p = Player::spawn_on_terrain(start, &terrain);
+                            let mut landed_on_top = false;
+                            for tick in 0..150 {
+                                let mut wish = [0.0; 2];
+                                wish[axis / 2] = sign;
+                                if diagonal {
+                                    wish[(2 - axis) / 2] = if tick % 2 == 0 { 1.0 } else { -1.0 };
+                                }
+                                p.step_on_scene(
+                                    PlayerInput {
+                                        wish_direction: wish,
+                                        sprint,
+                                        jump: tick == 0,
+                                    },
+                                    &obstacles,
+                                    &terrain,
+                                    &scene,
+                                );
+                                assert!(p.clear_of_solids(
+                                    &obstacles,
+                                    Some(&terrain),
+                                    Some(&scene)
+                                ));
+                                assert!(
+                                    p.position[1]
+                                        <= source_jump_apex() + STEP_OFFSET + CONTACT_EPSILON
+                                );
+                                if p.grounded && (p.position[1] - height).abs() < 0.001 {
+                                    landed_on_top = true;
+                                    assert_eq!(p.velocity[1], 0.0);
+                                    assert_eq!(p.source_jump_remaining, None);
+                                    assert_eq!(p.jump_takeoff_y, None);
+                                }
+                            }
+                            assert!(
+                                landed_on_top,
+                                "height {height} axis {axis} sign {sign} mesh {mesh} sprint {sprint} diagonal {diagonal}: {p:?}"
+                            );
+                            assert!(sign * p.position[axis] > 1.0 + PLAYER_HALF_WIDTH);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn ascending_jump_keeps_its_free_curve_and_does_not_step_before_descent() {
+    let terrain = sloped_terrain([0.0; 2], 0.0);
+    let scene = StaticTriangleScene::new(vec![]).unwrap();
+    let ledge = Aabb {
+        min: [0.0, 0.0, -2.0],
+        max: [2.0, 1.1875, 2.0],
+    };
+    let mut wall = Player::spawn_on_terrain([-0.5, 0.0, 0.0], &terrain);
+    let mut free = wall.clone();
+    for tick in 0..15 {
+        let input = PlayerInput {
+            wish_direction: [1.0, 0.0],
+            sprint: true,
+            jump: tick == 0,
+        };
+        wall.step_on_scene(input, std::slice::from_ref(&ledge), &terrain, &scene);
+        free.step_on_scene(input, &[], &terrain, &scene);
+        assert_eq!(wall.position[1], free.position[1]);
+        assert_eq!(wall.velocity[1], free.velocity[1]);
+        assert!(!wall.grounded);
+        assert!(wall.source_jump_remaining.is_some());
+    }
+}
+
+#[test]
+fn airborne_edge_step_requires_own_jump_headroom_and_a_walkable_top() {
+    let terrain = sloped_terrain([0.0; 2], 0.0);
+    let empty = StaticTriangleScene::new(vec![]).unwrap();
+    let ledge = Aabb {
+        min: [0.0, 0.0, -2.0],
+        max: [2.0, 1.2, 2.0],
+    };
+    let roof = Aabb {
+        min: [-1.0, 3.15, -2.0],
+        max: [3.0, 4.0, 2.0],
+    };
+    for no_own_jump in [false, true] {
+        let mut p =
+            Player::spawn_on_terrain([-0.5, if no_own_jump { 1.1 } else { 0.0 }, 0.0], &terrain);
+        if no_own_jump {
+            p.velocity[1] = -0.1;
+        }
+        let obstacles = if no_own_jump {
+            vec![ledge.clone()]
+        } else {
+            vec![ledge.clone(), roof.clone()]
+        };
+        for tick in 0..120 {
+            p.step_on_scene(
+                PlayerInput {
+                    wish_direction: [1.0, 0.0],
+                    sprint: true,
+                    jump: !no_own_jump && tick == 0,
+                },
+                &obstacles,
+                &terrain,
+                &empty,
+            );
+            assert!(p.position[0] <= -PLAYER_HALF_WIDTH);
+            assert!(p.clear_of_solids(&obstacles, Some(&terrain), Some(&empty)));
+        }
+    }
+    // A vertical membrane has an upper edge, but no walkable top face.
+    let wall = StaticTriangleScene::new(vec![
+        [[0.0, 0.0, -2.0], [0.0, 1.2, 2.0], [0.0, 1.2, -2.0]],
+        [[0.0, 0.0, -2.0], [0.0, 0.0, 2.0], [0.0, 1.2, 2.0]],
+    ])
+    .unwrap();
+    let mut p = Player::spawn_on_terrain([-0.5, 0.0, 0.0], &terrain);
+    for tick in 0..120 {
+        p.step_on_scene(
+            PlayerInput {
+                wish_direction: [1.0, 0.0],
+                sprint: true,
+                jump: tick == 0,
+            },
+            &[],
+            &terrain,
+            &wall,
+        );
+        assert!(f64::from(p.position[0]) + f64::from(PLAYER_HALF_WIDTH) <= 0.0);
+        assert!(p.position[1] < 1.116);
+    }
+}
+
+#[test]
+fn edge_landing_clears_the_jump_and_cannot_chain_into_a_second_airborne_raise() {
+    let terrain = sloped_terrain([0.0; 2], 0.0);
+    let scene = StaticTriangleScene::new(vec![]).unwrap();
+    let obstacles = [
+        Aabb {
+            min: [0.0, 0.0, -2.0],
+            max: [1.0, 1.2, 2.0],
+        },
+        Aabb {
+            min: [1.0, 0.0, -2.0],
+            max: [3.0, 1.7, 2.0],
+        },
+    ];
+    let mut p = Player::spawn_on_terrain([-0.5, 0.0, 0.0], &terrain);
+    let mut landed = false;
+    for tick in 0..150 {
+        p.step_on_scene(
+            PlayerInput {
+                wish_direction: [1.0, 0.0],
+                sprint: true,
+                jump: tick == 0,
+            },
+            &obstacles,
+            &terrain,
+            &scene,
+        );
+        if p.grounded && (p.position[1] - 1.2).abs() < 0.001 {
+            landed = true;
+            assert_eq!(p.source_jump_remaining, None);
+            assert_eq!(p.jump_takeoff_y, None);
+        }
+        assert!(p.position[1] <= 1.2001);
+        assert!(p.position[0] <= 1.0 - PLAYER_HALF_WIDTH);
+        assert!(p.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
+    }
+    assert!(landed);
 }

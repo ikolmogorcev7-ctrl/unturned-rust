@@ -86,6 +86,7 @@ pub struct Player {
     /// integrated over this piecewise source curve while collision stays 60 Hz.
     /// Walking off a ledge still uses the prototype's ordinary fixed-tick fall.
     source_jump_remaining: Option<f64>,
+    jump_takeoff_y: Option<f32>,
     climbing_ladder: Option<usize>,
     climb_normal: [f32; 3],
     ladder_exit: Option<LadderExit>,
@@ -108,6 +109,7 @@ impl Player {
             velocity: [0.0; 3],
             grounded: false,
             source_jump_remaining: None,
+            jump_takeoff_y: None,
             climbing_ladder: None,
             climb_normal: [0.0; 3],
             ladder_exit: None,
@@ -131,6 +133,7 @@ impl Player {
             velocity: [0.0; 3],
             grounded: false,
             source_jump_remaining: None,
+            jump_takeoff_y: None,
             climbing_ladder: None,
             climb_normal: [0.0; 3],
             ladder_exit: None,
@@ -335,7 +338,7 @@ impl Player {
                 self.ladder_exit = None;
                 self.pending_ladder_boost =
                     ladder::exit_boost(ladder_input.forward, ladder_input.view_forward);
-                self.source_jump_remaining = None;
+                self.clear_jump_phase();
                 self.velocity = ladder::climb_velocity(ladder_input.forward);
                 self.grounded = false;
                 self.move_axis(1, self.velocity[1] * FIXED_DT, obstacles, Some(scene));
@@ -435,8 +438,9 @@ impl Player {
             self.ladder_exit = None;
             self.velocity[1] = JUMP_SPEED;
             self.source_jump_remaining = Some(SDK_MOVEMENT_INTERVAL);
+            self.jump_takeoff_y = Some(self.position[1]);
         } else if grounded_support {
-            self.source_jump_remaining = None;
+            self.clear_jump_phase();
         }
         let vertical_step = if self.source_jump_remaining.is_some() {
             self.advance_source_jump(f64::from(FIXED_DT))
@@ -543,6 +547,24 @@ impl Player {
         if self.velocity[1] <= 0.0 && self.supported(obstacles, terrain, scene) {
             self.grounded = true;
         }
+        // PhysX CCT disables its step offset for upward motion, rather than
+        // requiring a grounded flag. A descending jump can therefore mount a
+        // nearby ledge which the native box cannot clear with its flat bottom.
+        // Limit this adaptation to one own-jump landing on a real support: no
+        // free-flight impulse or repeated airborne correction is introduced.
+        if vertical_step.delta <= 0.0 {
+            let remaining = [
+                desired_horizontal[0] - (self.position[0] - previous_position[0]),
+                desired_horizontal[1] - (self.position[2] - previous_position[2]),
+            ];
+            if let Some(mut candidate) =
+                self.descending_jump_step(remaining, obstacles, terrain, scene)
+            {
+                candidate.velocity[0] = (candidate.position[0] - previous_position[0]) / FIXED_DT;
+                candidate.velocity[2] = (candidate.position[2] - previous_position[2]) / FIXED_DT;
+                *self = candidate;
+            }
+        }
         // Follow a descending stair only from an already grounded state. This
         // never snaps a jump or a large drop, and the complete down sweep still
         // sees any intervening platform rather than assigning a sampled height.
@@ -557,9 +579,40 @@ impl Player {
             *self = candidate;
         }
         if self.grounded {
-            self.source_jump_remaining = None;
+            self.clear_jump_phase();
             self.ladder_exit = None;
         }
+    }
+
+    fn descending_jump_step(
+        &self,
+        remaining: [f32; 2],
+        obstacles: &[Aabb],
+        terrain: Option<&HeightField>,
+        scene: Option<&StaticTriangleScene>,
+    ) -> Option<Self> {
+        if self.grounded
+            || self.velocity[1] > 0.0
+            || self.source_jump_remaining.is_none()
+            || !self.stance.can_jump()
+            || self.is_climbing()
+            || self.ladder_exit.is_some()
+        {
+            return None;
+        }
+        let takeoff = self.jump_takeoff_y?;
+        let maximum = takeoff + source_jump_apex() + STEP_OFFSET;
+        let candidate =
+            self.ground_step_candidate(remaining, self.position, obstacles, terrain, scene)?;
+        if candidate.position[1] > maximum + CONTACT_EPSILON {
+            return None;
+        }
+        Some(candidate)
+    }
+
+    fn clear_jump_phase(&mut self) {
+        self.source_jump_remaining = None;
+        self.jump_takeoff_y = None;
     }
 
     /// Try a grounded up-horizontal-down route, committing only if it improves
@@ -626,7 +679,7 @@ impl Player {
             return None;
         }
         candidate.velocity[1] = 0.0;
-        candidate.source_jump_remaining = None;
+        candidate.clear_jump_phase();
         Some(candidate)
     }
 
@@ -654,7 +707,7 @@ impl Player {
         }
         candidate.velocity[1] = 0.0;
         candidate.grounded = true;
-        candidate.source_jump_remaining = None;
+        candidate.clear_jump_phase();
         Some(candidate)
     }
 
@@ -786,13 +839,13 @@ impl Player {
                     outward_above(contact)
                 };
                 collided = true;
-                normal = hit.normal;
+                normal = hit.surface_normal;
             }
         }
         self.position[axis] = target;
         if collided {
             if axis == 1 {
-                self.source_jump_remaining = None;
+                self.clear_jump_phase();
             }
             if axis == 1 && delta < 0.0 {
                 self.grounded = true;
@@ -902,13 +955,13 @@ impl Player {
                 self.position[axis] = minimum[axis];
                 self.velocity[axis] = self.velocity[axis].max(0.0);
                 if axis == 1 {
-                    self.source_jump_remaining = None;
+                    self.clear_jump_phase();
                 }
             } else if self.position[axis] > maximum[axis] {
                 self.position[axis] = maximum[axis];
                 self.velocity[axis] = self.velocity[axis].min(0.0);
                 if axis == 1 {
-                    self.source_jump_remaining = None;
+                    self.clear_jump_phase();
                 }
             }
         }
@@ -926,6 +979,17 @@ fn normalize_facing(direction: [f32; 2]) -> Option<[f32; 2]> {
     let scaled = [direction[0] / scale, direction[1] / scale];
     let length = scaled[0].hypot(scaled[1]);
     Some([scaled[0] / length, scaled[1] / length])
+}
+
+/// Highest source pose for the unmodified base jump, before collisions.
+fn source_jump_apex() -> f32 {
+    let mut velocity = JUMP_SPEED;
+    let mut height = 0.0;
+    while velocity > 0.0 {
+        height += velocity * SDK_MOVEMENT_INTERVAL as f32;
+        velocity -= GRAVITY * SDK_MOVEMENT_INTERVAL as f32;
+    }
+    height
 }
 
 /// Earliest solid contact for a full-vector attachment path or a narrow ray
