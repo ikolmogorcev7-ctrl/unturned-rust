@@ -22,6 +22,23 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Inventory original movement audio bindings and optionally verify one decode.
+    #[cfg(feature = "import-bundles")]
+    AuditMovementAudio {
+        installation: PathBuf,
+        #[arg(long)]
+        scratch: PathBuf,
+        /// New metadata-only report outside the source root; never overwritten.
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "installed-version-unverified")]
+        source_version: String,
+        #[arg(long)]
+        decode_one: bool,
+        /// Return failure if any reference, codec or requested decode is blocked.
+        #[arg(long)]
+        strict: bool,
+    },
     /// Inventory explicitly selected local Workshop packages without using Steam APIs.
     Workshop {
         root: PathBuf,
@@ -446,6 +463,32 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     match cli.command {
+        #[cfg(feature = "import-bundles")]
+        Action::AuditMovementAudio {
+            installation,
+            scratch,
+            output,
+            source_version,
+            decode_one,
+            strict,
+        } => {
+            let report = native_assets::audio_inventory::inventory(
+                &installation,
+                &scratch,
+                &output,
+                &source_version,
+                decode_one,
+            )?;
+            eprintln!(
+                "Movement audio: {} surfaces, {} definitions, {} clips, {} blockers; source unchanged; report {}",
+                report.surfaces.len(),
+                report.definitions.len(),
+                report.clips.len(),
+                report.blockers.len(),
+                output.display()
+            );
+            Ok(!strict || report.blockers.is_empty())
+        }
         Action::Workshop {
             root,
             source_kind,

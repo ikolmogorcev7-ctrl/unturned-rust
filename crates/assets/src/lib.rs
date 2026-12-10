@@ -1,5 +1,7 @@
 //! Shared, GPU-independent import and native preview-cache contracts.
 #[cfg(feature = "import-bundles")]
+pub mod audio_inventory;
+#[cfg(feature = "import-bundles")]
 pub mod bundle;
 pub mod cache;
 pub mod dependency_graph;
