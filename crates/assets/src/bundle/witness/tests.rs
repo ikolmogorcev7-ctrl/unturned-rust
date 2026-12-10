@@ -938,3 +938,140 @@ fn fixture_fingerprints_and_complete_report_are_repeatable() {
     assert_eq!(first.object_reads, second.object_reads);
     assert_eq!(first.tree_reads, second.tree_reads);
 }
+
+#[test]
+fn rubble_named_links_preserve_section_names_instead_of_source_child_ordinals() {
+    let mut source = fixture();
+    for (go, tf, name) in [
+        (10, 11, "Sections"),
+        (20, 21, "Section_7"),
+        (30, 31, "Section_0"),
+        (40, 41, "Alive"),
+        (50, 51, "Dead"),
+        (60, 61, "Alive"),
+        (70, 71, "Dead"),
+    ] {
+        child(&mut source, go, tf, name, true);
+    }
+    source.set(
+        TRANSFORM,
+        "m_Children",
+        TypeValue::Array(vec![pointer(0, 11)]),
+    );
+    source.set(
+        (0, 11),
+        "m_Children",
+        TypeValue::Array(vec![pointer(0, 21), pointer(0, 31)]),
+    );
+    for tf in [21, 31] {
+        source.set((0, tf), "m_Father", pointer(0, 11));
+    }
+    // Both section and Alive/Dead orders differ from their semantic names.
+    source.set(
+        (0, 21),
+        "m_Children",
+        TypeValue::Array(vec![pointer(0, 51), pointer(0, 41)]),
+    );
+    source.set(
+        (0, 31),
+        "m_Children",
+        TypeValue::Array(vec![pointer(0, 61), pointer(0, 71)]),
+    );
+    for (tf, parent) in [(41, 21), (51, 21), (61, 31), (71, 31)] {
+        source.set((0, tf), "m_Father", pointer(0, parent));
+    }
+    let witness = build(&mut source);
+    let index = |path: &str| {
+        witness
+            .nodes
+            .iter()
+            .position(|node| node.game_object.path_id == path)
+            .expect("fixture source node")
+    };
+    let selection = |parent, name: &str| {
+        witness
+            .named_links
+            .iter()
+            .find(|link| link.parent_node == parent && link.name == name)
+            .expect("named witness selector")
+    };
+    let sections = index("10");
+    assert_eq!(
+        selected(&witness, "Sections").status,
+        NameSelectionStatus::Unique
+    );
+    assert_eq!(selected(&witness, "Sections").matches, vec![sections]);
+    assert_eq!(
+        witness.nodes[sections]
+            .children
+            .iter()
+            .map(|edge| (edge.ordinal, edge.node))
+            .collect::<Vec<_>>(),
+        vec![(0, Some(index("20"))), (1, Some(index("30")))]
+    );
+    for (name, path) in [("Section_0", "30"), ("Section_7", "20")] {
+        assert_eq!(
+            selection(sections, name).status,
+            NameSelectionStatus::Unique
+        );
+        assert_eq!(selection(sections, name).matches, vec![index(path)]);
+    }
+    for missing in [
+        "Section_1",
+        "Section_2",
+        "Section_3",
+        "Section_4",
+        "Section_5",
+        "Section_6",
+    ] {
+        assert_eq!(
+            selection(sections, missing).status,
+            NameSelectionStatus::Absent
+        );
+        assert!(selection(sections, missing).matches.is_empty());
+    }
+    for (section, alive, dead) in [("20", "40", "50"), ("30", "60", "70")] {
+        let parent = index(section);
+        assert_eq!(
+            selection(parent, "Alive").status,
+            NameSelectionStatus::Unique
+        );
+        assert_eq!(selection(parent, "Alive").matches, vec![index(alive)]);
+        assert_eq!(
+            selection(parent, "Dead").status,
+            NameSelectionStatus::Unique
+        );
+        assert_eq!(selection(parent, "Dead").matches, vec![index(dead)]);
+    }
+    // The witness preserves authored links; it does not infer runtime rubble bits
+    // or renumber Section_7 to Section_0 merely because it was first in the array.
+    assert_eq!(
+        selected(&witness, "Alive").status,
+        NameSelectionStatus::Absent
+    );
+    assert_eq!(
+        selected(&witness, "Dead").status,
+        NameSelectionStatus::Absent
+    );
+
+    let mut without_sections = fixture();
+    child(&mut without_sections, 80, 81, "Dead", true);
+    child(&mut without_sections, 90, 91, "Alive", true);
+    without_sections.set(
+        TRANSFORM,
+        "m_Children",
+        TypeValue::Array(vec![pointer(0, 81), pointer(0, 91)]),
+    );
+    let witness = build(&mut without_sections);
+    assert_eq!(
+        selected(&witness, "Sections").status,
+        NameSelectionStatus::Absent
+    );
+    for (name, path) in [("Alive", "90"), ("Dead", "80")] {
+        let link = selected(&witness, name);
+        assert_eq!(link.status, NameSelectionStatus::Unique);
+        assert_eq!(link.matches.len(), 1);
+        assert_eq!(witness.nodes[link.matches[0]].game_object.path_id, path);
+    }
+    assert!(witness.named_links.iter().all(|link| link.parent_node == 0));
+}
