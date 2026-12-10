@@ -1,4 +1,7 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
+#[cfg(test)]
+#[path = "renderer/brdf_reference.rs"]
+mod brdf_reference;
 #[path = "renderer/culling.rs"]
 pub(crate) mod culling;
 #[path = "renderer/gpu_timing.rs"]
