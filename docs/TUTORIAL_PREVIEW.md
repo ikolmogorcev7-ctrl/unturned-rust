@@ -13,8 +13,8 @@
 
 ```powershell
 & 'D:\UnturnedRust\build.ps1' build --release --workspace --locked
-& 'D:\UnturnedRust\repo\target\release\native-assets.exe' import-tutorial 'D:\SteamLibrary\steamapps\common\Unturned' --scratch 'D:\UnturnedRust\temp' --output 'D:\UnturnedRust\cache\tutorial-current.native-scene.json'
-& 'D:\UnturnedRust\repo\target\release\native-launcher.exe' play --scene 'D:\UnturnedRust\cache\tutorial-current.native-scene.json'
+& 'D:\UnturnedRust\repo\target\release\native-assets.exe' import-tutorial 'D:\SteamLibrary\steamapps\common\Unturned' --scratch 'D:\UnturnedRust\temp' --output 'D:\UnturnedRust\cache\tutorial-locomotion.native-scene.json'
+& 'D:\UnturnedRust\repo\target\release\native-launcher.exe' play --scene 'D:\UnturnedRust\cache\tutorial-locomotion.native-scene.json'
 ```
 
 Выбирать новый файл вывода: команда отказывается заменять существующий кэш
@@ -79,7 +79,7 @@ Y33.8253517, проходит 6.75м за 90 walk ticks или 10.5м при spr
 высота прыжка примерно 0.8916м над полом. Длинные маршруты останавливаются
 у настоящих стен. Исходные файлы в Git не включаются, местные QA-отчёты на D.
 
-Финальный кэш `tutorial-current.native-scene.json`: 98658 visual-вершин,
+Финальный кэш `tutorial-locomotion.native-scene.json`: 98658 visual-вершин,
 23 осевых box и 1664 triangle colliders; 7 texture layers (7340032 байта).
 Fresh Rubble-объекты используют целую ветвь Alive, сломанная Dead выключена
 по SDK-состоянию, включая Camera_0 и Poster_0. Два состояния не рисуются вместе.
@@ -99,7 +99,7 @@ Vulkan current: 120 кадров, движение/прыжок, PNG с GPU, п�
   normal maps, вода, прозрачность, индивидуальные sampler modes и эффекты
   ещё не воспроизведены и не сверены с кадром оригинального клиента.
 - Standing AABB controller пока не равен Unity capsule. Автоподъём по
-  mesh-ступеням/рампам, лестницы, crouch/prone, stamina и swimming впереди.
+  mesh-рампам и полный capsule/slope-паритет, crouch/prone, stamina и swimming впереди. Ступени и вертикальные лестницы частично перенесены, см. STAIRS_AND_LADDERS.md.
 - Анимации, предметы, AI, интерфейс, обучение, повреждение объектов,
   сохранения игрового состояния и сетевые механики не реализованы.
 - Соседние регионы не подгружаются/выгружаются, масштабирование до всей карты,
@@ -119,4 +119,14 @@ JUMP7 не усилен, actual12маршрутов:0/12раньше→12/12по
 Базовая высота теперь≈1.115м; прежние≈.892м в результатахv2 относятся к старой версии.
 Столкновения остаются60Hz, камера интерполирует завершённые позиции.
 Новые отчёты содержат simulation_hz/monitor_refresh_hz/camera_interpolation_enabled;
-FIFO/VSync остаётся режимом по умолчанию. StepOffset/лестницы пока отдельная задача.
+FIFO/VSync остаётся режимом по умолчанию. Последующий этап перенёс step-up и вертикальные лестницы; актуальные проверки в STAIRS_AND_LADDERS.md.
+
+## Актуальный запуск со ступенями и лестницами
+
+Desktop уже направлен на cache schema2 с10 Ladder volumes. Лестница
+определяется автоматически при приближении лицом; W/S — вверх/вниз,
+без ввода высота сохраняется. Повернуться от лестницы — отпустить её;
+верхний выход выполняется при свободном месте и настоящей площадке.
+Space и sprint не увеличивают скорость лазания. Старый cache1 не содержит
+этой семантики и требует нового импорта. Проверенный объём и ограничения:
+[STAIRS_AND_LADDERS.md](STAIRS_AND_LADDERS.md).

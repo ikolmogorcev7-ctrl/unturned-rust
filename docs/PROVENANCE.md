@@ -199,3 +199,29 @@ errors; удалённый CI учитывается отдельно. Base colo
 анимации и игровые системы перечислены в
 [TUTORIAL_PREVIEW.md](TUTORIAL_PREVIEW.md). Полная приёмка конвейера,
 Workshop, игровых состояний и редактора остаётся открытой.
+
+## Ступени и вертикальные лестницы — 10 декабря 2026
+
+Эталонные файлы ревизии c8f74c43e229e0510f246b17c0650c050ae0d203;
+хеши получены по исходным Git blob байтам без перекодировки:
+
+| Путь SDK | SHA-256 |
+| --- | --- |
+| Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerStance.cs | 9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6 |
+| Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs | 4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4 |
+| Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs | 6838fa258990bc277c2bd9a7d28cff199472e546d9109fd711729b09033de7b5 |
+| Assets/Runtime/Assembly-CSharp/Unturned/Utils/RayMasks.cs | 095e29c07d8c6fb92ea91917c750fe50f3bf4107bbb9cd902a9aa013c2ab6417 |
+| Assets/Resources/Characters/Player_Server.prefab | 406204c13dc40e947653114b4a7694a87f400addf17804cd28082808db2410aa |
+| ProjectSettings/TagManager.asset | 866c7e633a8b78234b2cdf7180eaa84b6a0508629ca035d0c846449f50ab7255 |
+
+Импортер читает исходные BoxCollider Ladder_Wood_0 и проверяет runtime
+TagManager: Ladder tag20017 и layer25, поддержанный Unity layout. Trigger
+сохраняется отдельным семантическим компонентом, не становится стеной.
+В provenance нового кэша добавлен Unturned_Data/globalgamemanagers;
+fingerprint сверяется до/после импорта. Сам файл и ресурсы не коммитятся.
+
+Native standing AABB использует собственные непрерывные проверки для step-up,
+присоединения и безопасного выхода через верх. Это воспроизведение выбранных
+SDK-правил и результатов, а не копия закрытого алгоритма Unity capsule.
+Конкретные границы и реальные/синтетические проверки:
+[STAIRS_AND_LADDERS.md](STAIRS_AND_LADDERS.md).

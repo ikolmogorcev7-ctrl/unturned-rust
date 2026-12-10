@@ -1,7 +1,10 @@
-use native_assets::cache::{Instance, RenderVertex, SCHEMA, SceneCache, Terrain, TextureLayer};
+use native_assets::cache::{
+    Instance, Ladder, RenderVertex, SCHEMA, SceneCache, Terrain, TextureLayer,
+};
 use std::{
     fs::{self, File},
     io::BufReader,
+    path::PathBuf,
     process::{Command, Stdio},
     thread,
     time::{Duration, Instant},
@@ -72,13 +75,67 @@ fn imported_fixture() -> SceneCache {
         }],
         box_colliders: vec![],
         triangle_colliders: vec![triangle],
+        ladders: vec![],
         diagnostics: vec![],
     }
 }
 
-#[test]
-#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
-fn imported_scene_keeps_textures_resident_and_player_on_its_heightfield() {
+/// A separate semantic ladder and a thin physical landing, with clear headroom.
+/// The script approaches at ground level, climbs, then steps over the 0.15 m lip.
+/// Both its collider and visible upper face have the same 2.65 m landing height.
+fn ladder_fixture() -> SceneCache {
+    let mut scene = imported_fixture();
+    scene.map = "synthetic-ladder-top-out".into();
+    scene.terrain.heights.fill(0.);
+    scene.spawn = [0., 0., 1.1];
+    scene.vertices.truncate(scene.terrain_vertices);
+    for vertex in &mut scene.vertices {
+        vertex.position[1] = 0.;
+    }
+    let platform = [
+        [-2., 2.65, -12.],
+        [-2., 2.65, -0.1],
+        [2., 2.65, -0.1],
+        [-2., 2.65, -12.],
+        [2., 2.65, -0.1],
+        [2., 2.65, -12.],
+    ];
+    scene
+        .vertices
+        .extend(platform.into_iter().map(|position| RenderVertex {
+            position,
+            color: [1.; 3],
+            uv: [(position[0] + 2.) / 4., (position[2] + 12.) / 11.9],
+            texture: 1,
+        }));
+    scene.instances = vec![Instance {
+        id: "synthetic/platform/1".into(),
+        asset_guid: "2".repeat(32),
+        asset_name: "synthetic-ladder-landing".into(),
+        vertices: [6, 12],
+    }];
+    scene.triangle_colliders.clear();
+    scene.box_colliders = vec![[[-2., 2.4, -12.], [2., 2.65, -0.1]]];
+    // Axis 1 is the front/back surface normal; axis 2 is the upright ladder.
+    // This trigger is intentionally absent from the blocking collision lists.
+    scene.ladders = vec![Ladder {
+        id: "synthetic/ladder/1".into(),
+        instance_id: "synthetic/platform/1".into(),
+        anchor: [0., 1.5, 0.],
+        center: [0., 1.5, 0.],
+        half_extents: [0.575, 0.075, 1.5],
+        axes: [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]],
+    }];
+    scene
+}
+
+struct ImportedGpuRun {
+    _temp: tempfile::TempDir,
+    report: serde_json::Value,
+    capture_path: PathBuf,
+}
+
+fn run_imported_gpu(scene: SceneCache) -> ImportedGpuRun {
     let temp = tempfile::Builder::new()
         .prefix("native imported scene ' & Русский ")
         .tempdir()
@@ -88,7 +145,7 @@ fn imported_scene_keeps_textures_resident_and_player_on_its_heightfield() {
     let report_path = temp.path().join("report.json");
     let stdout_path = temp.path().join("stdout.log");
     let stderr_path = temp.path().join("stderr.log");
-    imported_fixture()
+    scene
         .save_new(&scene_path)
         .expect("write valid synthetic scene cache");
     let mut child = Command::new(env!("CARGO_BIN_EXE_native-client"))
@@ -145,6 +202,19 @@ fn imported_scene_keeps_textures_resident_and_player_on_its_heightfield() {
     let report: serde_json::Value =
         serde_json::from_str(&report_text).expect("GPU report is valid JSON");
     println!("Imported GPU report:\n{report_text}");
+
+    ImportedGpuRun {
+        _temp: temp,
+        report,
+        capture_path,
+    }
+}
+
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn imported_scene_keeps_textures_resident_and_player_on_its_heightfield() {
+    let run = run_imported_gpu(imported_fixture());
+    let report = &run.report;
     assert_eq!(report["mode"], "vulkan");
     assert_eq!(report["validation_enabled"], true);
     assert_eq!(report["validation_errors"], 0);
@@ -191,7 +261,7 @@ fn imported_scene_keeps_textures_resident_and_player_on_its_heightfield() {
     );
 
     let decoder = png::Decoder::new(BufReader::new(
-        File::open(&capture_path).expect("GPU run wrote PNG capture"),
+        File::open(&run.capture_path).expect("GPU run wrote PNG capture"),
     ));
     let mut reader = decoder.read_info().expect("decode PNG header");
     let mut pixels = vec![
@@ -223,5 +293,61 @@ fn imported_scene_keeps_textures_resident_and_player_on_its_heightfield() {
     assert!(
         yellow * 500 >= pixel_count,
         "at least 0.2% of the capture must show texture layer 1 (yellow model)"
+    );
+}
+
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn imported_ladder_climbs_and_steps_onto_landing_through_swapchain_recreation() {
+    let run = run_imported_gpu(ladder_fixture());
+    let report = &run.report;
+    assert_eq!(report["mode"], "vulkan");
+    assert_eq!(report["validation_enabled"], true);
+    assert_eq!(report["validation_errors"], 0);
+    assert_eq!(report["presented_frames"], 90);
+    assert_eq!(report["bodies"], 0);
+    assert_eq!(report["forced_swapchain_recreation"], true);
+    assert!(report["swapchain_builds"].as_u64().unwrap() >= 2);
+    assert_eq!(report["scene"]["cache_schema"], SCHEMA);
+    assert_eq!(report["scene"]["ladders"], 1);
+    assert_eq!(report["scene"]["box_colliders"], 1);
+    let mesh = &report["mesh"];
+    assert_eq!(mesh["static_vertices"], 12);
+    assert_eq!(mesh["dynamic_vertices"], 0);
+    assert_eq!(mesh["static_geometry_builds"], 1);
+    assert_eq!(mesh["dynamic_geometry_builds"], 0);
+    assert_eq!(mesh["static_uploads"], 1);
+    assert_eq!(mesh["dynamic_uploads"], 0);
+    assert_eq!(
+        mesh["uploaded_vertex_bytes"].as_u64().unwrap(),
+        12 * report["vertex_stride"].as_u64().unwrap(),
+    );
+    let player = &report["player"];
+    assert_eq!(player["scripted"], true);
+    assert_eq!(player["ticks"], 90);
+    assert!(player["ladder_attachments"].as_u64().unwrap() >= 1);
+    assert!(player["climb_ticks"].as_u64().unwrap() > 0);
+    assert!(player["ladder_exits"].as_u64().unwrap() >= 1);
+    assert_eq!(player["climbing"], false);
+    assert!(
+        player
+            .get("climbing_ladder")
+            .expect("report includes ladder state")
+            .is_null()
+    );
+    assert_eq!(player["grounded"], true);
+    assert!(player["maximum_foot_height"].as_f64().unwrap() >= 2.65 - 0.0001);
+    let position = player["position"].as_array().unwrap();
+    assert!(
+        (position[1].as_f64().unwrap() - 2.65).abs() < 0.0001,
+        "climbing must finish on the physical landing, above the ground heightfield",
+    );
+    assert!(
+        (-11.5..=-0.5).contains(&position[2].as_f64().unwrap()),
+        "the player must exit the ladder and walk forward onto the landing",
+    );
+    assert!(
+        run.capture_path.is_file(),
+        "Vulkan run must capture its completed frame"
     );
 }

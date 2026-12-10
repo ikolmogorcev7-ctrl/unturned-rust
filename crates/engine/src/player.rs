@@ -7,12 +7,16 @@
 //! PlayerLook.cs HEIGHT_LOOK_STAND=1.75; PlayerStance.cs RADIUS=0.4.
 //! See repository LICENSE.txt and THIRDPARTYNOTICES.txt.
 //!
-//! This implementation uses a box instead of Unity's capsule. It does not
-//! implement SDK slopes, steps, stamina, skills, crouching, swimming, vehicles,
-//! network prediction or the original airborne acceleration/friction model.
+//! This implementation uses a box instead of Unity's capsule. Bounded steps
+//! and vertical ladder interaction are implemented without claiming complete
+//! SDK slope/capsule parity. Stamina, skills, crouching, swimming, vehicles,
+//! network prediction and airborne acceleration/friction remain separate work.
 
 use crate::{
-    Aabb, FIXED_DT, POSITION_LIMITS, collision::StaticTriangleScene, terrain::HeightField,
+    Aabb, FIXED_DT, POSITION_LIMITS,
+    collision::StaticTriangleScene,
+    ladder::{self, LadderInput, LadderVolume},
+    terrain::HeightField,
 };
 
 pub const PLAYER_HEIGHT: f32 = 2.0;
@@ -42,6 +46,12 @@ struct VerticalStep {
     peak: f32,
 }
 
+#[derive(Clone, Debug, PartialEq)]
+struct LadderExit {
+    origin: [f32; 3],
+    forward: [f32; 2],
+}
+
 #[derive(Clone, Copy, Debug, Default)]
 pub struct PlayerInput {
     /// World X/Z movement. Diagonals are normalized; magnitude <= 1 is retained.
@@ -62,6 +72,10 @@ pub struct Player {
     /// integrated over this piecewise source curve while collision stays 60 Hz.
     /// Walking off a ledge still uses the prototype's ordinary fixed-tick fall.
     source_jump_remaining: Option<f64>,
+    climbing_ladder: Option<usize>,
+    climb_normal: [f32; 3],
+    ladder_exit: Option<LadderExit>,
+    pending_ladder_boost: [f32; 2],
 }
 
 impl Player {
@@ -73,6 +87,10 @@ impl Player {
             velocity: [0.0; 3],
             grounded: false,
             source_jump_remaining: None,
+            climbing_ladder: None,
+            climb_normal: [0.0; 3],
+            ladder_exit: None,
+            pending_ladder_boost: [0.0; 2],
         };
         player.clamp_to_world();
         player.grounded = player.position[1] == 0.0;
@@ -88,6 +106,10 @@ impl Player {
             velocity: [0.0; 3],
             grounded: false,
             source_jump_remaining: None,
+            climbing_ladder: None,
+            climb_normal: [0.0; 3],
+            ladder_exit: None,
+            pending_ladder_boost: [0.0; 2],
         };
         player.clamp_for_surface(Some(terrain));
         if let Some(height) = player.terrain_support(terrain) {
@@ -101,6 +123,7 @@ impl Player {
     /// validated finite, increasing bounds (World::validate). Moving bodies
     /// are not obstacles. Original AABB-only movement remains available to QA.
     pub fn step(&mut self, input: PlayerInput, obstacles: &[Aabb]) {
+        self.clear_ladder_state();
         self.step_on_surface(input, obstacles, None, None);
     }
 
@@ -116,12 +139,13 @@ impl Player {
         obstacles: &[Aabb],
         terrain: &HeightField,
     ) {
+        self.clear_ladder_state();
         self.step_on_surface(input, obstacles, Some(terrain), None);
     }
 
     /// Adds exact two-sided static mesh contact to the terrain controller.
-    /// Collision uses the standing box; stair stepping and mesh-ramp climbing
-    /// remain separate work. The caller must choose a spawn outside meshes.
+    /// Collision uses the standing box with a bounded 0.4m ground step. The
+    /// caller must choose a spawn outside meshes.
     pub fn step_on_scene(
         &mut self,
         input: PlayerInput,
@@ -129,7 +153,137 @@ impl Player {
         terrain: &HeightField,
         scene: &StaticTriangleScene,
     ) {
+        self.clear_ladder_state();
         self.step_on_surface(input, obstacles, Some(terrain), Some(scene));
+    }
+
+    pub fn is_climbing(&self) -> bool {
+        self.climbing_ladder.is_some()
+    }
+
+    pub fn climbing_ladder_index(&self) -> Option<usize> {
+        self.climbing_ladder
+    }
+
+    /// SDK-style yaw-ray ladder interaction, with native standing-box clearance.
+    /// Volumes are interaction targets, never solid obstacles. Space, strafe and
+    /// sprint do not detach or accelerate a climb. Looking away or missing the
+    /// trigger at its end returns to ordinary collision-checked movement.
+    pub fn step_on_scene_with_ladders(
+        &mut self,
+        input: PlayerInput,
+        ladder_input: LadderInput,
+        obstacles: &[Aabb],
+        terrain: &HeightField,
+        scene: &StaticTriangleScene,
+        ladders: &[LadderVolume],
+    ) {
+        self.clamp_for_surface(Some(terrain));
+        let hit = ladder::detect_ladder(ladders, self.position, ladder_input.view_forward).filter(
+            |hit| {
+                let origin = [
+                    f64::from(self.position[0]),
+                    f64::from(self.position[1]) + f64::from(ladder::ATTACH_RAY_HEIGHT),
+                    f64::from(self.position[2]),
+                ];
+                let displacement =
+                    std::array::from_fn(|axis| f64::from(hit.point[axis]) - origin[axis]);
+                solid_sweep_fraction(origin, [0.00001; 3], displacement, obstacles, Some(scene))
+                    .is_none()
+            },
+        );
+        if let Some(hit) = hit {
+            let already_climbing = self.climbing_ladder.is_some();
+            let mut attached = self.clone();
+            attached.position = hit.attach_position;
+            let displacement = std::array::from_fn(|axis| {
+                f64::from(attached.position[axis]) - f64::from(self.position[axis])
+            });
+            let (center, half) = self.collision_box();
+            if already_climbing
+                || (attached.clear_of_solids(obstacles, Some(terrain), Some(scene))
+                    && solid_sweep_fraction(center, half, displacement, obstacles, Some(scene))
+                        .is_none())
+            {
+                if !already_climbing {
+                    self.position = attached.position;
+                }
+                self.climbing_ladder = Some(hit.ladder_index);
+                self.climb_normal = hit.normal;
+                self.ladder_exit = None;
+                self.pending_ladder_boost =
+                    ladder::exit_boost(ladder_input.forward, ladder_input.view_forward);
+                self.source_jump_remaining = None;
+                self.velocity = ladder::climb_velocity(ladder_input.forward);
+                self.grounded = false;
+                self.move_axis(1, self.velocity[1] * FIXED_DT, obstacles, Some(scene));
+                self.clamp_for_surface(Some(terrain));
+                if let Some(height) = self.terrain_support(terrain)
+                    && self.position[1] < height
+                {
+                    self.position[1] = height;
+                    self.velocity[1] = self.velocity[1].max(0.0);
+                }
+                self.grounded = false;
+                return;
+            }
+        }
+        if let Some(previous) = self.climbing_ladder.take() {
+            let facing = normalize_facing(ladder_input.view_forward);
+            let towards = facing
+                .is_some_and(|f| f[0] * self.climb_normal[0] + f[1] * self.climb_normal[2] < -0.9);
+            let top = ladders.get(previous).map(|volume| {
+                volume.center()[1]
+                    + (0..3)
+                        .map(|axis| volume.axes()[axis][1].abs() * volume.half_extents()[axis])
+                        .sum::<f32>()
+            });
+            if self.velocity[1] > 0.0
+                && ladder_input.forward > 0.1
+                && towards
+                && top.is_some_and(|top| self.position[1] + ladder::ATTACH_RAY_HEIGHT >= top)
+            {
+                self.ladder_exit = Some(LadderExit {
+                    origin: self.position,
+                    forward: facing.unwrap_or([0.0; 2]),
+                });
+            }
+        }
+        if let Some(exit) = &self.ladder_exit {
+            let continuing = normalize_facing(ladder_input.view_forward)
+                .is_some_and(|f| f[0] * exit.forward[0] + f[1] * exit.forward[1] > 0.9);
+            if ladder_input.forward <= 0.1
+                || !continuing
+                || (self.position[0] - exit.origin[0]).hypot(self.position[2] - exit.origin[2])
+                    > ladder::ATTACH_DISTANCE
+                || self.position[1] < exit.origin[1] - STEP_OFFSET
+                || self.position[1] > exit.origin[1] + STEP_OFFSET + CONTACT_EPSILON
+            {
+                self.ladder_exit = None;
+            }
+        }
+        self.step_on_surface(input, obstacles, Some(terrain), Some(scene));
+    }
+
+    fn clear_ladder_state(&mut self) {
+        self.climbing_ladder = None;
+        self.ladder_exit = None;
+        self.pending_ladder_boost = [0.0; 2];
+    }
+
+    fn collision_box(&self) -> ([f64; 3], [f64; 3]) {
+        (
+            [
+                f64::from(self.position[0]),
+                f64::from(self.position[1]) + f64::from(PLAYER_HEIGHT) * 0.5,
+                f64::from(self.position[2]),
+            ],
+            [
+                f64::from(PLAYER_HALF_WIDTH),
+                f64::from(PLAYER_HEIGHT) * 0.5,
+                f64::from(PLAYER_HALF_WIDTH),
+            ],
+        )
     }
 
     fn step_on_surface(
@@ -146,8 +300,9 @@ impl Player {
         } else {
             WALK_SPEED
         };
-        self.velocity[0] = direction[0] * speed;
-        self.velocity[2] = direction[1] * speed;
+        let boost = std::mem::take(&mut self.pending_ladder_boost);
+        self.velocity[0] = direction[0] * speed + boost[0];
+        self.velocity[2] = direction[1] * speed + boost[1];
         self.velocity[1] = if self.velocity[1].is_finite() {
             self.velocity[1].clamp(-TERMINAL_SPEED, TERMINAL_SPEED)
         } else {
@@ -156,6 +311,7 @@ impl Player {
         let can_jump = self.grounded && self.supported(obstacles, terrain, scene);
         let jumping = input.jump && can_jump;
         if jumping {
+            self.ladder_exit = None;
             self.velocity[1] = JUMP_SPEED;
             self.source_jump_remaining = Some(SDK_MOVEMENT_INTERVAL);
         } else if can_jump {
@@ -181,7 +337,7 @@ impl Player {
         for axis in [0, 2] {
             self.move_axis(axis, self.velocity[axis] * FIXED_DT, obstacles, scene);
         }
-        if can_jump
+        if (can_jump || self.ladder_exit.is_some())
             && !jumping
             && let Some(candidate) = step_start.ground_step_candidate(
                 desired_horizontal,
@@ -190,6 +346,9 @@ impl Player {
                 terrain,
                 scene,
             )
+            && self.ladder_exit.as_ref().is_none_or(|exit| {
+                candidate.position[1] <= exit.origin[1] + STEP_OFFSET + CONTACT_EPSILON
+            })
         {
             *self = candidate;
         }
@@ -278,6 +437,7 @@ impl Player {
         }
         if self.grounded {
             self.source_jump_remaining = None;
+            self.ladder_exit = None;
         }
     }
 
@@ -632,6 +792,64 @@ impl Player {
             }
         }
     }
+}
+
+fn normalize_facing(direction: [f32; 2]) -> Option<[f32; 2]> {
+    if direction.iter().any(|v| !v.is_finite()) {
+        return None;
+    }
+    let scale = direction[0].abs().max(direction[1].abs());
+    if scale == 0.0 {
+        return None;
+    }
+    let scaled = [direction[0] / scale, direction[1] / scale];
+    let length = scaled[0].hypot(scaled[1]);
+    Some([scaled[0] / length, scaled[1] / length])
+}
+
+/// Earliest solid contact for a full-vector attachment path or a narrow ray
+/// probe. Initial intersections are separately rejected by destination checks.
+fn solid_sweep_fraction(
+    center: [f64; 3],
+    half: [f64; 3],
+    displacement: [f64; 3],
+    obstacles: &[Aabb],
+    scene: Option<&StaticTriangleScene>,
+) -> Option<f64> {
+    let mut nearest = scene
+        .and_then(|scene| scene.sweep_box(center, half, displacement))
+        .map(|hit| hit.fraction);
+    for obstacle in obstacles {
+        let mut entry = f64::NEG_INFINITY;
+        let mut exit = f64::INFINITY;
+        let mut separated = false;
+        for axis in 0..3 {
+            let low = f64::from(obstacle.min[axis]) - half[axis];
+            let high = f64::from(obstacle.max[axis]) + half[axis];
+            if displacement[axis] == 0.0 {
+                if center[axis] <= low || center[axis] >= high {
+                    separated = true;
+                    break;
+                }
+            } else {
+                let mut near = (low - center[axis]) / displacement[axis];
+                let mut far = (high - center[axis]) / displacement[axis];
+                if near > far {
+                    std::mem::swap(&mut near, &mut far);
+                }
+                entry = entry.max(near);
+                exit = exit.min(far);
+                if entry > exit {
+                    separated = true;
+                    break;
+                }
+            }
+        }
+        if !separated && (0.0..=1.0).contains(&entry) && exit > 0.0 {
+            nearest = Some(nearest.map_or(entry, |old| old.min(entry)));
+        }
+    }
+    nearest
 }
 
 /// A cast rounds to nearest; a contact needs the representable point outside
@@ -1570,6 +1788,375 @@ mod tests {
         assert!(airborne.position[1] < 0.2);
         assert!(!airborne.grounded);
         assert!(airborne.position[0] <= -PLAYER_HALF_WIDTH);
+    }
+
+    fn test_ladder(center_y: f32, height: f32, anchor_x: f32) -> LadderVolume {
+        LadderVolume::new(
+            [anchor_x, center_y, 0.0],
+            [0.0, center_y, 0.0],
+            [0.6, 0.05, height * 0.5],
+            [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn ladder_attach_climb_hold_and_look_away_follow_sdk_controls() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        let scene = StaticTriangleScene::new(vec![]).unwrap();
+        let ladders = [test_ladder(4.0, 8.0, 0.0)];
+        for side in [-1.0, 1.0] {
+            let mut player = Player::spawn_on_terrain([0.0, 0.0, side * 0.6], &terrain);
+            let facing = [0.0, -side];
+            for _ in 0..60 {
+                player.step_on_scene_with_ladders(
+                    PlayerInput {
+                        wish_direction: [1.0, 1.0],
+                        sprint: true,
+                        jump: true,
+                    },
+                    LadderInput {
+                        view_forward: facing,
+                        forward: 1.0,
+                    },
+                    &[],
+                    &terrain,
+                    &scene,
+                    &ladders,
+                );
+                assert!(player.is_climbing());
+                assert!(!player.grounded);
+                assert_eq!(player.climbing_ladder_index(), Some(0));
+                assert!(player.clear_of_solids(&[], Some(&terrain), Some(&scene)));
+            }
+            close(player.position[1], ladder::CLIMB_SPEED);
+            close(player.position[0], 0.0);
+            close(player.position[2], side * 0.5);
+            let held = player.position;
+            for _ in 0..20 {
+                player.step_on_scene_with_ladders(
+                    PlayerInput {
+                        jump: true,
+                        ..Default::default()
+                    },
+                    LadderInput {
+                        view_forward: facing,
+                        forward: 0.0,
+                    },
+                    &[],
+                    &terrain,
+                    &scene,
+                    &ladders,
+                );
+                assert_eq!(player.position, held);
+                assert!(player.is_climbing());
+            }
+            player.step_on_scene_with_ladders(
+                PlayerInput {
+                    jump: true,
+                    ..Default::default()
+                },
+                LadderInput {
+                    view_forward: [0.0, side],
+                    forward: 0.0,
+                },
+                &[],
+                &terrain,
+                &scene,
+                &ladders,
+            );
+            assert!(!player.is_climbing());
+            assert!(player.position[1] < held[1]);
+            assert_eq!(player.source_jump_remaining, None);
+        }
+    }
+
+    #[test]
+    fn connected_ladder_volumes_do_not_reattach_or_interrupt_vertical_motion() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        let scene = StaticTriangleScene::new(vec![]).unwrap();
+        let ladders = [test_ladder(2.0, 4.0, 0.0), test_ladder(6.0, 4.0, 0.2)];
+        let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
+        for tick in 0..150 {
+            player.step_on_scene_with_ladders(
+                PlayerInput::default(),
+                LadderInput {
+                    view_forward: [0.0, -1.0],
+                    forward: 1.0,
+                },
+                &[],
+                &terrain,
+                &scene,
+                &ladders,
+            );
+            close(
+                player.position[1],
+                (tick + 1) as f32 * ladder::CLIMB_SPEED * FIXED_DT,
+            );
+            close(player.position[0], 0.0);
+            assert!(player.is_climbing());
+        }
+        assert_eq!(player.climbing_ladder_index(), Some(1));
+        for _ in 0..60 {
+            player.step_on_scene_with_ladders(
+                PlayerInput::default(),
+                LadderInput {
+                    view_forward: [0.0, -1.0],
+                    forward: -1.0,
+                },
+                &[],
+                &terrain,
+                &scene,
+                &ladders,
+            );
+        }
+        close(player.position[1], 3.375);
+        assert_eq!(player.climbing_ladder_index(), Some(0));
+    }
+
+    #[test]
+    fn ladder_exit_consumes_previous_climb_forward_impulse_once() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        let scene = StaticTriangleScene::new(vec![]).unwrap();
+        let ladders = [test_ladder(4.0, 8.0, 0.0)];
+        let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
+        for _ in 0..30 {
+            player.step_on_scene_with_ladders(
+                PlayerInput::default(),
+                LadderInput {
+                    view_forward: [0.0, -1.0],
+                    forward: 1.0,
+                },
+                &[],
+                &terrain,
+                &scene,
+                &ladders,
+            );
+        }
+        let before = player.position;
+        player.step_on_scene_with_ladders(
+            PlayerInput::default(),
+            LadderInput {
+                view_forward: [1.0, 0.0],
+                forward: 0.0,
+            },
+            &[],
+            &terrain,
+            &scene,
+            &ladders,
+        );
+        assert!(!player.is_climbing());
+        close(player.position[0], before[0]);
+        close(
+            player.position[2],
+            before[2] - ladder::EXIT_FORWARD_BOOST * FIXED_DT,
+        );
+        close(player.velocity[1], ladder::CLIMB_SPEED - GRAVITY * FIXED_DT);
+        let after = player.position;
+        player.step_on_scene_with_ladders(
+            PlayerInput::default(),
+            LadderInput {
+                view_forward: [1.0, 0.0],
+                forward: 0.0,
+            },
+            &[],
+            &terrain,
+            &scene,
+            &ladders,
+        );
+        close(player.position[2], after[2]);
+    }
+
+    #[test]
+    fn ladder_ray_occlusion_and_swept_attachment_reject_blocking_solids() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        let empty = StaticTriangleScene::new(vec![]).unwrap();
+        let wall = Aabb {
+            min: [-1.0, 0.0, 0.15],
+            max: [1.0, 3.0, 0.18],
+        };
+        let side = Aabb {
+            min: [0.6, 0.0, 0.1],
+            max: [0.7, 3.0, 1.0],
+        };
+        for mesh in [false, true] {
+            for anchor_x in [0.0, 0.5] {
+                let solid = if anchor_x == 0.0 {
+                    wall.clone()
+                } else {
+                    side.clone()
+                };
+                let scene = StaticTriangleScene::new(if mesh {
+                    closed_mesh_box(solid.min, solid.max)
+                } else {
+                    vec![]
+                })
+                .unwrap();
+                let obstacles = if mesh { vec![] } else { vec![solid] };
+                let ladders = [test_ladder(2.0, 4.0, anchor_x)];
+                let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
+                player.step_on_scene_with_ladders(
+                    PlayerInput::default(),
+                    LadderInput {
+                        view_forward: [0.0, -1.0],
+                        forward: 1.0,
+                    },
+                    &obstacles,
+                    &terrain,
+                    &scene,
+                    &ladders,
+                );
+                assert!(!player.is_climbing());
+                close(player.position[0], 0.0);
+                assert!(player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
+            }
+        }
+        let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
+        player.step_on_scene_with_ladders(
+            PlayerInput::default(),
+            LadderInput {
+                view_forward: [f32::NAN, 0.0],
+                forward: 1.0,
+            },
+            &[],
+            &terrain,
+            &empty,
+            &[test_ladder(2.0, 4.0, 0.0)],
+        );
+        assert!(!player.is_climbing());
+    }
+
+    #[test]
+    fn ladder_top_exit_steps_onto_a_supported_lip_and_ignores_space() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        let ladders = [test_ladder(1.5, 3.0, 0.0)];
+        for mesh in [false, true] {
+            for side in [-1.0, 1.0] {
+                let platform = Aabb {
+                    min: [-2.0, 0.0, if side > 0.0 { -10.0 } else { 0.0 }],
+                    max: [2.0, 2.7, if side > 0.0 { 0.0 } else { 10.0 }],
+                };
+                let scene = StaticTriangleScene::new(if mesh {
+                    closed_mesh_box(platform.min, platform.max)
+                } else {
+                    vec![]
+                })
+                .unwrap();
+                let obstacles = if mesh { vec![] } else { vec![platform] };
+                let mut player = Player::spawn_on_terrain([0.0, 0.0, side * 0.6], &terrain);
+                let mut exited = false;
+                for _ in 0..120 {
+                    let jump_while_climbing = player.is_climbing();
+                    player.step_on_scene_with_ladders(
+                        PlayerInput {
+                            wish_direction: [0.0, -side],
+                            jump: jump_while_climbing,
+                            ..Default::default()
+                        },
+                        LadderInput {
+                            view_forward: [0.0, -side],
+                            forward: 1.0,
+                        },
+                        &obstacles,
+                        &terrain,
+                        &scene,
+                        &ladders,
+                    );
+                    assert!(player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
+                    if !player.is_climbing() && player.grounded {
+                        exited = true;
+                    }
+                }
+                assert!(exited, "mesh {mesh} side {side}: {player:?}");
+                assert!((player.position[1] - 2.7).abs() < 0.001);
+                assert!(side * player.position[2] < -0.4);
+            }
+        }
+    }
+
+    #[test]
+    fn ladder_top_assistance_cannot_bypass_ceiling_high_lip_or_missing_support() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        let scene = StaticTriangleScene::new(vec![]).unwrap();
+        let ladders = [test_ladder(1.5, 3.0, 0.0)];
+        for case in 0..4 {
+            let mut obstacles = Vec::new();
+            if case != 2 {
+                obstacles.push(Aabb {
+                    min: [-2.0, 0.0, -10.0],
+                    max: [2.0, if case == 0 { 3.1 } else { 2.7 }, 0.0],
+                });
+            }
+            if case == 1 {
+                obstacles.push(Aabb {
+                    min: [-2.0, 4.65, -2.0],
+                    max: [2.0, 5.0, 2.0],
+                });
+            }
+            let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
+            let mut sideways = false;
+            for _ in 0..150 {
+                if case == 3 && player.position[1] > 2.5 {
+                    sideways = true;
+                }
+                let facing = if sideways { [1.0, 0.0] } else { [0.0, -1.0] };
+                player.step_on_scene_with_ladders(
+                    PlayerInput {
+                        wish_direction: facing,
+                        ..Default::default()
+                    },
+                    LadderInput {
+                        view_forward: facing,
+                        forward: 1.0,
+                    },
+                    &obstacles,
+                    &terrain,
+                    &scene,
+                    &ladders,
+                );
+                assert!(player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
+                if case == 0 {
+                    assert!(player.position[1] < 3.1);
+                    assert!(player.position[2] >= 0.4);
+                }
+                if case == 1 {
+                    assert!(player.position[1] + PLAYER_HEIGHT <= 4.65);
+                    assert!(player.position[2] >= 0.4);
+                }
+                if sideways {
+                    assert!(player.ladder_exit.is_none());
+                }
+            }
+            if case == 2 || case == 3 {
+                assert!(player.position[1] < 1.0);
+                assert!(!player.is_climbing());
+            }
+        }
+        // Merely being airborne at the same lip never grants the exit state.
+        let mut airborne = Player::spawn_on_terrain([0.0, 2.52, 0.5], &terrain);
+        airborne.velocity[1] = ladder::CLIMB_SPEED;
+        let platform = Aabb {
+            min: [-2.0, 0.0, -10.0],
+            max: [2.0, 2.7, 0.0],
+        };
+        for _ in 0..10 {
+            airborne.step_on_scene_with_ladders(
+                PlayerInput {
+                    wish_direction: [0.0, -1.0],
+                    ..Default::default()
+                },
+                LadderInput {
+                    view_forward: [0.0, -1.0],
+                    forward: 1.0,
+                },
+                std::slice::from_ref(&platform),
+                &terrain,
+                &scene,
+                &[],
+            );
+            assert!(airborne.ladder_exit.is_none());
+            assert!(airborne.position[2] >= 0.4);
+        }
     }
 
     #[test]

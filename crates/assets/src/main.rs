@@ -547,7 +547,7 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                     "terrain_dimensions":scene.terrain.dimensions,"spawn":scene.spawn,
                     "instances":scene.instances.len(),"vertices":scene.vertices.len(),
                     "textures":scene.textures.len(),"box_colliders":scene.box_colliders.len(),
-                    "triangle_colliders":scene.triangle_colliders.len(),"sources":scene.sources.len(),
+                    "triangle_colliders":scene.triangle_colliders.len(),"ladders":scene.ladders.len(),"sources":scene.sources.len(),
                     "diagnostics":scene.diagnostics,
                 }))?
             );

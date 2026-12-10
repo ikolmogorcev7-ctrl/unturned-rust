@@ -96,7 +96,7 @@ UnityFS оригинального core сообщает Unity `2022.3.62f3`; э
 SDK `[x,y,z]` → `[x,y,-z]`, строки высот и winding меняются один раз.
 New-player spawn использует `Provider.loadPlayerSpawn`: точка +0.5м по Y;
 это не общий offset для всех телепортаций/сохранений.
-Schema кэша 1; устаревшие/неподдержанные версии отвергаются.
+Schema кэша 2 содержит Ladder trigger volumes и stable instance refs. Старый schema1 требует повторного импорта; текущий desktop уже использует tutorial-locomotion.native-scene.json.
 
 ## Сборка на этом ПК
 

@@ -7,6 +7,7 @@ use clap::Parser;
 use glam::Vec3;
 use native_assets::cache::SceneCache;
 use native_engine::collision::StaticTriangleScene;
+use native_engine::ladder::{LadderInput, LadderVolume, MAX_CLIMB_PITCH, MIN_CLIMB_PITCH};
 use native_engine::terrain::HeightField;
 use native_engine::{
     Aabb, Simulator, World,
@@ -53,6 +54,9 @@ struct Args {
     /// Internal probe: scripted input with the real fixed-step clock and interpolated presentation.
     #[arg(long, hide = true, requires = "player_smoke")]
     realtime_player_smoke: bool,
+    /// Internal traversal probe; default scripted forward motion lasts 90 ticks.
+    #[arg(long, hide = true, requires = "player_smoke", value_parser = clap::value_parser!(u64).range(1..=60000))]
+    smoke_move_ticks: Option<u64>,
     /// Internal GPU probe for swapchain rebuilds without UI automation.
     #[arg(long, hide = true, requires = "frames", conflicts_with = "headless", value_parser = clap::value_parser!(u64).range(1..))]
     recreate_at_frame: Option<u64>,
@@ -122,6 +126,7 @@ struct SceneReport {
     texture_bytes: usize,
     box_colliders: usize,
     triangle_colliders: usize,
+    ladders: usize,
     diagnostics: Vec<String>,
 }
 impl From<&SceneCache> for SceneReport {
@@ -136,6 +141,7 @@ impl From<&SceneCache> for SceneReport {
             texture_bytes: scene.textures.iter().map(|t| t.rgba.len()).sum(),
             box_colliders: scene.box_colliders.len(),
             triangle_colliders: scene.triangle_colliders.len(),
+            ladders: scene.ladders.len(),
             diagnostics: scene.diagnostics.clone(),
         }
     }
@@ -163,6 +169,12 @@ struct PlayerReport {
     jumps_started: u64,
     ticks: u64,
     scripted: bool,
+    climbing: bool,
+    climbing_ladder: Option<String>,
+    climb_ticks: u64,
+    ladder_attachments: u64,
+    ladder_exits: u64,
+    climb_up_distance: f32,
 }
 
 struct GpuInfo {
@@ -293,6 +305,10 @@ struct App {
     horizontal_distance: f32,
     maximum_foot_height: f32,
     jumps_started: u64,
+    climb_ticks: u64,
+    ladder_attachments: u64,
+    ladder_exits: u64,
+    climb_up_distance: f32,
     last_scripted_frame: Option<u64>,
     last_title: Instant,
     yaw: f32,
@@ -311,6 +327,7 @@ struct App {
     imported_scene: Option<SceneCache>,
     terrain: Option<HeightField>,
     triangle_scene: Option<StaticTriangleScene>,
+    ladders: Vec<LadderVolume>,
 }
 
 impl App {
@@ -335,6 +352,16 @@ impl App {
             jumps_started: self.jumps_started,
             ticks: self.player_ticks,
             scripted: self.args.player_smoke,
+            climbing: self.player.is_climbing(),
+            climbing_ladder: self
+                .player
+                .climbing_ladder_index()
+                .and_then(|index| self.imported_scene.as_ref()?.ladders.get(index))
+                .map(|l| l.id.clone()),
+            climb_ticks: self.climb_ticks,
+            ladder_attachments: self.ladder_attachments,
+            ladder_exits: self.ladder_exits,
+            climb_up_distance: self.climb_up_distance,
         }
     }
     fn capture_mouse(&mut self, capture: bool) {
@@ -354,7 +381,7 @@ impl App {
     fn step_player(&mut self) {
         let input = if self.args.player_smoke {
             PlayerInput {
-                wish_direction: if self.player_ticks < 90 {
+                wish_direction: if self.player_ticks < self.args.smoke_move_ticks.unwrap_or(90) {
                     if self.imported_scene.is_some() {
                         [self.yaw.sin(), -self.yaw.cos()]
                     } else {
@@ -388,9 +415,29 @@ impl App {
         };
         let previous = self.player.position;
         let grounded = self.player.grounded;
+        let was_climbing = self.player.is_climbing();
+        let ladder_input = LadderInput {
+            view_forward: [self.yaw.sin(), -self.yaw.cos()],
+            forward: if self.args.player_smoke {
+                if self.player_ticks < self.args.smoke_move_ticks.unwrap_or(90) {
+                    1.
+                } else {
+                    0.
+                }
+            } else {
+                u8::from(self.keys.contains(&KeyCode::KeyW)) as f32
+                    - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32
+            },
+        };
         if let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) {
-            self.player
-                .step_on_scene(input, &self.world.obstacles, terrain, triangles);
+            self.player.step_on_scene_with_ladders(
+                input,
+                ladder_input,
+                &self.world.obstacles,
+                terrain,
+                triangles,
+                &self.ladders,
+            );
         } else {
             self.player.step(input, &self.world.obstacles);
         }
@@ -406,8 +453,21 @@ impl App {
             + (self.player.position[2] - previous[2]).powi(2))
         .sqrt();
         self.maximum_foot_height = self.maximum_foot_height.max(self.player.position[1]);
-        self.jumps_started +=
-            u64::from(grounded && !self.player.grounded && self.player.velocity[1] > 0.);
+        let climbing = self.player.is_climbing();
+        self.jumps_started += u64::from(
+            input.jump
+                && !was_climbing
+                && !climbing
+                && grounded
+                && !self.player.grounded
+                && self.player.velocity[1] > 0.,
+        );
+        self.climb_ticks += u64::from(climbing);
+        self.ladder_attachments += u64::from(!was_climbing && climbing);
+        self.ladder_exits += u64::from(was_climbing && !climbing);
+        if was_climbing || climbing {
+            self.climb_up_distance += (self.player.position[1] - previous[1]).max(0.);
+        }
         self.player_ticks += 1;
         self.camera_motion.record_tick(self.player.position);
     }
@@ -456,12 +516,15 @@ impl App {
             }
         }
         let eye = self.eye();
+        if self.player.is_climbing() {
+            self.pitch = self.pitch.clamp(MIN_CLIMB_PITCH, MAX_CLIMB_PITCH);
+        }
         let forward = self.forward();
         let window = self.window.as_ref().unwrap();
         if self.last_title.elapsed() >= Duration::from_millis(250) {
             window.set_title(&format!("Native Survival | WASD move, Shift sprint, Space jump | {} | X {:.1} Y {:.1} Z {:.1} | {}",
                 if self.mouse_captured { "Esc: release mouse" } else { "Click: mouse look; Esc: quit" },
-                self.player.position[0], self.player.position[1], self.player.position[2], if self.player.grounded { "Grounded" } else { "Airborne" }));
+                self.player.position[0], self.player.position[1], self.player.position[2], if self.player.is_climbing() { "Climbing: W/S, turn away to release" } else if self.player.grounded { "Grounded" } else { "Airborne" }));
             self.last_title = Instant::now();
         }
         let size = window.inner_size();
@@ -670,6 +733,16 @@ fn run() -> Result<(), Box<dyn Error>> {
         .as_ref()
         .map(|s| StaticTriangleScene::new(s.triangle_colliders.clone()))
         .transpose()?;
+    let ladders = imported_scene
+        .as_ref()
+        .map(|s| {
+            s.ladders
+                .iter()
+                .map(|l| LadderVolume::new(l.anchor, l.center, l.half_extents, l.axes))
+                .collect::<Result<Vec<_>, _>>()
+        })
+        .transpose()?
+        .unwrap_or_default();
     let player = if let (Some(scene), Some(terrain)) = (&imported_scene, &terrain) {
         Player::spawn_on_terrain(scene.spawn, terrain)
     } else {
@@ -721,6 +794,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         horizontal_distance: 0.,
         maximum_foot_height: 0.,
         jumps_started: 0,
+        climb_ticks: 0,
+        ladder_attachments: 0,
+        ladder_exits: 0,
+        climb_up_distance: 0.,
         last_scripted_frame: None,
         last_title: Instant::now(),
         yaw,
@@ -739,6 +816,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         imported_scene,
         terrain,
         triangle_scene,
+        ladders,
     };
     event_loop.run_app(&mut app)?;
     // Drop Vulkan while the native window still exists; include shutdown validation in the report.

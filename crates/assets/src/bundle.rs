@@ -35,6 +35,10 @@ const MAX_EXPANDED: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_BLOCK_RAM: u64 = 64 * 1024 * 1024;
 const MAX_PREFAB_NODES: usize = 4096;
 const MAX_PREFAB_VERTICES: usize = 200_000;
+// U3 SDK c8f74c4 ProjectSettings/TagManager.asset, confirmed against the installed
+// 2022.3.62f3 TagManager and Ladder_Wood_0 GameObject/BoxCollider metadata.
+const LADDER_TAG_ID: u16 = 20017;
+const LADDER_LAYER: i32 = 25;
 
 /// Exact parent paths used by SDK InteractableObjectRubble, not a global
 /// convention for any GameObject that happens to be named Alive or Dead.
@@ -101,6 +105,18 @@ pub struct ImportedPrimitive {
     pub indices: Vec<u32>,
     pub material: ImportedMaterial,
 }
+
+#[derive(Clone, Debug)]
+pub struct ImportedLadder {
+    /// Collider Transform origin, used by SDK PlayerStance for the attach point;
+    /// this deliberately differs from the BoxCollider's transformed center.
+    pub anchor: [f32; 3],
+    /// Original BoxCollider corners in prefab space, bit order X=1, Y=2, Z=4.
+    pub corners: [[f32; 3]; 8],
+    pub source_path_id: i64,
+    pub tag_id: u16,
+    pub layer: i32,
+}
 #[derive(Clone, Debug)]
 pub struct ImportedPrefab {
     /// SDK ObjectAsset::validateModel: a unit-scale model lets the map replace
@@ -112,6 +128,8 @@ pub struct ImportedPrefab {
     pub boxes: Vec<[[f32; 3]; 8]>,
     /// Original non-convex mesh collider triangles in prefab coordinates.
     pub triangles: Vec<[[f32; 3]; 3]>,
+    /// Semantic ladder ray-query volumes, excluded from blocking colliders.
+    pub ladders: Vec<ImportedLadder>,
     pub diagnostics: Vec<String>,
 }
 
@@ -122,6 +140,7 @@ impl Default for ImportedPrefab {
             primitives: Vec::new(),
             boxes: Vec::new(),
             triangles: Vec::new(),
+            ladders: Vec::new(),
             diagnostics: Vec::new(),
         }
     }
@@ -141,6 +160,108 @@ pub struct BundleReader {
 
 fn text_error(error: impl std::fmt::Display) -> String {
     error.to_string()
+}
+
+/// Verify the numeric tag/layer contract used by this pinned original-content
+/// importer. Stripped TagManager layout has only been checked on this exact
+/// engine revision; a newer revision must be audited instead of guessed.
+pub fn verify_ladder_contract(path: &Path) -> ImportResult<()> {
+    let metadata = fs::symlink_metadata(path).map_err(text_error)?;
+    if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > 8 * 1024 * 1024
+    {
+        return Err("TagManager must be a regular file no larger than 8 MiB".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        if metadata.file_attributes() & 0x400 != 0 {
+            return Err("TagManager reparse points are refused".into());
+        }
+    }
+    let file = SerializedFile::open_with_limits(
+        Region::from_file(path).map_err(text_error)?,
+        SerializedParseLimits {
+            maximum_metadata_bytes: 4 * 1024 * 1024,
+            maximum_types: 256,
+            maximum_objects: 256,
+            maximum_total_type_tree_nodes: 100_000,
+            ..Default::default()
+        },
+    )
+    .map_err(text_error)?;
+    if file.unity_version.full_version != "2022.3.62f3"
+        || file.header.version.0 != 22
+        || file.header.endianness != 0
+        || file.target_platform == -2
+    {
+        return Err(format!(
+            "Unsupported TagManager layout: Unity {}, serialized format {}, endian {}, target {}. Audited layout is the 2022.3.62f3 little-endian player build.",
+            file.unity_version.full_version,
+            file.header.version.0,
+            file.header.endianness,
+            file.target_platform
+        ));
+    }
+    let mut tag_managers = file
+        .objects
+        .iter()
+        .enumerate()
+        .filter(|(_, o)| o.class_id == 78);
+    let (index, _) = tag_managers.next().ok_or("TagManager class 78 is absent")?;
+    if tag_managers.next().is_some() {
+        return Err("Multiple TagManager objects are unsupported".into());
+    }
+    verify_tag_manager_prefix(
+        &file
+            .read_object_bytes(index, 64 * 1024)
+            .map_err(text_error)?,
+    )
+}
+
+fn verify_tag_manager_prefix(bytes: &[u8]) -> ImportResult<()> {
+    use std::io::{Cursor, Seek, SeekFrom};
+    let mut cursor = Cursor::new(bytes);
+    let names = |cursor: &mut Cursor<&[u8]>| -> ImportResult<Vec<String>> {
+        let mut word = [0; 4];
+        cursor.read_exact(&mut word).map_err(text_error)?;
+        let count = u32::from_le_bytes(word) as usize;
+        if count > 256 {
+            return Err("TagManager name count exceeds 256".into());
+        }
+        let mut names = Vec::with_capacity(count);
+        for _ in 0..count {
+            cursor.read_exact(&mut word).map_err(text_error)?;
+            let len = u32::from_le_bytes(word) as usize;
+            if len > 256 {
+                return Err("TagManager name exceeds 256 bytes".into());
+            }
+            let mut raw = vec![0; len];
+            cursor.read_exact(&mut raw).map_err(text_error)?;
+            names.push(String::from_utf8(raw).map_err(text_error)?);
+            let aligned = cursor
+                .position()
+                .checked_add(3)
+                .ok_or("TagManager alignment overflow")?
+                & !3;
+            if aligned > bytes.len() as u64 {
+                return Err("Truncated TagManager string alignment".into());
+            }
+            cursor.seek(SeekFrom::Start(aligned)).map_err(text_error)?;
+        }
+        Ok(names)
+    };
+    let tags = names(&mut cursor)?;
+    let layers = names(&mut cursor)?;
+    if tags.get(17).map(String::as_str) != Some("Ladder")
+        || layers.len() != 32
+        || layers.get(25).map(String::as_str) != Some("Ladder")
+    {
+        return Err(
+            "Installed TagManager does not match the pinned Ladder tag 20017 / layer 25 contract"
+                .into(),
+        );
+    }
+    Ok(())
 }
 
 impl BundleReader {
@@ -460,6 +581,8 @@ impl BundleReader {
     /// attachments and animation must choose their own root transform policy.
     /// `intact_rubble` applies the fresh DESTROY object's SDK state (255): only
     /// root and Sections/Section_0..7 Alive/Dead branches are toggled.
+    /// The caller must first verify this installation with
+    /// [`verify_ladder_contract`] before interpreting its numeric ladder tags.
     pub fn import_level_object_prefab(
         &mut self,
         path: &str,
@@ -566,11 +689,15 @@ impl BundleReader {
                     }
                 }
             }
-            nodes.push((game.name, world, components));
+            let tag_id = field(&tree, "m_Tag")
+                .and_then(integer_value)
+                .and_then(|v| u16::try_from(v).ok())
+                .ok_or("GameObject tag ID is missing or invalid")?;
+            nodes.push((game.name, world, components, tag_id, game.layer));
         }
         let mut vertices = 0usize;
         let mut primitive_vertices = 0usize;
-        for (name, world, components) in nodes {
+        for (name, world, components, tag_id, layer) in nodes {
             let mut mesh = None;
             let mut renderer = None;
             for (k, class) in &components {
@@ -601,15 +728,32 @@ impl BundleReader {
                     }
                     65 => {
                         let v = self.tree(f, o)?;
-                        if matches!(field(&v, "m_Enabled"), Some(TypeValue::Boolean(false)))
-                            || matches!(field(&v, "m_IsTrigger"), Some(TypeValue::Boolean(true)))
-                        {
+                        if matches!(field(&v, "m_Enabled"), Some(TypeValue::Boolean(false))) {
                             continue;
                         }
                         let center = vec3_field(&v, "m_Center")?;
                         let size = vec3_field(&v, "m_Size")?;
                         if size.iter().any(|v| !v.is_finite() || *v < 0.) {
                             return Err("Invalid box collider size".into());
+                        }
+                        if layer == LADDER_LAYER {
+                            // RayMasks.CHARACTER_CONTROLLER_MOVE excludes this
+                            // layer. RayMasks.LADDER_INTERACT can query triggers.
+                            if tag_id == LADDER_TAG_ID {
+                                if out.ladders.len() >= 1024 {
+                                    return Err("Prefab exceeds 1024 ladder volumes".into());
+                                }
+                                out.ladders
+                                    .push(ladder_volume(world, center, size, k.1, tag_id, layer)?);
+                            } else {
+                                out.diagnostics.push(format!(
+                                    "{name}: Ladder layer collider has unsupported tag {tag_id}"
+                                ));
+                            }
+                            continue;
+                        }
+                        if matches!(field(&v, "m_IsTrigger"), Some(TypeValue::Boolean(true))) {
+                            continue;
                         }
                         if out.boxes.len() >= 10_000 {
                             return Err("Prefab exceeds 10000 box colliders".into());
@@ -626,6 +770,12 @@ impl BundleReader {
                         }));
                     }
                     64 => {
+                        if layer == LADDER_LAYER {
+                            out.diagnostics.push(format!(
+                                "{name}: Ladder MeshCollider query volume is not yet supported"
+                            ));
+                            continue;
+                        }
                         let v = self.tree(f, o)?;
                         if matches!(field(&v, "m_Enabled"), Some(TypeValue::Boolean(false)))
                             || matches!(field(&v, "m_IsTrigger"), Some(TypeValue::Boolean(true)))
@@ -843,6 +993,48 @@ fn pointer(value: &TypeValue) -> Option<ObjectReference> {
         path_id: signed(field(value, "m_PathID")?)?,
     })
 }
+fn integer_value(value: &TypeValue) -> Option<i64> {
+    match value {
+        TypeValue::Signed(v) => Some(*v),
+        TypeValue::Unsigned(v) => i64::try_from(*v).ok(),
+        _ => None,
+    }
+}
+fn ladder_volume(
+    world: Matrix,
+    center: [f32; 3],
+    size: [f32; 3],
+    source_path_id: i64,
+    tag_id: u16,
+    layer: i32,
+) -> ImportResult<ImportedLadder> {
+    if center.iter().any(|v| !v.is_finite()) || size.iter().any(|v| !v.is_finite() || *v <= 0.) {
+        return Err("Ladder BoxCollider has non-finite or non-positive dimensions".into());
+    }
+    let anchor = point(world, [0.; 3]);
+    let corners = std::array::from_fn(|bits| {
+        point(
+            world,
+            std::array::from_fn(|axis| {
+                center[axis] + size[axis] * if bits & (1 << axis) == 0 { -0.5 } else { 0.5 }
+            }),
+        )
+    });
+    if anchor
+        .iter()
+        .chain(corners.iter().flatten())
+        .any(|v| !v.is_finite())
+    {
+        return Err("Non-finite transformed ladder volume".into());
+    }
+    Ok(ImportedLadder {
+        anchor,
+        corners,
+        source_path_id,
+        tag_id,
+        layer,
+    })
+}
 fn identity() -> Matrix {
     [
         [1., 0., 0., 0.],
@@ -1042,6 +1234,51 @@ mod tests {
         flip_rows(&mut p, 1, 2).unwrap();
         assert_eq!(p, [5, 6, 7, 8, 1, 2, 3, 4]);
         assert!(flip_rows(&mut p, 2, 2).is_err());
+    }
+    #[test]
+    fn ladder_uses_original_box_and_transform_anchor_with_bit_ordered_axes() {
+        let matrix = trs([5., 7., 9.], [0., 0., 0., 1.], [2., 3., 4.]).unwrap();
+        let ladder = ladder_volume(matrix, [1., 2., 3.], [2., 4., 6.], 123, 20017, 25).unwrap();
+        assert_eq!(ladder.anchor, [5., 7., 9.]);
+        // Collider center [7,13,21] differs from the Transform attachment anchor.
+        assert_eq!(ladder.corners[0], [5., 7., 9.]);
+        assert_eq!(ladder.corners[1], [9., 7., 9.]);
+        assert_eq!(ladder.corners[2], [5., 19., 9.]);
+        assert_eq!(ladder.corners[4], [5., 7., 33.]);
+        assert_eq!(ladder.corners[7], [9., 19., 33.]);
+        assert_eq!(ladder.source_path_id, 123);
+        assert!(ladder_volume(matrix, [0.; 3], [1., 0., 1.], 123, 20017, 25).is_err());
+        assert!(ladder_volume(matrix, [f32::NAN; 3], [1.; 3], 123, 20017, 25).is_err());
+    }
+    #[test]
+    fn tag_manager_contract_checks_mapping_truncation_and_budgets() {
+        fn fixture(ladder_tag: bool, ladder_layer: bool) -> Vec<u8> {
+            let mut out = vec![];
+            for count in [29u32, 32] {
+                out.extend_from_slice(&count.to_le_bytes());
+                for index in 0..count {
+                    let name = if (count == 29 && index == 17 && ladder_tag)
+                        || (count == 32 && index == 25 && ladder_layer)
+                    {
+                        "Ladder"
+                    } else {
+                        "Other"
+                    };
+                    out.extend_from_slice(&(name.len() as u32).to_le_bytes());
+                    out.extend_from_slice(name.as_bytes());
+                    while out.len() % 4 != 0 {
+                        out.push(0);
+                    }
+                }
+            }
+            out
+        }
+        let good = fixture(true, true);
+        assert!(verify_tag_manager_prefix(&good).is_ok());
+        assert!(verify_tag_manager_prefix(&fixture(false, true)).is_err());
+        assert!(verify_tag_manager_prefix(&fixture(true, false)).is_err());
+        assert!(verify_tag_manager_prefix(&good[..good.len() - 1]).is_err());
+        assert!(verify_tag_manager_prefix(&257u32.to_le_bytes()).is_err());
     }
     #[test]
     fn synthetic_bundle_spools_without_changing_original() {

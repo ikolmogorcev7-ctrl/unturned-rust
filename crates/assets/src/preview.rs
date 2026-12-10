@@ -1,7 +1,9 @@
 //! Offline assembly of the first Tutorial preview, with one explicit coordinate conversion.
 //! SDK [x,y,z] becomes native [x,y,-z]. Mesh winding and height rows are reversed.
 use crate::{
-    bundle::{BundleReader, ImportedPrefab, ImportedTexture},
+    bundle::{
+        BundleReader, ImportedLadder, ImportedPrefab, ImportedTexture, verify_ladder_contract,
+    },
     cache::*,
     import_map, registry,
 };
@@ -38,6 +40,8 @@ pub fn import_tutorial(
         registry.assets.len()
     );
     let bundle_source = fingerprint(installation, "Bundles/core.masterbundle")?;
+    let tag_source = fingerprint(installation, "Unturned_Data/globalgamemanagers")?;
+    verify_ladder_contract(&installation.join("Unturned_Data/globalgamemanagers"))?;
     let mut bundle = BundleReader::open(&installation.join("Bundles/core.masterbundle"), scratch)?;
     eprintln!(
         "UnityFS {}: {} objects; {} bytes spooled on selected scratch drive",
@@ -47,6 +51,7 @@ pub fn import_tutorial(
     sources.extend(registry.sources);
     // The compressed bundle is fingerprinted without reading its expanded bytes into memory.
     sources.push(bundle_source.clone());
+    sources.push(tag_source.clone());
     let sdk_terrain = &input.terrain;
     let [columns, rows] = sdk_terrain.dimensions;
     let terrain = Terrain {
@@ -72,7 +77,7 @@ pub fn import_tutorial(
         sdk_revision:"c8f74c43e229e0510f246b17c0650c050ae0d203".into(),source_version:source_version.into(),rights_status:"not_assessed-local-preview-only".into(),
         // Provider.loadPlayerSpawn adds 0.5m exactly once on the new-player path.
         sources, terrain, spawn:mirror([spawn.point[0],spawn.point[1]+0.5,spawn.point[2]]),yaw_degrees:spawn.yaw_degrees,
-        vertices:vec![],terrain_vertices:0,texture_side:SIDE,textures:vec![],instances:vec![],box_colliders:vec![],triangle_colliders:vec![],
+        vertices:vec![],terrain_vertices:0,texture_side:SIDE,textures:vec![],instances:vec![],box_colliders:vec![],triangle_colliders:vec![],ladders:vec![],
         diagnostics:vec!["Preview: base colours and diffuse textures; original lighting/shader effects, seasonal redirects, foliage and animation are not yet reproduced".into(),
             "Terrain diffuse/splat composition is baked to a 512px preview layer; normal maps and original terrain shader remain pending".into(),
             "Native heightfield triangle diagonal is explicit; Unity TerrainCollider diagonal equivalence remains unverified".into()],
@@ -120,6 +125,7 @@ pub fn import_tutorial(
             );
         }
         let prefab = prefabs.get(guid).ok_or("Prefab cache missing")?;
+        let instance_id = format!("original/Tutorial/{}", placement.instance_id);
         let begin = scene.vertices.len();
         let [rx, ry, rz] = placement.euler_degrees.map(f32::to_radians);
         // Unity Quaternion.Euler applies Z, then X, then Y.
@@ -226,6 +232,11 @@ pub fn import_tutorial(
                 .iter()
                 .map(|tri| [transform(tri[0]), transform(tri[2]), transform(tri[1])]),
         );
+        for ladder in &prefab.ladders {
+            scene
+                .ladders
+                .push(transform_ladder(ladder, &instance_id, transform)?);
+        }
         scene.diagnostics.extend(
             prefab
                 .diagnostics
@@ -239,7 +250,7 @@ pub fn import_tutorial(
             ));
         }
         scene.instances.push(Instance {
-            id: format!("original/Tutorial/{}", placement.instance_id),
+            id: instance_id,
             asset_guid: guid.clone(),
             asset_name: definition.name.clone(),
             vertices: [begin, scene.vertices.len()],
@@ -250,8 +261,43 @@ pub fn import_tutorial(
     if fingerprint(installation, "Bundles/core.masterbundle")?.sha256 != bundle_source.sha256 {
         return Err("Original bundle changed during import; cache was not published".into());
     }
+    if fingerprint(installation, "Unturned_Data/globalgamemanagers")?.sha256 != tag_source.sha256 {
+        return Err("Original TagManager changed during import; cache was not published".into());
+    }
     scene.validate()?;
     Ok(scene)
+}
+
+fn transform_ladder(
+    ladder: &ImportedLadder,
+    instance_id: &str,
+    transform: impl Fn([f32; 3]) -> [f32; 3],
+) -> Result<Ladder> {
+    let corners = ladder.corners.map(&transform);
+    let center = (Vec3::from_array(corners[0]) + Vec3::from_array(corners[7])) * 0.5;
+    let edges = [1, 2, 4].map(|i| Vec3::from_array(corners[i]) - Vec3::from_array(corners[0]));
+    let lengths = edges.map(Vec3::length);
+    if lengths.iter().any(|v| !v.is_finite() || *v < 0.0002) {
+        return Err("Ladder trigger is degenerate after placement".into());
+    }
+    let axes = std::array::from_fn(|i| edges[i] / lengths[i]);
+    let half = lengths.map(|v| v * 0.5);
+    for (bits, actual) in corners.into_iter().enumerate() {
+        let expected = (0..3).fold(center, |point, axis| {
+            point + axes[axis] * half[axis] * if bits & (1 << axis) == 0 { -1. } else { 1. }
+        });
+        if (expected - Vec3::from_array(actual)).abs().max_element() > 0.001 {
+            return Err("Ladder trigger corners do not form an oriented box".into());
+        }
+    }
+    Ok(Ladder {
+        id: format!("{instance_id}/ladder/{}", ladder.source_path_id),
+        instance_id: instance_id.into(),
+        anchor: transform(ladder.anchor),
+        center: center.to_array(),
+        half_extents: half,
+        axes: axes.map(|axis| axis.to_array()),
+    })
 }
 
 fn mirror([x, y, z]: [f32; 3]) -> [f32; 3] {

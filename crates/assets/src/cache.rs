@@ -7,7 +7,7 @@ use std::{
     path::Path,
 };
 
-pub const SCHEMA: u32 = 1;
+pub const SCHEMA: u32 = 2;
 pub const MAX_CACHE_BYTES: u64 = 128 * 1024 * 1024;
 pub const MAX_VERTICES: usize = 220_000;
 pub const MAX_TEXTURE_BYTES: usize = 32 * 1024 * 1024;
@@ -57,6 +57,22 @@ pub struct Instance {
     pub vertices: [usize; 2],
 }
 
+/// A separate gameplay trigger, never a solid wall. Coordinates use the same
+/// native world frame as visual geometry. Axes may have either handedness after
+/// the SDK-to-native reflection, but must remain orthonormal (no sheared boxes).
+#[derive(Clone, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Ladder {
+    pub id: String,
+    pub instance_id: String,
+    /// Original collider Transform position. SDK attachment uses this anchor,
+    /// which is not generally the BoxCollider's translated center.
+    pub anchor: [f32; 3],
+    pub center: [f32; 3],
+    pub half_extents: [f32; 3],
+    pub axes: [[f32; 3]; 3],
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SceneCache {
@@ -77,13 +93,14 @@ pub struct SceneCache {
     /// Exact imported axis-aligned box colliders only. Other shapes are diagnostics.
     pub box_colliders: Vec<[[f32; 3]; 2]>,
     pub triangle_colliders: Vec<[[f32; 3]; 3]>,
+    pub ladders: Vec<Ladder>,
     pub diagnostics: Vec<String>,
 }
 
 impl SceneCache {
     pub fn validate(&self) -> Result<(), Box<dyn Error>> {
         if self.schema != SCHEMA {
-            return Err("Unsupported native scene cache schema".into());
+            return Err("Unsupported native scene cache schema; reimport Tutorial with the current native-assets tool".into());
         }
         let t = &self.terrain;
         let count = t.dimensions[0]
@@ -211,6 +228,39 @@ impl SceneCache {
                 return Err("Invalid instance ID or vertex range".into());
             }
         }
+        if self.ladders.len() > 10_000 {
+            return Err("Ladder trigger budget exceeded".into());
+        }
+        let mut ladder_ids = std::collections::BTreeSet::new();
+        for ladder in &self.ladders {
+            if ladder.id.is_empty()
+                || ladder.id.len() > 1024
+                || !ladder_ids.insert(&ladder.id)
+                || !ids.contains(&ladder.instance_id)
+                || ladder
+                    .anchor
+                    .iter()
+                    .chain(&ladder.center)
+                    .any(|v| !v.is_finite() || v.abs() > 8192.)
+                || ladder
+                    .half_extents
+                    .iter()
+                    .any(|v| !v.is_finite() || !(0.0001..=1024.).contains(v))
+            {
+                return Err("Invalid ladder identity, anchor or extents".into());
+            }
+            for (i, axis) in ladder.axes.iter().enumerate() {
+                if axis.iter().any(|v| !v.is_finite())
+                    || (dot(*axis, *axis) - 1.).abs() > 0.0001
+                    || (0..i).any(|j| dot(*axis, ladder.axes[j]).abs() > 0.0001)
+                {
+                    return Err(
+                        "Ladder trigger axes must be orthonormal; sheared boxes are unsupported"
+                            .into(),
+                    );
+                }
+            }
+        }
         if self.sources.len() > 10_000
             || self.sources.iter().any(|s| {
                 s.sha256.len() != 64
@@ -235,6 +285,14 @@ impl SceneCache {
         if bytes.len() as u64 > MAX_CACHE_BYTES {
             return Err("Scene cache grew beyond budget".into());
         }
+        #[derive(Deserialize)]
+        struct Version {
+            schema: u32,
+        }
+        let version: Version = serde_json::from_slice(&bytes)?;
+        if version.schema != SCHEMA {
+            return Err("Unsupported native scene cache schema; reimport Tutorial with the current native-assets tool".into());
+        }
         let scene: Self = serde_json::from_slice(&bytes)?;
         scene.validate()?;
         Ok(scene)
@@ -256,6 +314,10 @@ impl SceneCache {
         file.persist_noclobber(path).map_err(|e| e.error)?;
         Ok(())
     }
+}
+
+fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
+    a.iter().zip(b).map(|(a, b)| a * b).sum()
 }
 
 #[cfg(test)]
@@ -292,6 +354,7 @@ mod tests {
             instances: vec![],
             box_colliders: vec![],
             triangle_colliders: vec![],
+            ladders: vec![],
             diagnostics: vec![],
         };
         for (v, p) in scene.vertices.iter_mut().zip([
@@ -348,5 +411,55 @@ mod tests {
         });
         scene.vertices[0].texture = 0;
         assert!(scene.validate().is_err());
+    }
+
+    #[test]
+    fn ladder_triggers_keep_reflected_axes_and_require_stable_instance_references() {
+        let mut scene = example();
+        scene.instances.push(Instance {
+            id: "map/1".into(),
+            asset_guid: "1".repeat(32),
+            asset_name: "ladder".into(),
+            vertices: [0, 6],
+        });
+        scene.ladders.push(Ladder {
+            id: "map/1/trigger/42".into(),
+            instance_id: "map/1".into(),
+            anchor: [1., 2., 1.],
+            center: [1., 2., 1.01],
+            half_extents: [0.5, 0.075, 1.],
+            axes: [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]],
+        });
+        scene.validate().unwrap();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("ladder.json");
+        scene.save_new(&path).unwrap();
+        let decoded = SceneCache::load(&path).unwrap();
+        assert_eq!(decoded.ladders[0].axes, scene.ladders[0].axes);
+        let mut malformed = scene.clone();
+        malformed.ladders[0].instance_id = "map/missing".into();
+        assert!(malformed.validate().is_err());
+        malformed = scene.clone();
+        malformed.ladders[0].axes[1] = [0.2, 0., 1.];
+        assert!(malformed.validate().is_err());
+        malformed = scene.clone();
+        malformed.ladders[0].half_extents[0] = 0.;
+        assert!(malformed.validate().is_err());
+        malformed = scene.clone();
+        malformed.ladders.push(scene.ladders[0].clone());
+        assert!(malformed.validate().is_err());
+    }
+
+    #[test]
+    fn schema_one_requests_reimport_without_silently_dropping_ladders() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("old.json");
+        fs::write(&path, br#"{"schema":1}"#).unwrap();
+        assert!(
+            SceneCache::load(&path)
+                .unwrap_err()
+                .to_string()
+                .contains("reimport")
+        );
     }
 }

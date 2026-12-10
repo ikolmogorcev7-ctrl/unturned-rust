@@ -397,3 +397,23 @@ CLIMB переносятся отдельно. Новый scene cache schema 2 �
 и BACKLOG с зависимостями/критериями. Официальный DLSS-G guide просмотрен;
 никакая интеграция, загрузка SDK или смена графического API не выполнялась.
 Текущий этап движения продолжается в прежнем приоритете.
+
+## Проверенный подэтап лестниц — 10 декабря 2026
+
+Engine-интеграция завершена:66 тестов, прежние51 регрессия сохранены.
+Новый schema2 кэш наD: tutorial-locomotion.native-scene.json, SHA-256
+ab1cd022121f6c152ad8652908df000683af3cdf371940e5bf829d61e3964a1c.
+10 исходных Ladder volumes,33 source fingerprints; geometry98658 vertices,
+23boxes/1664triangles не изменились. Native-кэш/PNG/original assets внеGit.
+
+Локально:158 обычных тестов,3GPU-теста,fmt/Clippy/release PASS.
+Реальный Vulkan-маршрут по #7:240frames,recreation,validation0,141climb ticks,
+1attach/1exit,финальный исходный полY33.82535,grounded. ОтдельныйQA-cache
+меняеттольконачальнуюточкудляавтопроверки;desktopиспользуеторигинальныйspawn.
+Desktop→launcher→cache2 проверенна3frames. ПолныйoriginalCPUQA covers
+подъём/связанные секции/удержание/спуск/поворот/потолок безпересечений.
+
+Обычногоstairs-flightвTutorialнет(провереныrender/collider),поэтомуstep-up
+march тестируетсясинтетически,аoriginalmap—налестницахиtoplip. Ограничения
+иsourceконтракты:STAIRS_AND_LADDERS.md. ПредстоитудалённыйCIточногоновогокода;
+результатstage1 eba4c9bнезаменяетполнуюинтеграцию.
