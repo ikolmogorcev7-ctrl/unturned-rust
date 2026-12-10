@@ -1,5 +1,9 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
+#[path = "renderer/culling.rs"]
+pub(crate) mod culling;
+#[path = "renderer/gpu_timing.rs"]
 mod gpu_timing;
+#[path = "renderer/textures.rs"]
 mod textures;
 use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
@@ -271,6 +275,8 @@ pub struct Renderer {
     swapchain_builds: u64,
     textures: Option<Textures>,
     gpu_timing: Option<GpuTiming>,
+    #[cfg(test)]
+    culling_stats: culling::DrawStats,
 }
 
 impl Renderer {
@@ -314,6 +320,8 @@ impl Renderer {
             swapchain_builds: 0,
             textures: None,
             gpu_timing: None,
+            #[cfg(test)]
+            culling_stats: culling::DrawStats::default(),
         };
         // SAFETY: all handles are stored immediately so Drop also cleans partial initialization.
         unsafe {
@@ -820,6 +828,37 @@ impl Renderer {
         target: Vec3,
         capture: Option<&Path>,
     ) -> Result<DrawOutcome> {
+        self.draw_inner(geometry, eye, target, capture, true)
+    }
+
+    // Test-only control: no new product CLI, environment or report contract.
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn draw_for_culling_test(
+        &mut self,
+        geometry: &SceneGeometry,
+        eye: Vec3,
+        target: Vec3,
+        capture: Option<&Path>,
+        enabled: bool,
+    ) -> Result<DrawOutcome> {
+        self.draw_inner(geometry, eye, target, capture, enabled)
+    }
+
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn culling_stats_for_test(&self) -> culling::DrawStats {
+        self.culling_stats
+    }
+
+    fn draw_inner(
+        &mut self,
+        geometry: &SceneGeometry,
+        eye: Vec3,
+        target: Vec3,
+        capture: Option<&Path>,
+        culling_enabled: bool,
+    ) -> Result<DrawOutcome> {
         let static_vertices = geometry.static_vertices();
         let dynamic_vertices = geometry.dynamic_vertices();
         let static_bytes = mem::size_of_val(static_vertices);
@@ -937,13 +976,13 @@ impl Renderer {
             d.cmd_set_scissor(self.command, 0, &[area]);
             d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
             // Naga's SPIR-V backend flips clip Y; glam uses Vulkan's 0..1 depth convention.
-            let matrix = (Mat4::perspective_rh(
+            let view_projection = Mat4::perspective_rh(
                 65_f32.to_radians(),
                 self.extent.width as f32 / self.extent.height as f32,
                 0.05,
                 300.,
-            ) * Mat4::look_at_rh(eye, target, Vec3::Y))
-            .to_cols_array();
+            ) * Mat4::look_at_rh(eye, target, Vec3::Y);
+            let matrix = view_projection.to_cols_array();
             let push = std::slice::from_raw_parts(matrix.as_ptr().cast::<u8>(), 64);
             d.cmd_push_constants(
                 self.command,
@@ -954,7 +993,9 @@ impl Renderer {
             );
             // Preserve the original primitive order: floor, dynamic bodies, then
             // obstacles. This also preserves depth ties between touching faces.
-            d.cmd_draw(self.command, floor_vertices as u32, 1, 0, 0);
+            if floor_vertices != 0 {
+                d.cmd_draw(self.command, floor_vertices as u32, 1, 0, 0);
+            }
             if !dynamic_vertices.is_empty() {
                 d.cmd_draw(
                     self.command,
@@ -964,9 +1005,15 @@ impl Renderer {
                     0,
                 );
             }
-            let obstacles = static_vertices.len() - floor_vertices;
-            if obstacles != 0 {
-                d.cmd_draw(self.command, obstacles as u32, 1, floor_vertices as u32, 0);
+            let _stats = culling::for_each_object_draw(
+                geometry,
+                view_projection,
+                culling_enabled,
+                |range| d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0),
+            );
+            #[cfg(test)]
+            {
+                self.culling_stats = _stats;
             }
             d.cmd_end_render_pass(self.command);
             if let Some(timing) = &self.gpu_timing {

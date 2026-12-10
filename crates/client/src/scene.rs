@@ -30,8 +30,53 @@ pub struct SceneGeometry {
     revision: u64,
     imported: bool,
     base_vertices: usize,
+    static_objects: Option<Vec<StaticObject>>,
+    imported_objects: usize,
     pub static_builds: u64,
     pub dynamic_builds: u64,
+}
+
+/// Render-only metadata, derived once from immutable vertices. These bounds
+/// deliberately have no connection to collision proxies or the serialized DTO.
+pub(crate) struct StaticObject {
+    pub first_vertex: u32,
+    pub vertex_count: u32,
+    pub bounds: [[f32; 3]; 2],
+}
+
+fn static_objects(cache: &native_assets::cache::SceneCache) -> Option<Vec<StaticObject>> {
+    let mut objects = Vec::new();
+    let mut cursor = cache.terrain_vertices;
+    for instance in &cache.instances {
+        let [start, end] = instance.vertices;
+        // Splitting a triangle or changing primitive order can change pixels.
+        // Schema2 does not require a partition: preserve the old full-tail draw
+        // for gaps, overlaps, reordering and terrain-crossing ranges.
+        if start != cursor
+            || end < start
+            || end > cache.vertices.len()
+            || !start.is_multiple_of(3)
+            || !end.is_multiple_of(3)
+        {
+            return None;
+        }
+        if start != end {
+            let mut bounds = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];
+            for vertex in &cache.vertices[start..end] {
+                for (axis, &coordinate) in vertex.position.iter().enumerate() {
+                    bounds[0][axis] = bounds[0][axis].min(coordinate);
+                    bounds[1][axis] = bounds[1][axis].max(coordinate);
+                }
+            }
+            objects.push(StaticObject {
+                first_vertex: start as u32,
+                vertex_count: (end - start) as u32,
+                bounds,
+            });
+        }
+        cursor = end;
+    }
+    (cursor == cache.vertices.len()).then_some(objects)
 }
 
 impl SceneGeometry {
@@ -55,6 +100,12 @@ impl SceneGeometry {
         Ok(Self {
             static_vertices,
             base_vertices: cache.terrain_vertices,
+            static_objects: static_objects(cache),
+            imported_objects: cache
+                .instances
+                .iter()
+                .filter(|i| i.vertices[0] != i.vertices[1])
+                .count(),
             imported: true,
             revision: NEXT_REVISION.fetch_add(1, Ordering::Relaxed),
             static_builds: 1,
@@ -115,6 +166,12 @@ impl SceneGeometry {
     }
     pub fn static_revision(&self) -> u64 {
         self.revision
+    }
+    pub(crate) fn static_objects(&self) -> Option<&[StaticObject]> {
+        self.static_objects.as_deref()
+    }
+    pub(crate) fn imported_object_count(&self) -> Option<usize> {
+        self.imported.then_some(self.imported_objects)
     }
 }
 
@@ -231,6 +288,204 @@ fn cube(out: &mut Vec<Vertex>, center: [f32; 3], size: [f32; 3], color: [f32; 3]
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn imported_cache(ranges: &[[usize; 2]]) -> native_assets::cache::SceneCache {
+        use native_assets::cache::{Instance, RenderVertex, SCHEMA, SceneCache, Terrain};
+        let mut vertices = vec![
+            RenderVertex {
+                position: [0.; 3],
+                color: [1.; 3],
+                uv: [0.; 2],
+                texture: -1,
+            };
+            6
+        ];
+        for (vertex, position) in vertices.iter_mut().zip([
+            [0., 0., 0.],
+            [0., 0., 1.],
+            [1., 0., 1.],
+            [0., 0., 0.],
+            [1., 0., 1.],
+            [1., 0., 0.],
+        ]) {
+            vertex.position = position;
+        }
+        for x in [0_f32, 3., 0.25, -3.] {
+            for position in [[x, 0., 0.5], [x + 0.1, 0., 0.5], [x, 0.1, 0.5]] {
+                vertices.push(RenderVertex {
+                    position,
+                    color: [1.; 3],
+                    uv: [0.; 2],
+                    texture: -1,
+                });
+            }
+        }
+        SceneCache {
+            schema: SCHEMA,
+            map: "synthetic-render-bounds".into(),
+            sdk_revision: "synthetic".into(),
+            source_version: "synthetic".into(),
+            rights_status: "synthetic".into(),
+            sources: vec![],
+            terrain: Terrain {
+                origin: [0.; 2],
+                spacing: 1.,
+                dimensions: [2; 2],
+                heights: vec![0.; 4],
+            },
+            spawn: [0.; 3],
+            yaw_degrees: 0.,
+            vertices,
+            terrain_vertices: 6,
+            texture_side: 1,
+            textures: vec![],
+            instances: ranges
+                .iter()
+                .enumerate()
+                .map(|(i, &vertices)| Instance {
+                    id: format!("synthetic/{i}"),
+                    asset_guid: "1".repeat(32),
+                    asset_name: "synthetic".into(),
+                    vertices,
+                })
+                .collect(),
+            // Deliberately unrelated to render bounds. Culling must never use it.
+            box_colliders: vec![[[100.; 3], [101.; 3]]],
+            triangle_colliders: vec![],
+            ladders: vec![],
+            diagnostics: vec![],
+        }
+    }
+
+    #[test]
+    fn imported_culling_preserves_order_terrain_storage_and_revision() {
+        use crate::renderer::culling::for_each_object_draw;
+        use glam::Mat4;
+        let cache = imported_cache(&[[6, 9], [9, 12], [12, 15], [15, 18]]);
+        let mut geometry = SceneGeometry::from_cache(&cache).unwrap();
+        let objects = geometry.static_objects().unwrap();
+        assert_eq!(objects[0].bounds, [[0., 0., 0.5], [0.1, 0.1, 0.5]]);
+        let revision = geometry.static_revision();
+        let storage = geometry.static_vertices().as_ptr();
+        let mut draws = Vec::new();
+        let stats = for_each_object_draw(&geometry, Mat4::IDENTITY, true, |r| draws.push(r));
+        assert_eq!(draws, [6..9, 12..15]);
+        assert_eq!((stats.submitted_objects, stats.culled_objects), (2, 2));
+        assert_eq!(
+            (
+                stats.submitted_vertices,
+                stats.culled_vertices,
+                stats.draw_calls
+            ),
+            (12, 6, 3)
+        );
+        assert!(!stats.range_fallback);
+        draws.clear();
+        let stats = for_each_object_draw(&geometry, Mat4::IDENTITY, false, |r| draws.push(r));
+        assert_eq!(draws.as_slice(), std::slice::from_ref(&(6..18)));
+        assert_eq!(
+            (
+                stats.submitted_vertices,
+                stats.culled_objects,
+                stats.draw_calls
+            ),
+            (18, 0, 2)
+        );
+        draws.clear();
+        let stats = for_each_object_draw(
+            &geometry,
+            Mat4::from_scale(glam::Vec3::new(0.01, 0.01, 1.)),
+            true,
+            |r| draws.push(r),
+        );
+        assert_eq!(
+            draws.as_slice(),
+            std::slice::from_ref(&(6..18)),
+            "adjacent visible ranges coalesce in primitive order"
+        );
+        assert_eq!(stats.draw_calls, 2);
+        for matrix in [Mat4::ZERO, Mat4::from_cols_array(&[f32::NAN; 16])] {
+            draws.clear();
+            let stats = for_each_object_draw(&geometry, matrix, true, |r| draws.push(r));
+            assert_eq!(draws.as_slice(), std::slice::from_ref(&(6..18)));
+            assert_eq!(stats.culled_objects, 0);
+        }
+        draws.clear();
+        let stats = for_each_object_draw(
+            &geometry,
+            Mat4::from_translation(glam::Vec3::new(10., 0., 0.)),
+            true,
+            |r| draws.push(r),
+        );
+        assert!(draws.is_empty());
+        assert_eq!(
+            (
+                stats.submitted_vertices,
+                stats.culled_objects,
+                stats.draw_calls
+            ),
+            (6, 4, 1)
+        );
+        geometry.update(&World::demo(42, 0)).unwrap();
+        assert_eq!(geometry.static_revision(), revision);
+        assert_eq!(geometry.static_vertices().as_ptr(), storage);
+        assert_eq!((geometry.static_builds, geometry.dynamic_builds), (1, 0));
+    }
+
+    #[test]
+    fn schema2_valid_unusual_ranges_fall_back_to_the_complete_original_tail() {
+        use crate::renderer::culling::for_each_object_draw;
+        for ranges in [
+            vec![[6, 9], [12, 18]],  // gap
+            vec![[6, 12], [9, 18]],  // overlap
+            vec![[12, 18], [6, 12]], // reversed metadata order
+            vec![[0, 18]],           // includes terrain
+            vec![[3, 9], [9, 18]],   // crosses terrain boundary
+            vec![],                  // unassigned geometry
+            vec![[0, 0], [6, 18]],   // empty range away from cursor
+        ] {
+            let cache = imported_cache(&ranges);
+            cache.validate().unwrap();
+            let geometry = SceneGeometry::from_cache(&cache).unwrap();
+            assert!(geometry.static_objects().is_none(), "{ranges:?}");
+            let mut draws = Vec::new();
+            let stats =
+                for_each_object_draw(&geometry, glam::Mat4::IDENTITY, true, |r| draws.push(r));
+            assert_eq!(
+                draws.as_slice(),
+                std::slice::from_ref(&(6..18)),
+                "{ranges:?}"
+            );
+            assert_eq!(
+                (
+                    stats.submitted_vertices,
+                    stats.culled_vertices,
+                    stats.draw_calls
+                ),
+                (18, 0, 2)
+            );
+            assert!(stats.range_fallback);
+        }
+        let geometry =
+            SceneGeometry::from_cache(&imported_cache(&[[6, 6], [6, 18], [18, 18]])).unwrap();
+        assert_eq!(geometry.static_objects().unwrap().len(), 1);
+        assert_eq!(geometry.imported_object_count(), Some(1));
+        let mut terrain_only = imported_cache(&[]);
+        terrain_only.vertices.truncate(6);
+        let geometry = SceneGeometry::from_cache(&terrain_only).unwrap();
+        let stats = for_each_object_draw(&geometry, glam::Mat4::IDENTITY, true, |_| {
+            panic!("terrain has no object tail")
+        });
+        assert_eq!(
+            (
+                stats.submitted_vertices,
+                stats.draw_calls,
+                stats.culled_objects
+            ),
+            (6, 1, 0)
+        );
+        assert!(!stats.range_fallback);
+    }
 
     fn original_order(geometry: &SceneGeometry) -> Vec<Vertex> {
         let mut vertices = geometry.static_vertices[..FLOOR_VERTICES].to_vec();
