@@ -1248,3 +1248,18 @@ walk/run/land bindings; повторныеручныепривязкиподка
 collision companion через exactqueryjoin+verifiedTagCatalog. Не использоватьих
 какготовыеruntimeflags: SDKrepairs/rubble/regionactivation/Rigidbodyhittransform
 требуют дополнительногоsourcewitness. Обычныйgroundaudio/terrain/phaseещё впереди.
+
+AUDIOB2C1 реализован: SourceQuery companion join проверяет полный count/identity/
+range/order; missingmetadata остаётсяPending. Converter проверяет owner/PPTR/
+class/hash, bounded parentchain/ANDactivity, typed/rawscalar agreement иcatalog
+tagName. Falseflags сохраняются, материал на eligibility не влияет. RootI/O
+binds installedTagCatalog после проверенногоsourcefingerprint; sourcebefore/after
+по-прежнему проверены. Constructor/Schema1SceneBinding/geometry не менялись.
+Первый compile поймал неверный namespace validate_query_links в rootwiring;
+исправлен одинpath, до запускаtests. Затемfmt/Clippy/661ordinary invocations/
+release PASS,7новых tests (6converter+1join). Original opt-in42.27s PASS:
+все49records теперьResolved AUTHOREDfacts,23boxes/1664triangles/5materials прежние.
+Это неeffective runtimeeligibility, неterrainmapping и неordinarygameaudio.
+SourceCPUhelperreview и независимыйsecondaryreadonlyreview безblockers.
+Scope назначений CONTENT007/GPU008 и37ownershipregressions PASS; C1 exactCI
+будет проверен послеcodepush. ВсёD, Desktop54e247b/main/sourcebank/scene прежние.

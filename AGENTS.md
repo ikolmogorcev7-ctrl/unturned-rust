@@ -133,9 +133,10 @@ SDK и соответствующего официального контент�
   предложение ведущему в собственных заметках; ведущий делает prerequisite PR.
 - Одна назначенная задача — один исполнитель и один PR. Не начинать чужую
   или зависимую задачу без записи назначения ведущим. Текущие назначения:
-  №2 — CONTENT-006, №3 — GPU-007; границы смотреть в TASKS.
-  В GPU-007 №3 также владеет client/build.rs для сборки нового WGSL из renderer/;
-  существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
+  №2 — CONTENT-007, №3 — GPU-008; границы смотреть в TASKS.
+  GPU-007 принят. В GPU-008 сначала audit исходных shader/lighting inputs;
+  production shaders/shared DTO не менять до отдельного согласованного контракта.
+  Существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
   остаются у ведущего. №1 делает AUDIO-001B2: query/surface cache/contact adapter.
   №2 не меняет audio_inventory/ и
   bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
@@ -159,7 +160,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-006` либо `Task: GPU-007`. CI проверяет владельца путей,
+  `Task: CONTENT-007` либо `Task: GPU-008`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный
@@ -175,6 +176,7 @@ SDK и соответствующего официального контент�
 разрешена синхронизация своей чистой ветки через `git merge --ff-only
 origin/codex/native-foundation`; перед ней сохранить свои изменения.
 Force/rebase и самостоятельное слияние реализаций по-прежнему запрещены.
-Не добавлять следующие задачи в завершённые PR №2..№11. GPU-005 original shader/
-lighting остаётся в очереди до подтверждённых source inputs; GPU-007 — явный
-native Lambert calibration с normals/ambient/directionals, не Standard parity.
+Не добавлять следующие задачи в завершённые PR №2..№13. GPU-005 original shader/
+lighting остаётся в очереди до подтверждённых source inputs; принятый GPU-007 —
+native Lambert calibration. GPU-008 собирает недостающие versioned inputs,
+не объявляет Standard parity и не вводит неподтверждённый production pipeline.

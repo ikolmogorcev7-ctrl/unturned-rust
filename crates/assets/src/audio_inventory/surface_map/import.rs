@@ -1,9 +1,10 @@
 //! Read-only original Tutorial replay into a collision-only native companion.
-//! Query flags and effective terrain routing remain separate CONTENT-006 inputs.
+//! Authored query facts use the verified installed tag catalog. Effective runtime
+//! eligibility and terrain routing remain separate adapter responsibilities.
 
 use super::{PlacementInput, build_companion};
 use crate::{
-    bundle::{BundleReader, verify_ladder_contract},
+    bundle::{BundleReader, surfaces::tags::read_tag_catalog, verify_ladder_contract},
     cache::{
         SceneCache, SourceFile,
         surfaces::{CollisionSurfaces, MAX_JSON_BYTES, SceneBinding},
@@ -84,6 +85,7 @@ pub fn import_tutorial_companion(
         .get("unturned_data/globalgamemanagers")
         .ok_or("Scene is missing TagManager provenance")?;
     verify_ladder_contract(&source_io::checked_input(&root, &tags.path)?)?;
+    let tag_catalog = read_tag_catalog(&source_io::checked_input(&root, &tags.path)?)?;
     let mut reader = BundleReader::open(
         &source_io::checked_input(&root, &bundle_source.path)?,
         &scratch,
@@ -100,13 +102,11 @@ pub fn import_tutorial_companion(
             .prefab_path
             .as_deref()
             .ok_or("Selected definition has no prefab path")?;
-        if prefabs
-            .insert(
-                definition.guid.clone(),
-                reader.import_level_object_prefab(path, definition.rubble_destroy)?,
-            )
-            .is_some()
-        {
+        let mut prefab = reader.import_level_object_prefab(path, definition.rubble_destroy)?;
+        for query in &mut prefab.collider_queries {
+            query.query.bind_tags(&tag_catalog);
+        }
+        if prefabs.insert(definition.guid.clone(), prefab).is_some() {
             return Err("Duplicate selected prefab definition".into());
         }
     }
@@ -269,7 +269,22 @@ mod tests {
         assert_eq!(companion.binding().triangle_count(), 1664);
         let mut names = BTreeSet::new();
         for collider in companion.colliders() {
-            assert!(matches!(collider.query, QueryFacts::Pending { .. }));
+            match &collider.query {
+                QueryFacts::Resolved {
+                    layer,
+                    tag,
+                    enabled,
+                    active,
+                    trigger,
+                } => {
+                    assert!(*enabled && *active && !*trigger);
+                    assert!(matches!(
+                        (*layer, tag.as_str()),
+                        (15, "Large") | (16, "Medium") | (17, "Small") | (21, "Clip")
+                    ));
+                }
+                QueryFacts::Pending { reason } => panic!("unexpected authored query gap: {reason}"),
+            }
             match &collider.material {
                 PhysicalMaterial::Resolved { name, .. } => {
                     names.insert(name.as_str());
@@ -305,7 +320,7 @@ mod tests {
         );
         println!(
             "COLLISION_COMPANION_JSON={}",
-            serde_json::json!({"scene_sha256":companion.binding().scene_sha256(),"source_colliders_placed":companion.colliders().len(),"boxes":23,"triangles":1664,"source_materials":5,"query_facts":"pending_CONTENT006","terrain_mapping":false,"sources_rehashed_before_after":true,"pure_replays":2,"output":output})
+            serde_json::json!({"scene_sha256":companion.binding().scene_sha256(),"source_colliders_placed":companion.colliders().len(),"boxes":23,"triangles":1664,"source_materials":5,"query_facts":"resolved_authored_not_runtime","terrain_mapping":false,"sources_rehashed_before_after":true,"pure_replays":2,"output":output})
         );
     }
 }

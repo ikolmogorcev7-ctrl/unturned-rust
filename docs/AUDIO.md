@@ -214,3 +214,16 @@ feet+r строитсяnativef64: translatedexacttouch Unity parity не зая�
 Это ещё не физический материал: source filters/layer/tag/mesh backface, source
 pre/post move phase, placement remap и effective terrain context — следующий
 adapter. CONTENT006 поставляет недостающуюmetadata; источник005 сохранён.
+
+## AUDIO-001B2C1: native authored query facts
+
+После принятого CONTENT006 native collision companion сохраняет подтверждённые
+authored layer/tag/enabled/trigger/activity через exactqueryjoin. I/O wrapper
+читает verified installedTagCatalog; converter проверяет identity/PPTR/class/hash,
+полную цепочку доprefabroot, согласованностьtyped/rawvalues иANDactivity.
+Неизвестные/противоречивые сведения остаютсяPending; falseflags сохраняются.
+ВoriginalTutorial49recordsResolvedauthored,5материалов игеометрия прежние.
+Это неeffective runtimefilters: SDKrepairs/rubble/regionactivation иRigidbody
+hittransform потребуют CONTENT007witness/явногоcontext. Terrain/phase/gameplay
+route иDesktoppromotion впереди. Общий банк содержит aliases всех7source
+материалов участка сwalk/run/land bindings; bank не привязан к одной карте.

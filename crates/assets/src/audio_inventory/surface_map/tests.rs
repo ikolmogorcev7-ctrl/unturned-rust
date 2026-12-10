@@ -8,6 +8,83 @@ const CONTAINER: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 const GUID: &str = "0123456789abcdef0123456789abcdef";
 const INSTANCE: &str = "original/Tutorial/7";
 
+#[test]
+fn query_companion_requires_exact_identity_range_order_and_count() {
+    use crate::bundle::surfaces::{
+        query::{
+            ColliderQuery, ColliderQueryRecord, FactStatus, HierarchyActivity, HierarchyStatus,
+            ReferenceStatus, SourceFact, SourceLink,
+        },
+        tags::{TagName, TagNameStatus},
+    };
+    fn missing<T>() -> SourceFact<T> {
+        SourceFact {
+            status: FactStatus::Unavailable,
+            raw: None,
+            value: None,
+            diagnostic: None,
+        }
+    }
+    fn unavailable() -> ColliderQuery {
+        ColliderQuery {
+            owner: SourceLink {
+                raw: None,
+                status: ReferenceStatus::Unresolved,
+                target: None,
+                diagnostic: None,
+            },
+            owner_matches_traversed_game_object: None,
+            layer: missing(),
+            tag_id: missing(),
+            tag_name: TagName {
+                status: TagNameStatus::Unavailable,
+                name: None,
+                diagnostic: None,
+            },
+            is_trigger: missing(),
+            enabled: missing(),
+            hierarchy: HierarchyActivity {
+                owner_to_root: vec![],
+                status: HierarchyStatus::Incomplete,
+                authored_active_in_prefab: None,
+                diagnostic: None,
+                inclusion_context: "synthetic unavailable",
+            },
+            block_collision_layer_member: None,
+        }
+    }
+    let (mut prefab, scene) = fixture();
+    prefab.collider_queries = prefab
+        .collider_surfaces
+        .iter()
+        .map(|surface| ColliderQueryRecord {
+            collider: surface.collider.clone(),
+            collision: surface.collision.clone(),
+            query: unavailable(),
+        })
+        .collect();
+    let scene = bytes(&scene);
+    let result = build_companion(&scene, &[placement(&prefab, INSTANCE)], CONTAINER).unwrap();
+    assert!(
+        result
+            .colliders()
+            .iter()
+            .all(|record| matches!(record.query, QueryFacts::Pending { .. }))
+    );
+    let original = prefab.collider_queries.clone();
+    prefab.collider_queries.swap(0, 1);
+    assert!(build_companion(&scene, &[placement(&prefab, INSTANCE)], CONTAINER).is_err());
+    prefab.collider_queries = original.clone();
+    prefab.collider_queries.pop();
+    assert!(build_companion(&scene, &[placement(&prefab, INSTANCE)], CONTAINER).is_err());
+    prefab.collider_queries = original.clone();
+    prefab.collider_queries[0].collider.path_id = "77".into();
+    assert!(build_companion(&scene, &[placement(&prefab, INSTANCE)], CONTAINER).is_err());
+    prefab.collider_queries = original;
+    prefab.collider_queries[0].collision = CollisionRange::Mesh { triangles: [0, 1] };
+    assert!(build_companion(&scene, &[placement(&prefab, INSTANCE)], CONTAINER).is_err());
+}
+
 fn object(id: i64, class: i32) -> SurfaceObject {
     SurfaceObject {
         serialized_file: "archive:/Scene/Cells.assets".into(),

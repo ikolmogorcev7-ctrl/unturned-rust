@@ -8,6 +8,7 @@
 //! surface selection and source query parity are outside this collision proof.
 
 pub mod import;
+mod query;
 
 use crate::{
     bundle::{
@@ -29,7 +30,7 @@ use std::mem::size_of;
 const MAX_PLACEMENTS: usize = 10_000;
 const MAX_PREFAB_BOXES: usize = 10_000;
 const MAX_PREFAB_TRIANGLES: usize = 200_000;
-const QUERY_PENDING: &str = "CONTENT-006 source layer/tag/active/trigger facts not integrated";
+const QUERY_PENDING: &str = "Source collider query companion unavailable";
 const BOX_FACES: [[usize; 4]; 6] = [
     [0, 4, 6, 2],
     [1, 3, 7, 5],
@@ -88,8 +89,18 @@ pub fn build_companion(
             placement.prefab.boxes.len(),
             placement.prefab.triangles.len(),
         )?;
-        for surface in &placement.prefab.collider_surfaces {
-            let record = source_record(placement.instance_id, surface, container_sha256)?;
+        let queries = &placement.prefab.collider_queries;
+        // Empty is an explicit legacy/source-unavailable case, used by callers
+        // that only have C005 metadata. A supplied companion must join exactly;
+        // partial/reordered facts must never reach an unrelated collider.
+        if !queries.is_empty() {
+            surfaces::query::validate_query_links(&placement.prefab.collider_surfaces, queries)?;
+        }
+        for (index, surface) in placement.prefab.collider_surfaces.iter().enumerate() {
+            let mut record = source_record(placement.instance_id, surface, container_sha256)?;
+            if let Some(source_query) = queries.get(index) {
+                record.query = query::authored_query_facts(&source_query.query);
+            }
             metadata_bytes = metadata_bytes
                 .checked_add(retained_bytes(&record))
                 .filter(|&bytes| bytes <= MAX_JSON_BYTES)
@@ -338,12 +349,16 @@ fn retained_bytes(record: &ColliderRecord) -> usize {
             material_object_sha256,
         } => name.len() + source(source_material) + material_object_sha256.len(),
     };
+    let query_bytes = match &record.query {
+        QueryFacts::Pending { reason } => reason.len(),
+        QueryFacts::Resolved { tag, .. } => tag.len(),
+    };
     size_of::<ColliderRecord>()
         + record.instance_id.len()
         + source(&record.source_collider)
         + record.collider_object_sha256.len()
         + material
-        + QUERY_PENDING.len()
+        + query_bytes
 }
 
 fn compare_triangle(

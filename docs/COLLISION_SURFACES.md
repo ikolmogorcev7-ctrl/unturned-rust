@@ -29,6 +29,13 @@ visual texture, готовым audio binding или доказательство
 Отсутствующие сведения остаются `Pending { reason }`. Значения layer/tag
 и trigger/enabled/activity должны поступать из CONTENT-006; B2B их не угадывает.
 
+B2C1 переносит эти подтверждённые AUTHOREDfacts из отдельного C006 query companion
+после exact identity/range/order/count join. Purehelper требует полный owner/
+Transform chain и согласованные scalar/activity facts; I/O wrapper связывает
+tag names через проверенный installed catalog. Missing/inconsistent остаются
+Pending. Такие Resolvedfacts не подтверждают runtime repairs/region/rubble/
+Rigidbody state и сами по себе не разрешают sound query eligibility.
+
 Ограничения: JSON8MiB, boxes10000, triangles100000, source colliders16384,
 ограниченные строки и коллекции до роста выше cap. Dense index→record lookup
 создаётся один раз; lookup не выделяет память, не читает диск и не блокируется.

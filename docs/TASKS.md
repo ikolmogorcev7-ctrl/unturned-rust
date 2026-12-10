@@ -104,6 +104,8 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | GPU-007 | №3 / принято | GPU-006, SyntheticLambert shared prerequisite | PR13 exactdaa313cb→merge88a6f059,workerCI48547007757 4/4/review PASS. RootLambert6scenes/24phases/164patches,UBO288/upload1/residency/validation0. Standardparity отдельноGPU005. |
 | INT-006 | №1 / локальная приёмка завершена | CONTENT-006, GPU-007, AUDIO-001B2B | Actual80e8f8f/tree1eb99aa9 равенcandidate.654ordinary/fmt/Clippy/release/11GPUfunctions+4children/originalquery/frozenTutorial PASS; exactmergedCI ожидается. |
 | AUDIO-001B2C1 | №1 / в работе | AUDIO-001B2B, CONTENT-006 | Exactqueryjoin→native authored QueryFacts сverifiedTagCatalog, missing→Pending. Не runtimeeligibility и неготовыйgroundaudio; main/physics прежние. |
+| CONTENT-007 | №2 / назначена | CONTENT-006, B2C SDK audit | Bounded prefab node-name/component/Rigidbody witness и source type/rubble context facts для7colliders; точный join, geometry прежняя. Effective runtime context — ведущий. |
+| GPU-008 | №3 / назначена | GPU-007, pending GPU-005 inputs | Exact-version original shader/material/normal-packing/lighting input audit, source availability/provenance и root DTO proposal. Production pipeline до контракта не менять. |
 | AUDIO-001 | №1 / фундамент реализован, source bindings впереди | Movement events, CONTENT-004, surface mapping | AUDIO-001A events/PCM/backend отдельно от AUDIO-001B оригинальных clips/physics material/3D. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004, CONTENT-005, CONTENT-006 | B1 PCM bank/source selection/output и B2A native geometry probe реализованы; B2 mapping ждёт source flags/layer/tag/effective context CONTENT-006 и world-placement companion. Source AudioClip→PCM, fallback, RNG/pitch и listener/3D. |
@@ -462,3 +464,58 @@ main/CLI/Cargo/CI/sharedDTO/legacy scene.wgsl не менять. Новый PR T
 movement query phase. ProbeB2A возвращает stable native geometry index; source
 mask/tag/backface/effective context не появляются от одного geometryhit.
 Полноценный ground audio и desktop promotion — после этих проверок.
+
+## Седьмая волна: доказательства runtime context и original shader inputs
+
+Сначала ff-only чистой своей ветки к актуальной origin/codex/native-foundation,
+содержащей80e8f8f и последний checkpoint ведущего. Новые draft PR, не PR12/13.
+Ведущий делает cache/source mapping/terrain/contact audio в отдельных
+audio_inventory/cache/client модулях; Agent2 lib/bundle exports не трогает.
+
+CONTENT-007, №2: сохранить отдельный prefab runtime-witness companion,
+не менять смысл существующих ColliderSurface/ColliderQuery/их bindings.
+Для каждого принятого Collider дать проверяемые имена и ordered links owner→root,
+root direct children и необходимые Model_0/Decal/Alive/Dead/Sections links.
+Каждый node/component имеет source identity/class/object hash; missing, ambiguous,
+malformed и unsupported остаются явными. В class inventory всех owner→root nodes
+учесть все component PPtrs, не только Transform. Подтверждённое отсутствие class54
+Rigidbody допустимо только при полном разрешении списка. Для найденного Rigidbody
+сохранить identity/owner/reverse link; external runtime parent не угадывать.
+Документировать, что non-editor LevelObject удаляет только root Rigidbody.
+
+Witness должен позволять определить, затронут ли конкретный owner root/Model_0
+repair, является ли объект decal, какие source узлы участвуют в intact rubble.
+Сохранить связанные .dat type/interactability/rubble/clutter facts и fingerprints.
+SDK repair/region/clutter/rubble/effective hit-transform решение остаётся у
+ведущего с явным runtime context; source activeSelf не заменяет это решение.
+Root runtime parent hierarchy тоже caller input, не содержимое prefab bundle.
+
+Приёмка: synthetic class inventory complete/unknown/broken/external/duplicate,
+RB presence/absence/owner mismatch, ordered/name ambiguity и join/range/budget
+cases; bounded preflight до размножения данных. Original Tutorial6prefabs/
+7colliders повторяемый witness с точными фактами, source unchanged, cache SHAa7232
+прежний. Новый callable API/opt-in report без CLI. Новая metadata report schema
+или отдельный формат — явные; C006 APIs/report meanings сохраняются.
+Не менять audio_inventory/cache/engine/client/Cargo/CI. Task: CONTENT-007.
+
+GPU-008, №3: подготовить проверяемый переход от synthetic calibration к
+original opaque Standard/specular slice. Работать с точными shader/material
+identities установленного core и Unity version2022.3.62f3. По возможности найти
+легально доступные matching built-in shader sources, записать официальный
+origin/version/package SHA/license. Unity Editor не устанавливать, игру не
+запускать; загрузки/распаковка только Agent3 cache на D. Если matching source
+недоступен, разделить точные данные и reference другой версии; не угадыватьincludes.
+
+Для выбранных source materials составить таблицу фактических properties,
+keywords/pass/defaults, base/specular/smoothness/normal packing и UV/color-space
+inputs; явно показать observed/derived/missing. Отдельно разобрать первый
+directional+ambient lighting scenario и чего не хватает для source/golden proof.
+Сопоставить со shared MaterialScene/vertex/lighting DTO; предложить минимальный
+lead-owned prerequisite без дублирования типов. Источники и raw payload остаются
+локальными; в Git только notes, hashes, bounded audit helpers и независимые
+числовые references там, где формула подтверждена. Не вносить guessed renderer.
+Приёмка: versioned evidence/availability matrix, concrete next implementation
+contract и проверяемые references либо точные блокеры отсутствующих inputs.
+Production WGSL/pipeline/main/Cargo/shared DTO не менять. Если PR docs-only,
+пропуск code CI описать честно; не объявлять неисполненные тесты PASS.
+Это prerequisite GPU-005, не его закрытие. Task: GPU-008.
