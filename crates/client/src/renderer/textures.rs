@@ -2,6 +2,13 @@
 use super::{DeviceContext, Result};
 use ash::vk;
 use native_assets::cache::SceneCache;
+use native_assets::cache::materials::resources::{Filter, MipFilter, PixelEncoding, Sampler, Wrap};
+#[path = "rect_mips.rs"]
+mod rect_mips;
+pub(super) use rect_mips::rect_mip_upload_bytes;
+#[cfg(test)]
+use rect_mips::{MAX_RECT_MIP_UPLOAD_BYTES, rect_mip_layout};
+use rect_mips::{RectMipChain, RectMipLevel, build_rect_encoded_mips};
 use std::ptr;
 #[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -36,6 +43,72 @@ pub struct TextureStats {
     pub mip_levels: u32,
     pub upload_bytes: u64,
     pub anisotropy: f32,
+}
+
+/// Explicit material request and effective hardware state. No clamping/fallback
+/// is performed for material v2; a request beyond capability is an error.
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+pub struct TextureSamplingStats {
+    pub width: u32,
+    pub height: u32,
+    pub layers: u32,
+    pub mip_levels: u32,
+    pub upload_bytes: u64,
+    pub encoding: PixelEncoding,
+    pub sampler: Sampler,
+    pub requested_anisotropy: u8,
+    pub effective_anisotropy: f32,
+    pub device_anisotropy_limit: f32,
+    pub device_lod_bias_limit: f32,
+    pub effective_max_lod: f32,
+}
+
+pub(super) fn check_sampler_limits(
+    sampler: &Sampler,
+    af_limit: f32,
+    bias_limit: f32,
+) -> Result<()> {
+    if !(1..=16).contains(&sampler.anisotropy) || !sampler.mip_bias.is_finite() {
+        return Err("GPU-006: invalid sampler anisotropy/mip bias".into());
+    }
+    if f32::from(sampler.anisotropy) > af_limit {
+        return Err(format!(
+            "GPU-006: requested anisotropy {} exceeds enabled device limit {af_limit}",
+            sampler.anisotropy
+        )
+        .into());
+    }
+    if sampler.anisotropy > 1 && (sampler.min != Filter::Linear || sampler.mag != Filter::Linear) {
+        return Err("GPU-006: anisotropy requires explicit linear min/mag filters".into());
+    }
+    if sampler.mip_bias.abs() > bias_limit {
+        return Err(format!(
+            "GPU-006: requested mip bias {} exceeds device limit +/-{bias_limit}",
+            sampler.mip_bias
+        )
+        .into());
+    }
+    Ok(())
+}
+
+enum UploadSampling<'a> {
+    Legacy,
+    NearestV1,
+    Explicit(&'a Sampler),
+}
+
+fn filter(value: Filter) -> vk::Filter {
+    match value {
+        Filter::Nearest => vk::Filter::NEAREST,
+        Filter::Linear => vk::Filter::LINEAR,
+    }
+}
+fn wrap(value: Wrap) -> vk::SamplerAddressMode {
+    match value {
+        Wrap::Repeat => vk::SamplerAddressMode::REPEAT,
+        Wrap::ClampToEdge => vk::SamplerAddressMode::CLAMP_TO_EDGE,
+        Wrap::MirroredRepeat => vk::SamplerAddressMode::MIRRORED_REPEAT,
+    }
 }
 
 const MAX_MIP_UPLOAD_BYTES: usize = (native_assets::cache::MAX_TEXTURE_BYTES * 4).div_ceil(3);
@@ -216,6 +289,7 @@ pub(super) struct Textures {
     staging_memory: vk::DeviceMemory,
     commands: vk::CommandPool,
     pub stats: TextureStats,
+    pub sampling_info: TextureSamplingStats,
     #[cfg(test)]
     pub(super) residency: u64,
     #[cfg(test)]
@@ -259,7 +333,13 @@ impl Textures {
         source_layers: &[&[u8]],
         encoding: TextureEncoding,
     ) -> Result<Self> {
-        Self::from_rgba8_internal(ctx, side, source_layers, encoding, false)
+        Self::from_rgba8_internal(
+            ctx,
+            [side; 2],
+            source_layers,
+            encoding,
+            UploadSampling::Legacy,
+        )
     }
 
     /// Exact GPU-004 sampler: nearest, clamp-to-edge, no mip sampling or AF.
@@ -270,16 +350,40 @@ impl Textures {
         source_layers: &[&[u8]],
         encoding: TextureEncoding,
     ) -> Result<Self> {
-        Self::from_rgba8_internal(ctx, side, source_layers, encoding, true)
+        Self::from_rgba8_internal(
+            ctx,
+            [side; 2],
+            source_layers,
+            encoding,
+            UploadSampling::NearestV1,
+        )
+    }
+
+    pub fn from_rgba8_sampled(
+        ctx: &DeviceContext,
+        width: u32,
+        height: u32,
+        source_layers: &[&[u8]],
+        encoding: TextureEncoding,
+        sampler: &Sampler,
+    ) -> Result<Self> {
+        Self::from_rgba8_internal(
+            ctx,
+            [width, height],
+            source_layers,
+            encoding,
+            UploadSampling::Explicit(sampler),
+        )
     }
 
     fn from_rgba8_internal(
         ctx: &DeviceContext,
-        side: u32,
+        dimensions: [u32; 2],
         source_layers: &[&[u8]],
         encoding: TextureEncoding,
-        nearest: bool,
+        sampling: UploadSampling<'_>,
     ) -> Result<Self> {
+        let [width, height] = dimensions;
         let layers = u32::try_from(source_layers.len())?;
         // SAFETY: ctx is live; physical properties require no externally synchronized state.
         let limits = unsafe {
@@ -288,20 +392,78 @@ impl Textures {
                 .get_physical_device_properties(ctx.physical)
         }
         .limits;
-        if side > limits.max_image_dimension2_d || layers > limits.max_image_array_layers {
+        if width > limits.max_image_dimension2_d
+            || height > limits.max_image_dimension2_d
+            || layers > limits.max_image_array_layers
+        {
             return Err("Scene texture array exceeds this GPU's limits".into());
         }
-        let mips = build_encoded_mips(side, source_layers, encoding)?;
+        let requested = match &sampling {
+            UploadSampling::Explicit(sampler) => (*sampler).clone(),
+            UploadSampling::NearestV1 => Sampler {
+                min: Filter::Nearest,
+                mag: Filter::Nearest,
+                mip: MipFilter::None,
+                wrap_u: Wrap::ClampToEdge,
+                wrap_v: Wrap::ClampToEdge,
+                anisotropy: 1,
+                mip_bias: 0.,
+            },
+            UploadSampling::Legacy => Sampler {
+                min: Filter::Linear,
+                mag: Filter::Linear,
+                mip: MipFilter::Linear,
+                wrap_u: Wrap::Repeat,
+                wrap_v: Wrap::Repeat,
+                anisotropy: 8,
+                mip_bias: 0.,
+            },
+        };
+        if !matches!(sampling, UploadSampling::Legacy) {
+            check_sampler_limits(
+                &requested,
+                ctx.sampler_anisotropy_limit,
+                limits.max_sampler_lod_bias,
+            )?;
+        }
+        let mips = if matches!(sampling, UploadSampling::Explicit(_)) {
+            build_rect_encoded_mips(width, height, source_layers, encoding)?
+        } else {
+            // Preserve the original square mip arithmetic and byte budget.
+            let square = build_encoded_mips(width, source_layers, encoding)?;
+            RectMipChain {
+                levels: square
+                    .levels
+                    .into_iter()
+                    .map(|level| RectMipLevel {
+                        width: level.side,
+                        height: level.side,
+                        offset: level.offset,
+                        layer_bytes: level.layer_bytes,
+                    })
+                    .collect(),
+                bytes: square.bytes,
+            }
+        };
+        let effective_anisotropy = if matches!(sampling, UploadSampling::Legacy) {
+            ctx.texture_anisotropy
+        } else {
+            f32::from(requested.anisotropy)
+        };
         let format = encoding.format();
-        // SAFETY: this immutable query creates no GPU resources. Both paths use
-        // the same linear sampler, so unsupported sampling fails before upload.
+        // SAFETY: this immutable query creates no GPU resources. Required format
+        // features follow the explicit filters; unsupported sampling fails here.
         let features = unsafe {
             ctx.base
                 .instance
                 .get_physical_device_format_properties(ctx.physical, format)
         }
         .optimal_tiling_features;
-        let required = if nearest {
+        let required = if requested.min == Filter::Nearest
+            && requested.mag == Filter::Nearest
+            && requested.mip != MipFilter::Linear
+            && requested.anisotropy == 1
+        {
             vk::FormatFeatureFlags::SAMPLED_IMAGE
         } else {
             vk::FormatFeatureFlags::SAMPLED_IMAGE
@@ -314,6 +476,21 @@ impl Textures {
             .into());
         }
         let mip_levels = u32::try_from(mips.levels.len())?;
+        // Vulkan maxLod=0 forces magnification. Explicit v2 None must still
+        // honor independent min/mag filters while selecting only base level.
+        // Khronos Samplers, "Mapping of OpenGL to Vulkan Filter Modes":
+        // https://docs.vulkan.org/spec/latest/chapters/samplers.html
+        let max_lod = if requested.mip == MipFilter::None {
+            if matches!(sampling, UploadSampling::Explicit(_))
+                && (requested.min != requested.mag || requested.anisotropy > 1)
+            {
+                0.25
+            } else {
+                0.
+            }
+        } else {
+            (mip_levels - 1) as f32
+        };
         let size = u64::try_from(mips.bytes.len())?;
         let mut r = Self {
             device: ctx.device.clone(),
@@ -328,11 +505,28 @@ impl Textures {
             staging_memory: vk::DeviceMemory::null(),
             commands: vk::CommandPool::null(),
             stats: TextureStats {
-                side,
+                side: width,
                 layers,
                 mip_levels,
                 upload_bytes: size,
-                anisotropy: if nearest { 1. } else { ctx.texture_anisotropy },
+                anisotropy: effective_anisotropy,
+            },
+            sampling_info: TextureSamplingStats {
+                width,
+                height,
+                layers,
+                mip_levels,
+                upload_bytes: size,
+                encoding: match encoding {
+                    TextureEncoding::SrgbColor => PixelEncoding::SrgbColor,
+                    TextureEncoding::LinearRgba8Data => PixelEncoding::LinearRgba8Data,
+                },
+                requested_anisotropy: requested.anisotropy,
+                effective_anisotropy,
+                device_anisotropy_limit: ctx.sampler_anisotropy_limit,
+                device_lod_bias_limit: limits.max_sampler_lod_bias,
+                sampler: requested.clone(),
+                effective_max_lod: max_lod,
             },
             #[cfg(test)]
             residency: NEXT_RESIDENCY.fetch_add(1, Ordering::Relaxed),
@@ -348,8 +542,8 @@ impl Textures {
                     .image_type(vk::ImageType::TYPE_2D)
                     .format(format)
                     .extent(vk::Extent3D {
-                        width: side,
-                        height: side,
+                        width,
+                        height,
                         depth: 1,
                     })
                     .mip_levels(mip_levels)
@@ -445,8 +639,8 @@ impl Textures {
                                 .layer_count(layers),
                         )
                         .image_extent(vk::Extent3D {
-                            width: data.side,
-                            height: data.side,
+                            width: data.width,
+                            height: data.height,
                             depth: 1,
                         })
                 })
@@ -497,28 +691,26 @@ impl Textures {
                     .subresource_range(range),
                 None,
             )?;
-            let sampler = if nearest {
-                vk::SamplerCreateInfo::default()
-                    .mag_filter(vk::Filter::NEAREST)
-                    .min_filter(vk::Filter::NEAREST)
-                    .mipmap_mode(vk::SamplerMipmapMode::NEAREST)
-                    .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
-                    .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
-                    .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE)
-                    .max_anisotropy(1.)
-                    .max_lod(0.)
-            } else {
-                vk::SamplerCreateInfo::default()
-                    .mag_filter(vk::Filter::LINEAR)
-                    .min_filter(vk::Filter::LINEAR)
-                    .mipmap_mode(vk::SamplerMipmapMode::LINEAR)
-                    .anisotropy_enable(ctx.texture_anisotropy > 1.)
-                    .max_anisotropy(ctx.texture_anisotropy)
-                    .address_mode_u(vk::SamplerAddressMode::REPEAT)
-                    .address_mode_v(vk::SamplerAddressMode::REPEAT)
-                    .address_mode_w(vk::SamplerAddressMode::REPEAT)
-                    .max_lod((mip_levels - 1) as f32)
-            };
+            let sampler = vk::SamplerCreateInfo::default()
+                .mag_filter(filter(requested.mag))
+                .min_filter(filter(requested.min))
+                .mipmap_mode(if requested.mip == MipFilter::Linear {
+                    vk::SamplerMipmapMode::LINEAR
+                } else {
+                    vk::SamplerMipmapMode::NEAREST
+                })
+                .anisotropy_enable(effective_anisotropy > 1.)
+                .max_anisotropy(effective_anisotropy)
+                .address_mode_u(wrap(requested.wrap_u))
+                .address_mode_v(wrap(requested.wrap_v))
+                .address_mode_w(if matches!(sampling, UploadSampling::Legacy) {
+                    vk::SamplerAddressMode::REPEAT
+                } else {
+                    vk::SamplerAddressMode::CLAMP_TO_EDGE
+                })
+                .mip_lod_bias(requested.mip_bias)
+                .min_lod(0.)
+                .max_lod(max_lod);
             r.sampler = d.create_sampler(&sampler, None)?;
             let bindings = [
                 vk::DescriptorSetLayoutBinding::default()
@@ -580,6 +772,10 @@ impl Textures {
         Ok(r)
     }
 }
+
+#[cfg(test)]
+#[path = "rect_texture_tests.rs"]
+mod rect_tests;
 
 #[cfg(test)]
 #[path = "texture_encoding_tests.rs"]

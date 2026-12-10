@@ -11,11 +11,28 @@ use std::{mem, ptr};
 #[cfg(test)]
 #[path = "material_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "material_v2_tests.rs"]
+mod v2_tests;
 
 pub const TEMPLATE_ID: &str = "native.synthetic.opaque-unlit-base-color";
 pub const TEMPLATE_VERSION: &str = "1";
+pub const TEMPLATE_VERSION_V2: &str = "2";
 pub const MAX_RESOURCES: usize = 64;
 pub const MAX_TEXTURE_BYTES: usize = (MAX_DECODED_TEXTURE_BYTES * 4).div_ceil(3);
+/// A rectangular 1xN chain may approach twice its base size. Every allocation
+/// is charged using the exact mip sum; 4/3 is retained only for all-v1 scenes.
+pub const MAX_TEXTURE_BYTES_V2: usize = MAX_DECODED_TEXTURE_BYTES * 2;
+
+fn is_v1_sampler(sampler: &Sampler) -> bool {
+    sampler.min == Filter::Nearest
+        && sampler.mag == Filter::Nearest
+        && sampler.mip == MipFilter::None
+        && sampler.wrap_u == Wrap::ClampToEdge
+        && sampler.wrap_v == Wrap::ClampToEdge
+        && sampler.anisotropy == 1
+        && sampler.mip_bias == 0.
+}
 
 /// Logical payload bytes include every generated mip and every encoding copy;
 /// Vulkan allocation padding and driver memory are not included.
@@ -37,8 +54,10 @@ pub(super) struct MaterialVertex {
     uv: [f32; 2],
 }
 pub(super) struct Resource<'a> {
-    pub side: u32,
+    pub width: u32,
+    pub height: u32,
     pub encoding: TextureEncoding,
+    pub sampler: Sampler,
     pub layers: Vec<&'a [u8]>,
 }
 #[derive(Clone, Copy)]
@@ -138,6 +157,34 @@ fn state(state: &EffectiveRenderState) -> Result<()> {
     exact(&blend.color_mask, 15, "color write mask")
 }
 
+fn sampling_caps(
+    sampler: &Sampler,
+    flags: vk::FormatFeatureFlags,
+    anisotropy_limit: f32,
+    lod_bias_limit: f32,
+) -> Result<()> {
+    require(
+        flags.contains(vk::FormatFeatureFlags::SAMPLED_IMAGE),
+        "device does not support requested texture sampling",
+    )?;
+    let linear = sampler.min == Filter::Linear
+        || sampler.mag == Filter::Linear
+        || sampler.mip == MipFilter::Linear
+        || sampler.anisotropy > 1;
+    require(
+        !linear || flags.contains(vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR),
+        "device does not support requested linear texture sampling",
+    )?;
+    require(
+        sampler.mip_bias.abs() <= lod_bias_limit,
+        "requested mip bias exceeds device limit; no fallback selected",
+    )?;
+    require(
+        f32::from(sampler.anisotropy) <= anisotropy_limit,
+        "requested anisotropy exceeds enabled device capability/limit; no fallback selected",
+    )
+}
+
 /// Reject unsupported values before allocating packed geometry or GPU objects.
 pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
     require(
@@ -149,17 +196,29 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
     let mut keys = Vec::new();
     let mut materials = Vec::with_capacity(scene.materials().len());
     let mut base_bytes = 0usize;
+    let mut has_v2 = false;
     for material in scene.materials() {
         let shader = material
             .shader
             .resolved_key()
             .ok_or("GPU-004: pending/null shader identity")?;
-        require(
-            matches!(&material.template, TemplateSelection::Confirmed {
-            shader: key, template_id, version, workflow: Workflow::SyntheticOpaqueUnlit, ..
-        } if key == shader && template_id == TEMPLATE_ID && version == TEMPLATE_VERSION),
-            "unsupported/pending template id/version/workflow",
-        )?;
+        let version = match &material.template {
+            TemplateSelection::Confirmed {
+                shader: key,
+                template_id,
+                version,
+                workflow: Workflow::SyntheticOpaqueUnlit,
+                ..
+            } if key == shader
+                && template_id == TEMPLATE_ID
+                && matches!(version.as_str(), TEMPLATE_VERSION | TEMPLATE_VERSION_V2) =>
+            {
+                version.as_str()
+            }
+            _ => return Err("GPU-004: unsupported/pending template id/version/workflow".into()),
+        };
+        let v2 = version == TEMPLATE_VERSION_V2;
+        has_v2 |= v2;
         require(
             material.render_queue == 2000
                 && material.keywords.is_empty()
@@ -231,16 +290,30 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
             "unsupported semantic/UV/swizzle",
         )?;
         let sampler = &sampling.sampler;
-        require(
-            sampler.min == Filter::Nearest
-                && sampler.mag == Filter::Nearest
-                && sampler.mip == MipFilter::None
-                && sampler.wrap_u == Wrap::ClampToEdge
-                && sampler.wrap_v == Wrap::ClampToEdge
-                && sampler.anisotropy == 1
-                && sampler.mip_bias == 0.,
-            "unsupported sampler; nearest/clamp/no mip/AF1/bias0 required",
-        )?;
+        if v2 {
+            // The shared DTO has closed typed filter/wrap enums. These extra
+            // backend constraints are explicit, not inferred raw Unity values.
+            require(
+                sampler.mip_bias.is_finite() && (1..=16).contains(&sampler.anisotropy),
+                "unsupported v2 sampler; finite mip bias and anisotropy1..16 required",
+            )?;
+            require(
+                sampler.anisotropy == 1
+                    || (sampler.min == Filter::Linear && sampler.mag == Filter::Linear),
+                "unsupported v2 anisotropy with non-linear min/mag filters",
+            )?;
+        } else {
+            require(
+                sampler.min == Filter::Nearest
+                    && sampler.mag == Filter::Nearest
+                    && sampler.mip == MipFilter::None
+                    && sampler.wrap_u == Wrap::ClampToEdge
+                    && sampler.wrap_v == Wrap::ClampToEdge
+                    && sampler.anisotropy == 1
+                    && sampler.mip_bias == 0.,
+                "unsupported sampler; nearest/clamp/no mip/AF1/bias0 required",
+            )?;
+        }
         let encoding = match sampling.encoding {
             PixelEncoding::SrgbColor => TextureEncoding::SrgbColor,
             PixelEncoding::LinearRgba8Data => TextureEncoding::LinearRgba8Data,
@@ -250,23 +323,26 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
             .iter()
             .find(|t| t.source_texture == *key)
             .ok_or("GPU-004: dangling texture identity")?;
-        let (side, bytes) = match &texture.decoded {
+        let (width, height, bytes) = match &texture.decoded {
             DecodedTexture::Rgba8 {
                 width,
                 height,
                 rgba,
                 ..
-            } if width == height => (*width, rgba.as_slice()),
+            } if v2 || width == height => (*width, *height, rgba.as_slice()),
             _ => {
-                return Err(
+                return Err(if v2 {
+                    "GPU-006: unavailable/unsupported texture; decoded RGBA8 required"
+                } else {
                     "GPU-004: unavailable/unsupported texture; decoded square RGBA8 required"
-                        .into(),
-                );
+                }
+                .into());
             }
         };
-        let (resource, layer) = if let Some((_, _, resource, layer)) =
-            keys.iter().find(|(k, e, _, _)| *k == key && *e == encoding)
-        {
+        let (resource, layer) = if let Some((_, _, _, _, _, resource, layer)) =
+            keys.iter().find(|(k, w, h, e, s, _, _)| {
+                *k == key && *w == width && *h == height && *e == encoding && s == sampler
+            }) {
             (*resource, *layer)
         } else {
             base_bytes = base_bytes
@@ -278,7 +354,12 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
             )?;
             let resource = resources
                 .iter()
-                .position(|g| g.side == side && g.encoding == encoding)
+                .position(|g| {
+                    g.width == width
+                        && g.height == height
+                        && g.encoding == encoding
+                        && g.sampler == *sampler
+                })
                 .unwrap_or(resources.len());
             if resource == resources.len() {
                 require(
@@ -286,14 +367,24 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
                     "texture resource budget exceeded",
                 )?;
                 resources.push(Resource {
-                    side,
+                    width,
+                    height,
                     encoding,
+                    sampler: sampler.clone(),
                     layers: Vec::new(),
                 });
             }
             let layer = u32::try_from(resources[resource].layers.len())?;
             resources[resource].layers.push(bytes);
-            keys.push((key, encoding, resource, layer));
+            keys.push((
+                key,
+                width,
+                height,
+                encoding,
+                sampler.clone(),
+                resource,
+                layer,
+            ));
             (resource, layer)
         };
         let scale = binding.uv().scale();
@@ -317,14 +408,23 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
         ..MaterialStats::default()
     };
     for group in &resources {
+        let layers = u32::try_from(group.layers.len())?;
+        let mip_bytes = if group.width == group.height && is_v1_sampler(&group.sampler) {
+            textures::mip_upload_bytes(group.width, layers)?
+        } else {
+            textures::rect_mip_upload_bytes(group.width, group.height, layers)?
+        };
         stats.texture_bytes = stats
             .texture_bytes
-            .checked_add(
-                textures::mip_upload_bytes(group.side, u32::try_from(group.layers.len())?)? as u64,
-            )
+            .checked_add(mip_bytes as u64)
             .ok_or("GPU-004: mip byte overflow")?;
         require(
-            stats.texture_bytes <= MAX_TEXTURE_BYTES as u64,
+            stats.texture_bytes
+                <= if has_v2 {
+                    MAX_TEXTURE_BYTES_V2
+                } else {
+                    MAX_TEXTURE_BYTES
+                } as u64,
             "aggregate GPU mip budget exceeded",
         )?;
     }
@@ -421,6 +521,7 @@ pub(super) struct MaterialGpu {
     memory: vk::DeviceMemory,
     index_offset: u64,
     pub resources: Vec<Textures>,
+    pub sampling_stats: Vec<super::textures::TextureSamplingStats>,
     draws: Vec<Draw>,
     pub stats: MaterialStats,
 }
@@ -440,7 +541,8 @@ impl MaterialGpu {
         )?;
         for group in &plan.resources {
             require(
-                group.side <= limits.max_image_dimension2_d
+                group.width <= limits.max_image_dimension2_d
+                    && group.height <= limits.max_image_dimension2_d
                     && group.layers.len() <= limits.max_image_array_layers as usize,
                 "device texture dimensions/layers limit",
             )?;
@@ -450,9 +552,11 @@ impl MaterialGpu {
                     .get_physical_device_format_properties(ctx.physical, group.encoding.format())
             }
             .optimal_tiling_features;
-            require(
-                flags.contains(vk::FormatFeatureFlags::SAMPLED_IMAGE),
-                "device does not support requested texture sampling",
+            sampling_caps(
+                &group.sampler,
+                flags,
+                ctx.sampler_anisotropy_limit,
+                limits.max_sampler_lod_bias,
             )?;
         }
         let mut gpu = Self {
@@ -461,16 +565,31 @@ impl MaterialGpu {
             memory: vk::DeviceMemory::null(),
             index_offset: plan.stats.vertex_bytes,
             resources: Vec::with_capacity(plan.resources.len()),
+            sampling_stats: Vec::with_capacity(plan.resources.len()),
             draws: plan.draws,
             stats: plan.stats,
         };
         for group in plan.resources {
-            gpu.resources.push(Textures::from_rgba8_nearest(
-                ctx,
-                group.side,
-                &group.layers,
-                group.encoding,
-            )?);
+            let resource = if group.width == group.height && is_v1_sampler(&group.sampler) {
+                Textures::from_rgba8_nearest(ctx, group.width, &group.layers, group.encoding)?
+            } else {
+                Textures::from_rgba8_sampled(
+                    ctx,
+                    group.width,
+                    group.height,
+                    &group.layers,
+                    group.encoding,
+                    &group.sampler,
+                )?
+            };
+            gpu.resources.push(resource);
+            gpu.sampling_stats.push(
+                gpu.resources
+                    .last()
+                    .ok_or("Missing uploaded material resource")?
+                    .sampling_info
+                    .clone(),
+            );
             gpu.stats.texture_uploads += 1; // from_rgba8 returns only after transfer queue completion.
         }
         // SAFETY: owner stores every allocation immediately; coherent host memory

@@ -181,7 +181,7 @@ fn pending_null_shader_and_unrecognized_template_never_select_a_fallback() {
         {
             match case {
                 1 => *template_id = "unknown/source-shader".into(),
-                2 => *version = "2".into(),
+                2 => *version = "3".into(),
                 _ => *workflow = Workflow::StandardMetallic,
             }
         }

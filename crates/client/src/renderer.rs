@@ -11,6 +11,9 @@ mod material_fixtures;
 mod material_gpu_tests;
 #[path = "renderer/material_pipeline.rs"]
 mod material_pipeline;
+#[cfg(test)]
+#[path = "renderer/material_v2_gpu_tests.rs"]
+mod material_v2_gpu_tests;
 #[allow(dead_code)]
 #[path = "renderer/materials.rs"]
 mod materials;
@@ -35,6 +38,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 pub(crate) use textures::TextureEncoding;
+pub use textures::TextureSamplingStats;
 pub use textures::TextureStats;
 use textures::Textures;
 use winit::window::Window;
@@ -90,6 +94,9 @@ struct DeviceContext {
     /// One means anisotropy was unavailable; otherwise the enabled device
     /// feature and physical sampler limit have both been checked.
     texture_anisotropy: f32,
+    /// Full enabled hardware limit for explicit material requests. Unlike the
+    /// preserved legacy policy this is not capped to eight or silently clamped.
+    sampler_anisotropy_limit: f32,
 }
 impl Drop for DeviceContext {
     fn drop(&mut self) {
@@ -227,6 +234,11 @@ impl DeviceContext {
                 family,
                 name,
                 texture_anisotropy,
+                sampler_anisotropy_limit: if anisotropy_enabled {
+                    props.limits.max_sampler_anisotropy
+                } else {
+                    1.
+                },
             })
         }
     }
@@ -358,6 +370,13 @@ impl Renderer {
         self.material
             .as_ref()
             .map_or_else(MaterialStats::default, |material| material.stats)
+    }
+
+    #[allow(dead_code)]
+    pub fn material_sampler_stats(&self) -> &[TextureSamplingStats] {
+        self.material
+            .as_ref()
+            .map_or(&[], |material| material.sampling_stats.as_slice())
     }
 
     #[allow(dead_code)]
