@@ -1,5 +1,6 @@
-//! Bounded native PCM audit. The decoded waveform is transient and never
-//! returned or published. No external codec process or Unity/CLR is loaded.
+//! Bounded native PCM audit and typed playback import. Audits retain no samples;
+//! explicit decode returns compact interleaved f32 from the same validated WAV.
+//! No external codec process or Unity/CLR is loaded.
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::io::{self, Write};
@@ -26,6 +27,16 @@ pub struct DecodedAudit {
     pub pcm_sha256: String,
     pub finite_samples: bool,
     pub peak_abs: f64,
+}
+
+/// Native interleaved samples, independent of Unity metadata and audio devices.
+/// The caller owns persistence and aggregate bank budgets. Source representation
+/// hashes remain in DecodedAudit; these f32 samples have a separate byte identity.
+#[derive(Debug)]
+pub(super) struct DecodedPcm {
+    pub sample_rate: u32,
+    pub channels: u16,
+    pub samples: Box<[f32]>,
 }
 
 #[derive(Debug, Serialize)]
@@ -89,6 +100,82 @@ pub(super) fn audit(
     expected_channels: u16,
     expected_duration: f64,
 ) -> Result<DecodedAudit> {
+    let output = decoded_wave(
+        payload,
+        decoded_bits,
+        expected_rate,
+        expected_channels,
+        expected_duration,
+    )?;
+    output.analyse(|_| {})
+}
+
+/// Decode once through the audited native path, retaining at most 8MiB of f32
+/// samples. The WAV and f32 output coexist only during this import operation.
+pub(super) fn decode(
+    payload: &Region,
+    decoded_bits: Option<u16>,
+    expected_rate: u32,
+    expected_channels: u16,
+    expected_duration: f64,
+) -> Result<(DecodedAudit, DecodedPcm)> {
+    let output = decoded_wave(
+        payload,
+        decoded_bits,
+        expected_rate,
+        expected_channels,
+        expected_duration,
+    )?;
+    // Validate the actual complete frames, not the caller's duration estimate,
+    // before allocating any retained sample storage.
+    let count = retained_sample_count(output.wave.frames()?, output.wave.channels)?;
+    let mut samples = Vec::new();
+    samples
+        .try_reserve_exact(count)
+        .map_err(|error| format!("Cannot reserve bounded f32 PCM output: {error}"))?;
+    let audit = output.analyse(|value| samples.push(value))?;
+    if samples.len() != count {
+        return Err("Decoded PCM sample count disagrees with complete WAV frames".into());
+    }
+    Ok((
+        audit,
+        DecodedPcm {
+            sample_rate: output.wave.rate,
+            channels: output.wave.channels,
+            samples: samples.into_boxed_slice(),
+        },
+    ))
+}
+
+fn retained_sample_count(frames: u64, channels: u16) -> Result<usize> {
+    if frames == 0 || !matches!(channels, 1 | 2) {
+        return Err("Retained PCM requires nonempty mono/stereo frames".into());
+    }
+    let samples = frames
+        .checked_mul(u64::from(channels))
+        .ok_or("Retained PCM sample count overflow")?;
+    let bytes = samples
+        .checked_mul(size_of::<f32>() as u64)
+        .ok_or("Retained f32 PCM byte count overflow")?;
+    if bytes > MAX_OUTPUT {
+        return Err("Retained f32 PCM exceeds 8MiB output budget".into());
+    }
+    usize::try_from(samples).map_err(|_| "Retained PCM sample count does not fit usize".into())
+}
+
+struct DecodedWave {
+    bytes: Vec<u8>,
+    wave: Wave,
+    codec: &'static str,
+}
+
+fn decoded_wave(
+    payload: &Region,
+    decoded_bits: Option<u16>,
+    expected_rate: u32,
+    expected_channels: u16,
+    expected_duration: f64,
+) -> Result<DecodedWave> {
     if payload.len() > MAX_INPUT {
         return Err("Audio payload exceeds 4MiB input budget".into());
     }
@@ -173,61 +260,80 @@ pub(super) fn audit(
         expected_channels,
         expected_duration,
     )?;
-    let start = usize::try_from(wave.data_offset).map_err(|_| "PCM offset does not fit usize")?;
-    let length =
-        usize::try_from(wave.data_bytes).map_err(|_| "PCM byte count does not fit usize")?;
-    let end = start.checked_add(length).ok_or("PCM byte range overflow")?;
-    let pcm = output
-        .bytes
-        .get(start..end)
-        .ok_or("PCM data is outside decoded WAV")?;
-    let width = usize::from(wave.bits / 8);
-    let mut peak = 0.0_f64;
-    for sample in pcm.chunks_exact(width) {
-        let value = match (wave.format, wave.bits) {
-            (1, 8) => (f64::from(sample[0]) - 128.0) / 128.0,
-            (1, 16) => f64::from(i16::from_le_bytes([sample[0], sample[1]])) / 32768.0,
-            (1, 24) => {
-                let raw = i32::from(sample[0])
-                    | (i32::from(sample[1]) << 8)
-                    | (i32::from(sample[2]) << 16);
-                f64::from((raw << 8) >> 8) / 8388608.0
-            }
-            (1, 32) => {
-                f64::from(i32::from_le_bytes([
-                    sample[0], sample[1], sample[2], sample[3],
-                ])) / 2147483648.0
-            }
-            (3, 32) => f64::from(f32::from_le_bytes([
-                sample[0], sample[1], sample[2], sample[3],
-            ])),
-            _ => return Err("Unsupported PCM sample representation".into()),
-        };
-        if !value.is_finite() {
-            return Err("Decoded PCM contains NaN/Inf samples".into());
-        }
-        peak = peak.max(value.abs());
-    }
-    Ok(DecodedAudit {
-        codec: codec.into(),
-        sample_rate: wave.rate,
-        channels: wave.channels,
-        frames,
-        duration_seconds: frames as f64 / f64::from(wave.rate),
-        pcm_sample_format: match (wave.format, wave.bits) {
-            (1, 8) => "unsigned_pcm8",
-            (1, 16) => "signed_pcm16_le",
-            (1, 24) => "signed_pcm24_le",
-            (1, 32) => "signed_pcm32_le",
-            (3, 32) => "ieee_float32_le",
-            _ => return Err("Unsupported decoded PCM format".into()),
-        }
-        .into(),
-        pcm_bytes: wave.data_bytes,
-        pcm_sha256: format!("{:x}", Sha256::digest(pcm)),
-        finite_samples: true,
-        peak_abs: peak,
+    Ok(DecodedWave {
+        bytes: output.bytes,
+        wave,
+        codec,
     })
+}
+
+impl DecodedWave {
+    /// One scalar reader for audit and playback conversion. Keep f64 audit
+    /// arithmetic unchanged; f32 conversion does not change hash/peak metadata.
+    fn analyse(&self, mut retain_sample: impl FnMut(f32)) -> Result<DecodedAudit> {
+        let wave = &self.wave;
+        let frames = wave.frames()?;
+        let start =
+            usize::try_from(wave.data_offset).map_err(|_| "PCM offset does not fit usize")?;
+        let length =
+            usize::try_from(wave.data_bytes).map_err(|_| "PCM byte count does not fit usize")?;
+        let end = start.checked_add(length).ok_or("PCM byte range overflow")?;
+        let pcm = self
+            .bytes
+            .get(start..end)
+            .ok_or("PCM data is outside decoded WAV")?;
+        let width = usize::from(wave.bits / 8);
+        let mut peak = 0.0_f64;
+        for sample in pcm.chunks_exact(width) {
+            let value = match (wave.format, wave.bits) {
+                (1, 8) => (f64::from(sample[0]) - 128.0) / 128.0,
+                (1, 16) => f64::from(i16::from_le_bytes([sample[0], sample[1]])) / 32768.0,
+                (1, 24) => {
+                    let raw = i32::from(sample[0])
+                        | (i32::from(sample[1]) << 8)
+                        | (i32::from(sample[2]) << 16);
+                    f64::from((raw << 8) >> 8) / 8388608.0
+                }
+                (1, 32) => {
+                    f64::from(i32::from_le_bytes([
+                        sample[0], sample[1], sample[2], sample[3],
+                    ])) / 2147483648.0
+                }
+                (3, 32) => f64::from(f32::from_le_bytes([
+                    sample[0], sample[1], sample[2], sample[3],
+                ])),
+                _ => return Err("Unsupported PCM sample representation".into()),
+            };
+            if !value.is_finite() {
+                return Err("Decoded PCM contains NaN/Inf samples".into());
+            }
+            peak = peak.max(value.abs());
+            // All accepted representations map finite values to finite f32.
+            // Integer max values may round to 1.0; no clipping/normalization of
+            // authored float amplitudes or sign of zero is introduced here.
+            retain_sample(value as f32);
+        }
+        Ok(DecodedAudit {
+            codec: self.codec.into(),
+            sample_rate: wave.rate,
+            channels: wave.channels,
+            frames,
+            duration_seconds: frames as f64 / f64::from(wave.rate),
+            pcm_sample_format: match (wave.format, wave.bits) {
+                (1, 8) => "unsigned_pcm8",
+                (1, 16) => "signed_pcm16_le",
+                (1, 24) => "signed_pcm24_le",
+                (1, 32) => "signed_pcm32_le",
+                (3, 32) => "ieee_float32_le",
+                _ => return Err("Unsupported decoded PCM format".into()),
+            }
+            .into(),
+            pcm_bytes: wave.data_bytes,
+            pcm_sha256: format!("{:x}", Sha256::digest(pcm)),
+            finite_samples: true,
+            peak_abs: peak,
+        })
+    }
 }
 
 fn contract(rate: u32, channels: u16, duration: f64) -> Result<()> {
@@ -824,5 +930,192 @@ mod tests {
         let decoded = audit(&payload, Some(8), 48000, 1, 3.0 / 48000.0).unwrap();
         assert_eq!(decoded.pcm_sample_format, "unsigned_pcm8");
         assert_eq!(decoded.pcm_bytes, 3);
+    }
+
+    fn assert_typed_samples(bytes: Vec<u8>, bits: Option<u16>, channels: u16, expected: &[f32]) {
+        let payload = Region::from_bytes(bytes);
+        let frames = expected.len() / usize::from(channels);
+        let duration = frames as f64 / 48000.0;
+        let metadata_only = audit(&payload, bits, 48000, channels, duration).unwrap();
+        let (report, pcm) = decode(&payload, bits, 48000, channels, duration).unwrap();
+        assert_eq!(pcm.sample_rate, 48000);
+        assert_eq!(pcm.channels, channels);
+        assert_eq!(pcm.samples.len(), expected.len());
+        // Bit comparison also protects the sign of authored floating zero.
+        assert_eq!(
+            pcm.samples
+                .iter()
+                .map(|value| value.to_bits())
+                .collect::<Vec<_>>(),
+            expected
+                .iter()
+                .map(|value| value.to_bits())
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(report.frames, frames as u64);
+        assert_eq!(
+            serde_json::to_value(report).unwrap(),
+            serde_json::to_value(metadata_only).unwrap()
+        );
+    }
+
+    #[test]
+    fn typed_decode_preserves_unsigned8_mono_and_signed_integer_stereo() {
+        assert_typed_samples(
+            wave(1, 8, 48000, 1, &[0, 128, 255]),
+            None,
+            1,
+            &[-1.0, 0.0, 127.0 / 128.0],
+        );
+        let pcm16: Vec<_> = [i16::MIN, -1, 0, 1, 16384, i16::MAX]
+            .into_iter()
+            .flat_map(i16::to_le_bytes)
+            .collect();
+        assert_typed_samples(
+            wave(1, 16, 48000, 2, &pcm16),
+            None,
+            2,
+            &[
+                -1.0,
+                -1.0 / 32768.0,
+                0.0,
+                1.0 / 32768.0,
+                0.5,
+                32767.0 / 32768.0,
+            ],
+        );
+        let pcm24: Vec<_> = [-8388608i32, -1, 0, 1, 4194304, 8388607]
+            .into_iter()
+            .flat_map(|value| {
+                let bytes = value.to_le_bytes();
+                [bytes[0], bytes[1], bytes[2]]
+            })
+            .collect();
+        assert_typed_samples(
+            wave(1, 24, 48000, 2, &pcm24),
+            None,
+            2,
+            &[
+                -1.0,
+                -1.0 / 8388608.0,
+                0.0,
+                1.0 / 8388608.0,
+                0.5,
+                8388607.0 / 8388608.0,
+            ],
+        );
+        let pcm32: Vec<_> = [i32::MIN, -1, 0, 1, 1073741824, i32::MAX]
+            .into_iter()
+            .flat_map(i32::to_le_bytes)
+            .collect();
+        assert_typed_samples(
+            wave(1, 32, 48000, 2, &pcm32),
+            None,
+            2,
+            &[-1.0, -1.0 / 2147483648.0, 0.0, 1.0 / 2147483648.0, 0.5, 1.0],
+        );
+    }
+
+    #[test]
+    fn typed_decode_preserves_float_amplitude_and_authored_negative_zero() {
+        // Gain/clipping policy belongs to the bank/mixer. This bridge preserves
+        // the finite source amplitude even when it exceeds that later contract.
+        let expected = [-0.0f32, 0.5, -0.75, 16.5, f32::MAX, -f32::MAX];
+        let pcm: Vec<_> = expected.into_iter().flat_map(f32::to_le_bytes).collect();
+        assert_typed_samples(wave(3, 32, 48000, 2, &pcm), None, 2, &expected);
+    }
+
+    #[test]
+    fn typed_decode_uses_native_fsb_big_endian_pcm_and_float_conversion() {
+        let expected = [-1.0f32, 0.5, 0.0, 32767.0 / 32768.0];
+        let big: Vec<_> = [i16::MIN, 16384, 0, i16::MAX]
+            .into_iter()
+            .flat_map(i16::to_be_bytes)
+            .collect();
+        let mut payload = fsb_pcm(2, 4, &big);
+        payload[0x20..0x24].copy_from_slice(&1u32.to_le_bytes());
+        assert_typed_samples(payload, Some(16), 1, &expected);
+
+        let expected = [-0.0f32, 0.25, -0.75, 1.5];
+        let big: Vec<_> = expected.into_iter().flat_map(f32::to_be_bytes).collect();
+        let mut payload = fsb_pcm(5, 4, &big);
+        payload[0x20..0x24].copy_from_slice(&1u32.to_le_bytes());
+        assert_typed_samples(payload, Some(32), 1, &expected);
+    }
+
+    #[test]
+    fn typed_decode_rejects_nonfinite_truncated_and_incomplete_pcm_frames() {
+        for sample in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
+            for big_endian in [false, true] {
+                let raw = if big_endian {
+                    sample.to_be_bytes()
+                } else {
+                    sample.to_le_bytes()
+                };
+                let mut fsb = fsb_pcm(5, 1, &raw);
+                fsb[0x20..0x24].copy_from_slice(&u32::from(big_endian).to_le_bytes());
+                assert!(
+                    decode(&Region::from_bytes(fsb), Some(16), 48000, 1, 1.0 / 48000.0).is_err()
+                );
+            }
+            let wave = Region::from_bytes(wave(3, 32, 48000, 1, &sample.to_le_bytes()));
+            assert!(decode(&wave, None, 48000, 1, 1.0 / 48000.0).is_err());
+        }
+        let mut truncated = wave(1, 16, 48000, 1, &[0, 0, 0, 0]);
+        truncated.pop();
+        assert!(
+            decode(
+                &Region::from_bytes(truncated),
+                None,
+                48000,
+                1,
+                2.0 / 48000.0
+            )
+            .is_err()
+        );
+        let partial = Region::from_bytes(wave(1, 16, 48000, 2, &[0; 6]));
+        assert!(decode(&partial, None, 48000, 2, 1.0 / 48000.0).is_err());
+        let excess = Region::from_bytes(fsb_pcm(2, 480001, &[0; 2]));
+        assert!(decode(&excess, Some(16), 48000, 1, 10.0).is_err());
+    }
+
+    #[test]
+    fn typed_pcm_checks_retained_byte_limit_and_overflow_without_allocating() {
+        let max_samples = MAX_OUTPUT / size_of::<f32>() as u64;
+        assert_eq!(
+            retained_sample_count(max_samples, 1).unwrap() as u64,
+            max_samples
+        );
+        assert!(retained_sample_count(max_samples + 1, 1).is_err());
+        assert_eq!(
+            retained_sample_count(max_samples / 2, 2).unwrap() as u64,
+            max_samples
+        );
+        assert!(retained_sample_count(max_samples / 2 + 1, 2).is_err());
+        assert!(retained_sample_count(u64::MAX, 2).is_err());
+        assert!(retained_sample_count(u64::MAX / 2, 1).is_err());
+        assert!(retained_sample_count(0, 1).is_err());
+        assert!(retained_sample_count(1, 0).is_err());
+        assert!(retained_sample_count(1, 3).is_err());
+    }
+
+    #[test]
+    fn typed_decode_retains_exact_ten_second_stereo_frame_count() {
+        let frames = 96000 * 10;
+        let mut source = vec![128u8; frames * 2];
+        source[0] = 0;
+        source[frames * 2 - 1] = 255;
+        let payload = Region::from_bytes(wave(1, 8, 96000, 2, &source));
+        let (audit, pcm) = decode(&payload, None, 96000, 2, 10.0).unwrap();
+        assert_eq!(audit.frames, frames as u64);
+        assert_eq!(pcm.samples.len(), frames * 2);
+        assert_eq!(pcm.samples[0], -1.0);
+        assert_eq!(pcm.samples[frames * 2 - 1], 127.0 / 128.0);
+        assert!(
+            pcm.samples[1..frames * 2 - 1]
+                .iter()
+                .all(|value| *value == 0.0)
+        );
+        assert!(pcm.samples.len() * size_of::<f32>() <= MAX_OUTPUT as usize);
     }
 }

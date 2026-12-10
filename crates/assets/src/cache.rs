@@ -1,4 +1,6 @@
 //! Versioned local preview cache. Original content stays outside the repository.
+/// Native PCM and source sound bindings; independent of the scene schema.
+pub mod audio;
 /// Shared neutral material inputs. This does not change the scene-cache schema.
 pub mod materials;
 

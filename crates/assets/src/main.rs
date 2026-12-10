@@ -22,6 +22,17 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Decode original movement clips into a separate native PCM bank.
+    #[cfg(feature = "import-bundles")]
+    ImportMovementAudio {
+        installation: PathBuf,
+        #[arg(long)]
+        scratch: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "installed-version-unverified")]
+        source_version: String,
+    },
     /// Inventory original movement audio bindings and optionally verify one decode.
     #[cfg(feature = "import-bundles")]
     AuditMovementAudio {
@@ -463,6 +474,22 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     match cli.command {
+        #[cfg(feature = "import-bundles")]
+        Action::ImportMovementAudio {
+            installation,
+            scratch,
+            output,
+            source_version,
+        } => {
+            let report = native_assets::audio_inventory::import_bank(
+                &installation,
+                &scratch,
+                &output,
+                &source_version,
+            )?;
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            Ok(true)
+        }
         #[cfg(feature = "import-bundles")]
         Action::AuditMovementAudio {
             installation,

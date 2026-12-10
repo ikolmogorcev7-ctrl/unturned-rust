@@ -47,6 +47,17 @@ use winit::{
     about = "Native Rust/Vulkan survival development prototype (U3 SDK based)"
 )]
 struct Args {
+    /// Load a separately imported native movement PCM bank.
+    #[arg(long, requires = "scene", conflicts_with_all = ["audio_self_test", "audio_bank_test", "headless"])]
+    audio_bank: Option<PathBuf>,
+    /// Verify original bank clips through native output, then exit before Vulkan.
+    #[arg(long, conflicts_with_all = ["scene", "headless", "load", "save", "frames", "capture", "player_smoke", "audio_self_test"])]
+    audio_bank_test: Option<PathBuf>,
+    #[arg(long, requires = "audio_bank_test")]
+    audio_test_surface: Option<String>,
+    /// Explicit diagnostic override until imported contact surfaces are available.
+    #[arg(long, hide = true, requires = "audio_bank")]
+    audio_surface: Option<String>,
     /// Play quiet synthetic diagnostic tones, verify native callbacks, then exit (no Vulkan).
     #[arg(long, conflicts_with_all = ["scene", "headless", "load", "save", "frames", "capture", "player_smoke"])]
     audio_self_test: bool,
@@ -189,6 +200,8 @@ struct MeshReport {
 
 #[derive(serde::Serialize)]
 struct PlayerReport {
+    audio: Option<audio::PlaybackReport>,
+    audio_surface_override: Option<String>,
     motion_sound: MotionSoundStats,
     motion_sound_errors: u64,
     position: [f32; 3],
@@ -359,6 +372,8 @@ struct App {
     player: Player,
     motion_sound: MotionSoundTracker,
     motion_sound_errors: u64,
+    playback: Option<audio::Playback>,
+    audio_listener: [f32; 3],
     camera_motion: CameraMotion,
     camera_height: CameraHeight,
     stance_controls: StanceControls,
@@ -427,6 +442,8 @@ impl App {
     }
     fn player_report(&self) -> PlayerReport {
         PlayerReport {
+            audio: self.playback.as_ref().map(audio::Playback::report),
+            audio_surface_override: self.args.audio_surface.clone(),
             motion_sound: self.motion_sound.stats(),
             motion_sound_errors: self.motion_sound_errors,
             position: self.player.position,
@@ -624,8 +641,8 @@ impl App {
         }
         self.crouch_ticks += u64::from(self.player.stance() == PlayerStance::Crouch);
         self.prone_ticks += u64::from(self.player.stance() == PlayerStance::Prone);
-        // Read-only observation after the fixed physics tick. Surface/clip bindings
-        // remain unresolved until CONTENT-004; no synthetic cues enter gameplay.
+        // Read-only observation after the fixed physics tick. The ladder's Tile
+        // surface is source-confirmed; ordinary ground awaits CONTENT-005 mapping.
         let sound_sample = MotionSoundSample {
             now: (self.player_ticks + 1) as f64 * f64::from(native_engine::FIXED_DT),
             nominal_speed: if climbing {
@@ -651,9 +668,22 @@ impl App {
             sneaky_mastery: 0.0,
             position: self.player.position,
         };
+        let surface = if climbing {
+            Some("Tile")
+        } else {
+            self.args.audio_surface.as_deref()
+        };
+        // Most recent actual presentation camera, including height smoothing
+        // and ceiling constraints. No additional collision query per audio tick.
+        let listener = self.audio_listener;
+        let playback = &mut self.playback;
         if self
             .motion_sound
-            .advance(sound_sample, |_request| false)
+            .advance(sound_sample, |request| {
+                playback
+                    .as_mut()
+                    .is_some_and(|audio| audio.handle(request, surface, listener))
+            })
             .is_err()
         {
             self.motion_sound_errors = self.motion_sound_errors.saturating_add(1);
@@ -713,6 +743,7 @@ impl App {
         self.camera_height
             .update(self.player.eye_height(), camera_dt);
         let (eye, clamped) = self.camera_sample();
+        self.audio_listener = eye.to_array();
         self.camera_ceiling_clamps += u64::from(clamped);
         // Use the same interpolated feet as the presentation query. A fixed
         // stance transition may span several render frames on a fast monitor.
@@ -994,6 +1025,17 @@ impl ApplicationHandler for App {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
+    if let Some(bank) = &args.audio_bank_test {
+        let report =
+            audio::original_test(bank, args.audio_test_surface.as_deref().unwrap_or("Tile"))
+                .map_err(std::io::Error::other)?;
+        let json = serde_json::to_string_pretty(&report)?;
+        if let Some(path) = &args.report {
+            std::fs::write(path, &json)?;
+        }
+        println!("{json}");
+        return Ok(());
+    }
     if args.audio_self_test {
         let report = audio::self_test().map_err(std::io::Error::other)?;
         let json = serde_json::to_string_pretty(&report)?;
@@ -1092,6 +1134,20 @@ fn run() -> Result<(), Box<dyn Error>> {
         .unwrap_or_default();
     let camera_motion = CameraMotion::new(player.position);
     let initial_eye_height = player.eye_height();
+    let audio_listener =
+        (Vec3::from_array(player.position) + Vec3::Y * initial_eye_height).to_array();
+    let playback = args
+        .audio_bank
+        .as_deref()
+        .map(|path| audio::Playback::load(path, 42))
+        .transpose()
+        .map_err(std::io::Error::other)?;
+    if let Some(error) = playback
+        .as_ref()
+        .and_then(|audio| audio.report().startup_error)
+    {
+        eprintln!("Native audio disabled: {error}");
+    }
     let mut app = App {
         args,
         world,
@@ -1102,6 +1158,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         player,
         motion_sound: MotionSoundTracker::new(0.0)?,
         motion_sound_errors: 0,
+        playback,
+        audio_listener,
         camera_motion,
         camera_height: CameraHeight::new(initial_eye_height),
         stance_controls: StanceControls::default(),

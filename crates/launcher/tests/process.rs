@@ -262,8 +262,32 @@ fn invalid_workers_and_zero_limits_are_rejected_before_launch() {
         vec!["play", "--workers", "65"],
         vec!["smoke", "--ticks", "0"],
         vec!["play", "--frames", "0"],
+        vec!["play", "--audio-bank", "missing.native-audio.bank"],
     ] {
         let output = launcher().args(args).output().unwrap();
         assert_eq!(output.status.code(), Some(2));
     }
+}
+
+#[test]
+fn audio_bank_and_scene_paths_are_forwarded_as_separate_os_arguments() {
+    let scene = "Tutorial ' & тест.native-scene.json";
+    let bank = "Original sounds ' & тест.native-audio.bank";
+    let output = launcher()
+        .arg("--client")
+        .arg(stub_client())
+        .args(["play", "--scene", scene, "--audio-bank", bank, "--uncapped"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    let args: Vec<_> = stdout.lines().collect();
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["ARG:--scene", &format!("ARG:{scene}")])
+    );
+    assert!(
+        args.windows(2)
+            .any(|pair| pair == ["ARG:--audio-bank", &format!("ARG:{bank}")])
+    );
 }

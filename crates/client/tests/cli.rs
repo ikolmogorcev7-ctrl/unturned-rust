@@ -133,12 +133,35 @@ fn invalid_cli_inputs_fail_before_starting_a_run() {
         vec!["--headless", "--frames", "90", "--recreate-at-frame", "30"],
         vec!["--frames", "90", "--recreate-at-frame", "0"],
         vec!["--unknown-native-option"],
+        vec!["--headless", "--audio-bank", "missing.native-audio.bank"],
+        vec![
+            "--headless",
+            "--audio-bank-test",
+            "missing.native-audio.bank",
+        ],
+        vec!["--audio-surface", "Tile"],
+        vec!["--audio-test-surface", "Tile"],
     ] {
         let output = client().args(&args).output().unwrap();
         assert_eq!(output.status.code(), Some(2), "arguments: {args:?}");
         assert!(output.stdout.is_empty());
         assert!(!output.stderr.is_empty());
     }
+}
+
+#[test]
+fn invalid_original_audio_bank_fails_before_device_or_vulkan_start() {
+    let directory = tempfile::tempdir().unwrap();
+    let bank = directory.path().join("bad.native-audio.bank");
+    std::fs::write(&bank, b"bad bank").unwrap();
+    let output = client()
+        .arg("--audio-bank-test")
+        .arg(bank)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("Vulkan"));
 }
 
 #[test]

@@ -5,7 +5,9 @@
 use std::{fmt, sync::Arc};
 
 pub(crate) const MAX_VOICES: usize = 32;
-const MAX_CLIPS: usize = 256;
+// The complete verified movement catalogue has366 clips/~28MiB. Preserve every
+// authored slot while keeping the existing32MiB PCM limit and32voice budget.
+const MAX_CLIPS: usize = native_assets::cache::audio::MAX_CLIPS;
 const MAX_CLIP_BYTES: usize = 16 * 1024 * 1024;
 const MAX_BANK_BYTES: usize = 32 * 1024 * 1024;
 const MIN_SAMPLE_RATE: u32 = 8_000;
@@ -126,7 +128,7 @@ impl fmt::Debug for ClipBank {
 impl ClipBank {
     pub(crate) fn new(clips: Vec<PcmClip>) -> Result<Self, String> {
         if clips.len() > MAX_CLIPS {
-            return Err("PCM bank exceeds 256 clips".into());
+            return Err("PCM bank exceeds 512 clips".into());
         }
         let mut bytes = 0usize;
         for clip in &clips {
@@ -383,9 +385,9 @@ mod tests {
         assert_eq!(mixer.next_stereo(), [0.0; 2]);
         assert_eq!(mixer.stats().rendered_frames, 1);
         assert!(mixer.apply(Command::StopAll));
-        let clips = (0..256).map(|_| clip(1, 8000, &[0.0])).collect();
-        assert_eq!(ClipBank::new(clips).unwrap().len(), 256);
-        let clips = (0..257).map(|_| clip(1, 8000, &[0.0])).collect();
+        let clips = (0..MAX_CLIPS).map(|_| clip(1, 8000, &[0.0])).collect();
+        assert_eq!(ClipBank::new(clips).unwrap().len(), MAX_CLIPS);
+        let clips = (0..=MAX_CLIPS).map(|_| clip(1, 8000, &[0.0])).collect();
         assert!(ClipBank::new(clips).is_err());
         for rate in [0, 7999, 192001] {
             assert!(Mixer::new(Arc::clone(&bank), rate).is_err());

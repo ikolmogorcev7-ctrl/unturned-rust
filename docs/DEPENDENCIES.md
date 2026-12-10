@@ -95,7 +95,7 @@ SPDX-выражение лицензии конкретного пакета
 | raw-window-handle | 0.6.2 | Передача оконных дескрипторов |
 | glam | 0.30.10 | Векторы/матрицы камеры и преобразования импорта |
 | naga | 27.0.3 | Сборка своих WGSL-шейдеров в SPIR-V, build dependency |
-| cpal | **=0.18.2**, Apache-2.0 | Нативное WASAPI/ALSA output; устройство открывается только явным audio self-test до source bindings |
+| cpal | **=0.18.2**, Apache-2.0 | Нативное WASAPI/ALSA output; opt-in diagnostics/game --audio-bank, headless без устройства |
 | rtrb | **=0.4.0**, MIT OR Apache-2.0 | Bounded SPSC128 commands между управляющим и audio callback потоком |
 | png | 0.18.1 | Сохранение Vulkan readback и проверка изображения |
 | clap | 4.6.10 | CLI клиента, лаунчера, импортера |

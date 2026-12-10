@@ -1061,3 +1061,26 @@ job PASS на exact heads. Независимое receipt review провери�
 границы без blockers. Итог: reports/2026-12-10-integration-4.json.
 CONTENT-005/GPU-006 можно начинать после ff-only своих чистых веток; main и
 пользовательская release54e247b не менялись. Ведущий следующий AUDIO-001B.
+
+## AUDIO-001B1: импорт и native original output — 10 декабря 2026
+
+Пользователь подтвердил продолжение звука и запуск внешних CONTENT-005/GPU-006;
+их worktrees не менялись. Typed PCM bridge, independent native bank, source
+selection/RNG/nullslots/ACK и opt-in client/launcher wiring реализованы.
+Movement closure366clips/366slots/29definitions/24surfaces:28994260f32bytes;
+cap256→512 с прежним32MiB/32voices/SPSC128. Bones отдельно.
+
+Первый run поймал Windows trailingdot normalization в output guard; raw spelling
+проверяется доabsolute. Повторный509ordinary/40reused PASS. Три independent
+source/code reviews без blockers; fake fresh objecthash comparison удалён:
+encoded range hash свежий, object bytes покрыты финальным container fingerprint.
+Original full import PASS/source unchanged; bankSHA61f850ce,29183175bytes.
+Native Tile walk/run/landing3scheduled/3completed,49callbacks/24096frames,
+23986non-silent,errors0. Bank/rawPCM толькоlocalD; .gitignore защищает extension.
+
+Ground unknown до CONTENT-005, source-confirmed Tile толькоladder; explicit hidden
+surface override лишь diagnostic, виден в report. Desktop release54e247b прежняя.
+Movingattached3D/UnityDSP не заявлены; onsetdistance/centredpan описаны в AUDIO.
+Clippy-Dwarnings PASS после перехода наas_chunks и docparagraph fix. Release/CI
+и Vulkan gameplay smoke ещё выполняются на этой записи; повторяются только9
+cache tests для изменённых chunk loops, общий509test run уже прошёл.

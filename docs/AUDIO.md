@@ -67,7 +67,7 @@ CPAL `=0.18.2`, default-features=false: WASAPI Windows/ALSA Linux. rtrb `=0.4.0`
 и join-ит callback перед освобождением queue/bank у владельца. Трёхсекундный
 activation/callback-progress timeout не ограничивает системный shutdown join.
 
-PCM: finite samples±16,mono/stereo8..192kHz,≤10s/16MiB на клип,256clips/32MiB
+PCM: finite samples±16,mono/stereo8..192kHz,≤10s/16MiB на клип,512clips/32MiB
 на банк; checked sizes перед compaction. Gain0..1,pan−1..1,pitch0.25..4.
 Linear interpolation и простой stereo pan не воспроизводят Unity DSP/3D.
 Endpoint рассчитывается точно из dyadic f32 pitch через u128 ceil, без лишнего
@@ -76,7 +76,7 @@ silent, mono — average. Non-silent diagnostic считает записанн�
 downmix/quantization. Успешные callbacks не доказывают физическую слышимость.
 
 Тесты работают offline без устройства. Native diagnostic — отдельный opt-in
-запуск; обычный headless/gameplay пока не открывает аудиоустройство.
+запуск; headless без устройства, game открывает output только с --audio-bank.
 
 ## Зависимости и лицензии
 
@@ -113,7 +113,7 @@ AUDIO-001B разделяется по зависимости данных:
 4. Listener/attached3D/attenuation подключаются с отдельными проверяемыми
    границами относительно Unity DSP. Текущий mixer pan не объявляется 3D parity.
 
-366movement clips не помещаются целиком в текущий cap256/32MiB. Для первого
+Исторический cap256 не вмещал366movement clips. До B1 для первого
 Tutorial slice строить полное closure действительно используемых surface
 definitions с исходным порядком и всеми clip slots; если оно превышает cap,
 сначала отдельное обоснование/измерение нового бюджета. Нельзя молча обрезать
@@ -121,3 +121,49 @@ definitions с исходным порядком и всеми clip slots; ес�
 Importer source handlers остаются у ведущего в audio_inventory/audio_audit;
 Agent2 не меняет эти файлы и assets/main.rs, ведущий не меняет параллельно
 surface exports в assets/lib.rs/bundle.rs. Подробные назначения — TASKS.
+
+## AUDIO-001B1: оригинальный банк и воспроизведение
+
+Полный movement closure:366unique clips/366slots,29definitions,24surfaces,
+28994260f32bytes. Cap256→512 обоснован фактическим объёмом;32MiB/32voices/
+SPSC128 прежние, slots не урезаны. Bones injury clip остаётся отдельным inventory.
+
+`cache::audio` immutable format1: NATPCM01/u32LE JSONlength/bounded compactJSON
+≤2MiB/contiguous interleavedf32LE≤32MiB. Native hash отдельно от encoded/source
+PCM hash. Counts/links/provenance/offsets/finite проверяются до retained allocation,
+streaming hash pass и повторная проверка чтения; create-new atomic output.
+Caller path проверяется до Windows normalization (trailingdot regression fix).
+
+`native-assets import-movement-audio INSTALL --scratch D:\... --output
+D:\...\movement.native-audio.bank` использует прежний audited graph и decoder.
+Typed decode≤8MiB сохраняет signedzero/PCM normalization/float values; обычный
+audit не выделяет f32. Финальные source fingerprints проверяются до публикации.
+Payload толькоlocalD; extension в .gitignore, новых dependencies/lock changes нет.
+
+Selection переносит positional shuffle, null/duplicate slots и shared definition
+cycle state. Предыдущий последний SLOT исключается из frontswap, не все равные
+ClipIds.2slots допускают repeats; null расходуетslot безpitch RNG. NativeSplitMix64
+deterministic, без обещания Unity RNG bitsequence. Logical ACK после nonnull
+selection независимо от device/distance/queue; physics/landing timer прежние.
+
+--audio-bank читает только native format. --audio-bank-test BANK
+[--audio-test-surface Tile] до Vulkan проверяет original walk/run/landing через
+WASAPI. Launcher передаёт bank отдельным OS argument. Device failure отключает
+звук с report. Source position=parent.position/parent transform, spatialBlend1,
+Doppler0, actual MainCamera listener, linearrolloff1..32/1..24 подтвержденыSDK.
+Native local cue пока centred с linear envelope на onset, не полная moving
+attached3D/Unity spatializer/mixer DSP. Listener — последняя rendered camera с
+height interpolation/ceiling constraint. Volume доdistance ограничен0..1 по
+[AudioSource.volume2022.3](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/AudioSource-volume.html);
+[Linear mode](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/AudioRolloffMode.Linear.html).
+
+Ladder Tile подтверждён source; обычный ground ждёт CONTENT-005. Hidden
+--audio-surface — explicit diagnostic override, виден в PlayerReport, не proof
+physical mapping; пользовательский launcher его не включает.
+
+Локально509ordinary/40reused PASS после pathfix. Original import всех366 клипов
+PASS/source unchanged: bank29183175bytes,metadata188903,
+SHA25661f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf.
+Native Tile walk/run/landing:3scheduled/3completed,49callbacks/24096frames,
+23986non-silent,errors0. Это output proof, не физическая слышимость. Release/CI/
+GPU gameplay smoke сохраняются следующим checkpoint.
