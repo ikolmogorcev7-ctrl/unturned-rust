@@ -1,20 +1,25 @@
 mod camera;
+mod locomotion_probe;
 mod renderer;
 mod scene;
+mod stance_controls;
 
-use camera::CameraMotion;
+use camera::{CameraHeight, CameraMotion, camera_overlaps_solids, eye_position};
 use clap::Parser;
 use glam::Vec3;
+use locomotion_probe::StanceProbe;
 use native_assets::cache::SceneCache;
 use native_engine::collision::StaticTriangleScene;
 use native_engine::ladder::{LadderInput, LadderVolume, MAX_CLIMB_PITCH, MIN_CLIMB_PITCH};
+use native_engine::stance::PlayerStance;
 use native_engine::terrain::HeightField;
 use native_engine::{
     Aabb, Simulator, World,
-    player::{PLAYER_EYE_HEIGHT, Player, PlayerInput},
+    player::{Player, PlayerInput, StanceChange},
 };
 use renderer::Renderer;
 use scene::SceneGeometry;
+use stance_controls::{StanceControls, StanceKey};
 use std::{
     collections::HashSet,
     error::Error,
@@ -57,6 +62,9 @@ struct Args {
     /// Internal traversal probe; default scripted forward motion lasts 90 ticks.
     #[arg(long, hide = true, requires = "player_smoke", value_parser = clap::value_parser!(u64).range(1..=60000))]
     smoke_move_ticks: Option<u64>,
+    /// Internal probe: lower at tick 30, attempt standing at 120..150 and after traversal.
+    #[arg(long, hide = true, requires = "player_smoke")]
+    stance_smoke: Option<StanceProbe>,
     /// Internal GPU probe for swapchain rebuilds without UI automation.
     #[arg(long, hide = true, requires = "frames", conflicts_with = "headless", value_parser = clap::value_parser!(u64).range(1..))]
     recreate_at_frame: Option<u64>,
@@ -175,6 +183,15 @@ struct PlayerReport {
     ladder_attachments: u64,
     ladder_exits: u64,
     climb_up_distance: f32,
+    stance: &'static str,
+    collider_height: f32,
+    stance_changes: u64,
+    blocked_stand_attempts: u64,
+    crouch_ticks: u64,
+    prone_ticks: u64,
+    minimum_camera_height: f32,
+    camera_ceiling_clamps: u64,
+    camera_clearance_violations: Option<u64>,
 }
 
 struct GpuInfo {
@@ -299,6 +316,16 @@ struct App {
     keys: HashSet<KeyCode>,
     player: Player,
     camera_motion: CameraMotion,
+    camera_height: CameraHeight,
+    stance_controls: StanceControls,
+    input_started: Instant,
+    stance_changes: u64,
+    blocked_stand_attempts: u64,
+    crouch_ticks: u64,
+    prone_ticks: u64,
+    minimum_camera_height: f32,
+    camera_ceiling_clamps: u64,
+    camera_clearance_violations: u64,
     jump_pending: bool,
     mouse_captured: bool,
     player_ticks: u64,
@@ -331,7 +358,7 @@ struct App {
 }
 
 impl App {
-    fn eye(&self) -> Vec3 {
+    fn camera_sample(&self) -> (Vec3, bool) {
         // Scripted GPU probes deliberately use one whole tick per frame. Real
         // presentation interpolates the last two completed 60Hz physics states.
         let alpha = if self.args.player_smoke && !self.args.realtime_player_smoke {
@@ -339,7 +366,15 @@ impl App {
         } else {
             self.accumulator.as_secs_f64() * 60.
         };
-        self.camera_motion.sample(alpha) + Vec3::Y * PLAYER_EYE_HEIGHT
+        eye_position(
+            self.camera_motion.sample(alpha),
+            self.camera_height.height(),
+            &self.world.obstacles,
+            self.triangle_scene.as_ref(),
+        )
+    }
+    fn eye(&self) -> Vec3 {
+        self.camera_sample().0
     }
     fn player_report(&self) -> PlayerReport {
         PlayerReport {
@@ -362,6 +397,18 @@ impl App {
             ladder_attachments: self.ladder_attachments,
             ladder_exits: self.ladder_exits,
             climb_up_distance: self.climb_up_distance,
+            stance: self.player.stance().as_str(),
+            collider_height: self.player.height(),
+            stance_changes: self.stance_changes,
+            blocked_stand_attempts: self.blocked_stand_attempts,
+            crouch_ticks: self.crouch_ticks,
+            prone_ticks: self.prone_ticks,
+            minimum_camera_height: self.minimum_camera_height,
+            camera_ceiling_clamps: self.camera_ceiling_clamps,
+            camera_clearance_violations: self
+                .args
+                .stance_smoke
+                .map(|_| self.camera_clearance_violations),
         }
     }
     fn capture_mouse(&mut self, capture: bool) {
@@ -379,9 +426,28 @@ impl App {
         }
     }
     fn step_player(&mut self) {
+        let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);
+        let scripted_moving = if self.args.stance_smoke.is_some() {
+            StanceProbe::moving(self.player_ticks, move_ticks)
+        } else {
+            self.player_ticks < move_ticks
+        };
+        let desired = if let Some(probe) = self.args.stance_smoke {
+            probe.desired(self.player_ticks, move_ticks)
+        } else {
+            self.stance_controls.sample(
+                self.player.stance(),
+                self.jump_pending || self.keys.contains(&KeyCode::Space),
+                self.player.is_climbing(),
+                self.input_started.elapsed(),
+            )
+        };
+        // The engine resolves automatic ladder entry before ground stance
+        // requests, matching SDK stance.simulate's order before movement.
+        self.player.request_stance(desired);
         let input = if self.args.player_smoke {
             PlayerInput {
-                wish_direction: if self.player_ticks < self.args.smoke_move_ticks.unwrap_or(90) {
+                wish_direction: if scripted_moving {
                     if self.imported_scene.is_some() {
                         [self.yaw.sin(), -self.yaw.cos()]
                     } else {
@@ -391,7 +457,7 @@ impl App {
                     [0.; 2]
                 },
                 sprint: true,
-                jump: self.player_ticks == 30,
+                jump: self.args.stance_smoke.is_none() && self.player_ticks == 30,
             }
         } else {
             let forward = Vec3::new(self.yaw.sin(), 0., -self.yaw.cos());
@@ -410,7 +476,7 @@ impl App {
             PlayerInput {
                 wish_direction: [wish.x, wish.z],
                 sprint: self.keys.contains(&KeyCode::ShiftLeft),
-                jump: std::mem::take(&mut self.jump_pending),
+                jump: std::mem::take(&mut self.jump_pending) || self.keys.contains(&KeyCode::Space),
             }
         };
         let previous = self.player.position;
@@ -419,11 +485,7 @@ impl App {
         let ladder_input = LadderInput {
             view_forward: [self.yaw.sin(), -self.yaw.cos()],
             forward: if self.args.player_smoke {
-                if self.player_ticks < self.args.smoke_move_ticks.unwrap_or(90) {
-                    1.
-                } else {
-                    0.
-                }
+                if scripted_moving { 1. } else { 0. }
             } else {
                 u8::from(self.keys.contains(&KeyCode::KeyW)) as f32
                     - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32
@@ -440,6 +502,13 @@ impl App {
             );
         } else {
             self.player.step(input, &self.world.obstacles);
+        }
+        match self.player.last_stance_change() {
+            StanceChange::Applied => self.stance_changes += 1,
+            StanceChange::BlockedByGeometry if desired == PlayerStance::Stand => {
+                self.blocked_stand_attempts += 1;
+            }
+            _ => {}
         }
         // The prototype floor is finite. Keep the controller on its visible playground.
         for axis in [0, 2].into_iter().filter(|_| self.terrain.is_none()) {
@@ -468,6 +537,8 @@ impl App {
         if was_climbing || climbing {
             self.climb_up_distance += (self.player.position[1] - previous[1]).max(0.);
         }
+        self.crouch_ticks += u64::from(self.player.stance() == PlayerStance::Crouch);
+        self.prone_ticks += u64::from(self.player.stance() == PlayerStance::Prone);
         self.player_ticks += 1;
         self.camera_motion.record_tick(self.player.position);
     }
@@ -499,7 +570,7 @@ impl App {
         if self.keys.contains(&KeyCode::ArrowDown) {
             self.pitch -= dt;
         }
-        self.pitch = self.pitch.clamp(-1.5, 1.5);
+        self.pitch = self.pitch.clamp(-1.569, 1.569);
         if self.args.player_smoke && !self.args.realtime_player_smoke {
             if self.last_scripted_frame != Some(self.frames) {
                 self.step_player();
@@ -515,16 +586,47 @@ impl App {
                 self.accumulator -= step;
             }
         }
-        let eye = self.eye();
+        let camera_dt = if self.args.player_smoke && !self.args.realtime_player_smoke {
+            1. / 60.
+        } else {
+            dt
+        };
+        self.camera_height
+            .update(self.player.eye_height(), camera_dt);
+        let (eye, clamped) = self.camera_sample();
+        self.camera_ceiling_clamps += u64::from(clamped);
+        // Use the same interpolated feet as the presentation query. A fixed
+        // stance transition may span several render frames on a fast monitor.
+        let alpha = if self.args.player_smoke && !self.args.realtime_player_smoke {
+            1.
+        } else {
+            self.accumulator.as_secs_f64() * 60.
+        };
+        let eye_height = eye.y - self.camera_motion.sample(alpha).y;
+        self.minimum_camera_height = self.minimum_camera_height.min(eye_height);
+        if clamped {
+            self.camera_height.limit(eye_height);
+        }
+        if self.args.stance_smoke.is_some() {
+            self.camera_clearance_violations += u64::from(camera_overlaps_solids(
+                eye,
+                &self.world.obstacles,
+                self.triangle_scene.as_ref(),
+            ));
+        }
         if self.player.is_climbing() {
             self.pitch = self.pitch.clamp(MIN_CLIMB_PITCH, MAX_CLIMB_PITCH);
+        } else {
+            let [minimum, maximum] = self.player.stance().pitch_limits_radians();
+            // Avoid the view matrix singularity at exactly vertical pitch.
+            self.pitch = self.pitch.clamp(minimum.max(-1.569), maximum.min(1.569));
         }
         let forward = self.forward();
         let window = self.window.as_ref().unwrap();
         if self.last_title.elapsed() >= Duration::from_millis(250) {
-            window.set_title(&format!("Native Survival | WASD move, Shift sprint, Space jump | {} | X {:.1} Y {:.1} Z {:.1} | {}",
+            window.set_title(&format!("Native Survival | WASD, Shift, Space, X crouch, Z prone | {} | X {:.1} Y {:.1} Z {:.1} | {} {}",
                 if self.mouse_captured { "Esc: release mouse" } else { "Click: mouse look; Esc: quit" },
-                self.player.position[0], self.player.position[1], self.player.position[2], if self.player.is_climbing() { "Climbing: W/S, turn away to release" } else if self.player.grounded { "Grounded" } else { "Airborne" }));
+                self.player.position[0], self.player.position[1], self.player.position[2], self.player.stance().as_str(), if self.player.is_climbing() { "Climbing: W/S, turn away to release" } else if self.player.grounded { "Grounded" } else { "Airborne" }));
             self.last_title = Instant::now();
         }
         let size = window.inner_size();
@@ -612,6 +714,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(false) => {
                 self.keys.clear();
                 self.jump_pending = false;
+                self.stance_controls.cancel_keys();
                 self.capture_mouse(false);
             }
             WindowEvent::MouseInput {
@@ -619,10 +722,30 @@ impl ApplicationHandler for App {
                 button: MouseButton::Left,
                 ..
             } => self.capture_mouse(true),
-            WindowEvent::KeyboardInput { event, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
+                    let pressed = event.state == ElementState::Pressed;
+                    if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
+                        let stance_key = match key {
+                            KeyCode::KeyX => Some(StanceKey::Crouch),
+                            KeyCode::KeyZ => Some(StanceKey::Prone),
+                            KeyCode::KeyO => Some(StanceKey::Combined),
+                            _ => None,
+                        };
+                        if let Some(key) = stance_key {
+                            self.stance_controls.key_event(
+                                key,
+                                pressed,
+                                self.input_started.elapsed(),
+                            );
+                        }
+                    }
                     if event.state == ElementState::Pressed {
-                        if key == KeyCode::Escape && !event.repeat {
+                        if key == KeyCode::Escape && !event.repeat && !is_synthetic {
                             if self.mouse_captured {
                                 self.capture_mouse(false);
                             } else {
@@ -630,7 +753,11 @@ impl ApplicationHandler for App {
                             }
                             return;
                         }
-                        if key == KeyCode::Space && !event.repeat && !self.keys.contains(&key) {
+                        if key == KeyCode::Space
+                            && !event.repeat
+                            && !is_synthetic
+                            && !self.keys.contains(&key)
+                        {
                             self.jump_pending = true;
                         }
                         self.keys.insert(key);
@@ -660,7 +787,7 @@ impl ApplicationHandler for App {
             && let DeviceEvent::MouseMotion { delta } = event
         {
             self.yaw += delta.0 as f32 * 0.002;
-            self.pitch = (self.pitch - delta.1 as f32 * 0.002).clamp(-1.5, 1.5);
+            self.pitch = (self.pitch - delta.1 as f32 * 0.002).clamp(-1.569, 1.569);
         }
     }
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
@@ -779,6 +906,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         .transpose()?
         .unwrap_or_default();
     let camera_motion = CameraMotion::new(player.position);
+    let initial_eye_height = player.eye_height();
     let mut app = App {
         args,
         world,
@@ -788,6 +916,16 @@ fn run() -> Result<(), Box<dyn Error>> {
         keys: HashSet::new(),
         player,
         camera_motion,
+        camera_height: CameraHeight::new(initial_eye_height),
+        stance_controls: StanceControls::default(),
+        input_started: Instant::now(),
+        stance_changes: 0,
+        blocked_stand_attempts: 0,
+        crouch_ticks: 0,
+        prone_ticks: 0,
+        minimum_camera_height: initial_eye_height,
+        camera_ceiling_clamps: 0,
+        camera_clearance_violations: 0,
         jump_pending: false,
         mouse_captured: false,
         player_ticks: 0,

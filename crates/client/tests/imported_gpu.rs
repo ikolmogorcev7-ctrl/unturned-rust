@@ -129,6 +129,54 @@ fn ladder_fixture() -> SceneCache {
     scene
 }
 
+/// A physical low roof with matching visible faces. Its entrance leaves the
+/// initial standing body outside; lowering starts just before the camera passes
+/// the edge, so this also exercises camera clearance during its height blend.
+fn stance_fixture(mode: &str, clearance: f32) -> SceneCache {
+    let mut scene = imported_fixture();
+    scene.map = format!("synthetic-{mode}-clearance");
+    scene.terrain.heights.fill(0.);
+    scene.spawn = [0., 0., 0.45];
+    scene.vertices.truncate(scene.terrain_vertices);
+    for vertex in &mut scene.vertices {
+        vertex.position[1] = 0.;
+    }
+    let bounds = [[-2., clearance, -7.], [2., clearance + 0.25, 0.]];
+    let corners: [[f32; 3]; 8] = std::array::from_fn(|bits| {
+        std::array::from_fn(|axis| bounds[usize::from(bits & (1 << axis) != 0)][axis])
+    });
+    for face in [
+        [0, 4, 6, 2],
+        [1, 3, 7, 5],
+        [0, 1, 5, 4],
+        [2, 6, 7, 3],
+        [0, 2, 3, 1],
+        [4, 5, 7, 6],
+    ] {
+        for (corner, uv) in [face[0], face[1], face[2], face[0], face[2], face[3]]
+            .into_iter()
+            .zip([[0., 0.], [1., 0.], [1., 1.], [0., 0.], [1., 1.], [0., 1.]])
+        {
+            scene.vertices.push(RenderVertex {
+                position: corners[corner],
+                color: [1.; 3],
+                uv,
+                texture: 1,
+            });
+        }
+    }
+    scene.instances = vec![Instance {
+        id: format!("synthetic/{mode}-ceiling/1"),
+        asset_guid: "3".repeat(32),
+        asset_name: format!("synthetic-{mode}-ceiling"),
+        vertices: [6, 42],
+    }];
+    scene.triangle_colliders.clear();
+    scene.box_colliders = vec![bounds];
+    scene.ladders.clear();
+    scene
+}
+
 struct ImportedGpuRun {
     _temp: tempfile::TempDir,
     report: serde_json::Value,
@@ -136,6 +184,10 @@ struct ImportedGpuRun {
 }
 
 fn run_imported_gpu(scene: SceneCache) -> ImportedGpuRun {
+    run_imported_gpu_script(scene, 90, &[])
+}
+
+fn run_imported_gpu_script(scene: SceneCache, frames: u64, script_args: &[&str]) -> ImportedGpuRun {
     let temp = tempfile::Builder::new()
         .prefix("native imported scene ' & Русский ")
         .tempdir()
@@ -152,9 +204,9 @@ fn run_imported_gpu(scene: SceneCache) -> ImportedGpuRun {
         .current_dir(temp.path())
         .arg("--scene")
         .arg(&scene_path)
+        .arg("--frames")
+        .arg(frames.to_string())
         .args([
-            "--frames",
-            "90",
             "--player-smoke",
             "--validation",
             "--workers",
@@ -166,6 +218,7 @@ fn run_imported_gpu(scene: SceneCache) -> ImportedGpuRun {
             "--height",
             "360",
         ])
+        .args(script_args)
         .arg("--capture")
         .arg(&capture_path)
         .arg("--report")
@@ -350,4 +403,80 @@ fn imported_ladder_climbs_and_steps_onto_landing_through_swapchain_recreation() 
         run.capture_path.is_file(),
         "Vulkan run must capture its completed frame"
     );
+}
+
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn imported_stances_pass_low_roofs_without_camera_clipping_or_extra_uploads() {
+    for (mode, clearance, move_ticks, frames, eye, tick_counter) in [
+        ("crouch", 1.5, 300, 420, 1.2, "crouch_ticks"),
+        ("prone", 1.05, 600, 720, 0.35, "prone_ticks"),
+    ] {
+        let move_ticks = move_ticks.to_string();
+        let run = run_imported_gpu_script(
+            stance_fixture(mode, clearance),
+            frames,
+            &["--stance-smoke", mode, "--smoke-move-ticks", &move_ticks],
+        );
+        let report = &run.report;
+        assert_eq!(report["mode"], "vulkan");
+        assert_eq!(report["validation_enabled"], true);
+        assert_eq!(report["validation_errors"], 0);
+        assert_eq!(report["presented_frames"], frames);
+        assert_eq!(report["bodies"], 0);
+        assert_eq!(report["forced_swapchain_recreation"], true);
+        assert!(report["swapchain_builds"].as_u64().unwrap() >= 2);
+        assert_eq!(report["scene"]["cache_schema"], SCHEMA);
+        assert_eq!(report["scene"]["ladders"], 0);
+        assert_eq!(report["scene"]["box_colliders"], 1);
+        let mesh = &report["mesh"];
+        assert_eq!(mesh["static_vertices"], 42);
+        assert_eq!(mesh["dynamic_vertices"], 0);
+        assert_eq!(mesh["static_geometry_builds"], 1);
+        assert_eq!(mesh["dynamic_geometry_builds"], 0);
+        assert_eq!(mesh["static_uploads"], 1);
+        assert_eq!(mesh["dynamic_uploads"], 0);
+        assert_eq!(
+            mesh["uploaded_vertex_bytes"].as_u64().unwrap(),
+            42 * report["vertex_stride"].as_u64().unwrap(),
+        );
+        let player = &report["player"];
+        assert_eq!(player["scripted"], true);
+        assert_eq!(player["ticks"], frames);
+        assert_eq!(player["jumps_started"], 0);
+        assert_eq!(player["stance"], "stand");
+        assert_eq!(player["collider_height"], 2.0);
+        assert!(player["stance_changes"].as_u64().unwrap() >= 2);
+        assert!(player["blocked_stand_attempts"].as_u64().unwrap() >= 1);
+        assert!(player[tick_counter].as_u64().unwrap() > 0);
+        assert_eq!(player["grounded"], true);
+        let minimum_eye = player["minimum_camera_height"].as_f64().unwrap();
+        assert!(
+            (minimum_eye - eye).abs() < 0.03,
+            "{mode} camera must settle at its SDK eye height: {minimum_eye}",
+        );
+        assert!(
+            player["camera_ceiling_clamps"].as_u64().unwrap() > 0,
+            "the close roof entrance must exercise camera clearance during its height blend",
+        );
+        assert_eq!(
+            player["camera_clearance_violations"], 0,
+            "independent near-view geometry checks must stay clear on every presented frame",
+        );
+        let position = player["position"].as_array().unwrap();
+        assert!(position[0].as_f64().unwrap().abs() < 0.0001);
+        assert!(position[1].as_f64().unwrap().abs() < 0.0001);
+        assert!(
+            position[2].as_f64().unwrap() < -7.4,
+            "{mode} must finish beyond the roof with room to restore the full standing body",
+        );
+        let camera = player["camera_position"].as_array().unwrap();
+        assert_eq!(position[0], camera[0]);
+        assert_eq!(position[2], camera[2]);
+        assert!(
+            (camera[1].as_f64().unwrap() - position[1].as_f64().unwrap() - 1.75).abs() < 0.01,
+            "camera must smoothly return to standing eye height after leaving the roof",
+        );
+        assert!(run.capture_path.is_file());
+    }
 }

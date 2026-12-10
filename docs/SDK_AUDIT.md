@@ -186,3 +186,12 @@ normal/transparency, точные terrain materials вместо preview bake 51
 Обычного ступенчатого марша в Tutorial нет; лестничные марши проверяются на
 синтетической геометрии, а оригинальная карта — по реальным лестницам/бортикам.
 Объём, source refs и ограничения AABB/capsule: [STAIRS_AND_LADDERS.md](STAIRS_AND_LADDERS.md).
+
+## Актуальное дополнение: STAND/CROUCH/PRONE
+
+Сверены размеры формы, скорости, eye heights/pitch, строгий ростовой gate
+>0,5 с, headroom, default X/Z/O Toggle и held Space, а также порядок
+ladder→stance→movement. Реализация и проверки: [STANCES.md](STANCES.md).
+Дополнительные blob fingerprints Input/Controls — в PROVENANCE.
+Настраиваемые профили Hold/Toggle, stamina/skills, animation, swimming и
+Unity capsule/SphereCast parity этим объёмом не закрываются.

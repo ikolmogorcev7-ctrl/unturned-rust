@@ -1,0 +1,109 @@
+{
+  "report_schema": 1,
+  "date": "2026-12-10",
+  "implementation_commit": null,
+  "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "source_cache_sha256": "ab1cd022121f6c152ad8652908df000683af3cdf371940e5bf829d61e3964a1c",
+  "source_cache_schema": 2,
+  "source_cache_unchanged": true,
+  "sdk_notices_unchanged": true,
+  "local_checks": {
+    "ordinary_tests": 181,
+    "release": "pass",
+    "fmt": "pass",
+    "gpu_test_functions": 4,
+    "clippy": "pass",
+    "desktop_frames": 3,
+    "gpu_fixture_runs": 5
+  },
+  "actual_geometry_cpu": {
+    "passed_routes": 6,
+    "expected_blocks": 6,
+    "cases": 12,
+    "failures": 0,
+    "strict_overlaps": 0
+  },
+  "actual_geometry_gpu": [
+    {
+      "mode": "crouch",
+      "final_stance": "stand",
+      "camera_ceiling_clamps": 0,
+      "near_view_overlaps": 0,
+      "swapchain_builds": 3,
+      "frames": 360,
+      "stance_changes": 2,
+      "grounded": true,
+      "minimum_eye_height_m": 1.2000008,
+      "blocked_stand_attempts": 1,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "horizontal_distance_m": 7.499995,
+      "validation_errors": 0
+    },
+    {
+      "mode": "prone",
+      "final_stance": "stand",
+      "camera_ceiling_clamps": 0,
+      "near_view_overlaps": 0,
+      "swapchain_builds": 3,
+      "frames": 380,
+      "stance_changes": 2,
+      "grounded": true,
+      "minimum_eye_height_m": 0.34999847,
+      "blocked_stand_attempts": 1,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "horizontal_distance_m": 4.9999237,
+      "validation_errors": 0
+    }
+  ],
+  "performance_comparison": [
+    {
+      "height": 1080,
+      "frames": 300,
+      "average_fps": 1674.1071428571424,
+      "width": 1920,
+      "validation": true,
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "p99_frame_ms": 1.0187,
+      "phase": "before",
+      "present_mode": "IMMEDIATE",
+      "scope": "Very short static Tutorial preview; noisy, not evidence of speedup or minimum requirements"
+    },
+    {
+      "height": 1080,
+      "frames": 300,
+      "average_fps": 1819.861973579648,
+      "width": 1920,
+      "validation": true,
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "p99_frame_ms": 0.9648,
+      "phase": "after",
+      "present_mode": "IMMEDIATE",
+      "scope": "Very short static Tutorial preview; noisy, not evidence of speedup or minimum requirements"
+    }
+  ],
+  "limitations": [
+    "AABB character and conservative camera box differ from source capsule and SphereCast",
+    "Camera masks and full frustum clearance not implemented",
+    "No visible body animations, stamina or skills",
+    "Short preview performance does not verify 60 FPS on an old GPU"
+  ],
+  "ci": {
+    "status": "pending"
+  }
+}

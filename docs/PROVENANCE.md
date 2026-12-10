@@ -225,3 +225,20 @@ Native standing AABB использует собственные непреры�
 SDK-правил и результатов, а не копия закрытого алгоритма Unity capsule.
 Конкретные границы и реальные/синтетические проверки:
 [STAIRS_AND_LADDERS.md](STAIRS_AND_LADDERS.md).
+
+## Приседание и ползание — 10 декабря 2026
+
+Ревизия SDK и fingerprints Movement/Stance/Look/Player_Server выше не меняются.
+Дополнительно сверены исходные Git blob без перекодировки:
+
+| Путь под Assets/Runtime/Assembly-CSharp/Unturned/ | SHA-256 |
+| --- | --- |
+| Settings/ControlsSettings.cs | 2c4926c89d8d0890a6a373ee60754d66b1d76ffa314a9cbe9dc5c94b649148f5 |
+| Player/PlayerInput.cs | cadb49bd594e08405cca67ca5714e01a0b7292c60aeacfd8a153c3d6b4ed0511 |
+
+Перенесены базовые STAND/CROUCH/PRONE параметры, запросы и ограничения
+роста формы, порядок ladder→stance→movement, default toggle-ввод и eye Lerp.
+Native AABB и консервативный camera-box сохраняют явно описанные отличия
+от capsule/SphereCast. [Контракт и границы](STANCES.md).
+Scene cache schema 2, исходные ассеты и notices не меняются; QA-копии карты
+с иными spawn/yaw остаются локально на D и не включаются в Git.

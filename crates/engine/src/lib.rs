@@ -8,8 +8,12 @@ use std::fmt;
 pub mod collision;
 pub mod ladder;
 pub mod player;
+pub mod stance;
 pub mod terrain;
-pub use player::{PLAYER_EYE_HEIGHT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput};
+pub use player::{
+    PLAYER_EYE_HEIGHT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput, StanceChange,
+};
+pub use stance::PlayerStance;
 
 pub const WORLD_SIZE: u8 = 64;
 pub const REGION_SIZE: f32 = 128.0;
