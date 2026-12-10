@@ -44,6 +44,7 @@ pub struct MovementAudioInventory {
     pub source_version: String,
     pub rights_status: &'static str,
     pub sources_verified_unchanged: bool,
+    pub decode_attempts: u8,
     pub sources: Vec<SourceFile>,
     /// Every logical serialized/resource identity in this report belongs here.
     pub container: SourceFile,
@@ -126,6 +127,20 @@ pub fn inventory(
         return Err("Scratch must be outside original installation".into());
     }
     let before_files = files(&root)?;
+    for relative in [
+        "Bundles/Assets/MasterBundle.dat",
+        "Bundles/Assets/PhysicsMaterials/MasterBundle.dat",
+    ] {
+        match fs::symlink_metadata(root.join(relative)) {
+            Ok(_) => {
+                return Err(format!(
+                    "Nested master bundle configuration is outside selected default scope: {relative}"
+                ));
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(error.to_string()),
+        }
+    }
     let mut sources = Vec::new();
     let mut read_metadata = |relative: &str| -> Result<Vec<u8>, String> {
         let source = source_io::fingerprint(&root, relative, 64 * 1024)?;
@@ -160,7 +175,13 @@ pub fn inventory(
     }
     let references: BTreeSet<_> = bindings
         .iter()
-        .filter_map(|binding| binding.reference.clone())
+        .filter_map(|binding| {
+            binding
+                .reference
+                .as_ref()
+                .filter(|reference| !reference.declared_null)
+                .cloned()
+        })
         .collect();
     if references.len() > 128 {
         return Err("Movement inventory exceeds128 referenced definitions".into());
@@ -186,20 +207,14 @@ pub fn inventory(
         };
         match result {
             Ok(definition) => {
-                if definition.clips.is_empty() {
-                    blockers.insert(format!(
-                        "{} has no authored clips; SDK GetRandomClip returns null",
-                        reference.asset_path
-                    ));
-                }
                 for link in &definition.clips {
                     if let Some(identity) = &link.target {
                         targets.insert(
                             (identity.serialized_file.clone(), identity.path_id.clone()),
                             identity.clone(),
                         );
-                        if targets.len() > 256 {
-                            return Err("Movement inventory exceeds256 distinct AudioClips".into());
+                        if targets.len() > 1024 {
+                            return Err("Movement inventory exceeds1024 distinct AudioClips".into());
                         }
                     }
                     if let Some(error) = &link.diagnostic {
@@ -222,7 +237,8 @@ pub fn inventory(
     }
     let mut clips = Vec::new();
     let mut hashed_payload = 0;
-    let mut attempted_decode = false;
+    let mut decode_attempts = 0;
+    let mut decoded_one = false;
     for identity in targets.into_values() {
         let mut audit = ClipAudit {
             identity: identity.clone(),
@@ -253,6 +269,25 @@ pub fn inventory(
                             audit.diagnostics.push("Unity AudioClip rate/channels/duration differ from encoded payload".into());
                             blockers
                                 .insert(format!("{}: metadata/payload mismatch", metadata.name));
+                        } else if metadata.load_type_name.is_none() {
+                            audit.status = "load_type_unsupported".into();
+                            audit
+                                .diagnostics
+                                .push(format!("Unmapped Unity load type{}", metadata.load_type));
+                            blockers.insert(format!(
+                                "{}: unmapped load type{}",
+                                metadata.name, metadata.load_type
+                            ));
+                        } else if metadata.subsound_index != 0 {
+                            audit.status = "selector_unsupported".into();
+                            audit.diagnostics.push(format!(
+                                "Nonzero subsound index{} cannot select this single-subsound bank",
+                                metadata.subsound_index
+                            ));
+                            blockers.insert(format!(
+                                "{}: unsupported subsound selector{}",
+                                metadata.name, metadata.subsound_index
+                            ));
                         } else if encoded.codec.ends_with("_unsupported") {
                             audit.status = "codec_unsupported".into();
                             audit.diagnostics.push(format!(
@@ -271,8 +306,12 @@ pub fn inventory(
                         audit.diagnostics.push(error);
                     }
                 }
-                if decode_one && !attempted_decode && audit.status == "metadata_verified" {
-                    attempted_decode = true;
+                if decode_one
+                    && !decoded_one
+                    && decode_attempts < 8
+                    && audit.status == "metadata_verified"
+                {
+                    decode_attempts += 1;
                     let result = if metadata.subsound_index == 0 {
                         decode::audit(
                             &payload,
@@ -289,6 +328,7 @@ pub fn inventory(
                     };
                     match result {
                         Ok(decoded) => {
+                            decoded_one = true;
                             audit.status = "decode_verified".into();
                             audit.decoded = Some(decoded);
                         }
@@ -330,11 +370,12 @@ pub fn inventory(
         source_version: source_version.into(),
         rights_status: "not_assessed-local-audit-only",
         sources_verified_unchanged: true,
+        decode_attempts,
         sources,
         container,
         event_evidence: vec![
-            serde_json::json!({"events":["FootstepWalk","FootstepRun","BipedLand"],"source":"PlayerMovement.cs","selection":"PhysicMaterialCustomData.GetAudioDef; fallback by GUID; first declared event wins even if missing clip","evidence":"docs/agents/agent-2/CONTENT-004-SDK.md"}),
-            serde_json::json!({"event":"Jump","status":"no_direct_clip_reference_in_pinned_PlayerMovement_jump_branch","source":"PlayerMovement.cs:1308-1315","scope":"velocity/stamina branch; not a claim that injury/swim/mods are silent"}),
+            serde_json::json!({"events":["FootstepWalk","FootstepRun","BipedLand"],"source":"Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs","source_sha256":"4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4","selection":"PhysicMaterialCustomData.GetAudioDef; fallback by GUID; first declared event wins even if missing clip","evidence":"docs/agents/agent-2/CONTENT-004-SDK.md"}),
+            serde_json::json!({"event":"Jump","status":"no_direct_clip_reference_in_pinned_PlayerMovement_jump_branch","source":"Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs:1308-1315","source_sha256":"4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4","scope":"velocity/stamina branch; not a claim that injury/swim/mods are silent"}),
         ],
         surfaces,
         bindings,

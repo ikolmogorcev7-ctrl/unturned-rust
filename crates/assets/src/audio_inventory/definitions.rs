@@ -1,4 +1,5 @@
 //! Pinned SDK PhysicsMaterialAsset / MasterBundleReference metadata, not runtime overrides.
+use crate::source::canonical_guid;
 use native_dat::Value;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
@@ -8,6 +9,9 @@ pub(super) const EVENTS: [&str; 3] = ["BipedLand", "FootstepRun", "FootstepWalk"
 pub struct AudioReference {
     pub bundle: String,
     pub asset_path: String,
+    /// The event key was authored, but SDK parsing produced an invalid/null
+    /// reference. It still stops lookup before any fallback event definition.
+    pub declared_null: bool,
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct Surface {
@@ -30,6 +34,7 @@ pub struct Binding {
 pub(crate) fn safe_path(path: &str) -> Result<(), String> {
     if path.is_empty()
         || path.len() > 1024
+        || path.chars().any(char::is_control)
         || path.contains(['\\', ':'])
         || path
             .split('/')
@@ -40,38 +45,72 @@ pub(crate) fn safe_path(path: &str) -> Result<(), String> {
     Ok(())
 }
 fn guid(value: &str) -> Result<String, String> {
-    let value = value.replace('-', "").to_ascii_lowercase();
-    if value.len() != 32
-        || !value.bytes().all(|b| b.is_ascii_hexdigit())
-        || value.bytes().all(|b| b == b'0')
-    {
-        return Err("Missing/invalid nonzero physics-material GUID".into());
-    }
-    Ok(value)
+    canonical_guid(value).ok_or_else(|| "Missing/invalid nonzero physics-material GUID".into())
 }
 pub(super) fn reference(node: &Value, current_bundle: &str) -> Result<AudioReference, String> {
     let (bundle, path) = if let Some(value) = node.as_str() {
-        if value.len() < 2 {
-            return Err("Empty/one-character MasterBundleReference is invalid".into());
+        // SDK String.Length counts UTF-16 code units rather than UTF-8 bytes.
+        if value.encode_utf16().count() < 2 {
+            ("", "")
+        } else {
+            value.split_once(':').unwrap_or((current_bundle, value))
         }
-        value.split_once(':').unwrap_or((current_bundle, value))
     } else if let Some(dictionary) = node.as_object() {
         (
             dictionary.get_str("MasterBundle").unwrap_or(""),
             dictionary.get_str("AssetPath").unwrap_or(""),
         )
     } else {
-        return Err("Unsupported MasterBundleReference shape".into());
+        // SDK TryParse also returns false for non-value/dictionary nodes.
+        ("", "")
     };
-    safe_path(bundle)?;
-    if bundle.contains('/') {
-        return Err("Master bundle name must be a basename".into());
+    if !bundle.is_empty() {
+        safe_path(bundle)?;
+        if bundle.contains('/') {
+            return Err("Master bundle name must be a basename".into());
+        }
     }
-    safe_path(path)?;
+    if !path.is_empty() {
+        safe_path(path)?;
+    }
     Ok(AudioReference {
         bundle: bundle.to_owned(),
         asset_path: path.to_owned(),
+        declared_null: bundle.is_empty() || path.is_empty(),
     })
+}
+
+fn insert_unity_name(names: &mut BTreeMap<String, String>, name: &str) -> Result<(), String> {
+    // The conflict index uses ASCII folding. Accepting Unicode here could hide
+    // a collision recognized by the SDK's OrdinalIgnoreCase comparer.
+    if !name.is_ascii() {
+        return Err("Non-ASCII UnityName is unsupported by the ASCII conflict index".into());
+    }
+    if name.is_empty()
+        || name.len() > 256
+        || name.chars().any(char::is_control)
+        || names
+            .insert(name.to_ascii_lowercase(), name.to_owned())
+            .is_some()
+    {
+        return Err("Empty/oversized/duplicate UnityName".into());
+    }
+    Ok(())
+}
+
+fn fallback(value: Option<&Value>) -> Result<Option<String>, String> {
+    let raw = match value {
+        None | Some(Value::Flag) => return Ok(None),
+        Some(Value::String(value)) => value.trim(),
+        _ => return Err("Unsupported physics-material Fallback shape".into()),
+    };
+    if raw.is_empty()
+        || raw == "00000000000000000000000000000000"
+        || raw == "00000000-0000-0000-0000-000000000000"
+    {
+        return Ok(None);
+    }
+    guid(raw).map(Some)
 }
 pub(super) fn parse(source: &str, bytes: &[u8], current_bundle: &str) -> Result<Surface, String> {
     if bytes.len() > 64 * 1024 {
@@ -105,21 +144,13 @@ pub(super) fn parse(source: &str, bytes: &[u8], current_bundle: &str) -> Result<
         }
         for node in list {
             let name = node.as_str().ok_or("Invalid UnityNames entry")?;
-            if name.is_empty()
-                || name.len() > 256
-                || names
-                    .insert(name.to_ascii_lowercase(), name.to_owned())
-                    .is_some()
-            {
-                return Err("Empty/oversized/duplicate UnityName".into());
-            }
+            insert_unity_name(&mut names, name)?;
         }
+    } else if let Some(node) = asset.get("UnityName") {
+        let name = node.as_str().ok_or("Invalid singular UnityName")?;
+        insert_unity_name(&mut names, name)?;
     }
-    let fallback = asset
-        .get_str("Fallback")
-        .filter(|s| !s.is_empty())
-        .map(guid)
-        .transpose()?;
+    let fallback = fallback(asset.get("Fallback"))?;
     let mut audio_defs = BTreeMap::new();
     if let Some(node) = asset.get("AudioDefs") {
         let dictionary = node.as_object().ok_or("AudioDefs must be a dictionary")?;
@@ -159,6 +190,7 @@ pub(super) fn resolve(surfaces: &[Surface]) -> Vec<Binding> {
         let mut chain = Vec::new();
         let mut visited = BTreeSet::new();
         let mut current = i;
+        let mut missing_fallback = None;
         let issue = loop {
             let entry = &surfaces[current];
             if !visited.insert(current) {
@@ -186,7 +218,12 @@ pub(super) fn resolve(surfaces: &[Surface]) -> Vec<Binding> {
             match by_guid.get(fallback.as_str()).map(Vec::as_slice) {
                 Some([index]) => current = *index,
                 Some(_) => break Some(format!("Ambiguous fallback GUID {fallback}")),
-                None => break Some(format!("Missing fallback GUID {fallback}")),
+                None => {
+                    missing_fallback = Some(format!(
+                        "Missing fallback GUID {fallback}; SDK leaves fallback null"
+                    ));
+                    break None;
+                }
             }
         };
         for event in EVENTS {
@@ -206,15 +243,21 @@ pub(super) fn resolve(surfaces: &[Surface]) -> Vec<Binding> {
                 event: event.into(),
                 defined_by: selected.map(|(index, _)| surfaces[index].guid.clone()),
                 reference: selected.map(|(_, reference)| reference.clone()),
-                status: if issue.is_some() {
+                status: if issue.is_some() || (missing_fallback.is_some() && selected.is_none()) {
                     "blocked"
+                } else if selected.is_some_and(|(_, reference)| reference.declared_null) {
+                    "authored_null_definition"
                 } else if selected.is_some() {
                     "authored_reference"
                 } else {
                     "no_authored_definition"
                 }
                 .into(),
-                diagnostics: issue.iter().cloned().collect(),
+                diagnostics: issue
+                    .iter()
+                    .chain(missing_fallback.iter())
+                    .cloned()
+                    .collect(),
             });
         }
     }
@@ -225,6 +268,13 @@ pub(super) fn resolve(surfaces: &[Surface]) -> Vec<Binding> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn parse_asset(body: &str) -> Result<Surface, String> {
+        let text = format!(
+            "Metadata\n{{\nGUID 11111111111111111111111111111111\nType SDG.Unturned.PhysicsMaterialAsset, Assembly-CSharp\n}}\nAsset\n{{\n{body}\n}}\n"
+        );
+        parse("fixture.asset", text.as_bytes(), "owner.masterbundle")
+    }
+
     fn surface(n: u8, fallback: Option<u8>) -> Surface {
         Surface {
             source: format!("{n}.asset"),
@@ -234,6 +284,184 @@ mod tests {
             audio_defs: BTreeMap::new(),
         }
     }
+
+    #[test]
+    fn singular_unity_name_is_used_only_when_the_list_is_absent() {
+        assert_eq!(
+            parse_asset("UnityName Concrete").unwrap().unity_names,
+            ["Concrete"]
+        );
+        assert!(
+            parse_asset("UnityNames\n[\n]\nUnityName Ignored")
+                .unwrap()
+                .unity_names
+                .is_empty()
+        );
+        assert_eq!(
+            parse_asset("UnityNames\n[\nMetal\n]\nUnityName Ignored")
+                .unwrap()
+                .unity_names,
+            ["Metal"]
+        );
+        assert!(parse_asset("").unwrap().unity_names.is_empty());
+        for body in [
+            "UnityName",
+            "UnityName \"\"",
+            "UnityName Béton",
+            "UnityNames\n[\nMetal\nMETAL\n]",
+            "UnityNames\n[\nBéton\n]",
+        ] {
+            assert!(parse_asset(body).is_err(), "accepted {body:?}");
+        }
+    }
+
+    #[test]
+    fn guid_normalization_accepts_only_n_and_d_forms_with_exact_hyphens() {
+        let compact = "ABCDEF0123456789ABCDEF0123456789";
+        let dashed = "ABCDEF01-2345-6789-ABCD-EF0123456789";
+        assert_eq!(guid(compact).unwrap(), compact.to_ascii_lowercase());
+        assert_eq!(guid(dashed).unwrap(), compact.to_ascii_lowercase());
+        for malformed in [
+            format!("{compact}----"),
+            format!("-{compact}"),
+            "ABCDEF0-12345-6789-ABCD-EF0123456789".into(),
+            "00000000000000000000000000000000".into(),
+            "00000000-0000-0000-0000-000000000000".into(),
+        ] {
+            assert!(guid(&malformed).is_err(), "accepted {malformed:?}");
+        }
+    }
+
+    #[test]
+    fn absent_empty_and_zero_fallbacks_do_not_create_missing_dependencies() {
+        for body in [
+            "",
+            "Fallback",
+            "Fallback \"\"",
+            "Fallback 00000000000000000000000000000000",
+            "Fallback 00000000-0000-0000-0000-000000000000",
+        ] {
+            let parsed = parse_asset(body).unwrap();
+            assert_eq!(parsed.fallback, None, "unexpected fallback for {body:?}");
+            assert!(
+                resolve(&[parsed])
+                    .iter()
+                    .all(|binding| binding.status == "no_authored_definition")
+            );
+        }
+        assert_eq!(
+            parse_asset("Fallback ABCDEF01-2345-6789-ABCD-EF0123456789")
+                .unwrap()
+                .fallback
+                .as_deref(),
+            Some("abcdef0123456789abcdef0123456789")
+        );
+        assert!(parse_asset("Fallback 11111111111111111111111111111111----").is_err());
+        assert!(parse_asset("Fallback\n{\nGUID 11111111111111111111111111111111\n}").is_err());
+    }
+
+    #[test]
+    fn authored_null_definition_keeps_the_key_and_stops_fallback() {
+        let mut parent = surface(1, None);
+        parent.audio_defs.insert(
+            "FootstepWalk".into(),
+            reference(
+                &Value::String("Effects/parent.asset".into()),
+                "parent.masterbundle",
+            )
+            .unwrap(),
+        );
+        for (authored, bundle, path) in [
+            ("FootstepWalk", "", ""),
+            ("FootstepWalk \"\"", "", ""),
+            ("FootstepWalk x", "", ""),
+            ("FootstepWalk я", "", ""),
+            ("FootstepWalk\n[\nignored\n]", "", ""),
+            ("FootstepWalk child.masterbundle:", "child.masterbundle", ""),
+            (
+                "FootstepWalk :Effects/child.asset",
+                "",
+                "Effects/child.asset",
+            ),
+            ("FootstepWalk\n{\n}", "", ""),
+            (
+                "FootstepWalk\n{\nMasterBundle child.masterbundle\n}",
+                "child.masterbundle",
+                "",
+            ),
+            (
+                "FootstepWalk\n{\nAssetPath Effects/child.asset\n}",
+                "",
+                "Effects/child.asset",
+            ),
+            (
+                "FootstepWalk\n{\nMasterBundle\nAssetPath Effects/child.asset\n}",
+                "",
+                "Effects/child.asset",
+            ),
+        ] {
+            let mut child = parse_asset(&format!(
+                "Fallback {}\nAudioDefs\n{{\n{authored}\n}}",
+                parent.guid
+            ))
+            .unwrap();
+            child.guid = format!("{:032x}", 2);
+            let bindings = resolve(&[parent.clone(), child]);
+            let binding = bindings
+                .iter()
+                .find(|binding| {
+                    binding.surface_source == "fixture.asset" && binding.event == "FootstepWalk"
+                })
+                .unwrap();
+            assert_eq!(binding.status, "authored_null_definition", "{authored}");
+            assert_eq!(
+                binding.defined_by.as_deref(),
+                Some("00000000000000000000000000000002")
+            );
+            assert_eq!(
+                binding.reference,
+                Some(AudioReference {
+                    bundle: bundle.into(),
+                    asset_path: path.into(),
+                    declared_null: true,
+                }),
+                "{authored}"
+            );
+        }
+    }
+
+    #[test]
+    fn valid_references_preserve_their_owner_and_utf16_length_semantics() {
+        let parsed = parse_asset("AudioDefs\n{\nFootstepWalk Effects/own.asset\nBipedLand other.masterbundle:Effects/land.asset\nFootstepRun\n{\nMasterBundle third.masterbundle\nAssetPath Effects/run.asset\n}\n}").unwrap();
+        for (event, bundle, path) in [
+            ("FootstepWalk", "owner.masterbundle", "Effects/own.asset"),
+            ("BipedLand", "other.masterbundle", "Effects/land.asset"),
+            ("FootstepRun", "third.masterbundle", "Effects/run.asset"),
+        ] {
+            assert_eq!(
+                parsed.audio_defs[event],
+                AudioReference {
+                    bundle: bundle.into(),
+                    asset_path: path.into(),
+                    declared_null: false,
+                }
+            );
+        }
+        // One astral character occupies two UTF-16 units, so SDK TryParse
+        // accepts it while rejecting a single BMP character above.
+        let astral = reference(&Value::String("🎵".into()), "owner.masterbundle").unwrap();
+        assert!(!astral.declared_null);
+        assert_eq!(astral.asset_path, "🎵");
+        for authored in [
+            "FootstepWalk ../escape",
+            "FootstepWalk core.masterbundle:Effects/bad\u{0}path.asset",
+            "FootstepWalk\n{\nAssetPath ../escape\n}",
+            "FootstepWalk\n{\nMasterBundle ../escape\n}",
+        ] {
+            assert!(parse_asset(&format!("AudioDefs\n{{\n{authored}\n}}")).is_err());
+        }
+    }
+
     #[test]
     fn inherited_binding_is_deterministic_and_declared_missing_reference_never_falls_through() {
         let mut parent = surface(1, None);
@@ -243,6 +471,7 @@ mod tests {
             AudioReference {
                 bundle: "core.masterbundle".into(),
                 asset_path: "parent.asset".into(),
+                declared_null: false,
             },
         );
         child.audio_defs.insert(
@@ -250,6 +479,7 @@ mod tests {
             AudioReference {
                 bundle: "missing.masterbundle".into(),
                 asset_path: "missing.asset".into(),
+                declared_null: false,
             },
         );
         let a = resolve(&[parent.clone(), child.clone()]);
@@ -299,6 +529,32 @@ mod tests {
         );
     }
     #[test]
+    fn missing_fallback_does_not_disable_an_available_local_definition() {
+        let mut own = surface(1, Some(2));
+        own.audio_defs.insert(
+            "FootstepWalk".into(),
+            AudioReference {
+                bundle: "core.masterbundle".into(),
+                asset_path: "own.asset".into(),
+                declared_null: false,
+            },
+        );
+        let bindings = resolve(&[own]);
+        let walk = bindings
+            .iter()
+            .find(|binding| binding.event == "FootstepWalk")
+            .unwrap();
+        assert_eq!(walk.status, "authored_reference");
+        assert_eq!(walk.reference.as_ref().unwrap().asset_path, "own.asset");
+        assert!(walk.diagnostics[0].contains("fallback null"));
+        assert!(
+            bindings
+                .iter()
+                .filter(|binding| binding.event != "FootstepWalk")
+                .all(|binding| binding.status == "blocked")
+        );
+    }
+    #[test]
     fn paths_and_reference_forms_are_explicit_and_never_traverse() {
         let text = "Metadata\n{\nGUID 11111111111111111111111111111111\nType SDG.Unturned.PhysicsMaterialAsset, Assembly-CSharp\n}\nAsset\n{\nUnityNames\n[\nConcrete\n]\nAudioDefs\n{\nFootstepWalk\n{\nMasterBundle core.masterbundle\nAssetPath Effects/step.asset\n}\nBipedLand core.masterbundle:Effects/land.asset\n}\n}\n";
         let parsed = parse("Concrete.asset", text.as_bytes(), "core.masterbundle").unwrap();
@@ -312,6 +568,9 @@ mod tests {
             "a//b",
             "a/stream:",
             "a/ambiguous.",
+            "a/control\u{0}path",
+            "a/control\npath",
+            "a/control\u{7f}path",
         ] {
             assert!(safe_path(path).is_err());
         }

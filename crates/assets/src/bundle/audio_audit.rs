@@ -18,6 +18,7 @@ pub struct ClipLink {
     pub file_id: i32,
     pub path_id: String,
     pub target: Option<Identity>,
+    pub status: &'static str,
     pub diagnostic: Option<String>,
 }
 #[derive(Debug, Serialize)]
@@ -28,6 +29,7 @@ pub struct Definition {
     pub volume_multiplier: f64,
     pub min_pitch: f64,
     pub max_pitch: f64,
+    pub selection_outcome: &'static str,
     pub clips: Vec<ClipLink>,
 }
 #[derive(Debug, Serialize)]
@@ -35,6 +37,9 @@ pub struct Clip {
     pub source: Identity,
     pub name: String,
     pub load_type: i64,
+    pub load_type_name: Option<&'static str>,
+    /// External resource storage does not imply runtime Streaming load type.
+    pub streaming_declared: Option<bool>,
     pub channels: u16,
     pub sample_rate: u32,
     pub bits_per_sample: u16,
@@ -80,6 +85,12 @@ fn unique<'a>(tree: &'a TypeValue, name: &str) -> ImportResult<&'a TypeValue> {
 fn integer(tree: &TypeValue, name: &str) -> ImportResult<i64> {
     integer_value(unique(tree, name)?).ok_or_else(|| format!("Invalid integer audio field {name}"))
 }
+fn audio_pointer(value: &TypeValue) -> ImportResult<ObjectReference> {
+    Ok(ObjectReference {
+        file_id: i32::try_from(integer(value, "m_FileID")?).map_err(text_error)?,
+        path_id: integer(value, "m_PathID")?,
+    })
+}
 fn unsigned(tree: &TypeValue, name: &str) -> ImportResult<u64> {
     match unique(tree, name)? {
         TypeValue::Unsigned(value) => Ok(*value),
@@ -108,6 +119,16 @@ fn boolean(tree: &TypeValue, name: &str) -> ImportResult<bool> {
         _ => Err(format!("Invalid bool audio field {name}")),
     }
 }
+// Unity2022.3 AudioClipLoadType: UnityCsReference Modules/Audio/Public/
+// ScriptBindings/Audio.bindings.cs. Unknown raw values stay explicitly unmapped.
+fn load_type_name(value: i64) -> Option<&'static str> {
+    match value {
+        0 => Some("DecompressOnLoad"),
+        1 => Some("CompressedInMemory"),
+        2 => Some("Streaming"),
+        _ => None,
+    }
+}
 /// Accept exact logical archive path, then one unambiguous archive basename.
 /// Reject traversal before considering aliases; no filesystem lookup occurs.
 fn resource_name(value: &str) -> ImportResult<&str> {
@@ -116,11 +137,17 @@ fn resource_name(value: &str) -> ImportResult<&str> {
     Ok(path)
 }
 fn resource_index(resources: &[LoadedResource], requested: &str) -> ImportResult<usize> {
+    logical_index(
+        resources.iter().map(|resource| resource.path.as_str()),
+        requested,
+    )
+}
+fn logical_index<'a>(paths: impl Iterator<Item = &'a str>, requested: &str) -> ImportResult<usize> {
     let requested = resource_name(requested)?;
     let mut exact = Vec::new();
     let mut aliases = Vec::new();
-    for (i, resource) in resources.iter().enumerate() {
-        let candidate = resource_name(&resource.path)?;
+    for (i, path) in paths.enumerate() {
+        let candidate = resource_name(path)?;
         if candidate.eq_ignore_ascii_case(requested) {
             exact.push(i);
         }
@@ -141,6 +168,41 @@ fn resource_index(resources: &[LoadedResource], requested: &str) -> ImportResult
     }
 }
 impl BundleReader {
+    fn audio_reference(&self, source_file: usize, ptr: ObjectReference) -> ImportResult<Key> {
+        if ptr.is_null() {
+            return Err("Explicit null audio object reference".into());
+        }
+        let fi = if ptr.file_id == 0 {
+            source_file
+        } else {
+            let external_index = usize::try_from(
+                ptr.file_id
+                    .checked_sub(1)
+                    .ok_or("Invalid external file ID")?,
+            )
+            .map_err(text_error)?;
+            let source = self
+                .collection
+                .serialized_files()
+                .get(source_file)
+                .ok_or("Missing source serialized file")?;
+            let external = source
+                .file
+                .externals
+                .get(external_index)
+                .ok_or("Missing external serialized file reference")?;
+            logical_index(
+                self.collection
+                    .serialized_files()
+                    .iter()
+                    .map(|loaded| loaded.path.as_str()),
+                &external.path,
+            )?
+        };
+        let key = (fi, ptr.path_id);
+        self.locate(key)?;
+        Ok(key)
+    }
     fn audio_identity(&self, key: Key) -> ImportResult<Identity> {
         let (fi, oi) = self.locate(key)?;
         let loaded = &self.collection.serialized_files()[fi];
@@ -181,9 +243,8 @@ impl BundleReader {
         let key = self.container(path, 114)?;
         let source = self.audio_identity(key)?;
         let tree = self.audio_tree(key)?;
-        let script_pointer =
-            pointer(unique(&tree, "m_Script")?).ok_or("Invalid audio script pointer")?;
-        let script_key = self.reference(key.0, script_pointer)?;
+        let script_pointer = audio_pointer(unique(&tree, "m_Script")?)?;
+        let script_key = self.audio_reference(key.0, script_pointer)?;
         let script = self.audio_identity(script_key)?;
         if script.class_id != 115 {
             return Err("Audio definition script is not MonoScript".into());
@@ -204,11 +265,11 @@ impl BundleReader {
         }
         let mut clips = Vec::new();
         for (ordinal, value) in values.iter().enumerate() {
-            let ptr = pointer(value).ok_or("Malformed AudioClip reference")?;
+            let ptr = audio_pointer(value)?;
             let resolved = if ptr.is_null() {
                 Err("Explicit null AudioClip reference".into())
             } else {
-                self.reference(key.0, ptr)
+                self.audio_reference(key.0, ptr)
                     .and_then(|target| self.audio_identity(target))
             };
             let (target, diagnostic) = match resolved {
@@ -224,7 +285,14 @@ impl BundleReader {
                 file_id: ptr.file_id,
                 path_id: ptr.path_id.to_string(),
                 target,
-                diagnostic,
+                status: if ptr.is_null() {
+                    "authored_null"
+                } else if diagnostic.is_some() {
+                    "unresolved"
+                } else {
+                    "resolved"
+                },
+                diagnostic: if ptr.is_null() { None } else { diagnostic },
             });
         }
         Ok(Definition {
@@ -234,6 +302,11 @@ impl BundleReader {
             volume_multiplier: float(&tree, "volumeMultiplier")?,
             min_pitch: float(&tree, "minPitch")?,
             max_pitch: float(&tree, "maxPitch")?,
+            selection_outcome: if clips.is_empty() {
+                "no_authored_clips_returns_null"
+            } else {
+                "authored_clip_slots"
+            },
             clips,
         })
     }
@@ -260,21 +333,24 @@ impl BundleReader {
         let rate = u32::try_from(integer(&tree, "m_Frequency")?).map_err(text_error)?;
         let channels = u16::try_from(integer(&tree, "m_Channels")?).map_err(text_error)?;
         let duration = float(&tree, "m_Length")?;
+        let load_type = integer(&tree, "m_LoadType")?;
         if !(8000..=96000).contains(&rate)
             || !(1..=2).contains(&channels)
             || duration <= 0.
             || duration > 10.
         {
-            return Err("AudioClip metadata exceeds movement scope: rate8000..96000/channels1..2/duration0..10s".into());
+            return Err(format!(
+                "AudioClip metadata outside movement scope: rate={rate},channels={channels},duration={duration}; limits rate8000..96000/channels1..2/duration0..10s"
+            ));
         }
         let resource = unique(&tree, "m_Resource")?;
         let resource_source = text(resource, "m_Source")?;
         let offset = unsigned(resource, "m_Offset")?;
         let length = unsigned(resource, "m_Size")?;
         if length == 0 || length > 4 * 1024 * 1024 || length > remaining_payload_bytes {
-            return Err(
-                "Audio payload exceeds1..4MiB per-clip /64MiB aggregate movement budget".into(),
-            );
+            return Err(format!(
+                "Audio payload length={length},remaining_aggregate={remaining_payload_bytes}; limits1..4MiB per-clip /64MiB aggregate"
+            ));
         }
         let index = resource_index(self.collection.resources(), &resource_source)?;
         let loaded = &self.collection.resources()[index];
@@ -290,7 +366,13 @@ impl BundleReader {
             Clip {
                 source: identity.clone(),
                 name: text(&tree, "m_Name")?,
-                load_type: integer(&tree, "m_LoadType")?,
+                load_type,
+                load_type_name: load_type_name(load_type),
+                streaming_declared: match load_type {
+                    0 | 1 => Some(false),
+                    2 => Some(true),
+                    _ => None,
+                },
                 channels,
                 sample_rate: rate,
                 bits_per_sample: u16::try_from(integer(&tree, "m_BitsPerSample")?)
@@ -354,5 +436,51 @@ mod tests {
             hash_region(&region).unwrap(),
             hash_region(&region.subregion(0, 16).unwrap()).unwrap()
         );
+    }
+    #[test]
+    fn external_serialized_references_never_pick_first_basename_match() {
+        let files = ["first/CAB-shared", "second/CAB-shared"];
+        assert!(logical_index(files.into_iter(), "CAB-shared").is_err());
+        assert_eq!(
+            logical_index(files.into_iter(), "archive:/second/CAB-shared").unwrap(),
+            1
+        );
+        assert!(logical_index(files.into_iter(), "archive:/../CAB-shared").is_err());
+        assert!(logical_index(files.into_iter(), "CAB-absent").is_err());
+    }
+    #[test]
+    fn clip_pointers_preserve_full_i64_and_refuse_duplicate_or_malformed_fields() {
+        use unity_rs_core::type_tree::TypeField;
+        let pointer = |fields: Vec<(&str, TypeValue)>| {
+            TypeValue::Object(
+                fields
+                    .into_iter()
+                    .map(|(name, value)| TypeField {
+                        name: name.into(),
+                        value,
+                    })
+                    .collect(),
+            )
+        };
+        let valid = pointer(vec![
+            ("m_FileID", TypeValue::Signed(0)),
+            ("m_PathID", TypeValue::Signed(i64::MIN + 1)),
+        ]);
+        assert_eq!(audio_pointer(&valid).unwrap().path_id, i64::MIN + 1);
+        let duplicate = pointer(vec![
+            ("m_FileID", TypeValue::Signed(0)),
+            ("m_PathID", TypeValue::Signed(1)),
+            ("m_PathID", TypeValue::Signed(2)),
+        ]);
+        assert!(audio_pointer(&duplicate).is_err());
+        assert!(audio_pointer(&pointer(vec![("m_FileID", TypeValue::Signed(0))])).is_err());
+    }
+    #[test]
+    fn streaming_interpretation_is_explicit_and_unknown_values_are_not_guessed() {
+        assert_eq!(load_type_name(0), Some("DecompressOnLoad"));
+        assert_eq!(load_type_name(1), Some("CompressedInMemory"));
+        assert_eq!(load_type_name(2), Some("Streaming"));
+        assert_eq!(load_type_name(-1), None);
+        assert_eq!(load_type_name(3), None);
     }
 }

@@ -108,17 +108,17 @@ pub(super) fn audit(
                 expected_duration,
             )?;
             let (kind, codec) = fsb5_kind(payload, header.codec, decoded_bits)?;
-            if let DirectWavKind::Fsb5Pcm(stream) = kind {
-                if stream.sample_format == PcmSampleFormat::Float32 {
-                    // The native float->i16 path maps NaN to zero. Reject a
-                    // nonfinite source first rather than hiding that evidence.
-                    finite_float_source(
-                        payload,
-                        stream.data_offset,
-                        stream.data_length,
-                        stream.big_endian,
-                    )?;
-                }
+            if let DirectWavKind::Fsb5Pcm(stream) = kind
+                && stream.sample_format == PcmSampleFormat::Float32
+            {
+                // The native float->i16 path maps NaN to zero. Reject a
+                // nonfinite source first rather than hiding that evidence.
+                finite_float_source(
+                    payload,
+                    stream.data_offset,
+                    stream.data_length,
+                    stream.big_endian,
+                )?;
             }
             (kind, codec)
         }
@@ -144,7 +144,7 @@ pub(super) fn audit(
         }
     };
     let output_size = audio::direct_wav_output_size(payload, kind).map_err(|e| e.to_string())?;
-    if output_size > MAX_OUTPUT || output_size < 44 {
+    if !(44..=MAX_OUTPUT).contains(&output_size) {
         return Err("Decoded WAV exceeds 8MiB output budget or has no complete header".into());
     }
     let size = usize::try_from(output_size).map_err(|_| "Decoded WAV size does not fit usize")?;
@@ -626,7 +626,7 @@ fn finite_float_source(payload: &Region, offset: u64, length: u64, big_endian: b
         payload
             .read_exact_at(position, &mut buffer[..count])
             .map_err(|e| e.to_string())?;
-        for sample in buffer[..count].chunks_exact(4) {
+        for sample in buffer[..count].as_chunks::<4>().0 {
             let bytes = [sample[0], sample[1], sample[2], sample[3]];
             let value = if big_endian {
                 f32::from_be_bytes(bytes)
