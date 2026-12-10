@@ -15,7 +15,7 @@
       "name": "content",
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
-      "active_tasks": ["CONTENT-004"],
+      "active_tasks": ["CONTENT-005"],
       "allowed_prefixes": [
         "crates/assets/src/",
         "crates/assets/tests/",
@@ -23,14 +23,22 @@
         "crates/dat/tests/",
         "docs/agents/agent-2/"
       ],
-      "denied_paths": ["crates/assets/src/cache.rs"],
-      "denied_prefixes": ["crates/assets/src/cache/"]
+      "denied_paths": [
+        "crates/assets/src/cache.rs",
+        "crates/assets/src/audio_inventory.rs",
+        "crates/assets/src/bundle/audio_audit.rs"
+      ],
+      "denied_prefixes": [
+        "crates/assets/src/cache/",
+        "crates/assets/src/audio_inventory/",
+        "crates/assets/src/bundle/audio_audit/"
+      ]
     },
     {
       "name": "renderer",
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
-      "active_tasks": ["GPU-004"],
+      "active_tasks": ["GPU-006"],
       "allowed_prefixes": [
         "crates/client/build.rs",
         "crates/client/src/renderer.rs",

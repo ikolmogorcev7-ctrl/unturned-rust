@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, AUDIO-001A/FPS-001 (`54e247b`). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, INT-004 (`50dc44d`, combined проверяется). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -27,12 +27,23 @@ HEAD и чужие изменения, прежде чем продолжать.
 Rust; перенос/удаление этой установки не является задачей проекта.
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
-Сейчас №2 назначен CONTENT-004 (оригинальные звуки), №3 — GPU-004
-(MaterialScene→GPU calibration). DATA-001B, CONTENT-003 и GPU-003 приняты;
-ведущий переходит к AUDIO-001 и последующей общей интеграции/source adapter.
-Для GPU-004 разрешён client/build.rs под новый renderer WGSL; Cargo/CI/main/cache
+Следующая волна после INT-004: №2 CONTENT-005 (physics surfaces), №3 GPU-006
+(rectangular textures/explicit samplers). CONTENT-004/GPU-004 приняты;
+ведущий делает AUDIO-001B PCM bridge/cache и source sound routing.
+Для GPU-006 разрешён client/build.rs под новый renderer WGSL; Cargo/CI/main/cache
 остаются у ведущего. Проверки объединённого кода —
 [receipt INT-003](reports/2026-12-10-integration-3.json).
+
+CONTENT-004 использует уже закреплённый unity-rs-core0.6.3 audio decoder;
+новых Cargo packages/lock изменений нет. FSB5 Vorbis setup-header constants
+из fsbex0.3.0 используются по MIT option; точная notice copy сохранена в
+[docs/licenses](licenses/UNITY-RS-CORE-0.6.3-FSB-VORBIS-NOTICE.md), не заменяет
+исходные SDK LICENSE/THIRDPARTYNOTICES. В importer graph уже присутствуют
+lewton0.10.2(MIT OR Apache-2.0), ruopus0.1.2(MIT), symphonia0.6.1(MPL-2.0).
+Отдельный asset importer использует их native Rust decoding; клиент без
+import-bundles не включает декодер Unity formats. При распространении импортера
+сохранять относящиеся dependency notices/source obligations. PCM/original
+payload не коммитятся. Метаданные load_type не означают runtime streaming.
 
 ## Связи модулей
 

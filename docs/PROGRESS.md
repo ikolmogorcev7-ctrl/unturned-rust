@@ -10,13 +10,15 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- Последний проверенный код: INT-003 `d5694d4`, CONTENT-003/GPU-003 приняты;
-  Windows/Linux-Vulkan/MSRV CI PASS. [Receipt](reports/2026-12-10-integration-3.json).
-  Новее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
+- Приняты CONTENT-004/GPU-004 через PR9/8: combined INT-004 `50dc44d`,
+  tree83682d5d совпал с premerge candidate; независимое review без blockers,
+  exact worker CI4/4 PASS. Локальные combined проверки выполняются.
+  Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
-- Следующий шаг: №2 CONTENT-004 (оригинальные звуки), №3 GPU-004 (исполняемый
-  material slice); ведущий AUDIO-001B source bindings и последующая интеграция.
+- Следующий шаг после INT-004: №2 CONTENT-005 (физические поверхности Tutorial),
+  №3 GPU-006 (rectangular textures/samplers); ведущий AUDIO-001B PCM bridge/
+  bindings/3D. Source shader/lighting GPU-005 ждёт подтверждённых inputs.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
   конкретный минимальный ПК ещё не определён и не проверен.
@@ -1012,3 +1014,25 @@ native callback и real desktop path подтверждены. FPS-001 и AUDIO-
 AUDIO-001B original binding/3D по-прежнему открыт, работа агентов4-й волны идёт.
 Пользователь подтвердил видимый counter2100..3000FPS в текущем срезе; это не
 benchmark полной игры/слабогоGPU. Full60FPS goal остаётся неподтверждённым.
+
+## INT-004: приняты importer audio и production material API
+
+PR8 exacta22ce4a принят merge884d66b; PR9 exact1b8c15f принят merge50dc44d.
+Worker CI4/4 PASS для каждого, независимые read-only code reviews без blockers.
+Premerge candidate tree83682d5d совпал с GitHub combined tree; main не сливался.
+Ведущий получил477ordinary test invocations PASS (40 reused modules), fmt и
+Clippy-Dwarnings PASS. GPU/release/original audit ещё выполняются на этой записи.
+
+CONTENT-004:24surfaces/72bindings/29definitions/367clips, один grasswalk PCM
+decode. Это metadata/decode audit, не игровой звук; movement catalogue366clips
+больше cap256 текущего playback bank. AUDIO-001B требует явного complete closure
+фактически используемых surfaces либо обоснованного нового бюджета без truncation.
+GPU-004: отдельный synthetic MaterialScene→GPU API, не original Standard parity.
+FPS-001 user release54e247b и cache schema2 остаются текущими.
+
+Следующая волна записана в TASKS: №2 CONTENT-005 source physics surfaces,
+№3 GPU-006 rectangular RGBA8/explicit samplers; №1 AUDIO-001B PCM bridge/cache/
+selection/3D. Policy32cases PASS, старые задачи4 закрыты для новых PR; audio
+import modules временно зарезервированы ведущему, surfaces — отдельные модули.
+FSB Vorbis MIT notice скопирован отдельно из pinned unity-rs-core0.6.3;
+Cargo.lock/исходные SDK notices сохранены. Итоговый INT-004 receipt будет дополнен.
