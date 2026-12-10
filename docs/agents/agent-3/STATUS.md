@@ -7,7 +7,9 @@ Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Base: 633777bbb0f7cfc1c2f7e03bb9f77a616d40ce71313b2960cd7699d08f2cde5e
 Source/reference checkpoint: 1f9efa01d145495cc37b52e931df71a5dc4d0b378eaf80541ed030e501364311
-PR base: codex/native-foundation; новый draft с отдельной строкой Task: GPU-008
+Evidence head: b305f5a0b0e3ef0d677edee9001962e9ba4e1d59d2156585068243cb52939cde
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/14 (draft, Task: GPU-008)
+PR base: codex/native-foundation; точный final head/checks — в PR14
 
 ## Результат — 11 декабря 2026
 
@@ -27,6 +29,7 @@ verify.ps1:29numeric cases/20size+SHAchecks PASS; max error1.1102230246251565e-1
 ReferencesOnly PASS. Root повторил metadata/helper/wrapper checks и rejection
 неверного snapshot. Независимый review references и пяти reports без blockers,
 24relative links существуют. Итоговый scope/CI точного head фиксируется в PR.
+Локальный ownership check: PASS14paths. Создан новый draftPR14, PR13 не переиспользован.
 Сначала audit helpers выявили ошибки Math.Min overload, comma precedence и
 предположение об одинаковых RTstates; всё исправлено до успешных повторов.
 

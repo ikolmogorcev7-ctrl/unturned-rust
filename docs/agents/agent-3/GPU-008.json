@@ -48,6 +48,6 @@
   ],
   "prohibited_production_changes": 0,
   "local_cache_deviation": "Sparse SDK Git auto-fetched missing objects to existing SDK .git on D; bytes unknown. Tracked SDK/HEAD unchanged; final helper uses --no-lazy-fetch. Unity ZIP/extraction only Agent3 cache.",
-  "pr_state": "new draft required, never merged by agent",
-  "ci": "Not yet requested at this checkpoint; final exact-head result in PR"
+  "pr_state": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/14 — draft, not merged",
+  "ci": "PR14 exact final head status recorded in PR; not claimed as local GPU proof"
 }
