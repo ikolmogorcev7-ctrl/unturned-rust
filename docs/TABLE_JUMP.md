@@ -21,14 +21,14 @@ plugin multiplier1. `PlayerMovement.cs:1277,1308–1314,1343` и
 Сила прыжка и свободная траектория в этом исправлении не меняются.
 
 Однако высота свободной траектории не равна максимальной доступной кромке.
-В открытом PhysX4.1 CCT `moveCharacter:1535–1584,1686–1701` stepOffset
+В открытом PhysX4.1 CCT `moveCharacter:1679–1734,1810–1862` stepOffset
 отключается при положительном вертикальном смещении; условие grounded для
 самого UP→SIDE→DOWN там отсутствует. При снижении контроллер может перейти
 на близкую верхнюю поверхность. Наш прежний grounded-only gate исключал
 этот случай и делал недостижимой столешницу примерно на0.073м выше apex.
 
 Первичный источник:
-[PhysX CCT a2c0428](https://github.com/NVIDIAGameWorks/PhysX/blob/a2c0428acab643e60618c681b501e86f7fd558cc/physx/source/physxcharacterkinematic/src/CctCharacterController.cpp#L1535-L1701).
+[PhysX CCT a2c0428](https://github.com/NVIDIAGameWorks/PhysX/blob/a2c0428acab643e60618c681b501e86f7fd558cc/physx/source/physxcharacterkinematic/src/CctCharacterController.cpp#L1679-L1862).
 [Документация формы и climbing mode](https://nvidia-omniverse.github.io/PhysX/physx/5.1.3/docs/CharacterControllers.html#climbing-mode)
 также различает свободный полёт и прохождение препятствий контроллером.
 Исходник PhysX4.1 используется как открытый поведенческий эталон; его точное
