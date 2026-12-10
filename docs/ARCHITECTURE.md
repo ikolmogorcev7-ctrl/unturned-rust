@@ -13,11 +13,13 @@ Rust-лаунчер и реальные рабочие потоки, без Unit
 | `engine/src/stance.rs`, `client/src/stance_controls.rs`, `camera.rs` | Параметры режимов, локальный запрос и визуальный переход | Фактический collider и clearance принадлежат engine; локальные переключатели и сглаживание не меняют физику |
 | `crates/client/src/main.rs` | Окно, ввод, игровой цикл, соединение контроллера с камерой | Переводит ввод в команды движка; не заменяет тестируемую физику |
 | `crates/client/src/renderer.rs` | Vulkan и владение GPU-ресурсами | Отрисовывает состояние; не определяет правила игровых механик |
+| `client/src/renderer/{materials,material_pipeline}.rs` | Исполняемый validated MaterialScene→GPU synthetic opaque-unlit template | Общий immutable DTO; явные encoding/sampling/state, бюджеты до upload, static resources переживают recreate. Source adapter/Standard lighting отдельно |
 | `crates/launcher` | Выбор/запуск клиента, диагностика, возврат кода завершения | Отдельный процесс; не содержит симуляцию и рендерер |
 | `engine/src/motion_audio.rs`, `client/src/audio/` | Чистые source sound requests и отдельный bounded PCM/backend | Physics без I/O/устройства; immutable bank/фиксированные voices/commands, CPAL callback не читает мир. Source bindings/3D остаются отдельным этапом; см. AUDIO |
 | `client/src/fps_counter.rs` | Presented FPS/title diagnostics и bounded profiling history | F3 не меняет physics60Hz/present mode, подробные samples opt-in; max mode задаётся --uncapped |
 | `crates/dat` | Библиотека текстового дерева SDK и его читателя | Не зависит от окна, симуляции или файловой системы |
 | `crates/assets` | CLI инвентаризации, происхождение и диагностика входных файлов | Использует `native-dat`; не загружает GPU/Unity и не меняет исходники |
+| `assets/src/audio_inventory/`, `bundle/audio_audit*` | Read-only source audio refs, bounded codec preflight/decode audit | Metadata/PCM decode не равны runtime playback; backend/cache bridge отдельно, original payload только локально на D |
 | `client/src/scene.rs` | Кэш CPU-геометрии и единый бюджет вершин | Отделён от владения Vulkan-ресурсами; общий пригодный для переиспользования контракт |
 | `assets/src/cache.rs` | Версионированный native preview-кэш, происхождение и проверка геометрии/текстур | Не зависит от engine, окна или Vulkan; общий для клиента и будущего редактора |
 | `assets/src/cache/materials.rs` | Нейтральная идентичность объектов и входные texture bindings, валидация и canonical JSON | Общий контракт ведущего; без bundle/FS/GPU и выводов о shader semantics; не меняет schema2 сцены |

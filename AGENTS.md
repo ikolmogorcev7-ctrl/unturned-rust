@@ -138,7 +138,10 @@ SDK и соответствующего официального контент�
   существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
   остаются у ведущего. №1 параллельно готовит AUDIO-001B: PCM bridge/cache,
   source definition selection и playback. №2 не меняет audio_inventory/ и
-  bundle/audio_audit*: surface mapping делается в своих отдельных модулях.
+  bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
+  отдельных модулях. CLI routing assets временно принадлежит ведущему; №2 может
+  добавить только export своего surface module в assets/lib.rs, который №1
+  не меняет параллельно с CONTENT-005. То же правило для bundle.rs.
 - Личные checkpoint-заметки вести в `docs/agents/agent-2/` или `agent-3/`:
   Task ID, base/head SHA, сделано, точные проверки, границы и следующий шаг.
   Не править общий журнал параллельно; ведущий переносит принятый результат.

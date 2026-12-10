@@ -25,6 +25,7 @@
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
+        "crates/assets/src/main.rs",
         "crates/assets/src/audio_inventory.rs",
         "crates/assets/src/bundle/audio_audit.rs"
       ],

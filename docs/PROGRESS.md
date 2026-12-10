@@ -1036,3 +1036,17 @@ selection/3D. Policy32cases PASS, старые задачи4 закрыты дл
 import modules временно зарезервированы ведущему, surfaces — отдельные модули.
 FSB Vorbis MIT notice скопирован отдельно из pinned unity-rs-core0.6.3;
 Cargo.lock/исходные SDK notices сохранены. Итоговый INT-004 receipt будет дополнен.
+
+INT-004 локальная приёмка завершена:477ordinary/40reused,fmt/Clippy/release PASS.
+9GPU functions,2isolated child invocations и дополнительный ignoredCPU geometry
+profile прошли; его timings не принимаются как performance baseline. GPU4:
+4phases/80samples,24draws,2resources/80texturebytes,geometryupload1/каждыйtexture
+transfer1,validation0; GPU3:12phases/24samples,16legacyRGBA comparisons PASS.
+Original audio strict audit ведущего совпал с worker SHA d68d73e5 и count27/24/
+72/29/367,0blockers, source unchanged; original grasswalk decode SHA9d4c3be6.
+Frozen original Tutorial release кадр SHA0e41e558 побайтно прежний,validation0/
+staticupload1/dynamic0. Desktop release54e247b/cache/SDK notices/lock неизменны.
+Coordination review выявил общий assets/main.rs как будущую точку пересечения:
+он зарезервирован ведущему, surfaces report запускается opt-in harness; exports
+assets/lib.rs/bundle.rs остаются Agent2 на время CONTENT-005. Policy33cases PASS.
+Final combined CI ещё ожидается; нового игрового playback этим этапом нет.

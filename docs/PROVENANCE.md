@@ -280,3 +280,22 @@ normals на этих6импортированных asset types нет.
 SDK LICENSE/THIRDPARTYNOTICES сохраняют прежние SHA256. Кэши, исходные ассеты
 и PNG с оригинальным контентом остаются локально на D, в Git не добавляются.
 Источники и ограничения: [SURFACE_CONTACT](SURFACE_CONTACT.md).
+
+## CONTENT-004 / INT-004: оригинальные AudioClip
+
+Принят exact1b8c15f через PR9. Native original audio audit ведущего совпал
+побайтно с worker v4/v5:877208bytes, SHA256d68d73e5978556ac7cddf19cb9ba437c18e11f2bade70a386ba98b299a0708c6.
+27sources (core/metadata),24surfaces/72bindings/29definitions/367clips;
+source hashes до/после совпали, coreSHAa3c7fc77 прежний. Полные object/resource/
+payload hashes и14pinned SDK witnesses — docs/agents/agent-2/CONTENT-004*.
+Минимальный grasswalk06 PCM decode:12078frames mono48000Hz,
+PCM16LE SHA9d4c3be6eb232c31e9b76b368491ba98b573c6d16a69b3c8d5b61f71d805a7f0.
+Metadata и этот decode не доказывают playback/полный audio catalogue parity.
+Source version остаётся installed-version-unverified, права на распространение
+клипов этим audit не устанавливаются. Payload/PCM не коммитятся.
+
+FSB Vorbis notice pinned unity-rs-core0.6.3 сохранена отдельно в docs/licenses;
+SDK LICENSE/THIRDPARTYNOTICES не меняются. GPU-004 synthetic shader написан для
+явного native template; source Standard shader/lighting пока не исполняется.
+Frozen release Tutorial ведущего: PNG SHA0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9
+побайтно совпал с принятым GPU-003/GPU-004 baseline; validation0/staticupload1.

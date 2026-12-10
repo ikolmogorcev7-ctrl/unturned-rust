@@ -12,7 +12,7 @@
 независимое review и exact worker CI4/4 PASS для обоих PR. Локальные combined
 проверки выполняются; итог будет в reports/2026-12-10-integration-4.json.
 Пользовательская сборка остаётся `releases/fps-audio-54e247b` с --uncapped/F3.
-Общий код — `d5694d4`, проверенное combined tree `3b83f437`.
+Предыдущий INT-003 — `d5694d4`, проверенное combined tree `3b83f437`.
 [CI 48501668033](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48501668033):
 Windows, Linux/Vulkan, MSRV1.88 — PASS. INT-003 локально:370 обычных test
 invocations (24 повторяют переиспользованные модули),8 GPU functions плюс
@@ -45,7 +45,8 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 
 ### Владение файлами
 
-№2: `crates/assets/src/` **кроме cache.rs и cache/**, `crates/assets/tests/`,
+№2: `crates/assets/src/` **кроме cache.rs/cache/, main.rs, audio_inventory.rs/
+audio_inventory/ и bundle/audio_audit.rs/audio_audit/**, `crates/assets/tests/`,
 `crates/dat/src/`, `crates/dat/tests/`, `docs/agents/agent-2/`.
 №3: `crates/client/src/renderer.rs`, `renderer/`, `scene.rs`,
 `crates/client/tests/gpu.rs`, `imported_gpu.rs`, `docs/agents/agent-3/`.
@@ -299,8 +300,9 @@ weight layout/coordinate conventions и подтверждённый выбор 
 Проверить отрицательные координаты, края тайлов, equal weights и отсутствие
 слоя. Если splat data отсутствуют/непонятны, вернуть точный диагностируемый
 blocker, не выбирать траву по виду текстуры. Предоставить callable source
-intermediate API и metadata-only CLI/report для фактически выбранного Tutorial
-slice, пригодные для будущего cache adapter. Persisted schema ведущий задаёт отдельно.
+intermediate API и metadata-only report из opt-in original integration harness
+для фактически выбранного Tutorial slice, пригодные для будущего cache adapter.
+Standalone CLI routing и persisted schema ведущий подключит отдельно.
 
 Приёмка: synthetic class/null/missing/duplicate/external refs, ranges/counts,
 bounded input/graph/arrays до allocation, источник unchanged/create-new output;
@@ -308,8 +310,11 @@ bounded input/graph/arrays до allocation, источник unchanged/create-ne
 Повторный legacy import побайтно сохраняет принятый cache SHAa7232e7e.
 Разрешены bundle.rs/отдельный bundle surface module, отдельный terrain surface
 module, import intermediate и соответствующие assets tests/свои notes. Не менять
-audio_inventory.rs/audio_inventory/, bundle/audio_audit.rs и audio_audit/ — их
+main.rs, audio_inventory.rs/audio_inventory/, bundle/audio_audit.rs и audio_audit/ — их
 PCM bridge готовит ведущий. Cargo/CI/main/engine/cache остаются у ведущего.
+Agent2 может экспортировать свой surface module из assets/lib.rs. Ведущий
+до приёмки CONTENT-005 не меняет assets/lib.rs/bundle.rs: Audio bridge строится
+в уже существующих audio_inventory/audio_audit модулях и нейтральном cache/.
 Новый draft PR с отдельной строкой Task: CONTENT-005.
 
 GPU-006, №3: расширить material renderer новым явно версионированным synthetic

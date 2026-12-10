@@ -4,8 +4,8 @@
 
 Engine `motion_audio` наблюдает локальное движение после фиксированного тика;
 клиентский `audio/{backend,mixer}` принимает уже декодированный mono/stereo PCM.
-Физика не открывает устройство, не читает файлы и не зависит от CPAL. Пока
-CONTENT-004 готовит AudioClip/provenance/codec mapping, игровые запросы остаются
+Физика не открывает устройство, не читает файлы и не зависит от CPAL. После
+принятия CONTENT-004 игровые запросы foundation пока остаются
 без bindings. Процедурные тоны используются только явным `--audio-self-test`,
 который завершается до создания мира, окна и Vulkan. Это не оригинальные звуки.
 
@@ -84,3 +84,39 @@ downmix/quantization. Успешные callbacks не доказывают фи�
 Сборка всего graph на1.88 проверяется CI; metadata сама по себе её не заменяет.
 Linux build/MSRV jobs устанавливают libasound2-dev. License copies — docs/licenses.
 SDK LICENSE.txt/THIRDPARTYNOTICES.txt не меняются. Точные версии — Cargo.lock.
+
+## После CONTENT-004 / INT-004
+
+Принят PR9 exact1b8c15f, combined code50dc44d. Ведущий повторил strict original
+audit:27sources/24surfaces/72bindings/29definitions/367clips (366 movement плюс
+related Bones),0blockers, source unchanged. Полный metadata report877208bytes
+SHA256d68d73e5978556ac7cddf19cb9ba437c18e11f2bade70a386ba98b299a0708c6
+побайтно совпал с двумя worker runs. Единственный decoded grasswalk06:
+48000Hz mono/12078frames, PCM16LE24156bytes,
+SHA2569d4c3be6eb232c31e9b76b368491ba98b573c6d16a69b3c8d5b61f71d805a7f0.
+Это actual native decode, не playback всего каталога. Источники и raw audio/PCM
+в Git не добавлены; SDK branch-level jump conclusion остаётся узким.
+
+AUDIO-001B разделяется по зависимости данных:
+
+1. Ведущий выделяет bounded typed PCM result из существующего native decoder
+   и независимый native bank/cache contract. Клиент читает свой cache, без Unity
+   format parser/Steam I/O в игровом тике или callback. Validate hash/rate/channels/
+   frames/finite samples и aggregate budget до allocations; publish create-new.
+2. Agent2 CONTENT-005 поставляет collider PhysicMaterial и terrain layer surface
+   provenance в import intermediate. Ведущий связывает это с cache и contact
+   query, не выводя surface из визуального material.
+3. Source definition-owned selection/shuffle/pitch/fallback отделены от DSP и
+   queue. Logical handled ACK означает найденный nonnull clip, а не успешную
+   отправку/слышимость. Политика переполнения остаётся наблюдаемой.
+4. Listener/attached3D/attenuation подключаются с отдельными проверяемыми
+   границами относительно Unity DSP. Текущий mixer pan не объявляется 3D parity.
+
+366movement clips не помещаются целиком в текущий cap256/32MiB. Для первого
+Tutorial slice строить полное closure действительно используемых surface
+definitions с исходным порядком и всеми clip slots; если оно превышает cap,
+сначала отдельное обоснование/измерение нового бюджета. Нельзя молча обрезать
+варианты. Сохранять explicit absent/null/unresolved и MetalLow/MetalHigh variants.
+Importer source handlers остаются у ведущего в audio_inventory/audio_audit;
+Agent2 не меняет эти файлы и assets/main.rs, ведущий не меняет параллельно
+surface exports в assets/lib.rs/bundle.rs. Подробные назначения — TASKS.

@@ -42,6 +42,7 @@ Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/assets/src/bu
 Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-004' @('crates/client/src/renderer.rs') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-005' @('crates/assets/src/audio_inventory/decode.rs') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-005' @('crates/assets/src/audio_inventory.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-005' @('crates/assets/src/main.rs') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-005' @('crates/assets/src/bundle/audio_audit/effects.rs') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-005' @('crates/assets/src/bundle/audio_audit.rs') $false
 Write-Output "Ownership policy tests PASS: $checks cases"
