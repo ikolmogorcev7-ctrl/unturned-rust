@@ -2,18 +2,18 @@ name: Native Rust checks
 
 on:
   push:
+    # Worker branches are checked by their PR events, avoiding a second run
+    # for the same push. Integration branches also remain directly checked.
+    branches: [main, codex/native-foundation]
     paths-ignore:
       - 'docs/**'
       - 'AGENTS.md'
       - 'README.md'
   pull_request:
-    # Push already checks each implementation commit. Avoid duplicating every
-    # synchronization run, and let checkpoint-only pushes leave checks running.
-    types: [opened, reopened, ready_for_review]
-    paths-ignore:
-      - 'docs/**'
-      - 'AGENTS.md'
-      - 'README.md'
+    branches: [main, codex/native-foundation]
+    types: [opened, reopened, ready_for_review, synchronize]
+    # Do not ignore documentation-only PRs: task/path ownership applies to
+    # them too, and required PR checks must receive a result on every update.
   workflow_dispatch:
 
 permissions:
@@ -27,8 +27,28 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  ownership:
+    name: Task and path ownership
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Validate assigned task and changed paths
+        shell: pwsh
+        env:
+          TASK_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          TASK_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TASK_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          TASK_PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          & ./tools/check-ownership.ps1 -BaseRef $env:TASK_BASE_SHA -HeadRef $env:TASK_HEAD_SHA -HeadBranch $env:TASK_HEAD_BRANCH -PullRequestBody $env:TASK_PR_BODY
   checks:
     name: Rust / ${{ matrix.os }}
+    needs: ownership
+    if: always() && (github.event_name != 'pull_request' || needs.ownership.result == 'success')
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
@@ -72,6 +92,9 @@ jobs:
             $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
             if ($actual -ne $expected[$file]) { throw "SDK notice changed: $file" }
           }
+      - name: Ownership guard regressions
+        shell: pwsh
+        run: '& ./tools/tests/check-ownership.Tests.ps1'
       - name: Formatting
         run: cargo fmt --all -- --check
       - name: Clippy
@@ -103,6 +126,8 @@ jobs:
         run: xvfb-run -a cargo test --locked -p native-client --test imported_gpu -- --ignored --nocapture
   msrv:
     name: Rust / MSRV 1.88
+    needs: ownership
+    if: always() && (github.event_name != 'pull_request' || needs.ownership.result == 'success')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

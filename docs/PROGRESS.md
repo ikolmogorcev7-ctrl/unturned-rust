@@ -695,3 +695,18 @@ Desktop entrypoint теперь запускает `tutorial-surface-fixes-v1.na
 различия не закрыты этим checkpoint. Далее вернуться к принятому плану
 CPU profiling/масштабирования перед массовыми AI и streaming; графические
 эффекты и полный terrain material pipeline переносить по ROADMAP.
+
+## Подготовка трёх независимых агентов — 10 декабря 2026
+
+Общая база0af0801, действующий игровой code cd479e8 с зелёным CI48465936544.
+Добавлены docs/TASKS, роли/границы AGENTS, D-only tools/dev.ps1 с отдельными
+Cargo/target/temp/cache/outputs и межпроцессным GPU lock. PR scope guard
+проверяет назначенный Task ID и все пути, включая source переименования;
+19 positive/negative policy cases PASS. CI принимает worker PR synchronize,
+проверяет ownership перед Windows/Linux/MSRV/Vulkan; main не переносится.
+
+№2 назначена CONTENT-001 (read-only material/content dependencies), №3 —
+GPU-001 (conservative camera-frustum culling без cache-schema изменений).
+Worktrees/ветки и draft handoff PR создаются от следующего bootstrap commit;
+проверку реальных EnvironmentProbe/metadata и CI записать после создания.
+№1 параллельно готовит CPU-001 serial/1/2/4/8 baseline в своём engine scope.
