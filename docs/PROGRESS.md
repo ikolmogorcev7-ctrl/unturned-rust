@@ -612,3 +612,23 @@ CPUquerybench3,2млнзапросов:0alloc/0realloc, medianCapsuleSweep0,618.
 ARCHITECTURE/BACKLOG сbenchacceptance ипроверяемымдетерминизмом. ТекущийBody24B,
 dedicatedsimulationpool ужеесть, hotMutexнет. SoA/командныйApply/runtimeBGpool/
 Tracy пока не внедрены; следующиеархитектурныеподэтапы до массовыхAI/streaming.
+
+## Завершённая проверка капсулы — 10 декабря 2026
+
+Кодинтеграции `faed47ee345023522a44713f04eb7091416df4628dae157af15063cb404121c8`,
+первыйkernelcheckpoint `34808f7`. [CI48460363121](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48460363121)
+дляточногоfaed47e полностью PASS:Windows,Ubuntu с5GPUтестами,MSRV1.88.
+Локально204обычных/5GPU/fmt/Clippy/release и4originalVulkanмаршрута PASS;
+desktopentrypoint используетобновлённыйrelease. Receipt обновлёнточнымкодом,
+CI-jobIDs иreleaseSHA; originalcache/SDKnotices сохранены.
+
+Текущий баг паузы закрыт в указанномсценарии:4→0stalls,0.55→0.098мпотери,
+726/726+3058/3058,strictcapsule0. Новыеfieldmetrics иGPUassertнепозволяют
+засчитатьоднофинальноеприземление при задержке. Остаточныеограничения
+terrain/skin/airfeedback описаны явно, полногоCCTпаритета не заявлено.
+
+Далее: опциональнаяCPUтрассировка иbaselineмасштабирования по принятому
+плану ARCHITECTURE, затем измеряемыеlayout/chunk/Apply/streamingподэтапы
+по зависимостям. Нерешённыйterrain/slopeконтракт сохраняется вочереди;
+не расширять массовуюсимуляцию/карту без этихпроверок. Пользовательские
+идеи и техническиеуточнения сохранятьвBACKLOG, не прерывая текущийэтап.

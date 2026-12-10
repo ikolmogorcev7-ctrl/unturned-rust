@@ -1,9 +1,29 @@
 {
   "report_schema": 1,
   "date": "2026-12-10",
-  "implementation_commit": null,
+  "implementation_commit": "faed47ee345023522a44713f04eb7091416df4628dae157af15063cb404121c8",
   "ci": {
-    "status": "pending"
+    "run_id": 48460363121,
+    "head_sha": "faed47ee345023522a44713f04eb7091416df4628dae157af15063cb404121c8",
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48460363121",
+    "status": "success",
+    "jobs": [
+      {
+        "conclusion": "success",
+        "id": 148858882427,
+        "name": "Rust / MSRV 1.88"
+      },
+      {
+        "conclusion": "success",
+        "id": 148858882823,
+        "name": "Rust / windows-latest"
+      },
+      {
+        "conclusion": "success",
+        "id": 148858882832,
+        "name": "Rust / ubuntu-latest"
+      }
+    ]
   },
   "local_checks": {
     "ordinary_tests": 204,
