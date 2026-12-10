@@ -1,6 +1,7 @@
 //! Bounded offline UnityFS import. No Unity/CLR is loaded or executed.
 //! Large LZMA blocks are streamed to a caller-selected scratch directory so the
 //! original core bundle does not require its 1.34 GiB decoded block in RAM.
+pub(crate) mod audit;
 use std::{
     collections::{HashMap, HashSet},
     fs,
