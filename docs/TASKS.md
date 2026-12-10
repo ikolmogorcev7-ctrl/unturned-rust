@@ -7,7 +7,11 @@
 ## Проверенная база
 
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-Приняты CONTENT-001..004/GPU-001..004 (PR №2..№9), DATA-001A/B.
+Приняты CONTENT-001..005/GPU-001..004/GPU-006 (PR №2..№11), DATA-001A/B.
+INT-005 code729ada70/tree7ae1d09f: оба worker exactCI4/4/review без blockers,
+combined572ordinary/60reused/fmt/Clippy PASS; GPU/release/source audit впереди
+на этой записи. Root AUDIO-001B2A добавляет bounded native ground geometry probe;
+source layers/tags/backfaces/effective terrain и world cache adapter остаются далее.
 Текущий объединённый код INT-004 — `50dc44d`, tree `83682d5d`;
 независимое review и exact worker CI4/4 PASS для обоих PR. Локально477ordinary,
 fmt/Clippy/release/9GPU functions/original audit и frozen Tutorial PASS;
@@ -53,7 +57,7 @@ audio_inventory/ и bundle/audio_audit.rs/audio_audit/**, `crates/assets/tests/`
 `crates/dat/src/`, `crates/dat/tests/`, `docs/agents/agent-2/`.
 №3: `crates/client/src/renderer.rs`, `renderer/`, `scene.rs`,
 `crates/client/tests/gpu.rs`, `imported_gpu.rs`, `docs/agents/agent-3/`.
-Для GPU-006 дополнительно разрешён `crates/client/build.rs`: только новый
+Для GPU-007 дополнительно разрешён `crates/client/build.rs`: только новый
 WGSL→SPIR-V путь с отдельными именами outputs; прежний scene shader сохраняется.
 Границы из `tools/agent-scopes.json` проверяются на полном diff PR, включая
 удалённую сторону переименования. Неизвестная ветка или чужой файл — ошибка.
@@ -82,8 +86,12 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | GPU-005 | №3 / очередь | GPU-004, подтверждённые source shader/pass inputs, source adapter | Исходный shader/pass/lighting slice по конкретной версии и evidence; недоступные includes/defaults/packing не подменять догадками. |
 | CONTENT-004 | №2 / принято | CONTENT-003, INT-003 | PR9 exact1b8c15f → merge50dc44d; worker CI48512478406 4/4 PASS, review без blockers.24surfaces/72bindings/29definitions/367clips, один bounded original grasswalk decode; playback этим не подключён. |
 | INT-004 | №1 / проверено | GPU-004, CONTENT-004, AUDIO-001A, FPS-001 | Последовательная PR интеграция,477ordinary/40reused,fmt/Clippy/release/9GPUfunctions/33scope PASS; CI48519087375 точного0627d73 Windows/Linux-Vulkan/MSRV PASS. Original audio reportd68d73e5 и frozenTutorialPNG0e41e558 совпали с worker/baseline. Общий tree83682d5d; cache/desktop сохраняются. |
-| CONTENT-005 | №2 / назначена | CONTENT-004, INT-004 | Source collider→PhysicMaterial и terrain splat→physicsMaterialName для Tutorial, явные identity/null/missing и geometry ranges. Только import intermediate/audit; persisted cache и runtime contact — ведущий. |
-| GPU-006 | №3 / назначена | GPU-004, INT-004 | Явный synthetic template v2 для rectangular RGBA8 и sampler modes, encoding/resource/budget grouping, независимые CPU/GPU references и residency. GPU-005 source lighting этим не закрывается. |
+| CONTENT-005 | №2 / принято | CONTENT-004, INT-004 | PR11 exact8d3a8a3c→merge729ada70,CI48528365286 4/4/review PASS.28sources/6prefabs/47placements/7colliders/4225terrainpoints/0blockers; report3e47da25. Prefab-local ranges/unredirected context, layer/tag ещё нет. |
+| GPU-006 | №3 / принято | GPU-004, INT-004 | PR10 exactff2ed998→merge7f9eb166,CI48524914018 4/4/review PASS. Rectangular RGBA8/sampler v2, exact NPOT mips/budgets/residency; source Standard parity не заявлена. |
+| INT-005 | №1 / локальная приёмка | CONTENT-005, GPU-006, AUDIO-001B1 | Combined tree7ae1d09f совпал с GitHub.572ordinary/60reused/fmt/Clippy PASS; GPU/release/original metadata/CI ещё выполняются. |
+| AUDIO-001B2A | №1 / локальные tests PASS | AUDIO-001B1, native capsule/terrain | Read-only bounded sphere probe boxes/mesh/finite terrain, stable indices/native ties,10tests. Без изменения movement и без source mask/tag/backface/PhysX parity claims. |
+| CONTENT-006 | №2 / назначена | CONTENT-005, INT-005 | Source collider GameObject/layer/tag/trigger/activity provenance + explicit effective normal-runtime terrain context/defaults/redirect dependencies. Import intermediate; cache/contact — ведущий. |
+| GPU-007 | №3 / назначена | GPU-006, SyntheticLambert shared prerequisite | Lambert-only scene explicit normal/ambient/directional template, owned immutable lights UBO, independent pixel references; unlit/legacy прежние. OriginalStandard — отдельныйGPU005. |
 | AUDIO-001 | №1 / фундамент реализован, source bindings впереди | Movement events, CONTENT-004, surface mapping | AUDIO-001A events/PCM/backend отдельно от AUDIO-001B оригинальных clips/physics material/3D. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004, CONTENT-005 | B1 PCM bank/source selection/output реализован; B2 collider/terrain mapping ждёт CONTENT-005. Source AudioClip→PCM, fallback, RNG/pitch и listener/3D. |
@@ -349,7 +357,86 @@ oracle; отдельно фиксировать capability/limits и прове�
 
 Ведущий: AUDIO-001B — bounded PCM bridge/cache, source definition-owned shuffle/
 pitch, logical handled ACK отдельно от queue/audibility, listener/3D и runtime
-surface/contact contract. В inventory366movement clips, текущий bank cap256 и
+surface/contact contract. В inventory366movement clips, bank cap512 и
 32MiB: загружать полное closure действительно используемых Tutorial surfaces
 либо отдельно обосновать изменение бюджета; молча урезать slots запрещено.
 Не дублировать importer/parser в клиенте; Unity/CLR в исполнение не вводить.
+
+## Шестая волна: query metadata и первый diffuse lighting pass
+
+Сначала ведущий закрывает INT-005 и публикует checked root code. Исполнители
+проверяют clean state, ff-only свою ветку к origin/codex/native-foundation,
+записывают exact base и открывают новые draft PR. PR10/11 закрыты. Никаких
+reset/rebase/force, самостоятельных merges, изменений main/release.
+
+CONTENT-006, №2: дополнить принятый surface intermediate данными, необходимыми
+для source checkGround. Для каждого принятого source Collider сохранить owner
+GameObject identity/class/hash, raw layer/tag/trigger/enabled и необходимые
+hierarchy activity facts с отдельными missing/malformed/unresolved statuses.
+Layer/tag берутся с collider GameObject по source links, не с visual renderer
+или guessed parent. Raw tag ID и подтверждённое tag name раздельны; SDK
+TagManager version/hash и built-in/custom mapping явно документированы.
+Сохранить source kind64/65 и связь с прежним prefab-local box/triangle range.
+BLOCK_COLLISION mask0x1c39c000/Ignore triggers и Ground-tag routing подтверждать
+по pinned SDK, не менять collision geometry ради фильтра аудио.
+
+Terrain: предоставить отдельный явный effective-context API для подтверждённого
+normal runtime/no-holiday/no-editor сценария. Старый unredirected API сохраняет
+смысл. Учитывать source constructor default slots, invalid/null semantics и
+выбор holiday/editor redirect в зависимости от явных inputs; не угадывать
+активный праздник по текущей дате. Неизвестный editor redirect/недоступная цель
+получают Pending/diagnostic. Сохранить original GUID и effective selected GUID,
+причину/цепочку, provenance. Bounded cycles/missing/duplicate handling до work.
+Завершить compound Enum.TryParse compatibility для Physical_Material по SDK
+либо точный unsupported result; не подменять composite неизвестной строкой.
+
+Приёмка: synthetic rawflags/class/owner/null/missing/duplicate/external refs,
+mask/tag cases, activity hierarchy, explicit context/default/redirect graph и
+normalization cases; budgets/source unchanged/create-new. Original Tutorial
+повторяемый отчёт с layer/tag/material/context для всех7colliders и8terrain
+definitions, no guessed data. Legacy cache побайтно SHAa7232e7e прежний.
+Callable API и opt-in metadata harness, не standalone CLI. Cache/schema, main,
+audio_inventory/audio_audit, engine/client/Cargo/CI не менять. Lib/bundle/surface
+modules и их exports принадлежат Agent2; ведущий параллельно не меняет этифайлы,
+делает adapter отдельно под audio_inventory/ и cache/. Новый PR Task: CONTENT-006.
+
+GPU-007, №3: отдельный template native.synthetic.opaque-lambert version1,
+Workflow::SyntheticLambert (вариант добавлен ведущим), matching resolved shader
+identity. Только Lambert-only MaterialScene; mixed unlit/lit — явный unsupported.
+Прежние unlitv1/v2/legacy пути и численные результаты сохраняются. NativeWorld,
+DirectionNormalization::UnitLength, normals на каждом vertex, UV0dimension2;
+source matrix повторно не применять. Tangent/color/additional UV на этом template
+явно unsupported. LightingInput::LinearAmbientDirectional обязателен, Pending/
+SyntheticUnlit отвергать. Queue/pass/opaque depth/cull/masks, _BaseMap/_BaseColor
+linearRGBA — прежний explicit contract, sampling capabilities наследуют GPU006,
+а не условие unlit version1=fixed sampler.
+
+Формула: sampledLinearRGB*tintRGB*(ambient+sum(lightRGB*max(dot(N,L),0))).
+L по DTO направлен к свету. N нормализуется после interpolation; zero/near-zero
+interpolated N даёт ambient-only, безNaN. Native backend cap RGB0..16 отдельно
+для ambient/каждого из≤8lights; выше — diagnostic доallocations. Безtone mapping,
+LDR sRGB attachment saturation видима; alpha=sampledAlpha*tintAlpha, безlighting.
+Unit normals/directions обрабатывать безопасно; не выдаватьэто заStandardBRDF.
+
+Свет: immutable owned uniform buffer, например set1binding0/288paddedbytes,
+отдельный descriptor/layout и litvertex32bytes. Не расширять прежние112byte
+push constants сверх Vulkan minimum128. UploadUBOодинраз, не перезаписывать
+in-flight; recreate/resize сохраняютlightbuffer/geometry/textures. Нового
+динамического light update API без необходимости не вводить. Все bytes/counts/
+device features проверять до allocations, учитывать дополнительный vertex stride.
+
+Приёмка: CPU/GPU independent references normal±axes/наклонныйlight/ambient-only/
+zero/8lights/back diffuse0/interpolatedzero/HDRcap/saturation/sRGB/alpha. Обязателен
+case разных vertex normals, отличающий fragment lighting от vertex lighting.
+Negative readiness, normal/lighting/resource budgets, actual UBO upload/generation,
+initial/repeated/recreate/resize иvalidation0; прежние GPU/unlit/TutorialRGBA
+comparisons. Новый WGSL/build outputs в renderer/ и разрешённом build.rs;
+main/CLI/Cargo/CI/sharedDTO/legacy scene.wgsl не менять. Новый PR Task: GPU-007.
+Это controlled diffuse calibration; sourceStandard/normalmaps/shadows/исходное
+освещение остаются отдельно вGPU005, golden/packing/defaults не выдумывать.
+
+№1: сохранить индексные связи geometry→sourcekind/material черезplacement,
+создать validated scene-fingerprint-bound surface companion и source pre/post
+movement query phase. ProbeB2A возвращает stable native geometry index; source
+mask/tag/backface/effective context не появляются от одного geometryhit.
+Полноценный ground audio и desktop promotion — после этих проверок.

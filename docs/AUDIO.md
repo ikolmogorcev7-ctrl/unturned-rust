@@ -193,3 +193,18 @@ position, неhit.point; SDK tilefloor(world/1024), splat axes worldZ→x/worldX
 floor/clamp0..255, strict> max из8weights (tie/allzero — первый). ОтражениеZ один
 раз. Holiday/editor redirects/default slots не выводить из unredirected source
 intermediate. Это отдельные условия приёмки B2, не готовый effective context.
+
+## AUDIO-001B2A: geometry probe
+
+engine::motion_audio::ground::probe добавлен отдельно отPlayer solver: short
+sphere-as-capsule sweep по boxes/mesh/finite heightfield. Stable GroundKind и
+original input index/fraction/normals, native exact tie policy; query безalloc/
+locks/BVH rebuild. Terrain candidate window использует реальные rounded f32
+vertex coordinates,≤64cells, finite patch borders; distant ground не подставляется.
+10tests прошли вcombined572ordinary run. Boxes требуют positive extents;
+degenerate AABB получают explicit error. Source r вычитаетсявf32, но centre
+feet+r строитсяnativef64: translatedexacttouch Unity parity не заявлена.
+
+Это ещё не физический материал: source filters/layer/tag/mesh backface, source
+pre/post move phase, placement remap и effective terrain context — следующий
+adapter. CONTENT006 поставляет недостающуюmetadata; источник005 сохранён.

@@ -142,6 +142,8 @@ pub enum Workflow {
     StandardMetallic,
     StandardSpecular,
     SyntheticOpaqueUnlit,
+    /// Explicit native diffuse calibration; does not identify a source BRDF.
+    SyntheticLambert,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

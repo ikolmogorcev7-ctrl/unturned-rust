@@ -1120,3 +1120,12 @@ boxes/mesh/finite terrain, не меняет движение. Source query sema
 сохранены в AUDIO. Для дальнейшего lighting calibration готовится отдельный
 SyntheticLambert workflow prerequisite; GPU-005 original Standard parity не закрыт.
 Следующие поручения назначаются после общей приёмки; worker checkouts не менялись.
+
+AUDIO-001B2A реализован: short sphere probe без изменения движения, boxes/mesh/
+finite terrain, stable indices/native ties и явные input/work budgets.10новых
+tests PASS; independent review без blockers. Combined572ordinary/60reused,
+fmt/Clippy PASS. Nativef64 centre/sourcef32 addition и positive-box contract
+зафиксированы как границы, не Unity parity. Добавлен shared SyntheticLambert
+variant для GPU007, lighting renderer ещё не реализован. Новые назначения
+CONTENT006/GPU007 и boundaries сохранены в TASKS/AGENTS, scope35cases PASS.
+Следующий checkpoint содержит exact source code/CI и оставшиеся GPU/source checks.

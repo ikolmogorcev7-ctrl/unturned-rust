@@ -207,3 +207,13 @@ format. Один encoding на homogeneous square RGBA8 array. PixelEncoding DTO
 сопоставляется с ним явно; raw source enum ничего не выбирает. Для mixed
 encodings GPU-004 создаёт раздельные ресурсы с общим бюджетом и однократными
 uploads, не меняет legacy sRGB path. Точная приёмка/границы — TASKS и INT-003 receipt.
+
+## Prerequisite для GPU-007 — INT-005
+
+Workflow получил явный SyntheticLambert, без изменения format1 и существующих
+unlit/Standard значений. Это не source shader mapping и не исполняемый pipeline:
+прежний renderer отвергает такой workflow до реализации отдельного template.
+Общий DTO уже хранит NativeWorld unit normals и LinearAmbientDirectional≤8lights;
+новых shared fields нет. Generic RGB допускает finite nonnegative без uppercap,
+поэтому GPU007 обязан явно применить backend0..16 readiness limit доallocations.
+Точный lighting/alpha/UBO/normal-zero contract и приёмка — TASKS GPU007.

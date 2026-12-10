@@ -10,6 +10,9 @@
 //! performs no collision queries, I/O, allocation, clip selection, pitch RNG or
 //! playback. A request does not establish that a source clip exists.
 
+/// Read-only native geometry query for later source physical-surface routing.
+pub mod ground;
+
 use crate::PlayerStance;
 use std::{error::Error, fmt};
 
