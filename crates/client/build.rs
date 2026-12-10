@@ -3,6 +3,7 @@ use std::{env, fs, path::PathBuf};
 fn main() {
     compile("src/scene.wgsl", "");
     compile("src/renderer/material.wgsl", "material_");
+    compile("src/renderer/lambert.wgsl", "lambert_");
 }
 
 fn compile(path: &str, prefix: &str) {

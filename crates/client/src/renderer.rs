@@ -4,6 +4,11 @@ pub(crate) mod culling;
 #[path = "renderer/gpu_timing.rs"]
 mod gpu_timing;
 #[cfg(test)]
+#[path = "renderer/lambert_gpu_tests.rs"]
+mod lambert_gpu_tests;
+#[path = "renderer/lighting.rs"]
+mod lighting;
+#[cfg(test)]
 #[path = "renderer/material_fixtures.rs"]
 mod material_fixtures;
 #[cfg(test)]
@@ -26,6 +31,7 @@ use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
 use glam::{Mat4, Vec3};
 use gpu_timing::GpuTiming;
+pub use lighting::LightStats;
 use materials::MaterialGpu;
 pub use materials::MaterialStats;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
@@ -377,6 +383,22 @@ impl Renderer {
         self.material
             .as_ref()
             .map_or(&[], |material| material.sampling_stats.as_slice())
+    }
+
+    #[allow(dead_code)]
+    pub fn material_light_stats(&self) -> LightStats {
+        self.material
+            .as_ref()
+            .and_then(|material| material.lighting.as_ref())
+            .map_or_else(LightStats::default, |lighting| lighting.stats)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn light_residency_for_test(&self) -> u64 {
+        self.material
+            .as_ref()
+            .and_then(|material| material.lighting.as_ref())
+            .map_or(0, |lighting| lighting.residency)
     }
 
     #[allow(dead_code)]
@@ -873,11 +895,20 @@ impl Renderer {
             ) {
                 return Err("Material template requires an sRGB render target".into());
             }
-            (self.pipeline_layout, self.pipeline) = material_pipeline::create(
-                &self.ctx,
-                self.render_pass,
-                material.resources[0].layout,
-            )?;
+            (self.pipeline_layout, self.pipeline) = if let Some(lighting) = &material.lighting {
+                material_pipeline::create_lambert(
+                    &self.ctx,
+                    self.render_pass,
+                    material.resources[0].layout,
+                    lighting.layout,
+                )?
+            } else {
+                material_pipeline::create(
+                    &self.ctx,
+                    self.render_pass,
+                    material.resources[0].layout,
+                )?
+            };
             return Ok(());
         }
         let vertex_code = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
