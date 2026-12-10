@@ -1177,3 +1177,12 @@ PASS, cache9 и ground17 targeted PASS; mapper12synthetic tests включены
 workspace run, результат ещё ожидается. Independent read-only cache/I/O review
 и secondary mapper review без blockers. Код публикуется для восстановления
 контекста, а не как завершённый игровой звук; все runtime файлы на Agent1 D.
+
+Source6c06c3f/tree272c3774: exactCI48543420691 Windows/Ubuntu-Vulkan/MSRV1.88
+SUCCESS. Original collision replay PASS:49placed colliders/23boxes/1664triangles,
+5source PhysicMaterial names, всяcollisiongeometryf32bits совпала с существующей
+сценой. Source fingerprints сверены до/после; дваpure replay byte-identical.
+Create-new/overwrite refusal/source-root refusal PASS. Companion60217bytes,
+SHA53c617ab, толькоAgent1outputs на D. Query factsPending/terrainmappingfalse.
+Локальный workspace run ещё собирался на этой записи, release/frozen smoke далее.
+Receipt: reports/2026-12-10-collision-surfaces.json.

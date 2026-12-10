@@ -1,0 +1,155 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "AUDIO-001B2B",
+  "implementation_commit": "6c06c3f540fee02f2012ff64de406337f5ad15bbc0262c31f6432b81b4fa8d4b",
+  "implementation_tree": "272c37741b7b142b2940a097238c609ec3e9ad1d1e0022097b9cb689b202fc8c",
+  "status": "source/CI/targeted checks pass; local workspace/release checks still running",
+  "ci": {
+    "run_id": 48543420691,
+    "head_sha": "6c06c3f540fee02f2012ff64de406337f5ad15bbc0262c31f6432b81b4fa8d4b",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 149141160527,
+        "name": "Rust / windows-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149141161044,
+        "name": "Rust / ubuntu-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149141161156,
+        "name": "Rust / MSRV 1.88",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149141162854,
+        "name": "Task and path ownership",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ],
+    "ownership_skip_reason": "PR-only job skipped on push; policy regressions run inside ordinary CI jobs"
+  },
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "cache_no_default_targeted_tests": 9,
+    "ground_targeted_tests": 17,
+    "ground_new_tests": 7,
+    "mapper_new_tests": 12,
+    "original_ignored_test": "pass",
+    "original_ignored_test_seconds": 157.32,
+    "ordinary_workspace": "in_progress",
+    "release_workspace": "not_yet_run",
+    "new_gpu_smoke": "not_yet_run"
+  },
+  "original_proof": {
+    "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "scene_bytes": 38789304,
+    "source_colliders_placed": 49,
+    "native_boxes": 23,
+    "native_triangles": 1664,
+    "source_materials": [
+      "Cloth_Dynamic",
+      "Metal_Dynamic",
+      "Metal_Static",
+      "Tile_Static",
+      "Wood_Static"
+    ],
+    "all_collision_geometry_bit_identical": true,
+    "pure_replays": 2,
+    "source_fingerprints_before_after": true,
+    "map_and_definition_source_subset_verified": true,
+    "query_facts": "pending_CONTENT006",
+    "terrain_mapping": false,
+    "publication": "create-new; overwrite and original-root output refusal tested",
+    "companion": {
+      "name": "audio-b2b-original-collision-surfaces-v1.json",
+      "bytes": 60217,
+      "sha256": "53c617ab26e9876446a7bf23dd9475f5107cce3081e715ddf7dc8c05fde4a2dd"
+    }
+  },
+  "contract": {
+    "format": "native-collision-surfaces",
+    "schema": 1,
+    "max_json_bytes": 8388608,
+    "max_boxes": 10000,
+    "max_triangles": 100000,
+    "max_source_colliders": 16384,
+    "coverage": "exactly once for all native input indices including degenerates",
+    "source_kind_preserved_for_triangulated_boxes": true,
+    "dense_index_lookup": "immutable; no per-query allocations or locks"
+  },
+  "query_policies": {
+    "filter_inside_bvh_before_nearest": true,
+    "policies": [
+      "ignore",
+      "two_sided",
+      "front_face_only"
+    ],
+    "front_face_gate": "raw winding face dot travel >0 rejects; parallel goes to native sweep",
+    "legacy_queries": "two-sided unchanged",
+    "unknown_material_does_not_imply_ignore": true,
+    "source_input_indices_include_skipped_degenerates": true
+  },
+  "independent_reviews": {
+    "cache_and_io": "read-only; no blockers",
+    "pure_mapper": "secondary read-only review; no blockers"
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_artifacts": [
+    {
+      "name": "audio-b2b-surfaces-first.log",
+      "bytes": 1266,
+      "sha256": "f97003ff333b08d16e1105617561bc618ec5d1132a4063136f4801bddfd80040"
+    },
+    {
+      "name": "audio-b2b-ground-first.log",
+      "bytes": 2582,
+      "sha256": "6a5346684ffb60e63f0e0abd9bec8974e5fa98170d691de4c8bb8f5046dd2e77"
+    },
+    {
+      "name": "audio-b2b-clippy.log",
+      "bytes": 290,
+      "sha256": "1946a30b035a55c019bc3db312d8490ada2dfe0462c5fe158b2348afe9086c68"
+    },
+    {
+      "name": "audio-b2b-original-collisions.log",
+      "bytes": 789,
+      "sha256": "c1e5d028ec3a44ee4c8eba189e9dd0a285b066bb504c1d61eba3ddd9f77fa5a4"
+    },
+    {
+      "name": "audio-b2b-original-collision-surfaces-v1.json",
+      "bytes": 60217,
+      "sha256": "53c617ab26e9876446a7bf23dd9475f5107cce3081e715ddf7dc8c05fde4a2dd"
+    }
+  ],
+  "preserved": {
+    "cargo_lock": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+    "license": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "published_client": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7",
+    "desktop_release": "fps-audio-54e247b",
+    "scene_schema": 2,
+    "new_dependencies": false,
+    "main_merged": false,
+    "user_binary_promoted": false,
+    "worker_checkouts_modified_by_lead": false,
+    "raw_original_payload_committed": false
+  },
+  "remaining": [
+    "CONTENT-006 source eligibility facts/effective terrain context",
+    "scene-bound effective terrain companion",
+    "pre/post move phase and contact audio routing",
+    "normal ground sounds and Desktop promotion",
+    "Unity PhysX/CCT full initial-overlap/edge precision parity not claimed"
+  ]
+}

@@ -368,6 +368,15 @@ surface/contact contract. В inventory366movement clips, bank cap512 и
 
 ## Шестая волна: query metadata и первый diffuse lighting pass
 
+Ближайший порядок после завершения AUDIO-001B2 и проверки Desktop-звука:
+материалы/освещение Tutorial по подтверждённым source inputs; затем первый
+оригинальный animated model/персонаж с базовыми анимациями; затем предметный
+срез pickup→inventory→use. First animated mesh proof обязателен до массового
+переноса персонажей/AI. GPU-007 сейчас готовит controlled lighting calibration;
+GPU-005 original shader parity ждёт audited inputs и не считается закрытым.
+На каждой ступени — correctness/memory/frame-time checks; текущую работу
+не прерывать ради преждевременного переноса следующих систем.
+
 Сначала ведущий закрывает INT-005 и публикует checked root code. Исполнители
 проверяют clean state, ff-only свою ветку к origin/codex/native-foundation,
 записывают exact base и открывают новые draft PR. PR10/11 закрыты. Никаких
