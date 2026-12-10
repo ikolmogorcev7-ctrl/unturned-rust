@@ -293,7 +293,6 @@ impl<'a> Catalog<'a> {
                     maximum_byte_array_bytes: 8 * 1024 * 1024,
                     maximum_typeless_bytes: 16 * 1024 * 1024,
                     maximum_materialized_bytes: 16 * 1024 * 1024,
-                    ..Default::default()
                 },
             )
             .map_err(text_error)
@@ -522,9 +521,9 @@ impl Reader for Catalog<'_> {
 fn object_id(source: &Source, path: &str, id: i64) -> String {
     // Hash the file identity so embedded separators cannot alias different paths.
     format!(
-        "original:{}:{}:{id}",
+        "original:{}:{:x}:{id}",
         source.sha256,
-        format!("{:x}", Sha256::digest(path.as_bytes()))
+        Sha256::digest(path.as_bytes())
     )
 }
 
