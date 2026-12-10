@@ -10,10 +10,13 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- Последний проверенный код: AUDIO-001B1 `1439491`, CI48525530146
-  Windows/Linux-Vulkan/MSRV PASS;509ordinary/94no-default/fmt/Clippy/release,
-  original366clip import/nativeoutput/gameplaydiagnostic PASS.
-  [Receipt](reports/2026-12-10-original-audio-bank.json). Ground mapping — B2.
+- Последний проверенный код: INT-005/AUDIO-001B2A `efd1f70`, treec9486144,
+  CI48534446768 Windows/Linux-Vulkan/MSRV1.88 PASS;572ordinary/100no-default,
+  fmt/Clippy/release/10GPUfunctions+3isolatedchildren/sourceaudit/frozenTutorial PASS.
+  [Receipt](reports/2026-12-10-integration-5-ground.json). Ground geometry probe
+  готов отдельно от движения; automatic source ground sound mapping ещё впереди.
+  AUDIO-001B1 `1439491`: original366clip import/nativeoutput/gameplaydiagnostic PASS,
+  [предыдущий receipt](reports/2026-12-10-original-audio-bank.json).
 - Ранее приняты CONTENT-004/GPU-004 через PR9/8: combined INT-004 `50dc44d`,
   tree83682d5d совпал с premerge candidate; независимое review без blockers,
   exact worker CI4/4 PASS. Локально477ordinary/fmt/Clippy/release/GPU9/original
@@ -21,9 +24,12 @@
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
-- Следующий шаг: №2 CONTENT-005 (физические поверхности Tutorial), №3 GPU-006
-  (rectangular textures/samplers); ведущий AUDIO-001B2 source ground query/
-  surface companion/contact adapter. Source shader/lighting GPU-005 ждёт inputs.
+- CONTENT-005/GPU-006 приняты через PR11/10, combined tree7ae1d09f совпал
+  с проверенным premerge candidate. Следующий шаг: №2 CONTENT-006 (source
+  collider flags/layer/tag и effective terrain context), №3 GPU-007 (explicit
+  Lambert normal/ambient/directional calibration); ведущий AUDIO-001B2 surface
+  companion/placement remap/source query filtering/contact adapter.
+  Source shader/lighting GPU-005 ждёт подтверждённых inputs.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
   конкретный минимальный ПК ещё не определён и не проверен.
@@ -1129,3 +1135,27 @@ fmt/Clippy PASS. Nativef64 centre/sourcef32 addition и positive-box contract
 variant для GPU007, lighting renderer ещё не реализован. Новые назначения
 CONTENT006/GPU007 и boundaries сохранены в TASKS/AGENTS, scope35cases PASS.
 Следующий checkpoint содержит exact source code/CI и оставшиеся GPU/source checks.
+
+INT-005/AUDIO-001B2A закрыты в указанном объёме: exact source
+`efd1f70fa1d696ea44b51e98e820a976848eec2756e278c8d6ca299b5c6b7e52`,
+treec9486144; [CI48534446768](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48534446768)
+Windows,Ubuntu/Vulkan,MSRV1.88 SUCCESS. Локально572ordinary/60reused,
+100no-default lib/fmt/Clippy/release/35scope cases PASS.10GPU functions и
+3isolatedchildinvocations PASS; CPU geometry profile в этой приёмке не запускался.
+GPU6:34patches×4phases/28resources/1288logicaltexturebytes/transfer1,
+validation0; прежниеv1/encoding/12syntheticlegacyRGBA comparisons PASS.
+Optional original culling comparison не запускался; frozen original кадр
+проверялся отдельно. Original surface
+harness ведущего повторил worker report3e47da25 побайтно; source unchanged.
+Свежий legacy reimport выполнял worker, ведущий только перепроверил его SHA;
+отдельного fresh legacy import ведущего в этой приёмке не было. Frozen release
+Tutorial PNG0e41e558 побайтно прежний,validation0/staticupload1/dynamic0.
+Новых dependencies/lock/SDKnotice изменений нет. Desktop release54e247b прежняя,
+main не сливался. Полные hashes/границы: reports/2026-12-10-integration-5-ground.json.
+Независимая сверка receipt подтвердила9hashes/counts/trees/CI и ownership без
+blockers. Исправлен счётчик текущих syntheticRGBAcomparisons:12, optionaloriginal
+case не запускался; исторические16 старых этапов сохранены. DraftPR1 обновлён
+под итоговую реализацию/проверки/новые назначения.
+CONTENT006/GPU007 можно начинать после ff-only своих чистых веток от актуальной
+codex/native-foundation, содержащейefd1f70. Ведущий продолжает B2 adapter;
+готовность normal ground sounds или original Standard этим не заявлена.

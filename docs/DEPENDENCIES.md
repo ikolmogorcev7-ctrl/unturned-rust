@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, AUDIO-001B1 (`1439491`, local/CI PASS). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, INT-005/AUDIO-001B2A (`efd1f70`, local/CI PASS). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -27,12 +27,13 @@ HEAD и чужие изменения, прежде чем продолжать.
 Rust; перенос/удаление этой установки не является задачей проекта.
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
-Следующая волна после INT-004: №2 CONTENT-005 (physics surfaces), №3 GPU-006
-(rectangular textures/explicit samplers). CONTENT-004/GPU-004 приняты;
-ведущий делает AUDIO-001B PCM bridge/cache и source sound routing.
-Для GPU-006 разрешён client/build.rs под новый renderer WGSL; Cargo/CI/main/cache
+Следующая волна после INT-005: №2 CONTENT-006 (source collider flags/layer/tag
+и explicit effective terrain context), №3 GPU-007 (Lambert lighting calibration).
+CONTENT-005/GPU-006 приняты; ведущий делает AUDIO-001B2 surface companion,
+placement remap/source filtering и contact audio adapter.
+Для GPU-007 разрешён client/build.rs под новый renderer WGSL; Cargo/CI/main/cache
 остаются у ведущего. Проверки объединённого кода —
-[receipt INT-004](reports/2026-12-10-integration-4.json).
+[receipt INT-005](reports/2026-12-10-integration-5-ground.json).
 
 AUDIO-001B1: native PCM bank format1 без новых dependencies/lock changes.
 Клиент читает толькоNATPCM01; original decoder остаётся import-bundles. Shared
@@ -51,13 +52,16 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Работа | Что уже принято | Что ещё необходимо | Где восстановить точные детали |
 | --- | --- | --- | --- |
 | Original audio bank/playback | AUDIO-001B1 source1439491;366clips/29definitions/24surfaces,32MiB/512cap | Обычная ground surface пока не подключена | AUDIO; cache/audio.rs; audio_inventory/playback.rs; client/audio/{route,selection}.rs; original-audio-bank receipt |
-| Sound ground probe | SDK radius=float32(.4-.001), length.125; native sphere-as-capsule sweeps | Finite terrain candidate query, native tie policy, подтверждённые source layer/tag/backface routing | AUDIO B2 notes; engine collision/capsule.rs и terrain.rs; новый motion_audio/ground.rs после проверки |
+| Sound ground probe | AUDIO-001B2A bounded native sphere-as-capsule boxes/mesh/finite terrain, stable indices/ties,10tests; radius=float32(.4-.001), length.125 | Подтверждённые source layer/tag/backface routing и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; engine motion_audio/ground.rs, collision/capsule.rs и terrain.rs; integration-5-ground receipt |
 | Physical surface import | CONTENT-005 PR11 exact8d3a8a3c принят; source identities/materials и prefab-local ranges | Layer/tag; world-placement mapping к box/globaltriangle indices; effective terrain defaults/redirect context | agents/agent-2/CONTENT-005*; bundle/surfaces.rs; surface_import.rs; terrain_surfaces.rs |
 | Runtime surface cache | Format ещё не реализован | Scene fingerprint/count binding; validated collider/splat companion без Unity parser вclient | Владелец — ведущий; TASKS AUDIO-001B2, AUDIO query caveats |
 | Material renderer | GPU-006 PR10 exactff2ed998 принят; native unlit v1/v2, rectangular sampling | Source adapter и original shader/lighting inputs; отдельный explicit normal/lighting calibration | MATERIAL_CONTRACT; agents/agent-3/GPU-006*; renderer/materials.rs; cache/materials/resources.rs |
 
-INT-005 code729ada70/tree7ae1d09f: worker exactCI4/4 и независимое review PASS;
-combined local проверки впереди на этом checkpoint. Не путать source-unredirected
+INT-005 merge729ada70/tree7ae1d09f: worker exactCI4/4 и независимое review PASS.
+Итоговый sourceefd1f70/treec9486144:572ordinary/100no-default/fmt/Clippy/release/
+10GPUfunctions+3children/source audit/frozenTutorial/35scope PASS;
+CI48534446768 Windows/Linux-Vulkan/MSRV1.88 SUCCESS. Новых dependencies нет.
+Не путать source-unredirected
 terrain с effective holiday/editor context и source material с visual texture.
 Когда появляется новый общий контракт, здесь фиксировать владельца, входы,
 выходы, сохранённый результат и потребителей; не копировать типы между модулями.
