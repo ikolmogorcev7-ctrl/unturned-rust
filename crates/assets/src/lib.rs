@@ -2,10 +2,14 @@
 #[cfg(feature = "import-bundles")]
 pub mod bundle;
 pub mod cache;
+pub mod dependency_graph;
 pub mod import_map;
 #[cfg(feature = "import-bundles")]
 pub mod material_audit;
 #[cfg(feature = "import-bundles")]
 pub mod preview;
 pub mod registry;
+pub mod source;
+mod source_io;
 pub mod tutorial;
+pub mod workshop;

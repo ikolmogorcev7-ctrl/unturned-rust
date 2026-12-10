@@ -1,5 +1,9 @@
 //! Standalone metadata audit. This report is not a runtime scene/material DTO.
-pub mod graph;
+/// Backwards-compatible audit API; shared with metadata-only Workshop inventory.
+pub mod graph {
+    pub use crate::dependency_graph::*;
+}
+use crate::source_io::{checked_input, checked_output, plain_directory, within};
 use crate::{
     bundle::{BundleReader, audit::Catalog},
     cache::SourceFile,
@@ -9,12 +13,9 @@ use graph::{Budget, Manifest, Node, Reference, Source, Status};
 use serde::Serialize;
 use serde_json::json;
 use sha2::{Digest, Sha256};
-use std::{
-    collections::BTreeMap,
-    fs,
-    io::{Read, Write},
-    path::{Component, Path, PathBuf},
-};
+#[cfg(test)]
+use std::fs;
+use std::{collections::BTreeMap, path::Path};
 
 const SDK_REVISION: &str = "c8f74c43e229e0510f246b17c0650c050ae0d203";
 const MAX_SOURCE_BYTES: u64 = 512 * 1024 * 1024;
@@ -196,136 +197,12 @@ pub fn audit_tutorial(
     Ok(report)
 }
 
-fn plain_directory(path: &Path) -> Result<PathBuf, String> {
-    let absolute = std::path::absolute(path).map_err(|e| e.to_string())?;
-    if absolute
-        .components()
-        .any(|c| matches!(c, Component::ParentDir))
-    {
-        return Err("Parent traversal is refused".into());
-    }
-    // Ancestors keep a complete drive root, including Windows verbatim paths.
-    // Building components individually would query the invalid bare \\?\D: prefix.
-    for ancestor in absolute.ancestors() {
-        let meta =
-            fs::symlink_metadata(ancestor).map_err(|e| format!("{}: {e}", ancestor.display()))?;
-        if import_map::is_link(&meta) {
-            return Err(format!("Link/reparse path refused: {}", ancestor.display()));
-        }
-    }
-    let meta = fs::symlink_metadata(&absolute).map_err(|e| e.to_string())?;
-    if !meta.is_dir() {
-        return Err("Select a regular directory".into());
-    }
-    fs::canonicalize(absolute).map_err(|e| e.to_string())
-}
-
-fn checked_input(root: &Path, relative: &str) -> Result<PathBuf, String> {
-    let mut path = root.to_path_buf();
-    for part in relative.split('/') {
-        if part.is_empty() || part == "." || part == ".." || part.contains(['\\', ':']) {
-            return Err("Invalid relative source reference".into());
-        }
-        path.push(part);
-        let meta = fs::symlink_metadata(&path).map_err(|e| e.to_string())?;
-        if import_map::is_link(&meta) {
-            return Err("Source reference traverses a link/reparse point".into());
-        }
-    }
-    let path = fs::canonicalize(path).map_err(|e| e.to_string())?;
-    if !within(&path, root) {
-        return Err("Source escaped selected root".into());
-    }
-    Ok(path)
-}
-
 fn fingerprint(root: &Path, relative: &str) -> Result<SourceFile, String> {
-    let path = checked_input(root, relative)?;
-    let mut file = fs::File::open(path).map_err(|e| e.to_string())?;
-    let before = file.metadata().map_err(|e| e.to_string())?;
-    if !before.is_file() || before.len() > MAX_SOURCE_BYTES {
-        return Err("Source exceeds regular-file/512MiB audit budget".into());
-    }
-    let mut buffer = [0; 64 * 1024];
-    let mut bytes = 0u64;
-    let mut hasher = Sha256::new();
-    loop {
-        let n = Read::by_ref(&mut file)
-            .take(MAX_SOURCE_BYTES + 1 - bytes)
-            .read(&mut buffer)
-            .map_err(|e| e.to_string())?;
-        if n == 0 {
-            break;
-        }
-        bytes += n as u64;
-        hasher.update(&buffer[..n]);
-        if bytes > MAX_SOURCE_BYTES {
-            return Err("Source grew beyond audit budget".into());
-        }
-    }
-    let after = file.metadata().map_err(|e| e.to_string())?;
-    if bytes != before.len()
-        || after.len() != before.len()
-        || after.modified().ok() != before.modified().ok()
-    {
-        return Err("Source changed while hashing".into());
-    }
-    Ok(SourceFile {
-        path: relative.into(),
-        bytes,
-        sha256: format!("{:x}", hasher.finalize()),
-    })
-}
-
-fn checked_output(root: &Path, output: &Path) -> Result<PathBuf, String> {
-    let absolute = std::path::absolute(output).map_err(|e| e.to_string())?;
-    let parent = plain_directory(absolute.parent().ok_or("Output needs a parent directory")?)?;
-    let name = absolute.file_name().ok_or("Output needs a filename")?;
-    let name_text = name.to_str().ok_or("Output filename must be UTF-8")?;
-    if name_text.contains([':', '/', '\\']) || name_text.ends_with(['.', ' ']) {
-        return Err("Output filename contains an ambiguous path/stream suffix".into());
-    }
-    let output = parent.join(name);
-    if within(&output, root) {
-        return Err("Output must be outside the source root".into());
-    }
-    if fs::symlink_metadata(&output).is_ok() {
-        return Err("Output already exists; overwrite is refused".into());
-    }
-    Ok(output)
-}
-
-fn within(path: &Path, root: &Path) -> bool {
-    #[cfg(windows)]
-    {
-        path.components()
-            .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
-            .collect::<Vec<_>>()
-            .starts_with(
-                &root
-                    .components()
-                    .map(|c| c.as_os_str().to_string_lossy().to_lowercase())
-                    .collect::<Vec<_>>(),
-            )
-    }
-    #[cfg(not(windows))]
-    {
-        path.starts_with(root)
-    }
+    crate::source_io::fingerprint(root, relative, MAX_SOURCE_BYTES)
 }
 
 fn save_new(report: &TutorialAudit, root: &Path, path: &Path) -> Result<(), String> {
-    let output = checked_output(root, path)?;
-    let mut temp = tempfile::NamedTempFile::new_in(output.parent().ok_or("Missing output parent")?)
-        .map_err(|e| e.to_string())?;
-    serde_json::to_writer_pretty(&mut temp, report).map_err(|e| e.to_string())?;
-    temp.write_all(b"\n").map_err(|e| e.to_string())?;
-    if temp.as_file().metadata().map_err(|e| e.to_string())?.len() > 8 * 1024 * 1024 {
-        return Err("Audit report exceeds 8MiB publication budget".into());
-    }
-    temp.as_file().sync_all().map_err(|e| e.to_string())?;
-    temp.persist_noclobber(output).map_err(|e| e.to_string())?;
-    Ok(())
+    crate::source_io::save_json_new(report, root, path, 8 * 1024 * 1024)
 }
 
 #[cfg(test)]
