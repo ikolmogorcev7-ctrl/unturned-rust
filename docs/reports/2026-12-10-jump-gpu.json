@@ -1,9 +1,29 @@
 {
   "report_schema": 1,
   "date": "2026-12-10",
-  "implementation_commit": null,
+  "implementation_commit": "4e5775b033edc66302df674df0e5548d706cfe6fbac6fe495194c7c6930f7564",
   "ci": {
-    "status": "pending"
+    "run_id": 48454236885,
+    "head_sha": "4e5775b033edc66302df674df0e5548d706cfe6fbac6fe495194c7c6930f7564",
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48454236885",
+    "status": "success",
+    "jobs": [
+      {
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success",
+        "id": 148837967260
+      },
+      {
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success",
+        "id": 148837967469
+      },
+      {
+        "name": "Rust / windows-latest",
+        "conclusion": "success",
+        "id": 148837967832
+      }
+    ]
   },
   "local_checks": {
     "gpu_fixture_runs": 6,
@@ -11,7 +31,9 @@
     "fmt": "pass",
     "gpu_test_functions": 5,
     "clippy": "pass",
-    "release": "pass"
+    "release": "pass",
+    "original_ladder_crouch_prone_regressions": "pass",
+    "desktop_frames": 3
   },
   "jump_qa": {
     "report_schema": 1,
@@ -258,5 +280,6 @@
     "Bounded descending-own-jump AABB adaptation, not full Unity capsule parity",
     "13 extended diagonal cases touch real edge support but miss center-inside criterion",
     "No minimum-PC or full-game FPS validation"
-  ]
+  ],
+  "engine_fix_commit": "50f91d7b9f1becdf324ce5594e24ed512e762f665ecad35f6f25efce5b158642"
 }

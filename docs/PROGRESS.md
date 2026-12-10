@@ -514,3 +514,31 @@ Table#6:110frames,1jump,grounded наY35.012848,validation0,recreation,
 staticupload1/dynamic0. Полный matrix/result/sourcecommit/CI записать
 следующимcheckpoint; GPU-профилирование по отдельному вопросу пользователя
 ведётся отдельно от механики прыжка.
+
+## Завершённая проверка прыжка и GPU — 10 декабря 2026
+
+Enginefix `50f91d7b9f1becdf324ce5594e24ed512e762f665ecad35f6f25efce5b158642`;
+GPUinstrumentation/integration `4e5775b033edc66302df674df0e5548d706cfe6fbac6fe495194c7c6930f7564`.
+[CI48454236885](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48454236885)
+точного4e5775b прошёл Windows,Ubuntu/Vulkan,MSRV1.88. Локально190обычных
+и5GPUtests(6fixtureзапусков),fmt/Clippy/release PASS.
+
+Exactbefore/aftermatrix: одинаковые726входов,0→726center-inside tabletop
+landings,strictOverlap0,freejumppeakнеизменён. Extended13tables:3058valid
+footprint landings,3045строгихcenter landings;13позднихдиагоналей уходят
+с поддержанного края при продолжающемсявводе и сохранены отдельно.69invalid
+начальныхподходов исключены. Повторныеoriginalladder/crouch/proneGPUмаршруты
+PASS:141climb ticks,grounded,validation0,headroom иnear-viewchecks сохранены.
+Desktop→launcher→новыйrelease PASS3frames. Кэш/SDKnotices неизменны.
+
+По вопросуGPU30% добавлен opt-in `--gpu-timing`; обычный путь не меняется.
+При1080p/FIFO144 статический1440frameprofile:144.01FPS,GPUmean0.3388мс,
+p990.3626мс,1410samples. Profile использует TOP acquirewait для честного
+исключения ожидания image, что может менять vertex scheduling; capture/present
+не входят. Устойчивые30% скриншота не воспроизведены и причина того момента
+не установлена; WMI/NVIDIA samples и ограничения описаны в PERFORMANCE.
+Не заявлены GPU-оптимизация по проценту или минимальные60FPS слабогоПК.
+
+Сводка с точнымкодом/CI/fingerprints: reports/2026-12-10-jump-gpu.json.
+Дальше продолжать capsule/slope-план; boundeddescendingstep не заменяет весь
+CharacterController. Звуки/графика/другиеидеи остаются вBACKLOG по зависимостям.

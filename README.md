@@ -103,6 +103,11 @@ cargo run --locked -p native-client -- --frames 300 --validation --report gpu-re
 сумму мира и ошибки валидации. Ноль ошибок при выключенном слое ничего
 не говорит о корректности Vulkan; проверяйте `validation_enabled`.
 Проверки на настоящем GPU описаны отдельно от CI в [docs/VALIDATION.md](docs/VALIDATION.md).
+Для измерения времени render commands добавьте клиенту `--gpu-timing`.
+В JSON появятся average_gpu_ms/p99_gpu_ms/gpu_measured_frames. Это отдельный
+диагностический режим: он исключает acquire/present/capture wait и использует
+более ранний acquire wait; без флага прежний путь не меняется. Unsupported
+timestamp даёт null. Подробности и измерения: [PERFORMANCE](docs/PERFORMANCE.md).
 Отдельный тест изображения запускается при доступном Vulkan-драйвере,
 оконной системе и слое валидации:
 
