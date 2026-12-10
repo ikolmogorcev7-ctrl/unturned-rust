@@ -31,14 +31,16 @@ original payload, expected invariants и способ проверки. Недо
 реализует формат/валидацию/версию в отдельном PR. Нужны roundtrip, invalid
 references, finite/range/byte budgets, provenance и однозначная schema2/reimport
 политика. После этого GPU-004 подключает slice к production renderer.
-Этот документ не означает готовности DTO, миграции или оригинального освещения.
+Готовность контракта и проверки фиксируются ниже; оригинальное освещение
+и подключение production renderer остаются следующими этапами.
 
 ## DATA-001B после приёмки GPU-002
 
 Требования приняты в PR4:11source hashes и8 synthetic references проверены;
 отсутствие UnityStandard includes/original runtime golden сохранено как pending.
 Нельзя выдумывать BRDF, normal packing, raw Texture2D encoding или effective
-default по одному имени свойства. Код полного DTO и миграция ещё не готовы.
+default по одному имени свойства. Новый DTO реализован как отдельный material
+companion; автоматической миграции baked preview в него нет.
 
 Минимальная полевая матрица: отдельные material/shader source references,
 template/workflow/version/evidence; authored scalar/colorRGBA occurrences,
@@ -59,6 +61,65 @@ sampling/default/state семантикой; недоступные includes н�
 Schema2 остаётся legacy baked-preview путём. Raw normals/tangents/material alpha
 нельзя восстановить из baked RGB: нужен reimport либо безопасный отказ.
 Существующий cache2 автоматически не переосвещается и не считается новым DTO.
+
+## DATA-001B: материал и геометрия без потери исходных значений
+
+Публичный API: `native_assets::cache::materials::{scene,semantics,resources,vertices}`.
+`scene::MaterialScene::new(SceneInput)` потребляет недоверенный ввод и возвращает
+неизменяемый проверенный объект. Persistence: `from_json`/`to_canonical_json`.
+JSON имеет `format:"native-material-scene"`, `schema:1`, `scene:{...}`. Это
+отдельное пространство версий, не SceneCache schema3; старый schema2 и запуск
+прототипа не меняются. Импортер и клиент ещё не подключены к новому пути.
+
+Semantics хранит shader Null/Pending/Resolved, template/workflow/version/evidence
+с привязкой к точной shader identity; authored scalar/colorRGBA occurrences,
+keywords/tags/queue/disabled passes. Повторные имена свойств допустимы по разным
+source_slot; повторный ordinal отвергается. Raw fixed/property-bound/unknown
+состояния прохода отделены от типизированных effective Pending/Resolved:
+depth/cull/front-face, отдельные RGB/A blend factors/operations/masks, constants,
+alpha clip/coverage, offset и stencil. `_ZWrite` raw val0 не подставляется вместо
+authored1 и не разрешается автоматически. Opaque alpha не получает скрытый cutoff.
+
+Resources хранит исходные числа format/color-space/sampler отдельно от decoded
+RGBA8/Unavailable и отдельно от интерпретации каждого texture slot. Ни raw
+color-space1, ни название свойства не выбирают encoding. Изображения top-row-first;
+сначала authored binding scale/offset, затем явный Keep/ReflectVAfterSlotTransform.
+Отсутствующее property, Null, Pending reference, unavailable decode и pending
+sampling различимы. В этой версии confirmed sampling требует resolved authored
+texture: подстановка null/default остаётся Pending до отдельного подтверждённого
+адаптера. Swizzle/encoding/sampler/UV требуют явной записи с evidence.
+
+Vertices хранит indexed triangle primitives со stable primitive_id и mesh/material
+source identities. Position/optional normal/tangent sign, RGB/RGBA, UV0..7 размерности
+1..4 сохраняются, отсутствующие каналы не создаются. SourceLocal и NativeWorld
+с матрицей/normalization/reflection metadata различаются; формат не выполняет
+преобразования сам. Native metadata — assertion импортера, не доказательство
+правильности его математики. Degenerate triangles сохраняются. Общая сцена
+проверяет typed registries, primitive→material и UV ссылки; порядок draw/indices
+сохраняется, реестры и source ordinals канонизируются.
+
+Ограничения: JSON input/output64MiB;4096 records каждого основного вида;
+65536 texture uses;256 properties/bindings/keywords/tags на material,64passes,
+128raw states/pass,8blend targets;220000vertices/660000indices суммарно;
+64MiB retained geometry и32MiB decoded RGBA. Массивы ограничиваются во время
+Deserialize, input bytes — до parser; output writer прекращает запись на лимите.
+new() также проверяет размер wire через counting writer без копии геометрии.
+Геометрия/RGBA compact-ятся до стабильных capacity до aggregate-проверки, чтобы
+правильный canonical output можно было загрузить при том же бюджете. Это лимиты
+wire/retained payload, не обещание абсолютного пика памяти процесса.
+
+Для проверенного MaterialScene нет Deserialize, обходящего cross-reference
+validation. Общий Serialize не является bounded persistence API. Provenance,
+Evidence и зарегистрированная source identity проверяются структурно; проверка
+source bytes/asset kind/прав принадлежит импортирующему адаптеру. Known sampling
+может сосуществовать с unavailable decode или pending template: структурная
+валидность не означает GPU readiness или поддержку shader варианта.
+
+Lighting — отдельный Pending/SyntheticUnlit/explicit linear ambient-directional
+вход; нет готового source BRDF или автоматического lighting evaluation. Приёмка
+синтетических fixtures не подтверждает оригинальные материалы. `inspect_format`
+обнаруживает legacy schema2, а from_json сообщает reimport requirement; baked RGB
+не преобразуется в authored normals/alpha и повторно не освещается.
 
 ## DATA-001A: независимый фундамент идентичности и bindings
 

@@ -1,6 +1,12 @@
 //! Neutral source identities and authored texture bindings, independent of rendering.
 //! Registry membership records an identity, not decoded data or GPU readiness.
 
+mod codec;
+pub mod resources;
+pub mod scene;
+pub mod semantics;
+pub mod vertices;
+
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeSet, error::Error, fmt, io::Write};
 

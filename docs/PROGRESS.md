@@ -874,3 +874,34 @@ CONTENT-003 authored tangent/UV1/color presence/dimension; №3 GPU-003 backend
 SRGB/linear calibration. Назначения, границы и acceptance — TASKS/AGENTS.
 GPU-004 после этой подготовки. Звук CONTENT-004/AUDIO-001 — следующая отдельная
 волна, сначала шаги/прыжок/приземление; полного shader parity не ждёт.
+
+## DATA-001B: общий материал и authored vertex inputs — 10 декабря 2026
+
+Реализован material companion format1 в cache::materials::{scene,semantics,
+resources,vertices}. SceneInput становится неизменяемым MaterialScene после
+проверки typed registries, ordinal/primitive IDs, UV-ссылок, finite/collection/
+aggregate payload budgets. Shader/template/evidence, исходные scalar/colorRGBA,
+raw shader pass states и effective Pending/Resolved отделены. Textures сохраняют
+raw format/color-space/sampler отдельно от decode/интерпретации; UV orientation
+явно применяется после authored slot transform. Нет автоматического inference.
+
+Позиции/normal/tangent sign, RGB/RGBA, UV0..7 размерности1..4 сохраняются;
+SourceLocal/NativeWorld различаются. Геометрия не трансформируется форматом.
+Сохраняются topology/draw order и degenerate triangles; отсутствующие каналы
+не подставляются. Структурный evidence не доказывает source parity/GPU readiness.
+JSON64MiB, geometry64MiB, decodedRGBA32MiB,220000vertices/660000indices;
+коллекции ограничены во время decode, output — writer, new — counting writer.
+
+Независимое review поймало roundtrip bug: geometric Vec growth после JSON
+увеличивал retained capacity сверх бюджета. RGBA и geometry compact-ятся перед
+aggregate check; регрессии3×1536² textures и3×65537 all-channel vertices PASS.
+Добавлены32tests:341workspace invocations (19 reused modules),85no-default lib,
+fmt/Clippy-Dwarnings/21scope cases PASS. Clippy отдельно поймал большой template
+enum: evidence вынесен в Box без изменения JSON. Review после исправлений —
+без blockers. Release и удалённый exact CI фиксируются следующим receipt.
+
+Новых зависимостей/FS/GPU в контракте нет. Legacy SceneCache2 и published
+int-001 client/cache/notices сохраняют прежние SHA; from_json нового формата
+требует reimport legacy baked data. Source adapter и production renderer пока
+не подключены; полный shader/lighting parity не заявлен. Общие cache/контракты
+остаются у ведущего; CONTENT-003/GPU-003 можно продолжать независимо.

@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, INT-002 (`527dba5`). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, DATA-001B поверх INT-002. Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -64,7 +64,8 @@ scope и отличие diagnostic acquire wait описаны в PERFORMANCE.
 ## Библиотеки
 
 Версии ниже повторно сверены с текущим lock 10 декабря. DATA-001A, CONTENT-002
-и GPU-002 новых библиотек не добавили; Cargo manifests/lock не изменялись.
+и GPU-002 новых библиотек не добавили; DATA-001B также использует существующие
+serde/serde_json/std без bundle/glam/GPU зависимостей. Cargo manifests/lock прежние.
 Точный Cargo.lock SHA-256: `33450e4550a2beb17edb7fa1f05cfd2d93ad3637c7364de586aa745eaae41021`.
 SPDX-выражение лицензии конкретного пакета
 проверять по его Cargo metadata/исходникам перед поставкой сборки.
@@ -130,8 +131,11 @@ Schema кэша 2 содержит Ladder trigger volumes и stable instance ref
 schema1 требует повторного импорта. Текущий desktop запускает опубликованный
 `int-001-1bc11ca` через `D:\UnturnedRust\play-tutorial.cmd` с
 `D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json`.
-Новый `cache::materials` — отдельный входной контракт, не schema3 сцены;
-его наличие не означает переход опубликованного рендерера на новые материалы.
+`cache::materials::scene::MaterialScene` — отдельный material companion format1,
+не schema3 сцены. API: new(SceneInput), from_json, to_canonical_json; работает
+без import-bundles. Legacy schema2 определяется inspect_format и требует reimport
+для authored shading. Наличие контракта не означает переход опубликованного
+рендерера на новые материалы; импортирующий адаптер и GPU-004 ещё нужны.
 
 ## Сборка на этом ПК
 
