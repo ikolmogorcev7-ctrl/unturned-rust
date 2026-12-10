@@ -1,4 +1,4 @@
-//! Deterministic, metadata-only dependency traversal. Readers own format parsing
+//! Shared deterministic, metadata-only dependency traversal. Readers own format parsing
 //! and must not put raw geometry, image payloads or shader programs in `facts`.
 use rayon::prelude::*;
 use serde::Serialize;

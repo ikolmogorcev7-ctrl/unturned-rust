@@ -1,6 +1,6 @@
 //! Read-only SDK inventory and offline import. Never loads Unity/CLR or changes original files.
-mod source;
 use clap::{Parser, Subcommand};
+use native_assets::source;
 use rayon::prelude::*;
 use serde::Serialize;
 use source::{Origin, SourceKind};
@@ -22,6 +22,23 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Inventory explicitly selected local Workshop packages without using Steam APIs.
+    Workshop {
+        root: PathBuf,
+        /// Explicit source declaration; numeric directories are not Steam verification.
+        #[arg(long, value_enum)]
+        source_kind: SourceKind,
+        #[arg(long)]
+        source_version: Option<String>,
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
+        workers: u16,
+        /// New report outside the source root. Existing outputs are refused.
+        #[arg(long)]
+        output: PathBuf,
+        /// Return failure for missing roots, dependencies, cycles and conflicts.
+        #[arg(long)]
+        strict: bool,
+    },
     /// Audit Tutorial prefab/material dependencies without changing the preview cache.
     #[cfg(feature = "import-bundles")]
     AuditTutorial {
@@ -429,6 +446,34 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     match cli.command {
+        Action::Workshop {
+            root,
+            source_kind,
+            source_version,
+            workers,
+            output,
+            strict,
+        } => {
+            let report = native_assets::workshop::inventory_to(
+                &root,
+                &output,
+                native_assets::workshop::Options {
+                    source_kind,
+                    source_version,
+                    workers,
+                    ..Default::default()
+                },
+            )?;
+            eprintln!(
+                "Workshop root={}, packages={}, nodes={}, conflicts={}; source identity/Steam children remain unverified; report: {}",
+                report.root_status,
+                report.manifest.roots.len(),
+                report.manifest.nodes.len(),
+                report.conflicts.len(),
+                output.display()
+            );
+            Ok(!strict || !report.has_errors())
+        }
         #[cfg(feature = "import-bundles")]
         Action::AuditTutorial {
             installation,
