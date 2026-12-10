@@ -134,5 +134,32 @@
     "agent3": "GPU-004 production MaterialScene synthetic opaque-unlit/base-color calibration",
     "lead": "AUDIO-001 movement events/native playback contract and later common integration",
     "renderer_scope_extension": "client/build.rs only for new WGSL in renderer; legacy shader/main/Cargo/CI/cache unchanged"
+  },
+  "coordination_ci": {
+    "run_id": 48503309047,
+    "head_sha": "35d299ef432fe8ed7e15a8d8cfaf90b2372266a36c162b050b83f6ffb58bb44c",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 149002784139,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 149002784474,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 149002784512,
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 149002786106,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ]
   }
 }

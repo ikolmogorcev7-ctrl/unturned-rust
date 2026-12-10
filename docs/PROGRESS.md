@@ -950,3 +950,8 @@ original parity claims. №1 AUDIO-001 events/backend и последующий 
 Разрешён client/build.rs только агенту3 под новый renderer WGSL; Cargo/main/CI/
 cache по-прежнему у ведущего. Новая scope policy26cases PASS, новые задачи —
 новые draft PR после ff-only своей чистой ветки. Подробности в TASKS/AGENTS.
+
+Checkpoint35d299e с назначениями CONTENT-004/GPU-004 и build.rs scope прошёл
+[CI48503309047](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48503309047):
+Windows,Ubuntu/Vulkan,MSRV1.88 PASS, включая26ownership regressions. Источники
+обоих агентов приняты, новые поручения можно начинать от общей чистой базы.
