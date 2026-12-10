@@ -6,7 +6,7 @@ pub(crate) mod definitions;
 use crate::{
     bundle::{
         BundleReader,
-        audio_audit::{Clip, Definition, Identity},
+        audio_audit::{Clip, Definition, EffectAudio, Identity},
     },
     cache::SourceFile,
     import_map, source_io,
@@ -36,6 +36,37 @@ pub struct UnresolvedDefinition {
     pub reference: AudioReference,
     pub diagnostic: String,
 }
+#[derive(Debug, Serialize)]
+pub struct RelatedEffectAudit {
+    pub event: &'static str,
+    pub sdk_effect_guid: &'static str,
+    pub definition_source: &'static str,
+    pub prefab: Option<EffectAudio>,
+    pub diagnostic: Option<String>,
+}
+const BONES_DEFINITION: &str = "Bundles/Effects/General/Bones/Bones.dat";
+const BONES_GUID: &str = "663158e0a71346068947b29978818ef7";
+fn bones_definition(bytes: &[u8]) -> Result<(), String> {
+    let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    let document = native_dat::parse(text.trim_start_matches('\u{feff}'))
+        .map_err(|error| error.to_string())?;
+    let identity = document
+        .root
+        .get_str("GUID")
+        .and_then(crate::source::canonical_guid);
+    if identity.as_deref() != Some(BONES_GUID)
+        || document.root.get_str("Type") != Some("Effect")
+        || document.root.get_str("ID") != Some("31")
+    {
+        return Err(
+            "Selected Bones.dat does not match SDK BonesRef GUID / Effect / legacyID31".into(),
+        );
+    }
+    if document.root.get("OneShotAudio").is_some() {
+        return Err("Bones.dat now authors OneShotAudio; an additional AudioReference traversal is required".into());
+    }
+    Ok(())
+}
 #[derive(Serialize)]
 pub struct MovementAudioInventory {
     pub schema: u32,
@@ -53,6 +84,7 @@ pub struct MovementAudioInventory {
     pub bindings: Vec<Binding>,
     pub definitions: Vec<Definition>,
     pub unresolved_definitions: Vec<UnresolvedDefinition>,
+    pub related_effects: Vec<RelatedEffectAudit>,
     pub clips: Vec<ClipAudit>,
     pub blockers: Vec<String>,
 }
@@ -163,6 +195,19 @@ pub fn inventory(
         }
         surfaces.push(definitions::parse(file, &bytes, &bundle_name)?);
     }
+    // Pinned PlayerLife.BonesRef is an indirect landing/injury dependency,
+    // separate from surface BipedLand. Keep its failure visible independently.
+    let bones_input=read_metadata(BONES_DEFINITION).and_then(|bytes|{
+        bones_definition(&bytes)?;
+        for relative in ["Bundles/Effects/MasterBundle.dat","Bundles/Effects/General/MasterBundle.dat","Bundles/Effects/General/Bones/MasterBundle.dat"] {
+            match fs::symlink_metadata(root.join(relative)) {
+                Ok(_)=>return Err(format!("BonesRef nested master bundle configuration is outside selected scope: {relative}")),
+                Err(error) if error.kind()==std::io::ErrorKind::NotFound=>{},
+                Err(error)=>return Err(error.to_string()),
+            }
+        }
+        Ok(())
+    });
     let bindings = definitions::resolve(&surfaces);
     let mut blockers = BTreeSet::new();
     for binding in &bindings {
@@ -235,11 +280,49 @@ pub fn inventory(
             }
         }
     }
+    let mut ordered_targets: Vec<_> = targets.values().cloned().collect();
+    let mut related = RelatedEffectAudit {
+        event: "landing_leg_break_effect",
+        sdk_effect_guid: BONES_GUID,
+        definition_source: BONES_DEFINITION,
+        prefab: None,
+        diagnostic: None,
+    };
+    let bones = bones_input.and_then(|()| {
+        reader.movement_effect_audio(&format!("{prefix}/Effects/General/Bones/Effect.prefab"))
+    });
+    match bones {
+        Ok(effect) => {
+            for audio in &effect.audio_sources {
+                if let Some(identity) = &audio.clip.target {
+                    let key = (identity.serialized_file.clone(), identity.path_id.clone());
+                    targets.entry(key).or_insert_with(|| {
+                        ordered_targets.push(identity.clone());
+                        identity.clone()
+                    });
+                    if targets.len() > 1024 {
+                        return Err("Movement/related effects exceed1024 AudioClips".into());
+                    }
+                }
+                if let Some(error) = &audio.clip.diagnostic {
+                    blockers.insert(format!(
+                        "Bones effect AudioSource {}: {error}",
+                        audio.source.path_id
+                    ));
+                }
+            }
+            related.prefab = Some(effect);
+        }
+        Err(error) => {
+            blockers.insert(format!("BonesRef related landing effect: {error}"));
+            related.diagnostic = Some(error);
+        }
+    }
     let mut clips = Vec::new();
     let mut hashed_payload = 0;
     let mut decode_attempts = 0;
     let mut decoded_one = false;
-    for identity in targets.into_values() {
+    for identity in ordered_targets {
         let mut audit = ClipAudit {
             identity: identity.clone(),
             metadata: None,
@@ -376,11 +459,13 @@ pub fn inventory(
         event_evidence: vec![
             serde_json::json!({"events":["FootstepWalk","FootstepRun","BipedLand"],"source":"Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs","source_sha256":"4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4","selection":"PhysicMaterialCustomData.GetAudioDef; fallback by GUID; first declared event wins even if missing clip","evidence":"docs/agents/agent-2/CONTENT-004-SDK.md"}),
             serde_json::json!({"event":"Jump","status":"no_direct_clip_reference_in_pinned_PlayerMovement_jump_branch","source":"Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs:1308-1315","source_sha256":"4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4","scope":"velocity/stamina branch; not a claim that injury/swim/mods are silent"}),
+            serde_json::json!({"event":"landing_leg_break_effect","effect_guid":BONES_GUID,"source":"Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLife.cs:2370-2468","source_sha256":"f6dba26156e651aa7e2c0b95c6f473e1d9df1792c3d15f0ef60d6d50bf20c884","scope":"indirect EffectAsset when shouldBreakLegs; not a direct jump clip"}),
         ],
         surfaces,
         bindings,
         definitions,
         unresolved_definitions,
+        related_effects: vec![related],
         clips,
         blockers: blockers.into_iter().collect(),
     };
@@ -450,5 +535,18 @@ mod tests {
         ] {
             assert!(configuration(text.as_bytes()).is_err());
         }
+    }
+    #[test]
+    fn related_landing_effect_requires_exact_sdk_guid_type_and_legacy_id() {
+        let valid = format!("GUID {BONES_GUID}\nType Effect\nID 31\n");
+        bones_definition(valid.as_bytes()).unwrap();
+        for invalid in [
+            valid.replace(BONES_GUID, "11111111111111111111111111111111"),
+            valid.replace("Type Effect", "Type Item"),
+            valid.replace("ID 31", "ID 32"),
+        ] {
+            assert!(bones_definition(invalid.as_bytes()).is_err());
+        }
+        assert!(bones_definition(format!("{valid}OneShotAudio new.asset\n").as_bytes()).is_err());
     }
 }

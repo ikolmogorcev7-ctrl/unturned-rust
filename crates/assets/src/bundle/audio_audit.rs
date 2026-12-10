@@ -1,6 +1,8 @@
 //! Read-only AudioClip/OneShot source graph. Resource lookup never opens a path.
+mod effects;
 use super::*;
 use crate::audio_inventory::definitions::safe_path;
+pub(crate) use effects::EffectAudio;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 

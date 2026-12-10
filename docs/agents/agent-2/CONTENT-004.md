@@ -3,18 +3,22 @@
 Task: CONTENT-004. Агент №2, 10 декабря 2026.
 Назначенная база: `312907a4835d21d66b2e7f8920ed298fb2896589010c576fa422509fe5247fbb`.
 SDK revision: `c8f74c43e229e0510f246b17c0650c050ae0d203`.
-Точные SDK paths, строки и 12 source hashes — в [CONTENT-004-SDK.md](CONTENT-004-SDK.md).
+Точные SDK paths, строки и 14 source hashes — в [CONTENT-004-SDK.md](CONTENT-004-SDK.md).
 Итоговые проверки и exact final head — в [STATUS.md](STATUS.md).
 
 ## Область и запуск
 
 `native-assets audit-movement-audio` читает только выбранную официальную
 установку: `Bundles/MasterBundle.dat`, непосредственные `.asset` в
-`Bundles/Assets/PhysicsMaterials` и `Bundles/core.masterbundle` поколения 6.
+`Bundles/Assets/PhysicsMaterials`, выбранный `Bundles/Effects/General/Bones/Bones.dat`
+и `Bundles/core.masterbundle` поколения 6.
 Цепочка: physics material → GUID fallback → первый объявленный AudioDefs key
 `FootstepWalk` / `FootstepRun` / `BipedLand` → MasterBundleReference владельца
 привязки → проверенный `SDG.Unturned.OneShotAudioDefinition` → PPtr clips →
 AudioClip → логический resource, offset и length внутри выбранного контейнера.
+Дополнительно PlayerLife.onLanded→breakLegs→BonesRef проверяется отдельным
+bounded prefab→GameObject/Transform→AudioSource→AudioClip authoring audit.
+Связанные injury clips не превращаются в обычный BipedLand или jump sound.
 Fallback не продолжается после найденного ключа с пустой либо неразрешимой
 ссылкой. Отсутствие key, явно пустая ссылка и пустой clips — разные состояния.
 Дубликаты, циклы, пропуски и неподдержанные формы получают явные diagnostics.
@@ -138,6 +142,20 @@ signed PCM16 LE, 24156 PCM bytes, finite samples, peak_abs 0.61260986328125.
 остаётся в собственном Agent2 outputs на D.
 
 ## Зависимости и проверки
+
+Металлические поверхности имеют исходные шаги: `Metal_Static` → MetalLow_Walk/
+MetalLow_Run, `Metal_Dynamic` → MetalHigh_Walk/MetalHigh_Run; `Metal_Slip`
+наследует шаги Metal_High. Отсутствие Walk/Run у отдельного MetalBase не означает
+отсутствие металлических шагов. MetalBase задаёт BipedLand, который наследуют
+оба варианта. Эти различия сохранены в bindings и проверяются отдельной
+synthetic регрессией.
+
+`m_LoadType` сохранён и как raw integer, и как проверенное имя:0DecompressOnLoad,
+1CompressedInMemory,2Streaming; unknown остаётся unmapped. Основание:
+[Unity2022.3 AudioClipLoadType](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/AudioClipLoadType.html)
+и [UnityCsReference2022.3](https://github.com/Unity-Technologies/UnityCsReference/blob/2022.3/Modules/Audio/Public/ScriptBindings/Audio.bindings.cs).
+Отдельный resource-файл не означает Streaming playback. В проверенном срезе
+load_type=0; background/preload и legacy3D сохранены отдельно.
 
 Cargo manifests/lockfile не менялись; native decoder уже присутствует в
 `unity-rs-core = 0.6.3`. Unity/CLR, FSB native library и внешние codec processes

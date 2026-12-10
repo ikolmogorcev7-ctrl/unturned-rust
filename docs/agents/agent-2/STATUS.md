@@ -42,3 +42,23 @@ because official slice has366distinctclips; payload total still64MiB bounded.
 load_type raw/name/streaming explicit; external storage≠runtime Streaming.
 Final fmt/Clippy/workspace/release/no-default and original v2/v3 strict reruns
 are running. Final receipt/head/CI pending; no raw payload committed.
+
+Checkpoint2: source b3f7a4c passed fmt/Clippy/workspace394test invocations,
+release and85no-default library tests. Two strict source audits v2/v3 were
+byte-identical: SHAae026d3f9445d365c45e413868c35e005c862dfeaaf74d2db2eae892c3eccbd
+(the authoritative unspaced SHA is recorded in final receipt). No source writes.
+
+SDK exposed indirect landing→breakLegs→BonesRef GUID663158e0a71346068947b29978818ef7.
+Added bounded Effect.prefab→GameObject/Transform→AudioSource reader; exact native
+m_audioClip field,128objects/1024components, authoring active/enabled/playOnAwake,
+null/unresolved/duplicate references and ownership/cycles tested. EffectAsset/
+MasterBundle source hashes extend SDK evidence to14files. Bones.dat has no
+OneShotAudio key; a future added key gets an explicit additional-traversal blocker.
+Original v4 strict PASS:27sources/24surfaces/29OneShot definitions/367clips,
+0blockers. Extra Bones clip: Vorbis48000Hz/stereo21888frames/0.456s, load_type1,
+7008encoded bytes. Footstep minimaldecode remains original grasswalk06.
+
+User clarified metal footsteps: verified Metal_Static→MetalLow Walk/Run,
+Metal_Dynamic→MetalHigh Walk/Run; Metal_Slip inheritsHigh; only individual
+MetalBase lacksitsownWalk/Run and suppliesinheritedBipedLand. Clarified doc and
+added separate synthetic regression. Final checks/rerun include all additions.

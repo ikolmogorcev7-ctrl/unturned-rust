@@ -24,6 +24,16 @@ SDK: `SmartlyDressedGames/U3-SDK`, revision
 `BonesRef`2388 — отдельная effect reference для breaking-bone sound. Эти пути
 не являются самостоятельным jump clip binding.
 
+Точный BonesRef GUID: `663158e0a71346068947b29978818ef7` (legacy effect31).
+PlayerLife2370–2385 запускает этот EffectAsset только при ещё не сломанных ногах;
+onLanded2457–2459 вызывает breakLegs по shouldBreakLegs, независимо от условия
+roundedDamage>0. Для найденного installed `Bundles/Effects/General/Bones/Bones.dat`
+подтверждаются GUID/TypeEffect/ID31 и отсутствие OneShotAudio. EffectAsset122
+загружает GameObject `Effect`, MasterBundle добавляет `.prefab` и definition-relative
+folder. Поэтому читается `Assets/CoreMasterBundle/Effects/General/Bones/Effect.prefab`.
+Его AudioSource→AudioClip отдельно инвентаризируется как косвенная landing dependency;
+авторские active/enabled/playOnAwake не считаются симуляцией runtime.
+
 Громкость шага: `(1-SneakyBeaky*.75) * (crouch?.5:1) * .125 * volumeMultiplier`,
 linear rolloff1..32. У land вместо .125 применяется .15, rolloff1..24.
 Pitch рандомизируется между minPitch/maxPitch (M791–804,826–839).
@@ -119,6 +129,8 @@ tree; Git fetch и запись в SDK не выполнялись. Корень
 | [Unturned/Bundles/MasterBundleReference.cs:25–69,98–139](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/MasterBundleReference.cs#L25-L69) | `ab73ea33dd504c098cce493f37d2b9fd6f739ff17700e974f07b677d7f973643` |
 | [Unturned/Bundles/MasterBundleConfig.cs:204–235](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/MasterBundleConfig.cs#L204-L235) | `7d5a09674f79e19c27e2364e05d3e276756c648e31f12c96b5a21b7ca016d5be` |
 | [Unturned/ModHooks/OneShotAudioDefinition.cs:13–100](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/ModHooks/OneShotAudioDefinition.cs#L13-L100) | `3a66e5ca120345899663f6d1a5b1c5681424baafc31b4f67c7594c36ee6cfef6` |
+| [Unturned/Bundles/EffectAsset.cs:113–126](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/EffectAsset.cs#L113-L126) | `c4a85d0261495239ecf88d2aaeac1c81d38f3be6b3d2e103052c5f48342d036c` |
+| [Unturned/Bundles/MasterBundle.cs:41,81–114](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/MasterBundle.cs#L81-L114) | `8f1aef7c92e4e891977c0d532c9434dd11e2e84ad133df6651009ca3e86db2ec` |
 
 ## Граница доказательства
 

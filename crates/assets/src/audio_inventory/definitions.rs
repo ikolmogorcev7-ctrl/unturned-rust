@@ -585,4 +585,65 @@ mod tests {
             .is_err()
         );
     }
+    #[test]
+    fn metal_variants_keep_their_own_steps_and_slip_inherits_high_steps() {
+        let mut base = surface(1, None);
+        base.source = "MetalBase.asset".into();
+        base.audio_defs.insert(
+            "BipedLand".into(),
+            AudioReference {
+                bundle: "core.masterbundle".into(),
+                asset_path: "BipedLand_Metal.asset".into(),
+                declared_null: false,
+            },
+        );
+        let mut high = surface(2, Some(1));
+        high.source = "Metal_High.asset".into();
+        let mut low = surface(3, Some(1));
+        low.source = "Metal_Low.asset".into();
+        let mut slip = surface(4, Some(2));
+        slip.source = "Metal_Slip.asset".into();
+        for (material, name) in [(&mut high, "MetalHigh"), (&mut low, "MetalLow")] {
+            for event in ["FootstepWalk", "FootstepRun"] {
+                material.audio_defs.insert(
+                    event.into(),
+                    AudioReference {
+                        bundle: "core.masterbundle".into(),
+                        asset_path: format!("{name}_{event}.asset"),
+                        declared_null: false,
+                    },
+                );
+            }
+        }
+        let bindings = resolve(&[base, high, low, slip]);
+        for event in ["FootstepWalk", "FootstepRun"] {
+            let selected = |source: &str| {
+                bindings
+                    .iter()
+                    .find(|binding| binding.surface_source == source && binding.event == event)
+                    .unwrap()
+            };
+            assert_eq!(selected("MetalBase.asset").status, "no_authored_definition");
+            assert!(
+                selected("Metal_High.asset")
+                    .reference
+                    .as_ref()
+                    .unwrap()
+                    .asset_path
+                    .starts_with("MetalHigh_")
+            );
+            assert!(
+                selected("Metal_Low.asset")
+                    .reference
+                    .as_ref()
+                    .unwrap()
+                    .asset_path
+                    .starts_with("MetalLow_")
+            );
+            assert_eq!(
+                selected("Metal_Slip.asset").reference,
+                selected("Metal_High.asset").reference
+            );
+        }
+    }
 }
