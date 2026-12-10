@@ -12,10 +12,12 @@
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 - AUDIO-001B2C2: реализован scene-bound cooked terrain companion для явного
   normal/no-holiday/no-editor context.683ordinary/76reused,22new/fmt/Clippy,
-  original4tiles/262144centres/release/14targeted no-default PASS; exact CI
-  после push. Материалы/XZ не доказывают высоты, Ground
+  original4tiles/262144centres/release/14targeted no-default PASS;
+  source74c78f29/treecb1eade8, CI48568815375 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
+  [Receipt C2](reports/2026-12-11-terrain-surfaces.json).
+  Материалы/XZ не доказывают высоты, Ground
   eligibility или обычный звук; Desktop по-прежнему54e247b.
-- Последний проверенный код: INT-006/AUDIO-001B2C1 `a9a7b77`, tree5ba12dbe,
+- Предыдущий проверенный код: INT-006/AUDIO-001B2C1 `a9a7b77`, tree5ba12dbe,
   CI48558305336 Windows/Linux-Vulkan/MSRV1.88 PASS;661ordinary/76reused,
   fmt/Clippy/release/37scope/sourceauthored49 PASS.
   [Receipt](reports/2026-12-10-integration-6-authored-surfaces.json).
@@ -1324,3 +1326,14 @@ suite не повторяется; прежняя интеграционная G
 CONTENT007 и pre/post move/contact adapter. EDITOR-REQ001 по-прежнему после
 завершения звука. №3 открыл GPU008 PR14 exact773d53a1, назначено readonly review;
 production shaders/shared DTO не менялись, принятие ещё не выполнено.
+
+Source74c78f29f025de5ba6ed94f5ed96f4335991e5cc6b3d7e01603702c625c2f277,
+treecb1eade8: exact CI48568815375 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
+PR-only ownership skipped наpush;38policy regressions выполнялись Rust jobs.
+Независимая сверка receipt подтвердила8artifacts/7preserved hashes/counts/tree,
+безblockers. Source/scene/bank/Desktop54e247b/Cargo.lock/notices прежние;
+raw payload остаётся толькоD. НовыхRustправок после74c78f29 нет.
+GPU008 exact773d53a1 прошёл два readonlyreview и CI48565188229 4/4 SUCCESS.
+Root повторил29numeric/20archive hashes/19source hashes/2normalizedwrappers;
+metadata47344bytes/SHA2b285d41 совпала. Доступность exact includes подтверждена,
+compiled/runtime/golden parity не доказаны; принятие PR14 следующий шаг.
