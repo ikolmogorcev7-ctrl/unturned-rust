@@ -87,3 +87,13 @@ context. Ведущий готовит source filter routing, scene-bound terrai
 pre/post move phase и contact→audio selection. Только после проверки всего пути
 обычные footsteps/landing можно включить в Desktop release. Исходный CCT и
 полный пространственный Unity mixer этим этапом не переносятся.
+
+## Проверенная контрольная точка
+
+Source6c06c3f/tree272c3774:601ordinary invocations/60reused,9new no-default
+targeted/fmt/Clippy/release PASS. Exact CI48543420691 Windows/Linux-Vulkan/
+MSRV1.88 SUCCESS. Original49colliders→23boxes/1664triangles/5materials,
+source fingerprints до/после и дваpure replay PASS; artifact60217bytes,
+SHA53c617ab. Frozen3frame original Tutorial PNG побайтно прежний,validation0.
+Точные logs/hashes/непроведённые проверки:
+[receipt](reports/2026-12-10-collision-surfaces.json).

@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, INT-005/AUDIO-001B2A (`efd1f70`, local/CI PASS). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, AUDIO-001B2B (`6c06c3f`, local/CI PASS). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -52,9 +52,9 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Работа | Что уже принято | Что ещё необходимо | Где восстановить точные детали |
 | --- | --- | --- | --- |
 | Original audio bank/playback | AUDIO-001B1 source1439491;366clips/29definitions/24surfaces,32MiB/512cap | Обычная ground surface пока не подключена | AUDIO; cache/audio.rs; audio_inventory/playback.rs; client/audio/{route,selection}.rs; original-audio-bank receipt |
-| Sound ground probe | AUDIO-001B2A bounded native sphere-as-capsule boxes/mesh/finite terrain, stable indices/ties,10tests; radius=float32(.4-.001), length.125 | Подтверждённые source layer/tag/backface routing и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; engine motion_audio/ground.rs, collision/capsule.rs и terrain.rs; integration-5-ground receipt |
+| Sound ground probe | B2A native short sweep + B2B borrowed source-index policies insideBVH,17ground tests; radius=float32(.4-.001), length.125 | CONTENT006 metadata→eligibility mapping и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; COLLISION_SURFACES; motion_audio/ground.rs, collision/capsule.rs; collision-surfaces receipt |
 | Physical surface import | CONTENT-005 PR11 exact8d3a8a3c принят; source identities/materials и prefab-local ranges | Layer/tag; world-placement mapping к box/globaltriangle indices; effective terrain defaults/redirect context | agents/agent-2/CONTENT-005*; bundle/surfaces.rs; surface_import.rs; terrain_surfaces.rs |
-| Runtime surface cache | B2B collision-only companion/schema1 реализован, локальная проверка; exact scene-byte binding/coverage/index lookup | CONTENT006 query facts; validated effective terrain companion и runtime adapter без Unity parser вclient | Владелец — ведущий; COLLISION_SURFACES, cache/surfaces.rs, audio_inventory/surface_map/import.rs; TASKS AUDIO-001B2 |
+| Runtime surface cache | B2B6c06c3f local/CI PASS; collision-only companion/schema1, exact-byte binding/coverage/index lookup; original49colliders/5materials | CONTENT006 query facts; validated effective terrain companion и runtime adapter без Unity parser вclient | Владелец — ведущий; COLLISION_SURFACES, cache/surfaces.rs, audio_inventory/surface_map/import.rs; collision-surfaces receipt |
 | Material renderer | GPU-006 PR10 exactff2ed998 принят; native unlit v1/v2, rectangular sampling | Source adapter и original shader/lighting inputs; отдельный explicit normal/lighting calibration | MATERIAL_CONTRACT; agents/agent-3/GPU-006*; renderer/materials.rs; cache/materials/resources.rs |
 
 INT-005 merge729ada70/tree7ae1d09f: worker exactCI4/4 и независимое review PASS.

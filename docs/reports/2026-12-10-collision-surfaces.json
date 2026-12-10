@@ -4,7 +4,7 @@
   "task": "AUDIO-001B2B",
   "implementation_commit": "6c06c3f540fee02f2012ff64de406337f5ad15bbc0262c31f6432b81b4fa8d4b",
   "implementation_tree": "272c37741b7b142b2940a097238c609ec3e9ad1d1e0022097b9cb689b202fc8c",
-  "status": "source/CI/targeted checks pass; local workspace/release checks still running",
+  "status": "verified for collision-only B2B scope",
   "ci": {
     "run_id": 48543420691,
     "head_sha": "6c06c3f540fee02f2012ff64de406337f5ad15bbc0262c31f6432b81b4fa8d4b",
@@ -47,11 +47,17 @@
     "mapper_new_tests": 12,
     "original_ignored_test": "pass",
     "original_ignored_test_seconds": 157.32,
-    "ordinary_workspace": "in_progress",
-    "release_workspace": "not_yet_run",
-    "new_gpu_smoke": "not_yet_run"
+    "ordinary_workspace": "pass",
+    "release_workspace": "pass",
+    "new_gpu_smoke": "pass;3frames640x360;validation0;byte-identical frozen PNG",
+    "ordinary_test_invocations": 601,
+    "reused_module_test_invocations": 60,
+    "new_ordinary_test_functions": 29,
+    "release_build_seconds": 199,
+    "local_gpu_suite_repeated": false
   },
   "original_proof": {
+    "scene_path": "D:\\UnturnedRust\\cache\\tutorial-surface-fixes-v1.native-scene.json",
     "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
     "scene_bytes": 38789304,
     "source_colliders_placed": 49,
@@ -75,7 +81,8 @@
       "name": "audio-b2b-original-collision-surfaces-v1.json",
       "bytes": 60217,
       "sha256": "53c617ab26e9876446a7bf23dd9475f5107cce3081e715ddf7dc8c05fde4a2dd"
-    }
+    },
+    "source_files": 33
   },
   "contract": {
     "format": "native-collision-surfaces",
@@ -102,7 +109,8 @@
   },
   "independent_reviews": {
     "cache_and_io": "read-only; no blockers",
-    "pure_mapper": "secondary read-only review; no blockers"
+    "pure_mapper": "secondary read-only review; no blockers",
+    "final_receipt": "read-only review no blockers;16 distinct file sizes/hashes and actual local/CI counts verified"
   },
   "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
   "local_artifacts": [
@@ -130,6 +138,31 @@
       "name": "audio-b2b-original-collision-surfaces-v1.json",
       "bytes": 60217,
       "sha256": "53c617ab26e9876446a7bf23dd9475f5107cce3081e715ddf7dc8c05fde4a2dd"
+    },
+    {
+      "name": "audio-b2b-tests.log",
+      "bytes": 66297,
+      "sha256": "c4e409d2be0e4f573e3c756c5564df9ba2dd4df938526e12d1db3697b65454e8"
+    },
+    {
+      "name": "audio-b2b-release.log",
+      "bytes": 280,
+      "sha256": "479537422b27a957eeb42d98fbbcceb346078042a51fe46c4a2a480a49193ec7"
+    },
+    {
+      "name": "audio-b2b-original-smoke.log",
+      "bytes": 4010,
+      "sha256": "9c71ef13395240f2481bf3c41b3d8932a671162d1472d704fec6b9658474cc44"
+    },
+    {
+      "name": "audio-b2b-original-smoke.json",
+      "bytes": 3888,
+      "sha256": "619443d6997f4b807b59e7f1fac3ce329ac35a67355381bf3a3fd0bc99edee8e"
+    },
+    {
+      "name": "audio-b2b-original-smoke.png",
+      "bytes": 86011,
+      "sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9"
     }
   ],
   "preserved": {
@@ -151,5 +184,27 @@
     "pre/post move phase and contact audio routing",
     "normal ground sounds and Desktop promotion",
     "Unity PhysX/CCT full initial-overlap/edge precision parity not claimed"
-  ]
+  ],
+  "local_release_client": {
+    "path": "D:\\UnturnedRust\\agents\\agent-1\\target\\release\\native-client.exe",
+    "name": "native-client.exe",
+    "bytes": 2279936,
+    "sha256": "bb38d4628abfbf41bc4a3fe0efb6819d594b080e38088ba4579dab699b6f243a"
+  },
+  "gpu_smoke": {
+    "frames": 3,
+    "dimensions": [
+      640,
+      360
+    ],
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "validation_errors": 0,
+    "frozen_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "byte_identical_to_previous_baseline": true,
+    "performance_baseline": false,
+    "static_uploads": 1,
+    "dynamic_uploads": 0,
+    "uploaded_vertex_bytes": 3551688,
+    "texture_upload_bytes": 9786700
+  }
 }

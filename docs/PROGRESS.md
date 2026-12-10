@@ -10,7 +10,13 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- Последний проверенный код: INT-005/AUDIO-001B2A `efd1f70`, treec9486144,
+- Последний проверенный код: AUDIO-001B2B `6c06c3f`, tree272c3774,
+  CI48543420691 Windows/Linux-Vulkan/MSRV1.88 PASS;601ordinary/60reused,
+  9no-default targeted/fmt/Clippy/release/originalcollisionreplay/frozenTutorial PASS.
+  [Receipt](reports/2026-12-10-collision-surfaces.json).49placedcolliders/
+  23boxes/1664triangles/5materials связаны с exact scene snapshot; query facts
+  Pending до CONTENT006, terrain/phase/normal game audio ещё впереди.
+- Предыдущий INT-005/AUDIO-001B2A `efd1f70`, treec9486144,
   CI48534446768 Windows/Linux-Vulkan/MSRV1.88 PASS;572ordinary/100no-default,
   fmt/Clippy/release/10GPUfunctions+3isolatedchildren/sourceaudit/frozenTutorial PASS.
   [Receipt](reports/2026-12-10-integration-5-ground.json). Ground geometry probe
@@ -1186,3 +1192,28 @@ Create-new/overwrite refusal/source-root refusal PASS. Companion60217bytes,
 SHA53c617ab, толькоAgent1outputs на D. Query factsPending/terrainmappingfalse.
 Локальный workspace run ещё собирался на этой записи, release/frozen smoke далее.
 Receipt: reports/2026-12-10-collision-surfaces.json.
+
+B2B закрыт в указанном collision-only объёме. Локально601ordinary invocations,
+60reused/29newordinary functions,fmt/Clippy/release PASS.9no-default targeted
+проверили новый cache contract без import features; остальные100no-default tests
+на этом этапе повторно не запускались. Original opt-in harness157.32s PASS.
+Release3frames640×360 frozenTutorial:PNG0e41e558 побайтно прежний,validation0/
+staticupload1/dynamic0. Полный local GPU suite не повторялся: renderer не менялся,
+Vulkan CI exact6c06c3f SUCCESS и новый local frozen smoke PASS. Performance
+baseline не заявлен. Root Dense-index companion опубликован только вAgent1outputs;
+original cache/bank/Desktop54e247b/SDKnotices/Cargo.lock сохранены, main не сливался.
+Явное поручение уточнить необязательность кодинга ПОСЛЕ звука записано как
+EDITOR-REQ-001 в BACKLOG/TASKS; до условия возврата EDITOR.md не меняется.
+Новый внешний PR12 CONTENT006 checkpoint9a59af3f находится вdraft/WIP;
+final worker checks/original receipt ещё ожидались. Предварительный readonly
+terrain/SDK review без P1/P2 blockers; не интегрирован. После него адаптировать
+root B2B synthetic fixtures к новому ColliderSurface.query и проверить combined
+tree; source flags/terrain effectivecontext/source framephase — следующий B2C.
+Agent3GPU007 остаётся назначенным, новых renderer PR на этой записи нет.
+При B2C rawqueryfacts не равны runtimeflags: SDK rubble/tag-layer repairs и
+Rigidbody RaycastHit.transform проверять отдельно. Для defaultGreen/redirect
+targets внеlegacy scene.sources нужна отдельная verified dependency policy
+semantic companion; collision-only B2B subset policy не расширяет этот контракт.
+Финальная независимая сверка receipt подтвердила16distinct files size/SHA,
+601ordinary/60reused/29new/no-default9+100filtered, original/frame/release/CI
+counts без blockers. DraftPR1 обновлён подB2B; finaldocs checkpoint не меняетRust.

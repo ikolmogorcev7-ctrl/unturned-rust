@@ -8,6 +8,11 @@
 
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 Приняты CONTENT-001..005/GPU-001..004/GPU-006 (PR №2..№11), DATA-001A/B.
+Текущий проверенный root code AUDIO-001B2B6c06c3f/tree272c3774:601ordinary/
+60reused/9no-default targeted/fmt/Clippy/release/originalcollisionreplay/
+frozenTutorial PASS; CI48543420691 Windows/Linux-Vulkan/MSRV1.88 SUCCESS.
+49placedcolliders/5source materials привязаны к scene snapshot; queryfactsPending,
+terrain/runtime phase/audio adapter следующий. Receipt: collision-surfaces.json.
 INT-005 merge729ada70/tree7ae1d09f: оба worker exactCI4/4/review без blockers.
 Итоговый sourceefd1f70/treec9486144:572ordinary/60reused/100no-default,
 fmt/Clippy/release/10GPUfunctions+3children/source audit/frozenTutorial PASS;
@@ -93,7 +98,8 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | GPU-006 | №3 / принято | GPU-004, INT-004 | PR10 exactff2ed998→merge7f9eb166,CI48524914018 4/4/review PASS. Rectangular RGBA8/sampler v2, exact NPOT mips/budgets/residency; source Standard parity не заявлена. |
 | INT-005 | №1 / проверено | CONTENT-005, GPU-006, AUDIO-001B1 | Combined tree7ae1d09f совпал с GitHub. Sourceefd1f70/CI48534446768 Windows/Linux-Vulkan/MSRV PASS;572ordinary/60reused/100no-default/fmt/Clippy/release/10GPUfunctions+3children/source metadata/frozenTutorial/35scope PASS. Receipt: reports/2026-12-10-integration-5-ground.json. |
 | AUDIO-001B2A | №1 / проверено | AUDIO-001B1, native capsule/terrain | Read-only bounded sphere probe boxes/mesh/finite terrain, stable indices/native ties,10tests, independent review/combinedCI PASS. Без изменения movement и без source mask/tag/backface/PhysX parity claims. |
-| AUDIO-001B2B | №1 / локальная проверка | AUDIO-001B2A, CONTENT-005, scene schema2 | Collision-only exact-byte-bound companion, full native-index coverage, bitwise placement replay/source fingerprints и BVH eligibility policies. Query facts Pending до CONTENT006; terrain/phase/gameplay wiring далее. См. COLLISION_SURFACES.md. |
+| AUDIO-001B2B | №1 / проверено | AUDIO-001B2A, CONTENT-005, scene schema2 | Source6c06c3f/CI48543420691 Windows/Linux-Vulkan/MSRV PASS;601ordinary/60reused/9no-default targeted/fmt/Clippy/release PASS. Original49colliders→23boxes/1664triangles/5materials, source/replay/create-new/frozenPNG/validation0 PASS. Query facts Pending до CONTENT006; terrain/phase/gameplay wiring далее. Receipt: reports/2026-12-10-collision-surfaces.json. |
+| AUDIO-001B2C | №1 / следующий | AUDIO-001B2B, принятый CONTENT-006 | Verified runtime eligibility из sourcefacts/SDK repairs, scene-bound effective terrain данные, pre/post move contact routing. Original footsteps/landing на объектных и terrain surfaces без diagnostic override, отсутствие ложных fallback/through-object sounds; native backend/physics/frozen regressions. Desktop promotion только после этого proof. |
 | CONTENT-006 | №2 / назначена | CONTENT-005, INT-005 | Source collider GameObject/layer/tag/trigger/activity provenance + explicit effective normal-runtime terrain context/defaults/redirect dependencies. Import intermediate; cache/contact — ведущий. |
 | GPU-007 | №3 / назначена | GPU-006, SyntheticLambert shared prerequisite | Lambert-only scene explicit normal/ambient/directional template, owned immutable lights UBO, independent pixel references; unlit/legacy прежние. OriginalStandard — отдельныйGPU005. |
 | AUDIO-001 | №1 / фундамент реализован, source bindings впереди | Movement events, CONTENT-004, surface mapping | AUDIO-001A events/PCM/backend отдельно от AUDIO-001B оригинальных clips/physics material/3D. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
@@ -103,6 +109,7 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | AUDIO-001B2 | №1 / в работе | AUDIO-001B1, AUDIO-001B2A, CONTENT-005, CONTENT-006 | Surface→scene/contact adapter и игровые шаги/landing на подтверждённых collider/terrain surfaces. Unknown не заменять Grass/Tile; movingattached3D/UnityDSP отдельно. |
 | FPS-001 | №1 / проверено и опубликовано | Запрос пользователя | F3 FPS/frame ms в title,defaultON,8tests; versioned release fps-audio-54e247b и D launcher --uncapped. Original smoke1500frames1920×1080/IMMEDIATE/validation0,entrypoint3frames PASS. Physics60Hz прежняя. Profile history opt-in≤1M samples. |
 | CPU-002 | №1 / очередь | CPU-001 | Optional tracing и измеряемое сравнение serial cutoff/chunks64/128/256/SoA. Стабильный порядок команд/RNG и1/2/4/8 workers. Новые runtime pools — по реальной streaming-нагрузке, не заранее. |
+| EDITOR-REQ-001 | №1 / после звука | AUDIO-001B2 и проверенный Desktop audio launch | Дополнить EDITOR: обычные карты/контентные моды создаются/собираются/тестируются через UI без обязательного кодинга; ручная правка кода/файлов допустима. Нестандартные алгоритмы/API отдельно. До завершения звука требования и UI редактора не расширять. См. BACKLOG. |
 
 Статусы: назначена → в работе → PR/review → проверено/интегрировано.
 Блокер содержит конкретную отсутствующую зависимость и следующий шаг.
