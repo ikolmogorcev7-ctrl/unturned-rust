@@ -821,3 +821,18 @@ GPU-002 содержит рабочий draft требований в своём
 этот input использован для ограничений, без копирования его файлов. DATA-001B
 (семантика каналов/shader/pass/vertex и migration) остаётся открытой до его
 приёмки. Не выдавать neutral envelope за полный материал или shader parity.
+
+## DATA-001A: зелёный exact CI и checkpoint
+
+Source `7f8af3bacbf71aebb97283acee58f44cb307c7bda0ee3a3972d741a8b0e90f5b`.
+[CI48484442452](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48484442452)
+полностью PASS:Windows,Ubuntu с inheritedVulkan fixtures,MSRV1.88.
+Локальные276test invocations/30no-default/21scope,fmt/Clippy/release PASS.
+12новых material tests и независимый review без blockers. Receipt с exact
+hash/границами: reports/2026-12-10-material-inputs.json.
+
+Принятый общий API: native_assets::cache::materials. Это завершённый подэтап
+identity/bindings, не весь DATA-001: shader/channel/vertex semantics и scene
+migration остаются DATA-001B до принятого GPU-002. Общий cache/ namespace
+защищён от изменений №2/№3. Published client/cache сохранены побайтно;
+в пользовательский launcher новый неиспользуемый API не публиковался.
