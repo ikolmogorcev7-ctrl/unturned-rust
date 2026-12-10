@@ -7,11 +7,17 @@ use crate::{
     },
     cache::SourceFile,
     import_map, registry, source_io,
+    terrain_effective::{
+        DEFAULT_MATERIAL_GUID, EditorContext, EffectiveTerrainStatus, Holiday, TerrainContext,
+        TerrainEffective,
+    },
     terrain_surfaces::{
         PhysicalNameNormalization, SOURCE_LAYER_CONTEXT, TerrainSurfaceSample,
         TerrainSurfaceStatus, TerrainSurfaces,
     },
 };
+pub mod effective;
+use effective::{EffectiveTerrainReport, OwnedMaterialRedirects};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{
@@ -39,6 +45,7 @@ pub struct TerrainMaterialSource {
     pub asset_name: String,
     pub raw_physics_material: Option<String>,
     pub source: SourceFile,
+    pub redirects: OwnedMaterialRedirects,
 }
 fn definition_guid(bytes: &[u8]) -> Result<Option<String>, String> {
     let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
@@ -125,6 +132,8 @@ pub struct TutorialSurfaceImport {
     pub sources: Vec<SourceFile>,
     pub collision_range_space: &'static str,
     pub terrain_context: &'static str,
+    pub tag_catalog: crate::bundle::surfaces::tags::TagCatalog,
+    pub effective_terrain: Option<EffectiveTerrainReport>,
     pub prefab_surfaces: Vec<PrefabSurfaceImport>,
     pub instances: Vec<SurfaceInstance>,
     pub terrain_tiles: Vec<OwnedTerrainTile>,
@@ -164,6 +173,35 @@ pub fn import_tutorial_surfaces(
     scratch: &Path,
     source_version: &str,
 ) -> Result<TutorialSurfaceImport, String> {
+    import_tutorial_surfaces_inner(installation, scratch, source_version, None)
+}
+/// Separate explicit scenario. This does not infer a holiday from the date or
+/// claim that source GameObject flags equal the runtime state after SDK repair.
+pub fn import_tutorial_surfaces_with_context(
+    installation: &Path,
+    scratch: &Path,
+    source_version: &str,
+    context: TerrainContext<'_>,
+) -> Result<TutorialSurfaceImport, String> {
+    import_tutorial_surfaces_inner(installation, scratch, source_version, Some(context))
+}
+fn import_tutorial_surfaces_inner(
+    installation: &Path,
+    scratch: &Path,
+    source_version: &str,
+    context: Option<TerrainContext<'_>>,
+) -> Result<TutorialSurfaceImport, String> {
+    // This source harness proves the TASKS normal-runtime scenario. Holiday
+    // or editor sessions must pass a complete definition catalog to the pure
+    // TerrainEffective API; do not turn an unscanned installed target into a
+    // misleading missing-target report.
+    if let Some(context) = context
+        && (context.should_use_holiday_redirects
+            || context.holiday != Holiday::None
+            || !matches!(context.editor, EditorContext::Disabled))
+    {
+        return Err("Tutorial file harness supports only explicit normal runtime/no-holiday/no-editor; use TerrainEffective with complete caller-supplied target definitions for other contexts".into());
+    }
     if source_version.is_empty() || source_version.len() > 256 {
         return Err("Surface source version requires1..256bytes".into());
     }
@@ -216,12 +254,30 @@ pub fn import_tutorial_surfaces(
             .iter()
             .flat_map(|tile| tile.material_guids.iter().flatten().cloned()),
     );
+    if context.is_some()
+        && input
+            .tiles
+            .iter()
+            .any(|tile| tile.material_guids.is_empty())
+    {
+        guids.insert(DEFAULT_MATERIAL_GUID.into());
+    }
     let registry =
         registry::resolve_tutorial_definitions(&root, &guids.into_iter().collect::<Vec<_>>())
             .map_err(|error| error.to_string())?;
     let terrain = TerrainSurfaces::new(&input.tiles, &input.splatmaps, &registry.assets)
         .map_err(|error| error.to_string())?;
     let mut definition_sources = BTreeMap::new();
+    let mut budget = MetadataBudget {
+        remaining: MAX_REPORT_BYTES,
+    };
+    let landscape_guids: BTreeSet<_> = registry
+        .assets
+        .iter()
+        .filter(|d| d.kind.split(',').next() == Some("SDG.Unturned.LandscapeMaterialAsset"))
+        .map(|d| d.guid.as_str())
+        .collect();
+    let mut definition_redirects = BTreeMap::new();
     let mut definition_bytes = 0_u64;
     if registry.sources.len() > 4096 {
         return Err("Surface definition provenance exceeds4096files".into());
@@ -236,17 +292,22 @@ pub fn import_tutorial_surfaces(
         if format!("{:x}", Sha256::digest(&bytes)) != source.sha256 {
             return Err("Definition changed before surface provenance binding".into());
         }
-        if let Some(guid) = definition_guid(&bytes)?
-            && definition_sources.insert(guid, source.clone()).is_some()
-        {
-            return Err("Duplicate GUID in surface definition provenance".into());
+        if let Some(guid) = definition_guid(&bytes)? {
+            if landscape_guids.contains(guid.as_str()) {
+                let redirects = effective::parse_redirects(&bytes)?;
+                budget.charge(&redirects)?;
+                definition_redirects.insert(guid.clone(), redirects);
+            }
+            if definition_sources.insert(guid, source.clone()).is_some() {
+                return Err("Duplicate GUID in surface definition provenance".into());
+            }
         }
     }
     let mut terrain_materials = Vec::new();
     for definition in registry.assets.iter().filter(|definition| {
         definition.kind.split(',').next() == Some("SDG.Unturned.LandscapeMaterialAsset")
     }) {
-        terrain_materials.push(TerrainMaterialSource {
+        let material = TerrainMaterialSource {
             guid: definition.guid.clone(),
             asset_name: definition.name.clone(),
             raw_physics_material: definition.physics_material.clone(),
@@ -254,11 +315,19 @@ pub fn import_tutorial_surfaces(
                 .get(&definition.guid)
                 .ok_or("Landscape material source GUID not uniquely bound")?
                 .clone(),
-        });
+            redirects: definition_redirects
+                .remove(&definition.guid)
+                .ok_or("Terrain definition redirect facts unavailable")?,
+        };
+        budget.charge(&material)?;
+        terrain_materials.push(material);
     }
     let container = source_io::fingerprint(&root, "Bundles/core.masterbundle", 512 * 1024 * 1024)?;
     let tags = source_io::fingerprint(&root, "Unturned_Data/globalgamemanagers", 8 * 1024 * 1024)?;
     crate::bundle::verify_ladder_contract(&source_io::checked_input(&root, &tags.path)?)?;
+    let tag_catalog = crate::bundle::surfaces::tags::read_tag_catalog(&source_io::checked_input(
+        &root, &tags.path,
+    )?)?;
     let mut reader =
         BundleReader::open(&source_io::checked_input(&root, &container.path)?, &scratch)?;
     let definitions: BTreeMap<_, _> = registry
@@ -269,9 +338,6 @@ pub fn import_tutorial_surfaces(
     let mut prefabs = Vec::new();
     let mut blockers = BTreeSet::new();
     let mut names = BTreeSet::new();
-    let mut budget = MetadataBudget {
-        remaining: MAX_REPORT_BYTES,
-    };
     for guid in object_guids {
         let definition = definitions
             .get(guid.as_str())
@@ -280,8 +346,31 @@ pub fn import_tutorial_surfaces(
             .prefab_path
             .as_deref()
             .ok_or("Selected surface object lacks prefab path")?;
-        let prefab = reader.import_level_object_prefab(path, definition.rubble_destroy)?;
+        let mut prefab = reader.import_level_object_prefab(path, definition.rubble_destroy)?;
+        for surface in &mut prefab.collider_surfaces {
+            surface.query.bind_tags(&tag_catalog);
+        }
         for surface in &prefab.collider_surfaces {
+            use crate::bundle::surfaces::{
+                query::{FactStatus, HierarchyStatus, ReferenceStatus},
+                tags::TagNameStatus,
+            };
+            let query = &surface.query;
+            if query.owner.status != ReferenceStatus::Resolved
+                || query.owner_matches_traversed_game_object != Some(true)
+                || query.layer.status != FactStatus::Present
+                || query.tag_id.status != FactStatus::Present
+                || query.is_trigger.status != FactStatus::Present
+                || query.enabled.status != FactStatus::Present
+                || !matches!(
+                    query.tag_name.status,
+                    TagNameStatus::BuiltIn | TagNameStatus::InstalledCustom
+                )
+                || query.hierarchy.status != HierarchyStatus::CompleteToPrefabRoot
+                || query.hierarchy.authored_active_in_prefab.is_none()
+            {
+                blockers.insert(format!("{} collider{}: source query facts incomplete; inspect owner/raw flags/hierarchy",definition.name,surface.collider.path_id));
+            }
             if let Some(name) = &surface.material.name {
                 names.insert(name.clone());
             }
@@ -378,6 +467,49 @@ pub fn import_tutorial_surfaces(
     if terrain_points.len() != point_count {
         return Err("Surface terrain point count changed".into());
     }
+    let effective_terrain = if let Some(context) = context {
+        let redirects: Vec<_> = terrain_materials
+            .iter()
+            .map(TerrainMaterialSource::redirects)
+            .collect();
+        let effective = TerrainEffective::new(
+            &input.tiles,
+            &input.splatmaps,
+            &registry.assets,
+            &redirects,
+            context,
+        )
+        .map_err(|e| e.to_string())?;
+        let mut layers = Vec::new();
+        for tile in &input.tiles {
+            for layer in 0..8 {
+                let resolved = effective
+                    .resolve_layer(tile.coord, layer)
+                    .map_err(|e| e.to_string())?;
+                budget.charge(&resolved)?;
+                if !matches!(
+                    resolved.status,
+                    EffectiveTerrainStatus::Resolved
+                        | EffectiveTerrainStatus::ResolvedNoPhysicalName
+                ) {
+                    blockers.insert(format!(
+                        "effective terrain tile{:?} layer{layer}: {:?}: {}",
+                        tile.coord,
+                        resolved.status,
+                        resolved.diagnostic.unwrap_or("unresolved explicit context")
+                    ));
+                }
+                layers.push(resolved.into());
+            }
+        }
+        Some(EffectiveTerrainReport {
+            context: context.summary(),
+            selection_link: "terrain_points.selection.tile_coord/selected_layer -> effective_terrain.layers.tile_coord/layer",
+            layers,
+        })
+    } else {
+        None
+    };
     let mut sources = input.sources;
     sources.extend(registry.sources);
     sources.push(container.clone());
@@ -400,7 +532,7 @@ pub fn import_tutorial_surfaces(
         }
     }
     let report = TutorialSurfaceImport {
-        schema: 1,
+        schema: 2,
         scope: "Tutorial_source_physical_surfaces_metadata_not_runtime_cache",
         sdk_revision: "c8f74c43e229e0510f246b17c0650c050ae0d203",
         source_version: source_version.into(),
@@ -410,6 +542,8 @@ pub fn import_tutorial_surfaces(
         sources,
         collision_range_space: "ImportedPrefab boxes/triangles before map placement and rotated-box-to-world-triangle conversion",
         terrain_context: SOURCE_LAYER_CONTEXT,
+        tag_catalog,
+        effective_terrain,
         prefab_surfaces: prefabs,
         instances,
         terrain_tiles,
@@ -437,10 +571,45 @@ pub fn write_tutorial_surface_report(
     source_io::save_json_new(&report, &root, &output, MAX_REPORT_BYTES)?;
     Ok(report)
 }
+/// Opt-in publication of the separate explicit effective terrain scenario.
+pub fn write_tutorial_surface_report_with_context(
+    installation: &Path,
+    scratch: &Path,
+    output: &Path,
+    source_version: &str,
+    context: TerrainContext<'_>,
+) -> Result<TutorialSurfaceImport, String> {
+    let root = source_io::plain_directory(installation)?;
+    let output = source_io::checked_output(&root, output)?;
+    let report = import_tutorial_surfaces_with_context(&root, scratch, source_version, context)?;
+    source_io::save_json_new(&report, &root, &output, MAX_REPORT_BYTES)?;
+    Ok(report)
+}
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn file_harness_refuses_unscanned_seasonal_context_instead_of_claiming_missing_target() {
+        let context = TerrainContext {
+            should_use_holiday_redirects: true,
+            holiday: Holiday::Christmas,
+            editor: EditorContext::Disabled,
+        };
+        let error = import_tutorial_surfaces_with_context(
+            Path::new("missing-synthetic-root"),
+            Path::new("scratch"),
+            "synthetic",
+            context,
+        )
+        .unwrap_err();
+        assert!(error.contains("normal runtime/no-holiday/no-editor"));
+        let error = effective::parse_redirects(
+            format!("Christmas_Redirect {}\n", "x".repeat(1025)).as_bytes(),
+        )
+        .unwrap_err();
+        assert!(error.contains("1024"));
+    }
     #[test]
     fn publication_refuses_source_or_existing_output_before_loading_originals() {
         let temp = tempfile::tempdir().unwrap();

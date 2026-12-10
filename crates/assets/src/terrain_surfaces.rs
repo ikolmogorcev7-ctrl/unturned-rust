@@ -26,6 +26,9 @@ pub const SOURCE_LAYER_CONTEXT: &str =
 pub const MAX_TILES: usize = 64;
 pub const MAX_MATERIAL_DEFINITIONS: usize = 4096;
 pub const MAX_BORROWED_SPLAT_BYTES: usize = 32 * 1024 * 1024;
+/// No comma-containing value is silently treated as an authored surface name.
+pub const COMPOSITE_ENUM_UNSUPPORTED: &str =
+    "comma-separated Enum.TryParse forms are explicitly unsupported; no custom-name fallback";
 const MAX_NAME_BYTES: usize = 1024;
 const CELL_COUNT: usize = SPLATMAP_RESOLUTION * SPLATMAP_RESOLUTION;
 const LANDSCAPE_MATERIAL_KIND: &str = "SDG.Unturned.LandscapeMaterialAsset";
@@ -79,6 +82,15 @@ pub struct TerrainSurfaceSample<'a> {
     pub status: TerrainSurfaceStatus,
 }
 
+impl TerrainSurfaceSample<'_> {
+    /// Explicit unsupported result for all comma forms, including unknown names.
+    /// No guessed OR value or custom-string fallback is exposed as resolved.
+    pub fn normalization_diagnostic(&self) -> Option<&'static str> {
+        (self.normalization == Some(PhysicalNameNormalization::CompositeEnumPending))
+            .then_some(COMPOSITE_ENUM_UNSUPPORTED)
+    }
+}
+
 #[derive(Debug, Clone, Copy, Serialize)]
 pub struct TerrainTileSummary<'a> {
     pub context: &'static str,
@@ -98,11 +110,11 @@ struct Tile<'a> {
 }
 
 #[derive(Debug, Clone, Copy)]
-struct Material<'a> {
-    raw: Option<&'a str>,
-    name: Option<&'a str>,
-    normalization: PhysicalNameNormalization,
-    status: TerrainSurfaceStatus,
+pub(crate) struct Material<'a> {
+    pub(crate) raw: Option<&'a str>,
+    pub(crate) name: Option<&'a str>,
+    pub(crate) normalization: PhysicalNameNormalization,
+    pub(crate) status: TerrainSurfaceStatus,
 }
 
 /// Small deterministic indexes borrow all large raw arrays and source strings.
@@ -323,11 +335,11 @@ impl<'a> TerrainSurfaces<'a> {
     }
 }
 
-fn is_landscape(material: &ResolvedDefinition) -> bool {
+pub(crate) fn is_landscape(material: &ResolvedDefinition) -> bool {
     material.kind.split(',').next() == Some(LANDSCAPE_MATERIAL_KIND)
 }
 
-fn guid_key(text: &str) -> Result<[u8; 16], MapError> {
+pub(crate) fn guid_key(text: &str) -> Result<[u8; 16], MapError> {
     if text.len() != 32 || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return Err(MapError(
             "terrain material GUID requires 32 hexadecimal characters".into(),
@@ -351,7 +363,7 @@ fn guid_key(text: &str) -> Result<[u8; 16], MapError> {
     Ok(key)
 }
 
-fn normalize_name(raw: Option<&str>) -> Material<'_> {
+pub(crate) fn normalize_name(raw: Option<&str>) -> Material<'_> {
     let Some(raw) = raw else {
         return Material {
             raw: None,
@@ -456,6 +468,27 @@ mod tests {
 
     const GRASS: &str = "0123456789abcdef0123456789abcdef";
     const STONE: &str = "abcdef0123456789abcdef0123456789";
+
+    #[test]
+    fn every_composite_enum_shape_is_explicitly_unsupported_without_string_fallback() {
+        for raw in [
+            "CLOTH_DYNAMIC,TILE_STATIC",
+            "1,2",
+            "Grass,Snow",
+            "NONE,",
+            ",",
+            "cloth_dynamic, TILE_STATIC",
+        ] {
+            let result = normalize_name(Some(raw));
+            assert_eq!(result.raw, Some(raw));
+            assert_eq!(result.name, None);
+            assert_eq!(result.status, TerrainSurfaceStatus::NormalizationPending);
+            assert_eq!(
+                result.normalization,
+                PhysicalNameNormalization::CompositeEnumPending
+            );
+        }
+    }
 
     fn definition(guid: &str, name: Option<&str>) -> ResolvedDefinition {
         ResolvedDefinition {

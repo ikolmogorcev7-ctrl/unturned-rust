@@ -185,7 +185,7 @@ fn text_error(error: impl std::fmt::Display) -> String {
 /// Verify the numeric tag/layer contract used by this pinned original-content
 /// importer. Stripped TagManager layout has only been checked on this exact
 /// engine revision; a newer revision must be audited instead of guessed.
-pub fn verify_ladder_contract(path: &Path) -> ImportResult<()> {
+fn tag_manager_file(path: &Path) -> ImportResult<(SerializedFile, usize)> {
     let metadata = fs::symlink_metadata(path).map_err(text_error)?;
     if !metadata.is_file() || metadata.file_type().is_symlink() || metadata.len() > 8 * 1024 * 1024
     {
@@ -231,47 +231,15 @@ pub fn verify_ladder_contract(path: &Path) -> ImportResult<()> {
     if tag_managers.next().is_some() {
         return Err("Multiple TagManager objects are unsupported".into());
     }
-    verify_tag_manager_prefix(
-        &file
-            .read_object_bytes(index, 64 * 1024)
-            .map_err(text_error)?,
-    )
+    Ok((file, index))
 }
 
-fn verify_tag_manager_prefix(bytes: &[u8]) -> ImportResult<()> {
-    use std::io::{Cursor, Seek, SeekFrom};
-    let mut cursor = Cursor::new(bytes);
-    let names = |cursor: &mut Cursor<&[u8]>| -> ImportResult<Vec<String>> {
-        let mut word = [0; 4];
-        cursor.read_exact(&mut word).map_err(text_error)?;
-        let count = u32::from_le_bytes(word) as usize;
-        if count > 256 {
-            return Err("TagManager name count exceeds 256".into());
-        }
-        let mut names = Vec::with_capacity(count);
-        for _ in 0..count {
-            cursor.read_exact(&mut word).map_err(text_error)?;
-            let len = u32::from_le_bytes(word) as usize;
-            if len > 256 {
-                return Err("TagManager name exceeds 256 bytes".into());
-            }
-            let mut raw = vec![0; len];
-            cursor.read_exact(&mut raw).map_err(text_error)?;
-            names.push(String::from_utf8(raw).map_err(text_error)?);
-            let aligned = cursor
-                .position()
-                .checked_add(3)
-                .ok_or("TagManager alignment overflow")?
-                & !3;
-            if aligned > bytes.len() as u64 {
-                return Err("Truncated TagManager string alignment".into());
-            }
-            cursor.seek(SeekFrom::Start(aligned)).map_err(text_error)?;
-        }
-        Ok(names)
-    };
-    let tags = names(&mut cursor)?;
-    let layers = names(&mut cursor)?;
+/// Preserve the existing ladder prerequisite while sharing its bounded reader.
+pub fn verify_ladder_contract(path: &Path) -> ImportResult<()> {
+    let catalog = surfaces::tags::read_tag_catalog(path)?;
+    verify_ladder_names(&catalog.custom_tags, &catalog.layers)
+}
+fn verify_ladder_names(tags: &[String], layers: &[String]) -> ImportResult<()> {
     if tags.get(17).map(String::as_str) != Some("Ladder")
         || layers.len() != 32
         || layers.get(25).map(String::as_str) != Some("Ladder")
@@ -283,7 +251,11 @@ fn verify_tag_manager_prefix(bytes: &[u8]) -> ImportResult<()> {
     }
     Ok(())
 }
-
+#[cfg(test)]
+fn verify_tag_manager_prefix(bytes: &[u8]) -> ImportResult<()> {
+    let (tags, layers) = surfaces::tags::parse_prefix(bytes)?;
+    verify_ladder_names(&tags, &layers)
+}
 impl BundleReader {
     /// Offline import only. The original file is opened read-only; all decoded
     /// storage goes to `scratch_dir`, never a global OS temporary directory.
@@ -728,11 +700,12 @@ impl BundleReader {
                 .and_then(integer_value)
                 .and_then(|v| u16::try_from(v).ok())
                 .ok_or("GameObject tag ID is missing or invalid")?;
-            nodes.push((game.name, world, components, tag_id, game.layer));
+            nodes.push((key, game.name, world, components, tag_id, game.layer));
         }
         let mut geometry_budget = geometry_budget::GeometryBudget::default();
         let mut surface_budget = surfaces::SurfaceBudget::default();
-        for (name, world, components, tag_id, layer) in nodes {
+        let mut query_budget = surfaces::query::QueryBudget::default();
+        for (owner, name, world, components, tag_id, layer) in nodes {
             let mut mesh = None;
             let mut renderer = None;
             for (k, class) in &components {
@@ -802,6 +775,12 @@ impl BundleReader {
                             surfaces::CollisionRange::Box {
                                 ordinal: out.boxes.len(),
                             },
+                            surfaces::query::QueryContext {
+                                owner,
+                                root,
+                                intact_rubble,
+                            },
+                            &mut query_budget,
                         )?;
                         surface_budget.charge(&surface)?;
                         let corners: [[f32; 3]; 8] = std::array::from_fn(|bits| {
@@ -889,6 +868,12 @@ impl BundleReader {
                             surfaces::CollisionRange::Mesh {
                                 triangles: [triangle_begin, out.triangles.len()],
                             },
+                            surfaces::query::QueryContext {
+                                owner,
+                                root,
+                                intact_rubble,
+                            },
+                            &mut query_budget,
                         )?;
                         surface_budget.charge(&surface)?;
                         out.collider_surfaces.push(surface);
@@ -1523,9 +1508,9 @@ mod tests {
                     let name = if (count == 29 && index == 17 && ladder_tag)
                         || (count == 32 && index == 25 && ladder_layer)
                     {
-                        "Ladder"
+                        "Ladder".to_owned()
                     } else {
-                        "Other"
+                        format!("Other_{index}")
                     };
                     out.extend_from_slice(&(name.len() as u32).to_le_bytes());
                     out.extend_from_slice(name.as_bytes());
