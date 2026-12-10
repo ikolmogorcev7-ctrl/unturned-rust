@@ -1353,3 +1353,22 @@ Matching sources найдены; production Standard/compiled/runtime/golden par
 остаётся открытой. Исторический SDK lazy-fetch deviation worker сохранён.
 Agent2 CONTENT007 работает; Agent3 новая задача пока не назначена. Ведущий
 делает source pre/post move query phase C3, не ожидая завершения C7.
+
+## AUDIO-001B2C3 — source query phase, 11 декабря 2026
+
+Добавлен pure engine helper с отдельным cached source ground state (initialfalse),
+snapshot до precheck и conditional postcheck. Retained material/query feet и
+landing candidate разделены. LoadingUI-blocked branch сохраняетpre; disabled
+controller/нулевое displacement не отменяютpost. Native Player/movement/backend
+не менялись, обычный клиент ещё не подключён к этому observer.
+
+Source audit pinned PlayerMovement подтвердил1176/1177/1347–1359 и отдельные
+mode/remote branches. В review исправлен неверный generic invariant: underwater
+может дать Water при grounded=false; dry from_cast по-прежнему запрещает
+материал без hit. Добавлена отдельная regression. Fresh targeted13unit+4real
+geometry→phase→MotionSoundTracker tests PASS; fmtPASS. Первый широкий targeted
+filter запустил40lib tests и отфильтровал4integration, поэтому final integration
+запущен отдельно без filter; в final counts учитывается фактический запуск4/4.
+Full Clippy/workspace/release/CI ещё впереди в combined CONTENT007 candidate.
+Agent2 finalhead213f3a04 содержит только docs поверх reviewed0b4d972; STATUS
+готов к lead acceptance. Final readonly review и exact head CI проверяются.

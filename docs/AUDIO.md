@@ -185,8 +185,9 @@ spherecast сlength.125 нельзя заменить unbounded capsule_support.
 initial-touch/Unity CCT parity требуют отдельных тестов; движение не менять.
 
 Фаза B2: source checkGround сбрасываетmaterialName каждый вызов. Для обычного
-local tick query идёт передmove; послеmove повторяется при прежнем airborne
-дляlanding. Footsteps читают сохранённоеmaterialName; не переносить query только
+local tick snapshot предыдущего cached source isGrounded берётся ДО precheck.
+Послеmove query повторяется только если этот snapshot был false, даже когда
+precheck уже нашёл опору. Footsteps читают сохранённоеmaterialName; не переносить query только
 послеmove без обозначения boundary difference. Grounded черезCCT безSphereCast
 hit не восстанавливаетmaterial. Terrain sampling использует player transform
 position, неhit.point; SDK tilefloor(world/1024), splat axes worldZ→x/worldX→y,
@@ -252,3 +253,40 @@ physical name/GUID и native XZ совпали с существующим sourc
 Это проверка материалов/XZ, не height values/triangulation, Ground eligibility,
 holiday/editor режимов или готового звука. Runtime context, pre/post move
 contact routing и Desktop promotion остаются следующими подэтапами.
+
+## AUDIO-001B2C3: фаза ground-запроса
+
+Повторная сверка pinned PlayerMovement.cs уточнила порядок normal simulation:
+field `_isGrounded`180 без initializer (начальное false); snapshot1176;
+precheck1177; Move1341–1344; conditional postcheck1347–1349; onLanded1354;
+audio gates1357; velocity feedback1408. Snapshot — cached source audio state,
+не результат precheck и не native `Player.grounded`.
+
+Новый pure `engine::motion_audio::phase` хранит отдельный cached state и целиком
+заменяет результат каждого check. Generic Copy payload позволяет передавать
+borrowed material name/token без владения ресурсами, I/O или allocations.
+Результат сохраняет query-time feet и отдельный landing candidate. Если старый
+snapshot true, материал остаётся от precheck даже после движения к другой
+поверхности; звук при этом может испускаться уже от новой позиции персонажа.
+Terrain material определяется по query-time transform XZ, не hit.point.
+
+`NormalBranch::MoveAndLanding` означает достижение соответствующей source
+ветки: disabled controller/нулевое displacement не отменяют postcheck.
+`LocalLoadingBlocked`1331–1337 сохраняет precheck и пропускает post/landing.
+Missing/unexpected post sample — явная ошибка, не подстановка старого материала.
+CCT override передаётся caller-ом только после `(local||server)&&enabled&&grounded`;
+сам по себе miss+override может дать grounded=true, но material=None.
+CLIMB/SWIM/DRIVING/SITTING — отдельные source branches; их готовый check можно
+сохранить отдельно. Выбор Tile/Water и runtime eligibility остаются у адаптера.
+
+Landing candidate не равен звуку: рабочий signed velocity в фазе Move, non-prone,
+abs(vy)>1, non-dedicated, !resim и выбранный ненулевой clip проверяются отдельно.
+`Player::landing_impact()` остаётся native descending-contact diagnostic, не
+эквивалентом этого source velocity. Resim обновляет query state; remote Update
+1633–1640 имеет иной route без local velocity/resim guards. Этот helper не
+расширяет поддержку remote/swim/vehicle и не меняет physics solver.
+
+На этом подэтапе helper и cross-module regressions подготавливаются отдельно;
+игровой клиент ещё использует прежний diagnostic override. Подключение обычных
+материалов и Desktop audio требует C7 runtime context/contact adapter. Fixed60Hz
+вместо frame Update/Time.time и Unity/PhysX boundary остаются явно незакрытыми.

@@ -13,6 +13,9 @@
 /// Read-only native geometry query for later source physical-surface routing.
 pub mod ground;
 
+/// Source query timing, separate from the native controller's grounded state.
+pub mod phase;
+
 use crate::PlayerStance;
 use std::{error::Error, fmt};
 
