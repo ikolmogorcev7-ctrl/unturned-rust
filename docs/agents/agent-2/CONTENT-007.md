@@ -146,19 +146,53 @@ Source version — caller label, rights остаются `not_assessed-local-aud
 В Git нет raw bundles/SDK payload, original assets или private runtime reports.
 Unity/CLR не запускаются; Cargo/cache/audio/engine/client/CI этим срезом не меняются.
 
-## Проверки: текущая граница подтверждения
+## Проверки и результат оригинального Tutorial
 
-По результату ведущего первые **14** targeted tests PASS: raw definition parser,
-reader budget/hash cases и report guards. Дополнительные **15 graph synthetics**
-также PASS; всего29targeted tests прошли,0failures.
-Они проверяют полный/unknown component inventory, Rigidbody owner/reverse links,
-классы/дубликаты/внешние ссылки, source child order/names, точный collider join,
-cycles/ranges и preflight work/metadata caps.
+Замороженная production implementation:
+`0f1595e1d06838ccba29a666404dd3d96d84a7536e14e751ba9b6865cd3b3d4c`.
+Последующий Rust diff — только дополнительная Sections regression:
+`0b4d972231eae02fa48243b86d4d0589a720a6bad499f43fa7ea5fe5a7e46d89`.
+30 новых unit tests покрывают complete/unknown component inventory, Rigidbody
+owner/reverse links, классы/дубликаты/external refs, child order/names, exactjoins,
+cycles/ranges/preflight caps и финальный serialized envelope. Специальный тест
+ставит Section_7 перед Section_0 и проверяет lookup по имени и точному PathID,
+отсутствие Section_1..6 без renumber и root Alive/Dead при отсутствии Sections.
 
-Original Tutorial witness, повторяемость отчёта, фактические nodes/classes/names/
-blockers и source hashes пока **pending**. C006 byte regression и fresh legacy
-cache comparison также **pending**; ожидаемый legacy baseline — SHA-256
+Original v1 PASS75.71s: witness, отдельный C006 byte regression и новый legacy
+import. V2 repeat PASS22.16s. Фактически выбраны6prefabs/7source colliders из
+47placements; witness содержит18nodes/49components,20source fingerprints,
+0blockers. Все18списков компонентов полностью разрешены, class54 в них нет.
+Подтверждённое отсутствие ограничено prefab source scope; runtime ancestors
+этими сведениями не описываются. Реально наблюдались class4/23/33/64/65/205.
+
+| Source prefab | Nodes | Component entries | Root direct child order |
+| --- | --- | --- | --- |
+| Poster_0 | 3 | 7 | Alive, Effect |
+| Tutorial_0 | 1 | 4 | empty |
+| Table_Wood_0 | 1 | 5 | empty |
+| Ladder_Wood_0 | 4 | 11 | Model_0, Model_1, Ladder |
+| Camera_0 | 4 | 10 | Alive, Effect, Dead |
+| Tank_Fuel_0 | 5 | 12 | Model_0, Model_1, Block, Target |
+
+V1/V2 побайтно одинаковы:239126bytes, SHA-256
+`2d330ce4d6d664c2fbb25c38c11f22d19ba7eaf0e0489d2b4683a8d542f3882a`.
+Hashed source object work всех6prefabs —4926bytes; это не размер container.
+C006 regression:3579508bytes, SHA-256
+`b87e7d04ad97f4355edcd74b2c0830353b6156ced3daee364ce7560e42ad8153`.
+Fresh legacy cache:38789304bytes, SHA-256
 `a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771`.
-Полные fmt/Clippy/workspace/no-default/release/ownership проверки, final head и
-CI остаются **pending**. Ведущий внесёт только фактически полученные результаты
-в STATUS и versioned receipt; этот документ не объявляет runtime/audio готовность.
+Оба прежних формата побайтно сохранены. Sources повторно проверены importer
+перед публикацией; independent artifact verification отделяется от source I/O.
+
+Локально через `tools/dev.ps1 -Agent 2`: fmt/Clippy PASS; финальный workspace
+691PASS/22ignored/0failures, release workspace PASS, no-default assets lib120PASS.
+Original harness — отдельный ignored source test и был выполнен явно.
+Ownership policy37cases PASS; final paths проверяются после notes commit.
+Code-head CI [48572051487](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48572051487)
+4/4SUCCESS: ownership/Windows/Ubuntu-Vulkan/MSRV1.88. Checkout merge подтверждён
+в OS log: `6ba869ae09d0a9add7e140d94dfa237c86b890f4dc17493540eed1704b0311f1`,
+target `572294d8c9342494e134a84ce43364e0240c66ff51b9450d3b22c17ff70f0388`.
+Итоговый head и точные GitHub checks — в новом draft
+[PR №15](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/15).
+Полный inventory/проверяемые hashes — [CONTENT-007.json](CONTENT-007.json).
+Этот результат не объявляет runtime/audio готовность.
