@@ -7,6 +7,7 @@ mod channels;
 mod geometry_budget;
 mod mesh_preflight;
 pub mod surfaces;
+pub mod witness;
 pub use channels::{ImportedVertexChannels, VertexAttribute};
 use std::{
     collections::{HashMap, HashSet},

@@ -99,7 +99,7 @@ fn scalar(value: &TypeValue) -> RawScalar {
         _ => RawScalar::NonScalar("unsupported TypeValue"),
     }
 }
-fn fact<T>(
+pub(in crate::bundle) fn fact<T>(
     tree: &TypeValue,
     name: &str,
     parse: impl FnOnce(&TypeValue) -> Option<T>,
@@ -134,7 +134,7 @@ fn fact<T>(
         },
     }
 }
-fn boolean(tree: &TypeValue, name: &str) -> SourceFact<bool> {
+pub(in crate::bundle) fn boolean(tree: &TypeValue, name: &str) -> SourceFact<bool> {
     fact(tree, name, |v| {
         if let TypeValue::Boolean(v) = v {
             Some(*v)
@@ -143,14 +143,14 @@ fn boolean(tree: &TypeValue, name: &str) -> SourceFact<bool> {
         }
     })
 }
-fn layer(tree: &TypeValue) -> SourceFact<u8> {
+pub(in crate::bundle) fn layer(tree: &TypeValue) -> SourceFact<u8> {
     fact(tree, "m_Layer", |v| {
         integer_value(v)
             .and_then(|v| u8::try_from(v).ok())
             .filter(|v| *v < 32)
     })
 }
-fn tag(tree: &TypeValue) -> SourceFact<u16> {
+pub(in crate::bundle) fn tag(tree: &TypeValue) -> SourceFact<u16> {
     fact(tree, "m_Tag", |v| {
         integer_value(v).and_then(|v| u16::try_from(v).ok())
     })
