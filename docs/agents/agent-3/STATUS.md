@@ -1,76 +1,76 @@
-# Агент №3: GPU-002
+# Агент №3: GPU-003
 
-Task: GPU-002
+Task: GPU-003
 Owner: Agent3
-Status: PR/review; подготовительный этап, ожидает приёмки ведущим
+Status: PR/review; проверки завершены, ожидает приёмки ведущим
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
-Base: 8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149
-Implementation head: 5fe8c410e75e80fadfd9912866171c64dda002f5d9f961dc826eb539ac7053ff
-PR base: codex/native-foundation
-PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/4
+Base: f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b
+Implementation head: 86fa7c63fcd1e6ff0fbe69d06a15873832dd9ba6d1e5857202e9f55bee549e37
+PR base: codex/native-foundation; новый draft с Task: GPU-003
 
-## Синхронизация — 10 декабря 2026
+## Начало и границы
 
-До начала checkout был чистым на a06fa4d; незавершённых изменений не было.
-PR №3 проверен как merged. Локальный origin/codex/native-foundation совпал
-с live remote8c4e8d3. Разрешённый git merge --ff-only выполнен успешно.
-AGENTS/TASKS/MATERIAL_CONTRACT и принятый CONTENT-001 прочитаны.
-EnvironmentProbe подтвердил выделенные Agent3 target/cargo-home/temp/cache/outputs.
+До начала checkout чистый на b06549f, незавершённых изменений не было.
+PR №4 проверен как merged; разрешённый --ff-only origin/codex/native-foundation
+успешен до точного f8c5b29. AGENTS/TASKS/MATERIAL_CONTRACT прочитаны.
+EnvironmentProbe подтвердил выделенный Agent3 runtime на D.
 
-## Результат
+## Реализация
 
-MATERIAL_REQUIREMENTS.md: две подтверждённые families, properties/defaults,
-pass/variant/state bindings, opaque/cutout/fade/premultiply, alpha/depth/cull,
-normal/tangent/UV/color/space, linear/sRGB, sampler, missing data и lighting inputs.
-SDK/AUDIT факты, предлагаемые REQ и PENDING разделены. Требования не являются
-DATA-001 DTO: общий формат, версия/миграция и budgets остаются у ведущего.
-MATERIAL_EVIDENCE.json содержит source hashes и компактные metadata witnesses,
-не shader programs/mesh/RGBA payload. Проверены11 SDK/Rust Git blob hashes,
-2 shader/7 material/10 mesh witnesses; raw Texture2D enum не угадывается.
+Explicit backend TextureEncoding::SrgbColor / LinearRgba8Data, соответственно
+R8G8B8A8_SRGB / R8G8B8A8_UNORM. Один enum определяет RGB mip arithmetic и
+форматы image/view. Linear data — четыре independent scalar channels, не
+normal decoder; alpha всегда линейная. Raw RGBA API принимает borrowed слои
+независимо от SceneCache. Layout/budgets/все длины проверяются до большого
+mip allocation; device sampled/linear-filter limits — до image allocation.
+Legacy new(scene) остаётся sRGB с прежними mips/AF/sampler/alpha policy.
 
-material-reference/{fixtures.json,verify.rs,README.md}: придуманные числовые
-inputs/expected values (JSON6281B), 8 CPU reference tests и будущие GPU criteria.
-Покрыты RGB transfer/linear alpha, UV order, reflected nonuniform TBN,
-named state vs raw val, separate-alpha blend, mode-specific alpha/cutout,
-calibration-only NdotL и missing-data catalogue. Это не production validator
-и не original BRDF/pixel oracle. Тесты подключены только в imported_gpu.rs.
-
-Независимые read-only reviews исправили различия low detail variants между
-families и уточнили textured-only legacy cutoff. После исправлений существенных
-замечаний по исследованным источникам/математике не осталось.
+Свой минимальный cfg(test) fragment probe читает явный LOD и полный RGBA,
+не выполняет ручной transfer/cutoff. SPIR-V проверен read-only review и реальным
+Vulkan validation. Отдельный filtered child process обходит ограничение Winit
+одним EventLoop. Тестовые generation и successful transfer counter доказывают
+residency отдельно от неизменной логической статистики TextureStats.
 
 ## Проверки
 
-Через свою tools/dev.ps1 -Agent3:
+Через свою tools/dev.ps1 -Agent 3:
 - fmt --all -- --check — PASS.
 - clippy --workspace --all-targets --locked -- -D warnings — PASS.
-- test --workspace --locked, включая 8 новых reference tests — PASS.
+- test --workspace --locked — 319 обычных invocations PASS, из них24 повторяют
+  imported modules;5 новых CPU test functions, прежние mip goldens сохранены.
 - build --release --workspace --locked — PASS.
 
-Через dev.ps1 -Agent3 -Gpu с Khronos nightly-16a0af0 и sync validation:
-существующий frustum_culling_matches_full_draws_after_rotation_and_resize — PASS;
-16 RGBA comparisons, synthetic/Tutorial/front/rear/recreate/resize,
-validation0/static upload1/dynamic0. Это baseline regression, не material GPU test.
-Лог в своём runtime outputs/gpu002-existing-renderer-regression.log.
-Новые material pixel tests и performance/VRAM measurements здесь не выполнялись:
-production pipeline не менялся, эти проверки относятся к GPU-003.
+Через dev.ps1 -Agent 3 -Gpu с Khronos nightly-16a0af0 и sync validation:
+- Полный debug GPU suite:8 test functions PASS, включая старые movement,
+  texture/filtering/residency и16 Tutorial/culling RGBA comparisons.
+- Новый encoding probe в debug и release:по12 phase records /24 layer samples,
+  initial/recreate/resize; constantRGB128 -> targetRGB128/188 по encoding;
+  checker mip1 корректен; alpha128/64, validation0, texture transfer1,
+  static upload1/dynamic0, stable generation. При замене Renderer generation
+  новая. Actual target B8G8R8A8_SRGB; допуски RGB2LSB/alpha1LSB.
 
-Все19 выбранных original source files повторно хешированы до/после и неизменны.
-Scene до/после: a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771.
-Diff production client/src, assets/src, engine и Cargo относительно base пустой.
-Implementation head указан выше; exact checkpoint head/CI фиксируются в PR №4.
-Общий PROGRESS не правился.
+Frozen release Tutorial:baseline получен до изменений из f8c5b29, после повторён
+тот же CLI (3frames/player-smoke/workers2/640x360/validation). PNG побайтно
+идентичны, SHA256 0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9.
+Mesh:98658vertices,staticupload1/dynamic0,3551688uploaded bytes — прежние.
+Textures:7×512²,10mips,9786700logical bytes,AF8 — прежние. Validation0 до/после.
+Original PNG и полные логи остаются только в своём runtime outputs.
 
-## Границы и следующий шаг
+Scene cache SHA до/после: a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771.
+Diff assets/cache, scene/production WGSL, main, Cargo и CI относительно base
+пустой. Общий PROGRESS/контракт не правился. Ownership PASS.
 
-SDK wrappers доступны, UnityStandard includes в SDK отсутствуют. BRDF/packing,
-raw texture encoding mapping, loader fixup applicability, installed program
-соответствие SDK и original runtime reference остаются PENDING. Подготовка
-GPU-002 завершена с этими явными пробелами; полного переноса материалов нет.
+Подробности: GPU-003.md и GPU-003.json. Exact checkpoint head/CI фиксируются
+в новом PR; код реализации указан выше. Самостоятельного слияния нет.
 
-Ведущий принимает требования, выбирает минимальный полный slice и реализует
-DATA-001 с provenance, validation, budgets и legacy/reimport policy. После
-готовности контракта и отдельного назначения GPU-003 подключает production
-pipeline. Передача через новый draft PR; самостоятельного слияния нет.
-Предыдущий GPU-001 принят ведущим; его исходный отчёт сохранён в GPU-001.json.
+## Ограничения и следующий шаг
+
+Один encoding на квадратный RGBA8 array. Mixed encodings в одном array,
+HDR/compressed formats, source semantic inference, normal packing и полный
+material pipeline не добавлялись. GPU probe — диагностический test-only pass;
+production opaque alpha/shader semantics сохранены. Logical upload bytes
+проверены; total VRAM и performance benefits не измерялись и не заявлены.
+
+Ведущий проверяет exact base/head и принимает GPU-003. Следующий production
+material slice — GPU-004 после DATA-001B/CONTENT-003 и отдельного назначения.
