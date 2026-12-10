@@ -3,6 +3,9 @@
 pub(crate) mod culling;
 #[path = "renderer/gpu_timing.rs"]
 mod gpu_timing;
+#[cfg(test)]
+#[path = "renderer/texture_probe.rs"]
+mod texture_probe;
 #[path = "renderer/textures.rs"]
 mod textures;
 use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
@@ -18,6 +21,7 @@ use std::{
     ptr,
     sync::atomic::{AtomicUsize, Ordering},
 };
+pub(crate) use textures::TextureEncoding;
 pub use textures::TextureStats;
 use textures::Textures;
 use winit::window::Window;
@@ -277,6 +281,15 @@ pub struct Renderer {
     gpu_timing: Option<GpuTiming>,
     #[cfg(test)]
     culling_stats: culling::DrawStats,
+    #[cfg(test)]
+    texture_probe_lod: Option<f32>,
+}
+
+#[derive(Default)]
+struct TextureInit {
+    encoding: TextureEncoding,
+    #[cfg(test)]
+    probe_lod: Option<f32>,
 }
 
 impl Renderer {
@@ -287,6 +300,73 @@ impl Renderer {
         uncapped: bool,
         scene: Option<&native_assets::cache::SceneCache>,
         gpu_timing: bool,
+    ) -> Result<Self> {
+        Self::new_internal(
+            window,
+            validation,
+            capture_enabled,
+            uncapped,
+            scene,
+            gpu_timing,
+            TextureInit::default(),
+        )
+    }
+
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn new_texture_test(
+        window: &Window,
+        scene: &native_assets::cache::SceneCache,
+        encoding: TextureEncoding,
+        probe_lod: Option<f32>,
+    ) -> Result<Self> {
+        if probe_lod.is_some_and(|lod| !lod.is_finite() || lod < 0.) {
+            return Err("Texture probe requires a finite nonnegative LOD".into());
+        }
+        Self::new_internal(
+            window,
+            true,
+            true,
+            true,
+            Some(scene),
+            false,
+            TextureInit {
+                encoding,
+                probe_lod,
+            },
+        )
+    }
+
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn target_format_for_test(&self) -> vk::Format {
+        self.format
+    }
+
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn texture_residency_for_test(&self) -> u64 {
+        self.textures
+            .as_ref()
+            .map_or(0, |textures| textures.residency)
+    }
+
+    #[cfg(test)]
+    #[allow(dead_code)]
+    pub(crate) fn texture_uploads_for_test(&self) -> u64 {
+        self.textures
+            .as_ref()
+            .map_or(0, |textures| textures.uploads)
+    }
+
+    fn new_internal(
+        window: &Window,
+        validation: bool,
+        capture_enabled: bool,
+        uncapped: bool,
+        scene: Option<&native_assets::cache::SceneCache>,
+        gpu_timing: bool,
+        texture_init: TextureInit,
     ) -> Result<Self> {
         let ctx = DeviceContext::new(window, validation)?;
         let mut r = Self {
@@ -322,6 +402,8 @@ impl Renderer {
             gpu_timing: None,
             #[cfg(test)]
             culling_stats: culling::DrawStats::default(),
+            #[cfg(test)]
+            texture_probe_lod: texture_init.probe_lod,
         };
         // SAFETY: all handles are stored immediately so Drop also cleans partial initialization.
         unsafe {
@@ -366,7 +448,11 @@ impl Renderer {
         if gpu_timing {
             r.gpu_timing = GpuTiming::new(&r.ctx)?;
         }
-        r.textures = Some(Textures::new(&r.ctx, scene)?);
+        r.textures = Some(if texture_init.encoding == TextureEncoding::SrgbColor {
+            Textures::new(&r.ctx, scene)?
+        } else {
+            Textures::new_with_encoding(&r.ctx, scene, texture_init.encoding)?
+        });
         r.recreate(window)?;
         Ok(r)
     }
@@ -688,7 +774,13 @@ impl Renderer {
         let fragment_code = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(
             concat!(env!("OUT_DIR"), "/fs_main.spv")
         )))?;
-        // SAFETY: shader bytecode is generated and validated by Naga at build time; all pipeline references live through creation.
+        #[cfg(test)]
+        let fragment_code = self
+            .texture_probe_lod
+            .map_or(fragment_code, texture_probe::fragment_spirv);
+        // SAFETY: production bytecode is generated/validated by Naga. The test-only
+        // sampling probe is synthetic SPIR-V checked by Vulkan validation tests.
+        // All pipeline references live through creation.
         unsafe {
             let d = &self.ctx.device;
             let vertex = d.create_shader_module(

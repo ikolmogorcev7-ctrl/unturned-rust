@@ -3,6 +3,29 @@ use super::{DeviceContext, Result};
 use ash::vk;
 use native_assets::cache::SceneCache;
 use std::ptr;
+#[cfg(test)]
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// Explicit sampling encoding of one homogeneous RGBA8 array. This is a
+/// backend choice, not a Unity enum, material semantic or normal-map decoder.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum TextureEncoding {
+    #[default]
+    SrgbColor,
+    LinearRgba8Data,
+}
+
+impl TextureEncoding {
+    pub(super) fn format(self) -> vk::Format {
+        match self {
+            Self::SrgbColor => vk::Format::R8G8B8A8_SRGB,
+            Self::LinearRgba8Data => vk::Format::R8G8B8A8_UNORM,
+        }
+    }
+}
+
+#[cfg(test)]
+static NEXT_RESIDENCY: AtomicU64 = AtomicU64::new(1);
 
 /// Logical image/upload bytes, excluding Vulkan allocation alignment. Mips are
 /// built once at startup; normal frames neither allocate nor upload textures.
@@ -78,16 +101,16 @@ fn linear_to_srgb_byte(linear: f64) -> u8 {
     (encoded * 255.).round() as u8
 }
 
-/// Area-filter RGB in linear light while preserving the existing SRGB image
-/// format. Alpha is straight, linearly averaged; this is not an alpha-coverage
-/// or original Unity shader reconstruction. Rational pixel weights include the
-/// final row/column for odd dimensions rather than silently dropping texels.
-fn downsample_srgb(
+/// Area-filter color RGB in linear light and data as independent raw channels.
+/// Alpha is always straight, linearly averaged, not coverage-preserving. The
+/// rational weights include odd borders; no normal-vector renormalization occurs.
+fn downsample_rgba8(
     source: &[u8],
     source_side: u32,
     target: &mut [u8],
     target_side: u32,
-    linear: &[f64; 256],
+    decoded: &[f64; 256],
+    encoding: TextureEncoding,
 ) {
     let denominator = f64::from(source_side) * f64::from(source_side);
     for y in 0..target_side {
@@ -104,34 +127,44 @@ fn downsample_srgb(
                     let weight = f64::from(wx) * f64::from(wy) / denominator;
                     let pixel = ((sy * source_side + sx) * 4) as usize;
                     for channel in 0..3 {
-                        color[channel] += linear[source[pixel + channel] as usize] * weight;
+                        color[channel] += decoded[source[pixel + channel] as usize] * weight;
                     }
                     color[3] += f64::from(source[pixel + 3]) * weight;
                 }
             }
             let pixel = ((y * target_side + x) * 4) as usize;
             for channel in 0..3 {
-                target[pixel + channel] = linear_to_srgb_byte(color[channel]);
+                target[pixel + channel] = match encoding {
+                    TextureEncoding::SrgbColor => linear_to_srgb_byte(color[channel]),
+                    TextureEncoding::LinearRgba8Data => color[channel].round() as u8,
+                };
             }
             target[pixel + 3] = color[3].round() as u8;
         }
     }
 }
 
-fn build_mips<'a>(side: u32, layers: impl ExactSizeIterator<Item = &'a [u8]>) -> Result<MipChain> {
+fn build_encoded_mips(side: u32, layers: &[&[u8]], encoding: TextureEncoding) -> Result<MipChain> {
     let layer_count = u32::try_from(layers.len())?;
     let (levels, total) = mip_layout(side, layer_count)?;
+    // Validate every layer before allocating the large pixel/mip buffer.
+    if layers
+        .iter()
+        .any(|source| source.len() != levels[0].layer_bytes)
+    {
+        return Err("Texture mip source length differs from its dimensions".into());
+    }
     let mut bytes = Vec::new();
     bytes.try_reserve_exact(total)?;
     bytes.resize(total, 0);
-    for (layer, source) in layers.enumerate() {
-        if source.len() != levels[0].layer_bytes {
-            return Err("Texture mip source length differs from its dimensions".into());
-        }
+    for (layer, source) in layers.iter().enumerate() {
         let offset = layer * levels[0].layer_bytes;
         bytes[offset..offset + source.len()].copy_from_slice(source);
     }
-    let linear = std::array::from_fn(|byte| {
+    let decoded = std::array::from_fn(|byte| {
+        if encoding == TextureEncoding::LinearRgba8Data {
+            return byte as f64;
+        }
         let encoded = byte as f64 / 255.;
         if encoded <= 0.040_45 {
             encoded / 12.92
@@ -145,16 +178,25 @@ fn build_mips<'a>(side: u32, layers: impl ExactSizeIterator<Item = &'a [u8]>) ->
         for layer in 0..layer_count as usize {
             let source_offset = source.offset + layer * source.layer_bytes;
             let target_offset = layer * target.layer_bytes;
-            downsample_srgb(
+            downsample_rgba8(
                 &before[source_offset..source_offset + source.layer_bytes],
                 source.side,
                 &mut after[target_offset..target_offset + target.layer_bytes],
                 target.side,
-                &linear,
+                &decoded,
+                encoding,
             );
         }
     }
     Ok(MipChain { levels, bytes })
+}
+
+// Keep the pre-existing legacy mip goldens unchanged. Production and explicit
+// data callers use the encoding-aware builder above.
+#[cfg(test)]
+fn build_mips<'a>(side: u32, layers: impl ExactSizeIterator<Item = &'a [u8]>) -> Result<MipChain> {
+    let layers: Vec<_> = layers.collect();
+    build_encoded_mips(side, &layers, TextureEncoding::SrgbColor)
 }
 
 pub(super) struct Textures {
@@ -170,16 +212,50 @@ pub(super) struct Textures {
     staging_memory: vk::DeviceMemory,
     commands: vk::CommandPool,
     pub stats: TextureStats,
+    #[cfg(test)]
+    pub(super) residency: u64,
+    #[cfg(test)]
+    pub(super) uploads: u64,
 }
 
 impl Textures {
     pub fn new(ctx: &DeviceContext, scene: Option<&SceneCache>) -> Result<Self> {
+        Self::new_with_encoding(ctx, scene, TextureEncoding::SrgbColor)
+    }
+
+    /// Legacy scene adapter. Encoding is supplied by the caller, never inferred
+    /// from cache bytes, source names or raw serialized Unity fields.
+    pub fn new_with_encoding(
+        ctx: &DeviceContext,
+        scene: Option<&SceneCache>,
+        encoding: TextureEncoding,
+    ) -> Result<Self> {
         if let Some(scene) = scene {
             scene.validate()?;
         }
         let actual = scene.filter(|s| !s.textures.is_empty());
         let side = actual.map_or(1, |s| s.texture_side);
-        let layers = actual.map_or(Ok(1), |s| u32::try_from(s.textures.len()))?;
+        if let Some(scene) = actual {
+            let layers: Vec<_> = scene
+                .textures
+                .iter()
+                .map(|layer| layer.rgba.as_slice())
+                .collect();
+            Self::from_rgba8(ctx, side, &layers, encoding)
+        } else {
+            Self::from_rgba8(ctx, 1, &[&[255u8; 4]], encoding)
+        }
+    }
+
+    /// Borrowed square RGBA8 layers, with one explicit encoding for the array.
+    /// Independent of scene/material DTOs; rejects empty or malformed inputs.
+    pub fn from_rgba8(
+        ctx: &DeviceContext,
+        side: u32,
+        source_layers: &[&[u8]],
+        encoding: TextureEncoding,
+    ) -> Result<Self> {
+        let layers = u32::try_from(source_layers.len())?;
         // SAFETY: ctx is live; physical properties require no externally synchronized state.
         let limits = unsafe {
             ctx.base
@@ -190,14 +266,25 @@ impl Textures {
         if side > limits.max_image_dimension2_d || layers > limits.max_image_array_layers {
             return Err("Scene texture array exceeds this GPU's limits".into());
         }
-        let mips = if let Some(scene) = actual {
-            build_mips(
-                side,
-                scene.textures.iter().map(|layer| layer.rgba.as_slice()),
-            )?
-        } else {
-            build_mips(1, std::iter::once([255u8; 4].as_slice()))?
-        };
+        let mips = build_encoded_mips(side, source_layers, encoding)?;
+        let format = encoding.format();
+        // SAFETY: this immutable query creates no GPU resources. Both paths use
+        // the same linear sampler, so unsupported sampling fails before upload.
+        let features = unsafe {
+            ctx.base
+                .instance
+                .get_physical_device_format_properties(ctx.physical, format)
+        }
+        .optimal_tiling_features;
+        if !features.contains(
+            vk::FormatFeatureFlags::SAMPLED_IMAGE
+                | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR,
+        ) {
+            return Err(format!(
+                "Texture encoding {encoding:?} is not linearly sampleable on this GPU"
+            )
+            .into());
+        }
         let mip_levels = u32::try_from(mips.levels.len())?;
         let size = u64::try_from(mips.bytes.len())?;
         let mut r = Self {
@@ -219,6 +306,10 @@ impl Textures {
                 upload_bytes: size,
                 anisotropy: ctx.texture_anisotropy,
             },
+            #[cfg(test)]
+            residency: NEXT_RESIDENCY.fetch_add(1, Ordering::Relaxed),
+            #[cfg(test)]
+            uploads: 0,
         };
         // SAFETY: each successful allocation is immediately owned by r, including failure paths.
         // The temporary transfer is completed before staging memory is released or sampling begins.
@@ -227,7 +318,7 @@ impl Textures {
             r.image = d.create_image(
                 &vk::ImageCreateInfo::default()
                     .image_type(vk::ImageType::TYPE_2D)
-                    .format(vk::Format::R8G8B8A8_SRGB)
+                    .format(format)
                     .extent(vk::Extent3D {
                         width: side,
                         height: side,
@@ -360,6 +451,10 @@ impl Textures {
                 vk::Fence::null(),
             )?;
             d.queue_wait_idle(ctx.queue)?;
+            #[cfg(test)]
+            {
+                r.uploads += 1;
+            }
             d.destroy_buffer(r.staging, None);
             r.staging = vk::Buffer::null();
             d.free_memory(r.staging_memory, None);
@@ -370,7 +465,7 @@ impl Textures {
                 &vk::ImageViewCreateInfo::default()
                     .image(r.image)
                     .view_type(vk::ImageViewType::TYPE_2D_ARRAY)
-                    .format(vk::Format::R8G8B8A8_SRGB)
+                    .format(format)
                     .subresource_range(range),
                 None,
             )?;
@@ -447,6 +542,10 @@ impl Textures {
         Ok(r)
     }
 }
+
+#[cfg(test)]
+#[path = "texture_encoding_tests.rs"]
+mod encoding_tests;
 
 impl Drop for Textures {
     fn drop(&mut self) {
