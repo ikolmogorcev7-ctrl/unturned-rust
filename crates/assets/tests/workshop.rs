@@ -351,6 +351,46 @@ fn empty_dependency_packages_and_invalid_guid_providers_are_not_validated() {
 
 #[cfg(unix)]
 #[test]
+fn case_variant_container_files_remain_ambiguous_without_repeating_candidates() {
+    let root = tempfile::tempdir().unwrap();
+    definition(root.path(), "111", GUID);
+    write(
+        root.path(),
+        "111/Bundles/MasterBundle.dat",
+        "Asset_Bundle_Name A.masterbundle\nAsset_Prefix assets/test\nMaster_Bundle_Version 6\n",
+    );
+    write(root.path(), "111/Bundles/A.masterbundle", b"SYNTHETIC_A");
+    write(root.path(), "111/Bundles/a.masterbundle", b"SYNTHETIC_B");
+    let report = workshop::inventory(root.path(), options(2)).unwrap();
+    assert!(report.has_errors());
+    let config = report
+        .manifest
+        .nodes
+        .iter()
+        .find(|n| n.id.ends_with("MasterBundle.dat"))
+        .unwrap();
+    assert!(
+        config
+            .diagnostics
+            .iter()
+            .any(|d| d.contains("2 candidates; see source paths"))
+    );
+    assert!(
+        !config
+            .references
+            .iter()
+            .any(|r| r.slot.starts_with("file/"))
+    );
+    assert!(
+        config
+            .diagnostics
+            .iter()
+            .all(|d| !d.contains("workshop:file:"))
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn links_in_roots_parents_or_discovered_entries_are_refused() {
     use std::os::unix::fs::symlink;
     let root = tempfile::tempdir().unwrap();

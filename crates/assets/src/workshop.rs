@@ -351,8 +351,8 @@ fn inventory_selected(root: &Path, present: bool, options: &Options) -> Result<R
                         Some(ids) => {
                             file.node.status = Status::Unresolved;
                             file.node.diagnostics.push(format!(
-                                "{}: ambiguous case-folded file reference; candidates={ids:?}",
-                                reference.field
+                                "{}: ambiguous case-folded file reference {normalized:?}; {} candidates; see source paths",
+                                reference.field, ids.len()
                             ));
                             continue;
                         }
