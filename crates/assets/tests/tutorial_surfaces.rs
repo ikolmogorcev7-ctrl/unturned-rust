@@ -29,6 +29,39 @@ fn original_tutorial_surface_inventory_and_legacy_cache_regression() {
     assert_eq!(report.prefab_surfaces.len(), 6);
     assert_eq!(report.instances.len(), 47);
     assert_eq!(report.terrain_points.len(), 65 * 65);
+    assert!(
+        report.blockers.is_empty(),
+        "Unexpected source blockers: {:?}",
+        report.blockers
+    );
+    assert_eq!(report.terrain_materials.len(), 8);
+    assert_eq!(
+        report
+            .prefab_surfaces
+            .iter()
+            .map(|prefab| prefab.collider_surfaces.len())
+            .sum::<usize>(),
+        7
+    );
+    assert_eq!(
+        report.source_surface_names,
+        [
+            "Cloth_Dynamic",
+            "Foliage",
+            "Gravel",
+            "Metal_Dynamic",
+            "Metal_Static",
+            "Tile_Static",
+            "Wood_Static"
+        ]
+    );
+    assert!(
+        report
+            .terrain_points
+            .iter()
+            .all(|point| point.selection.status
+                == native_assets::terrain_surfaces::TerrainSurfaceStatus::SourcePhysicalName)
+    );
     for prefab in &report.prefab_surfaces {
         native_assets::bundle::surfaces::validate_ranges(
             &prefab.collider_surfaces,
@@ -36,6 +69,20 @@ fn original_tutorial_surface_inventory_and_legacy_cache_regression() {
             prefab.triangle_count,
         )
         .unwrap();
+        for surface in &prefab.collider_surfaces {
+            assert_eq!(
+                surface.material.status,
+                native_assets::bundle::surfaces::MaterialStatus::Resolved
+            );
+            assert_eq!(surface.material.target.as_ref().unwrap().class_id, 134);
+            assert!(
+                surface
+                    .material
+                    .name
+                    .as_ref()
+                    .is_some_and(|name| !name.is_empty())
+            );
+        }
     }
     assert!(report.sources_verified_unchanged);
     assert!(
