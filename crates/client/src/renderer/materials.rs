@@ -555,7 +555,11 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
                 && input.vertices.uv_channels.len() == 1
                 && input.vertices.uv_channels[0].channel == 0
                 && input.vertices.uv_channels[0].dimension == 2,
-            "unsupported vertex channels; unlit requires position/UV0dimension2, Lambert also requires NativeWorld UnitLength normals",
+            if lambert {
+                "unsupported vertex channels; Lambert requires NativeWorld UnitLength normals, position and UV0dimension2 only"
+            } else {
+                "unsupported vertex channels; position and UV0dimension2 only"
+            },
         )?;
         let (_, description) = materials
             .iter()

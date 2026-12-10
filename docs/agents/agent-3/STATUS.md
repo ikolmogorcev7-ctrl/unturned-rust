@@ -35,3 +35,7 @@ Next: закончить independent CPU/pixel oracles и отрицательн
 на GPU initial/repeated/recreate/resize и actual UBO generation/upload counters,
 сохранить commits/receipt, новый draft PR с Task: GPU-007. Не сливать.
 Original Standard/normal maps/shadows/source lighting остаются в GPU-005.
+
+Checkpoint: первый workspace run остановился на прежнем exact diagnostic test.
+Для unlit восстановлен прежний текст ошибки vertex channels; Lambert имеет отдельную
+диагностику. Сам lighting code не менялся. Workspace run повторяется.
