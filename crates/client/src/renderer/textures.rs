@@ -451,8 +451,8 @@ impl Textures {
             f32::from(requested.anisotropy)
         };
         let format = encoding.format();
-        // SAFETY: this immutable query creates no GPU resources. Both paths use
-        // the same linear sampler, so unsupported sampling fails before upload.
+        // SAFETY: this immutable query creates no GPU resources. Required format
+        // features follow the explicit filters; unsupported sampling fails here.
         let features = unsafe {
             ctx.base
                 .instance
