@@ -1,11 +1,14 @@
-//! Static, two-sided triangle collision for the standing-box prototype.
+//! Static, two-sided triangle collision for box and upright capsule controllers.
 //!
-//! The BVH is built once. Queries use continuous separating-axis tests (box
-//! axes, triangle normal and the nine edge/box-axis cross products), so triangle
-//! bounds are only a broad phase and never replace the actual wall geometry.
+//! The BVH is built once. Boxes use continuous separating-axis tests; capsules
+//! use continuous advancement of segment/triangle distance. Triangle bounds
+//! remain a broad phase and never replace the actual collision geometry.
 
 use crate::{Aabb, POSITION_LIMITS};
 use std::fmt;
+
+mod capsule;
+pub use capsule::{Capsule, overlaps_capsule_aabb, sweep_capsule_aabb};
 
 pub const MAX_STATIC_TRIANGLES: usize = 100_000;
 const LEAF_TRIANGLES: usize = 4;
@@ -40,7 +43,7 @@ pub struct CollisionError(pub &'static str);
 
 impl fmt::Display for CollisionError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(formatter, "invalid static triangle scene: {}", self.0)
+        write!(formatter, "invalid collision geometry: {}", self.0)
     }
 }
 

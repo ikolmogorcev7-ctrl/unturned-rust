@@ -565,3 +565,18 @@ Before726/3058 и новый frozenQAexe находятся наD, старые 
 controller tests, затем before/after по форме Capsule, GPU/release/CI.
 Уточнены номера строк pinnedPhysX:1679–1734,1810–1862; прежние номера были
 из закэшированного branch-снимка, commit/hash и алгоритм оставались верными.
+
+## Капсульная геометрия — 10 декабря 2026, проверенный подэтап
+
+Добавлен collision/capsule.rs: вертикальный отрезок+радиус, prone-сфера,
+непрерывные запросы к AABB и прежнему triangle BVH. Contact radial normal
+отделена от нормали исходной грани. Никаких heap allocation/locks в запросе;
+стек64 и максимум64 итерации продвижения. Исчерпание бюджета останавливает
+движение консервативно. Spawn/resize проверяют strict overlap отдельно.
+
+9 новых геометрических тестов PASS, повторены root; Clippy engine all-targets
+PASS. Аналитические плоскости/углы, 200м sweep через тонкую стену, prone,
+начальное касание, segment/face и BVH/bruteforce150queries проверены.
+Контроллер пока интегрируется: это не результат устранения паузы и не
+подтверждение всех старых movement tests. Следующий шаг — тесты Player,
+независимая before/after timeline QA и CPU-профиль, затем общийGPU/release/CI.
