@@ -947,6 +947,11 @@ fn profile_frustum_modes(
         true,
     )
     .expect("create renderer for validation-free, capture-free profile");
+    assert_eq!(
+        renderer.dimensions(),
+        [1920, 1080],
+        "profile requires actual1080p extent"
+    );
     let eye = glam::Vec3::from_array(cache.spawn) + glam::Vec3::Y * 1.65;
     let yaw = cache.yaw_degrees.to_radians();
     let forward = glam::Vec3::new(yaw.sin(), 0., -yaw.cos());
@@ -1011,7 +1016,7 @@ fn profile_frustum_modes(
         "validation": false, "capture": false,
         "warmup_frames_per_block": WARMUP, "measured_frames_per_block": SAMPLES,
         "wall_scope": "draw call including fence/acquire/presentation; not isolated CPU work",
-        "cpu_preparation_scope": "pure range planning, matrix/frustum and bounds tests, black-box range callback; excludes Vulkan command recording and synchronization",
+        "cpu_preparation_scope": "precomputed view-projection; frustum extraction, range planning and bounds tests with black-box range callback; percentiles of 21 batch means, excludes Vulkan recording/synchronization",
         "gpu_scope": "existing TOP_OF_PIPE..BOTTOM_OF_PIPE render timestamp queries; excludes readback",
         "static_uploads": renderer.upload_stats().static_uploads,
         "dynamic_uploads": renderer.upload_stats().dynamic_uploads,
