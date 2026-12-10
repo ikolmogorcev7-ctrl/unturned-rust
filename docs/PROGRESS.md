@@ -12,7 +12,8 @@
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 - INT007/C3: приняты CONTENT007 PR15 и GPU008 PR14; source45d7b869,
   treed7f575df равен testedcandidate8ff1b8e.730ordinary/76reused/38scope/fmt/
-  Clippy/release/originalwitness/standaloneclientgraph PASS; CI48579246713 pending.
+  Clippy/release/originalwitness/standaloneclientgraph PASS; CI48579246713
+  Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
   C3phasehelper13unit+4integration готов отдельно от клиентского wiring.
   [Receipt INT7](reports/2026-12-11-integration-7-ground-phase.json).
 - AUDIO-001B2C2: реализован scene-bound cooked terrain companion для явного
@@ -1403,3 +1404,22 @@ ff-only. ExactmergedCI48579246713 ещё pending/inprogress на этом checkp
 Main/Desktop54e247b и EDITOR-REQ001 прежние. Receipt:
 reports/2026-12-11-integration-7-ground-phase.json. СледующийC4 explicit settled
 native-static context; agents2/3 закрыли текущие задачи, новых ещё нет.
+
+Final INT007/C3 source45d7b8696d759d8edc9bd41970bf09d8afcee8891d5b5639c0150f0474018266,
+treed7f575df: exactCI48579246713 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
+PR-only ownership наpush skipped;38policy regressions выполнены Rust jobs.
+Независимая сверка receipt подтвердила13root artifacts,7preserved hashes,
+actual730/654/76 counts,17C3tests иoriginalwitness/tree/release/standalonegraph.
+На момент независимого audit CI ещё шёл; finalSUCCESS проверен ведущим отдельно.
+После45 менялись только docs/AGENTS. Новых тестовых прогонов без новых Rust
+изменений не запускалось. Аудио ordinarygame/Desktop остаются следующим C4/wiring.
+
+C4 readonly preparation сохранена в COLLISION_SURFACES: из7sourcecolliders
+6eligible/Camera17excluded в явноsettled staticcontext. PosterCollider подAlive,
+TankBlock21/Clip неrepaint, rawactive неintact;18prefab RBabsence неexternalparent.
+Объекты фактическиактивированы/conditionsSatisfied/intact255+positivehealth/
+noexternalRB/nomutations — отдельныеcallerfacts, неследствиеallregionsloaded.
+Conditions/Gore/Holiday не входятвC7typedDTO; дляcurrent6databsence перепроверена
+сSHA, generalnewcontentUnsupported доverifiedinput. Terraincollidercontext и
+sourcevelocity/clientphasewiring требуютотдельнойпроверки. Это предложениеC4,
+неimplementedruntimecache. Новые задачиагентам2/3доегоутвержденияненазначены.

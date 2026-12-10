@@ -125,3 +125,49 @@ resolver, точные координаты/name/GUID, codec roundtrip и зап
 Это новый companion, не изменение SceneCache2 или collision companion1.
 Источник физических материалов не определяет eligibility коллайдеров;
 source repairs/activation/Rigidbody и фаза движения требуют следующего адаптера.
+
+## C4: подготовленный контракт, реализация ещё впереди
+
+Не менять смысл authored `QueryFacts::Resolved`. Предлагается отдельный
+immutable effective/native-static companion, привязанный к exact SceneBinding,
+SHA collision companion и C007 witness, pinned SDK и явному context ID.
+По instance/source identity/hash/range хранить effective flags, hit-transform
+owner route, sharedMaterial/terrain-at-query-feet/Pending и причину exclusion.
+Плотные box/triangle policies готовить один раз. Unknown material закрывает
+дальнюю поверхность; unknown eligibility не должен превращаться в Ignore.
+
+Ограниченный исходный context: normal Object client, no editor/holiday,
+settled initialization, все выбранные объекты фактически активированы,
+conditions satisfied, intact255 с положительным rubble health, explicit clutter,
+без внешних/runtime Rigidbody и дальнейших mutations. Одной загрузки регионов
+недостаточно: LevelObject activation time-sliced. Это caller-owned контекст
+текущей native-static сцены, не доказательство всей runtime иерархии оригинала.
+
+Readonly preparation по C007 и повторно хешированным шести .dat установила:
+
+| Source collider | Effective owner layer/tag в этом context | Ground mask/material route |
+| --- | --- | --- |
+| Tutorial mesh | root15/Large | Include; Tile_Static |
+| Table mesh | root16/Medium | Include; Wood_Static |
+| Ladder solid mesh | root16/Medium | Include; Wood_Static; CLIMB Tile — отдельный override |
+| Poster Box | child Alive16/Medium | Include при intact; Cloth_Dynamic |
+| Camera Box | root17/Small | Exclude layer17; source material Metal_Dynamic не делает его eligible |
+| Tank mesh | root15/Large | Include; Metal_Static |
+| Tank Block Box | sibling Block21/Clip | Include; Metal_Static |
+
+Все семь object hit tags не Ground: route — shared collider material.
+Tank root и Model_0 уже correct, оба repair passes no-op; Block/Target не
+перекрашиваются. Poster root имеет только Transform; collider находится в Alive.
+Camera Small+Destroy+IsClutter=true не попадает под Small+NONE/NONE removal.
+18 complete prefab inventories доказывают source RB absence; external parent
+по-прежнему отдельный caller input. Intact byte255 не заменяется rawactiveSelf.
+
+Границы подготовки: C007 typed facts не включают Conditions/Gore/Holiday/
+redirect поля; в этих шести повторно хешированных .dat они отсутствуют.
+Для произвольного нового контента нужен новый verified input либо Unsupported.
+UnturnedDat2/base InteractableObject blobs локально недоступны при no-lazy-fetch;
+они не подгружались, общая absence-of-mutations proof не заявляется. Terrain
+collider layer/tag/activity/RB context и landscape collision parity здесь не
+доказаны таблицей object colliders и требуют отдельной проверки в C4.
+SDK anchors: ObjectAsset126–170/687–700/760–824, LevelObject180–187/784–815/
+973–984/1047–1073, InteractableObjectRubble259–295/424–522, RayMasks126.

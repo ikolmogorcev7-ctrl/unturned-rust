@@ -16,6 +16,7 @@ Rust-лаунчер и реальные рабочие потоки, без Unit
 | `client/src/renderer/{materials,material_pipeline}.rs` | Исполняемый validated MaterialScene→GPU synthetic opaque-unlit template | Общий immutable DTO; явные encoding/sampling/state, бюджеты до upload, static resources переживают recreate. Source adapter/Standard lighting отдельно |
 | `crates/launcher` | Выбор/запуск клиента, диагностика, возврат кода завершения | Отдельный процесс; не содержит симуляцию и рендерер |
 | `engine/src/motion_audio.rs`, `client/src/audio/` | Чистые source sound requests и отдельный bounded PCM/backend | Physics без I/O/устройства; immutable bank/фиксированные voices/commands, CPAL callback не читает мир. Source bindings/3D остаются отдельным этапом; см. AUDIO |
+| `engine/src/motion_audio/phase.rs` | Отдельный source cached ground state и порядок pre/post checks | Copy material tokens/query-time feet; не Player.grounded/solver, не eligibility или playback. Фаза не читает файлы, не выделяет память, не использует locks; client wiring следует после C4 context |
 | `client/src/fps_counter.rs` | Presented FPS/title diagnostics и bounded profiling history | F3 не меняет physics60Hz/present mode, подробные samples opt-in; max mode задаётся --uncapped |
 | `crates/dat` | Библиотека текстового дерева SDK и его читателя | Не зависит от окна, симуляции или файловой системы |
 | `crates/assets` | CLI инвентаризации, происхождение и диагностика входных файлов | Использует `native-dat`; не загружает GPU/Unity и не меняет исходники |

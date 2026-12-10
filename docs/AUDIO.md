@@ -286,7 +286,8 @@ abs(vy)>1, non-dedicated, !resim и выбранный ненулевой clip �
 1633–1640 имеет иной route без local velocity/resim guards. Этот helper не
 расширяет поддержку remote/swim/vehicle и не меняет physics solver.
 
-На этом подэтапе helper и cross-module regressions подготавливаются отдельно;
-игровой клиент ещё использует прежний diagnostic override. Подключение обычных
-материалов и Desktop audio требует C7 runtime context/contact adapter. Fixed60Hz
+Helper и regressions проверены:13unit+4geometry→phase→tracker, combined730,
+Clippy/release PASS; independent source review без P1/P2. Игровой клиент пока
+использует прежний diagnostic override. CONTENT007 уже принят; обычные материалы
+и Desktop audio требуют C4 runtime context/contact adapter. Fixed60Hz
 вместо frame Update/Time.time и Unity/PhysX boundary остаются явно незакрытыми.

@@ -81,8 +81,34 @@
     "run_id": 48579246713,
     "event": "push",
     "head_sha": "45d7b8696d759d8edc9bd41970bf09d8afcee8891d5b5639c0150f0474018266",
-    "status": "pending",
-    "conclusion": null
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 149270371571,
+        "name": "Rust / MSRV 1.88",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149270372623,
+        "name": "Rust / windows-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149270372654,
+        "name": "Rust / ubuntu-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149270374204,
+        "name": "Task and path ownership",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
   },
   "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
   "local_artifacts": [
@@ -184,5 +210,14 @@
     "Special mode overrides, role eligibility, remote Update and frame-time parity are not implemented by phase helper",
     "C007 source Rigidbody absence does not prove external runtime parent absence",
     "New local GPU/performance/frozen checks were not run because movement/render/backend paths are untouched"
-  ]
+  ],
+  "receipt_audit": {
+    "status": "pass; independent readonly verification",
+    "artifacts": 13,
+    "preserved_hashes": 7,
+    "actual_test_counts_verified": true,
+    "source_and_candidate_tree_verified": true,
+    "ci_was_pending_during_independent_audit": true,
+    "final_ci_success_verified_separately_by_lead": true
+  }
 }
