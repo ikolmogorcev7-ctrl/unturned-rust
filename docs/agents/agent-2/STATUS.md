@@ -6,7 +6,7 @@ Status: PR/review; implementation and local acceptance complete
 Branch: codex/agent-2-content
 Checkout: D:\UnturnedRust\worktrees\agent-2-content\unturned-rust
 Assigned/synchronized base: 8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149
-Implementation: 819469ee9e0131567d4c74c33d5d9da6e5e2c303e8a8dbcaeea0c36ccd7fceb8
+Implementation: e645980cd05056d0bf483d1708ea6f22c786dbd89e932b1d345defa9ab0e11c6
 PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/5 (draft)
 PR base: codex/native-foundation; observed current base7f8af3b
 
@@ -96,3 +96,13 @@ checks, runtime mod loading и общая совместимость требу�
 Результат передан ведущему через draft PR5 на приёмку; merge/release не делались.
 Личные заметки обновлены, общие TASKS/PROGRESS не редактировались. Дальнейшие
 задачи/реальные пакеты — по назначению ведущего. Сборки/аудиты Agent2 завершены.
+
+## Финальное уточнение bounded diagnostics
+
+Дополнительно устранено повторение списков case-ambiguous file candidates:
+короткая диагностика содержит число и нормализованный путь; все исходные
+пути остаются в sources. Добавлен Unix regression для двух case variants.
+После уточнения повторены fmt/Clippy/workspace289/release/no-default PASS.
+Основной synthetic fixture не содержит case ambiguity, его данные и hashes
+относятся к сохранённому запуску предыдущего checkpoint и не меняют смысл.
+CI предыдущего819469e PASS; окончательная проверка refinement/head в PR5.

@@ -211,3 +211,7 @@ concurrent Steam update не расширял общий бюджет чтени
 candidates хранится один раз; короткие diagnostics не разрастаются квадратично.
 GUID resolution проверяет identity и локальную достижимость, не эмулирует
 AssetReference<T> runtime class casting/наследование произвольных mod types.
+
+Case-ambiguous file diagnostics также не повторяют полный список candidates;
+все варианты доступны через source paths. Unix regression проверяет отказ
+выбрать один из двух файлов, различающихся только регистром.
