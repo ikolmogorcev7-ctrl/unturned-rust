@@ -19,6 +19,10 @@ mod renderer;
 #[path = "../src/scene.rs"]
 mod scene;
 
+// GPU-002 references remain CPU-only until DATA-001 and GPU-003 are ready.
+#[path = "../../../docs/agents/agent-3/material-reference/verify.rs"]
+mod material_reference;
+
 /// A synthetic import exercises both texture-array layers without distributing
 /// original resources. White vertex colours ensure the observed red/yellow can
 /// only come from the uploaded textures, rather than a CPU colour substitute.
