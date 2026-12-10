@@ -7,13 +7,13 @@
 ## Проверенная база
 
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-Приняты CONTENT-001/GPU-001 (PR №2/№3), DATA-001A и CONTENT-002/GPU-002
-(PR №5/№4). Общий код — `527dba5`.
-[CI 48489522019](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48489522019):
-Windows, Linux/Vulkan, MSRV1.88 — PASS. INT-002 локально:309 обычных test
-invocations (19 повторяют переиспользованные модули),53 no-default lib +8
-Workshop CLI/library tests,8 material CPU references. Предыдущий игровой
-GPU baseline INT-001:7 GPU functions и16 on/off RGBA comparisons.
+Приняты CONTENT-001..003/GPU-001..003 (PR №2..№7), DATA-001A/B.
+Общий код — `d5694d4`, проверенное combined tree `3b83f437`.
+[CI 48501668033](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48501668033):
+Windows, Linux/Vulkan, MSRV1.88 — PASS. INT-003 локально:370 обычных test
+invocations (24 повторяют переиспользованные модули),8 GPU functions плюс
+ignored CPU geometry profile, original Tutorial channel check. Encoding probe:
+12phases/24samples,validation0/texture transfer1;16 legacy RGBA comparisons PASS.
 Tutorial:47 объектов,98658 вершин,7 текстур512²,23 box/1664 triangle collider,
 10 лестниц; schema2. Исправлены capsule edge pause, steep-contact hover,
 ложная terrain-опора, mips/AF/culling и импорт исходных normals.
@@ -45,6 +45,8 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 `crates/dat/src/`, `crates/dat/tests/`, `docs/agents/agent-2/`.
 №3: `crates/client/src/renderer.rs`, `renderer/`, `scene.rs`,
 `crates/client/tests/gpu.rs`, `imported_gpu.rs`, `docs/agents/agent-3/`.
+Для GPU-004 дополнительно разрешён `crates/client/build.rs`: только новый
+WGSL→SPIR-V путь с отдельными именами outputs; прежний scene shader сохраняется.
 Границы из `tools/agent-scopes.json` проверяются на полном diff PR, включая
 удалённую сторону переименования. Неизвестная ветка или чужой файл — ошибка.
 Ведущий делает предварительные изменения shared DTO/schema/manifests/main,
@@ -65,11 +67,13 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 | CONTENT-002 | №2 / принято | CONTENT-001, INT-001 | PR5 exact01a8a7c → merge527dba5. Workshop inventory/resolution; integrated synthetic report byte-identical; absent real root не создавался. Runtime/Steam ownership/mod parity не заявлены. |
 | GPU-002 | №3 / принято | CONTENT-001, INT-001 | PR4 exactb06549f → mergea15bff6.11source hashes/8synthetic references проверены; SDK/AUDIT/REQ/PENDING разделены, production pipeline прежний. |
 | INT-002 | №1 / проверено | CONTENT-002, GPU-002, DATA-001A | Tree74408bb4 совпал с GitHub527dba5;309tests/53no-default lib+8Workshop CLI/fmt/Clippy/release/8material references PASS. CI48489522019 Windows/Linux-Vulkan/MSRV PASS. Receipt: reports/2026-12-10-integration-2.json. |
-| CONTENT-003 | №2 / назначена | INT-002 | Сохранение authored tangent/UV1/color presence и размерности в ImportedPrimitive, bounded validation и legacy regression. Scene/cache DTO и renderer не меняются. |
-| GPU-003 | №3 / назначена | INT-002 | Explicit SRGB/LinearRGBA8 backend upload и mip/GPU color calibration. Старый default/residency/image прежние; raw Unity encoding и normal packing не угадываются. |
-| GPU-004 | №3 / очередь | DATA-001B, CONTENT-003, GPU-003 | Production material DTO→GPU: первый opaque/base-color calibration, затем подтверждённый source shader/pass/lighting slice. Calibration не считается original parity. |
-| CONTENT-004 | №2 / следующая волна | CONTENT-003, назначение №1 | Оригинальные AudioClip для шагов/прыжка/приземления: inventory/provenance/encoding/decode. Недоступные данные/codecs фиксировать явно, Unity не требуется. |
-| AUDIO-001 | №1 / следующая волна после подготовки материалов | Movement events, CONTENT-004, surface mapping | Первые шаги/прыжок/приземление через native audio backend, listener и bounded event delivery. Полного завершения всех shader effects ждать не требуется. |
+| CONTENT-003 | №2 / принято | INT-002 | PR6 exacta87c12c → merged5694d4; независимое review без blockers, original channel check ведущего PASS:6types/7primitives/SHA98aa95e2. Worker reimport cache побайтно прежний. Typed source adapter ещё нужен. |
+| GPU-003 | №3 / принято | INT-002 | PR7 exactdaaee16 → merge5eecccb; explicit SRGB/linear backend. Lead GPU:12phases/24samples,RGB128/188,validation0/texture transfer1; legacy RGBA comparisons PASS. |
+| INT-003 | №1 / проверено | DATA-001B, CONTENT-003, GPU-003 | Combined tree3b83f437 совпал с GitHubd5694d4. fmt/Clippy/release/370test invocations/8GPUfunctions+extraCPUprofile/original IR PASS. CI48501668033 Windows/Linux-Vulkan/MSRV PASS. Receipt: reports/2026-12-10-integration-3.json. |
+| GPU-004 | №3 / назначена | DATA-001B, CONTENT-003, GPU-003, INT-003 | Исполняемый production API MaterialScene→GPU для явного synthetic opaque-unlit/base-color template, отдельный WGSL/pipeline, UV/tint/alpha/encoding/state tests. Legacy path прежний; original Standard shader parity не заявлять. |
+| GPU-005 | №3 / очередь | GPU-004, подтверждённые source shader/pass inputs, source adapter | Исходный shader/pass/lighting slice по конкретной версии и evidence; недоступные includes/defaults/packing не подменять догадками. |
+| CONTENT-004 | №2 / назначена | CONTENT-003, INT-003 | AudioClip inventory/provenance/codec/resource links для source footsteps/jump/landing. Минимальный bounded decode разрешённого установленного клипа, если формат доступен; точный blocker иначе. Вымышленные звуки/Unity не добавлять. |
+| AUDIO-001 | №1 / следующий собственный этап | Movement events, CONTENT-004, surface mapping | События шагов/прыжка/приземления и bounded delivery, native audio backend/listener после доступного clip/decode. Playback/I/O вне физики и simulation pool; порядок/переполнение проверяются. |
 | CPU-002 | №1 / очередь | CPU-001 | Optional tracing и измеряемое сравнение serial cutoff/chunks64/128/256/SoA. Стабильный порядок команд/RNG и1/2/4/8 workers. Новые runtime pools — по реальной streaming-нагрузке, не заранее. |
 
 Статусы: назначена → в работе → PR/review → проверено/интегрировано.
@@ -184,9 +188,9 @@ Production shader pipeline/cache/vertex DTO не менять до DATA-001.
 Перед началом сохранить свои изменения, проверить clean checkout, выполнить
 разрешённый fast-forward своей ветки к origin/codex/native-foundation и прочитать
 обновлённые AGENTS/TASKS. Ведущий обновляет общие remote refs; самостоятельный
-force/rebase/reset чужих данных запрещён. Новые задачи не добавлять в PR №2/№3/№4/№5.
+force/rebase/reset чужих данных запрещён. Новые задачи не добавлять в PR №2/№3/№4/№5/№6/№7.
 
-## Третья волна: независимые задачи после INT-002
+## Третья волна: завершена в INT-003, историческое поручение
 
 CONTENT-003: сохранить авторские tangent.xyz/w, UV channel1 и color presence/
 dimension до preview bake. Отсутствие оставить отсутствием; текущие uv/colors
@@ -215,3 +219,52 @@ lock обязателен. Production opaque alpha/shader semantics не мен�
 Технические зависимости звука: клипы/события/surface/audio backend; визуальный
 материал не подменяет physics material. Это очередь работ, а не зависимость
 от полного shader parity. До проверки AudioClip дату в днях не обещать.
+
+## Четвёртая волна: звук и исполняемый материал
+
+CONTENT-004, №2: по pinned SDK найти реальные resource references звуков шагов,
+прыжка и приземления и их surface/physics-material selection. Отсутствие звука
+для конкретного события в оригинале фиксировать как факт, не создавать замену.
+Через ограниченный reader сопоставить AudioClip → container/serialized file/
+pathID → external resource offset/length/codec с provenance и hashes. Источник
+только `D:\SteamLibrary\steamapps\common\Unturned`, read-only; outputs/scratch
+свои на D. Метаданные rate/channels/frames/duration/streaming и неподдержанные
+форматы видимы; hash полного container не заменять hash отдельного object.
+
+Сначала deterministic metadata inventory и synthetic tests: missing/duplicate
+refs, malformed sizes/offsets/counts, resource traversal/reparse, decode byte/
+duration budgets, unchanged sources и create-new output. Затем один минимальный
+source clip: bounded PCM decode при доступном кодеке; duration/rate/channels и
+finite samples проверены. Если декодер/данные/права недоступны — точный blocker
+и предлагаемое решение, без ложного decoded/ready. Новые зависимости предлагает
+ведущему в notes с лицензией/MSRV; Cargo/cache schema самостоятельно не менять.
+Raw audio/PCM в Git не коммитить. Новый draft PR: Task: CONTENT-004.
+
+GPU-004, №3: добавить production entrypoint из validated MaterialScene к своему
+renderer, без копии shared DTO и без расширения legacy schema2. Первый template
+строго synthetic opaque-unlit/base-color: точные template id/version и resolved
+shader identity, явные required effective states/texture sampling. Pending,
+unsupported template/state/UV/encoding дают диагностику, без скрытых defaults.
+Это исполняемый калибровочный срез, не признание оригинального shader parity.
+
+Новый WGSL в renderer/ и отдельные outputs через разрешённый client/build.rs;
+legacy scene.wgsl, main/CLI, Cargo/CI/cache не менять. Использовать authored
+NativeWorld positions/indices, UV0dimension2, slot transform затем explicit
+orientation, linear RGBA tint и известное sampling. Остальные source formats
+не обрезать молча. Baked RenderVertex.color из cache2 повторно не освещать.
+Сохранить draw order. Геометрия/текстуры/descriptor resources имеют владельцев,
+budgets проверяются до allocations, кадры/swapchain recreation не перезагружают
+статические данные. Разные encodings — отдельные arrays/resources; GPU-003
+не поддерживает mixed encoding внутри одного array. Расход считать суммарно.
+
+Приёмка: synthetic typed scene с двумя материалами/слоями и explicit encodings,
+UV transform/orientation corner checks, linear tint без double gamma, RGBA alpha0
+в opaque без discard, нужные depth/cull/blend/masks. CPU oracle независимо от
+shader, явные sRGB target/tolerances, repeated/recreate/resize и validation0,
+разовые uploads на ресурс. Negative tests для pending/dangling/unsupported и
+budgets; frozen Tutorial и старые GPU comparisons прежние. Общий -Gpu lock.
+Новый draft PR: Task: GPU-004. Original Standard/source lighting — GPU-005.
+
+№1 параллельно начинает AUDIO-001: confirmed SDK movement events, очередь и
+контракт native playback с тестами; CONTENT-004 поставляет реальные клипы.
+Source material adapter и последующая интеграция остаются у ведущего.

@@ -1,0 +1,138 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "INT-003",
+  "implementation_commit": "d5694d49234ff634ff4be8b4e58e0c241c7c8bf880cdcc75c174f540ebe79784",
+  "tree": "3b83f437a5165a4f228ad9951f4b85f0037c51d47299e4b6dc3e140c01ae212c",
+  "premerge_candidate_matches_github_merge_tree": true,
+  "accepted_prs": [
+    {
+      "pr": 7,
+      "task": "GPU-003",
+      "head": "daaee16c407b4d029a704d15ff69026c85dddb3b8eaad9f5018cba7e3dee02c6",
+      "merge": "5eecccbf0e33f0b8726c256630d2b36b5795b9ec06d8ff63fc61bd9ef5019cf7",
+      "worker_ci": 48497228854,
+      "independent_review": "no blocking findings; source inference and mixed-encoding array support excluded"
+    },
+    {
+      "pr": 6,
+      "task": "CONTENT-003",
+      "head": "a87c12c3d7fdb1256f39ec4eb8e982e64f661a94e9224bc6da9b4113f9e58d26",
+      "merge": "d5694d49234ff634ff4be8b4e58e0c241c7c8bf880cdcc75c174f540ebe79784",
+      "worker_ci": 48497081433,
+      "independent_review": "no blocking findings; pinned decoder/preflight checked"
+    }
+  ],
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "release_workspace": "pass",
+    "ordinary_test_invocations": 370,
+    "repeated_module_tests": 24,
+    "independent_gpu_test_functions": 8,
+    "additional_ignored_cpu_geometry_profile": "pass; timings not accepted as a performance baseline",
+    "gpu_top_level_test_invocations_including_cpu_profile": 9,
+    "additional_isolated_gpu_child_invocations": 1,
+    "original_tutorial_channel_test": "pass",
+    "new_task_ownership_policy_cases": 26,
+    "no_default_library_repeated": false,
+    "no_default_reason": "all changes to assets production code are within import-bundles module; unchanged no-default library previously passed 85 tests in DATA-001B"
+  },
+  "original_content": {
+    "channel_report_sha256": "98aa95e2ba2ea67ca2327cd4108e58412669ff2344f344fe7d977e4d50dd3c72",
+    "asset_types": 6,
+    "primitives": 7,
+    "original_uv1_and_vertex_colors": "absent in selected Tutorial slice; present channels covered synthetically",
+    "submesh_channel_arrays_shared": true,
+    "core_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "core_unchanged_in_lead_original_test": true,
+    "worker_fresh_preview_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "worker_fresh_cache_rehashed_by_lead": true,
+    "layout_fingerprint": "b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4",
+    "layout_scope": "audited Unity2022.3.62f3/platform19; unknown layouts rejected"
+  },
+  "gpu": {
+    "texture_probe_phase_records": 12,
+    "texture_probe_layer_samples": 24,
+    "target": "B8G8R8A8_SRGB",
+    "expected_constant_rgb128": {
+      "srgb": 128,
+      "linear": 188
+    },
+    "tolerance_lsb": {
+      "rgb": 2,
+      "alpha": 1
+    },
+    "validation_errors": 0,
+    "texture_transfers_per_resource": 1,
+    "static_geometry_uploads": 1,
+    "dynamic_geometry_uploads": 0,
+    "legacy_culling_rgba_comparisons": 16,
+    "legacy_comparisons_passed": true,
+    "mixed_encodings_in_one_array_supported": false,
+    "performance_gain_measured": false
+  },
+  "ci": {
+    "run_id": 48501668033,
+    "event": "push",
+    "head_sha": "d5694d49234ff634ff4be8b4e58e0c241c7c8bf880cdcc75c174f540ebe79784",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 148997195325,
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 148997195663,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 148997195683,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 148997197718,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ],
+    "ownership_skip_reason": "PR-only job; exact worker-head ownership jobs passed, next-task local policy passed26 cases"
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_log_sha256": {
+    "int-003-tests.log": "613646fc8be942fff702283dfacf724c71917a4941a85eebb857d965336b3847",
+    "int-003-clippy.log": "ad39a234b819058919f2935ade3961f2f1db1806ec78bc4a97682e91547f8a29",
+    "int-003-release.log": "137654677883c13cec08571dbacc90a6d0b9c9b45454ae77850eeae914fd8973",
+    "int-003-gpu.log": "8ea0d5d885c9c47052610234e1750a63410a16b47968d4c5ca6e766c522c4d94",
+    "int-003-original-channels.log": "3c49e9f93b97560d9939fd94b18f09a2ef7f2be78156ffea788bb5a88fa75ab5",
+    "int-003-texture-probe.json": "290e2f1ffcb9d05bdd12831ca07b8a23356690951fc556428af5af136b66684a"
+  },
+  "preserved": {
+    "cargo_lock_sha256": "33450e4550a2beb17edb7fa1f05cfd2d93ad3637c7364de586aa745eaae41021",
+    "license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "published_client_sha256": "4fba6ae34c2800a6d4c3e8cf0ac936694e876ef42bddfc254bc6adad4ea9617c",
+    "published_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "scene_schema": 2,
+    "published_release": "D:\\UnturnedRust\\releases\\int-001-1bc11ca",
+    "new_dependencies": false,
+    "main_merged": false,
+    "user_binary_promoted": false,
+    "raw_original_payload_committed": false
+  },
+  "remaining_limits": [
+    "future adapter must explicitly handle raw nonunit tangent W and colors dimension1/2; current MaterialPrimitive requires sign+-1 and RGB/RGBA",
+    "source adapter, original material/lighting/normal packing and Workshop runtime parity are not delivered by this integration",
+    "GPU-003 supports one encoding per homogeneous square RGBA8 array",
+    "no full-game or weak-PC minimum FPS established"
+  ],
+  "next_assignments": {
+    "agent2": "CONTENT-004 original motion AudioClip provenance/inventory and bounded decode feasibility",
+    "agent3": "GPU-004 production MaterialScene synthetic opaque-unlit/base-color calibration",
+    "lead": "AUDIO-001 movement events/native playback contract and later common integration",
+    "renderer_scope_extension": "client/build.rs only for new WGSL in renderer; legacy shader/main/Cargo/CI/cache unchanged"
+  }
+}

@@ -10,12 +10,11 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- Последний проверенный код: DATA-001B `9ded7c1` поверх INT-002;
-  Windows/Linux-Vulkan/MSRV CI PASS. [Receipt](reports/2026-12-10-material-scene.json).
+- Последний проверенный код: INT-003 `d5694d4`, CONTENT-003/GPU-003 приняты;
+  Windows/Linux-Vulkan/MSRV CI PASS. [Receipt](reports/2026-12-10-integration-3.json).
   Пользовательская сборка остаётся `releases/int-001-1bc11ca`, cache schema2.
-- Следующий шаг: №2 CONTENT-003, №3 GPU-003; ведущий проверяет их результаты
-  и готовит подключение исходных данных к новому материалу/GPU-004.
-  Звук CONTENT-004/AUDIO-001 — следующая отдельная волна после этой подготовки.
+- Следующий шаг: №2 CONTENT-004 (оригинальные звуки), №3 GPU-004 (исполняемый
+  material slice); ведущий AUDIO-001 и последующая интеграция/source adapter.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
   конкретный минимальный ПК ещё не определён и не проверен.
@@ -920,3 +919,34 @@ DATA-001B закрывает общий формат и legacy policy; source ad
 material renderer не реализованы этим commit. Следующий integration slice —
 принять CONTENT-003/GPU-003 и подключить DTO в GPU-004 с synthetic calibration,
 затем подтверждёнными source shader/pass входами. Current desktop/cache2 прежние.
+
+## INT-003: authored channels и backend encodings приняты — 10 декабря 2026
+
+PR7 exactdaaee16 принят merge5eecccb; PR6 exacta87c12c принят merged5694d4.
+Независимые code reviews без blockers; worker exact CI4/4 PASS для каждого.
+Combined premerge tree3b83f437 совпал с GitHub tree. Ведущий повторил fmt,
+Clippy-Dwarnings,release,370ordinary test invocations (24 reused modules),8GPU
+functions плюс дополнительный ignoredCPUgeometryprofile и isolated child.
+CPUprofile timings не принимаются как performance baseline. GPU validation0;
+12encoding phases/24samples,actual targetSRGB,RGB128/188,texture transfer1,
+staticupload1/dynamic0;16 legacy RGBA comparisons PASS.
+
+Lead original-source IR check:6types/7primitives,shared authored arrays,
+UV0/tangent present и UV1/color absent; metadata SHA98aa95e2 совпал с worker.
+Core до/после прежний. Worker fresh schema2 cache повторно захеширован ведущим
+и побайтно совпал с baseline SHAa7232e7e. Unknown layouts остаются явным отказом.
+Raw tangentW/color dimensions не полностью совпадают с ограничениями нового
+DTO: adapter не вправе молча coercе/pad/drop; ограничение записано в контракте.
+
+[CI48501668033](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48501668033)
+точногоd5694d4:Windows,Ubuntu/Vulkan,MSRV1.88 PASS. Exact hashes/границы/логи:
+reports/2026-12-10-integration-3.json. Новых dependencies нет; notices,
+published int-001 client/cache сохранены. Main не сливался, user binaries не
+переключались. Worktrees других агентов не менялись ведущим.
+
+Новые назначения: №2 CONTENT-004 AudioClip/source codecs; №3 GPU-004 отдельный
+production opaque-unlit/base-color путь по MaterialScene с calibration, без
+original parity claims. №1 AUDIO-001 events/backend и последующий adapter.
+Разрешён client/build.rs только агенту3 под новый renderer WGSL; Cargo/main/CI/
+cache по-прежнему у ведущего. Новая scope policy26cases PASS, новые задачи —
+новые draft PR после ff-only своей чистой ветки. Подробности в TASKS/AGENTS.

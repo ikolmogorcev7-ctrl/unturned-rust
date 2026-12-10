@@ -186,3 +186,24 @@ ownership policy21cases PASS. Независимое статическое revi
 Source7f8af3b прошёл [CI48484442452](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48484442452):
 Windows,Ubuntu/Vulkan,MSRV1.88 PASS. Exact source/hash, локальные проверки и
 границы сохранены в [material-inputs receipt](reports/2026-12-10-material-inputs.json).
+
+## Принятые CONTENT-003/GPU-003 и граница следующего adapter
+
+INT-003 объединил raw authored mesh channels и explicit backend encodings с
+DATA-001B без изменения общей схемы. ImportedVertexChannels — mesh-local raw
+каналы плюс отдельно derived prefab tangents; NativeWorld/Z/winding/orientation
+переход выполняет подтверждённый adapter ровно один раз. Arc разделяет channels
+между submeshes. Новый renderer не получает shading inputs из baked cache2.
+
+Важно для adapter: importer сохраняет любой finite nonzero tangent W и color
+dimension1..4; MaterialPrimitive v1 требует W±1 и RGB/RGBA. Эти контракты нельзя
+считать автоматически lossless-совместимыми. Неподдержанные случаи получают
+явную диагностику; расширение общего DTO делает ведущий по source evidence,
+без скрытого signum/padding/truncation. Для текущего Tutorial W±1/UV0dim2,
+UV1/colors отсутствуют; остальные presence/dimensions проверены synthetic tests.
+
+TextureEncoding backend выбирает и CPU mip arithmetic, и Vulkan image/view
+format. Один encoding на homogeneous square RGBA8 array. PixelEncoding DTO
+сопоставляется с ним явно; raw source enum ничего не выбирает. Для mixed
+encodings GPU-004 создаёт раздельные ресурсы с общим бюджетом и однократными
+uploads, не меняет legacy sRGB path. Точная приёмка/границы — TASKS и INT-003 receipt.

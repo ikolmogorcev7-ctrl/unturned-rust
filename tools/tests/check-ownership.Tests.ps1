@@ -10,27 +10,32 @@ function Expect-Scope {
     if ($accepted -ne $Pass) { throw "Ownership expectation failed: $Branch / $($Paths -join ',')" }
     $script:checks++
 }
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/assets/src/material_audit.rs','docs/agents/agent-2/STATUS.md') $true
-Expect-Scope 'codex/agent-2-content/next' 'Task: CONTENT-003' @('crates/dat/tests/fixtures/material.dat') $true
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/dat/tests/fixtures/material.dat') $false
-Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-003' @('crates/client/src/renderer/culling.rs','crates/client/src/scene.rs') $true
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/assets/src/material_audit.rs','docs/agents/agent-2/STATUS.md') $true
+Expect-Scope 'codex/agent-2-content/next' 'Task: CONTENT-004' @('crates/dat/tests/fixtures/material.dat') $true
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-005' @('crates/dat/tests/fixtures/material.dat') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-004' @('crates/client/src/renderer/culling.rs','crates/client/src/scene.rs') $true
 Expect-Scope 'codex/native-foundation' '' @('Cargo.lock','AGENTS.md') $true
 Expect-Scope 'codex/agent-1-core' '' @('crates/engine/examples/scaling.rs') $true
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/assets/src/cache.rs') $false
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/assets/src/CACHE.rs') $false
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/assets/src/cache/materials.rs') $false
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/assets/src/CACHE/materials.rs') $false
-Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-003' @('crates/client/src/main.rs') $false
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/client/src/renderer.rs') $false
-Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-003' @('crates/assets/src/bundle.rs') $false
-Expect-Scope 'codex/agent-3-renderer' 'Task: CONTENT-003' @('crates/client/src/renderer.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/assets/src/cache.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/assets/src/CACHE.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/assets/src/cache/materials.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/assets/src/CACHE/materials.rs') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-004' @('crates/client/src/main.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/client/src/renderer.rs') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-004' @('crates/assets/src/bundle.rs') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: CONTENT-004' @('crates/client/src/renderer.rs') $false
 Expect-Scope 'codex/agent-2-content' '' @('crates/assets/src/bundle.rs') $false
-Expect-Scope 'codex/unknown' 'Task: CONTENT-003' @('crates/assets/src/bundle.rs') $false
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/assets/src/../../client/src/main.rs') $false
-Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-003' @('crates/client/src/renderer.rs.extra') $false
+Expect-Scope 'codex/unknown' 'Task: CONTENT-004' @('crates/assets/src/bundle.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/assets/src/../../client/src/main.rs') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-004' @('crates/client/src/renderer.rs.extra') $false
 # A move from another owner's file is represented by delete+add, not just its
 # allowed destination. The source must still reject the complete change set.
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/client/src/main.rs','crates/assets/src/moved.rs') $false
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('.github/workflows/ci.yml') $false
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('docs/TASKS.md') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('crates/client/src/main.rs','crates/assets/src/moved.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('.github/workflows/ci.yml') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-004' @('docs/TASKS.md') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-004' @('crates/client/build.rs','crates/client/src/renderer/materials/unlit.wgsl') $true
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-004' @('crates/client/build.rs.extra') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-005' @('crates/client/src/renderer.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-003' @('crates/assets/src/bundle.rs') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-003' @('crates/client/src/renderer.rs') $false
 Write-Output "Ownership policy tests PASS: $checks cases"
