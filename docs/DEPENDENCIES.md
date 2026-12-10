@@ -28,7 +28,8 @@ Rust; перенос/удаление этой установки не явля�
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
 CONTENT007 агента №2 принят через PR15 merge45d7b869; GPU008 агента №3 через
-PR14 mergef26f0cdc. Новые поручения №2/№3 пока не назначены.
+PR14 mergef26f0cdc. Назначены CONTENT008 (character rig/skin/animation audit) и
+GPU009 (test-only source BRDF1 oracle); оба независимы от AUDIOC4 ведущего.
 CONTENT-006/GPU-007 приняты; ведущий делает AUDIO-001B2 runtime context,
 cooked terrain/source filtering/phase/contact audio adapter.
 GPU-008 — source audit и minimal shared-input proposal; Cargo/CI/main/cache

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "CI environment repair and CONTENT008/GPU009 coordination",
+  "failed_pr": 1,
+  "failed_head": "934e69fcbc59d1ecb916d8e9cb3e572845acc82a9ced0110513cc88e0d7f904b",
+  "failed_run": 48581587435,
+  "failed_job": 149281635011,
+  "failure_step": "Install Linux window-system headers",
+  "failure": "Ubuntu26.04 runner apt update exposed only Microsoft repository; eight Linux dev packages could not be located; workspace compile not reached in MSRV job",
+  "successful_jobs": [
+    "Task and path ownership",
+    "Rust / ubuntu-latest",
+    "Rust / windows-latest"
+  ],
+  "repair": "pin Linux runners to supported ubuntu-24.04; preserve all checks/commands and Rust1.88",
+  "runner_source": "https://github.com/actions/runner-images#available-images",
+  "ownership_cases": 40,
+  "active_tasks": [
+    "CONTENT-008",
+    "GPU-009"
+  ],
+  "new_scope": "GPU009 only brdf_reference + thin renderer export + own notes; CONTENT008 owns assets/dat excluding root cache/audio/effective helpers",
+  "new_ci": "pending after push",
+  "rust_game_code_changed_by_this_checkpoint": false
+}

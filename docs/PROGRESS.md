@@ -1423,3 +1423,20 @@ Conditions/Gore/Holiday не входятвC7typedDTO; дляcurrent6databsence 
 сSHA, generalnewcontentUnsupported доverifiedinput. Terraincollidercontext и
 sourcevelocity/clientphasewiring требуютотдельнойпроверки. Это предложениеC4,
 неimplementedruntimecache. Новые задачиагентам2/3доегоутвержденияненазначены.
+
+## Новые задания и CI environment — 11 декабря 2026
+
+Назначены CONTENT008: bounded original character rig/skin/animation audit/import,
+GPU009: test-only source-confirmed BRDF1 reference oracle. Полные тексты в
+ docs/assignments/CONTENT-008.md и GPU-009.md; worktree/ветки и D runtime прежние.
+Root делает AUDIOC4 runtime cache/compiler/client wiring, не трогает assets
+lib/bundle exports и renderer-reference файлы агентов. Policy active IDs8/9,
+GPU009 allowedpaths сужены до reference/thin cfg(test) export;40scope cases PASS.
+
+По вопросу пользователя проверен красный PR1 head934e69f: run48581587435,
+MSRVjob149281635011 упал ДО cargo на установке Linux headers. Ubuntu26 image
+apt видел только Microsoft repository;8dev packages не найдены. Windows/Linux
+и ownership jobs SUCCESS. Это не опровергает source45 exactCI48579246713.
+Linux workflow labels закреплены ubuntu-24.04 по официальному runner catalog,
+все Rust/MSRV/Vulkan checks и команды сохранены. Новый CI после push ожидается.
+Receipt: reports/2026-12-11-ci-environment.json. Root ordinary audio ещё в работе.

@@ -30,7 +30,7 @@ jobs:
   ownership:
     name: Task and path ownership
     if: github.event_name == 'pull_request'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v7
@@ -54,7 +54,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, ubuntu-latest]
+        os: [windows-latest, ubuntu-24.04]
     steps:
       - uses: actions/checkout@v7
       - name: Install Rust tools
@@ -128,7 +128,7 @@ jobs:
     name: Rust / MSRV 1.88
     needs: ownership
     if: always() && (github.event_name != 'pull_request' || needs.ownership.result == 'success')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7

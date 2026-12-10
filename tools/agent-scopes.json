@@ -15,7 +15,7 @@
       "name": "content",
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
-      "active_tasks": ["CONTENT-007"],
+      "active_tasks": ["CONTENT-008"],
       "allowed_prefixes": [
         "crates/assets/src/",
         "crates/assets/tests/",
@@ -40,14 +40,11 @@
       "name": "renderer",
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
-      "active_tasks": ["GPU-008"],
+      "active_tasks": ["GPU-009"],
       "allowed_prefixes": [
-        "crates/client/build.rs",
         "crates/client/src/renderer.rs",
-        "crates/client/src/renderer/",
-        "crates/client/src/scene.rs",
-        "crates/client/tests/gpu.rs",
-        "crates/client/tests/imported_gpu.rs",
+        "crates/client/src/renderer/brdf_reference.rs",
+        "crates/client/src/renderer/brdf_reference/",
         "docs/agents/agent-3/"
       ],
       "denied_paths": [],

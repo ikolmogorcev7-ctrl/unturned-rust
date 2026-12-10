@@ -134,7 +134,11 @@ SDK и соответствующего официального контент�
 - Одна назначенная задача — один исполнитель и один PR. Не начинать чужую
   или зависимую задачу без записи назначения ведущим. Текущие назначения:
   CONTENT-007 агента №2 принят через PR15, GPU-008 агента №3 — через PR14.
-  Новые задания №2/№3 пока не назначены; не продолжать закрытые поручения.
+  Новые задания: №2 CONTENT-008, №3 GPU-009; не продолжать закрытые поручения.
+  Полные тексты: docs/assignments/CONTENT-008.md и GPU-009.md.
+  GPU009 имеет узкий scope: только test-only brdf_reference и thin renderer export,
+  production shaders/pipeline/scene/build.rs не менять. CONTENT008 готовит
+  character rig/skin/animation audit, не меняет shared cache и аудио ведущего.
   Границы смотреть в TASKS. GPU-007/008 приняты; production shaders/shared DTO
   не менять до отдельного согласованного контракта GPU-005.
   Существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
@@ -143,8 +147,8 @@ SDK и соответствующего официального контент�
   bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
   отдельных модулях. CLI routing assets временно принадлежит ведущему; №2 может
   добавить только export своего surface module в assets/lib.rs, который №1
-  не меняет параллельно с CONTENT-007. То же правило для bundle.rs.
-  Во время CONTENT-007 shared helper surface_import/effective.rs зарезервирован
+  не меняет параллельно с CONTENT-008. То же правило для bundle.rs.
+  Во время CONTENT-008 shared helper surface_import/effective.rs зарезервирован
   ведущему: только расширение внутренней видимости существующего parser API для
   terrain cache, без дублирования parser и изменения source semantics.
 - Личные checkpoint-заметки вести в `docs/agents/agent-2/` или `agent-3/`:
@@ -164,7 +168,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-007` либо `Task: GPU-008`. CI проверяет владельца путей,
+  `Task: CONTENT-008` либо `Task: GPU-009`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный
