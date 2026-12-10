@@ -1159,3 +1159,21 @@ case не запускался; исторические16 старых этап
 CONTENT006/GPU007 можно начинать после ff-only своих чистых веток от актуальной
 codex/native-foundation, содержащейefd1f70. Ведущий продолжает B2 adapter;
 готовность normal ground sounds или original Standard этим не заявлена.
+
+## AUDIO-001B2B: текущая разработка collision companion
+
+Продолжение от clean663a5b6; remote foundation совпал, новых worker PR на старте
+нет. Ведущий не меняет Agent2 lib/bundle/surface/preview или Agent3 renderer.
+Добавлены native collision-only companion с exact scene-byte binding и полным
+покрытием geometry indices, offline placement replay и BVH query policies.
+Cache9targeted tests и ground17tests (7новых) PASS; combined tests/release/CI и
+original replay пока не проводились на этой записи. Точный контракт/границы:
+COLLISION_SURFACES.md. Query metadata остаётся Pending до CONTENT006; terrain/
+pre-post phase/runtime audio и Desktop promotion не готовы. Исходная сцена,
+банк, SDK notices и пользовательский release не изменялись.
+
+B2B checkpoint перед original replay: fmt/Clippy workspace-all-targets -Dwarnings
+PASS, cache9 и ground17 targeted PASS; mapper12synthetic tests включены в текущий
+workspace run, результат ещё ожидается. Independent read-only cache/I/O review
+и secondary mapper review без blockers. Код публикуется для восстановления
+контекста, а не как завершённый игровой звук; все runtime файлы на Agent1 D.

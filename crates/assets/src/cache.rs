@@ -3,6 +3,8 @@
 pub mod audio;
 /// Shared neutral material inputs. This does not change the scene-cache schema.
 pub mod materials;
+/// Scene-bound physical collider metadata, independent of movement and rendering.
+pub mod surfaces;
 
 use serde::{Deserialize, Serialize};
 use std::{

@@ -8,7 +8,10 @@ use crate::{Aabb, POSITION_LIMITS};
 use std::fmt;
 
 mod capsule;
-pub use capsule::{Capsule, overlaps_capsule_aabb, sweep_capsule_aabb, sweep_capsule_triangle};
+pub use capsule::{
+    Capsule, overlaps_capsule_aabb, sweep_capsule_aabb, sweep_capsule_triangle,
+    sweep_capsule_triangle_with_policy,
+};
 
 pub const MAX_STATIC_TRIANGLES: usize = 100_000;
 const LEAF_TRIANGLES: usize = 4;
@@ -64,6 +67,19 @@ pub struct SweepHit {
     pub triangle_index: usize,
 }
 
+/// Per-source-triangle query policy, selected by a caller's immutable metadata.
+/// Movement's ordinary sweep remains two-sided. A triangulated source box can
+/// use TwoSided independently from an authored MeshCollider sharing the BVH.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TrianglePolicy {
+    Ignore,
+    TwoSided,
+    /// Reject an authored winding normal whose dot with travel is positive.
+    /// Parallel faces still reach the native sweep. This gate alone does not
+    /// establish Unity/PhysX edge or initial-overlap equivalence.
+    FrontFaceOnly,
+}
+
 impl StaticTriangleScene {
     /// Geometry is already transformed to world metres by the importer. Zero
     /// area triangles are counted and skipped; non-finite/out-of-bounds vertices
@@ -105,6 +121,12 @@ impl StaticTriangleScene {
 
     pub fn triangle_count(&self) -> usize {
         self.triangles.len()
+    }
+
+    /// Constructor input count, including degenerate triangles skipped by BVH.
+    /// Policies use this count because hits retain original input indices.
+    pub fn source_triangle_count(&self) -> usize {
+        self.triangles.len() + self.skipped_degenerate
     }
 
     pub fn skipped_degenerate_count(&self) -> usize {

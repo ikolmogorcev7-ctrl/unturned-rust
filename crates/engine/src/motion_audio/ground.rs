@@ -7,10 +7,11 @@
 //! 4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4.
 //! See repository LICENSE.txt and THIRDPARTYNOTICES.txt.
 //!
-//! This native query only identifies supplied geometry. Source layer/trigger/tag
-//! filtering, MeshCollider backface policy, physical-material names, effective
-//! terrain context and the source pre/post-move query phase belong to the caller.
-//! Triangles here are two-sided, including the native heightfield topology;
+//! Source layer/trigger/activity metadata selects borrowed query policies before
+//! the nearest hit is chosen. Callers mark authored mesh faces FrontFaceOnly and
+//! triangulated source boxes TwoSided; physical-material names, effective terrain
+//! context and source pre/post-move query phase still belong to the caller.
+//! The unfiltered entry point and native heightfield remain two-sided;
 //! neither Unity/PhysX initial-touch nor terrain-triangulation parity is implied.
 //! The native capsule adds feet+radius in f64; source Vector3 adds in f32.
 //! Translated exact-touch parity therefore remains a separate integration test.
@@ -21,7 +22,8 @@
 use crate::{
     Aabb,
     collision::{
-        Capsule, StaticTriangleScene, SweepHit, sweep_capsule_aabb, sweep_capsule_triangle,
+        Capsule, StaticTriangleScene, SweepHit, TrianglePolicy, sweep_capsule_aabb,
+        sweep_capsule_triangle,
     },
     player::PLAYER_HALF_WIDTH,
     terrain::HeightField,
@@ -63,6 +65,18 @@ pub struct GroundHit {
     pub surface_normal: [f64; 3],
 }
 
+/// Dense, borrowed query flags derived from the caller's source metadata.
+/// Triangle policies correspond to original constructor input indices, including
+/// degenerate records, rather than only triangles retained by the BVH.
+/// Eligibility concerns mask/trigger/activity, not whether a material resolves:
+/// an included collider with a null material still occludes farther surfaces.
+#[derive(Clone, Copy, Debug)]
+pub struct ProbePolicies<'a> {
+    pub boxes: &'a [bool],
+    pub triangles: &'a [TrianglePolicy],
+    pub terrain: bool,
+}
+
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum GroundProbeError {
     InvalidFeet,
@@ -70,6 +84,8 @@ pub enum GroundProbeError {
     BoxBudgetExceeded,
     TerrainBudgetExceeded,
     InvalidTerrainWindow,
+    BoxPolicyCountMismatch { expected: usize, actual: usize },
+    TrianglePolicyCountMismatch { expected: usize, actual: usize },
 }
 
 impl fmt::Display for GroundProbeError {
@@ -86,6 +102,14 @@ impl fmt::Display for GroundProbeError {
             Self::InvalidTerrainWindow => {
                 formatter.write_str("ground probe terrain window is invalid")
             }
+            Self::BoxPolicyCountMismatch { expected, actual } => write!(
+                formatter,
+                "ground probe needs {expected} box policies, received {actual}"
+            ),
+            Self::TrianglePolicyCountMismatch { expected, actual } => write!(
+                formatter,
+                "ground probe needs {expected} source triangle policies, received {actual}"
+            ),
         }
     }
 }
@@ -108,6 +132,43 @@ pub fn probe(
     meshes: &StaticTriangleScene,
     terrain: Option<&HeightField>,
 ) -> Result<Option<GroundHit>, GroundProbeError> {
+    probe_impl(feet, boxes, meshes, terrain, None)
+}
+
+/// Query source-filtered candidates without rebuilding or copying geometry.
+/// Mask, trigger and activity decisions are made by the caller when producing
+/// these flags. Ignored triangles are rejected inside BVH traversal, so a valid
+/// farther hit remains visible. Box-derived triangles should remain TwoSided.
+/// Every input box must still be valid geometry, including ignored boxes.
+pub fn probe_filtered(
+    feet: [f32; 3],
+    boxes: &[Aabb],
+    meshes: &StaticTriangleScene,
+    terrain: Option<&HeightField>,
+    policies: ProbePolicies<'_>,
+) -> Result<Option<GroundHit>, GroundProbeError> {
+    if policies.boxes.len() != boxes.len() {
+        return Err(GroundProbeError::BoxPolicyCountMismatch {
+            expected: boxes.len(),
+            actual: policies.boxes.len(),
+        });
+    }
+    if policies.triangles.len() != meshes.source_triangle_count() {
+        return Err(GroundProbeError::TrianglePolicyCountMismatch {
+            expected: meshes.source_triangle_count(),
+            actual: policies.triangles.len(),
+        });
+    }
+    probe_impl(feet, boxes, meshes, terrain, Some(policies))
+}
+
+fn probe_impl(
+    feet: [f32; 3],
+    boxes: &[Aabb],
+    meshes: &StaticTriangleScene,
+    terrain: Option<&HeightField>,
+    policies: Option<ProbePolicies<'_>>,
+) -> Result<Option<GroundHit>, GroundProbeError> {
     if boxes.len() > MAX_BOXES {
         return Err(GroundProbeError::BoxBudgetExceeded);
     }
@@ -126,6 +187,7 @@ pub fn probe(
             return Err(GroundProbeError::InvalidBox { index });
         }
     }
+    let terrain = terrain.filter(|_| policies.is_none_or(|policy| policy.terrain));
     let window = terrain
         .map(|field| {
             let min = [f64::from(feet[0]) - radius, f64::from(feet[2]) - radius];
@@ -143,11 +205,19 @@ pub fn probe(
     let delta = [0.0, -f64::from(CHECK_LENGTH), 0.0];
     let mut nearest = None;
     for (index, obstacle) in boxes.iter().enumerate() {
+        if policies.is_some_and(|policy| !policy.boxes[index]) {
+            continue;
+        }
         if let Some(hit) = sweep_capsule_aabb(&sphere, obstacle, delta) {
             consider(&mut nearest, GroundKind::Box { index }, hit);
         }
     }
-    if let Some(hit) = meshes.sweep_capsule(&sphere, delta) {
+    let mesh_hit = if let Some(policies) = policies {
+        meshes.sweep_capsule_with_policy(&sphere, delta, |index| policies.triangles[index])
+    } else {
+        meshes.sweep_capsule(&sphere, delta)
+    };
+    if let Some(hit) = mesh_hit {
         consider(
             &mut nearest,
             GroundKind::Mesh {
@@ -535,5 +605,321 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
+    }
+
+    #[test]
+    fn ignored_nearest_candidates_do_not_hide_the_next_valid_surface() {
+        let feet = [0., 0.09375, 0.];
+        let boxes = [floor_box(0.0625), floor_box(0.)];
+        let hit = probe_filtered(
+            feet,
+            &boxes,
+            &empty(),
+            None,
+            ProbePolicies {
+                boxes: &[false, true],
+                triangles: &[],
+                terrain: false,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(hit.kind, GroundKind::Box { index: 1 });
+        close(hit.fraction, 0.75);
+
+        let meshes =
+            StaticTriangleScene::new(plane(0.0625).into_iter().chain(plane(0.)).collect()).unwrap();
+        let hit = probe_filtered(
+            feet,
+            &[],
+            &meshes,
+            None,
+            ProbePolicies {
+                boxes: &[],
+                triangles: &[
+                    TrianglePolicy::Ignore,
+                    TrianglePolicy::Ignore,
+                    TrianglePolicy::TwoSided,
+                    TrianglePolicy::TwoSided,
+                ],
+                terrain: false,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(hit.kind, GroundKind::Mesh { triangle_index: 2 });
+        close(hit.fraction, 0.75);
+
+        let field = flat(0.);
+        for enabled in [false, true] {
+            let hit = probe_filtered(
+                feet,
+                &[],
+                &meshes,
+                Some(&field),
+                ProbePolicies {
+                    boxes: &[],
+                    triangles: &[TrianglePolicy::Ignore; 4],
+                    terrain: enabled,
+                },
+            )
+            .unwrap();
+            assert_eq!(hit.is_some(), enabled);
+            if let Some(hit) = hit {
+                assert!(matches!(hit.kind, GroundKind::Terrain { .. }));
+            }
+        }
+    }
+
+    #[test]
+    fn authored_backface_is_rejected_before_selecting_the_nearest_mesh_hit() {
+        let back = plane(0.0625).into_iter().map(|[a, b, c]| [a, c, b]);
+        let meshes = StaticTriangleScene::new(back.chain(plane(0.)).collect()).unwrap();
+        let feet = [0., 0.09375, 0.];
+        let unfiltered = probe(feet, &[], &meshes, None).unwrap().unwrap();
+        assert_eq!(unfiltered.kind, GroundKind::Mesh { triangle_index: 0 });
+        close(unfiltered.fraction, 0.25);
+        let filtered = probe_filtered(
+            feet,
+            &[],
+            &meshes,
+            None,
+            ProbePolicies {
+                boxes: &[],
+                triangles: &[TrianglePolicy::FrontFaceOnly; 4],
+                terrain: false,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(filtered.kind, GroundKind::Mesh { triangle_index: 2 });
+        close(filtered.fraction, 0.75);
+    }
+
+    #[test]
+    fn triangulated_rotated_box_keeps_two_sided_eligibility() {
+        let points: [[f32; 3]; 8] = std::array::from_fn(|bits| {
+            let x = if bits & 1 == 0 { -1. } else { 1. };
+            let y = if bits & 2 == 0 { -1. } else { 0.05 };
+            let z = if bits & 4 == 0 { -1. } else { 1. };
+            let rotation = std::f32::consts::FRAC_1_SQRT_2;
+            [(x - z) * rotation, y, (x + z) * rotation]
+        });
+        let mut triangles = Vec::new();
+        for face in [
+            [0, 4, 6, 2],
+            [1, 3, 7, 5],
+            [0, 1, 5, 4],
+            [2, 6, 7, 3],
+            [0, 2, 3, 1],
+            [4, 5, 7, 6],
+        ] {
+            // Reverse the closed box's triangle winding deliberately. Source
+            // BoxCollider faces remain solid independently of this tessellation.
+            for triangle in [[face[0], face[1], face[2]], [face[0], face[2], face[3]]] {
+                triangles.push([
+                    points[triangle[0]],
+                    points[triangle[2]],
+                    points[triangle[1]],
+                ]);
+            }
+        }
+        let meshes = StaticTriangleScene::new(triangles).unwrap();
+        let feet = [0., 0.1, 0.];
+        let hit = probe_filtered(
+            feet,
+            &[],
+            &meshes,
+            None,
+            ProbePolicies {
+                boxes: &[],
+                triangles: &[TrianglePolicy::TwoSided; 12],
+                terrain: false,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        close(hit.fraction, 0.4);
+        assert!(
+            probe_filtered(
+                feet,
+                &[],
+                &meshes,
+                None,
+                ProbePolicies {
+                    boxes: &[],
+                    triangles: &[TrianglePolicy::FrontFaceOnly; 12],
+                    terrain: false,
+                }
+            )
+            .unwrap()
+            .is_none()
+        );
+    }
+
+    #[test]
+    fn policies_use_original_indices_across_degenerate_records_and_exact_ties() {
+        let triangles = std::iter::once([[0.; 3]; 3])
+            .chain(plane(0.))
+            .chain(plane(0.))
+            .collect();
+        let meshes = StaticTriangleScene::new(triangles).unwrap();
+        assert_eq!(meshes.triangle_count(), 4);
+        assert_eq!(meshes.source_triangle_count(), 5);
+        let triangle_policy = [
+            TrianglePolicy::Ignore,
+            TrianglePolicy::Ignore,
+            TrianglePolicy::Ignore,
+            TrianglePolicy::TwoSided,
+            TrianglePolicy::TwoSided,
+        ];
+        let feet = [0., 0.0625, 0.];
+        let hit = probe_filtered(
+            feet,
+            &[],
+            &meshes,
+            None,
+            ProbePolicies {
+                boxes: &[],
+                triangles: &triangle_policy,
+                terrain: false,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(hit.kind, GroundKind::Mesh { triangle_index: 3 });
+        let hit = probe_filtered(
+            feet,
+            &[floor_box(0.), floor_box(0.)],
+            &meshes,
+            None,
+            ProbePolicies {
+                boxes: &[false, true],
+                triangles: &triangle_policy,
+                terrain: false,
+            },
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!(hit.kind, GroundKind::Box { index: 1 });
+
+        let sphere = Capsule::new(
+            feet.map(f64::from),
+            2. * f64::from(CAST_RADIUS),
+            f64::from(CAST_RADIUS),
+        )
+        .unwrap();
+        let mut visited = [false; 5];
+        let hit = meshes
+            .sweep_capsule_with_policy(&sphere, [0., -f64::from(CHECK_LENGTH), 0.], |index| {
+                visited[index] = true;
+                triangle_policy[index]
+            })
+            .unwrap();
+        assert_eq!(hit.triangle_index, 3);
+        assert_eq!(visited, [false, true, true, true, true]);
+    }
+
+    #[test]
+    fn policy_length_mismatch_is_an_error_including_skipped_source_records() {
+        assert_eq!(
+            probe_filtered(
+                [0.; 3],
+                &[],
+                &empty(),
+                None,
+                ProbePolicies {
+                    boxes: &[true],
+                    triangles: &[],
+                    terrain: false,
+                }
+            ),
+            Err(GroundProbeError::BoxPolicyCountMismatch {
+                expected: 0,
+                actual: 1
+            })
+        );
+        let meshes =
+            StaticTriangleScene::new(std::iter::once([[0.; 3]; 3]).chain(plane(0.)).collect())
+                .unwrap();
+        assert_eq!(
+            probe_filtered(
+                [0.; 3],
+                &[],
+                &meshes,
+                None,
+                ProbePolicies {
+                    boxes: &[],
+                    triangles: &[TrianglePolicy::TwoSided; 2],
+                    terrain: false,
+                }
+            ),
+            Err(GroundProbeError::TrianglePolicyCountMismatch {
+                expected: 3,
+                actual: 2
+            })
+        );
+    }
+
+    #[test]
+    fn all_two_sided_policies_preserve_legacy_ground_and_capsule_results() {
+        let boxes = [floor_box(0.0625), floor_box(-0.25)];
+        let meshes = StaticTriangleScene::new(plane(0.03125)).unwrap();
+        let field = flat(0.);
+        let policies = ProbePolicies {
+            boxes: &[true; 2],
+            triangles: &[TrianglePolicy::TwoSided; 2],
+            terrain: true,
+        };
+        for feet in [
+            [0., 0.09375, 0.],
+            [0., 0., 0.],
+            [0., -0.01, 0.],
+            [-2.2, 0.01, 0.],
+            [3., 0.125, 3.],
+        ] {
+            assert_eq!(
+                probe(feet, &boxes, &meshes, Some(&field)),
+                probe_filtered(feet, &boxes, &meshes, Some(&field), policies)
+            );
+            let capsule = Capsule::new(feet.map(f64::from), 2., 0.4).unwrap();
+            for delta in [[0., -0.125, 0.], [0., 1., 0.], [1., 0., 0.], [0.; 3]] {
+                assert_eq!(
+                    meshes.sweep_capsule(&capsule, delta),
+                    meshes.sweep_capsule_with_policy(&capsule, delta, |_| TrianglePolicy::TwoSided)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn primitive_policy_uses_authored_normal_and_admits_parallel_native_edge_tests() {
+        use crate::collision::sweep_capsule_triangle_with_policy;
+        let triangle = [[0., 0., -1.], [0., 0., 1.], [0., -1., 0.]];
+        let sphere = Capsule::new(
+            [0.2, 0.01, 0.],
+            2. * f64::from(CAST_RADIUS),
+            f64::from(CAST_RADIUS),
+        )
+        .unwrap();
+        let delta = [0., -f64::from(CHECK_LENGTH), 0.];
+        let two_sided =
+            sweep_capsule_triangle_with_policy(&sphere, &triangle, delta, TrianglePolicy::TwoSided);
+        assert!(two_sided.is_some());
+        assert_eq!(
+            two_sided,
+            sweep_capsule_triangle_with_policy(
+                &sphere,
+                &triangle,
+                delta,
+                TrianglePolicy::FrontFaceOnly
+            )
+        );
+        assert!(
+            sweep_capsule_triangle_with_policy(&sphere, &triangle, delta, TrianglePolicy::Ignore)
+                .is_none()
+        );
+        // This admits the native edge solver after a zero-dot winding gate;
+        // it does not assert Unity/PhysX's complete parallel sweep behaviour.
     }
 }

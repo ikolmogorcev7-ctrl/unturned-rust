@@ -2,7 +2,9 @@
 //! The capsule is the radius-expanded vertical center segment. Continuous
 //! queries advance along separating planes of the exact segment/shape distance;
 //! they do not replace the rounded foot with a box or a sampled trajectory.
-use super::{CollisionError, NodeKind, StaticTriangleScene, SweepHit, cross, dot, sub};
+use super::{
+    CollisionError, NodeKind, StaticTriangleScene, SweepHit, TrianglePolicy, cross, dot, sub,
+};
 use crate::Aabb;
 
 const DISTANCE_EPSILON: f64 = 1e-9;
@@ -88,13 +90,45 @@ impl StaticTriangleScene {
     /// sweep_box; callers must validate spawning/resizing separately. An initial
     /// touch permits separating/tangent motion but stops inward motion at t=0.
     pub fn sweep_capsule(&self, capsule: &Capsule, delta: [f64; 3]) -> Option<SweepHit> {
+        self.sweep_capsule_with_policy(capsule, delta, |_| TrianglePolicy::TwoSided)
+    }
+
+    /// Earliest accepted contact, with policy evaluated inside BVH traversal
+    /// before a triangle can replace the nearest result. Filtering only a final
+    /// nearest hit would hide farther valid surfaces behind ignored candidates.
+    /// The callback receives the original input index, including any gaps left
+    /// by skipped degenerate triangles. It is not called for degenerate records.
+    /// Return a stable policy for each index; BVH visit order is not a source
+    /// priority and must not affect eligibility.
+    /// No allocations or new BVHs are needed for a query.
+    pub fn sweep_capsule_with_policy(
+        &self,
+        capsule: &Capsule,
+        delta: [f64; 3],
+        mut policy: impl FnMut(usize) -> TrianglePolicy,
+    ) -> Option<SweepHit> {
         if !valid_motion(delta) {
             return None;
         }
         let (min, max) = capsule.bounds([0.0; 3]);
         let mut nearest = None;
         self.visit_capsule_bounds(capsule.bounds(delta), |triangle| {
+            let policy = policy(triangle.source);
+            if policy == TrianglePolicy::Ignore {
+                return;
+            }
             let points = triangle.vertices.map(|p| p.map(f64::from));
+            // Use authored winding before oriented_face turns the normal
+            // against travel. Box-derived triangles can opt out of this gate.
+            let front_face = if policy == TrianglePolicy::FrontFaceOnly {
+                let face = cross(sub(points[1], points[0]), sub(points[2], points[0]));
+                if dot(face, delta) > 0.0 {
+                    return;
+                }
+                Some(face)
+            } else {
+                None
+            };
             // A stationary axis with touching/disjoint projection proves that
             // this convex primitive cannot enter the capsule's interior during
             // the entire translation. No tolerance or closing-speed guess is
@@ -113,7 +147,9 @@ impl StaticTriangleScene {
                     fraction: contact.time,
                     normal: contact.normal,
                     surface_normal: oriented_face(
-                        cross(sub(points[1], points[0]), sub(points[2], points[0])),
+                        front_face.unwrap_or_else(|| {
+                            cross(sub(points[1], points[0]), sub(points[2], points[0]))
+                        }),
                         delta,
                     ),
                     triangle_index: triangle.source,
@@ -204,12 +240,28 @@ pub fn sweep_capsule_triangle(
     triangle: &[[f32; 3]; 3],
     delta: [f64; 3],
 ) -> Option<SweepHit> {
-    if !valid_motion(delta) || triangle.iter().flatten().any(|v| !v.is_finite()) {
+    sweep_capsule_triangle_with_policy(capsule, triangle, delta, TrianglePolicy::TwoSided)
+}
+
+/// Single-triangle variant with the same explicit policy as the BVH query.
+/// FrontFaceOnly uses the raw winding normal; returned surface normals retain
+/// the existing convention of facing against travel.
+pub fn sweep_capsule_triangle_with_policy(
+    capsule: &Capsule,
+    triangle: &[[f32; 3]; 3],
+    delta: [f64; 3],
+    policy: TrianglePolicy,
+) -> Option<SweepHit> {
+    if policy == TrianglePolicy::Ignore
+        || !valid_motion(delta)
+        || triangle.iter().flatten().any(|v| !v.is_finite())
+    {
         return None;
     }
     let points = triangle.map(|p| p.map(f64::from));
     let face = cross(sub(points[1], points[0]), sub(points[2], points[0]));
-    if dot(face, face) == 0.0 {
+    if dot(face, face) == 0.0 || (policy == TrianglePolicy::FrontFaceOnly && dot(face, delta) > 0.0)
+    {
         return None;
     }
     let (min, max) = capsule.bounds([0.0; 3]);

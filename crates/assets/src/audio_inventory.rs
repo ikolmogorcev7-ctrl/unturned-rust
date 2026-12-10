@@ -1,6 +1,7 @@
 //! Deterministic metadata-only movement audio inventory. No runtime playback.
 mod decode;
 mod playback;
+pub mod surface_map;
 pub use decode::{DecodedAudit, EncodedInfo};
 pub use playback::{BankImportSummary, import_bank};
 pub(crate) mod definitions;

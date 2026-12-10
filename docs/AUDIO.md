@@ -196,6 +196,12 @@ intermediate. Это отдельные условия приёмки B2, не �
 
 ## AUDIO-001B2A: geometry probe
 
+Продолжение: B2B companion и source eligibility policies описаны в
+[COLLISION_SURFACES.md](COLLISION_SURFACES.md). Они сохраняют native geometry
+indices/source kinds и Pending query facts; ordinary runtime audio этим ещё
+не включён. Повёрнутый BoxCollider остаётся двухсторонним, а отсутствие имени
+материала не разрешает искать слышимую поверхность сквозь ближайший объект.
+
 engine::motion_audio::ground::probe добавлен отдельно отPlayer solver: short
 sphere-as-capsule sweep по boxes/mesh/finite heightfield. Stable GroundKind и
 original input index/fraction/normals, native exact tie policy; query безalloc/
