@@ -116,22 +116,65 @@ SHA-256; source version — метка вызывающего, а не дока�
 Raw assets, SDK payload, geometry и реальные private reports в Git не добавляются.
 Report сохраняет `rights_status=not_assessed-local-audit-only`.
 
-## Проверенное и ожидающее проверки
+## Результат проверки оригинального Tutorial
 
-По результату ведущего targeted 12 synthetic tests PASS. Scope: class/null/
-missing/duplicate/external refs, range order/coverage/counts, budgets, source/
-output guards, terrain axes/ties/all-zero/negative/tile edges и legacy names.
+Opt-in original harness PASS: 28 source files с hashes, 8 LandscapeMaterial
+definitions, 6 prefab types, 47 placements, 7 принятых source colliders
+(3 BoxCollider и 4 MeshCollider) и 4225 terrain sampling points. Все семь
+collider references разрешены в PhysicMaterial class 134; missing/unresolved
+references и source blockers в проверенном срезе отсутствуют. Все terrain
+points имеют статус `source_physical_name`. Это проверка preview slice,
+не всей карты или всех возможных ресурсов.
+
+| Исходный prefab | Диапазон в prefab | Физический материал |
+| --- | --- | --- |
+| Poster_0 | Box ordinal 0 | Cloth_Dynamic |
+| Tutorial_0 | Mesh triangles [0,596) | Tile_Static |
+| Table_Wood_0 | Mesh triangles [0,52) | Wood_Static |
+| Ladder_Wood_0 | Mesh triangles [0,24) | Wood_Static |
+| Camera_0 | Box ordinal 0 | Metal_Dynamic |
+| Tank_Fuel_0 | Mesh triangles [0,76) и Box ordinal 0 | Metal_Static |
+
+У terrain выбраны Foliage в 1756 точках и Gravel в 2469. Выбранные слои:
+2 — 1756 точек, 3 — 28, 5 — 2441. Полные GUID links, object identities,
+object/file hashes, source paths и подробные import diagnostics приведены в
+[CONTENT-005.json](CONTENT-005.json). JSON в Git — компактная metadata receipt;
+исходные ресурсы и большой локальный отчёт туда не включены.
+
+Три публикации одного отчёта (`content-005-surfaces-v2.json`, `v3`, `v4`)
+побайтно совпали: 3 514 424 bytes, SHA-256
+`3e47da2561a3a7a211838713d5d02b017f349a31d1f16da54591e755540dc9c1`.
+Локальные отчёты лежат в `D:\UnturnedRust\agents\agent-2\outputs`.
+V2 также выполнил новый legacy import: результат 38 789 304 bytes,
+SHA-256 `a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771`.
+Он точно совпадает с принятым старым cache. V4 повторил source harness с
+усиленными проверками ожидаемых names, counts, class и отсутствия blockers.
+
+## Проверки и передача
+
+Через `tools/dev.ps1 -Agent 2`: fmt PASS; workspace Clippy/all-targets/
+`-D warnings` PASS; workspace tests — 490 PASS, 15 ignored, 0 failures;
+workspace release build PASS; assets lib без default features — 91 PASS.
+CONTENT-005 добавил 13 unit tests и отдельный ignored source integration test.
+Ordinary CI не читает пользовательскую установку; source integration выше
+запускалась отдельно с явным root.
+
+Synthetic scope: class/null/missing/duplicate/external refs, full signed IDs,
+range order/coverage/counts, bounded TypeTree/records/report, source/output
+guards, terrain axes/ties/all-zero/negative/tile edges и legacy names.
+Negative reference/catalog/budget cases преимущественно проверяют helpers;
+полный набор повреждённых encoded Unity fixtures этим этапом не заявляется.
 Review findings по finite boxes, typed report, bounded instance selection,
 import diagnostics и placement policy исправлены. Эти проверки не доказывают
 полный перенос surfaces, runtime audio или производительность.
 
-Original surface report, фактические names/counts/blockers, повторяемость и
-legacy cache comparison пока **pending**. Регрессия должна подтвердить прежний
-cache SHA-256 `a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771`;
-это ожидаемый baseline, не результат нового запуска. Full checks, final head,
-report/source hashes и CI заполняются ведущим в [STATUS.md](STATUS.md).
+Реализация: `93eeeac796d1699fd82104f9376d88d5ad5d01830cf73673fd97bc638ae1bee6`,
+проверки provenance/legacy: `2ff9c1be12e89a4716c43a0de1c3d82566aa6f92891df938f60a8c7cfb5389f2`,
+усиленные original assertions: `eef74d92b1caf49a57a1c4d6523dda77d2062bbc6dd3dea79f14c474eb8fa223`.
+Итоговый head и GitHub checks фиксируются в новом draft
+[PR №11](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/11).
 
 Audio import modules, assets main, persisted cache, engine/client, Cargo и CI
-не менялись этим surface-срезом. Следующий шаг — принять проверенный metadata
-результат с его реальными blockers; затем ведущий подключит cache/contact/audio
+не менялись этим surface-срезом. Следующий шаг — приёмка metadata результата;
+затем ведущий подключит cache/contact/audio
 adapter без потери source provenance и диапазонов.
