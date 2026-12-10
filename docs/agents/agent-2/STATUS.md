@@ -2,48 +2,48 @@
 
 Task: CONTENT-003
 Owner: Agent2
-Status: implementation in progress; validation/CI pending
+Status: implementation and local validation complete; draft PR6 for Agent1 acceptance
 Branch: codex/agent-2-content
 Checkout: D:\UnturnedRust\worktrees\agent-2-content\unturned-rust
-Assigned/synchronized base: f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b
-PR base: codex/native-foundation (new draft PR required)
+Assigned/ff-only base: f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b
+Source validation: 770f63471edf4bab4601c6dc3a12669771fecc48d4fe324995fe48f963caf45c
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/6
 
-Начальная копия чистая. Разрешённый ff-only прошёл к назначенному f8c5b29;
-reset/force/rebase не использовались. Прочитаны AGENTS/TASKS/MATERIAL_CONTRACT,
-актуальный PROGRESS и dependencies. EnvironmentProbe подтверждает Agent2/D.
+Начальная копия чистая; разрешённый ff-only выполнен, reset/force/rebase не
+использовались. Прочитаны обновлённые AGENTS/TASKS/MATERIAL_CONTRACT и PROGRESS.
+Source/checkpoints сохранены в назначенной ветке. Общие cache.rs/cache/, renderer,
+Cargo/CI и чужие подсистемы не менялись; ownership PASS7files/21policy cases.
 
-Intermediate: decoded authored tangents/UV0/UV1/colors с Option/dimension/values,
-отдельный derived prefab tangent frame и прежние legacy uv/colors fallbacks.
-Raw channel arrays разделяются submeshes через Arc. Prefab tangents используют
-полную linear matrix/Gram-Schmidt/determinant sign; native Z/V flip не добавлен.
-Nonuniform/shear/reflection, malformed/count/finite и memory tests готовятся.
+Результат: authored tangent XYZ/W, UV0/UV1 и colors сохраняют Option/dimension/
+полные decoded values, отдельно от legacy fallbacks. Raw mesh-local; derived
+prefab tangents: linear transform +Gram-Schmidt +determinant sign один раз.
+Arc разделяет каналы submeshes. Preflight bounded/allowlisted Mesh layout
+защищает packed decode; cumulative decoded64MiB включает render/collider,
+retained render32MiB проверяется до submesh copies. Подробности CONTENT-003.md.
 
-Из-за найденных upstream packed allocations до limits добавляется bounded Mesh
-preflight и allowlisted TypeTree layout перед fixed-layout decode. Незнакомая
-схема явно отвергается. Cumulative decoded64MiB/retained32MiB и vertex budgets
-проверяются до submesh copies/material decode. Cargo/cache/renderer/CI не меняются.
+Локальные проверки через tools/dev.ps1 -Agent2 PASS: fmt, workspace Clippy
+-Dwarnings,328ordinary test invocations,release workspace,no-default assets
+library53tests. Новых synthetic tests19:7channels/3budgets/9preflight.
+Explicit layout probe и strengthened original IR import PASS:6types/7primitives,
+tangent4/UV0dimension2 present,UV1/color absent;2submeshes Tutorial делят1set.
+Отсутствующие original UV1/colors проверены synthetic fixtures. GPU локально
+не повторялся; обязательные Windows/Linux/Vulkan/MSRV checks и final head —
+в PR6. Итоговый CI receipt публикуется в описании PR после завершения checks.
 
-Исходный cache SHA-256 a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771;
-core SHA-256 a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf.
-Source-version legacy cache: installed-version-unverified, schema2,33sources.
-Оригинальные данные только читаются, новые результаты — только agent2 runtime.
-Следующее: pinned layout fingerprint probe, tests/reimport/byte comparison,
-fmt/Clippy/workspace/release/CI, checkpoint commits и новый draft PR.
+Fresh Tutorial schema2 целиком совпадает с validated baseline по длине
+38,789,304bytes и SHA256 a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771.
+33sources/98658vertices/47instances/7textures/23boxes/1664triangles/10ladders.
+Core до/после: a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf.
+Оригиналы только читались; baseline cache сохранён. Логи/новый cache/receipts
+только D:\UnturnedRust\agents\agent-2\{outputs,cache,temp}; payload в Git нет.
 
-Checkpoint 1: synthetic native-assets suite passed (88 library +15 inspect +1
-material CLI +8 Workshop tests; original tests ignored in ordinary run). Explicit
-layout probe:4560Mesh objects, one fingerprint b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4.
-Explicit original IR import passed:6types/7primitives; all tangent4/UV0dimension2,
-UV1/color absent; Tutorial2submeshes share1authored set. Core hash unchanged.
-Review added full-skin numeric accounting and cumulative collider budget test;
-these final additions plus strengthened original assertions await final suite.
-Fresh schema2 preview reimport is running; no parity result claimed yet.
+Checkpoints:6e60ca8 — implementation, первый synthetic/original import и layout
+probe;770f634 — budget edge regressions, lint spelling, усиленный original test,
+записка и exact Tutorial parity. Назначенная база f8c5b29; на момент PR remote
+base уже9ded7c1, PR mergeable=true; история не переписывалась.
 
-Checkpoint 2: new draft PR6 открыт в codex/native-foundation, Task CONTENT-003.
-Fresh bounded import завершён: schema2,33sources,98658vertices,47instances,
-7textures,23boxes,1664triangles,10ladders. New cache SHA256 совпадает с baseline:
-a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771;
-core hash прежний. Clippy замечания устранены; final workspace Clippy PASS.
-Полные tests/release/no-default/strengthened original assertions выполняются.
-Текущий remote base уже9ded7c1; назначенный f8c5b29 сохранён как start base,
-локальная история не переписывается. Final CI/mergeability проверяются в PR.
+Ограничения: неизвестные Mesh layouts требуют аудита, preflight намеренно
+строгий; byte budgets не являются RSS/FPS measurements. Decoded floats не
+сохраняют Unity encoded bitstream; scene DTO/shader/lighting parity не заявлены.
+Далее — приёмка Agent1 через новый draft PR6; самостоятельно не объединять.
+CONTENT-004 не начат без отдельного назначения ведущего.
