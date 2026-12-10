@@ -74,7 +74,7 @@ fn original_tutorial_retains_authored_channel_presence_and_dimensions() {
             assert!(primitive.authored.colors.is_none());
             assert!(primitive.colors.iter().all(|color| *color == [1.; 4]));
             assert_eq!(primitive.uv.len(), n);
-            for (legacy, source) in primitive.uv.iter().zip(uv0.values.chunks_exact(2)) {
+            for (legacy, source) in primitive.uv.iter().zip(uv0.values.as_chunks::<2>().0) {
                 assert_eq!(legacy, source);
             }
             assert_eq!(

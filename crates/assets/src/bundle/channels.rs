@@ -64,7 +64,7 @@ impl ImportedVertexChannels {
         if tangents.dimension != 4 {
             return Err("Authored tangent channel requires four XYZ/W components".into());
         }
-        for tangent in tangents.values.chunks_exact(4) {
+        for tangent in tangents.values.as_chunks::<4>().0 {
             if tangent[..3].iter().all(|value| *value == 0.0) {
                 return Err("Authored tangent XYZ is zero".into());
             }
@@ -79,7 +79,7 @@ impl ImportedVertexChannels {
             return Ok(self);
         };
         let mut derived = Vec::with_capacity(count);
-        for (tangent, normal) in tangents.values.chunks_exact(4).zip(normals) {
+        for (tangent, normal) in tangents.values.as_chunks::<4>().0.iter().zip(normals) {
             let xyz = transform.tangent([tangent[0], tangent[1], tangent[2]], *normal)?;
             derived.push([xyz[0], xyz[1], xyz[2], tangent[3] * transform.handedness]);
         }
@@ -88,7 +88,7 @@ impl ImportedVertexChannels {
     }
 
     /// Logical vector payload bytes. The importer separately charges struct/Vec
-    /// headers, material data, allocator overhead and submesh duplication.
+    /// headers, material strings and submesh duplication. Not process RSS.
     pub(super) fn retained_bytes(&self) -> Result<usize, String> {
         let mut bytes = 0_usize;
         for attribute in [

@@ -342,12 +342,10 @@ fn check_value(tree: &TypeValue, limits: MeshReadLimits) -> Result<()> {
             packed.insert(name, value);
         }
     }
-    if let Some(legacy) = unique_field(compressed, "m_Colors")? {
-        if number(legacy, "m_NumItems")? != 0 {
-            return Err(
-                "Nonempty legacy packed m_Colors is unsupported by the pinned reader".into(),
-            );
-        }
+    if let Some(legacy) = unique_field(compressed, "m_Colors")?
+        && number(legacy, "m_NumItems")? != 0
+    {
+        return Err("Nonempty legacy packed m_Colors is unsupported by the pinned reader".into());
     }
     let count = |name| packed.get(name).map_or(0, |p: &Packed| p.items);
     let vertices = if count("m_Vertices") == 0 {
@@ -595,7 +593,7 @@ fn equal(value: u64, expected: u64, label: &str) -> Result<()> {
     }
 }
 fn divisible(value: u64, divisor: u64, label: &str) -> Result<u64> {
-    if value % divisor != 0 {
+    if !value.is_multiple_of(divisor) {
         Err(format!(
             "Mesh preflight {label} is not divisible by {divisor}"
         ))
@@ -809,6 +807,23 @@ mod tests {
             limits.maximum_decoded_bytes = 156;
             check_value(&tree, limits).unwrap();
         }
+    }
+    #[test]
+    fn packed_skin_reserves_growth_before_post_push_count_error() {
+        let mut tree = fixture(false);
+        let mut compressed = required(&tree, "m_CompressedMesh").unwrap().clone();
+        set(&mut compressed, "m_Weights", packed(3, 8, false));
+        set(&mut compressed, "m_BoneIndices", packed(3, 8, false));
+        set(&mut tree, "m_CompressedMesh", compressed);
+        // Resident position/normal/full+legacyUV, index input/output, packed
+        // temporaries and capacity for2V full skin records:144+24+192=360B.
+        let mut limits = MeshReadLimits {
+            maximum_decoded_bytes: 359,
+            ..Default::default()
+        };
+        assert!(check_value(&tree, limits).is_err());
+        limits.maximum_decoded_bytes = 360;
+        check_value(&tree, limits).unwrap();
     }
     #[test]
     fn rejects_counts_bits_short_payload_and_nonfinite_range_before_unpack() {

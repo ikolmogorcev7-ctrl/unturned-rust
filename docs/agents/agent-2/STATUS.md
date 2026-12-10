@@ -38,3 +38,12 @@ UV1/color absent; Tutorial2submeshes share1authored set. Core hash unchanged.
 Review added full-skin numeric accounting and cumulative collider budget test;
 these final additions plus strengthened original assertions await final suite.
 Fresh schema2 preview reimport is running; no parity result claimed yet.
+
+Checkpoint 2: new draft PR6 открыт в codex/native-foundation, Task CONTENT-003.
+Fresh bounded import завершён: schema2,33sources,98658vertices,47instances,
+7textures,23boxes,1664triangles,10ladders. New cache SHA256 совпадает с baseline:
+a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771;
+core hash прежний. Clippy замечания устранены; final workspace Clippy PASS.
+Полные tests/release/no-default/strengthened original assertions выполняются.
+Текущий remote base уже9ded7c1; назначенный f8c5b29 сохранён как start base,
+локальная история не переписывается. Final CI/mergeability проверяются в PR.
