@@ -21,6 +21,7 @@ Rust-лаунчер и реальные рабочие потоки, без Unit
 | `assets/src/tutorial.rs`, `import_map.rs`, `registry.rs`, `bundle.rs`, `preview.rs` | Чтение оригинальной карты, GUID-реестр и offline импорт | Исходники только читаются; большие блоки на scratch-диск, native-кэш отдельно |
 | `engine/src/terrain.rs`, `collision.rs` | Неизменяемый heightfield, BVH и непрерывные двусторонние triangle-запросы | Получают уже преобразованные мировые координаты; не знают форматов Unity |
 | `client/src/renderer/textures.rs` | Владение texture array, descriptor и разовой staging-загрузкой | Освобождение после GPU idle; кадры не повторяют загрузку текстур |
+| `client/src/renderer/gpu_timing.rs` | Необязательные Vulkan timestamps и время render commands | Только `--gpu-timing`; читает после существующего fence, не добавляет wait/submit и не влияет на симуляцию |
 | `docs` | Источники SDK, охват, проверка, этапы | Журнал должен различать факты, цели и незавершённую работу |
 
 По мере роста выделять форматы данных, ассеты, сеть, игровые системы и

@@ -142,6 +142,20 @@ fn stance_fixture(mode: &str, clearance: f32) -> SceneCache {
         vertex.position[1] = 0.;
     }
     let bounds = [[-2., clearance, -7.], [2., clearance + 0.25, 0.]];
+    append_box_geometry(&mut scene, bounds);
+    scene.instances = vec![Instance {
+        id: format!("synthetic/{mode}-ceiling/1"),
+        asset_guid: "3".repeat(32),
+        asset_name: format!("synthetic-{mode}-ceiling"),
+        vertices: [6, 42],
+    }];
+    scene.triangle_colliders.clear();
+    scene.box_colliders = vec![bounds];
+    scene.ladders.clear();
+    scene
+}
+
+fn append_box_geometry(scene: &mut SceneCache, bounds: [[f32; 3]; 2]) {
     let corners: [[f32; 3]; 8] = std::array::from_fn(|bits| {
         std::array::from_fn(|axis| bounds[usize::from(bits & (1 << axis) != 0)][axis])
     });
@@ -165,15 +179,36 @@ fn stance_fixture(mode: &str, clearance: f32) -> SceneCache {
             });
         }
     }
-    scene.instances = vec![Instance {
-        id: format!("synthetic/{mode}-ceiling/1"),
-        asset_guid: "3".repeat(32),
-        asset_name: format!("synthetic-{mode}-ceiling"),
-        vertices: [6, 42],
-    }];
+}
+
+/// A tabletop at the measured original rise, with its .125 m thickness and
+/// four physical legs. No skill or jump-height modifier is supplied to play.
+fn table_jump_fixture() -> SceneCache {
+    let mut scene = imported_fixture();
+    scene.map = "synthetic-base-jump-table".into();
+    scene.terrain.heights.fill(0.);
+    scene.spawn = [0., 0., 1.1];
+    scene.vertices.truncate(scene.terrain_vertices);
+    for vertex in &mut scene.vertices {
+        vertex.position[1] = 0.;
+    }
     scene.triangle_colliders.clear();
-    scene.box_colliders = vec![bounds];
     scene.ladders.clear();
+    scene.box_colliders = vec![[[-2., 1.0625, -8.], [2., 1.1875, -4.]]];
+    for [x0, x1] in [[-2., -1.75], [1.75, 2.]] {
+        for [z0, z1] in [[-8., -7.75], [-4.25, -4.]] {
+            scene.box_colliders.push([[x0, 0., z0], [x1, 1.0625, z1]]);
+        }
+    }
+    for bounds in scene.box_colliders.clone() {
+        append_box_geometry(&mut scene, bounds);
+    }
+    scene.instances = vec![Instance {
+        id: "synthetic/table/1".into(),
+        asset_guid: "4".repeat(32),
+        asset_name: "synthetic-1.1875m-table".into(),
+        vertices: [6, 186],
+    }];
     scene
 }
 
@@ -209,6 +244,7 @@ fn run_imported_gpu_script(scene: SceneCache, frames: u64, script_args: &[&str])
         .args([
             "--player-smoke",
             "--validation",
+            "--gpu-timing",
             "--workers",
             "2",
             "--recreate-at-frame",
@@ -255,6 +291,30 @@ fn run_imported_gpu_script(scene: SceneCache, frames: u64, script_args: &[&str])
     let report: serde_json::Value =
         serde_json::from_str(&report_text).expect("GPU report is valid JSON");
     println!("Imported GPU report:\n{report_text}");
+    assert_eq!(report["gpu_timing_requested"], true);
+    let average = report
+        .get("average_gpu_ms")
+        .expect("GPU timing average is reported");
+    if let Some(average) = average.as_f64() {
+        assert!(average.is_finite() && average > 0.);
+        assert!(report["gpu_measured_frames"].as_u64().unwrap() > 0);
+        let p99 = report["p99_gpu_ms"]
+            .as_f64()
+            .expect("GPU timing percentile is reported");
+        assert!(p99.is_finite() && p99 >= 0.);
+    } else {
+        assert!(
+            average.is_null(),
+            "unsupported timestamp timing must be explicit"
+        );
+        assert_eq!(report["gpu_measured_frames"], 0);
+        assert!(
+            report
+                .get("gpu_timestamp_scope")
+                .expect("GPU timestamp scope is reported")
+                .is_null()
+        );
+    }
 
     ImportedGpuRun {
         _temp: temp,
@@ -479,4 +539,52 @@ fn imported_stances_pass_low_roofs_without_camera_clipping_or_extra_uploads() {
         );
         assert!(run.capture_path.is_file());
     }
+}
+
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn base_jump_reaches_tabletop_without_skill_boost_or_extra_uploads() {
+    let run = run_imported_gpu_script(table_jump_fixture(), 110, &["--smoke-move-ticks", "70"]);
+    let report = &run.report;
+    assert_eq!(report["mode"], "vulkan");
+    assert_eq!(report["validation_enabled"], true);
+    assert_eq!(report["validation_errors"], 0);
+    assert_eq!(report["presented_frames"], 110);
+    assert_eq!(report["bodies"], 0);
+    assert_eq!(report["forced_swapchain_recreation"], true);
+    assert!(report["swapchain_builds"].as_u64().unwrap() >= 2);
+    assert_eq!(report["scene"]["box_colliders"], 5);
+    assert_eq!(report["scene"]["ladders"], 0);
+    let mesh = &report["mesh"];
+    assert_eq!(mesh["static_vertices"], 186);
+    assert_eq!(mesh["dynamic_vertices"], 0);
+    assert_eq!(mesh["static_geometry_builds"], 1);
+    assert_eq!(mesh["dynamic_geometry_builds"], 0);
+    assert_eq!(mesh["static_uploads"], 1);
+    assert_eq!(mesh["dynamic_uploads"], 0);
+    assert_eq!(
+        mesh["uploaded_vertex_bytes"].as_u64().unwrap(),
+        186 * report["vertex_stride"].as_u64().unwrap(),
+    );
+    let player = &report["player"];
+    assert_eq!(player["scripted"], true);
+    assert_eq!(player["ticks"], 110);
+    assert_eq!(player["jumps_started"], 1);
+    assert_eq!(player["stance"], "stand");
+    assert_eq!(player["grounded"], true);
+    let maximum = player["maximum_foot_height"].as_f64().unwrap();
+    assert!((1.1875 - 0.0001..1.6).contains(&maximum));
+    let position = player["position"].as_array().unwrap();
+    assert!(position[0].as_f64().unwrap().abs() < 0.0001);
+    assert!(
+        (position[1].as_f64().unwrap() - 1.1875).abs() < 0.0001,
+        "the unskilled standing jump must finish on the tabletop, not at its side",
+    );
+    // Unimpeded motion would end near -7.0667. The side contact can consume a
+    // few movement ticks before the bounded edge assist reaches the real top.
+    assert!(
+        (-7.5..=-6.).contains(&position[2].as_f64().unwrap()),
+        "the approach must retain forward progress and stop on the back half of the table",
+    );
+    assert!(run.capture_path.is_file());
 }

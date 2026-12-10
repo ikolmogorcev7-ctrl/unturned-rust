@@ -1,8 +1,10 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
+mod gpu_timing;
 mod textures;
 use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
 use glam::{Mat4, Vec3};
+use gpu_timing::GpuTiming;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use std::{
     error::Error,
@@ -253,6 +255,7 @@ pub struct Renderer {
     upload_stats: UploadStats,
     swapchain_builds: u64,
     textures: Option<Textures>,
+    gpu_timing: Option<GpuTiming>,
 }
 
 impl Renderer {
@@ -262,6 +265,7 @@ impl Renderer {
         capture_enabled: bool,
         uncapped: bool,
         scene: Option<&native_assets::cache::SceneCache>,
+        gpu_timing: bool,
     ) -> Result<Self> {
         let ctx = DeviceContext::new(window, validation)?;
         let mut r = Self {
@@ -294,6 +298,7 @@ impl Renderer {
             upload_stats: UploadStats::default(),
             swapchain_builds: 0,
             textures: None,
+            gpu_timing: None,
         };
         // SAFETY: all handles are stored immediately so Drop also cleans partial initialization.
         unsafe {
@@ -335,6 +340,9 @@ impl Renderer {
             )?;
             d.bind_buffer_memory(r.buffer, r.memory, 0)?;
         }
+        if gpu_timing {
+            r.gpu_timing = GpuTiming::new(&r.ctx)?;
+        }
         r.textures = Some(Textures::new(&r.ctx, scene)?);
         r.recreate(window)?;
         Ok(r)
@@ -345,6 +353,18 @@ impl Renderer {
     }
     pub fn upload_stats(&self) -> UploadStats {
         self.upload_stats
+    }
+    /// Last completed GPU render sample, excluding capture/acquire/presentation.
+    /// Opt-in measurement uses a TOP_OF_PIPE acquire wait, which may change
+    /// vertex scheduling versus the normal COLOR_ATTACHMENT_OUTPUT wait.
+    /// Unsupported timestamp queues return None.
+    /// Use take_gpu_frame_time_ms when accumulating samples to avoid duplicates.
+    pub fn gpu_frame_time_ms(&self) -> Option<f64> {
+        self.gpu_timing.as_ref()?.last_completed_ms()
+    }
+    pub fn take_gpu_frame_time_ms(&mut self) -> Option<f64> {
+        let last = self.gpu_frame_time_ms();
+        self.gpu_timing.as_mut()?.take_completed_ms().and(last)
     }
     pub fn swapchain_builds(&self) -> u64 {
         self.swapchain_builds
@@ -367,6 +387,9 @@ impl Renderer {
         // SAFETY: wait-idle makes swapchain resources unused before destroying/replacing them.
         unsafe {
             self.ctx.device.device_wait_idle()?;
+            if let Some(timing) = &mut self.gpu_timing {
+                timing.discard();
+            }
             self.destroy_swapchain();
             let b = &self.ctx.base;
             let caps = b
@@ -794,6 +817,9 @@ impl Renderer {
         unsafe {
             let d = &self.ctx.device;
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
+            if let Some(timing) = &mut self.gpu_timing {
+                timing.collect_completed()?;
+            }
             let (index, suboptimal) = match self.ctx.swap_api.acquire_next_image(
                 self.swapchain,
                 u64::MAX,
@@ -835,6 +861,9 @@ impl Renderer {
             }
             d.reset_command_buffer(self.command, vk::CommandBufferResetFlags::empty())?;
             d.begin_command_buffer(self.command, &vk::CommandBufferBeginInfo::default())?;
+            if let Some(timing) = &self.gpu_timing {
+                timing.begin(self.command);
+            }
             let clear = [
                 vk::ClearValue {
                     color: vk::ClearColorValue {
@@ -917,6 +946,9 @@ impl Renderer {
                 d.cmd_draw(self.command, obstacles as u32, 1, floor_vertices as u32, 0);
             }
             d.cmd_end_render_pass(self.command);
+            if let Some(timing) = &self.gpu_timing {
+                timing.end(self.command);
+            }
             if capture.is_some() {
                 self.record_capture(index);
             }
@@ -924,7 +956,15 @@ impl Renderer {
             let wait = [self.acquire];
             let signal = [self.finished[index as usize]];
             let commands = [self.command];
-            let stages = [vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT];
+            // Timing is opt-in. The stronger acquire wait ensures its TOP
+            // timestamp starts after image availability rather than including
+            // a GPU wait for presentation. Normal rendering keeps its existing
+            // COLOR_ATTACHMENT_OUTPUT wait and has no timing queries at all.
+            let stages = [if self.gpu_timing.is_some() {
+                vk::PipelineStageFlags::TOP_OF_PIPE
+            } else {
+                vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT
+            }];
             let submit = vk::SubmitInfo::default()
                 .wait_semaphores(&wait)
                 .wait_dst_stage_mask(&stages)
@@ -932,6 +972,9 @@ impl Renderer {
                 .signal_semaphores(&signal);
             d.reset_fences(&[self.fence])?;
             d.queue_submit(self.ctx.queue, &[submit], self.fence)?;
+            if let Some(timing) = &mut self.gpu_timing {
+                timing.submitted();
+            }
             let swaps = [self.swapchain];
             let indices = [index];
             let info = vk::PresentInfoKHR::default()
@@ -1113,6 +1156,7 @@ impl Drop for Renderer {
             let _ = self.ctx.device.device_wait_idle();
             self.destroy_swapchain();
             self.textures.take();
+            self.gpu_timing.take();
             let d = &self.ctx.device;
             d.destroy_buffer(self.buffer, None);
             d.free_memory(self.memory, None);

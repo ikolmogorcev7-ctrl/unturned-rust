@@ -24,6 +24,7 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
             "90",
             "--player-smoke",
             "--validation",
+            "--gpu-timing",
             "--workers",
             "2",
             "--recreate-at-frame",
@@ -70,6 +71,15 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
     assert_eq!(report["mode"], "vulkan");
     assert_eq!(report["validation_enabled"], true);
     assert_eq!(report["validation_errors"], 0);
+    assert_eq!(report["gpu_timing_requested"], true);
+    if let Some(milliseconds) = report["average_gpu_ms"].as_f64() {
+        assert!(milliseconds.is_finite() && milliseconds > 0.);
+        assert!(report["gpu_measured_frames"].as_u64().unwrap() > 0);
+        assert!(report["p99_gpu_ms"].as_f64().unwrap().is_finite());
+    } else {
+        assert_eq!(report["gpu_measured_frames"], 0);
+        assert!(report["gpu_timestamp_scope"].is_null());
+    }
     assert_eq!(report["presented_frames"], 90);
     assert_eq!(report["forced_swapchain_recreation"], true);
     assert!(

@@ -1,0 +1,262 @@
+{
+  "report_schema": 1,
+  "date": "2026-12-10",
+  "implementation_commit": null,
+  "ci": {
+    "status": "pending"
+  },
+  "local_checks": {
+    "gpu_fixture_runs": 6,
+    "ordinary_tests": 190,
+    "fmt": "pass",
+    "gpu_test_functions": 5,
+    "clippy": "pass",
+    "release": "pass"
+  },
+  "jump_qa": {
+    "report_schema": 1,
+    "date": "2026-12-10",
+    "source_cache": "tutorial-locomotion.native-scene.json",
+    "source_cache_sha256": "ab1cd022121f6c152ad8652908df000683af3cdf371940e5bf829d61e3964a1c",
+    "source_cache_unchanged": true,
+    "before_revision": "5552b2aa4e16356c469e54133fdcb8b07747b92c07b925352899d03f00056005",
+    "before_player_source_sha256": "efcf40f3dc1622645894d0d50864a854d2a91e9d3c659b10004851d09982a7b9",
+    "before_frozen_runner_sha256": "d3cbd1ad3eae729dffd994b76a0da9188361a45b8f16617d6d8f988fdf85794b",
+    "after_player_source_sha256": "f44548c2114015ddc01ddec267abc228249097e23d91f94041138e19d7e307d4",
+    "shape": "Current native standing AABB, height2m/halfXZ0.4m; no skill modifiers",
+    "geometry": {
+      "original_mesh_collider_triangles": 52,
+      "legs": 4,
+      "prefab": "Table_Wood_0",
+      "leg_cross_section_metres": [
+        0.15625,
+        0.15625
+      ],
+      "rise_metres": 1.1875,
+      "tabletop_dimensions_metres": [
+        1.875,
+        0.125,
+        2.5
+      ],
+      "top_overhang_depth_metres": 0.121226,
+      "under_table_clear_width_metres": 1.241102,
+      "top_overhang_x_metres": 0.160699,
+      "leg_height_metres": 1.125,
+      "underside_metres": 1.0625
+    },
+    "exact_comparison": {
+      "input_fields_compared": [
+        "instance",
+        "approach",
+        "spawn",
+        "wish",
+        "sprint",
+        "jump_tick"
+      ],
+      "free_jump_unchanged": true,
+      "before": {
+        "failures": 726,
+        "invalid_approach_spawns": 15,
+        "jumps_started": 726,
+        "maximum_rise_across_approaches": 1.1142959594726562,
+        "strict_overlaps": 0,
+        "successes": 0,
+        "valid_cases": 726
+      },
+      "case_inputs_identical": true,
+      "after": {
+        "failures": 0,
+        "invalid_approach_spawns": 15,
+        "jumps_started": 726,
+        "maximum_rise_across_approaches": 1.1874961853027344,
+        "strict_overlaps": 0,
+        "successes": 726,
+        "valid_cases": 726
+      },
+      "free_jump_sampled_rise_after": 1.1142959594726562,
+      "free_jump_sampled_rise_before": 1.1142959594726562,
+      "criterion": "Grounded feet at original tabletop and player center inside its rectangle at least one tick",
+      "tables": [
+        6,
+        10,
+        25
+      ]
+    },
+    "extended": {
+      "per_table": [
+        {
+          "instance": "original/Tutorial/10",
+          "center_landings": 242,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/25",
+          "center_landings": 242,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/26",
+          "center_landings": 242,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/27",
+          "center_landings": 240,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/28",
+          "center_landings": 239,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/29",
+          "center_landings": 240,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/30",
+          "center_landings": 240,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/31",
+          "center_landings": 242,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/32",
+          "center_landings": 242,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/49",
+          "center_landings": 154,
+          "cases": 154,
+          "edge_landings": 154
+        },
+        {
+          "instance": "original/Tutorial/50",
+          "center_landings": 240,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/56",
+          "center_landings": 240,
+          "cases": 242,
+          "edge_landings": 242
+        },
+        {
+          "instance": "original/Tutorial/6",
+          "center_landings": 242,
+          "cases": 242,
+          "edge_landings": 242
+        }
+      ],
+      "tables": 13,
+      "corner_skims_note": "All thirteen reach and are supported on the tabletop for1..7ticks; constant late sprint diagonal movement then leaves the edge without the center entering the rectangle. Kept as failures of the original stricter center-inside criterion.",
+      "summary": {
+        "failures": 13,
+        "invalid_approach_spawns": 69,
+        "jumps_started": 3058,
+        "maximum_rise_across_approaches": 1.1874961853027344,
+        "strict_overlaps": 0,
+        "successes": 3045,
+        "valid_cases": 3058
+      },
+      "grounded_footprint_edge_landings": 3058,
+      "late_diagonal_corner_skims": 13
+    },
+    "gpu_profile": {
+      "cpu_grounded": true,
+      "first_contact_distance_metres": 4.7,
+      "table_instance": "original/Tutorial/6",
+      "cpu_final": [
+        -1.4923005104064941,
+        35.012847900390625,
+        11.831541061401367
+      ],
+      "frames": 110,
+      "spawn": [
+        4.374356746673584,
+        33.82538986206055,
+        11.831541061401367
+      ],
+      "move_ticks": 55,
+      "only_changed_fields": [
+        "spawn",
+        "yaw_degrees",
+        "diagnostics"
+      ],
+      "file": "tutorial-table-jump-gpu.native-scene.json",
+      "canonical_geometry_equality_checked": true,
+      "yaw": 270.0,
+      "cpu_strict_overlap": 0,
+      "sha256": "42a2f0608a8582290ae039fc9784060daec6ebdfa432fbd4970ab903ac424ba5",
+      "cpu_max_feet": 35.012847900390625,
+      "jump_tick": 30
+    },
+    "limits": [
+      "CPU measurements use the native AABB controller; complete Unity capsule/CCT equivalence is unverified.",
+      "Maximum jump sample is measured at60Hz tick endpoints; source curve has a slightly higher internal apex.",
+      "GPU test execution is performed separately by root after final build; source geometry assets are not included here."
+    ]
+  },
+  "original_table_gpu": {
+    "grounded": true,
+    "frames": 110,
+    "jumps_started": 1,
+    "position": [
+      -1.4923005,
+      35.012848,
+      11.831541
+    ],
+    "maximum_foot_height": 35.012848,
+    "swapchain_builds": 3,
+    "validation_errors": 0,
+    "mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    }
+  },
+  "gpu_profile": {
+    "timed_p99_frame_ms": 7.4894,
+    "gpu_samples": 1410,
+    "monitor_hz": 144.0,
+    "scope": "render_commands_excluding_acquire_present_and_capture",
+    "frames": 1440,
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "scope_limitation": "Opt-in TOP acquire wait changes vertex scheduling; no capture/present/acquire wait measured",
+    "timed_fps": 144.0120671081524,
+    "width": 1920,
+    "present_mode": "FIFO",
+    "cpu_gpu_percent_cause": "Not established for the original screenshot; Windows engine and NVIDIA board samples differ",
+    "p99_gpu_ms": 0.362592,
+    "screenshot_constant_30_percent_reproduced": false,
+    "default_p99_frame_ms": 7.4910000000000005,
+    "average_gpu_ms": 0.3387775319148939,
+    "default_fps": 144.01436613777332,
+    "height": 1080
+  },
+  "release_client_sha256": "b3addbc9a1042e46c13a999e2404929c03d17cd7a76cd8f7a39f34bbf8a3c5f9",
+  "limitations": [
+    "Bounded descending-own-jump AABB adaptation, not full Unity capsule parity",
+    "13 extended diagonal cases touch real edge support but miss center-inside criterion",
+    "No minimum-PC or full-game FPS validation"
+  ]
+}

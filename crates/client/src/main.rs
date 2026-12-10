@@ -71,6 +71,10 @@ struct Args {
     /// Require Khronos Vulkan validation layer and fail on validation errors.
     #[arg(long)]
     validation: bool,
+    /// Measure GPU render commands with timestamp queries. Profiling gates
+    /// acquisition at the top of the pipeline to exclude image-wait time.
+    #[arg(long, conflicts_with = "headless")]
+    gpu_timing: bool,
     /// Save the first presented Vulkan frame as a PNG image.
     #[arg(long, conflicts_with = "headless", value_name = "PATH.png")]
     capture: Option<PathBuf>,
@@ -110,6 +114,11 @@ struct Report {
     average_fps: Option<f64>,
     p99_frame_ms: Option<f64>,
     measured_frames: usize,
+    average_gpu_ms: Option<f64>,
+    p99_gpu_ms: Option<f64>,
+    gpu_measured_frames: usize,
+    gpu_timing_requested: bool,
+    gpu_timestamp_scope: Option<&'static str>,
     width: u32,
     height: u32,
     player: Option<PlayerReport>,
@@ -229,8 +238,20 @@ struct RunOutcome<'a> {
     frames: u64,
     gpu: Option<GpuInfo>,
     frame_times_ms: &'a [f64],
+    gpu_frame_times_ms: &'a [f64],
     player: Option<PlayerReport>,
     scene: Option<&'a SceneCache>,
+}
+
+fn duration_summary(samples: &[f64]) -> (Option<f64>, Option<f64>) {
+    if samples.is_empty() {
+        return (None, None);
+    }
+    let mean = samples.iter().sum::<f64>() / samples.len() as f64;
+    let mut sorted = samples.to_vec();
+    sorted.sort_by(f64::total_cmp);
+    let p99 = sorted[((sorted.len() as f64 * 0.99).ceil() as usize).saturating_sub(1)];
+    (Some(mean), Some(p99))
 }
 
 fn finish(
@@ -243,6 +264,7 @@ fn finish(
         frames,
         gpu,
         frame_times_ms,
+        gpu_frame_times_ms,
         player,
         scene,
     } = outcome;
@@ -253,14 +275,8 @@ fn finish(
     } else {
         frame_times_ms
     };
-    let mean = (!measured.is_empty()).then(|| measured.iter().sum::<f64>() / measured.len() as f64);
-    let p99_frame_ms = if measured.is_empty() {
-        None
-    } else {
-        let mut sorted = measured.to_vec();
-        sorted.sort_by(f64::total_cmp);
-        Some(sorted[((sorted.len() as f64 * 0.99).ceil() as usize).saturating_sub(1)])
-    };
+    let (mean, p99_frame_ms) = duration_summary(measured);
+    let (average_gpu_ms, p99_gpu_ms) = duration_summary(gpu_frame_times_ms);
     let report = Report {
         mode: if args.headless { "headless" } else { "vulkan" },
         ticks: world.tick,
@@ -276,6 +292,12 @@ fn finish(
         average_fps: mean.filter(|value| *value > 0.).map(|value| 1000. / value),
         p99_frame_ms,
         measured_frames: measured.len(),
+        average_gpu_ms,
+        p99_gpu_ms,
+        gpu_measured_frames: gpu_frame_times_ms.len(),
+        gpu_timing_requested: args.gpu_timing,
+        gpu_timestamp_scope: (!gpu_frame_times_ms.is_empty())
+            .then_some("render_commands_excluding_acquire_present_and_capture"),
         width: gpu.as_ref().map_or(0, |info| info.width),
         height: gpu.as_ref().map_or(0, |info| info.height),
         player,
@@ -349,6 +371,7 @@ struct App {
     captured: bool,
     previous_present: Option<Instant>,
     frame_times_ms: Vec<f64>,
+    gpu_frame_times_ms: Vec<f64>,
     geometry: SceneGeometry,
     forced_recreation_done: bool,
     imported_scene: Option<SceneCache>,
@@ -646,6 +669,13 @@ impl App {
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         self.geometry.update(&self.world)?;
         let outcome = r.draw(&self.geometry, eye, eye + forward, capture)?;
+        // Timestamp results come from an already-completed submission at the
+        // existing fence wait. No extra GPU wait is introduced for profiling.
+        if let Some(milliseconds) = r.take_gpu_frame_time_ms()
+            && self.frames >= 30
+        {
+            self.gpu_frame_times_ms.push(milliseconds);
+        }
         if let Some(gpu) = &mut self.gpu {
             gpu.forced_swapchain_recreation = self.forced_recreation_done;
             let uploads = r.upload_stats();
@@ -697,6 +727,7 @@ impl ApplicationHandler for App {
             self.args.capture.is_some(),
             self.args.uncapped,
             self.imported_scene.as_ref(),
+            self.args.gpu_timing,
         ) {
             Ok(r) => {
                 self.gpu = Some(GpuInfo::from_renderer(&r, &window));
@@ -949,6 +980,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         captured: false,
         previous_present: None,
         frame_times_ms: vec![],
+        gpu_frame_times_ms: vec![],
         geometry,
         forced_recreation_done: false,
         imported_scene,
@@ -977,6 +1009,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             frames: app.frames,
             gpu: app.gpu,
             frame_times_ms: &app.frame_times_ms,
+            gpu_frame_times_ms: &app.gpu_frame_times_ms,
             player: Some(player_report),
             scene: app.imported_scene.as_ref(),
         },

@@ -121,3 +121,48 @@ IMMEDIATE,validation on, одинаковый original cache и scripted мар�
 В этих числах нет измерения полного gameplay, GPU timestamps или слабого
 ПК; цель60FPS/1080p low остаётся неподтверждённой. Исходные метрики и условия
 сохранены в reports/2026-12-10-stances.json.
+
+## Вопрос пользователя о GPU30% — 10 декабря 2026
+
+На снимке native-client имеет GPU29,8%/CPU1,3%. Процесс уже был закрыт
+к началу инструментального замера; точное состояние того кадра неизвестно.
+Task Manager показывает самый занятый GPU-engine процесса, что не равно
+доле полного бюджета кадра; определение Microsoft:
+[GPUs in Task Manager](https://devblogs.microsoft.com/directx/gpus-in-the-task-manager/).
+Сложность сцены оцениваем также по кадрам/времени GPU и расходу ресурсов.
+
+Добавлен явный диагностический флаг `--gpu-timing`. Если графическая очередь
+поддерживает timestampValidBits, выделяются две query: TOP перед render pass,
+BOTTOM после него до capture. Чтение после существующего fence без WAIT и
+новых submit/idle. Отчёт: average_gpu_ms,p99_gpu_ms,gpu_measured_frames,
+gpu_timing_requested,gpu_timestamp_scope. Warmup30 исключён; unsupported/
+нетзамеров даёт null, а не0мс. Биты счётчика и wrap учитываются, query pool
+сбрасывается в command buffer и корректно освобождается.
+
+В режиме измерения acquire semaphore ждётся на TOP_OF_PIPE, чтобы начальная
+отметка не включала ожидание доступного swapchain image. Это может менять
+планирование вершинной работы относительно обычного COLOR_ATTACHMENT_OUTPUT.
+Таким образом это честно обозначенный режим измерения, не абсолютно
+неинвазивный захват. Без флага прежний sync и отсутствие queries сохранены.
+Не входят в GPU-интервал CPU preparation, acquire/present wait и capture.
+
+Сопоставление на RTX5060Ti, original schema2-cache, static spawn,1920×1080,
+FIFO144Hz,1440frames,validation/capture off: default144.014FPS,p99frame7.491мс;
+timed144.012FPS,p99frame7.489мс,GPUmean0.3388мс,p990.3626мс,1410samples.
+Обе сцены:98658vertices,staticupload1,dynamic0. Нормальный режим не получил
+изменений ради уменьшения показателя Task Manager.
+
+Короткие WMI/NVIDIA samples отличаются по окну/engine: первый720p запуск
+показал Windows3D14..33%, затем десятисекундные1080pdefault/timed показывали
+в основном5..6%; NVIDIA whole-board12..18%,частоты1462..2707MHz,мощность
+33..43W всей платы вместе сdesktop/background. Это разные метрики и условия;
+постоянная30%нагрузка скриншота не воспроизведена, её причина не установлена.
+Нельзя выводить ускорение из отличия этих процентов или приписывать всю
+мощность плате одному процессу. Данных о том, что статическая сцена упирается
+в GPU, этот короткий профиль не дал. Полный renderer/frame pipeline и слабый
+GPU требуют собственных замеров; цель60FPS/1080p low остаётся открытой.
+
+Статичная карта рисуется каждый кадр; CPU кэширует геометрию, поэтому низкая
+загрузка CPU не противоречит GPU-работе. Instance/frustum culling, LOD,
+освещение и большие нагрузки ещё впереди; добавлять их по измерениям,
+сохраняя прежний baseline. Связанные данные: reports/2026-12-10-jump-gpu.json.
