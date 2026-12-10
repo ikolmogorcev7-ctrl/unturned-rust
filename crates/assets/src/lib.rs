@@ -13,5 +13,8 @@ pub mod preview;
 pub mod registry;
 pub mod source;
 mod source_io;
+#[cfg(feature = "import-bundles")]
+pub mod surface_import;
+pub mod terrain_surfaces;
 pub mod tutorial;
 pub mod workshop;
