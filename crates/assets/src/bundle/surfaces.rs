@@ -4,6 +4,8 @@ use super::*;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, mem::size_of};
+pub mod query;
+pub mod tags;
 
 const MAX_OBJECT: u64 = 64 * 1024;
 const MAX_RECORDS: usize = 16_384;
@@ -266,6 +268,34 @@ impl SurfaceBudget {
         }
         self.bytes = total;
         self.records = records;
+        Ok(())
+    }
+    pub(super) fn charge_query(
+        &mut self,
+        record: &query::ColliderQueryRecord,
+    ) -> Result<(), String> {
+        struct Count(usize);
+        impl std::io::Write for Count {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.0 = self
+                    .0
+                    .checked_add(data.len())
+                    .filter(|v| *v <= MAX_METADATA)
+                    .ok_or_else(|| std::io::Error::other("Surface query exceeds8MiB"))?;
+                Ok(data.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut count = Count(size_of::<query::ColliderQueryRecord>());
+        serde_json::to_writer(&mut count, record).map_err(text_error)?;
+        let total = self
+            .bytes
+            .checked_add(count.0)
+            .filter(|v| *v <= MAX_METADATA)
+            .ok_or("Prefab collider query metadata exceeds8MiB before retention")?;
+        self.bytes = total;
         Ok(())
     }
 }
