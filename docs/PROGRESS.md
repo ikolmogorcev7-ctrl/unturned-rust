@@ -752,3 +752,40 @@ TASKS переведены в работу; личные файлы и проц�
 performance baseline остаётся открытым до согласованного свободного окна.
 Receipt: reports/2026-12-10-cpu-baseline.json. До него не делать выводы
 о SoA/chunk/worker speedup. CPU-002 по-прежнему зависит от измеренного baseline.
+
+## INT-001: результаты агентов приняты — 10 декабря 2026
+
+CONTENT-001 exact024963d (PR2) принят merge9252c8a после независимого/lead
+review иCI48471658306. Generated merge tree совпал с локальным candidate.
+Повторные assets tests и no-default-features library PASS. Integrated real
+six-type audit даёт прежний049f5c15 SHA:98nodes/103refs/19selected sources.
+
+GPU-001 exacta06fa4d (PR3) принят merge1bc11ca после review иCI48471950256.
+Объединённое деревоa25bc9fe проверено ДО remote merge: fmt/Clippy/release,
+264 обычных test invocations (19 повторных imported module tests),7GPUfunctions
+и дополнительный ignoredCPUgeometryprofile PASS.16 точных RGBA comparisons,
+Tutorial/front/rear/recreate/portrait,validation0/residency PASS. GitHub merge
+совпадает с проверенным tree. CI48474301493 общего1bc11ca полностью PASS:
+Windows,Ubuntu/Vulkan,MSRV1.88. SOURCE/SDK notices/cache2 сохранены.
+
+Original table/ladder/crouch/prone Vulkan повторены на общей release:grounded,
+0stalls,141climb ticks,validation0,staticupload1/dynamic0. Версионные бинарники
+D:\UnturnedRust\releases\int-001-1bc11ca; D launcher переключён, Desktop smoke
+3frames PASS. Старые бинарники/cache сохранены. Main не сливался.
+Сводка и exact hashes: reports/2026-12-10-integration.json.
+
+CPU-001 quiet matrix завершена после остановки агентов: clean94f9b5a,
+3s project-process gate до/пусто после;15 cases/modes,7repeats,720lockstepticks,
+побитовое совпадение. P50 для64:serial0,3мкс противRayon0,8..4,1;
+для4096 serial17,6мкс,2workers14,9; для65536 serial296,3мкс,4workers86,0,
+8workers81,1. Timer overhead не вычитался; Windows/frequencies не изолированы.
+Это AoS24/demo/floor scheduling baseline, неAI/FPS/проверка слабогоGPU.
+Полные per-repeat данные добавлены в cpu-baseline receipt; отменённая ранняя
+попытка сохранена как rejected, её timings не использовались.
+
+Следующие назначения: №2 CONTENT-002 Workshop inventory/resolution, №3 GPU-002
+source material requirements + synthetic references. DATA-001 проектируется
+ведущим в MATERIAL_CONTRACT; production material/lighting slice — GPU-003 после
+его реализации. Общие schema/контракты не меняются рабочими агентами.
+Политика active tasks обновлена,19 scope tests PASS. Новые задачи — новые PR
+после разрешённой fast-forward синхронизации своей чистой ветки.

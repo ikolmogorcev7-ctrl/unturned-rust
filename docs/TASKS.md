@@ -7,9 +7,10 @@
 ## Проверенная база
 
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-Последний проверенный игровой код — `cd479e8`, checkpoint — `0af0801`.
-[CI 48465936544](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48465936544):
-Windows, Linux/Vulkan, MSRV1.88 — PASS; локально218 обычных и6 GPU-тестов.
+Приняты CONTENT-001 и GPU-001 через PR №2/№3. Общий код — `1bc11ca`.
+[CI 48474301493](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48474301493):
+Windows, Linux/Vulkan, MSRV1.88 — PASS. Локально264 обычных test invocations
+(19 повторяют переиспользованные модули),7 GPU functions и16 on/off RGBA comparisons.
 Tutorial:47 объектов,98658 вершин,7 текстур512²,23 box/1664 triangle collider,
 10 лестниц; schema2. Исправлены capsule edge pause, steep-contact hover,
 ложная terrain-опора, mips/AF/culling и импорт исходных normals.
@@ -26,10 +27,10 @@ Tutorial:47 объектов,98658 вершин,7 текстур512²,23 box/166
 Обе ветки созданы от bootstrap `77814ad9eff02bcfc8e548cc9dccd83d87e40e55abcfea9c9673ffd5c0d55d22`.
 №2: [draft PR №2](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/2),
 №3: [draft PR №3](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/3).
-Их initial handoff содержал только собственный STATUS.md. Теперь пользователь
-подтвердил, что оба агента работают; локальные изменения находятся в своих
-назначенных worktrees и в разрешённых путях. CI initial handoff обоих PR
-полностью PASS, включая ownership и Linux/Vulkan; будущий code head проверять снова.
+Оба PR завершены и приняты ведущим: №2 head024963d → merge9252c8a;
+№3 heada06fa4d → merge1bc11ca. CI точных heads и объединённого кода PASS.
+Проверенное local candidate tree совпало с реальным GitHub merge tree.
+Для следующей задачи использовать новый PR после синхронизации своей базы.
 Offline locked Cargo metadata и EnvironmentProbe подтвердили разные каталоги.
 STATUS.md фиксирует bootstrap; дальнейший exact base/head хранится в каждом PR.
 Рабочие копии не запускали агентов автоматически; запуск в отдельных чатах
@@ -51,13 +52,14 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 | ID | Исполнитель / статус | Зависимости | Результат и критерий приёмки |
 | --- | --- | --- | --- |
 | INFRA-001 | №1 / проверено | Проверенный0af0801 | TASKS/AGENTS,2 worktree на D, отдельные runtime, scope guard:19 cases PASS; draft PR №2/№3, EnvironmentProbe/offline Cargo metadata/CI bootstrap и обоих PR PASS. Receipt: reports/2026-12-10-agent-coordination.json. |
-| CPU-001 | №1 / инструмент проверен, чистый замер ожидает окна | INFRA-001 | Код a53c358,226tests/fmt/Clippy/release/CI PASS. Serial/1/2/4/8 workers,64/4096/65536 bodies, seed42, побитовый oracle каждого тика; p50/p95/p99 с исключением warmup/reset/pool/JSON. Полный performance run отменён из-за активных параллельных агентов; timings не приняты. См. reports/2026-12-10-cpu-baseline.json. |
-| CONTENT-001 | №2 / в работе | INFRA-001 | Продуктовый read-only аудит материалов/зависимостей6 импортируемых типов Tutorial. См. подробности ниже. Schema2/renderer/physics не меняются. |
-| GPU-001 | №3 / в работе | INFRA-001 | Консервативное отсечение static instances вне камеры на основе существующего cache2, без изменения cache DTO. См. подробности ниже. Независима от CONTENT-001. |
-| INT-001 | №1 / ожидание | Принятый результат CONTENT-001 или GPU-001 | Рассмотреть PR по одному, проверить exact base/head и объединённое дерево; fmt/Clippy/tests/release/CI, Tutorial-регрессии по затронутому поведению, checkpoint. Не смешивать обе реализации до проверки каждой. |
-| DATA-001 | №1 / очередь | CONTENT-001 | Общий контракт материалов/нормалей/texture channels для runtime и редактора, версия/миграция/бюджеты/старые кэши. Отдельный prerequisite PR до изменений serialized DTO другими агентами. |
-| CONTENT-002 | №2 / очередь | CONTENT-001, назначение №1 | Read-only inventory/resolution Workshop packages с explicit root и source-kind/ID, deterministic GUID conflicts/dependencies/rights. Synthetic fixtures плюс явно доступные установленные пакеты; без загрузки/подписок/изменения Steam и без обещания всей совместимости. |
-| GPU-002 | №3 / очередь | DATA-001, CONTENT-001, назначение №1 | Первый точный material/lighting slice по исходным shader semantics с synthetic pixel fixtures и original reference, budget/validation/profile. Mips и baked preview не считаются полным shader-переносом. |
+| CPU-001 | №1 / проверено | INFRA-001 | Полный quiet release run на clean94f9b5a:15 modes/cases,7 repeats,720 lockstep ticks, все состояния побитово совпали. На65536 bodies p50 serial296,3мкс,4workers86,0мкс,8workers81,1мкс. На64 serial быстрее. Не AI/FPS; подробности в cpu-baseline receipt. |
+| CONTENT-001 | №2 / принято | INFRA-001 | PR №2 merge9252c8a;98nodes/103refs/19sources, workers1/2/4 byte identity. Integrated real audit даёт тот же SHA049f5c15. Cache/schema/runtime прежние. |
+| GPU-001 | №3 / принято | INFRA-001 | PR №3 merge1bc11ca; conservative frustum/range fallback,16 RGBA comparisons/validation0/residency PASS. Terrain полный, source order/cache/physics прежние. |
+| INT-001 | №1 / проверено | CONTENT-001, GPU-001 | Независимое review без blockers, последовательные merges,264tests/fmt/Clippy/release/7GPU/actual routes/CI PASS. Версионная сборка releases/int-001-1bc11ca, Desktop smoke3frames. |
+| DATA-001 | №1 / проектирование | CONTENT-001, требования GPU-002 | Общий material/channel/vertex контракт, версия/миграция/бюджеты/legacy policy. Проект в MATERIAL_CONTRACT.md; DTO и миграция ещё не реализованы. Отдельный prerequisite до production material pipeline. |
+| CONTENT-002 | №2 / назначена, можно начинать | CONTENT-001, INT-001 | Read-only Workshop inventory/resolution с explicit root/source-kind/itemID, deterministic GUID conflicts/dependencies/provenance, synthetic fixtures и доступные реальные пакеты. Подробности ниже. |
+| GPU-002 | №3 / назначена, можно начинать подготовку | CONTENT-001, INT-001 | Таблица source shader semantics и требований к DATA-001, synthetic material reference fixtures; production pipeline и serialized DTO пока не меняются. Подробности ниже. |
+| GPU-003 | №3 / очередь | DATA-001, GPU-002 | Первый production material/lighting slice по согласованному DTO, original semantics и pixel fixtures, budget/validation/profile. Этап полного переноса материалов сохранён, подготовка GPU-002 его не заменяет. |
 | CPU-002 | №1 / очередь | CPU-001 | Optional tracing и измеряемое сравнение serial cutoff/chunks64/128/256/SoA. Стабильный порядок команд/RNG и1/2/4/8 workers. Новые runtime pools — по реальной streaming-нагрузке, не заранее. |
 
 Статусы: назначена → в работе → PR/review → проверено/интегрировано.
@@ -146,3 +148,30 @@ CI — проверка, а не административная защита �
 права GitHub не менялись. Приёмка зависит от exact head, а не старого зелёного
 статуса или одних записей в журнале. Все цели лицензии/оптимизации/редактора
 из AGENTS/ROADMAP сохраняются.
+
+## Следующие поручения после INT-001
+
+CONTENT-002: отдельная CLI/library возможность inventory/resolution локального
+Workshop root, переданного явно. Пакеты идентифицируются published item ID,
+source-kind/version/hash и asset GUID; зависимости/конфликты/неподдержанное
+видимы в детерминированном отчёте. Повторно использовать provenance и bounded
+readers; raw assets/бинарный код не исполнять и не публиковать. Начать с synthetic
+packages: shared/missing/duplicate GUID, dependencies/cycles, traversal/reparse,
+лимиты, workers1/2/4 и unchanged inputs/create-new output. Реальный root, если
+существует: `D:\SteamLibrary\steamapps\workshop\content\304930`, только чтение.
+Отсутствие папки/пакетов описать явно; не загружать и не менять подписки/Steam.
+Runtime mod loading и общая совместимость этим этапом не объявляются готовыми.
+Новые notes — docs/agents/agent-2/CONTENT-002.md и STATUS.md; Task: CONTENT-002.
+
+GPU-002: подготовить docs/agents/agent-3/MATERIAL_REQUIREMENTS.md и synthetic
+reference fixtures по MATERIAL_CONTRACT.md: shader families/properties/pass
+bindings, spaces/channels, linear/sRGB, null/missing cases, alpha/cull/depth,
+необходимые данные импортера и expected checks. Для каждого утверждения —
+source/hash или явное pending; недоступный original runtime не выдумывать.
+Production shader pipeline/cache/vertex DTO не менять до DATA-001.
+Подготовка не требует остановки разработки №2. Task: GPU-002, отдельный PR.
+
+Перед началом сохранить свои изменения, проверить clean checkout, выполнить
+разрешённый fast-forward своей ветки к origin/codex/native-foundation и прочитать
+обновлённые AGENTS/TASKS. Ведущий обновляет общие remote refs; самостоятельный
+force/rebase/reset чужих данных запрещён. Новые задачи не добавлять в PR №2/№3.

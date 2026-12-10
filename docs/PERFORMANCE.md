@@ -221,3 +221,29 @@ Synthetic GPU regression подтверждает фильтрацию по pixe
 Actual Tutorial before/after PNG просмотрены. Статический кадр не измеряет
 temporal shimmer. Raw evidence хранится на D, компактный итог — в
 reports/2026-12-10-surfaces.json; [контракт и границы](SURFACE_CONTACT.md).
+
+## CPU-001: воспроизводимая отправная точка
+
+Quiet release на clean94f9b5a (CPU kernel a53c358),12logical threads,
+World::demo/AoS24/пол без obstacles/AI.64/4096/65536 bodies,serial+1/2/4/8,
+seed42,warmup120,600timed ticks,7rotated repeats.720untimed ticks каждого
+режима сверены побитно по всему state и checksum.3s без project build/audit/
+render/profile до/нет после; обычный фон Windows и частоты не изолированы.
+
+| Bodies | Serial p50,мкс | Rayon1 | Rayon2 | Rayon4 | Rayon8 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+|64|0,3|0,8|2,4|3,5|4,1|
+|4096|17,6|21,7|14,9|16,1|20,4|
+|65536|296,3|301,2|146,5|86,0|81,1|
+
+Это медианы семи per-repeat p50, не один pooled percentile. Для65536 p99:
+serial335,3/2workers314,2/4workers158,0/8workers142,6мкс. Полные trials,
+разброс и empty Instant pair в reports/2026-12-10-cpu-baseline.json.
+Pool creation/reset/warmup/validation/JSON вне таймера; dispatch внутри.
+Измерение allocations не выполнялось. Следующий CPU-002 сравнивает serial
+cutoff/chunks/layout по одинаковой работе; один этот набор не задаёт
+параметры будущего AI или всей игры и не подтверждает60FPS слабогоПК.
+
+GPU-001 принят без нового performance-прогона интегратора: исходный worker
+ABBA/profile и границы в docs/agents/agent-3/GPU-001.json. Повторно проверены
+pixel identity16cases и реальные movement routes на объединённой сборке.
