@@ -292,15 +292,23 @@ impl SceneCache {
         if bytes.len() as u64 > MAX_CACHE_BYTES {
             return Err("Scene cache grew beyond budget".into());
         }
+        Self::from_json(&bytes)
+    }
+
+    /// Validate the same bounded bytes used by scene-bound native companions.
+    pub fn from_json(bytes: &[u8]) -> Result<Self, Box<dyn Error>> {
+        if bytes.len() as u64 > MAX_CACHE_BYTES {
+            return Err("Scene cache exceeds 128 MiB".into());
+        }
         #[derive(Deserialize)]
         struct Version {
             schema: u32,
         }
-        let version: Version = serde_json::from_slice(&bytes)?;
+        let version: Version = serde_json::from_slice(bytes)?;
         if version.schema != SCHEMA {
             return Err("Unsupported native scene cache schema; reimport Tutorial with the current native-assets tool".into());
         }
-        let scene: Self = serde_json::from_slice(&bytes)?;
+        let scene: Self = serde_json::from_slice(bytes)?;
         scene.validate()?;
         Ok(scene)
     }

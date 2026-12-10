@@ -16,6 +16,7 @@ use native_engine::collision::StaticTriangleScene;
 use native_engine::ladder::{LadderInput, LadderVolume, MAX_CLIMB_PITCH, MIN_CLIMB_PITCH};
 use native_engine::motion_audio::{
     MotionMode, MotionSoundSample, MotionSoundStats, MotionSoundTracker,
+    phase::{GroundSample, NormalBranch, SourceGroundState},
 };
 use native_engine::stance::PlayerStance;
 use native_engine::terrain::HeightField;
@@ -50,6 +51,15 @@ struct Args {
     /// Load a separately imported native movement PCM bank.
     #[arg(long, requires = "scene", conflicts_with_all = ["audio_self_test", "audio_bank_test", "headless"])]
     audio_bank: Option<PathBuf>,
+    /// Exact scene-bound authored collision companion for automatic sound routing.
+    #[arg(long, requires_all = ["audio_bank", "effective_surfaces", "terrain_surfaces"], conflicts_with = "audio_surface")]
+    collision_surfaces: Option<PathBuf>,
+    /// Checked effective query policy for the settled native scene.
+    #[arg(long, requires_all = ["audio_bank", "collision_surfaces", "terrain_surfaces"], conflicts_with = "audio_surface")]
+    effective_surfaces: Option<PathBuf>,
+    /// Cooked physical terrain materials from the same scene snapshot.
+    #[arg(long, requires_all = ["audio_bank", "collision_surfaces", "effective_surfaces"], conflicts_with = "audio_surface")]
+    terrain_surfaces: Option<PathBuf>,
     /// Verify original bank clips through native output, then exit before Vulkan.
     #[arg(long, conflicts_with_all = ["scene", "headless", "load", "save", "frames", "capture", "player_smoke", "audio_self_test"])]
     audio_bank_test: Option<PathBuf>,
@@ -201,6 +211,7 @@ struct MeshReport {
 #[derive(serde::Serialize)]
 struct PlayerReport {
     audio: Option<audio::PlaybackReport>,
+    audio_contacts: Option<audio::contacts::ContactReport>,
     audio_surface_override: Option<String>,
     motion_sound: MotionSoundStats,
     motion_sound_errors: u64,
@@ -373,6 +384,8 @@ struct App {
     motion_sound: MotionSoundTracker,
     motion_sound_errors: u64,
     playback: Option<audio::Playback>,
+    contacts: Option<audio::contacts::ContactWorld>,
+    source_ground: SourceGroundState<audio::contacts::SurfaceToken>,
     audio_listener: [f32; 3],
     camera_motion: CameraMotion,
     camera_height: CameraHeight,
@@ -443,6 +456,10 @@ impl App {
     fn player_report(&self) -> PlayerReport {
         PlayerReport {
             audio: self.playback.as_ref().map(audio::Playback::report),
+            audio_contacts: self
+                .contacts
+                .as_ref()
+                .map(audio::contacts::ContactWorld::report),
             audio_surface_override: self.args.audio_surface.clone(),
             motion_sound: self.motion_sound.stats(),
             motion_sound_errors: self.motion_sound_errors,
@@ -499,6 +516,28 @@ impl App {
                 self.mouse_captured = false;
             }
             window.set_cursor_visible(!self.mouse_captured);
+        }
+    }
+    fn check_sound_ground(
+        &mut self,
+        feet: [f32; 3],
+        controller_grounded: bool,
+    ) -> Option<GroundSample<audio::contacts::SurfaceToken>> {
+        let contacts = self.contacts.as_mut()?;
+        let meshes = self.triangle_scene.as_ref()?;
+        match contacts.query(
+            feet,
+            controller_grounded,
+            &self.world.obstacles,
+            meshes,
+            self.terrain.as_ref(),
+        ) {
+            Ok(sample) => Some(sample),
+            Err(_) => {
+                self.motion_sound_errors = self.motion_sound_errors.saturating_add(1);
+                // A failed observation is silent and never restores the old surface.
+                GroundSample::new(feet, false, None).ok()
+            }
         }
     }
     fn step_player(&mut self) {
@@ -558,6 +597,10 @@ impl App {
         let previous = self.player.position;
         let grounded = self.player.grounded;
         let was_climbing = self.player.is_climbing();
+        // Keep the source cache snapshot and material pose before movement.
+        // Querying geometry updates diagnostics, never this source cache.
+        let source_was_grounded = self.source_ground.cached_grounded();
+        let pre_sound_ground = self.check_sound_ground(previous, grounded);
         let ladder_input = LadderInput {
             view_forward: [self.yaw.sin(), -self.yaw.cos()],
             forward: if self.args.player_smoke {
@@ -641,8 +684,60 @@ impl App {
         }
         self.crouch_ticks += u64::from(self.player.stance() == PlayerStance::Crouch);
         self.prone_ticks += u64::from(self.player.stance() == PlayerStance::Prone);
-        // Read-only observation after the fixed physics tick. The ladder's Tile
-        // surface is source-confirmed; ordinary ground awaits CONTENT-005 mapping.
+        let source_outcome = if self.contacts.is_some() {
+            if climbing {
+                let sample = self
+                    .contacts
+                    .as_mut()
+                    .and_then(|contacts| contacts.ladder(previous).ok());
+                if let Some(sample) = sample {
+                    self.source_ground.record_single_check(sample)
+                }
+                sample.map(
+                    |current| native_engine::motion_audio::phase::GroundPhaseOutcome {
+                        current,
+                        landing: None,
+                    },
+                )
+            } else if let Some(pre) = pre_sound_ground {
+                let post = if !source_was_grounded {
+                    self.check_sound_ground(self.player.position, self.player.grounded)
+                } else {
+                    None
+                };
+                match self
+                    .source_ground
+                    .begin(pre)
+                    .finish(NormalBranch::MoveAndLanding, post)
+                {
+                    Ok(outcome) => Some(outcome),
+                    Err(_) => {
+                        self.motion_sound_errors = self.motion_sound_errors.saturating_add(1);
+                        None
+                    }
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        };
+        let sound_grounded = if self.contacts.is_some() {
+            source_outcome.is_some_and(|outcome| outcome.current.grounded())
+        } else {
+            self.player.grounded
+        };
+        let landing_impact = if was_climbing || climbing {
+            None
+        } else if self.contacts.is_some() {
+            source_outcome
+                .and_then(|outcome| outcome.landing)
+                .and(self.player.move_vertical_velocity())
+        } else {
+            self.player.landing_impact()
+        };
+        // Source material is retained from PRE or POST according to the old
+        // source cache, while the event is emitted from the current player pose.
         let sound_sample = MotionSoundSample {
             now: (self.player_ticks + 1) as f64 * f64::from(native_engine::FIXED_DT),
             nominal_speed: if climbing {
@@ -658,17 +753,17 @@ impl App {
             } else {
                 MotionMode::Ground
             },
-            grounded: self.player.grounded,
-            landing_impact: if was_climbing || climbing {
-                None
-            } else {
-                self.player.landing_impact()
-            },
+            grounded: sound_grounded,
+            landing_impact,
             is_resimulating: false,
             sneaky_mastery: 0.0,
             position: self.player.position,
         };
-        let surface = if climbing {
+        let surface = if let Some(contacts) = &self.contacts {
+            source_outcome
+                .and_then(|outcome| outcome.current.material())
+                .and_then(|token| contacts.material_name(token))
+        } else if climbing {
             Some("Tile")
         } else {
             self.args.audio_surface.as_deref()
@@ -1045,7 +1140,45 @@ fn run() -> Result<(), Box<dyn Error>> {
         println!("{json}");
         return Ok(());
     }
-    let imported_scene = args.scene.as_deref().map(SceneCache::load).transpose()?;
+    let scene_bytes = args
+        .scene
+        .as_deref()
+        .map(|path| {
+            audio::contacts::read_bounded(path, native_assets::cache::MAX_CACHE_BYTES)
+                .map_err(std::io::Error::other)
+        })
+        .transpose()?;
+    let imported_scene = scene_bytes
+        .as_deref()
+        .map(SceneCache::from_json)
+        .transpose()?;
+    let mut contacts =
+        match (
+            &args.collision_surfaces,
+            &args.effective_surfaces,
+            &args.terrain_surfaces,
+        ) {
+            (Some(collision), Some(effective), Some(terrain)) => Some(
+                audio::contacts::ContactWorld::load(
+                    collision,
+                    effective,
+                    terrain,
+                    scene_bytes
+                        .as_deref()
+                        .ok_or("Audio contacts require scene bytes")?,
+                )
+                .map_err(std::io::Error::other)?,
+            ),
+            (None, None, None) => None,
+            _ => return Err(
+                "Automatic audio requires collision, effective and terrain surface caches together"
+                    .into(),
+            ),
+        };
+    if args.audio_bank.is_some() && args.audio_surface.is_none() && contacts.is_none() {
+        return Err("Movement audio requires scene-bound surface caches; import and pass --collision-surfaces, --effective-surfaces and --terrain-surfaces".into());
+    }
+    drop(scene_bytes);
     let mut world = if let Some(scene) = &imported_scene {
         let mut world = World::demo(42, 0);
         world.obstacles = scene
@@ -1136,6 +1269,23 @@ fn run() -> Result<(), Box<dyn Error>> {
     let initial_eye_height = player.eye_height();
     let audio_listener =
         (Vec3::from_array(player.position) + Vec3::Y * initial_eye_height).to_array();
+    let mut source_ground = SourceGroundState::new();
+    if let (Some(contacts), Some(meshes)) = (&mut contacts, &triangle_scene) {
+        // One loading-time check before controls are enabled, matching the
+        // source blocked-loading branch rather than inventing an initial flag.
+        let initial = contacts
+            .query(
+                player.position,
+                player.grounded,
+                &world.obstacles,
+                meshes,
+                terrain.as_ref(),
+            )
+            .map_err(std::io::Error::other)?;
+        source_ground
+            .begin(initial)
+            .finish(NormalBranch::LocalLoadingBlocked, None)?;
+    }
     let playback = args
         .audio_bank
         .as_deref()
@@ -1159,6 +1309,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         motion_sound: MotionSoundTracker::new(0.0)?,
         motion_sound_errors: 0,
         playback,
+        contacts,
+        source_ground,
         audio_listener,
         camera_motion,
         camera_height: CameraHeight::new(initial_eye_height),

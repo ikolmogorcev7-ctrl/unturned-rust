@@ -1,5 +1,6 @@
 //! Native playback of separately imported original PCM and explicit diagnostic tones.
 mod backend;
+pub(crate) mod contacts;
 mod mixer;
 mod route;
 mod selection;

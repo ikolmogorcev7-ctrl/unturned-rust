@@ -273,10 +273,26 @@ fn invalid_workers_and_zero_limits_are_rejected_before_launch() {
 fn audio_bank_and_scene_paths_are_forwarded_as_separate_os_arguments() {
     let scene = "Tutorial ' & тест.native-scene.json";
     let bank = "Original sounds ' & тест.native-audio.bank";
+    let collision = "Collision ' & тест.json";
+    let effective = "Effective ' & тест.json";
+    let terrain = "Terrain ' & тест.json";
     let output = launcher()
         .arg("--client")
         .arg(stub_client())
-        .args(["play", "--scene", scene, "--audio-bank", bank, "--uncapped"])
+        .args([
+            "play",
+            "--scene",
+            scene,
+            "--audio-bank",
+            bank,
+            "--collision-surfaces",
+            collision,
+            "--effective-surfaces",
+            effective,
+            "--terrain-surfaces",
+            terrain,
+            "--uncapped",
+        ])
         .output()
         .unwrap();
     assert!(output.status.success(), "{output:?}");
@@ -290,4 +306,37 @@ fn audio_bank_and_scene_paths_are_forwarded_as_separate_os_arguments() {
         args.windows(2)
             .any(|pair| pair == ["ARG:--audio-bank", &format!("ARG:{bank}")])
     );
+    for (flag, path) in [
+        ("--collision-surfaces", collision),
+        ("--effective-surfaces", effective),
+        ("--terrain-surfaces", terrain),
+    ] {
+        assert!(
+            args.windows(2)
+                .any(|pair| pair == [&format!("ARG:{flag}"), &format!("ARG:{path}")])
+        );
+    }
+}
+
+#[test]
+fn incomplete_automatic_sound_paths_fail_before_launching_the_client() {
+    for args in [
+        vec!["play", "--effective-surfaces", "missing.json"],
+        vec!["play", "--scene", "scene.json", "--audio-bank", "bank.bin"],
+        vec![
+            "play",
+            "--scene",
+            "scene.json",
+            "--audio-bank",
+            "bank.bin",
+            "--collision-surfaces",
+            "collision.json",
+            "--effective-surfaces",
+            "effective.json",
+        ],
+    ] {
+        let output = launcher().args(args).output().unwrap();
+        assert_eq!(output.status.code(), Some(2));
+        assert!(output.stdout.is_empty());
+    }
 }

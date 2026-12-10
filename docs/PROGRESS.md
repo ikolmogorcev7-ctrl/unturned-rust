@@ -1440,3 +1440,30 @@ apt видел только Microsoft repository;8dev packages не найден
 Linux workflow labels закреплены ubuntu-24.04 по официальному runner catalog,
 все Rust/MSRV/Vulkan checks и команды сохранены. Новый CI после push ожидается.
 Receipt: reports/2026-12-11-ci-environment.json. Root ordinary audio ещё в работе.
+
+## AUDIOC4 — подключение native surfaces, 11 декабря 2026
+
+Реализован отдельный immutable effective companion schema1, exact C1 bytes/scene/
+witness bindings, explicit settled-static-intact context. Изменять authored C1
+query meaning не пришлось. Native codec15no-default tests PASS. Private compiler
+поддерживает audited6 Tutorial GUID profiles, полный witness/owner/definition
+joins и source fingerprints;8compiler+1IO tests PASS. Fresh original cook PASS:
+49records/29included/20layer17excluded, terrain20/Ground enabled вявномnative
+контексте; witnessSHA2d330ce4 и collisionSHA996ca280 прежние. Source before/after
+и fresh C1 placement replay проверены. Effectiveoutput26770bytes толькоD.
+
+Client adapter подключён кsourcephase иnativebank безdiagnostic surfaceoverride;
+плотные flags/token IDs создаютсянаstartup, successfulquery безIO/alloc/locks.
+8synthetic contact tests PASS (unknownocclusion,17mask,Groundqueryfeet/nativeZ,
+CCTmiss/bindings/ladder). Source loading-timeprecheck priming не inventsflag.
+Player.move_vertical_velocity сохраняетworkingvelocity доcollisionzero, не
+толькоnative descending edge; mathmovement unchanged. Launcher forwards3cache
+paths, strict CLI triples; nativeScene теперьпарситсяизтехжебайтовдляbinding.
+Source auditor/cache+producer review и independentclientreview noP1/P2.
+Fixed60observer/finite terrain/wholeUnityruntimeparity по-прежнемуограничения.
+
+Fmt/Clippyworkspace-Dwarnings PASS27.78s. Полныйworkspace/release/original
+scriptedgameplay/nativeoutput/validation иCI ещё впереди. Desktopнеобновлён.
+Предыдущий CI environment coordination58f7bf7 source CI48670780967 SUCCESS;
+ошибкаPR934e69f быладоcargoнаUbuntu26apt repo, неsource regression. Новые задачи
+агентов CONTENT008/GPU009 опубликованы; их exports/rendererreference rootнеправит.

@@ -141,6 +141,31 @@ fn invalid_cli_inputs_fail_before_starting_a_run() {
         ],
         vec!["--audio-surface", "Tile"],
         vec!["--audio-test-surface", "Tile"],
+        vec!["--effective-surfaces", "missing.json"],
+        vec![
+            "--scene",
+            "scene.json",
+            "--audio-bank",
+            "bank.bin",
+            "--collision-surfaces",
+            "collision.json",
+            "--effective-surfaces",
+            "effective.json",
+        ],
+        vec![
+            "--scene",
+            "scene.json",
+            "--audio-bank",
+            "bank.bin",
+            "--collision-surfaces",
+            "collision.json",
+            "--effective-surfaces",
+            "effective.json",
+            "--terrain-surfaces",
+            "terrain.json",
+            "--audio-surface",
+            "Tile",
+        ],
     ] {
         let output = client().args(&args).output().unwrap();
         assert_eq!(output.status.code(), Some(2), "arguments: {args:?}");

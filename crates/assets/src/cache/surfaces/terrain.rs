@@ -87,6 +87,8 @@ pub struct TerrainTile {
 pub struct TerrainSample<'a> {
     pub tile: [i32; 2],
     pub cell: [usize; 2],
+    /// Stable palette index for callers retaining a small token rather than a borrow.
+    pub material_index: Option<usize>,
     /// None means the source tile is absent. A selected unknown material remains
     /// Some(Pending), so callers cannot confuse it with an absent tile.
     pub material: Option<&'a TerrainMaterial>,
@@ -309,17 +311,18 @@ impl TerrainSurfaces {
                 .clamp(0., (RESOLUTION - 1) as f32);
             cell_xz[axis] = cell as usize;
         }
-        let material = self
+        let material_index = self
             .tiles
             .binary_search_by_key(&tile_coord, |tile| tile.coord)
             .ok()
             .map(|index| {
-                &self.palette
-                    [usize::from(self.tiles[index].cells[cell_xz[1] * RESOLUTION + cell_xz[0]])]
+                usize::from(self.tiles[index].cells[cell_xz[1] * RESOLUTION + cell_xz[0]])
             });
+        let material = material_index.map(|index| &self.palette[index]);
         Ok(TerrainSample {
             tile: tile_coord,
             cell: cell_xz,
+            material_index,
             material,
         })
     }

@@ -7,6 +7,9 @@
 /// Cooked terrain field has its own format; collision companion schema stays1.
 pub mod terrain;
 
+/// Effective query facts for an explicit frozen native context, separate from authored C1.
+pub mod runtime;
+
 use super::{
     MAX_CACHE_BYTES, SCHEMA as SCENE_SCHEMA, SceneCache,
     materials::{SourceObjectId, SourceOrigin},

@@ -25,8 +25,14 @@ enum Action {
         #[arg(long)]
         scene: Option<PathBuf>,
         /// Load an imported native movement PCM bank with the scene.
-        #[arg(long, requires = "scene")]
+        #[arg(long, requires_all = ["scene", "collision_surfaces", "effective_surfaces", "terrain_surfaces"])]
         audio_bank: Option<PathBuf>,
+        #[arg(long, requires_all = ["audio_bank", "effective_surfaces", "terrain_surfaces"])]
+        collision_surfaces: Option<PathBuf>,
+        #[arg(long, requires_all = ["audio_bank", "collision_surfaces", "terrain_surfaces"])]
+        effective_surfaces: Option<PathBuf>,
+        #[arg(long, requires_all = ["audio_bank", "collision_surfaces", "effective_surfaces"])]
+        terrain_surfaces: Option<PathBuf>,
         /// Prefer uncapped presentation for GPU measurements.
         #[arg(long)]
         uncapped: bool,
@@ -92,6 +98,9 @@ fn run(cli: Cli) -> Result<i32, String> {
         uncapped: false,
         scene: None,
         audio_bank: None,
+        collision_surfaces: None,
+        effective_surfaces: None,
+        terrain_surfaces: None,
     }) {
         Action::Play {
             frames,
@@ -99,6 +108,9 @@ fn run(cli: Cli) -> Result<i32, String> {
             uncapped,
             scene,
             audio_bank,
+            collision_surfaces,
+            effective_surfaces,
+            terrain_surfaces,
         } => {
             let mut args = vec!["--workers".into(), workers.to_string().into()];
             if let Some(scene) = scene {
@@ -106,6 +118,15 @@ fn run(cli: Cli) -> Result<i32, String> {
             }
             if let Some(bank) = audio_bank {
                 args.extend(["--audio-bank".into(), bank.into_os_string()]);
+            }
+            for (name, path) in [
+                ("--collision-surfaces", collision_surfaces),
+                ("--effective-surfaces", effective_surfaces),
+                ("--terrain-surfaces", terrain_surfaces),
+            ] {
+                if let Some(path) = path {
+                    args.extend([name.into(), path.into_os_string()]);
+                }
             }
             if uncapped {
                 args.push("--uncapped".into());

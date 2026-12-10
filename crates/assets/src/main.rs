@@ -22,6 +22,28 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Cook effective ground-query facts for the settled native Tutorial scene.
+    #[cfg(feature = "import-bundles")]
+    ImportEffectiveSurfaces {
+        installation: PathBuf,
+        #[arg(long)]
+        scene: PathBuf,
+        #[arg(long)]
+        collision_surfaces: PathBuf,
+        #[arg(long)]
+        scratch: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
+    /// Cook normal-context physical terrain material cells without Unity runtime.
+    #[cfg(feature = "import-bundles")]
+    ImportTerrainSurfaces {
+        installation: PathBuf,
+        #[arg(long)]
+        scene: PathBuf,
+        #[arg(long)]
+        output: PathBuf,
+    },
     /// Decode original movement clips into a separate native PCM bank.
     #[cfg(feature = "import-bundles")]
     ImportMovementAudio {
@@ -475,6 +497,60 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     match cli.command {
         #[cfg(feature = "import-bundles")]
+        Action::ImportEffectiveSurfaces {
+            installation,
+            scene,
+            collision_surfaces,
+            scratch,
+            output,
+        } => {
+            let scene = read_native(&scene, native_assets::cache::MAX_CACHE_BYTES)?;
+            let collision = read_native(
+                &collision_surfaces,
+                native_assets::cache::surfaces::MAX_JSON_BYTES as u64,
+            )?;
+            let result =
+                native_assets::audio_inventory::surface_map::runtime::write_tutorial_effective(
+                    &installation,
+                    &scratch,
+                    &scene,
+                    &collision,
+                    &output,
+                )?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "output":output,"scene_sha256":result.binding().scene_sha256(),
+                    "collision_sha256":result.collision_sha256(),"witness_sha256":result.witness_sha256(),
+                    "records":result.records().len(),"included":result.records().iter().filter(|r|r.included()).count(),
+                    "context":result.context(),"terrain_included":result.terrain().included(),
+                }))?
+            );
+            Ok(true)
+        }
+        #[cfg(feature = "import-bundles")]
+        Action::ImportTerrainSurfaces {
+            installation,
+            scene,
+            output,
+        } => {
+            let scene = read_native(&scene, native_assets::cache::MAX_CACHE_BYTES)?;
+            let result =
+                native_assets::audio_inventory::surface_map::terrain::write_tutorial_terrain(
+                    &installation,
+                    &scene,
+                    &output,
+                )?;
+            println!(
+                "{}",
+                serde_json::to_string_pretty(&serde_json::json!({
+                    "output":output,"tiles":result.tiles().len(),"palette":result.palette().len(),
+                    "scene_sha256":result.binding().scene_sha256(),
+                }))?
+            );
+            Ok(true)
+        }
+        #[cfg(feature = "import-bundles")]
         Action::ImportMovementAudio {
             installation,
             scratch,
@@ -707,6 +783,20 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             Ok(true)
         }
     }
+}
+
+#[cfg(feature = "import-bundles")]
+fn read_native(path: &Path, limit: u64) -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+    let file = fs::File::open(path)?;
+    if file.metadata()?.len() > limit {
+        return Err("Native input exceeds byte budget".into());
+    }
+    let mut bytes = Vec::new();
+    file.take(limit + 1).read_to_end(&mut bytes)?;
+    if bytes.len() as u64 > limit {
+        return Err("Native input grew beyond byte budget".into());
+    }
+    Ok(bytes)
 }
 
 fn main() -> ExitCode {

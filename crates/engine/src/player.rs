@@ -88,6 +88,8 @@ pub struct Player {
     pub grounded: bool,
     /// Per-tick native landing diagnostic, separate from gameplay physics.
     last_landing_impact: Option<f32>,
+    /// Per-tick ordinary movement velocity before collision response.
+    last_move_vertical_velocity: Option<f32>,
     /// Time remaining at the current SDK jump velocity. Vertical motion is
     /// integrated over this piecewise source curve while collision stays 60 Hz.
     /// Walking off a ledge still uses the prototype's ordinary fixed-tick fall.
@@ -115,6 +117,7 @@ impl Player {
             velocity: [0.0; 3],
             grounded: false,
             last_landing_impact: None,
+            last_move_vertical_velocity: None,
             source_jump_remaining: None,
             jump_takeoff_y: None,
             climbing_ladder: None,
@@ -140,6 +143,7 @@ impl Player {
             velocity: [0.0; 3],
             grounded: false,
             last_landing_impact: None,
+            last_move_vertical_velocity: None,
             source_jump_remaining: None,
             jump_takeoff_y: None,
             climbing_ladder: None,
@@ -170,6 +174,15 @@ impl Player {
     /// identity, or confirmation that a source landing sound should be played.
     pub fn landing_impact(&self) -> Option<f32> {
         self.last_landing_impact
+    }
+
+    /// Native ordinary-tick vertical velocity after gravity/source-jump
+    /// integration, before contacts or step/snap candidates can alter it.
+    /// Available for ascent, descent and grounded movement; None before the
+    /// first tick or on the active ladder path. This does not imply a landing.
+    /// The native 60 Hz integrator is not exact Unity CheckedMove velocity.
+    pub fn move_vertical_velocity(&self) -> Option<f32> {
+        self.last_move_vertical_velocity
     }
 
     pub fn height(&self) -> f32 {
@@ -272,6 +285,7 @@ impl Player {
     /// are not obstacles. Static AABBs retain their exact solid box geometry.
     pub fn step(&mut self, input: PlayerInput, obstacles: &[Aabb]) {
         self.last_landing_impact = None;
+        self.last_move_vertical_velocity = None;
         self.clear_ladder_state();
         self.step_on_surface(input, obstacles, None, None);
     }
@@ -289,6 +303,7 @@ impl Player {
         terrain: &HeightField,
     ) {
         self.last_landing_impact = None;
+        self.last_move_vertical_velocity = None;
         self.clear_ladder_state();
         self.step_on_surface(input, obstacles, Some(terrain), None);
     }
@@ -304,6 +319,7 @@ impl Player {
         scene: &StaticTriangleScene,
     ) {
         self.last_landing_impact = None;
+        self.last_move_vertical_velocity = None;
         self.clear_ladder_state();
         self.step_on_surface(input, obstacles, Some(terrain), Some(scene));
     }
@@ -331,6 +347,7 @@ impl Player {
     ) {
         // Active attachment can return before the ordinary surface path.
         self.last_landing_impact = None;
+        self.last_move_vertical_velocity = None;
         self.clamp_for_surface(Some(terrain));
         let hit = self
             .stance
@@ -452,6 +469,7 @@ impl Player {
         scene: Option<&StaticTriangleScene>,
     ) {
         self.last_landing_impact = None;
+        self.last_move_vertical_velocity = None;
         let was_grounded = self.grounded;
         self.consume_stance_request(obstacles, terrain, scene);
         self.advance_stance_clock();
@@ -625,6 +643,7 @@ impl Player {
         self.last_landing_impact =
             (!was_grounded && self.grounded && planned_vertical_velocity < 0.0)
                 .then_some(planned_vertical_velocity);
+        self.last_move_vertical_velocity = Some(planned_vertical_velocity);
     }
 
     fn descending_jump_step(
@@ -1027,6 +1046,37 @@ mod landing_impact_tests {
     }
 
     #[test]
+    fn ascending_ordinary_tick_reports_velocity_without_a_landing() {
+        let mut player = Player::spawn([0.0, 5.0, 0.0]);
+        assert_eq!(player.move_vertical_velocity(), None);
+        assert_eq!(
+            Player::spawn_on_terrain([0.0, 5.0, 0.0], &flat_terrain()).move_vertical_velocity(),
+            None
+        );
+        player.velocity[1] = 4.0;
+        player.step(PlayerInput::default(), &[]);
+        let expected = 4.0 - GRAVITY * FIXED_DT;
+        assert!(expected > 0.0 && !player.grounded);
+        assert_eq!(player.move_vertical_velocity(), Some(expected));
+        assert_eq!(player.landing_impact(), None);
+    }
+
+    #[test]
+    fn airborne_descent_refreshes_move_velocity_before_any_ground_contact() {
+        let mut player = Player::spawn([0.0, 5.0, 0.0]);
+        player.velocity[1] = -3.0;
+        for _ in 0..3 {
+            let expected = player.velocity[1] - GRAVITY * FIXED_DT;
+            player.last_move_vertical_velocity = Some(99.0);
+            player.step(PlayerInput::default(), &[]);
+            assert!(!player.grounded);
+            assert!(expected < 0.0);
+            assert_eq!(player.move_vertical_velocity(), Some(expected));
+            assert_eq!(player.landing_impact(), None);
+        }
+    }
+
+    #[test]
     fn floor_contact_retains_integrated_velocity_for_exactly_one_tick() {
         let mut player = Player::spawn([0.0, 0.05, 0.0]);
         assert_eq!(player.landing_impact(), None);
@@ -1037,8 +1087,10 @@ mod landing_impact_tests {
         assert_eq!(player.position[1], 0.0);
         assert_eq!(player.velocity[1], 0.0);
         assert_eq!(player.landing_impact(), Some(expected));
+        assert_eq!(player.move_vertical_velocity(), Some(expected));
         player.step(PlayerInput::default(), &[]);
         assert_eq!(player.landing_impact(), None);
+        assert_eq!(player.move_vertical_velocity(), Some(-GRAVITY * FIXED_DT));
     }
 
     #[test]
@@ -1054,6 +1106,10 @@ mod landing_impact_tests {
         assert!((player.position[1] - 1.0).abs() < 0.001);
         assert_eq!(player.velocity[1], 0.0);
         assert_eq!(player.landing_impact(), Some(-3.0 - GRAVITY * FIXED_DT));
+        assert_eq!(
+            player.move_vertical_velocity(),
+            Some(-3.0 - GRAVITY * FIXED_DT)
+        );
     }
 
     #[test]
@@ -1064,6 +1120,7 @@ mod landing_impact_tests {
             let was_grounded = player.grounded;
             let expected = (player.velocity[1] - GRAVITY * FIXED_DT).max(-TERMINAL_SPEED);
             player.step(PlayerInput::default(), &[]);
+            assert_eq!(player.move_vertical_velocity(), Some(expected));
             if !was_grounded && player.grounded {
                 landings += 1;
                 assert_eq!(player.landing_impact(), Some(expected));
@@ -1086,6 +1143,11 @@ mod landing_impact_tests {
         );
         assert!(!jumper.grounded);
         assert_eq!(jumper.landing_impact(), None);
+        assert!(
+            jumper
+                .move_vertical_velocity()
+                .is_some_and(|value| value > 0.0)
+        );
         let mut landings = 0;
         for _ in 0..120 {
             jumper.step(PlayerInput::default(), &[]);
@@ -1106,6 +1168,10 @@ mod landing_impact_tests {
         assert!(!rising.grounded);
         assert_eq!(rising.velocity[1], 0.0, "fixture must hit the ceiling");
         assert_eq!(rising.landing_impact(), None);
+        assert_eq!(
+            rising.move_vertical_velocity(),
+            Some(4.0 - GRAVITY * FIXED_DT)
+        );
     }
 
     #[test]
@@ -1116,6 +1182,7 @@ mod landing_impact_tests {
             let mut player = Player::spawn_on_terrain([0.0, 0.05, 0.0], &terrain);
             player.velocity[1] = -3.0;
             for tick in 0..2 {
+                player.last_move_vertical_velocity = Some(99.0);
                 if with_scene {
                     player.step_on_scene(PlayerInput::default(), &[], &terrain, &scene);
                 } else {
@@ -1124,8 +1191,13 @@ mod landing_impact_tests {
                 assert!(player.grounded);
                 if tick == 0 {
                     assert_eq!(player.landing_impact(), Some(-3.0 - GRAVITY * FIXED_DT));
+                    assert_eq!(
+                        player.move_vertical_velocity(),
+                        Some(-3.0 - GRAVITY * FIXED_DT)
+                    );
                 } else {
                     assert_eq!(player.landing_impact(), None);
+                    assert_eq!(player.move_vertical_velocity(), Some(-GRAVITY * FIXED_DT));
                 }
             }
         }
@@ -1155,6 +1227,7 @@ mod landing_impact_tests {
         // Simulate an earlier frame's diagnostic before candidate cloning.
         player.last_landing_impact = Some(-99.0);
         for _ in 0..70 {
+            player.last_move_vertical_velocity = Some(99.0);
             player.step_on_scene(
                 PlayerInput {
                     wish_direction: [-1.0, 0.0],
@@ -1166,6 +1239,7 @@ mod landing_impact_tests {
             );
             assert!(player.grounded, "fixture must follow the descending stairs");
             assert_eq!(player.landing_impact(), None);
+            assert_eq!(player.move_vertical_velocity(), Some(-GRAVITY * FIXED_DT));
         }
         assert_eq!(player.position[1], 0.0);
     }
@@ -1184,6 +1258,7 @@ mod landing_impact_tests {
         let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
         for forward in [1.0, 0.0] {
             player.last_landing_impact = Some(-99.0);
+            player.last_move_vertical_velocity = Some(99.0);
             player.step_on_scene_with_ladders(
                 PlayerInput::default(),
                 LadderInput {
@@ -1197,8 +1272,10 @@ mod landing_impact_tests {
             );
             assert!(player.is_climbing());
             assert_eq!(player.landing_impact(), None);
+            assert_eq!(player.move_vertical_velocity(), None);
         }
         player.last_landing_impact = Some(-99.0);
+        player.last_move_vertical_velocity = Some(99.0);
         player.grounded = true;
         player.position = [4.0, 0.0, 4.0];
         player.velocity = [0.0; 3];
@@ -1215,5 +1292,6 @@ mod landing_impact_tests {
         );
         assert!(!player.is_climbing());
         assert_eq!(player.landing_impact(), None);
+        assert_eq!(player.move_vertical_velocity(), Some(-GRAVITY * FIXED_DT));
     }
 }
