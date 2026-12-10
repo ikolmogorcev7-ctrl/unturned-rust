@@ -4,7 +4,9 @@ Task: CONTENT-004. Агент №2, 10 декабря 2026.
 Назначенная база: `312907a4835d21d66b2e7f8920ed298fb2896589010c576fa422509fe5247fbb`.
 SDK revision: `c8f74c43e229e0510f246b17c0650c050ae0d203`.
 Точные SDK paths, строки и 14 source hashes — в [CONTENT-004-SDK.md](CONTENT-004-SDK.md).
-Итоговые проверки и exact final head — в [STATUS.md](STATUS.md).
+Source validation head: `3e6094197cfd9ea07740a38ef988ee7840df05d3a0b683be2bdd0049f7fb21db`.
+Итоговые проверки — в [STATUS.md](STATUS.md) и [metadata receipt](CONTENT-004.json).
+Exact final head/CI — в новом [draft PR9](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/9).
 
 ## Область и запуск
 
@@ -83,8 +85,9 @@ Source/output/scratch guards отвергают symlink/reparse traversal, вы�
 JSON ограничен 4 MiB и публикуется create-new через временный файл.
 Исходная установка не изменяется. UnityFS временно распаковывается в private
 scratch; декодированный PCM остаётся исключительно в памяти и на диск не пишется.
-Реальные отчёты, encoded audio, raw PCM, контейнеры и SDK source payload в Git
-не добавляются. Наличие локальной установки не устанавливает права на её контент;
+Полные runtime отчёты, encoded audio, raw PCM, контейнеры и SDK source payload в Git
+не добавляются. Компактная CONTENT-004.json содержит только проверочные метаданные,
+source hashes и ссылки. Наличие локальной установки не устанавливает права на её контент;
 `rights_status` остаётся `not_assessed-local-audit-only`.
 
 ## Бюджеты и смысл статусов
@@ -117,7 +120,7 @@ scratch; декодированный PCM остаётся исключител�
 
 ## Первый реальный прогон v1
 
-По результату ведущего: strict PASS, 26 sources, 24 surfaces, 72 bindings
+Первый source run Agent2: strict PASS, 26 sources, 24 surfaces, 72 bindings
 (64 `authored_reference` + 8 `no_authored_definition`), 29 definitions,
 366 clips, 0 blockers. Все клипы — FSB5 Vorbis / 48000 Hz / mono / load_type 0;
 payload ranges суммарно 1292544 bytes, durations 0.15075–1.1353958333333334 s.
@@ -136,10 +139,21 @@ signed PCM16 LE, 24156 PCM bytes, finite samples, peak_abs 0.61260986328125.
 | Encoded payload SHA-256 | `6a9bc5cfebc2efd8484037bd5dbf5f51097fba8c66556bd87fc961f288d6e33b` |
 | PCM SHA-256 | `9d4c3be6eb232c31e9b76b368491ba98b573c6d16a69b3c8d5b61f71d805a7f0` |
 
-Это первый source run, не final-head receipt. Финальное повторение source audit,
-хеш итогового отчёта, повторное подтверждение source SHA и final CI пока pending;
-их заполняет ведущий после оставшихся semantic/source-audit правок. Private JSON
-остаётся в собственном Agent2 outputs на D.
+Финальные strict v4/v5 дополнительно включают BonesRef:27sources,24surfaces,
+72bindings,29OneShot definitions,1effect prefab/AudioSource,367AudioClips,0blockers.
+Bone AudioClip `Bones`:Vorbis48000Hz/stereo,21888frames/0.456s,
+CompressedInMemory; offset10534656/7008bytes, payloadSHA256
+`5a0c928352943d905af94f9f33b678940ee676f0cd7793b4d0a48bfe38aa7c9d`.
+Метаданные Bones проверены; единственный минимальный decode остаётся grasswalk06.
+Общий encoded payload1299552bytes. SourceOneShotAudio key у Bones.dat отсутствует;
+добавление такого ключа потребует отдельного audited AudioReference traversal.
+
+Два полных отчёта побайтно воспроизводимы по длине877208bytes и SHA-256
+`d68d73e5978556ac7cddf19cb9ba437c18e11f2bade70a386ba98b299a0708c6`.
+Они находятся в own Agent2 outputs как content-004-movement-audio-v4.json/v5.json;
+source_version=installed-version-unverified, --decode-one --strict. Все27source
+hashes перепроверены, core и прежний validated schema2 cache не изменены.
+Конкретные identities/object/payload/PCM hashes и источники — CONTENT-004.json.
 
 ## Зависимости и проверки
 
@@ -149,6 +163,10 @@ MetalLow_Run, `Metal_Dynamic` → MetalHigh_Walk/MetalHigh_Run; `Metal_Slip`
 отсутствие металлических шагов. MetalBase задаёт BipedLand, который наследуют
 оба варианта. Эти различия сохранены в bindings и проверяются отдельной
 synthetic регрессией.
+
+В оригинальных OneShot definitions сохранены clip slots:MetalHigh_Run20,
+MetalHigh_Walk10,MetalLow_Run27,MetalLow_Walk16. Их AudioClip ссылки входят
+в общий inventory, а не заменяются клипом grasswalk, выбранным для minimal decode.
 
 `m_LoadType` сохранён и как raw integer, и как проверенное имя:0DecompressOnLoad,
 1CompressedInMemory,2Streaming; unknown остаётся unmapped. Основание:
@@ -177,7 +195,10 @@ Synthetic scope: missing/duplicate/null refs и fallback/cycles; strict resource
 и external PPtr aliases; malformed counts/offsets/RIFF/FSB; multisubsound и
 unknown codecs; input/output/duration caps; float NaN/Inf; generated PCM frame
 counts/hash; source/output/reparse guards. Fixtures генерируются тестами и не
-содержат оригинальные звуки. Предварительные decode tests: 6 PASS, по сообщению
-ведущего; итоговые counts, fmt/Clippy/workspace/no-default/release/ownership и
-точный CI результат фиксируются только в [STATUS.md](STATUS.md) после запуска.
+содержат оригинальные звуки. На source validation head прошли fmt,
+Clippy-Dwarnings,400workspace ordinary invocations (24 reused modules), release,
+85no-default assets library и26ownership policy cases. CONTENT-004 добавляет
+29Windows unit tests +1CLI test; Unix дополнительно проверяет source symlink.
+Полный original audit повторён дважды с одинаковым hash. Final PR CI включает
+Windows/Ubuntu/Vulkan/MSRV1.88; exact head и его статус записаны в PR9.
 GPU/playback/performance parity этим этапом не проверены.
