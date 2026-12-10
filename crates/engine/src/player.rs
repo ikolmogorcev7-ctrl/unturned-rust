@@ -23,6 +23,12 @@ pub const SPRINT_SPEED: f32 = 7.0;
 pub const JUMP_SPEED: f32 = 7.0;
 pub const GRAVITY: f32 = 9.81 * 3.0;
 pub const TERMINAL_SPEED: f32 = 100.0;
+/// Player_Server.prefab CharacterController.m_StepOffset in the pinned SDK.
+pub const STEP_OFFSET: f32 = 0.4;
+/// PlayerMovement's grounded snap length is controller.stepOffset + SKIN_WIDTH.
+const GROUND_SNAP_LENGTH: f32 = STEP_OFFSET + 0.1;
+// PlayerMovement's normal ground slope threshold is 59 degrees by default.
+const WALKABLE_NORMAL_Y: f64 = 0.515_038_074_910_054_2;
 const CONTACT_EPSILON: f32 = 0.0001;
 /// PlayerInput.RATE in the pinned SDK (four 0.02s input samples). The original
 /// jump applies velocity 7 for this entire first movement interval, then updates
@@ -167,11 +173,25 @@ impl Player {
         };
         let previous_position = self.position;
         let previous_support = terrain.and_then(|grid| self.terrain_support(grid));
+        let step_start = self.clone();
+        let desired_horizontal = [self.velocity[0] * FIXED_DT, self.velocity[2] * FIXED_DT];
         self.grounded = false;
 
         // Horizontal axes first preserve sliding along static AABB walls.
         for axis in [0, 2] {
             self.move_axis(axis, self.velocity[axis] * FIXED_DT, obstacles, scene);
+        }
+        if can_jump
+            && !jumping
+            && let Some(candidate) = step_start.ground_step_candidate(
+                desired_horizontal,
+                self.position,
+                obstacles,
+                terrain,
+                scene,
+            )
+        {
+            *self = candidate;
         }
         self.clamp_for_surface(terrain);
         if let Some(grid) = terrain {
@@ -243,9 +263,130 @@ impl Player {
         if self.velocity[1] <= 0.0 && self.supported(obstacles, terrain, scene) {
             self.grounded = true;
         }
+        // Follow a descending stair only from an already grounded state. This
+        // never snaps a jump or a large drop, and the complete down sweep still
+        // sees any intervening platform rather than assigning a sampled height.
+        if can_jump
+            && !jumping
+            && !self.grounded
+            && self.velocity[1] <= 0.0
+            && let Some(candidate) =
+                self.support_below(GROUND_SNAP_LENGTH, obstacles, terrain, scene)
+            && previous_position[1] - candidate.position[1] <= GROUND_SNAP_LENGTH + CONTACT_EPSILON
+        {
+            *self = candidate;
+        }
         if self.grounded {
             self.source_jump_remaining = None;
         }
+    }
+
+    /// Try a grounded up-horizontal-down route, committing only if it improves
+    /// movement and ends on a real walkable surface no more than 0.4m higher.
+    /// Every leg uses the same collision geometry as ordinary player movement.
+    fn ground_step_candidate(
+        &self,
+        desired: [f32; 2],
+        ordinary_position: [f32; 3],
+        obstacles: &[Aabb],
+        terrain: Option<&HeightField>,
+        scene: Option<&StaticTriangleScene>,
+    ) -> Option<Self> {
+        let distance = desired[0].hypot(desired[1]);
+        if distance <= CONTACT_EPSILON {
+            return None;
+        }
+        let progress = |position: [f32; 3]| {
+            ((position[0] - self.position[0]) * desired[0]
+                + (position[2] - self.position[2]) * desired[1])
+                / distance
+        };
+        if progress(ordinary_position) >= distance - CONTACT_EPSILON {
+            return None;
+        }
+        let mut candidate = self.clone();
+        candidate.grounded = false;
+        candidate.move_axis(1, STEP_OFFSET + CONTACT_EPSILON, obstacles, scene);
+        let lift = candidate.position[1] - self.position[1];
+        if lift <= CONTACT_EPSILON {
+            return None;
+        }
+        candidate.move_axis(0, desired[0], obstacles, scene);
+        candidate.move_axis(2, desired[1], obstacles, scene);
+        if progress(candidate.position) <= progress(ordinary_position) + CONTACT_EPSILON {
+            return None;
+        }
+        let mut candidate =
+            candidate.support_below(lift + CONTACT_EPSILON, obstacles, terrain, scene)?;
+        let rise = candidate.position[1] - self.position[1];
+        if rise <= CONTACT_EPSILON
+            || rise > STEP_OFFSET + CONTACT_EPSILON
+            || !candidate.clear_of_solids(obstacles, terrain, scene)
+        {
+            return None;
+        }
+        candidate.velocity[1] = 0.0;
+        candidate.source_jump_remaining = None;
+        Some(candidate)
+    }
+
+    fn support_below(
+        &self,
+        distance: f32,
+        obstacles: &[Aabb],
+        terrain: Option<&HeightField>,
+        scene: Option<&StaticTriangleScene>,
+    ) -> Option<Self> {
+        let mut candidate = self.clone();
+        candidate.grounded = false;
+        let normal = candidate.move_axis(1, -distance, obstacles, scene);
+        let floor = terrain.map_or(Some(0.0), |grid| candidate.terrain_support(grid));
+        let mut walkable = normal.is_some_and(|normal| normal[1] >= WALKABLE_NORMAL_Y);
+        if let Some(height) = floor
+            && height <= self.position[1]
+            && height >= candidate.position[1]
+        {
+            candidate.position[1] = height;
+            walkable = true;
+        }
+        if !walkable || !candidate.clear_of_solids(obstacles, terrain, scene) {
+            return None;
+        }
+        candidate.velocity[1] = 0.0;
+        candidate.grounded = true;
+        candidate.source_jump_remaining = None;
+        Some(candidate)
+    }
+
+    fn clear_of_solids(
+        &self,
+        obstacles: &[Aabb],
+        terrain: Option<&HeightField>,
+        scene: Option<&StaticTriangleScene>,
+    ) -> bool {
+        let center = [
+            f64::from(self.position[0]),
+            f64::from(self.position[1]) + f64::from(PLAYER_HEIGHT) * 0.5,
+            f64::from(self.position[2]),
+        ];
+        let half = [
+            f64::from(PLAYER_HALF_WIDTH),
+            f64::from(PLAYER_HEIGHT) * 0.5,
+            f64::from(PLAYER_HALF_WIDTH),
+        ];
+        if obstacles.iter().any(|obstacle| {
+            (0..3).all(|axis| {
+                center[axis] + half[axis] > f64::from(obstacle.min[axis])
+                    && center[axis] - half[axis] < f64::from(obstacle.max[axis])
+            })
+        }) || scene.is_some_and(|mesh| mesh.first_overlap_box(center, half).is_some())
+        {
+            return false;
+        }
+        terrain.is_none_or(|grid| {
+            self.terrain_support(grid)
+                .is_some_and(|height| self.position[1] >= height)
+        })
     }
 
     /// Split a 60 Hz displacement at each SDK 0.08s jump boundary. The first
@@ -282,9 +423,10 @@ impl Player {
         delta: f32,
         obstacles: &[Aabb],
         scene: Option<&StaticTriangleScene>,
-    ) {
+    ) -> Option<[f64; 3]> {
         let mut target = self.position[axis] + delta;
         let mut collided = false;
+        let mut normal = [0.0; 3];
         let min_offset = [
             -f64::from(PLAYER_HALF_WIDTH),
             0.0,
@@ -315,6 +457,7 @@ impl Player {
                 if target >= contact {
                     target = contact;
                     collided = true;
+                    normal[axis] = -1.0;
                 }
             } else if delta < 0.0
                 && body_min[axis] >= f64::from(obstacle.max[axis]) - f64::from(CONTACT_EPSILON)
@@ -323,6 +466,7 @@ impl Player {
                 if target <= contact {
                     target = contact;
                     collided = true;
+                    normal[axis] = 1.0;
                 }
             }
         }
@@ -352,6 +496,7 @@ impl Player {
                     outward_above(contact)
                 };
                 collided = true;
+                normal = hit.normal;
             }
         }
         self.position[axis] = target;
@@ -364,6 +509,7 @@ impl Player {
             }
             self.velocity[axis] = 0.0;
         }
+        collided.then_some(normal)
     }
 
     fn terrain_support(&self, terrain: &HeightField) -> Option<f32> {
@@ -1252,6 +1398,178 @@ mod tests {
         }
         assert!(peak > 1.11 && peak < 1.116);
         assert!(player.grounded);
+    }
+
+    #[test]
+    fn grounded_steps_climb_only_within_sdk_offset_on_both_axes_and_sides() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        for height in [0.1, 0.2, 0.39, 0.4, 0.401, 0.5] {
+            for axis in [0, 2] {
+                for sign in [-1.0, 1.0] {
+                    for mesh in [false, true] {
+                        let mut step = Aabb {
+                            min: [-2.0, 0.0, -2.0],
+                            max: [2.0, height, 2.0],
+                        };
+                        step.min[axis] = if sign > 0.0 { 0.0 } else { -10.0 };
+                        step.max[axis] = if sign > 0.0 { 10.0 } else { 0.0 };
+                        let scene = StaticTriangleScene::new(if mesh {
+                            closed_mesh_box(step.min, step.max)
+                        } else {
+                            vec![]
+                        })
+                        .unwrap();
+                        let obstacles = if mesh { vec![] } else { vec![step] };
+                        let mut position = [0.0; 3];
+                        position[axis] = -sign * 1.0;
+                        let mut player = Player::spawn_on_terrain(position, &terrain);
+                        let mut wish = [0.0; 2];
+                        wish[axis / 2] = sign;
+                        for _ in 0..60 {
+                            let old_height = player.position[1];
+                            player.step_on_scene(
+                                PlayerInput {
+                                    wish_direction: wish,
+                                    ..Default::default()
+                                },
+                                &obstacles,
+                                &terrain,
+                                &scene,
+                            );
+                            assert!(
+                                player.position[1] - old_height <= STEP_OFFSET + CONTACT_EPSILON
+                            );
+                            assert!(player.clear_of_solids(
+                                &obstacles,
+                                Some(&terrain),
+                                Some(&scene)
+                            ));
+                            assert!(player.grounded);
+                        }
+                        if height <= STEP_OFFSET {
+                            assert!(
+                                sign * player.position[axis] > 2.0,
+                                "height {height} axis {axis} sign {sign} mesh {mesh}: {player:?}"
+                            );
+                            assert!((player.position[1] - height).abs() < 0.001);
+                        } else {
+                            assert!(sign * player.position[axis] <= -PLAYER_HALF_WIDTH);
+                            assert_eq!(player.position[1], 0.0);
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn stair_sequence_ascends_and_descends_without_falling_or_penetration() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        for mesh in [false, true] {
+            for sprint in [false, true] {
+                let mut steps = Vec::new();
+                let mut triangles = Vec::new();
+                for i in 0..4 {
+                    let b = Aabb {
+                        min: [i as f32 * 0.7, 0.0, -2.0],
+                        max: [
+                            if i == 3 { 10.0 } else { (i + 1) as f32 * 0.7 },
+                            (i + 1) as f32 * 0.2,
+                            2.0,
+                        ],
+                    };
+                    if mesh {
+                        triangles.extend(closed_mesh_box(b.min, b.max));
+                    } else {
+                        steps.push(b);
+                    }
+                }
+                let scene = StaticTriangleScene::new(triangles).unwrap();
+                let mut player = Player::spawn_on_terrain([-1.0, 0.0, 0.0], &terrain);
+                for sign in [1.0, -1.0] {
+                    for _ in 0..70 {
+                        player.step_on_scene(
+                            PlayerInput {
+                                wish_direction: [sign, 0.0],
+                                sprint,
+                                jump: false,
+                            },
+                            &steps,
+                            &terrain,
+                            &scene,
+                        );
+                        assert!(
+                            player.grounded,
+                            "mesh {mesh} sprint {sprint} direction {sign}: {player:?}"
+                        );
+                        assert!(player.clear_of_solids(&steps, Some(&terrain), Some(&scene)));
+                    }
+                    if sign > 0.0 {
+                        assert!((player.position[1] - 0.8).abs() < 0.001);
+                    } else {
+                        assert_eq!(player.position[1], 0.0);
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn step_up_respects_headroom_and_requires_grounded_support() {
+        let terrain = sloped_terrain([0.0; 2], 0.0);
+        for mesh in [false, true] {
+            let step = Aabb {
+                min: [0.0, 0.0, -2.0],
+                max: [3.0, 0.3, 2.0],
+            };
+            let ceiling = Aabb {
+                min: [-1.0, 2.2, -2.0],
+                max: [3.0, 3.0, 2.0],
+            };
+            let mut triangles = Vec::new();
+            if mesh {
+                triangles.extend(closed_mesh_box(step.min, step.max));
+            }
+            let scene = StaticTriangleScene::new(triangles).unwrap();
+            let obstacles = if mesh {
+                vec![ceiling]
+            } else {
+                vec![step, ceiling]
+            };
+            let mut player = Player::spawn_on_terrain([-0.5, 0.0, 0.0], &terrain);
+            for _ in 0..60 {
+                player.step_on_scene(
+                    PlayerInput {
+                        wish_direction: [1.0, 0.0],
+                        ..Default::default()
+                    },
+                    &obstacles,
+                    &terrain,
+                    &scene,
+                );
+                assert!(f64::from(player.position[0]) + f64::from(PLAYER_HALF_WIDTH) <= 0.0);
+                assert_eq!(player.position[1], 0.0);
+                assert!(player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
+            }
+        }
+        let step = Aabb {
+            min: [0.0, 0.0, -2.0],
+            max: [3.0, 0.3, 2.0],
+        };
+        let mut airborne = Player::spawn_on_terrain([-0.41, 0.15, 0.0], &terrain);
+        airborne.velocity[1] = 1.0;
+        airborne.step_on_scene(
+            PlayerInput {
+                wish_direction: [1.0, 0.0],
+                ..Default::default()
+            },
+            std::slice::from_ref(&step),
+            &terrain,
+            &StaticTriangleScene::new(vec![]).unwrap(),
+        );
+        assert!(airborne.position[1] < 0.2);
+        assert!(!airborne.grounded);
+        assert!(airborne.position[0] <= -PLAYER_HALF_WIDTH);
     }
 
     #[test]
