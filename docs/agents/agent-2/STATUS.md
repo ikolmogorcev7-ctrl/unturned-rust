@@ -30,3 +30,15 @@ identity retained ifname unavailable, finiteboxcenters/corners, reporttyped
 ownedselections insteadofgenericJSONDOM, placement policy/importdiagnostics.
 Originalreports/legacycachecomparison and fullchecks next; no rawpayload inGit.
 Audio modules, assets/main.rs, cache/schema, engine/client/Cargo/CI untouched.
+
+Checkpoint1: targeted12synthetic checks PASS; original Tutorial v2 integration
+PASS with28sources/8LandscapeMaterial definitions/6prefabs/47instances/7accepted
+sourcecolliders and4225terrainpoints. All7Collider material links resolved;
+all4225terrainselections source_physical_name; blockers0. Source names include
+Cloth_Dynamic,Foliage,Gravel,Metal_Dynamic,Metal_Static,Tile_Static,Wood_Static.
+Legacy fresh import PASS with exact prior SHAa7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771.
+Source-aware report now explicitly binds terrainGUID→definitionfile/hash, not
+filename assumptions. Fullchecks/repeatmetadata v3 pending. Wrong harness test
+that treated allowed sibling output as forbidden corrected to actual source-root
+write rejection; no original files written. Metadata budgets describe serialized
+work, typed report avoids JSONDOM allocations; final whole-envelope check applied.

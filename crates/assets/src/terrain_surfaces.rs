@@ -334,7 +334,7 @@ fn guid_key(text: &str) -> Result<[u8; 16], MapError> {
         ));
     }
     let mut key = [0; 16];
-    for (out, pair) in key.iter_mut().zip(text.as_bytes().chunks_exact(2)) {
+    for (out, pair) in key.iter_mut().zip(text.as_bytes().as_chunks::<2>().0) {
         let digit = |byte: u8| match byte {
             b'0'..=b'9' => byte - b'0',
             b'a'..=b'f' => byte - b'a' + 10,
@@ -698,7 +698,7 @@ mod tests {
         let material = definition(GRASS, None);
         assert!(
             TerrainSurfaces::new(
-                &[base.clone()],
+                std::slice::from_ref(&base),
                 &splats,
                 &[object.clone(), material.clone()]
             )
@@ -715,7 +715,7 @@ mod tests {
         assert!(TerrainSurfaces::new(&[], &splats, &[]).is_err());
         assert!(
             TerrainSurfaces::new(
-                &[base.clone()],
+                std::slice::from_ref(&base),
                 &[splats[0].clone(), splats[0].clone()],
                 &[]
             )
@@ -723,7 +723,7 @@ mod tests {
         );
         assert!(
             TerrainSurfaces::new(
-                &[base.clone()],
+                std::slice::from_ref(&base),
                 &[SplatmapTile {
                     coord: [0, 0],
                     weights: vec![]

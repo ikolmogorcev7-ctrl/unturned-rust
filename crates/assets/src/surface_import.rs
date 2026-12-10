@@ -13,6 +13,7 @@ use crate::{
     },
 };
 use serde::Serialize;
+use sha2::{Digest, Sha256};
 use std::{
     collections::{BTreeMap, BTreeSet},
     io::{self, Write},
@@ -31,6 +32,28 @@ pub struct PrefabSurfaceImport {
     pub use_placement_scale: bool,
     pub import_diagnostics: Vec<String>,
     pub collider_surfaces: Vec<ColliderSurface>,
+}
+#[derive(Debug, Serialize)]
+pub struct TerrainMaterialSource {
+    pub guid: String,
+    pub asset_name: String,
+    pub raw_physics_material: Option<String>,
+    pub source: SourceFile,
+}
+fn definition_guid(bytes: &[u8]) -> Result<Option<String>, String> {
+    let text = std::str::from_utf8(bytes).map_err(|error| error.to_string())?;
+    let document = native_dat::parse(text.trim_start_matches('\u{feff}'))
+        .map_err(|error| error.to_string())?;
+    let raw = document
+        .root
+        .get("Metadata")
+        .and_then(native_dat::Value::as_object)
+        .and_then(|metadata| metadata.get_str("GUID"))
+        .or_else(|| document.root.get_str("GUID"));
+    raw.map(|raw| {
+        crate::source::canonical_guid(raw).ok_or_else(|| "Invalid source definition GUID".into())
+    })
+    .transpose()
 }
 #[derive(Debug, Serialize)]
 pub struct SurfaceInstance {
@@ -105,6 +128,7 @@ pub struct TutorialSurfaceImport {
     pub prefab_surfaces: Vec<PrefabSurfaceImport>,
     pub instances: Vec<SurfaceInstance>,
     pub terrain_tiles: Vec<OwnedTerrainTile>,
+    pub terrain_materials: Vec<TerrainMaterialSource>,
     pub terrain_points: Vec<TerrainSurfacePoint>,
     pub source_surface_names: Vec<String>,
     pub blockers: Vec<String>,
@@ -197,6 +221,41 @@ pub fn import_tutorial_surfaces(
             .map_err(|error| error.to_string())?;
     let terrain = TerrainSurfaces::new(&input.tiles, &input.splatmaps, &registry.assets)
         .map_err(|error| error.to_string())?;
+    let mut definition_sources = BTreeMap::new();
+    let mut definition_bytes = 0_u64;
+    if registry.sources.len() > 4096 {
+        return Err("Surface definition provenance exceeds4096files".into());
+    }
+    for source in &registry.sources {
+        definition_bytes = definition_bytes
+            .checked_add(source.bytes)
+            .filter(|bytes| *bytes <= 32 * 1024 * 1024)
+            .ok_or("Surface definition provenance read exceeds32MiB")?;
+        let bytes = import_map::read_regular_file(&root, &source.path, 1024 * 1024)
+            .map_err(|error| error.to_string())?;
+        if format!("{:x}", Sha256::digest(&bytes)) != source.sha256 {
+            return Err("Definition changed before surface provenance binding".into());
+        }
+        if let Some(guid) = definition_guid(&bytes)?
+            && definition_sources.insert(guid, source.clone()).is_some()
+        {
+            return Err("Duplicate GUID in surface definition provenance".into());
+        }
+    }
+    let mut terrain_materials = Vec::new();
+    for definition in registry.assets.iter().filter(|definition| {
+        definition.kind.split(',').next() == Some("SDG.Unturned.LandscapeMaterialAsset")
+    }) {
+        terrain_materials.push(TerrainMaterialSource {
+            guid: definition.guid.clone(),
+            asset_name: definition.name.clone(),
+            raw_physics_material: definition.physics_material.clone(),
+            source: definition_sources
+                .get(&definition.guid)
+                .ok_or("Landscape material source GUID not uniquely bound")?
+                .clone(),
+        });
+    }
     let container = source_io::fingerprint(&root, "Bundles/core.masterbundle", 512 * 1024 * 1024)?;
     let tags = source_io::fingerprint(&root, "Unturned_Data/globalgamemanagers", 8 * 1024 * 1024)?;
     crate::bundle::verify_ladder_contract(&source_io::checked_input(&root, &tags.path)?)?;
@@ -354,6 +413,7 @@ pub fn import_tutorial_surfaces(
         prefab_surfaces: prefabs,
         instances,
         terrain_tiles,
+        terrain_materials,
         terrain_points,
         source_surface_names: names.into_iter().collect(),
         blockers: blockers.into_iter().collect(),
@@ -406,5 +466,26 @@ mod tests {
         let mut budget = MetadataBudget { remaining: 64 };
         budget.charge(&[0_u8; 8]).unwrap();
         assert!(budget.remaining < 64);
+    }
+    #[test]
+    fn terrain_guid_provenance_handles_both_definition_layouts_without_filename_guessing() {
+        let guid = "11111111111111111111111111111111";
+        assert_eq!(
+            definition_guid(format!("GUID {guid}\n").as_bytes())
+                .unwrap()
+                .as_deref(),
+            Some(guid)
+        );
+        assert_eq!(
+            definition_guid(format!("Metadata\n{{\nGUID {guid}\n}}\n").as_bytes())
+                .unwrap()
+                .as_deref(),
+            Some(guid)
+        );
+        assert_eq!(
+            definition_guid(b"Asset_Bundle_Name core.masterbundle\n").unwrap(),
+            None
+        );
+        assert!(definition_guid(b"GUID invalid\n").is_err());
     }
 }

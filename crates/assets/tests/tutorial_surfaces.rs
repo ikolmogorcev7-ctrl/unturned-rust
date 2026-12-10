@@ -42,7 +42,7 @@ fn original_tutorial_surface_inventory_and_legacy_cache_regression() {
         surface_import::write_tutorial_surface_report(
             &root,
             &scratch,
-            &outputs.join("../escape.json"),
+            &root.join("surface-report-must-not-be-written.json"),
             "synthetic"
         )
         .is_err()
