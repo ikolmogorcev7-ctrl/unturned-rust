@@ -6,6 +6,7 @@ pub(crate) mod audit;
 mod channels;
 mod geometry_budget;
 mod mesh_preflight;
+pub mod surfaces;
 pub use channels::{ImportedVertexChannels, VertexAttribute};
 use std::{
     collections::{HashMap, HashSet},
@@ -144,6 +145,8 @@ pub struct ImportedPrefab {
     pub boxes: Vec<[[f32; 3]; 8]>,
     /// Original non-convex mesh collider triangles in prefab coordinates.
     pub triangles: Vec<[[f32; 3]; 3]>,
+    /// Source Collider.m_Material and ranges in these prefab-local arrays.
+    pub collider_surfaces: Vec<surfaces::ColliderSurface>,
     /// Semantic ladder ray-query volumes, excluded from blocking colliders.
     pub ladders: Vec<ImportedLadder>,
     pub diagnostics: Vec<String>,
@@ -156,6 +159,7 @@ impl Default for ImportedPrefab {
             primitives: Vec::new(),
             boxes: Vec::new(),
             triangles: Vec::new(),
+            collider_surfaces: Vec::new(),
             ladders: Vec::new(),
             diagnostics: Vec::new(),
         }
@@ -610,6 +614,12 @@ impl BundleReader {
         path: &str,
         intact_rubble: bool,
     ) -> ImportResult<ImportedPrefab> {
+        surfaces::validate_file_catalog(
+            self.collection
+                .serialized_files()
+                .iter()
+                .map(|file| file.path.as_str()),
+        )?;
         let root = self.container(path, 1)?;
         let mut pending = vec![(root, identity(), RubbleScope::Other)];
         let mut visited = HashSet::new();
@@ -721,6 +731,7 @@ impl BundleReader {
             nodes.push((game.name, world, components, tag_id, game.layer));
         }
         let mut geometry_budget = geometry_budget::GeometryBudget::default();
+        let mut surface_budget = surfaces::SurfaceBudget::default();
         for (name, world, components, tag_id, layer) in nodes {
             let mut mesh = None;
             let mut renderer = None;
@@ -751,11 +762,14 @@ impl BundleReader {
                         }
                     }
                     65 => {
-                        let v = self.tree(f, o)?;
+                        let v = self.surface_tree(*k)?;
                         if matches!(field(&v, "m_Enabled"), Some(TypeValue::Boolean(false))) {
                             continue;
                         }
                         let center = vec3_field(&v, "m_Center")?;
+                        if center.iter().any(|value| !value.is_finite()) {
+                            return Err("Non-finite BoxCollider center".into());
+                        }
                         let size = vec3_field(&v, "m_Size")?;
                         if size.iter().any(|v| !v.is_finite() || *v < 0.) {
                             return Err("Invalid box collider size".into());
@@ -782,7 +796,15 @@ impl BundleReader {
                         if out.boxes.len() >= 10_000 {
                             return Err("Prefab exceeds 10000 box colliders".into());
                         }
-                        out.boxes.push(std::array::from_fn(|bits| {
+                        let surface = self.collider_surface(
+                            *k,
+                            &v,
+                            surfaces::CollisionRange::Box {
+                                ordinal: out.boxes.len(),
+                            },
+                        )?;
+                        surface_budget.charge(&surface)?;
+                        let corners: [[f32; 3]; 8] = std::array::from_fn(|bits| {
                             point(
                                 world,
                                 std::array::from_fn(|axis| {
@@ -791,7 +813,12 @@ impl BundleReader {
                                             * if bits & (1 << axis) == 0 { -0.5 } else { 0.5 }
                                 }),
                             )
-                        }));
+                        });
+                        if corners.iter().flatten().any(|value| !value.is_finite()) {
+                            return Err("Non-finite transformed BoxCollider".into());
+                        }
+                        out.boxes.push(corners);
+                        out.collider_surfaces.push(surface);
                     }
                     64 => {
                         if layer == LADDER_LAYER {
@@ -800,7 +827,7 @@ impl BundleReader {
                             ));
                             continue;
                         }
-                        let v = self.tree(f, o)?;
+                        let v = self.surface_tree(*k)?;
                         if matches!(field(&v, "m_Enabled"), Some(TypeValue::Boolean(false)))
                             || matches!(field(&v, "m_IsTrigger"), Some(TypeValue::Boolean(true)))
                         {
@@ -819,6 +846,7 @@ impl BundleReader {
                             continue;
                         }
                         let key = self.reference(f, ptr)?;
+                        let triangle_begin = out.triangles.len();
                         let (mf, mo) = self.locate(key)?;
                         mesh_preflight::check(
                             &self.collection.serialized_files()[mf].file,
@@ -855,6 +883,15 @@ impl BundleReader {
                                 out.triangles.push(triangle);
                             }
                         }
+                        let surface = self.collider_surface(
+                            *k,
+                            &v,
+                            surfaces::CollisionRange::Mesh {
+                                triangles: [triangle_begin, out.triangles.len()],
+                            },
+                        )?;
+                        surface_budget.charge(&surface)?;
+                        out.collider_surfaces.push(surface);
                     }
                     135 | 136 => out
                         .diagnostics
@@ -996,6 +1033,7 @@ impl BundleReader {
         }
         out.diagnostics.sort();
         out.diagnostics.dedup();
+        surfaces::validate_ranges(&out.collider_surfaces, out.boxes.len(), out.triangles.len())?;
         Ok(out)
     }
 }

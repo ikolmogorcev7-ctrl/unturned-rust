@@ -1,68 +1,62 @@
-# Agent 2 — CONTENT-004
+# Agent 2 — CONTENT-005
 
-Task: CONTENT-004
-Owner: Agent2
-Status: implementation/local/source validation complete; draft PR9 for Agent1 acceptance
-Branch: codex/agent-2-content
-Assigned/ff-only base: 312907a4835d21d66b2e7f8920ed298fb2896589010c576fa422509fe5247fbb
-Source validation: 3e6094197cfd9ea07740a38ef988ee7840df05d3a0b683be2bdd0049f7fb21db
-PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/9
+Task: CONTENT-005
+Owner: Agent 2
+Status: implementation and local validation complete; draft PR ready for lead acceptance
+Branch: `codex/agent-2-content`
+Assigned/ff-only base: `9a5df976b537f85134ccd24a8a04381cdac7034b3989902367ba1b1a18fed46a`
+PR: <https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/11>
 
-Initial checkout clean; authorized ff-only succeeded, no reset/force/rebase.
-Read updated AGENTS/TASKS/PROGRESS. All local builds/tests used tools/dev.ps1
--Agent2; runtime/outputs/cache/temp confined to own Agent2 D directories.
-Cargo/CI/shared cache/renderer/physics/launcher untouched; ownership13files,
-26policy cases PASS. Source/incremental checkpoints pushed to assigned branch.
+Перед началом checkout был чистым. Разрешённый ff-only выполнен, checkpoint
+подтверждён. Reset/rebase/force не применялись. Прочитаны AGENTS, пятая волна
+TASKS, PROGRESS и собственный STATUS. Все сборки и тесты — через
+`tools/dev.ps1 -Agent 2`, собственный runtime на D. Steam только читался.
 
-Read-only audit-movement-audio CLI: official PhysicsMaterials→GUID fallback→
-FootstepWalk/FootstepRun/BipedLand→OneShotAudioDefinition→AudioClip→internal
-resource ranges. Related landing→breakLegs→BonesRef GUID663158e0a71346068947b29978818ef7
-also traced through selected Effect.prefab/AudioSource. Pinned jump branch has
-no separate audio reference; none invented. SDK evidence:14exactsource hashes
-in CONTENT-004-SDK.md. Full paths/commands/bounds in CONTENT-004.md.
+Сохранены raw Collider.m_Material, source collider/PhysicMaterial identities
+и object hashes, отдельные null/missing/malformed/unresolved/wrong-class states.
+Каждый принятый solid Box/Mesh связан с prefab-local box ordinal или
+полуоткрытым triangle range. Порядок/координаты существующих arrays сохранены.
+Визуальные материалы не используются для определения поверхности.
 
-Strict final v4/v5:27sources/24surfaces/72bindings (64references+8authoredabsences),
-29OneShot definitions/1related effect/367AudioClips,0blockers. 366surface clips
-Vorbis48kHzmono/load_type0; Bones Vorbis48kHzstereo/21888frames/0.456s/load_type1.
-Total encodedpayload1299552bytes. Metal_Static hasMetalLow Walk/Run;
-Metal_Dynamic hasMetalHigh Walk/Run; Metal_Slip inheritsHigh. Only specific
-MetalBase has no ownWalk/Run; it supplies BipedLand. Corrected explanation and
-added explicitmetalregression. Alien/Flesh lackall3surfacebindings; no fallback
-sounds fabricated. Authored null/empty/missing/duplicate/cycle remain distinct.
+Terrain API сохраняет GUID слоёв, raw weights и выбор по pinned SDK:
+отрицательные координаты, tile borders, transpose X/Z, equal/all-zero weights.
+Пропуски видимы; holiday/editor/constructor defaults не выдумываются.
+Добавлены callable Tutorial import/report API и opt-in source harness.
+Подробности и ограничения: [CONTENT-005.md](CONTENT-005.md), pinned evidence:
+[CONTENT-005-SDK.md](CONTENT-005-SDK.md), receipt: [CONTENT-005.json](CONTENT-005.json).
 
-Minimal native decode PASS: footstep_grass_walk_06,FSB5Vorbis48kHzmono,
-12078frames/0.251625s/PCM16/24156bytes/finite/peak0.61260986328125,
-PCM SHA2569d4c3be6eb232c31e9b76b368491ba98b573c6d16a69b3c8d5b61f71d805a7f0.
-PCM transient only: no WAV/PCM files or audio samples committed. Existing
-unity-rs-core0.6.3 decoder needs no new Cargo dependencies; licenses/MSRV and
-FSB notice recorded. Source/container/object/payload/PCM hashes kept separate.
+Проверка настоящего Tutorial: 28 source files, 8 terrain material definitions,
+6 prefabs, 47 placements, 7 accepted source colliders, 4225 terrain points.
+Все 7 collider links разрешены в class 134; все terrain points разрешены;
+source blockers — 0. Найдены Cloth_Dynamic, Foliage, Gravel, Metal_Dynamic,
+Metal_Static, Tile_Static, Wood_Static. Это результат выбранного preview slice.
 
-Final manifests byte-identical:877208bytes,
-SHA256d68d73e5978556ac7cddf19cb9ba437c18e11f2bade70a386ba98b299a0708c6.
-Files: D:\UnturnedRust\agents\agent-2\outputs\content-004-movement-audio-v4.json
-and content-004-movement-audio-v5.json. Compact sanitized verification receipt:
-CONTENT-004.json (metadata/hashes only). All27source files rehashed before
-create-new output. Core SHAa3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf;
-validated legacycache SHAa7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771
-unchanged. Full runtime reports/bundle spools/raw audio are not in Git.
+Три отчёта v2/v3/v4 побайтно одинаковы: 3 514 424 bytes, SHA-256
+`3e47da2561a3a7a211838713d5d02b017f349a31d1f16da54591e755540dc9c1`.
+Новый legacy import: 38 789 304 bytes, SHA-256
+`a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771` —
+точное совпадение с принятым прежним cache.
 
-Local PASS: fmt, workspace/alltargets Clippy-Dwarnings,400ordinary test
-invocations (24reused modules), release workspace,85no-default assets library,
-26ownershippolicy tests. New CONTENT-004 tests:29Windowsunit+1CLI, plus Unix
-symlink case. Bounds/malformed/finite/counts/offsets/nulls/ownership/cycles/
-source unchanged/create-new covered. LocalGPU not rerun (backend unchanged);
-final-head CI Windows/Ubuntu/Vulkan/MSRV results and exact final head are
-recorded in PR9 after checks complete; no further source changes planned.
+Проверки: fmt PASS; workspace Clippy all-targets / deny warnings PASS;
+workspace tests 490 PASS / 15 ignored / 0 failures; workspace release PASS;
+assets no-default lib 91 PASS; original integration v2/v3/v4 PASS, v2 также
+проверил fresh legacy cache. Ownership policy tests — 33 PASS; paths PASS;
+после итогового коммита paths проверяются повторно. Результат финального CI
+и точный final head — в PR №11. Original source test
+в обычном CI ignored, поскольку требует явной локальной установки.
 
-Checkpoints:fe39d6d initial sourceaudit/decoder; b3f7a4c strictaliases/nulls/
-GUID/fallbacks and first verified source slice;3e60941 relatedBones andmetal
-regression. Local final validation/source audits refer exactly to3e60941;
-last handoff commit changes only own notes/metadata receipt. Worktree clean
-expected after final commit; no PR merge performed.
+Checkpoint 1: `93eeeac796d1699fd82104f9376d88d5ad5d01830cf73673fd97bc638ae1bee6`
+— import intermediate и первые 12 targeted synthetic tests PASS.
+Checkpoint 2: `2ff9c1be12e89a4716c43a0de1c3d82566aa6f92891df938f60a8c7cfb5389f2`
+— source definition hashes, legacy regression, typed/bounded report и review fixes.
+Checkpoint 3: `eef74d92b1caf49a57a1c4d6523dda77d2062bbc6dd3dea79f14c474eb8fa223`
+— усиленные original assertions, actual names/counts/classes/blockers.
 
-Limits: official default core generation6 + selected relatedBones effect;
-mods/extensions/load-order/fullaudio catalog not claimed. Metadata_verified is
-header verification, not decoded-ready; one source clip decoded. Unknown codec/
-CRC/layout/selector/reference failures explicit, no replacement. Data budgets
-are input/output/work bounds, not RSS/FPS or codec/runtime parity measurements.
-Next: Agent1 acceptance/integration with AUDIO-001; do not merge autonomously.
+Границы: ranges относятся к prefab до placement и rotated-box expansion;
+world contact/cache/audio adapter делает ведущий. Terrain context — исходные
+слои до runtime redirects. Лимиты 8 MiB задают logical records/serialized work,
+не process RSS. Source version и права не подтверждались; raw payload в Git нет.
+Audio modules, assets/main.rs, cache/schema, engine/client, Cargo и CI не менялись.
+
+Следующий шаг: приёмка ведущим конкретного head PR №11, затем его интеграция
+surface metadata с контактами и звуком. Самостоятельно PR не сливать.
