@@ -1,4 +1,7 @@
 //! Versioned local preview cache. Original content stays outside the repository.
+/// Shared neutral material inputs. This does not change the scene-cache schema.
+pub mod materials;
+
 use serde::{Deserialize, Serialize};
 use std::{
     error::Error,

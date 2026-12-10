@@ -18,6 +18,8 @@ Expect-Scope 'codex/native-foundation' '' @('Cargo.lock','AGENTS.md') $true
 Expect-Scope 'codex/agent-1-core' '' @('crates/engine/examples/scaling.rs') $true
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-002' @('crates/assets/src/cache.rs') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-002' @('crates/assets/src/CACHE.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-002' @('crates/assets/src/cache/materials.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-002' @('crates/assets/src/CACHE/materials.rs') $false
 Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-002' @('crates/client/src/main.rs') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-002' @('crates/client/src/renderer.rs') $false
 Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-002' @('crates/assets/src/bundle.rs') $false

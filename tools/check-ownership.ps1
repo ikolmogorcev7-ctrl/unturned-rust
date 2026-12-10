@@ -28,6 +28,11 @@ function Test-AgentScope {
         if (@($role.denied_paths | Where-Object { $path -ieq $_ }).Count) {
             throw "Shared contract requires a lead-owned prerequisite PR: $path"
         }
+        if (@($role.denied_prefixes | Where-Object {
+            $path.StartsWith($_, [StringComparison]::OrdinalIgnoreCase)
+        }).Count) {
+            throw "Shared contract directory belongs to the lead: $path"
+        }
         $allowed = @($role.allowed_prefixes | Where-Object {
             if ($_ -eq '' -or $_.EndsWith('/')) {
                 $path.StartsWith($_, [StringComparison]::Ordinal)

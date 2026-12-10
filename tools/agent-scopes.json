@@ -8,7 +8,8 @@
       "task_pattern": null,
       "active_tasks": [],
       "allowed_prefixes": [""],
-      "denied_paths": []
+      "denied_paths": [],
+      "denied_prefixes": []
     },
     {
       "name": "content",
@@ -22,7 +23,8 @@
         "crates/dat/tests/",
         "docs/agents/agent-2/"
       ],
-      "denied_paths": ["crates/assets/src/cache.rs"]
+      "denied_paths": ["crates/assets/src/cache.rs"],
+      "denied_prefixes": ["crates/assets/src/cache/"]
     },
     {
       "name": "renderer",
@@ -37,7 +39,8 @@
         "crates/client/tests/imported_gpu.rs",
         "docs/agents/agent-3/"
       ],
-      "denied_paths": []
+      "denied_paths": [],
+      "denied_prefixes": []
     }
   ]
 }

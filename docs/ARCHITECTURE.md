@@ -18,6 +18,7 @@ Rust-лаунчер и реальные рабочие потоки, без Unit
 | `crates/assets` | CLI инвентаризации, происхождение и диагностика входных файлов | Использует `native-dat`; не загружает GPU/Unity и не меняет исходники |
 | `client/src/scene.rs` | Кэш CPU-геометрии и единый бюджет вершин | Отделён от владения Vulkan-ресурсами; общий пригодный для переиспользования контракт |
 | `assets/src/cache.rs` | Версионированный native preview-кэш, происхождение и проверка геометрии/текстур | Не зависит от engine, окна или Vulkan; общий для клиента и будущего редактора |
+| `assets/src/cache/materials.rs` | Нейтральная идентичность объектов и входные texture bindings, валидация и canonical JSON | Общий контракт ведущего; без bundle/FS/GPU и выводов о shader semantics; не меняет schema2 сцены |
 | `assets/src/tutorial.rs`, `import_map.rs`, `registry.rs`, `bundle.rs`, `preview.rs` | Чтение оригинальной карты, GUID-реестр и offline импорт | Исходники только читаются; большие блоки на scratch-диск, native-кэш отдельно |
 | `engine/src/terrain.rs`, `collision.rs` | Неизменяемый heightfield, BVH и непрерывные двусторонние triangle-запросы | Получают уже преобразованные мировые координаты; не знают форматов Unity |
 | `engine/src/collision/capsule.rs` | Расстояние segment–triangle/AABB, непрерывные sweep/overlap капсулы | Переиспользует immutable BVH; фиксированные бюджеты, без query-allocations и потоков |

@@ -789,3 +789,35 @@ source material requirements + synthetic references. DATA-001 проектиру
 его реализации. Общие schema/контракты не меняются рабочими агентами.
 Политика active tasks обновлена,19 scope tests PASS. Новые задачи — новые PR
 после разрешённой fast-forward синхронизации своей чистой ветки.
+
+## DATA-001A: идентичность материалов и texture bindings — 10 декабря 2026
+
+Ведущий реализовал независимую часть DATA-001: cache::materials. Валидируемые
+source identity с canonical i64/u64 строками, container SHA/logical file,
+Original/Workshop/editor namespace, UV, Null/Pending/Resolved references.
+Pending без известного container допускает None; фиктивный hash не создаётся.
+Авторские duplicate property names сохраняются через source_slot; duplicate
+ordinal отвергается. Canonical JSON сортирует slots, finite UV нормализует
+signed zero. Это не shader interpreter и не scene schema3.
+
+Вход1MiB доserde, выход bounded writer;256bindings/4096texture identities.
+Приватные поля/wire и проверка registry при построении/парсинге; прямого
+Deserialize MaterialBindings нет. Обычный Serialize не является bounded
+persistence API. Source/asset-kind/GPU readiness остаются ответственностью
+адаптера. Нет FS/bundle/GPU/новых deps в модуле; works without import-bundles.
+
+12новых tests PASS. Первый негативный тест поймал Serde tagged unit variant,
+принимавший extra fields: private Original{}/Null{} устраняют обход. Общие
+fmt/Clippy-Dwarnings/release и276test invocations PASS (19 repeated modules),
+assets no-default30PASS. Независимое staticreview SHA326fef70: blockersнет.
+Защищён весь cache/ namespace ведущего, scopepolicy21cases PASS.
+
+Изменение cache.rs — только pubmod; RenderVertex/SceneCache/schema2 прежние.
+Published client SHA4fba6ae3 и cacheSHAa7232e7e сохранены, notices неизменны.
+Локальные GPU не повторялись: runtime/renderer не затронуты. Удалённый CI
+точного source commit проверяется после push; receipt сохранить следом.
+
+GPU-002 содержит рабочий draft требований в своём worktree (ещё не принят):
+этот input использован для ограничений, без копирования его файлов. DATA-001B
+(семантика каналов/shader/pass/vertex и migration) остаётся открытой до его
+приёмки. Не выдавать neutral envelope за полный материал или shader parity.

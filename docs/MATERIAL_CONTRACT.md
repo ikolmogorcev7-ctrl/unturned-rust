@@ -1,6 +1,6 @@
 # DATA-001: проект общего контракта материалов
 
-Статус: проект ведущего, не реализованная версия runtime/cache.
+Статус: DATA-001A реализован и проверен; остальная часть контракта в проектировании.
 Вход — принятый CONTENT-001, standalone metadata audit schema1.
 Текущая scene schema2 сохраняется до отдельной реализации и проверки миграции.
 
@@ -32,3 +32,65 @@ original payload, expected invariants и способ проверки. Недо
 references, finite/range/byte budgets, provenance и однозначная schema2/reimport
 политика. После этого GPU-003 подключает slice к production renderer.
 Этот документ не означает готовности DTO, миграции или оригинального освещения.
+
+## DATA-001A: независимый фундамент идентичности и bindings
+
+Основание реализовано в `native_assets::cache::materials`, без изменения полей
+SceneCache/RenderVertex или scene schema2. Это входной контракт, не адаптер
+CONTENT audit graph и не готовый shader/material pipeline. Дальнейшие параметры
+освещения/каналов и миграция сцены остаются DATA-001B после приёмки GPU-002.
+
+SourceObjectId определяет content-addressed объект конкретной версии:
+origin(original/workshop/editor project), SHA-256 точных байтов владеющего
+контейнера, case-preserved относительный logical serialized_file и nonzero i64
+path_id. ID стабилен внутри одинакового источника, но не является постоянным
+editor GUID при изменении контейнера. Хеш отдельного object/RGBA/имени shader
+не заменяет container hash; проверка соответствия байтам принадлежит адаптеру.
+Физические пути, cwd и временный file index в identity не входят.
+
+path_id и Workshop published_file_id сериализуются каноническими десятичными
+строками, сохраняя полную i64/u64 точность. Null texture — отдельный вариант,
+а не path_id0. Resolved означает присутствие identity в переданном texture
+registry, не decoded/GPU-ready или подтверждённую семантику каналов. Pending
+содержит ограниченную причину и optional requested key: неизвестный container
+не заполняется фиктивным hash. Отсутствие authored property выражается
+отсутствием binding; explicit null и pending сохраняются отдельно.
+
+Binding хранит source_slot ordinal, точное property name и UV scale/offset.
+Повторные property names допустимы; duplicate ordinal отвергается. Canonical
+JSON сортирует по ordinal, сохраняя авторский порядок без last-wins. Отрицательные,
+нулевые и tiled UV допустимы при finite значениях; signed zero нормализуется.
+Никакого V/Z flip, default texture, color-space mapping или shader inference
+этот слой не выполняет.
+
+Границы:256 bindings,4096 registered textures,1MiB JSON,1024bytes logical path,
+256bytes property,1024bytes pending reason; source_slot<=65535. JSON bytes
+проверяются до serde, canonical output ограничен во время записи. Связи,
+дубли, finite/unknown fields/schema проверяются до получения валидного envelope.
+MaterialBindings не предоставляет общего Deserialize, обходящего registry.
+
+Ограниченный persistence API — `from_json`/`to_canonical_json`. Обычный trait
+Serialize предназначен также для инспекции и сам по себе не даёт byte-budget
+или canonical guarantees. Входной список `bindings()` сохраняет порядок
+переданных записей; авторский порядок определяет source_slot, canonical JSON
+сортируется по нему. Registry содержит подтверждённые вызывающим адаптером
+texture identities: тип Unity object, подлинность hash/источника, права,
+декодирование и готовность GPU здесь не проверяются.
+
+## Локальная приёмка DATA-001A
+
+12 новых unit tests: полная i64/u64 точность, неверные identity/path/hash,
+Null/Pending/Resolved/dangling, повторные property и duplicate ordinal,
+finite/signed-zero UV, canonical roundtrip/перестановка, лимиты входа/выхода,
+schema/unknown/duplicate JSON fields. Тест выявил особенность Serde tagged
+unit variants: private wire использует пустые struct variants, чтобы лишние
+поля Original/Null действительно отвергались. Публичный JSON при этом прежний.
+
+Workspace fmt/Clippy/release и276 ordinary test invocations PASS (19 повторяют
+переиспользованные модули); no-default-features assets library30tests PASS;
+ownership policy21cases PASS. Независимое статическое review не нашло blockers.
+Рендерер и published prototype не менялись; локальные GPU-тесты в этом подэтапе
+не повторялись. Полные проверки GPU входят в общий удалённый CI.
+
+Подмодуль работает без import-bundles. Владелец cache.rs и cache/ — ведущий;
+агенты контента/графики используют принятый API после согласования общей базы.
