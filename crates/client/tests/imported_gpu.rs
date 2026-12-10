@@ -1196,3 +1196,311 @@ fn frustum_culling_matches_full_draws_after_rotation_and_resize() {
         serde_json::to_string(&records).unwrap()
     );
 }
+
+/// Authored RGBA8 bytes only. Both arrays have two levels and independent
+/// layers; the second layer also makes alpha/layer contamination observable.
+fn texture_encoding_fixture(checker: bool) -> SceneCache {
+    let mut scene = imported_fixture();
+    scene.map = if checker {
+        "synthetic-encoding-mip"
+    } else {
+        "synthetic-encoding-base"
+    }
+    .into();
+    scene.texture_side = 2;
+    scene.textures = vec![
+        TextureLayer {
+            id: "synthetic/encoding/layer0".into(),
+            rgba: if checker {
+                [
+                    [0, 0, 0, 0],
+                    [255, 255, 255, 255],
+                    [255, 255, 255, 255],
+                    [0, 0, 0, 0],
+                ]
+                .concat()
+            } else {
+                [128, 128, 128, 128].repeat(4)
+            },
+        },
+        TextureLayer {
+            id: "synthetic/encoding/layer1".into(),
+            rgba: if checker {
+                [0, 255, 0, 64].repeat(4)
+            } else {
+                [64, 128, 192, 64].repeat(4)
+            },
+        },
+    ];
+    for vertex in &mut scene.vertices {
+        vertex.color = [1.; 3];
+        vertex.uv = [0.5; 2];
+    }
+    scene.validate().unwrap();
+    scene
+}
+
+/// Project a known interior point using the actual legacy camera convention:
+/// Naga's vertex backend reverses clip Y before the positive-height viewport.
+fn texture_probe_pixel(point: glam::Vec3, dimensions: [u32; 2]) -> [u32; 2] {
+    let eye = glam::Vec3::new(0., 6.65, 10.);
+    let matrix = glam::Mat4::perspective_rh(
+        65_f32.to_radians(),
+        dimensions[0] as f32 / dimensions[1] as f32,
+        0.05,
+        300.,
+    ) * glam::Mat4::look_at_rh(eye, eye - glam::Vec3::Z, glam::Vec3::Y);
+    let clip = matrix * point.extend(1.);
+    assert!(clip.w > 0.);
+    [
+        ((clip.x / clip.w * 0.5 + 0.5) * dimensions[0] as f32).floor() as u32,
+        ((-clip.y / clip.w * 0.5 + 0.5) * dimensions[1] as f32).floor() as u32,
+    ]
+}
+
+fn check_texture_probe_patch(
+    pixels: &[u8],
+    dimensions: [u32; 2],
+    center: [u32; 2],
+    expected: [u8; 4],
+) -> [u8; 4] {
+    assert!(center[0] > 1 && center[0] + 1 < dimensions[0]);
+    assert!(center[1] > 1 && center[1] + 1 < dimensions[1]);
+    for y in center[1] - 1..=center[1] + 1 {
+        for x in center[0] - 1..=center[0] + 1 {
+            let offset = ((y * dimensions[0] + x) * 4) as usize;
+            for channel in 0..4 {
+                let tolerance = if channel == 3 { 1 } else { 2 };
+                assert!(
+                    (i16::from(pixels[offset + channel]) - i16::from(expected[channel])).abs()
+                        <= tolerance,
+                    "pixel({x},{y}) channel{channel}: actual{} expected{} +/-{tolerance}",
+                    pixels[offset + channel],
+                    expected[channel],
+                );
+            }
+        }
+    }
+    let offset = ((center[1] * dimensions[0] + center[0]) * 4) as usize;
+    pixels[offset..offset + 4].try_into().unwrap()
+}
+
+fn texture_encoding_gpu_child() {
+    let mut builder = winit::event_loop::EventLoop::builder();
+    #[cfg(target_os = "windows")]
+    {
+        use winit::platform::windows::EventLoopBuilderExtWindows;
+        builder.with_any_thread(true);
+    }
+    #[cfg(target_os = "linux")]
+    {
+        use winit::platform::x11::EventLoopBuilderExtX11;
+        builder.with_any_thread(true);
+    }
+    let mut event_loop = builder
+        .build()
+        .expect("create isolated encoding test event loop");
+    let mut window = FrustumWindow {
+        window: None,
+        dimensions: [640, 360],
+    };
+    let deadline = Instant::now() + Duration::from_secs(5);
+    while window.window.is_none() {
+        pump_frustum_window(&mut event_loop, &mut window);
+        assert!(
+            Instant::now() < deadline,
+            "encoding test window did not resume"
+        );
+        thread::sleep(Duration::from_millis(2));
+    }
+    let temp = tempfile::Builder::new()
+        .prefix("gpu003-texture-probe-")
+        .tempdir()
+        .unwrap();
+    assert_eq!(renderer::Renderer::validation_errors(), 0);
+    let mut records = Vec::new();
+    let mut previous_residency = None;
+    for checker in [false, true] {
+        let cache = texture_encoding_fixture(checker);
+        for (encoding_name, encoding, base_expected) in [
+            (
+                "srgb_color",
+                renderer::TextureEncoding::SrgbColor,
+                [[128, 128, 128, 128], [64, 128, 192, 64]],
+            ),
+            (
+                "linear_rgba8_data",
+                renderer::TextureEncoding::LinearRgba8Data,
+                [[188, 188, 188, 128], [137, 188, 225, 64]],
+            ),
+        ] {
+            resize_frustum_window(&mut event_loop, &mut window, [640, 360]);
+            let geometry = scene::SceneGeometry::from_cache(&cache).unwrap();
+            let revision = geometry.static_revision();
+            let lod = if checker { 1. } else { 0. };
+            let expected = if checker {
+                [[188, 188, 188, 128], [0, 255, 0, 64]]
+            } else {
+                base_expected
+            };
+            let mut renderer = renderer::Renderer::new_texture_test(
+                window.window.as_ref().unwrap(),
+                &cache,
+                encoding,
+                Some(lod),
+            )
+            .expect("create explicit texture encoding renderer");
+            let target = renderer.target_format_for_test();
+            assert!(
+                matches!(
+                    target,
+                    ash::vk::Format::B8G8R8A8_SRGB | ash::vk::Format::R8G8B8A8_SRGB
+                ),
+                "encoding oracle requires an explicit SRGB render target, got {target:?}",
+            );
+            let residency = renderer.texture_residency_for_test();
+            assert_eq!(renderer.texture_uploads_for_test(), 1);
+            if let Some(previous) = previous_residency {
+                assert_ne!(
+                    residency, previous,
+                    "a replacement renderer must own fresh textures"
+                );
+            }
+            previous_residency = Some(residency);
+            let texture_stats = renderer.texture_stats();
+            assert_eq!(texture_stats.side, 2);
+            assert_eq!(texture_stats.layers, 2);
+            assert_eq!(texture_stats.mip_levels, 2);
+            assert_eq!(texture_stats.upload_bytes, 40);
+            let eye = glam::Vec3::new(0., 6.65, 10.);
+            for (phase, dimensions, recreate) in [
+                ("initial", [640, 360], false),
+                ("recreated", [640, 360], true),
+                ("resized", [360, 640], true),
+            ] {
+                resize_frustum_window(&mut event_loop, &mut window, dimensions);
+                if recreate {
+                    renderer.recreate(window.window.as_ref().unwrap()).unwrap();
+                }
+                let path = temp
+                    .path()
+                    .join(format!("{checker}-{encoding_name}-{phase}.png"));
+                pump_frustum_window(&mut event_loop, &mut window);
+                draw_frustum_frame(
+                    &mut renderer,
+                    &geometry,
+                    window.window.as_ref().unwrap(),
+                    eye,
+                    eye - glam::Vec3::Z,
+                    Some(&path),
+                    true,
+                );
+                let (captured_dimensions, pixels) = read_frustum_pixels(&path);
+                assert_eq!(captured_dimensions, dimensions);
+                let mut samples = Vec::new();
+                // Floor is layer0; this interior point is below the model ray.
+                // Triangle centroid is layer1 and lies above the floor horizon.
+                for (point, expected) in [
+                    (glam::Vec3::new(0., 5., 0.), expected[0]),
+                    (glam::Vec3::new(0., 7., -12.), expected[1]),
+                ] {
+                    samples.push(check_texture_probe_patch(
+                        &pixels,
+                        dimensions,
+                        texture_probe_pixel(point, dimensions),
+                        expected,
+                    ));
+                }
+                assert_eq!(renderer.texture_residency_for_test(), residency);
+                assert_eq!(renderer.texture_uploads_for_test(), 1);
+                let after = renderer.texture_stats();
+                assert_eq!(after.side, texture_stats.side);
+                assert_eq!(after.layers, texture_stats.layers);
+                assert_eq!(after.mip_levels, texture_stats.mip_levels);
+                assert_eq!(after.upload_bytes, texture_stats.upload_bytes);
+                assert_eq!(renderer.upload_stats().static_uploads, 1);
+                assert_eq!(renderer.upload_stats().dynamic_uploads, 0);
+                assert_eq!(geometry.static_revision(), revision);
+                assert_eq!((geometry.static_builds, geometry.dynamic_builds), (1, 0));
+                assert_eq!(renderer::Renderer::validation_errors(), 0);
+                records.push(serde_json::json!({
+                    "source": if checker { "checker" } else { "constant" },
+                    "encoding": encoding_name, "lod": lod, "phase": phase,
+                    "dimensions": dimensions, "target": format!("{target:?}"),
+                    "rgb_tolerance_lsb": 2, "alpha_tolerance_lsb": 1,
+                    "expected_layers": expected, "observed_layers": samples,
+                    "texture_generation": residency, "texture_uploads": renderer.texture_uploads_for_test(),
+                    "logical_texture_upload_bytes": after.upload_bytes,
+                    "static_uploads": 1, "dynamic_uploads": 0, "validation_errors": 0,
+                }));
+            }
+            assert!(renderer.swapchain_builds() >= 3);
+            drop(renderer);
+            assert_eq!(renderer::Renderer::validation_errors(), 0);
+        }
+    }
+    println!(
+        "GPU003_TEXTURE_JSON={}",
+        serde_json::to_string(&records).unwrap()
+    );
+}
+
+/// Winit permits only one EventLoop per process. Isolate this probe from the
+/// existing direct frustum test, including when CI runs all ignored tests.
+/// The parent's dev.ps1 -Gpu reservation covers the child's entire lifetime.
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn explicit_texture_encodings_sample_mips_alpha_and_recreate_without_reuploads() {
+    const CHILD: &str = "GPU003_TEXTURE_TEST_CHILD";
+    if std::env::var_os(CHILD).is_some() {
+        texture_encoding_gpu_child();
+        return;
+    }
+    let temp = tempfile::Builder::new()
+        .prefix("gpu003-texture-child-")
+        .tempdir()
+        .unwrap();
+    let stdout_path = temp.path().join("stdout.log");
+    let stderr_path = temp.path().join("stderr.log");
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--ignored",
+            "--exact",
+            "explicit_texture_encodings_sample_mips_alpha_and_recreate_without_reuploads",
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(CHILD, "1")
+        .stdin(Stdio::null())
+        .stdout(File::create(&stdout_path).unwrap())
+        .stderr(File::create(&stderr_path).unwrap())
+        .spawn()
+        .expect("start isolated texture encoding GPU child");
+    let deadline = Instant::now() + Duration::from_secs(90);
+    let status = loop {
+        if let Some(status) = child.try_wait().unwrap() {
+            break status;
+        }
+        if Instant::now() >= deadline {
+            let _ = child.kill();
+            let _ = child.wait();
+            panic!(
+                "GPU003 texture child exceeded90seconds\nstdout:\n{}\nstderr:\n{}",
+                fs::read_to_string(&stdout_path).unwrap_or_default(),
+                fs::read_to_string(&stderr_path).unwrap_or_default()
+            );
+        }
+        thread::sleep(Duration::from_millis(25));
+    };
+    let stdout = fs::read_to_string(&stdout_path).unwrap();
+    let stderr = fs::read_to_string(&stderr_path).unwrap();
+    assert!(
+        status.success(),
+        "GPU003 texture child failed ({status})\nstdout:\n{stdout}\nstderr:\n{stderr}"
+    );
+    assert!(
+        stdout.contains("GPU003_TEXTURE_JSON="),
+        "probe must produce its measured pixel record"
+    );
+    println!("{stdout}");
+}
