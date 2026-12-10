@@ -253,7 +253,12 @@ mod tests {
         );
         assert!(Frustum::new(m).unwrap().visible(point(p.to_array())));
         for eye in [Vec3::ZERO, Vec3::new(7000., 12., -3000.)] {
-            for yaw in [0_f32, 0.7, 1.57, 3.14] {
+            for yaw in [
+                0_f32,
+                0.7,
+                std::f32::consts::FRAC_PI_2,
+                std::f32::consts::PI,
+            ] {
                 let forward = Vec3::new(yaw.sin(), 0., -yaw.cos());
                 let matrix = m * Mat4::look_at_rh(eye, eye + forward, Vec3::Y);
                 let frustum = Frustum::new(matrix).unwrap();
@@ -276,7 +281,12 @@ mod tests {
         // Independent clip-coordinate oracle over different camera rotations,
         // positions/aspects and world points; no plane-extraction duplication.
         for aspect in [0.5, 1., 2.4] {
-            for yaw in [0_f32, 0.7, 1.57, 3.14] {
+            for yaw in [
+                0_f32,
+                0.7,
+                std::f32::consts::FRAC_PI_2,
+                std::f32::consts::PI,
+            ] {
                 let eye = Vec3::new(7000., 11., -3000.);
                 let forward = Vec3::new(yaw.sin(), 0., -yaw.cos());
                 let m = Mat4::perspective_rh(65_f32.to_radians(), aspect, 0.05, 300.)

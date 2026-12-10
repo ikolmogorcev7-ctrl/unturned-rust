@@ -1136,11 +1136,13 @@ fn frustum_culling_matches_full_draws_after_rotation_and_resize() {
                 captures[0], captures[1],
                 "{name}/{pose} changed RGBA pixels"
             );
-            assert!(captures[0].1.chunks_exact(4).all(|p| p[3] == 255));
+            assert!(captures[0].1.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
             if synthetic {
                 let yellow = captures[0]
                     .1
-                    .chunks_exact(4)
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
                     .filter(|p| p[0] > 200 && p[1] > 200 && p[2] < 40)
                     .count();
                 assert!(yellow > 40, "{name}/{pose} must show an actual model");

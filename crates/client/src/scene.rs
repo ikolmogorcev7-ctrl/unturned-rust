@@ -63,9 +63,9 @@ fn static_objects(cache: &native_assets::cache::SceneCache) -> Option<Vec<Static
         if start != end {
             let mut bounds = [[f32::INFINITY; 3], [f32::NEG_INFINITY; 3]];
             for vertex in &cache.vertices[start..end] {
-                for axis in 0..3 {
-                    bounds[0][axis] = bounds[0][axis].min(vertex.position[axis]);
-                    bounds[1][axis] = bounds[1][axis].max(vertex.position[axis]);
+                for (axis, &coordinate) in vertex.position.iter().enumerate() {
+                    bounds[0][axis] = bounds[0][axis].min(coordinate);
+                    bounds[1][axis] = bounds[1][axis].max(coordinate);
                 }
             }
             objects.push(StaticObject {
@@ -382,7 +382,7 @@ mod tests {
         assert!(!stats.range_fallback);
         draws.clear();
         let stats = for_each_object_draw(&geometry, Mat4::IDENTITY, false, |r| draws.push(r));
-        assert_eq!(draws, [6..18]);
+        assert_eq!(draws.as_slice(), std::slice::from_ref(&(6..18)));
         assert_eq!(
             (
                 stats.submitted_vertices,
@@ -399,15 +399,15 @@ mod tests {
             |r| draws.push(r),
         );
         assert_eq!(
-            draws,
-            [6..18],
+            draws.as_slice(),
+            std::slice::from_ref(&(6..18)),
             "adjacent visible ranges coalesce in primitive order"
         );
         assert_eq!(stats.draw_calls, 2);
         for matrix in [Mat4::ZERO, Mat4::from_cols_array(&[f32::NAN; 16])] {
             draws.clear();
             let stats = for_each_object_draw(&geometry, matrix, true, |r| draws.push(r));
-            assert_eq!(draws, [6..18]);
+            assert_eq!(draws.as_slice(), std::slice::from_ref(&(6..18)));
             assert_eq!(stats.culled_objects, 0);
         }
         draws.clear();
@@ -451,7 +451,11 @@ mod tests {
             let mut draws = Vec::new();
             let stats =
                 for_each_object_draw(&geometry, glam::Mat4::IDENTITY, true, |r| draws.push(r));
-            assert_eq!(draws, [6..18], "{ranges:?}");
+            assert_eq!(
+                draws.as_slice(),
+                std::slice::from_ref(&(6..18)),
+                "{ranges:?}"
+            );
             assert_eq!(
                 (
                     stats.submitted_vertices,
