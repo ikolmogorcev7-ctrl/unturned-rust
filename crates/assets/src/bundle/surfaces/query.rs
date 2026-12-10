@@ -275,6 +275,33 @@ pub struct ColliderQuery {
     /// SDK mask membership only, not a Unity raycast/ground-hit verdict.
     pub block_collision_layer_member: Option<bool>,
 }
+/// Separate companion preserves source compatibility of CONTENT-005's
+/// ColliderSurface. Geometry/range identities provide the explicit join key.
+#[derive(Clone, Debug, Serialize)]
+pub struct ColliderQueryRecord {
+    pub collider: SurfaceObject,
+    pub collision: CollisionRange,
+    pub query: ColliderQuery,
+}
+pub fn validate_query_links(
+    surfaces: &[ColliderSurface],
+    queries: &[ColliderQueryRecord],
+) -> Result<(), String> {
+    if queries.len() != surfaces.len() || queries.len() > MAX_RECORDS {
+        return Err("Source query companion count differs from accepted collider records".into());
+    }
+    let mut budget = SurfaceBudget::default();
+    for (surface, query) in surfaces.iter().zip(queries) {
+        if surface.collider != query.collider || surface.collision != query.collision {
+            return Err(
+                "Source query companion identity/range/order differs from accepted collider".into(),
+            );
+        }
+        budget.charge(surface)?;
+        budget.charge_query(query)?;
+    }
+    Ok(())
+}
 impl ColliderQuery {
     pub fn bind_tags(&mut self, catalog: &tags::TagCatalog) {
         self.tag_name = catalog.resolve(self.tag_id.value);
@@ -741,5 +768,34 @@ mod tests {
         assert!(work.read().is_err());
         assert!(work.charge(usize::MAX).is_err());
         assert_eq!(work.units, MAX_SOURCE_WORK);
+    }
+    #[test]
+    fn query_companion_preserves_legacy_surface_construction_and_requires_exact_links() {
+        // Same three-field initializer used by the lead's surface-map fixtures.
+        let surface = ColliderSurface {
+            collider: identity(1, 65),
+            material: material_link(&object(vec![("m_Material", ptr(0, 0))]), |_| unreachable!()),
+            collision: CollisionRange::Box { ordinal: 0 },
+        };
+        let facts = ColliderQueryRecord {
+            collider: surface.collider.clone(),
+            collision: surface.collision.clone(),
+            query: synthetic_unavailable(),
+        };
+        validate_query_links(std::slice::from_ref(&surface), std::slice::from_ref(&facts)).unwrap();
+        assert!(validate_query_links(std::slice::from_ref(&surface), &[]).is_err());
+        let mut bad = facts.clone();
+        bad.collider.path_id = "2".into();
+        assert!(validate_query_links(std::slice::from_ref(&surface), &[bad]).is_err());
+        let mut bad = facts.clone();
+        bad.collision = CollisionRange::Mesh { triangles: [0, 0] };
+        assert!(validate_query_links(std::slice::from_ref(&surface), &[bad]).is_err());
+        let mut budget = SurfaceBudget {
+            records: 1,
+            bytes: MAX_METADATA,
+        };
+        assert!(budget.charge_query(&facts).is_err());
+        assert_eq!(budget.bytes, MAX_METADATA);
+        assert_eq!(budget.records, 1);
     }
 }

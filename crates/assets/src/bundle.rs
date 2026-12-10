@@ -147,6 +147,8 @@ pub struct ImportedPrefab {
     pub triangles: Vec<[[f32; 3]; 3]>,
     /// Source Collider.m_Material and ranges in these prefab-local arrays.
     pub collider_surfaces: Vec<surfaces::ColliderSurface>,
+    /// CONTENT-006 companion, joined by source identity and original range.
+    pub collider_queries: Vec<surfaces::query::ColliderQueryRecord>,
     /// Semantic ladder ray-query volumes, excluded from blocking colliders.
     pub ladders: Vec<ImportedLadder>,
     pub diagnostics: Vec<String>,
@@ -160,6 +162,7 @@ impl Default for ImportedPrefab {
             boxes: Vec::new(),
             triangles: Vec::new(),
             collider_surfaces: Vec::new(),
+            collider_queries: Vec::new(),
             ladders: Vec::new(),
             diagnostics: Vec::new(),
         }
@@ -775,14 +778,23 @@ impl BundleReader {
                             surfaces::CollisionRange::Box {
                                 ordinal: out.boxes.len(),
                             },
-                            surfaces::query::QueryContext {
-                                owner,
-                                root,
-                                intact_rubble,
-                            },
-                            &mut query_budget,
                         )?;
                         surface_budget.charge(&surface)?;
+                        let query = surfaces::query::ColliderQueryRecord {
+                            collider: surface.collider.clone(),
+                            collision: surface.collision.clone(),
+                            query: self.collider_query(
+                                *k,
+                                &v,
+                                surfaces::query::QueryContext {
+                                    owner,
+                                    root,
+                                    intact_rubble,
+                                },
+                                &mut query_budget,
+                            )?,
+                        };
+                        surface_budget.charge_query(&query)?;
                         let corners: [[f32; 3]; 8] = std::array::from_fn(|bits| {
                             point(
                                 world,
@@ -798,6 +810,7 @@ impl BundleReader {
                         }
                         out.boxes.push(corners);
                         out.collider_surfaces.push(surface);
+                        out.collider_queries.push(query);
                     }
                     64 => {
                         if layer == LADDER_LAYER {
@@ -868,15 +881,25 @@ impl BundleReader {
                             surfaces::CollisionRange::Mesh {
                                 triangles: [triangle_begin, out.triangles.len()],
                             },
-                            surfaces::query::QueryContext {
-                                owner,
-                                root,
-                                intact_rubble,
-                            },
-                            &mut query_budget,
                         )?;
                         surface_budget.charge(&surface)?;
+                        let query = surfaces::query::ColliderQueryRecord {
+                            collider: surface.collider.clone(),
+                            collision: surface.collision.clone(),
+                            query: self.collider_query(
+                                *k,
+                                &v,
+                                surfaces::query::QueryContext {
+                                    owner,
+                                    root,
+                                    intact_rubble,
+                                },
+                                &mut query_budget,
+                            )?,
+                        };
+                        surface_budget.charge_query(&query)?;
                         out.collider_surfaces.push(surface);
+                        out.collider_queries.push(query);
                     }
                     135 | 136 => out
                         .diagnostics
@@ -1019,6 +1042,7 @@ impl BundleReader {
         out.diagnostics.sort();
         out.diagnostics.dedup();
         surfaces::validate_ranges(&out.collider_surfaces, out.boxes.len(), out.triangles.len())?;
+        surfaces::query::validate_query_links(&out.collider_surfaces, &out.collider_queries)?;
         Ok(out)
     }
 }

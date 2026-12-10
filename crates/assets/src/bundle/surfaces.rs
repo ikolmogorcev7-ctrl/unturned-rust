@@ -59,7 +59,6 @@ pub struct ColliderSurface {
     pub collider: SurfaceObject,
     pub material: ColliderMaterial,
     pub collision: CollisionRange,
-    pub query: query::ColliderQuery,
 }
 
 fn field_unique<'a>(tree: &'a TypeValue, name: &str) -> Result<Option<&'a TypeValue>, String> {
@@ -254,27 +253,6 @@ impl SurfaceBudget {
                 .checked_add(value.len())
                 .ok_or("Surface byte count overflow")?;
         }
-        // Counting writer, no JSON DOM/string allocation. Query graph itself
-        // is capped at64 ancestors; the prefab budget applies before retention.
-        struct Count(usize);
-        impl std::io::Write for Count {
-            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
-                self.0 = self
-                    .0
-                    .checked_add(data.len())
-                    .filter(|v| *v <= MAX_METADATA)
-                    .ok_or_else(|| std::io::Error::other("Surface query exceeds8MiB"))?;
-                Ok(data.len())
-            }
-            fn flush(&mut self) -> std::io::Result<()> {
-                Ok(())
-            }
-        }
-        let mut count = Count(0);
-        serde_json::to_writer(&mut count, &record.query).map_err(text_error)?;
-        bytes = bytes
-            .checked_add(count.0)
-            .ok_or("Surface query bytes overflow")?;
         let total = self
             .bytes
             .checked_add(bytes)
@@ -290,6 +268,34 @@ impl SurfaceBudget {
         }
         self.bytes = total;
         self.records = records;
+        Ok(())
+    }
+    pub(super) fn charge_query(
+        &mut self,
+        record: &query::ColliderQueryRecord,
+    ) -> Result<(), String> {
+        struct Count(usize);
+        impl std::io::Write for Count {
+            fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+                self.0 = self
+                    .0
+                    .checked_add(data.len())
+                    .filter(|v| *v <= MAX_METADATA)
+                    .ok_or_else(|| std::io::Error::other("Surface query exceeds8MiB"))?;
+                Ok(data.len())
+            }
+            fn flush(&mut self) -> std::io::Result<()> {
+                Ok(())
+            }
+        }
+        let mut count = Count(size_of::<query::ColliderQueryRecord>());
+        serde_json::to_writer(&mut count, record).map_err(text_error)?;
+        let total = self
+            .bytes
+            .checked_add(count.0)
+            .filter(|v| *v <= MAX_METADATA)
+            .ok_or("Prefab collider query metadata exceeds8MiB before retention")?;
+        self.bytes = total;
         Ok(())
     }
 }
@@ -425,8 +431,6 @@ impl BundleReader {
         key: Key,
         tree: &TypeValue,
         collision: CollisionRange,
-        context: query::QueryContext,
-        work: &mut query::QueryBudget,
     ) -> ImportResult<ColliderSurface> {
         let collider = self.surface_identity(key)?;
         let material = material_link(tree, |pointer| {
@@ -453,7 +457,6 @@ impl BundleReader {
             collider,
             material,
             collision,
-            query: self.collider_query(key, tree, context, work)?,
         })
     }
 }
@@ -496,7 +499,6 @@ mod tests {
                 |_| unreachable!(),
             ),
             collision,
-            query: query::synthetic_unavailable(),
         }
     }
     #[test]

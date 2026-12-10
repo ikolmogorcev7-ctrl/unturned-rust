@@ -38,6 +38,7 @@ pub struct PrefabSurfaceImport {
     pub use_placement_scale: bool,
     pub import_diagnostics: Vec<String>,
     pub collider_surfaces: Vec<ColliderSurface>,
+    pub collider_queries: Vec<crate::bundle::surfaces::query::ColliderQueryRecord>,
 }
 #[derive(Debug, Serialize)]
 pub struct TerrainMaterialSource {
@@ -347,10 +348,10 @@ fn import_tutorial_surfaces_inner(
             .as_deref()
             .ok_or("Selected surface object lacks prefab path")?;
         let mut prefab = reader.import_level_object_prefab(path, definition.rubble_destroy)?;
-        for surface in &mut prefab.collider_surfaces {
+        for surface in &mut prefab.collider_queries {
             surface.query.bind_tags(&tag_catalog);
         }
-        for surface in &prefab.collider_surfaces {
+        for surface in &prefab.collider_queries {
             use crate::bundle::surfaces::{
                 query::{FactStatus, HierarchyStatus, ReferenceStatus},
                 tags::TagNameStatus,
@@ -371,6 +372,8 @@ fn import_tutorial_surfaces_inner(
             {
                 blockers.insert(format!("{} collider{}: source query facts incomplete; inspect owner/raw flags/hierarchy",definition.name,surface.collider.path_id));
             }
+        }
+        for surface in &prefab.collider_surfaces {
             if let Some(name) = &surface.material.name {
                 names.insert(name.clone());
             }
@@ -401,6 +404,7 @@ fn import_tutorial_surfaces_inner(
             use_placement_scale: prefab.use_placement_scale,
             import_diagnostics: prefab.diagnostics,
             collider_surfaces: prefab.collider_surfaces,
+            collider_queries: prefab.collider_queries,
         };
         budget.charge(&record)?;
         prefabs.push(record);

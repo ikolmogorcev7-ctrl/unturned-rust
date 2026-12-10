@@ -66,8 +66,17 @@ fn original_tutorial_query_facts_effective_terrain_and_frozen_cache() {
             prefab.triangle_count,
         )
         .unwrap();
-        for collider in &prefab.collider_surfaces {
-            let q = &collider.query;
+        native_assets::bundle::surfaces::query::validate_query_links(
+            &prefab.collider_surfaces,
+            &prefab.collider_queries,
+        )
+        .unwrap();
+        for (collider, facts) in prefab
+            .collider_surfaces
+            .iter()
+            .zip(&prefab.collider_queries)
+        {
+            let q = &facts.query;
             let expected = match (prefab.asset_name.as_str(), collider.collider.class_id) {
                 ("Poster_0" | "Table_Wood_0" | "Ladder_Wood_0", _) => (16, 20007, "Medium", true),
                 ("Tutorial_0", 64) | ("Tank_Fuel_0", 64) => (15, 20006, "Large", true),
@@ -134,7 +143,14 @@ fn original_tutorial_query_facts_effective_terrain_and_frozen_cache() {
     }
     if std::env::var_os("UNTURNED_CHECK_LEGACY_IMPORT").is_some() {
         let cache = PathBuf::from(std::env::var_os("UNTURNED_AGENT_CACHE").unwrap());
-        let file = cache.join("content-006-tutorial.native-scene.json");
+        let legacy_name = std::env::var("UNTURNED_QUERY_SURFACE_LEGACY_NAME")
+            .unwrap_or_else(|_| "content-006-tutorial.native-scene.json".into());
+        assert!(
+            !legacy_name.is_empty()
+                && !legacy_name.contains(['/', '\\', ':'])
+                && !legacy_name.ends_with(['.', ' '])
+        );
+        let file = cache.join(legacy_name);
         native_assets::preview::import_tutorial(&root, &scratch, "installed-version-unverified")
             .unwrap()
             .save_new(&file)
