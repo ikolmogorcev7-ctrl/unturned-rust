@@ -12,6 +12,10 @@ SDK: `c8f74c43e229e0510f246b17c0650c050ae0d203`.
 GameObject, raw layer/tag/trigger/enabled и необходимые activity facts.
 Существующие source collider/PhysicMaterial identities и prefab-local
 box ordinals / half-open triangle ranges остаются на прежних местах.
+Прежний трёхполейный `ColliderSurface` сохранён для существующих callers.
+Новые `ImportedPrefab.collider_queries: Vec<ColliderQueryRecord>` содержат
+source collider identity, тот же range и query facts. `validate_query_links`
+проверяет точное соответствие количества, порядка, identities и ranges.
 Данные не меняют включение коллайдера в legacy geometry и не фильтруют её
 под звуковой запрос. Class64/65 остаются различимы.
 
@@ -93,7 +97,8 @@ file harness поддерживает подтверждаемый normal runtim
 Omitted slot0 запрашивает constructor Green в normal registry отдельно.
 
 Metadata report schema2 не является persisted cache schema. Он добавляет
-TagCatalog, collider query facts, raw redirects у восьми definitions и
+TagCatalog, отдельные collider_queries рядом с прежними collider_surfaces,
+raw redirects у восьми definitions и
 `effective_terrain`: context плюс32 slot records (4tiles×8layers). Каждая
 существующая terrain point selection ссылается на них через tile/selected_layer;
 4225 point payload не дублируется. Standalone CLI не добавлена.
@@ -124,10 +129,52 @@ editor outcomes≤4096each, строки≤1024bytes, hop count≤1. Все coun
 до индексов/обхода/размножения. 8MiB report budget ограничивает serialized work
 и publication, не RSS всего процесса.
 
-Initial11 bundle/surfaces synthetics PASS. Это7 новых query/tag tests и4 прежних
-material/range tests; они не заменяют финальную проверку замороженного кода.
-Full checks, original Tutorial, repeatability и fresh legacy result пока pending;
-итог будет записан в STATUS/metadata receipt после запуска.
+Финальная проверка Rust freeze
+`e85eafb5c9d0fb3c6efe520bb52c79827679d45aa12770ef10e08aed40d9558b`:
+fmt/Clippy PASS, workspace593PASS/18ignored/0failures. Добавлен21 unit test:
+raw flags/owner refs/class, mask/tag mapping, hierarchy/cycles/budgets, companion
+compatibility/links, explicit terrain contexts/defaults/redirects/provenance,
+normalization и file context/redirect parser. Original harness — отдельный
+ignored test, запускаемый только с явной установкой.
+
+## Результат оригинального Tutorial
+
+Final original v3/v4 PASS:28source files,6prefabs/47placements,7source colliders
+и7query companions,8terrain definitions,4tiles/32resolved effective slots,
+4225terrain points,0blockers. Все owner links и activity chains подтверждены;
+enabled=true, trigger=false, authored activity=true у всех семи records.
+
+| Source prefab / kind | Raw layer | Raw tag ID / name | BLOCK mask member |
+| --- | --- | --- | --- |
+| Poster_0 / Box65 | 16 | 20007 / Medium | true |
+| Tutorial_0 / Mesh64 | 15 | 20006 / Large | true |
+| Table_Wood_0 / Mesh64 | 16 | 20007 / Medium | true |
+| Ladder_Wood_0 / Mesh64 | 16 | 20007 / Medium | true |
+| Camera_0 / Box65 | 17 | 20008 / Small | false |
+| Tank_Fuel_0 / Mesh64 | 15 | 20006 / Large | true |
+| Tank_Fuel_0 / Box65 | 21 | 20013 / Clip | true |
+
+Camera сохранена в прежней collision geometry. Её отсутствие в source BLOCK
+mask не является основанием удалить коллизию движения. Terrain source points
+и physical names прежние:1756Foliage/2469Gravel, selected layers2/3/5:
+1756/28/2441. Два отчёта после companion correction побайтно совпали:
+3 579 508bytes, SHA-256
+`b87e7d04ad97f4355edcd74b2c0830353b6156ced3daee364ce7560e42ad8153`.
+Имена локальных outputs: `content-006-surfaces-v3.json` и `v4`.
+
+В v3 выполнен новый legacy import:38 789 304bytes, точный принятый SHA-256
+`a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771`.
+Файл: `D:\UnturnedRust\agents\agent-2\cache\content-006-tutorial-v2.native-scene.json`.
+C005 collider identities/materials/ranges, sources/container, instances, tiles
+и source terrain points независимо сравнены и не изменились.
+
+Release workspace PASS; assets lib без default features —111PASS/0failures.
+Все локальные проверки завершены на замороженном Rust коде. Полный source
+inventory и проверки — [CONTENT-006.json](CONTENT-006.json) / [STATUS.md](STATUS.md).
+Code-head CI: [48547161573](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48547161573),
+4/4SUCCESS: ownership/Windows/Ubuntu-Vulkan/MSRV1.88. Новый draft
+[PR №12](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/12) содержит
+точный итоговый head и результат CI после final notes commit.
 
 Raw resources/SDK payload не включены в Git. Steam только read-only. Source
 fingerprints повторно проверяются перед публикацией, output create-new/atomic.
