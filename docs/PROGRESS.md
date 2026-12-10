@@ -10,6 +10,11 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- INT007/C3: приняты CONTENT007 PR15 и GPU008 PR14; source45d7b869,
+  treed7f575df равен testedcandidate8ff1b8e.730ordinary/76reused/38scope/fmt/
+  Clippy/release/originalwitness/standaloneclientgraph PASS; CI48579246713 pending.
+  C3phasehelper13unit+4integration готов отдельно от клиентского wiring.
+  [Receipt INT7](reports/2026-12-11-integration-7-ground-phase.json).
 - AUDIO-001B2C2: реализован scene-bound cooked terrain companion для явного
   normal/no-holiday/no-editor context.683ordinary/76reused,22new/fmt/Clippy,
   original4tiles/262144centres/release/14targeted no-default PASS;
@@ -45,10 +50,9 @@
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
-- Следующие поручения: №2 CONTENT-007 (node/component/Rigidbody source witness);
-  GPU-008 принят через PR14 mergef26f0cdc, treef894faa2 равен candidate,
-  production paths прежний проверенный C2. №3 новой задачи пока не назначено.
-  Ведущий AUDIO-001B2C3: source query phase, затем runtime context/contact adapter.
+- CONTENT007/GPU008 приняты; №2/№3 новые задачи пока не назначены.
+  Ведущий AUDIO-001B2C4: explicit runtime context/eligibility/material routing,
+  затем применение phase/contact adapter вclient и ordinary gameplay proof.
   История принятых CONTENT005/GPU006 — INT005; CONTENT006/GPU007 — INT006.
   GPU005 original shader implementation ждёт подтверждённых inputs GPU008.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
@@ -1372,3 +1376,30 @@ filter запустил40lib tests и отфильтровал4integration, по
 Full Clippy/workspace/release/CI ещё впереди в combined CONTENT007 candidate.
 Agent2 finalhead213f3a04 содержит только docs поверх reviewed0b4d972; STATUS
 готов к lead acceptance. Final readonly review и exact head CI проверяются.
+
+## INT-007/C3 — объединённая проверка, 11 декабря 2026
+
+CONTENT007 final213f3a04: independent review без P1/P2;5worker artifacts и
+12C006 field joins совпали; exactworkerCI48574203276 и readyCI48577176477
+оба4/4 SUCCESS. RootsourceC3dbb6ac4 объединён с213 в localcandidate8ff1b8e,
+treed7f575df. Fmt/Clippy-Dwarnings/730ordinary(654unique/76reused)/release1m52s/
+38scope/14ownershippaths PASS.17newC3 tests (13unit+4crossmodule),30newC7tests.
+Rootoriginalharness25.38s PASS:239126bytes/SHA2d330ce4 совпал с worker,20sources
+до/после,6prefabs/47placements/7bindings/18nodes/49components/0blockers.
+Весь18source inventories полный иRBAbsent; внешнийruntimeparent этим не доказан.
+Fresh C006/legacy import выполнялworker, root повторял только новыйwitness.
+Standaloneclient check16.26s и normal dependency graph безunity-rs decoder PASS.
+
+C3 source auditor review noP1/P2 послеWaterfix. RuntimeSurface eligibility,
+signed source Move velocity/role/mode/water evaluator и client wiring ещё
+впереди. Не использовать native descending landing getter как полную source
+phase parity. Physics/renderer/backend/clientmain/launcher не менялись;
+новый localGPU/frozen/performance/no-default suite не запускался. Семь preserved
+hashes (Cargo.lock/notices/scene/bank/publishedclient/entrypoint) прежние.
+
+Root C3 pushed, затем PR15 принят merge45d7b869. Actualtree d7f575df совпал с
+локально провереннымcandidate; root вернулся наcodex/native-foundation через
+ff-only. ExactmergedCI48579246713 ещё pending/inprogress на этом checkpoint.
+Main/Desktop54e247b и EDITOR-REQ001 прежние. Receipt:
+reports/2026-12-11-integration-7-ground-phase.json. СледующийC4 explicit settled
+native-static context; agents2/3 закрыли текущие задачи, новых ещё нет.

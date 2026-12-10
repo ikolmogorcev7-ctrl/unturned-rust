@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 11 декабря 2026, AUDIO-001B2C2 (`74c78f29`, local/CI48568815375 PASS). Справочник для продолжения разработки;
+Контрольная точка: 11 декабря 2026, INT007/C3 (`45d7b869`, local PASS; CI48579246713 pending). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -27,8 +27,8 @@ HEAD и чужие изменения, прежде чем продолжать.
 Rust; перенос/удаление этой установки не является задачей проекта.
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
-Следующая волна после INT-006: №2 CONTENT-007 (node/component/Rigidbody witness),
-GPU-008 агента №3 принят через PR14 mergef26f0cdc; нового поручения пока нет.
+CONTENT007 агента №2 принят через PR15 merge45d7b869; GPU008 агента №3 через
+PR14 mergef26f0cdc. Новые поручения №2/№3 пока не назначены.
 CONTENT-006/GPU-007 приняты; ведущий делает AUDIO-001B2 runtime context,
 cooked terrain/source filtering/phase/contact audio adapter.
 GPU-008 — source audit и minimal shared-input proposal; Cargo/CI/main/cache
@@ -53,9 +53,10 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | --- | --- | --- | --- |
 | Original audio bank/playback | AUDIO-001B1 source1439491;366clips/29definitions/24surfaces,32MiB/512cap | Обычная ground surface пока не подключена | AUDIO; cache/audio.rs; audio_inventory/playback.rs; client/audio/{route,selection}.rs; original-audio-bank receipt |
 | Sound ground probe | B2A native short sweep + B2B borrowed source-index policies insideBVH,17ground tests; radius=float32(.4-.001), length.125 | CONTENT006 metadata→eligibility mapping и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; COLLISION_SURFACES; motion_audio/ground.rs, collision/capsule.rs; collision-surfaces receipt |
-| Physical surface import | CONTENT006 PR12 exact5599b6a0 принят; verified authoredquerylinks/tagcatalog и explicit effective terrain context; B2Bworldmapping/C1 authoredtransfer | CONTENT007 node/component/Rigidbody witness; runtime repairs/activation context, cooked terrain/contact adapter | agents/agent-2/CONTENT-006*; bundle/surfaces/query.rs; terrain_effective.rs; audio_inventory/surface_map/query.rs |
+| Physical surface import | CONTENT006 PR12 authoredquerylinks/tagcatalog/effective terrain; CONTENT007 PR15 exact213f3a04 source node/component/RB witness, root report byte-equal SHA2d330ce4 | C4 runtime repairs/intact rubble/activation/external context, effective material-route companion | agents/agent-2/CONTENT-007*; bundle/witness*; surface_witness*; audio_inventory/surface_map/ |
 | Runtime surface cache | B2B scene binding/coverage/index lookup; C1 original49authoredqueryfacts/5materials; C2 cooked terrain normal context:4tiles/262144cells/3palette/20deps, original PASS; Scene2/companion1 прежние | CONTENT007 sourcewitness+explicit native runtime eligibility; pre/post move phase и contact routing | Владелец — ведущий; COLLISION_SURFACES, cache/surfaces/{terrain.rs,terrain/}; audio_inventory/surface_map/{query,import,terrain}.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
+| Source query phase | C3 dbb6ac4: отдельный initialfalse cache, snapshot beforepre, conditionalpost, query-time feet, explicit loading branch;13unit+4integration PASS | C4 eligibility/material evaluator и game-loop wiring; signed Move velocity, role/mode/remote boundaries | engine/motion_audio/phase.rs; engine/tests/motion_audio_phase.rs; AUDIO; INT7 receipt |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,
 normal-runtime/no-holiday context, immutable validated palette/cells/dependencies.
