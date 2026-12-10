@@ -1,0 +1,2762 @@
+{
+  "task": "GPU-004",
+  "date": "2026-12-10",
+  "base": "312907a4835d21d66b2e7f8920ed298fb2896589010c576fa422509fe5247fbb",
+  "implementation_head": "36b8c882f08353ac3b986419bde1a87d7cac2fda4279e8d3daf2e54808536013",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "driver": [
+    {
+      "Name": "NVIDIA GeForce RTX 5060 Ti",
+      "DriverVersion": "32.0.16.2140"
+    }
+  ],
+  "template": {
+    "id": "native.synthetic.opaque-unlit-base-color",
+    "version": "1",
+    "shader": "explicit resolved shared identity matching template",
+    "workflow": "SyntheticOpaqueUnlit",
+    "tint": "slot0 _BaseColor explicit Linear RGBA [0,1]",
+    "texture": "slot0 _BaseMap; base_color; identity swizzle; explicit encoding",
+    "sampler": "nearest/clamp/no mip/AF1/bias0; complete mips counted",
+    "geometry": "NativeWorld indexed triangle list, position+UV0dimension2 only",
+    "states": "Back/CCW; LEQUAL depth/write/clip; no blend; RGBA mask; no clip/coverage/bias/stencil",
+    "uv": "authored scale/offset then explicit orientation",
+    "unknown_inputs": "diagnostic, no fallback"
+  },
+  "checks": {
+    "fmt": "PASS",
+    "workspace_clippy_all_targets_deny_warnings": "PASS",
+    "workspace_tests": "PASS",
+    "ordinary_test_invocations": 402,
+    "repeated_module_tests": 40,
+    "new_cpu_functions": 16,
+    "workspace_release": "PASS",
+    "debug_gpu_functions": 9,
+    "release_material_gpu": "PASS",
+    "independent_review": "no blockers; UV overflow and sampling diagnostic remarks addressed",
+    "ownership": "PASS"
+  },
+  "gpu_calibration": {
+    "phases_per_build": 4,
+    "patches_per_phase": 20,
+    "patch_pixels": 9,
+    "draws": 24,
+    "texture_resources": 2,
+    "array_layers_each": 2,
+    "texture_bytes": 80,
+    "vertex_bytes": 1920,
+    "index_bytes": 576,
+    "target": "B8G8R8A8_SRGB",
+    "rgb_tolerance_lsb": 2,
+    "alpha_tolerance_lsb": 1,
+    "geometry_uploads": 1,
+    "uploads_per_texture_resource": 1,
+    "stable_actual_resource_generations": true,
+    "debug": [
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "repeated",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      }
+    ],
+    "release": [
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "repeated",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "draws": 24,
+        "geometry_uploads": 1,
+        "index_bytes": 576,
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "samples": [
+          {
+            "case": "material0/uv0",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "material0/uv1",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          },
+          {
+            "case": "material0/uv2",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "material0/uv3",
+            "expected": [
+              44,
+              27,
+              66,
+              64
+            ],
+            "observed": [
+              45,
+              27,
+              66,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv0",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "material1/uv1",
+            "expected": [
+              120,
+              61,
+              120,
+              64
+            ],
+            "observed": [
+              120,
+              61,
+              120,
+              64
+            ]
+          },
+          {
+            "case": "material1/uv2",
+            "expected": [
+              165,
+              145,
+              34,
+              32
+            ],
+            "observed": [
+              165,
+              145,
+              34,
+              32
+            ]
+          },
+          {
+            "case": "material1/uv3",
+            "expected": [
+              50,
+              198,
+              86,
+              0
+            ],
+            "observed": [
+              50,
+              198,
+              86,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv0",
+            "expected": [
+              140,
+              84,
+              4,
+              32
+            ],
+            "observed": [
+              140,
+              84,
+              4,
+              32
+            ]
+          },
+          {
+            "case": "material2/uv1",
+            "expected": [
+              9,
+              169,
+              48,
+              0
+            ],
+            "observed": [
+              9,
+              169,
+              48,
+              0
+            ]
+          },
+          {
+            "case": "material2/uv2",
+            "expected": [
+              92,
+              169,
+              48,
+              128
+            ],
+            "observed": [
+              92,
+              169,
+              48,
+              127
+            ]
+          },
+          {
+            "case": "material2/uv3",
+            "expected": [
+              68,
+              13,
+              102,
+              64
+            ],
+            "observed": [
+              69,
+              13,
+              102,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv0",
+            "expected": [
+              188,
+              165,
+              71,
+              128
+            ],
+            "observed": [
+              188,
+              165,
+              71,
+              127
+            ]
+          },
+          {
+            "case": "material3/uv1",
+            "expected": [
+              99,
+              86,
+              99,
+              64
+            ],
+            "observed": [
+              99,
+              86,
+              99,
+              64
+            ]
+          },
+          {
+            "case": "material3/uv2",
+            "expected": [
+              71,
+              165,
+              71,
+              32
+            ],
+            "observed": [
+              71,
+              165,
+              71,
+              32
+            ]
+          },
+          {
+            "case": "material3/uv3",
+            "expected": [
+              137,
+              120,
+              50,
+              0
+            ],
+            "observed": [
+              137,
+              120,
+              50,
+              0
+            ]
+          },
+          {
+            "case": "equal-depth/authored-order",
+            "expected": [
+              20,
+              112,
+              30,
+              32
+            ],
+            "observed": [
+              21,
+              112,
+              30,
+              32
+            ]
+          },
+          {
+            "case": "near-depth/write-and-test",
+            "expected": [
+              137,
+              198,
+              86,
+              128
+            ],
+            "observed": [
+              137,
+              198,
+              86,
+              127
+            ]
+          },
+          {
+            "case": "back-face/cull",
+            "expected": [
+              188,
+              112,
+              30,
+              128
+            ],
+            "observed": [
+              188,
+              112,
+              30,
+              127
+            ]
+          },
+          {
+            "case": "opaque-alpha0/no-discard-or-blend",
+            "expected": [
+              92,
+              55,
+              12,
+              0
+            ],
+            "observed": [
+              92,
+              55,
+              12,
+              0
+            ]
+          }
+        ],
+        "target": "B8G8R8A8_SRGB",
+        "texture_bytes": 80,
+        "texture_residency": [
+          [
+            1,
+            1
+          ],
+          [
+            2,
+            1
+          ]
+        ],
+        "texture_resources": 2,
+        "texture_uploads": 2,
+        "validation_errors": 0,
+        "vertex_bytes": 1920
+      }
+    ]
+  },
+  "legacy_tutorial": {
+    "baseline_task": "accepted GPU-003 frozen baseline; inherited by INT-003",
+    "baseline_source": "f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b",
+    "after_source": "36b8c882f08353ac3b986419bde1a87d7cac2fda4279e8d3daf2e54808536013",
+    "scenario": "release,3frames,player-smoke,workers2,640x360,validation; first presented frame capture",
+    "byte_identical": true,
+    "before_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "after_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "validation_before": 0,
+    "validation_after": 0,
+    "before_mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "after_mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "before_texture_stats": {
+      "side": 512,
+      "layers": 7,
+      "mip_levels": 10,
+      "upload_bytes": 9786700,
+      "anisotropy": 8.0
+    },
+    "after_texture_stats": {
+      "side": 512,
+      "layers": 7,
+      "mip_levels": 10,
+      "upload_bytes": 9786700,
+      "anisotropy": 8.0
+    },
+    "cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "raw_payload_committed": false
+  },
+  "scope": {
+    "shared_dto_copied": false,
+    "main_cargo_ci_cache_scene_wgsl_changed": false,
+    "build_rs": "allowed new shader compilation, separate material SPIR-V outputs",
+    "runtime": "Agent3 on D via tools/dev.ps1; every GPU invocation -Gpu",
+    "validation": "Khronos nightly-16a0af0 + sync validation",
+    "new_draft_pr": "Task: GPU-004; exact final checkpoint head/CI recorded in PR"
+  },
+  "limits": [
+    "Synthetic opaque unlit/base-color calibration, not original shader or lighting parity",
+    "Fixed exact v1 states and nearest/clamp/no mip sampling; other values diagnostic",
+    "Only square decoded RGBA8 and NativeWorld position/UV0dimension2; other authored channels rejected explicitly",
+    "One encoding per array; same texture in two encodings creates two charged resources",
+    "Aggregate base32MiB/mips44739243bytes/resources64; shared geometry/count caps retained",
+    "Logical bytes exclude Vulkan allocation alignment/driver memory; no peak RAM/VRAM or FPS claim",
+    "No source adapter, Standard BRDF, HDR/compression, normal packing, material editor or CLI wiring"
+  ]
+}
