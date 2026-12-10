@@ -45,9 +45,10 @@
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
-- Следующие поручения: №2 CONTENT-007 (node/component/Rigidbody source witness),
-  №3 GPU-008 (exact original shader/material/normal/lighting input audit);
-  ведущий AUDIO-001B2 runtime context/cooked terrain/phase/contact adapter.
+- Следующие поручения: №2 CONTENT-007 (node/component/Rigidbody source witness);
+  GPU-008 принят через PR14 mergef26f0cdc, treef894faa2 равен candidate,
+  production paths прежний проверенный C2. №3 новой задачи пока не назначено.
+  Ведущий AUDIO-001B2C3: source query phase, затем runtime context/contact adapter.
   История принятых CONTENT005/GPU006 — INT005; CONTENT006/GPU007 — INT006.
   GPU005 original shader implementation ждёт подтверждённых inputs GPU008.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
@@ -1337,3 +1338,18 @@ GPU008 exact773d53a1 прошёл два readonlyreview и CI48565188229 4/4 SUC
 Root повторил29numeric/20archive hashes/19source hashes/2normalizedwrappers;
 metadata47344bytes/SHA2b285d41 совпала. Доступность exact includes подтверждена,
 compiled/runtime/golden parity не доказаны; принятие PR14 следующий шаг.
+
+## GPU-008 принят — 11 декабря 2026
+
+PR14 exact773d53a1 принят mergef26f0cdc, treef894faa2 совпал с локальным
+merge-tree candidate. Изменены только14 audit docs/helpers/metadata/notice;
+production crates/tools/Cargo/CI побайтно совпадают с проверенным C2.
+Worker exactCI48565188229 4/4 PASS; два readonly review без P1/P2.
+Root reference/source/metadata/wrapper проверки выполнены в предыдущем C2
+приёме и не повторялись без новых изменений. Receipt с точными hashes:
+reports/2026-12-11-gpu008-acceptance.json. Полный Cargo/GPU suite для docs-only
+merge не повторялся; code CI48568815375 указан как reused, не свежий merge run.
+Matching sources найдены; production Standard/compiled/runtime/golden parity
+остаётся открытой. Исторический SDK lazy-fetch deviation worker сохранён.
+Agent2 CONTENT007 работает; Agent3 новая задача пока не назначена. Ведущий
+делает source pre/post move query phase C3, не ожидая завершения C7.

@@ -28,7 +28,7 @@ Rust; перенос/удаление этой установки не явля�
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
 Следующая волна после INT-006: №2 CONTENT-007 (node/component/Rigidbody witness),
-№3 GPU-008 (exact original shader/material/normal/lighting input audit).
+GPU-008 агента №3 принят через PR14 mergef26f0cdc; нового поручения пока нет.
 CONTENT-006/GPU-007 приняты; ведущий делает AUDIO-001B2 runtime context,
 cooked terrain/source filtering/phase/contact audio adapter.
 GPU-008 — source audit и minimal shared-input proposal; Cargo/CI/main/cache
@@ -55,7 +55,7 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Sound ground probe | B2A native short sweep + B2B borrowed source-index policies insideBVH,17ground tests; radius=float32(.4-.001), length.125 | CONTENT006 metadata→eligibility mapping и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; COLLISION_SURFACES; motion_audio/ground.rs, collision/capsule.rs; collision-surfaces receipt |
 | Physical surface import | CONTENT006 PR12 exact5599b6a0 принят; verified authoredquerylinks/tagcatalog и explicit effective terrain context; B2Bworldmapping/C1 authoredtransfer | CONTENT007 node/component/Rigidbody witness; runtime repairs/activation context, cooked terrain/contact adapter | agents/agent-2/CONTENT-006*; bundle/surfaces/query.rs; terrain_effective.rs; audio_inventory/surface_map/query.rs |
 | Runtime surface cache | B2B scene binding/coverage/index lookup; C1 original49authoredqueryfacts/5materials; C2 cooked terrain normal context:4tiles/262144cells/3palette/20deps, original PASS; Scene2/companion1 прежние | CONTENT007 sourcewitness+explicit native runtime eligibility; pre/post move phase и contact routing | Владелец — ведущий; COLLISION_SURFACES, cache/surfaces/{terrain.rs,terrain/}; audio_inventory/surface_map/{query,import,terrain}.rs |
-| Material renderer | GPU007 PR13 exactdaa313cb принят; native unlit v1/v2 + Lambert normal/ambient/directional calibration/immutableUBO | GPU008 exact source shader/normalpacking/lighting evidence; source adapter иoriginalStandard parity | MATERIAL_CONTRACT; agents/agent-3/GPU-007*; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
+| Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,
 normal-runtime/no-holiday context, immutable validated palette/cells/dependencies.
