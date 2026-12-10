@@ -91,6 +91,10 @@ fn mip_layout(side: u32, layers: u32) -> Result<(Vec<MipLevel>, usize)> {
     Ok((levels, total))
 }
 
+pub(super) fn mip_upload_bytes(side: u32, layers: u32) -> Result<usize> {
+    Ok(mip_layout(side, layers)?.1)
+}
+
 fn linear_to_srgb_byte(linear: f64) -> u8 {
     let linear = linear.clamp(0., 1.);
     let encoded = if linear <= 0.003_130_8 {
@@ -255,6 +259,27 @@ impl Textures {
         source_layers: &[&[u8]],
         encoding: TextureEncoding,
     ) -> Result<Self> {
+        Self::from_rgba8_internal(ctx, side, source_layers, encoding, false)
+    }
+
+    /// Exact GPU-004 sampler: nearest, clamp-to-edge, no mip sampling or AF.
+    /// The complete owned mip chain still contributes to the upload budget.
+    pub fn from_rgba8_nearest(
+        ctx: &DeviceContext,
+        side: u32,
+        source_layers: &[&[u8]],
+        encoding: TextureEncoding,
+    ) -> Result<Self> {
+        Self::from_rgba8_internal(ctx, side, source_layers, encoding, true)
+    }
+
+    fn from_rgba8_internal(
+        ctx: &DeviceContext,
+        side: u32,
+        source_layers: &[&[u8]],
+        encoding: TextureEncoding,
+        nearest: bool,
+    ) -> Result<Self> {
         let layers = u32::try_from(source_layers.len())?;
         // SAFETY: ctx is live; physical properties require no externally synchronized state.
         let limits = unsafe {
@@ -276,12 +301,15 @@ impl Textures {
                 .get_physical_device_format_properties(ctx.physical, format)
         }
         .optimal_tiling_features;
-        if !features.contains(
+        let required = if nearest {
             vk::FormatFeatureFlags::SAMPLED_IMAGE
-                | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR,
-        ) {
+        } else {
+            vk::FormatFeatureFlags::SAMPLED_IMAGE
+                | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR
+        };
+        if !features.contains(required) {
             return Err(format!(
-                "Texture encoding {encoding:?} is not linearly sampleable on this GPU"
+                "Texture encoding {encoding:?} does not support required sampling on this GPU"
             )
             .into());
         }
@@ -304,7 +332,7 @@ impl Textures {
                 layers,
                 mip_levels,
                 upload_bytes: size,
-                anisotropy: ctx.texture_anisotropy,
+                anisotropy: if nearest { 1. } else { ctx.texture_anisotropy },
             },
             #[cfg(test)]
             residency: NEXT_RESIDENCY.fetch_add(1, Ordering::Relaxed),
@@ -469,8 +497,18 @@ impl Textures {
                     .subresource_range(range),
                 None,
             )?;
-            r.sampler = d.create_sampler(
-                &vk::SamplerCreateInfo::default()
+            let sampler = if nearest {
+                vk::SamplerCreateInfo::default()
+                    .mag_filter(vk::Filter::NEAREST)
+                    .min_filter(vk::Filter::NEAREST)
+                    .mipmap_mode(vk::SamplerMipmapMode::NEAREST)
+                    .address_mode_u(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .address_mode_v(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .address_mode_w(vk::SamplerAddressMode::CLAMP_TO_EDGE)
+                    .max_anisotropy(1.)
+                    .max_lod(0.)
+            } else {
+                vk::SamplerCreateInfo::default()
                     .mag_filter(vk::Filter::LINEAR)
                     .min_filter(vk::Filter::LINEAR)
                     .mipmap_mode(vk::SamplerMipmapMode::LINEAR)
@@ -479,9 +517,9 @@ impl Textures {
                     .address_mode_u(vk::SamplerAddressMode::REPEAT)
                     .address_mode_v(vk::SamplerAddressMode::REPEAT)
                     .address_mode_w(vk::SamplerAddressMode::REPEAT)
-                    .max_lod((mip_levels - 1) as f32),
-                None,
-            )?;
+                    .max_lod((mip_levels - 1) as f32)
+            };
+            r.sampler = d.create_sampler(&sampler, None)?;
             let bindings = [
                 vk::DescriptorSetLayoutBinding::default()
                     .binding(0)

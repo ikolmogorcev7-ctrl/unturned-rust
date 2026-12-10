@@ -4,6 +4,17 @@ pub(crate) mod culling;
 #[path = "renderer/gpu_timing.rs"]
 mod gpu_timing;
 #[cfg(test)]
+#[path = "renderer/material_fixtures.rs"]
+mod material_fixtures;
+#[cfg(test)]
+#[path = "renderer/material_gpu_tests.rs"]
+mod material_gpu_tests;
+#[path = "renderer/material_pipeline.rs"]
+mod material_pipeline;
+#[allow(dead_code)]
+#[path = "renderer/materials.rs"]
+mod materials;
+#[cfg(test)]
 #[path = "renderer/texture_probe.rs"]
 mod texture_probe;
 #[path = "renderer/textures.rs"]
@@ -12,6 +23,8 @@ use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
 use glam::{Mat4, Vec3};
 use gpu_timing::GpuTiming;
+use materials::MaterialGpu;
+pub use materials::MaterialStats;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use std::{
     error::Error,
@@ -278,6 +291,7 @@ pub struct Renderer {
     upload_stats: UploadStats,
     swapchain_builds: u64,
     textures: Option<Textures>,
+    material: Option<MaterialGpu>,
     gpu_timing: Option<GpuTiming>,
     #[cfg(test)]
     culling_stats: culling::DrawStats,
@@ -286,7 +300,8 @@ pub struct Renderer {
 }
 
 #[derive(Default)]
-struct TextureInit {
+struct TextureInit<'a> {
+    material: Option<materials::Plan<'a>>,
     encoding: TextureEncoding,
     #[cfg(test)]
     probe_lod: Option<f32>,
@@ -312,6 +327,52 @@ impl Renderer {
         )
     }
 
+    /// Execute only the supported synthetic template from the shared validated
+    /// contract. Unsupported readiness/semantics fail before GPU setup.
+    #[allow(dead_code)]
+    pub fn from_material_scene(
+        window: &Window,
+        validation: bool,
+        capture_enabled: bool,
+        uncapped: bool,
+        scene: &native_assets::cache::materials::scene::MaterialScene,
+        gpu_timing: bool,
+    ) -> Result<Self> {
+        let plan = materials::prepare(scene)?;
+        Self::new_internal(
+            window,
+            validation,
+            capture_enabled,
+            uncapped,
+            None,
+            gpu_timing,
+            TextureInit {
+                material: Some(plan),
+                ..TextureInit::default()
+            },
+        )
+    }
+
+    #[allow(dead_code)]
+    pub fn material_stats(&self) -> MaterialStats {
+        self.material
+            .as_ref()
+            .map_or_else(MaterialStats::default, |material| material.stats)
+    }
+
+    #[allow(dead_code)]
+    pub fn draw_material(
+        &mut self,
+        eye: Vec3,
+        target: Vec3,
+        capture: Option<&Path>,
+    ) -> Result<DrawOutcome> {
+        if self.material.is_none() {
+            return Err("Renderer has no MaterialScene".into());
+        }
+        self.draw_inner(None, eye, target, capture, false)
+    }
+
     #[cfg(test)]
     #[allow(dead_code)]
     pub(crate) fn new_texture_test(
@@ -331,6 +392,7 @@ impl Renderer {
             Some(scene),
             false,
             TextureInit {
+                material: None,
                 encoding,
                 probe_lod,
             },
@@ -359,6 +421,17 @@ impl Renderer {
             .map_or(0, |textures| textures.uploads)
     }
 
+    #[cfg(test)]
+    pub(crate) fn material_residency_for_test(&self) -> Vec<(u64, u64)> {
+        self.material.as_ref().map_or_else(Vec::new, |material| {
+            material
+                .resources
+                .iter()
+                .map(|texture| (texture.residency, texture.uploads))
+                .collect()
+        })
+    }
+
     fn new_internal(
         window: &Window,
         validation: bool,
@@ -366,7 +439,7 @@ impl Renderer {
         uncapped: bool,
         scene: Option<&native_assets::cache::SceneCache>,
         gpu_timing: bool,
-        texture_init: TextureInit,
+        texture_init: TextureInit<'_>,
     ) -> Result<Self> {
         let ctx = DeviceContext::new(window, validation)?;
         let mut r = Self {
@@ -399,6 +472,7 @@ impl Renderer {
             upload_stats: UploadStats::default(),
             swapchain_builds: 0,
             textures: None,
+            material: None,
             gpu_timing: None,
             #[cfg(test)]
             culling_stats: culling::DrawStats::default(),
@@ -425,34 +499,40 @@ impl Renderer {
                 &vk::FenceCreateInfo::default().flags(vk::FenceCreateFlags::SIGNALED),
                 None,
             )?;
-            r.buffer = d.create_buffer(
-                &vk::BufferCreateInfo::default()
-                    .size(VERTEX_BUFFER_BYTES)
-                    .usage(vk::BufferUsageFlags::VERTEX_BUFFER)
-                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
-                None,
-            )?;
-            let req = d.get_buffer_memory_requirements(r.buffer);
-            let kind = r.ctx.memory_type(
-                req.memory_type_bits,
-                vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
-            )?;
-            r.memory = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(kind),
-                None,
-            )?;
-            d.bind_buffer_memory(r.buffer, r.memory, 0)?;
+            if texture_init.material.is_none() {
+                r.buffer = d.create_buffer(
+                    &vk::BufferCreateInfo::default()
+                        .size(VERTEX_BUFFER_BYTES)
+                        .usage(vk::BufferUsageFlags::VERTEX_BUFFER)
+                        .sharing_mode(vk::SharingMode::EXCLUSIVE),
+                    None,
+                )?;
+                let req = d.get_buffer_memory_requirements(r.buffer);
+                let kind = r.ctx.memory_type(
+                    req.memory_type_bits,
+                    vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+                )?;
+                r.memory = d.allocate_memory(
+                    &vk::MemoryAllocateInfo::default()
+                        .allocation_size(req.size)
+                        .memory_type_index(kind),
+                    None,
+                )?;
+                d.bind_buffer_memory(r.buffer, r.memory, 0)?;
+            }
         }
         if gpu_timing {
             r.gpu_timing = GpuTiming::new(&r.ctx)?;
         }
-        r.textures = Some(if texture_init.encoding == TextureEncoding::SrgbColor {
-            Textures::new(&r.ctx, scene)?
+        if let Some(plan) = texture_init.material {
+            r.material = Some(MaterialGpu::new(&r.ctx, plan)?);
         } else {
-            Textures::new_with_encoding(&r.ctx, scene, texture_init.encoding)?
-        });
+            r.textures = Some(if texture_init.encoding == TextureEncoding::SrgbColor {
+                Textures::new(&r.ctx, scene)?
+            } else {
+                Textures::new_with_encoding(&r.ctx, scene, texture_init.encoding)?
+            });
+        }
         r.recreate(window)?;
         Ok(r)
     }
@@ -767,6 +847,20 @@ impl Renderer {
     }
 
     fn create_pipeline(&mut self) -> Result<()> {
+        if let Some(material) = &self.material {
+            if !matches!(
+                self.format,
+                vk::Format::R8G8B8A8_SRGB | vk::Format::B8G8R8A8_SRGB
+            ) {
+                return Err("Material template requires an sRGB render target".into());
+            }
+            (self.pipeline_layout, self.pipeline) = material_pipeline::create(
+                &self.ctx,
+                self.render_pass,
+                material.resources[0].layout,
+            )?;
+            return Ok(());
+        }
         let vertex_code = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
             env!("OUT_DIR"),
             "/vs_main.spv"
@@ -920,7 +1014,7 @@ impl Renderer {
         target: Vec3,
         capture: Option<&Path>,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(geometry, eye, target, capture, true)
+        self.draw_inner(Some(geometry), eye, target, capture, true)
     }
 
     // Test-only control: no new product CLI, environment or report contract.
@@ -934,7 +1028,7 @@ impl Renderer {
         capture: Option<&Path>,
         enabled: bool,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(geometry, eye, target, capture, enabled)
+        self.draw_inner(Some(geometry), eye, target, capture, enabled)
     }
 
     #[cfg(test)]
@@ -945,24 +1039,28 @@ impl Renderer {
 
     fn draw_inner(
         &mut self,
-        geometry: &SceneGeometry,
+        geometry: Option<&SceneGeometry>,
         eye: Vec3,
         target: Vec3,
         capture: Option<&Path>,
         culling_enabled: bool,
     ) -> Result<DrawOutcome> {
-        let static_vertices = geometry.static_vertices();
-        let dynamic_vertices = geometry.dynamic_vertices();
+        if self.material.is_some() && geometry.is_some() {
+            return Err("Use draw_material for a MaterialScene renderer".into());
+        }
+        let static_vertices = geometry.map_or(&[][..], SceneGeometry::static_vertices);
+        let dynamic_vertices = geometry.map_or(&[][..], SceneGeometry::dynamic_vertices);
         let static_bytes = mem::size_of_val(static_vertices);
         let dynamic_bytes = mem::size_of_val(dynamic_vertices);
         let bytes = static_bytes
             .checked_add(dynamic_bytes)
             .ok_or("Vertex buffer size overflow")?;
-        let floor_vertices = geometry.floor_vertices();
+        let floor_vertices = geometry.map_or(0, SceneGeometry::floor_vertices);
         if bytes as u64 > VERTEX_BUFFER_BYTES || static_vertices.len() < floor_vertices {
             return Err("Scene exceeds native vertex buffer capacity".into());
         }
-        let upload_static = self.uploaded_static_revision != Some(geometry.static_revision());
+        let upload_static =
+            geometry.is_some_and(|g| self.uploaded_static_revision != Some(g.static_revision()));
         if capture.is_some() && !self.capture_enabled {
             return Err("Renderer was not initialized for frame capture".into());
         }
@@ -1000,7 +1098,7 @@ impl Renderer {
                     );
                     self.upload_stats.bytes += static_bytes as u64;
                     self.upload_stats.static_uploads += 1;
-                    self.uploaded_static_revision = Some(geometry.static_revision());
+                    self.uploaded_static_revision = geometry.map(SceneGeometry::static_revision);
                 }
                 if dynamic_bytes != 0 {
                     ptr::copy_nonoverlapping(
@@ -1045,14 +1143,16 @@ impl Renderer {
                 vk::SubpassContents::INLINE,
             );
             d.cmd_bind_pipeline(self.command, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
-            d.cmd_bind_descriptor_sets(
-                self.command,
-                vk::PipelineBindPoint::GRAPHICS,
-                self.pipeline_layout,
-                0,
-                &[self.textures.as_ref().ok_or("Missing scene textures")?.set],
-                &[],
-            );
+            if self.material.is_none() {
+                d.cmd_bind_descriptor_sets(
+                    self.command,
+                    vk::PipelineBindPoint::GRAPHICS,
+                    self.pipeline_layout,
+                    0,
+                    &[self.textures.as_ref().ok_or("Missing scene textures")?.set],
+                    &[],
+                );
+            }
             d.cmd_set_viewport(
                 self.command,
                 0,
@@ -1066,7 +1166,9 @@ impl Renderer {
                 }],
             );
             d.cmd_set_scissor(self.command, 0, &[area]);
-            d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
+            if self.material.is_none() {
+                d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
+            }
             // Naga's SPIR-V backend flips clip Y; glam uses Vulkan's 0..1 depth convention.
             let view_projection = Mat4::perspective_rh(
                 65_f32.to_radians(),
@@ -1075,37 +1177,42 @@ impl Renderer {
                 300.,
             ) * Mat4::look_at_rh(eye, target, Vec3::Y);
             let matrix = view_projection.to_cols_array();
-            let push = std::slice::from_raw_parts(matrix.as_ptr().cast::<u8>(), 64);
-            d.cmd_push_constants(
-                self.command,
-                self.pipeline_layout,
-                vk::ShaderStageFlags::VERTEX,
-                0,
-                push,
-            );
-            // Preserve the original primitive order: floor, dynamic bodies, then
-            // obstacles. This also preserves depth ties between touching faces.
-            if floor_vertices != 0 {
-                d.cmd_draw(self.command, floor_vertices as u32, 1, 0, 0);
-            }
-            if !dynamic_vertices.is_empty() {
-                d.cmd_draw(
+            if let Some(material) = &self.material {
+                material.record(self.command, self.pipeline_layout, &matrix);
+            } else {
+                let geometry = geometry.ok_or("Missing legacy geometry")?;
+                let push = std::slice::from_raw_parts(matrix.as_ptr().cast::<u8>(), 64);
+                d.cmd_push_constants(
                     self.command,
-                    dynamic_vertices.len() as u32,
-                    1,
-                    static_vertices.len() as u32,
+                    self.pipeline_layout,
+                    vk::ShaderStageFlags::VERTEX,
                     0,
+                    push,
                 );
-            }
-            let _stats = culling::for_each_object_draw(
-                geometry,
-                view_projection,
-                culling_enabled,
-                |range| d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0),
-            );
-            #[cfg(test)]
-            {
-                self.culling_stats = _stats;
+                // Preserve the original primitive order: floor, dynamic bodies, then
+                // obstacles. This also preserves depth ties between touching faces.
+                if floor_vertices != 0 {
+                    d.cmd_draw(self.command, floor_vertices as u32, 1, 0, 0);
+                }
+                if !dynamic_vertices.is_empty() {
+                    d.cmd_draw(
+                        self.command,
+                        dynamic_vertices.len() as u32,
+                        1,
+                        static_vertices.len() as u32,
+                        0,
+                    );
+                }
+                let _stats = culling::for_each_object_draw(
+                    geometry,
+                    view_projection,
+                    culling_enabled,
+                    |range| d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0),
+                );
+                #[cfg(test)]
+                {
+                    self.culling_stats = _stats;
+                }
             }
             d.cmd_end_render_pass(self.command);
             if let Some(timing) = &self.gpu_timing {
@@ -1318,6 +1425,7 @@ impl Drop for Renderer {
             let _ = self.ctx.device.device_wait_idle();
             self.destroy_swapchain();
             self.textures.take();
+            self.material.take();
             self.gpu_timing.take();
             let d = &self.ctx.device;
             d.destroy_buffer(self.buffer, None);
