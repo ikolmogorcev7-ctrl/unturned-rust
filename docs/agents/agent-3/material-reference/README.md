@@ -21,7 +21,7 @@
 не измеряются. GPU/readback пока **не выполняется этим pack**; критерии справа
 предназначены для следующего этапа после DATA-001. Точные правила normal-map
 packing, UV conventions и template defaults должны опираться на источники,
-перечисленные в `MATERIAL_REQUIREMENTS.md`, а не выводиться из этих fixtures.
+перечисленные в [MATERIAL_REQUIREMENTS.md](../MATERIAL_REQUIREMENTS.md), а не выводиться из этих fixtures.
 
 Команда из назначенной рабочей копии после подключения модуля:
 

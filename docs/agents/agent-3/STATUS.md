@@ -6,7 +6,9 @@ Status: PR/review; подготовительный этап, ожидает п�
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Base: 8c4e8d38ea879714e4e1533f17493ca058d355e3c5cc1fd6ee7a8dbb4a67f149
+Implementation head: 5fe8c410e75e80fadfd9912866171c64dda002f5d9f961dc826eb539ac7053ff
 PR base: codex/native-foundation
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/4
 
 ## Синхронизация — 10 декабря 2026
 
@@ -57,7 +59,8 @@ production pipeline не менялся, эти проверки относят�
 Все19 выбранных original source files повторно хешированы до/после и неизменны.
 Scene до/после: a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771.
 Diff production client/src, assets/src, engine и Cargo относительно base пустой.
-Точные implementation head/CI фиксируются в новом PR; общий PROGRESS не правился.
+Implementation head указан выше; exact checkpoint head/CI фиксируются в PR №4.
+Общий PROGRESS не правился.
 
 ## Границы и следующий шаг
 
