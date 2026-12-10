@@ -56,7 +56,7 @@ pub struct OwnedMaterialRedirects {
     pub april_fools: OwnedGuidReference,
 }
 impl TerrainMaterialSource {
-    pub(super) fn redirects(&self) -> TerrainMaterialRedirects<'_> {
+    pub(crate) fn redirects(&self) -> TerrainMaterialRedirects<'_> {
         TerrainMaterialRedirects {
             guid: &self.guid,
             christmas: self.redirects.christmas.borrowed(),
@@ -69,7 +69,7 @@ impl TerrainMaterialSource {
         }
     }
 }
-pub(super) fn parse_redirects(bytes: &[u8]) -> Result<OwnedMaterialRedirects, String> {
+pub(crate) fn parse_redirects(bytes: &[u8]) -> Result<OwnedMaterialRedirects, String> {
     if bytes.len() > 1024 * 1024 {
         return Err("Terrain redirect definition exceeds1MiB".into());
     }

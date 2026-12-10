@@ -49,4 +49,5 @@ Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-005' @('crates/assets/src/bu
 Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-006' @('crates/client/src/renderer/materials.rs') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-006' @('crates/assets/src/bundle/surfaces.rs') $false
 Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-007' @('crates/client/src/renderer/materials.rs') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-007' @('crates/assets/src/surface_import/effective.rs') $false
 Write-Output "Ownership policy tests PASS: $checks cases"

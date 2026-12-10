@@ -227,3 +227,28 @@ authored layer/tag/enabled/trigger/activity через exactqueryjoin. I/O wrapp
 hittransform потребуют CONTENT007witness/явногоcontext. Terrain/phase/gameplay
 route иDesktoppromotion впереди. Общий банк содержит aliases всех7source
 материалов участка сwalk/run/land bindings; bank не привязан к одной карте.
+
+## AUDIO-001B2C2: готовое поле материалов земли
+
+Новый `cache::surfaces::terrain::TerrainSurfaces` хранит scene-bound поле:
+256×256 однобайтовых индексов на tile и общую палитру физических материалов.
+Контекст первой схемы явно normal runtime/no holiday/no editor. Неизвестный
+выбранный слой остаётся Pending; отсутствующая tile отдельно возвращает None.
+Вызов `sample_native` отражает Z ровно один раз и повторяет source f32 floor/
+clamp arithmetic. Чтение готового поля не требует I/O, locks или allocations.
+
+Offline producer `audio_inventory::surface_map::terrain` проверяет происхождение
+и исходные fingerprints до/после, использует общий C006 redirect resolver и
+выбирает слой по strict > из восьми весов. Равные/нулевые веса сохраняют первый
+слот; неизвестный победитель не заменяется вторым. Дополнительное определение
+допустимо только для реально запрошенного GUID, включая SDK default slot0.
+Публикация compact JSON — create-new вне original root, через временный файл
+в том же каталоге; существующий результат не перезаписывается.
+
+На оригинальном Tutorial проверены четыре tile и все 262144 cooked cell centres:
+physical name/GUID и native XZ совпали с существующим source resolver. Палитра:
+три definition GUID, физические имена Gravel/Foliage; 20 зависимостей. JSON
+528764 байта, SHA25664522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0.
+Это проверка материалов/XZ, не height values/triangulation, Ground eligibility,
+holiday/editor режимов или готового звука. Runtime context, pre/post move
+contact routing и Desktop promotion остаются следующими подэтапами.

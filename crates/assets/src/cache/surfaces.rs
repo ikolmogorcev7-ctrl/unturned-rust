@@ -4,6 +4,9 @@
 //! source query facts are already available. Pending information stays explicit.
 //! The snapshot hash binds exact bytes, not ownership or authenticity of content.
 
+/// Cooked terrain field has its own format; collision companion schema stays1.
+pub mod terrain;
+
 use super::{
     MAX_CACHE_BYTES, SCHEMA as SCENE_SCHEMA, SceneCache,
     materials::{SourceObjectId, SourceOrigin},

@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, INT-006/AUDIO-001B2C1 (`a9a7b77`, local/CI PASS). Справочник для продолжения разработки;
+Контрольная точка: 11 декабря 2026, AUDIO-001B2C2 (локальная проверка; exact CI после push). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -54,8 +54,18 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Original audio bank/playback | AUDIO-001B1 source1439491;366clips/29definitions/24surfaces,32MiB/512cap | Обычная ground surface пока не подключена | AUDIO; cache/audio.rs; audio_inventory/playback.rs; client/audio/{route,selection}.rs; original-audio-bank receipt |
 | Sound ground probe | B2A native short sweep + B2B borrowed source-index policies insideBVH,17ground tests; radius=float32(.4-.001), length.125 | CONTENT006 metadata→eligibility mapping и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; COLLISION_SURFACES; motion_audio/ground.rs, collision/capsule.rs; collision-surfaces receipt |
 | Physical surface import | CONTENT006 PR12 exact5599b6a0 принят; verified authoredquerylinks/tagcatalog и explicit effective terrain context; B2Bworldmapping/C1 authoredtransfer | CONTENT007 node/component/Rigidbody witness; runtime repairs/activation context, cooked terrain/contact adapter | agents/agent-2/CONTENT-006*; bundle/surfaces/query.rs; terrain_effective.rs; audio_inventory/surface_map/query.rs |
-| Runtime surface cache | B2B scene binding/coverage/index lookup; C1 original49authoredqueryfacts/5materials localPASS; Scene2/companion1 прежние | CONTENT007 sourcewitness+explicit native runtime context; cooked effective terrain companion/phase/routing без Unity parser вclient | Владелец — ведущий; COLLISION_SURFACES, cache/surfaces.rs, audio_inventory/surface_map/{query,import}.rs; collision-surfaces receipt и INT006 checkpoint |
+| Runtime surface cache | B2B scene binding/coverage/index lookup; C1 original49authoredqueryfacts/5materials; C2 cooked terrain normal context:4tiles/262144cells/3palette/20deps, original PASS; Scene2/companion1 прежние | CONTENT007 sourcewitness+explicit native runtime eligibility; pre/post move phase и contact routing | Владелец — ведущий; COLLISION_SURFACES, cache/surfaces/{terrain.rs,terrain/}; audio_inventory/surface_map/{query,import,terrain}.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb принят; native unlit v1/v2 + Lambert normal/ambient/directional calibration/immutableUBO | GPU008 exact source shader/normalpacking/lighting evidence; source adapter иoriginalStandard parity | MATERIAL_CONTRACT; agents/agent-3/GPU-007*; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
+
+C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,
+normal-runtime/no-holiday context, immutable validated palette/cells/dependencies.
+Runtime lookup отражает Z один раз; без I/O/locks/allocations, Unity decoder или
+движка. Producer переиспользует C006 redirect parser/resolver через внутренний
+API (расширена только видимость, bodies прежние). Shared effective.rs закреплён
+за ведущим в scope guard, CONTENT007 работает в своём surface_witness.
+Original output: Agent1 outputs/audio-b2c2-terrain-v1.native-terrain.json,
+528764 bytes, SHA64522416. Fields source splat256² не являются heightfield mesh;
+полноценный gameplay consumer ещё не подключён. Новых crates/lock changes нет.
 
 INT-005 merge729ada70/tree7ae1d09f: worker exactCI4/4 и независимое review PASS.
 Итоговый sourceefd1f70/treec9486144:572ordinary/100no-default/fmt/Clippy/release/

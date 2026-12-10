@@ -27,7 +27,8 @@
         "crates/assets/src/cache.rs",
         "crates/assets/src/main.rs",
         "crates/assets/src/audio_inventory.rs",
-        "crates/assets/src/bundle/audio_audit.rs"
+        "crates/assets/src/bundle/audio_audit.rs",
+        "crates/assets/src/surface_import/effective.rs"
       ],
       "denied_prefixes": [
         "crates/assets/src/cache/",

@@ -9,6 +9,7 @@
 
 pub mod import;
 mod query;
+pub mod terrain;
 
 use crate::{
     bundle::{

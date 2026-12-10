@@ -3,13 +3,18 @@
 Обновлять после каждого завершённого этапа. Это краткая точка восстановления
 контекста; результаты и ограничения подробно описаны в связанных документах.
 
-## Текущее состояние — 10 декабря 2026
+## Текущее состояние — 11 декабря 2026
 
 - Репозиторий: `ikolmogorcev7-ctrl/unturned-rust`, приватный.
 - Рабочая ветка: `codex/native-foundation`; исходная `main` содержала только README.
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- AUDIO-001B2C2: реализован scene-bound cooked terrain companion для явного
+  normal/no-holiday/no-editor context.683ordinary/76reused,22new/fmt/Clippy,
+  original4tiles/262144centres/release/14targeted no-default PASS; exact CI
+  после push. Материалы/XZ не доказывают высоты, Ground
+  eligibility или обычный звук; Desktop по-прежнему54e247b.
 - Последний проверенный код: INT-006/AUDIO-001B2C1 `a9a7b77`, tree5ba12dbe,
   CI48558305336 Windows/Linux-Vulkan/MSRV1.88 PASS;661ordinary/76reused,
   fmt/Clippy/release/37scope/sourceauthored49 PASS.
@@ -1283,3 +1288,39 @@ Receipt: reports/2026-12-10-integration-6-authored-surfaces.json.
 Финальная readonlyсверка receipt проверила17artifacts size/SHA,actualcounts/
 trees/CI/scope37 безblockers. Историческийrootnamespacecompilefail сохранён;
 последующиепроверкиисправленногоa9PASS. НовыхRustправокпослеa9не было.
+
+## AUDIO-001B2C2 — материалы земли, 11 декабря 2026
+
+Добавлен immutable runtime DTO `cache::surfaces::terrain`, format
+native-terrain-surfaces/schema1. Общий SceneBinding и отдельный provenance
+manifest; максимум64tiles×256²cell IDs/128palette entries/32MiB JSON.
+Normal/no-holiday/no-editor — явный единственный контекст первой схемы.
+Lookup по native XZ отражает Z один раз, повторяет source f32 floor/clamp,
+возвращает borrowed Resolved/Pending или отсутствие tile, без I/O/locks/alloc.
+
+Pure compiler выбирает strict > победителя восьми весов, tie/allzero→slot0,
+разрешает redirects один раз на slot, не подставляет второй слой или Grass.
+I/O producer связывает parsed bytes с hash и сценой, перепроверяет source до/
+после; дополнительные semantic definitions только для запрошенных GUID.
+Публикация compact JSON create-new через temp в том же каталоге, без записи
+в Steam и перезаписи. Два независимых readonly review: no P1/P2 blockers.
+Открыта только внутренняя видимость shared C006 redirect parser/API, bodies
+не менялись; effective.rs reserved ведущему, scope regression добавлена.
+
+Локально fmt/Clippy-Dwarnings/683ordinary invocations PASS:607unique names,
+76reused,22new (14cache+6compiler+2I/O). Original opt-in PASS53.36s:
+4tiles/262144 cooked cell centres совпали с source resolver по physical name,
+effective GUID и native XZ.3palette GUID/Gravel+Foliage/20dependencies,
+528764bytes/SHA64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0.
+Codec roundtrip и отказ от overwrite/source-root publication PASS.
+Полноту tile обеспечивает compiler+original count4; отдельного input tile-set
+oracle нет. Высоты/triangulation и runtime contact path этим не проверяются.
+
+Release workspace PASS2m41s;14 targeted no-default cache tests PASS (120filtered),
+финальный fmt--check PASS.38scope regressions PASS. Exact CI после code push.
+Renderer/engine/main/launcher не менялись, полный локальный GPU
+suite не повторяется; прежняя интеграционная GPU-проверка остаётся отдельной.
+Обычный звук/Desktop promotion впереди: source runtime eligibility/witness
+CONTENT007 и pre/post move/contact adapter. EDITOR-REQ001 по-прежнему после
+завершения звука. №3 открыл GPU008 PR14 exact773d53a1, назначено readonly review;
+production shaders/shared DTO не менялись, принятие ещё не выполнено.

@@ -104,3 +104,24 @@ source fingerprints до/после и дваpure replay PASS; artifact60217byte
 SHA53c617ab. Frozen3frame original Tutorial PNG побайтно прежний,validation0.
 Точные logs/hashes/непроведённые проверки:
 [receipt](reports/2026-12-10-collision-surfaces.json).
+
+## Отдельное поле материалов ландшафта — B2C2
+
+`cache::surfaces::terrain` использует тот же `SceneBinding`, но отдельный формат
+`native-terrain-surfaces`, schema1. Это исходная сетка splat256², не сетка высот
+или native collision mesh. До64tiles/128palette entries/4096 dependencies,
+32MiB JSON и4MiB cell IDs; ссылки, GUID, provenance и длины проверяются до
+передачи immutable объекта потребителю. Codec доступен без import-bundles.
+
+`audio_inventory::surface_map::terrain` готовит поле в явном normal/no-holiday/
+no-editor context. Победитель определяется один раз при импорте; runtime не
+читает Unity-файлы/weights/redirects. Lookup по native XZ возвращает borrowed
+Resolved/Pending либо отдельное отсутствие tile, без ложного Grass fallback.
+Original test проверил все262144 centres четырёх cooked tiles через source
+resolver, точные координаты/name/GUID, codec roundtrip и запрет перезаписи/
+записи внутрь Steam. Полноту tile обеспечивает compiler и original count4;
+отдельного независимого input tile-set oracle нет. Значения высот не сверялись.
+
+Это новый companion, не изменение SceneCache2 или collision companion1.
+Источник физических материалов не определяет eligibility коллайдеров;
+source repairs/activation/Rigidbody и фаза движения требуют следующего адаптера.

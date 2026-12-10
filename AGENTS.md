@@ -142,7 +142,10 @@ SDK и соответствующего официального контент�
   bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
   отдельных модулях. CLI routing assets временно принадлежит ведущему; №2 может
   добавить только export своего surface module в assets/lib.rs, который №1
-  не меняет параллельно с CONTENT-006. То же правило для bundle.rs.
+  не меняет параллельно с CONTENT-007. То же правило для bundle.rs.
+  Во время CONTENT-007 shared helper surface_import/effective.rs зарезервирован
+  ведущему: только расширение внутренней видимости существующего parser API для
+  terrain cache, без дублирования parser и изменения source semantics.
 - Личные checkpoint-заметки вести в `docs/agents/agent-2/` или `agent-3/`:
   Task ID, base/head SHA, сделано, точные проверки, границы и следующий шаг.
   Не править общий журнал параллельно; ведущий переносит принятый результат.

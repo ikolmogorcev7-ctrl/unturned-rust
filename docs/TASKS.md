@@ -1,6 +1,6 @@
 # Параллельная разработка
 
-Обновлено: 10 декабря 2026. Единственный редактор этого распределения — агент №1.
+Обновлено: 11 декабря 2026. Единственный редактор этого распределения — агент №1.
 Цель — полный личный некоммерческий Rust/Vulkan-порт по ROADMAP; этот список
 задаёт ближайшие зависимости и не исключает остальные обязательные системы.
 
@@ -105,8 +105,9 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | GPU-007 | №3 / принято | GPU-006, SyntheticLambert shared prerequisite | PR13 exactdaa313cb→merge88a6f059,workerCI48547007757 4/4/review PASS. RootLambert6scenes/24phases/164patches,UBO288/upload1/residency/validation0. Standardparity отдельноGPU005. |
 | INT-006 | №1 / проверено | CONTENT-006, GPU-007, AUDIO-001B2B | Actual80e8f8f/tree1eb99aa9 равенcandidate.654ordinary/fmt/Clippy/release/11GPUfunctions+4children/originalquery/frozenTutorial PASS; exactCI48554113796 Windows/Linux-Vulkan/MSRV SUCCESS. |
 | AUDIO-001B2C1 | №1 / проверено | AUDIO-001B2B, CONTENT-006 | Sourcea9a7b77/CI48558305336 PASS,661ordinary/7new/37scope/fmt/Clippy/release/original49authoredrecords PASS. Exactqueryjoin→native authored QueryFacts сverifiedTagCatalog, missing→Pending. Неruntimeeligibility/groundaudio; main/physics прежние. |
+| AUDIO-001B2C2 | №1 / local PASS, CI после push | C1, CONTENT-006 effective terrain | Immutable scene-bound native field normal/no-holiday/no-editor;683ordinary/76reused/22new,14targeted no-default/38scope/fmt/Clippy/release PASS. Original4tiles/262144centres/3palette/20deps, codec/create-new/source fingerprints PASS. Материалы/XZ; не height/eligibility/gameplay audio. |
 | CONTENT-007 | №2 / назначена | CONTENT-006, B2C SDK audit | Bounded prefab node-name/component/Rigidbody witness и source type/rubble context facts для7colliders; точный join, geometry прежняя. Effective runtime context — ведущий. |
-| GPU-008 | №3 / назначена | GPU-007, pending GPU-005 inputs | Exact-version original shader/material/normal-packing/lighting input audit, source availability/provenance и root DTO proposal. Production pipeline до контракта не менять. |
+| GPU-008 | №3 / PR №14, review | GPU-007, pending GPU-005 inputs | Exact773d53a1: versioned original shader/material/normal/lighting audit и proposal, только docs/agent-3. Независимое review и exact CI ожидаются; production pipeline до контракта не менять. |
 | AUDIO-001 | №1 / фундамент реализован, source bindings впереди | Movement events, CONTENT-004, surface mapping | AUDIO-001A events/PCM/backend отдельно от AUDIO-001B оригинальных clips/physics material/3D. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004, CONTENT-005, CONTENT-006 | B1 PCM bank/source selection/output и B2A native geometry probe реализованы; B2 mapping ждёт source flags/layer/tag/effective context CONTENT-006 и world-placement companion. Source AudioClip→PCM, fallback, RNG/pitch и listener/3D. |

@@ -157,7 +157,9 @@ pub fn write_tutorial_companion(
     Ok(companion)
 }
 
-fn source_catalog(sources: &[SourceFile]) -> Result<BTreeMap<String, &SourceFile>, String> {
+pub(super) fn source_catalog(
+    sources: &[SourceFile],
+) -> Result<BTreeMap<String, &SourceFile>, String> {
     if sources.len() > MAX_SOURCES {
         return Err("Surface provenance exceeds4096sources".into());
     }
@@ -179,7 +181,10 @@ fn source_catalog(sources: &[SourceFile]) -> Result<BTreeMap<String, &SourceFile
     }
     Ok(catalog)
 }
-fn verify_sources(root: &Path, expected: &BTreeMap<String, &SourceFile>) -> Result<(), String> {
+pub(super) fn verify_sources(
+    root: &Path,
+    expected: &BTreeMap<String, &SourceFile>,
+) -> Result<(), String> {
     for source in expected.values() {
         let actual = source_io::fingerprint(root, &source.path, MAX_FILE_BYTES)?;
         if actual.bytes != source.bytes || actual.sha256 != source.sha256 {
@@ -191,7 +196,7 @@ fn verify_sources(root: &Path, expected: &BTreeMap<String, &SourceFile>) -> Resu
     }
     Ok(())
 }
-fn verify_subset(
+pub(super) fn verify_subset(
     expected: &BTreeMap<String, &SourceFile>,
     actual: &[SourceFile],
 ) -> Result<(), String> {
