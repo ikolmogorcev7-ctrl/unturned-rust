@@ -111,6 +111,56 @@ pub fn read_tag_catalog(path: &Path) -> ImportResult<TagCatalog> {
     })
 }
 
+pub(in super::super) fn parse_prefix(bytes: &[u8]) -> ImportResult<(Vec<String>, Vec<String>)> {
+    use std::io::{Cursor, Seek, SeekFrom};
+    if bytes.len() > 64 * 1024 {
+        return Err("TagManager object exceeds64KiB".into());
+    }
+    let mut cursor = Cursor::new(bytes);
+    let names = |cursor: &mut Cursor<&[u8]>| -> ImportResult<Vec<String>> {
+        let mut word = [0; 4];
+        cursor.read_exact(&mut word).map_err(text_error)?;
+        let count = u32::from_le_bytes(word) as usize;
+        if count > 256 {
+            return Err("TagManager name count exceeds256".into());
+        }
+        let mut names = Vec::with_capacity(count);
+        let mut seen = BTreeSet::new();
+        for _ in 0..count {
+            cursor.read_exact(&mut word).map_err(text_error)?;
+            let len = u32::from_le_bytes(word) as usize;
+            if len > 256 {
+                return Err("TagManager name exceeds256bytes".into());
+            }
+            let mut raw = vec![0; len];
+            cursor.read_exact(&mut raw).map_err(text_error)?;
+            let name = String::from_utf8(raw).map_err(text_error)?;
+            if name.chars().any(char::is_control)
+                || (!name.is_empty() && !seen.insert(name.clone()))
+            {
+                return Err("Duplicate/invalid TagManager name".into());
+            }
+            names.push(name);
+            let aligned = cursor
+                .position()
+                .checked_add(3)
+                .ok_or("TagManager alignment overflow")?
+                & !3;
+            if aligned > bytes.len() as u64 {
+                return Err("Truncated TagManager string alignment".into());
+            }
+            cursor.seek(SeekFrom::Start(aligned)).map_err(text_error)?;
+        }
+        Ok(names)
+    };
+    let tags = names(&mut cursor)?;
+    let layers = names(&mut cursor)?;
+    if layers.len() != 32 {
+        return Err("TagManager requires32 layer slots".into());
+    }
+    Ok((tags, layers))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -173,53 +223,4 @@ mod tests {
         );
         assert_eq!(catalog.resolve(None).status, TagNameStatus::Unavailable);
     }
-}
-pub(in super::super) fn parse_prefix(bytes: &[u8]) -> ImportResult<(Vec<String>, Vec<String>)> {
-    use std::io::{Cursor, Seek, SeekFrom};
-    if bytes.len() > 64 * 1024 {
-        return Err("TagManager object exceeds64KiB".into());
-    }
-    let mut cursor = Cursor::new(bytes);
-    let names = |cursor: &mut Cursor<&[u8]>| -> ImportResult<Vec<String>> {
-        let mut word = [0; 4];
-        cursor.read_exact(&mut word).map_err(text_error)?;
-        let count = u32::from_le_bytes(word) as usize;
-        if count > 256 {
-            return Err("TagManager name count exceeds256".into());
-        }
-        let mut names = Vec::with_capacity(count);
-        let mut seen = BTreeSet::new();
-        for _ in 0..count {
-            cursor.read_exact(&mut word).map_err(text_error)?;
-            let len = u32::from_le_bytes(word) as usize;
-            if len > 256 {
-                return Err("TagManager name exceeds256bytes".into());
-            }
-            let mut raw = vec![0; len];
-            cursor.read_exact(&mut raw).map_err(text_error)?;
-            let name = String::from_utf8(raw).map_err(text_error)?;
-            if name.chars().any(char::is_control)
-                || (!name.is_empty() && !seen.insert(name.clone()))
-            {
-                return Err("Duplicate/invalid TagManager name".into());
-            }
-            names.push(name);
-            let aligned = cursor
-                .position()
-                .checked_add(3)
-                .ok_or("TagManager alignment overflow")?
-                & !3;
-            if aligned > bytes.len() as u64 {
-                return Err("Truncated TagManager string alignment".into());
-            }
-            cursor.seek(SeekFrom::Start(aligned)).map_err(text_error)?;
-        }
-        Ok(names)
-    };
-    let tags = names(&mut cursor)?;
-    let layers = names(&mut cursor)?;
-    if layers.len() != 32 {
-        return Err("TagManager requires32 layer slots".into());
-    }
-    Ok((tags, layers))
 }
