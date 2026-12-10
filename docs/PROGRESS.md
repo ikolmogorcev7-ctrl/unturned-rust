@@ -12,7 +12,8 @@
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 - Приняты CONTENT-004/GPU-004 через PR9/8: combined INT-004 `50dc44d`,
   tree83682d5d совпал с premerge candidate; независимое review без blockers,
-  exact worker CI4/4 PASS. Локальные combined проверки выполняются.
+  exact worker CI4/4 PASS. Локально477ordinary/fmt/Clippy/release/GPU9/original
+  audit/frozenTutorial PASS; exact0627d73 CI48519087375 Windows/Linux-Vulkan/MSRV PASS.
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
@@ -1049,4 +1050,14 @@ staticupload1/dynamic0. Desktop release54e247b/cache/SDK notices/lock неизм
 Coordination review выявил общий assets/main.rs как будущую точку пересечения:
 он зарезервирован ведущему, surfaces report запускается opt-in harness; exports
 assets/lib.rs/bundle.rs остаются Agent2 на время CONTENT-005. Policy33cases PASS.
-Final combined CI ещё ожидается; нового игрового playback этим этапом нет.
+На этой промежуточной записи final combined CI ещё ожидался; нового игрового
+playback этим этапом нет.
+
+INT-004 закрыт: [CI48519087375](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48519087375)
+на exact0627d735f5f76a083580584b5d2294db0926fb2185221a47cd6909ff10de7552
+завершён success:Windows,Ubuntu/Vulkan,MSRV1.88. Policy guard PR-only job skipped
+по условию push;33regressions выполняются в ordinary jobs, оба worker ownership
+job PASS на exact heads. Независимое receipt review проверило hashes/counts/
+границы без blockers. Итог: reports/2026-12-10-integration-4.json.
+CONTENT-005/GPU-006 можно начинать после ff-only своих чистых веток; main и
+пользовательская release54e247b не менялись. Ведущий следующий AUDIO-001B.

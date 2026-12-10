@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, INT-004 (`50dc44d`, combined проверяется). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, INT-004 (`50dc44d`, local/CI PASS; coord0627d73). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -32,7 +32,7 @@ Rust; перенос/удаление этой установки не явля�
 ведущий делает AUDIO-001B PCM bridge/cache и source sound routing.
 Для GPU-006 разрешён client/build.rs под новый renderer WGSL; Cargo/CI/main/cache
 остаются у ведущего. Проверки объединённого кода —
-[receipt INT-003](reports/2026-12-10-integration-3.json).
+[receipt INT-004](reports/2026-12-10-integration-4.json).
 
 CONTENT-004 использует уже закреплённый unity-rs-core0.6.3 audio decoder;
 новых Cargo packages/lock изменений нет. FSB5 Vorbis setup-header constants

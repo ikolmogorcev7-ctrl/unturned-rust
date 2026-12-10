@@ -9,8 +9,11 @@
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 Приняты CONTENT-001..004/GPU-001..004 (PR №2..№9), DATA-001A/B.
 Текущий объединённый код INT-004 — `50dc44d`, tree `83682d5d`;
-независимое review и exact worker CI4/4 PASS для обоих PR. Локальные combined
-проверки выполняются; итог будет в reports/2026-12-10-integration-4.json.
+независимое review и exact worker CI4/4 PASS для обоих PR. Локально477ordinary,
+fmt/Clippy/release/9GPU functions/original audit и frozen Tutorial PASS;
+итоговый [CI48519087375](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48519087375)
+точного0627d73:Windows/Linux-Vulkan/MSRV1.88 PASS.
+[Receipt](reports/2026-12-10-integration-4.json).
 Пользовательская сборка остаётся `releases/fps-audio-54e247b` с --uncapped/F3.
 Предыдущий INT-003 — `d5694d4`, проверенное combined tree `3b83f437`.
 [CI 48501668033](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48501668033):
@@ -78,7 +81,7 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | GPU-004 | №3 / принято | DATA-001B, CONTENT-003, GPU-003, INT-003 | PR8 exacta22ce4a → merge884d66b; worker CI48508338275 4/4 PASS, независимое review без blockers. Production MaterialScene→Vulkan synthetic opaque-unlit calibration; source adapter/Standard parity ещё нет. |
 | GPU-005 | №3 / очередь | GPU-004, подтверждённые source shader/pass inputs, source adapter | Исходный shader/pass/lighting slice по конкретной версии и evidence; недоступные includes/defaults/packing не подменять догадками. |
 | CONTENT-004 | №2 / принято | CONTENT-003, INT-003 | PR9 exact1b8c15f → merge50dc44d; worker CI48512478406 4/4 PASS, review без blockers.24surfaces/72bindings/29definitions/367clips, один bounded original grasswalk decode; playback этим не подключён. |
-| INT-004 | №1 / проверяется | GPU-004, CONTENT-004, AUDIO-001A, FPS-001 | Последовательная PR интеграция, combined tests/GPU validation и повторный original audio audit. Общий tree83682d5d; cache/desktop сохраняются. |
+| INT-004 | №1 / проверено | GPU-004, CONTENT-004, AUDIO-001A, FPS-001 | Последовательная PR интеграция,477ordinary/40reused,fmt/Clippy/release/9GPUfunctions/33scope PASS; CI48519087375 точного0627d73 Windows/Linux-Vulkan/MSRV PASS. Original audio reportd68d73e5 и frozenTutorialPNG0e41e558 совпали с worker/baseline. Общий tree83682d5d; cache/desktop сохраняются. |
 | CONTENT-005 | №2 / назначена | CONTENT-004, INT-004 | Source collider→PhysicMaterial и terrain splat→physicsMaterialName для Tutorial, явные identity/null/missing и geometry ranges. Только import intermediate/audit; persisted cache и runtime contact — ведущий. |
 | GPU-006 | №3 / назначена | GPU-004, INT-004 | Явный synthetic template v2 для rectangular RGBA8 и sampler modes, encoding/resource/budget grouping, независимые CPU/GPU references и residency. GPU-005 source lighting этим не закрывается. |
 | AUDIO-001 | №1 / фундамент реализован, source bindings впереди | Movement events, CONTENT-004, surface mapping | AUDIO-001A events/PCM/backend отдельно от AUDIO-001B оригинальных clips/physics material/3D. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |

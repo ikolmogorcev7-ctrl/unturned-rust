@@ -28,7 +28,8 @@ Engine `motion_audio` наблюдает локальное движение п�
   native queue acceptance; не связывать ACK с full ring или ошибкой устройства.
 - 1308–1315: проверенная jump branch задаёт скорость/stamina без прямого audio
   call. Отдельный cue здесь не добавлен. Отсутствие звука во всех animation/other
-  systems этим не доказано; глобальный аудит остаётся CONTENT-004.
+  systems этим не доказано. CONTENT-004 подтвердил related Bones landing injury;
+  полнота всех audio/animation effects этим не заявлена.
 
 Собственный `landing_impact()` — планировавшаяся нисходящая скорость после
 gravity/jump integration и до native collision, только на настоящем ground edge.
