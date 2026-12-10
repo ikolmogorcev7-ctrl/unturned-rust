@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, INT-003 (`d5694d4`). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, AUDIO-001A/FPS-001 (`54e247b`). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -16,7 +16,7 @@
 | Сборки агента | `D:\UnturnedRust\agents\agent-N\target` |
 | Временная распаковка/тесты агента | `D:\UnturnedRust\agents\agent-N\temp` |
 | Изменяемый кэш и результаты агента | `D:\UnturnedRust\agents\agent-N\cache`, `outputs` |
-| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\int-001-1bc11ca` |
+| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\fps-audio-54e247b` |
 | Локальный кэш оригинального контента | `D:\UnturnedRust\cache` |
 | Original Unturned, только чтение | `D:\SteamLibrary\steamapps\common\Unturned` |
 | Зафиксированный U3 SDK | `D:\UnturnedRust\session\work\u3-sdk` |
@@ -66,11 +66,12 @@ scope и отличие diagnostic acquire wait описаны в PERFORMANCE.
 
 Версии ниже повторно сверены с текущим lock 10 декабря. DATA-001A, CONTENT-002
 и GPU-002 новых библиотек не добавили; DATA-001B также использует существующие
-serde/serde_json/std без bundle/glam/GPU зависимостей. Cargo manifests/lock прежние.
+serde/serde_json/std без bundle/glam/GPU зависимостей. До AUDIO-001A lock прежний;
+в AUDIO-001A добавлены CPAL/rtrb и необходимые transitive audio/platform packages.
 CONTENT-003/GPU-003 также не добавили библиотек: authored channels используют
 Arc/std, backend — существующий ash. Mesh preflight pinned к проверенному layout
 Unity2022.3.62f3/platform19; неизвестные layouts требуют отдельного аудита.
-Точный Cargo.lock SHA-256: `33450e4550a2beb17edb7fa1f05cfd2d93ad3637c7364de586aa745eaae41021`.
+Точный Cargo.lock SHA-256: `4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840`.
 SPDX-выражение лицензии конкретного пакета
 проверять по его Cargo metadata/исходникам перед поставкой сборки.
 
@@ -135,7 +136,7 @@ New-player spawn использует `Provider.loadPlayerSpawn`: точка +0.
 это не общий offset для всех телепортаций/сохранений.
 Schema кэша 2 содержит Ladder trigger volumes и stable instance refs. Старый
 schema1 требует повторного импорта. Текущий desktop запускает опубликованный
-`int-001-1bc11ca` через `D:\UnturnedRust\play-tutorial.cmd` с
+`fps-audio-54e247b` через `D:\UnturnedRust\play-tutorial.cmd` с --uncapped и
 `D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json`.
 `cache::materials::scene::MaterialScene` — отдельный material companion format1,
 не schema3 сцены. API: new(SceneInput), from_json, to_canonical_json; работает

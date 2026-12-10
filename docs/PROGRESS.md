@@ -12,9 +12,11 @@
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 - Последний проверенный код: INT-003 `d5694d4`, CONTENT-003/GPU-003 приняты;
   Windows/Linux-Vulkan/MSRV CI PASS. [Receipt](reports/2026-12-10-integration-3.json).
-  Пользовательская сборка остаётся `releases/int-001-1bc11ca`, cache schema2.
+  Новее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
+  IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
+  Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
 - Следующий шаг: №2 CONTENT-004 (оригинальные звуки), №3 GPU-004 (исполняемый
-  material slice); ведущий AUDIO-001 и последующая интеграция/source adapter.
+  material slice); ведущий AUDIO-001B source bindings и последующая интеграция.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
   конкретный минимальный ПК ещё не определён и не проверен.
@@ -983,4 +985,30 @@ intervals; минимизация сбрасывает измерение и ж�
 независимое review без blockers после fixes. tools/dev.ps1 исправлен для одного
 Cargo argument: typed string[]; реальный single-arg fetch PASS. Release/native
 audio и uncapped original-scene smoke, exact CI и versioned desktop promotion
-сохраняются в следующем receipt. Пользовательский D launcher пока старый.
+сохраняются в следующем receipt. На этой промежуточной записи D launcher ещё старый.
+
+## FPS-001 опубликован; native audio callback проверен
+
+Source54e247b50181555bfbd2cd67462816ebee3c3e58264114ee0660da873a74e938,
+local415tests/24reused/45new,Clippy/fmt/release PASS. Native diagnostic48kHz,
+stereoF32:9callbacks/4896frames,4798non-silent,2completed,errors0. Это проверка
+PCM delivery, не физической слышимости или source assets. Game bindings pending.
+
+Original Tutorial executable smoke1500frames1920×1080:actualIMMEDIATE,
+validation0,motion_sound_errors0. Это correctness smoke при работающих других
+агентах, не performance baseline. Versioned release fps-audio-54e247b проверена
+через launcher3frames, затем D play-tutorial.cmd переключён на неё с --uncapped;
+реальный desktop-entry smoke3frames PASS. Маленький wrapper на C не менялся,
+старая int-001 release и предыдущий D script сохранены. Уже запущенный старый
+процесс сам не обновляется: нужен новый запуск.
+
+Hashes, исходный текст локального D script, limits и точный CI48513361224 —
+reports/2026-12-10-audio-fps.json. Ни renderer/cache/Steam, ни worktrees агентов
+ведущий не менял. Следующий звук — AUDIO-001B после source CONTENT-004.
+
+Exact source54e247b прошёл [CI48513361224](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48513361224):
+Windows,Ubuntu/Vulkan,MSRV1.88 PASS.415ordinary invocations/45new/24reused,
+native callback и real desktop path подтверждены. FPS-001 и AUDIO-001A закрыты;
+AUDIO-001B original binding/3D по-прежнему открыт, работа агентов4-й волны идёт.
+Пользователь подтвердил видимый counter2100..3000FPS в текущем срезе; это не
+benchmark полной игры/слабогоGPU. Full60FPS goal остаётся неподтверждённым.

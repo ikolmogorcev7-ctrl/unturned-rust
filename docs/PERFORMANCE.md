@@ -247,3 +247,18 @@ cutoff/chunks/layout по одинаковой работе; один этот �
 GPU-001 принят без нового performance-прогона интегратора: исходный worker
 ABBA/profile и границы в docs/agents/agent-3/GPU-001.json. Повторно проверены
 pixel identity16cases и реальные movement routes на объединённой сборке.
+
+## FPS-001: uncapped и временный title counter
+
+Versioned fps-audio-54e247b запускается D desktop entrypoint с --uncapped.
+F3 включает/выключает FPS и mean frame ms, defaultON. Это successful present
+request throughput за250ms, не physical monitor scanout и не GPU timestamp.
+Счётчик без per-frame allocation, detailed history opt-in≤1M samples/series.
+Physics60Hz и интерполяция не меняются; минимизация сбрасывает sample и ждёт.
+
+Original smoke1500frames1920×1080 подтвердил IMMEDIATE/validation0 на RTX5060Ti;
+среднее≈2242FPS и пользовательские2100..3000 — наблюдения малого текущего среза,
+не quiet repeatable benchmark. Другие агенты активны; их нагрузка не изолирована.
+AI/streaming/lighting/network/animation workload здесь отсутствует. По мере
+добавления этих систем заново измерять frame-time/p99/stalls на одинаковом
+маршруте и отдельно выбранном минимальном hardware; full-game60FPS ещё не доказаны.
