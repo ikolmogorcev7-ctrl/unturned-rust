@@ -22,6 +22,21 @@ struct Cli {
 }
 #[derive(Subcommand)]
 enum Action {
+    /// Audit Tutorial prefab/material dependencies without changing the preview cache.
+    #[cfg(feature = "import-bundles")]
+    AuditTutorial {
+        /// Explicit original installation root; source files are read-only.
+        installation: PathBuf,
+        #[arg(long)]
+        scratch: PathBuf,
+        /// New metadata-only report outside the installation. Overwrite is refused.
+        #[arg(long)]
+        output: PathBuf,
+        #[arg(long, default_value = "installed-version-unverified")]
+        source_version: String,
+        #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
+        workers: u16,
+    },
     /// Import the first original Tutorial patch into a separate native preview cache.
     #[cfg(feature = "import-bundles")]
     ImportTutorial {
@@ -414,6 +429,29 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
 
 fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
     match cli.command {
+        #[cfg(feature = "import-bundles")]
+        Action::AuditTutorial {
+            installation,
+            scratch,
+            output,
+            source_version,
+            workers,
+        } => {
+            let report = native_assets::material_audit::audit_tutorial(
+                &installation,
+                &scratch,
+                &output,
+                &source_version,
+                workers,
+            )?;
+            eprintln!(
+                "Audited {} definitions, {} dependency nodes; metadata report: {}",
+                report.manifest.roots.len(),
+                report.manifest.nodes.len(),
+                output.display()
+            );
+            Ok(true)
+        }
         Action::Inspect {
             path,
             workers,
