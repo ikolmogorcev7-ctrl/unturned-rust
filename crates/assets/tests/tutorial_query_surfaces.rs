@@ -68,6 +68,13 @@ fn original_tutorial_query_facts_effective_terrain_and_frozen_cache() {
         .unwrap();
         for collider in &prefab.collider_surfaces {
             let q = &collider.query;
+            let expected = match (prefab.asset_name.as_str(), collider.collider.class_id) {
+                ("Poster_0" | "Table_Wood_0" | "Ladder_Wood_0", _) => (16, 20007, "Medium", true),
+                ("Tutorial_0", 64) | ("Tank_Fuel_0", 64) => (15, 20006, "Large", true),
+                ("Camera_0", 65) => (17, 20008, "Small", false),
+                ("Tank_Fuel_0", 65) => (21, 20013, "Clip", true),
+                _ => panic!("Unexpected source collider in selected Tutorial slice"),
+            };
             assert_eq!(q.owner.status, ReferenceStatus::Resolved);
             assert_eq!(q.owner.target.as_ref().unwrap().class_id, 1);
             assert_eq!(q.owner_matches_traversed_game_object, Some(true));
@@ -75,6 +82,10 @@ fn original_tutorial_query_facts_effective_terrain_and_frozen_cache() {
             assert_eq!(q.tag_id.status, FactStatus::Present);
             assert_eq!(q.is_trigger.status, FactStatus::Present);
             assert_eq!(q.enabled.status, FactStatus::Present);
+            assert_eq!(q.layer.value, Some(expected.0));
+            assert_eq!(q.tag_id.value, Some(expected.1));
+            assert_eq!(q.tag_name.name.as_deref(), Some(expected.2));
+            assert_eq!(q.block_collision_layer_member, Some(expected.3));
             assert_eq!(q.is_trigger.value, Some(false));
             assert_eq!(q.enabled.value, Some(true));
             assert!(matches!(
@@ -82,7 +93,7 @@ fn original_tutorial_query_facts_effective_terrain_and_frozen_cache() {
                 TagNameStatus::BuiltIn | TagNameStatus::InstalledCustom
             ));
             assert_eq!(q.hierarchy.status, HierarchyStatus::CompleteToPrefabRoot);
-            assert!(q.hierarchy.authored_active_in_prefab.is_some());
+            assert_eq!(q.hierarchy.authored_active_in_prefab, Some(true));
             assert!(!q.hierarchy.owner_to_root.is_empty());
             assert!(
                 q.hierarchy
