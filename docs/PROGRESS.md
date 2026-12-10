@@ -1217,3 +1217,34 @@ semantic companion; collision-only B2B subset policy не расширяет э�
 Финальная независимая сверка receipt подтвердила16distinct files size/SHA,
 601ordinary/60reused/29new/no-default9+100filtered, original/frame/release/CI
 counts без blockers. DraftPR1 обновлён подB2B; finaldocs checkpoint не меняетRust.
+
+## INT-006: CONTENT-006 и GPU-007 приняты — 10 декабря 2026
+
+Finalworkerheads: CONTENT006 PR12 exact5599b6a0 и GPU007 PR13 exactdaa313cb.
+Независимые readonly reviews без P1/P2 blockers, ownership15/11files PASS,
+обаexactworker CI4/4 SUCCESS:48549734042/48547007757. CONTENT006 сохранил старый
+ColliderSurface3fields, queries вынесены в отдельный ImportedPrefab companion;
+прежняя заметка о необходимости менять rootfixture устарела, исправления не нужны.
+
+Временная local branch codex/integration-006-review, candidate4f17b32c:
+tree1eb99aa9. Локальноfmt/Clippy-Dwarnings/654ordinary invocations/release PASS.
+Полный GPU suite11functions/4isolatedchildren PASS; CPU geometry profile skipped.
+Lambert6scenes/24phases/164patches, UBO288/upload1/stableresidency/validation0;
+прежниеunlit/encoding/samplers и16legacyRGBAcomparisons включаяoriginal PASS.
+Rootoriginalqueryharness PASS48.63s: report3579508bytes/SHA b87e7d04 побайтно
+совпалсworker. Sourcebefore/after/7querylinks/32effective normal slots/0blockers.
+Свежийlegacyreimport выполнялworker, rootтолькоиспользовалпрежнийкэш.
+Releasefrozen3frames640×360PNG0e41e558 побайтно прежний,validation0.
+
+PR13 принят merge88a6f059, затемPR12 merge80e8f8f. Actual merged tree1eb99aa9
+совпал с провереннымcandidate; rootвернулсянаcodex/native-foundation черезff-only.
+Main/Desktop54e247b/SceneCache2/Cargo.lock/SDKnotices не менялись. ExactmergedCI
+ещё выполнялся на этой записи. Новых dependencies нет. GPU007 — controlled
+Lambert calibration, неoriginalStandard. Queryfacts authored, неruntimeeligibility.
+Общий movement bank уже содержит aliasesвсех7source материалов Tutorial с
+walk/run/land bindings; повторныеручныепривязкиподкаждуюкарту не нужны.
+
+ДалееAUDIOB2C1: сохранить проверенные authored flags/tag/activity в native
+collision companion через exactqueryjoin+verifiedTagCatalog. Не использоватьих
+какготовыеruntimeflags: SDKrepairs/rubble/regionactivation/Rigidbodyhittransform
+требуют дополнительногоsourcewitness. Обычныйgroundaudio/terrain/phaseещё впереди.
