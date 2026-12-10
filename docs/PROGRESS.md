@@ -10,16 +10,20 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- Приняты CONTENT-004/GPU-004 через PR9/8: combined INT-004 `50dc44d`,
+- Последний проверенный код: AUDIO-001B1 `1439491`, CI48525530146
+  Windows/Linux-Vulkan/MSRV PASS;509ordinary/94no-default/fmt/Clippy/release,
+  original366clip import/nativeoutput/gameplaydiagnostic PASS.
+  [Receipt](reports/2026-12-10-original-audio-bank.json). Ground mapping — B2.
+- Ранее приняты CONTENT-004/GPU-004 через PR9/8: combined INT-004 `50dc44d`,
   tree83682d5d совпал с premerge candidate; независимое review без blockers,
   exact worker CI4/4 PASS. Локально477ordinary/fmt/Clippy/release/GPU9/original
   audit/frozenTutorial PASS; exact0627d73 CI48519087375 Windows/Linux-Vulkan/MSRV PASS.
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
-- Следующий шаг после INT-004: №2 CONTENT-005 (физические поверхности Tutorial),
-  №3 GPU-006 (rectangular textures/samplers); ведущий AUDIO-001B PCM bridge/
-  bindings/3D. Source shader/lighting GPU-005 ждёт подтверждённых inputs.
+- Следующий шаг: №2 CONTENT-005 (физические поверхности Tutorial), №3 GPU-006
+  (rectangular textures/samplers); ведущий AUDIO-001B2 source ground query/
+  surface companion/contact adapter. Source shader/lighting GPU-005 ждёт inputs.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
   конкретный минимальный ПК ещё не определён и не проверен.
@@ -1082,5 +1086,16 @@ Ground unknown до CONTENT-005, source-confirmed Tile толькоladder; expli
 surface override лишь diagnostic, виден в report. Desktop release54e247b прежняя.
 Movingattached3D/UnityDSP не заявлены; onsetdistance/centredpan описаны в AUDIO.
 Clippy-Dwarnings PASS после перехода наas_chunks и docparagraph fix. Release/CI
-и Vulkan gameplay smoke ещё выполняются на этой записи; повторяются только9
-cache tests для изменённых chunk loops, общий509test run уже прошёл.
+и Vulkan gameplay smoke ещё выполнялись на этой промежуточной записи;
+повторялись только9cache tests для chunk loops, общий509test run уже прошёл.
+
+Source14394914dcd34fe446dc0a8543bf96e192c20184ca49a874ec27d5ea591bc1a4
+tree42b86b83:fmt/Clippy/release/509ordinary/40reused,94no-default library и9targeted
+cache PASS. Exact CI48525530146:Windows,Ubuntu/Vulkan,MSRV1.88 PASS.
+Release original Tutorial240frame с explicit diagnostic Tile override:2footsteps/
+2landings/4logicalACK/4scheduled/4completed,backenderrors0/validation0,
+staticupload1/dynamic0. FrozenPNG0e41e558 побайтно прежний. Не proofреального
+surface mapping: CONTENT-005 всё ещё в работе. Desktop54e247b/cache/SDKnotices/
+Cargo.lock прежние; main не сливался. Receipt: reports/2026-12-10-original-audio-bank.json.
+B1 закрыт; B2 ждёт surface intermediate и отдельный source ground query/adapter,
+initial-touch/backface/layer/tag/finite terrain детали записаны в AUDIO.

@@ -165,5 +165,31 @@ physical mapping; пользовательский launcher его не вклю
 PASS/source unchanged: bank29183175bytes,metadata188903,
 SHA25661f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf.
 Native Tile walk/run/landing:3scheduled/3completed,49callbacks/24096frames,
-23986non-silent,errors0. Это output proof, не физическая слышимость. Release/CI/
-GPU gameplay smoke сохраняются следующим checkpoint.
+23986non-silent,errors0. Это output proof, не физическая слышимость.
+Source1439491:fmt/Clippy/release/509ordinary/94no-default и9targetedcache tests
+PASS. CI48525530146 Windows/Linux-Vulkan/MSRV1.88 PASS. Original Tutorial240frame
+diagnostic с explicit Tile override:2footsteps/2landings/4logicalACK/4scheduled/
+4completed,errors0/validation0/staticupload1/dynamic0. PNG0e41e558 побайтно прежний.
+Этот override не доказывает ground surface mapping. Desktop release54e247b прежняя.
+Полный receipt: reports/2026-12-10-original-audio-bank.json.
+
+B2 source query prerequisite: PlayerMovement732–735 sphere radius
+float32(PlayerStance.RADIUS-.001f), тот жеradius вorigin.y; deltaY=-.125f,
+BLOCK_COLLISION layers14/15/16/19/20/21/26/27/28, Ignore triggers, earliest hit
+без slopefilter. Ground-tag/terrain branch и missing fallback сохранять отдельно.
+SDK DynamicsManager m_QueriesHitBackfaces=0. Native movement sweeps двухсторонние:
+для аудио нельзя молча приписывать всем triangles MeshCollider backface policy,
+поскольку rotated BoxCollider тоже становится12triangles. Нужны sourcekind/layer/
+tag и mapping через placement к final boxes/triangle ranges. Finite terrain
+spherecast сlength.125 нельзя заменить unbounded capsule_support. Точные origin/
+initial-touch/Unity CCT parity требуют отдельных тестов; движение не менять.
+
+Фаза B2: source checkGround сбрасываетmaterialName каждый вызов. Для обычного
+local tick query идёт передmove; послеmove повторяется при прежнем airborne
+дляlanding. Footsteps читают сохранённоеmaterialName; не переносить query только
+послеmove без обозначения boundary difference. Grounded черезCCT безSphereCast
+hit не восстанавливаетmaterial. Terrain sampling использует player transform
+position, неhit.point; SDK tilefloor(world/1024), splat axes worldZ→x/worldX→y,
+floor/clamp0..255, strict> max из8weights (tie/allzero — первый). ОтражениеZ один
+раз. Holiday/editor redirects/default slots не выводить из unredirected source
+intermediate. Это отдельные условия приёмки B2, не готовый effective context.

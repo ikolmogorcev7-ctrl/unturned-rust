@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, INT-004 (`50dc44d`, local/CI PASS; coord0627d73). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, AUDIO-001B1 (`1439491`, local/CI PASS). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -33,6 +33,13 @@ Rust; перенос/удаление этой установки не явля�
 Для GPU-006 разрешён client/build.rs под новый renderer WGSL; Cargo/CI/main/cache
 остаются у ведущего. Проверки объединённого кода —
 [receipt INT-004](reports/2026-12-10-integration-4.json).
+
+AUDIO-001B1: native PCM bank format1 без новых dependencies/lock changes.
+Клиент читает толькоNATPCM01; original decoder остаётся import-bundles. Shared
+cache прошёл94no-default lib tests. Количество512clips при прежних32MiB основано
+на полном movement closure366clips/28994260f32bytes. Native callback32voices/
+SPSC128 прежний. Source1439491 CI48525530146 Windows/Linux-Vulkan/MSRV1.88 PASS.
+Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 
 CONTENT-004 использует уже закреплённый unity-rs-core0.6.3 audio decoder;
 новых Cargo packages/lock изменений нет. FSB5 Vorbis setup-header constants
