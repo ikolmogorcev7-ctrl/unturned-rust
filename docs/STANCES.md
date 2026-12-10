@@ -88,7 +88,8 @@ Space передаётся как удерживаемый запрос кажд
 ## Проверки
 
 Локально прошли fmt/Clippy/release, 181 обычный тест и 4 GPU-теста;
-удалённый CI фиксируется отдельно в PROGRESS для точного коммита.
+удалённый CI точного `b4b5415` прошёл Windows, Ubuntu/Vulkan и Rust1.88:
+[run48450622936](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48450622936).
 Отдельные synthetic ceilings имеют clearance 1,5 / 1,05 м; GPU-сценарий
 пытается встать под ними, выходит наружу и восстанавливает STAND. Для
 диагностики каждого кадра проверяется strict overlap маленького объёма

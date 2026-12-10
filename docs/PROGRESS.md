@@ -478,3 +478,19 @@ SDK notices и source cache проверены неизменными. Ника�
 Удалённый CI этого изменения ещё ожидается; коммит и результат записать
 следующей контрольной записью. Анимации тела, capsule/slope-паритет,
 camera masks, stamina, звук и остальной игровой контент остаются впереди.
+
+## Завершённый этап стоек — 10 декабря 2026
+
+Реализация: `b4b541554b22ab7bac066bd51476f01d850441716c823d0cf92828aea9b62e96`.
+[CI48450622936](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48450622936)
+для этого точного коммита полностью прошёл: Windows, Ubuntu с4 GPU-тестами
+и MSRV Rust1.88. Локальные181 обычный тест/4GPU/fmt/Clippy/release PASS.
+Повторная original ladder#7 regression на новом коде:240frames,
+141climb ticks,1attach/1exit,grounded,validation0. Сводка обновлена точным
+коммитом, CI-job IDs и fingerprint проверенного release exe.
+
+Desktop entrypoint использует новый release и прежний original schema2-cache.
+Следующий приоритет: source capsule/slope-поведение на наклонных поверхностях
+и краях, с эталонными тестами до замены AABB. Это известное оставшееся
+отличие контроллера; анимации, звук и графические идеи сохраняются в BACKLOG.
+Полный перенос персонажа или игры этим этапом не объявлен завершённым.

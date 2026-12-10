@@ -1,7 +1,7 @@
 {
   "report_schema": 1,
   "date": "2026-12-10",
-  "implementation_commit": null,
+  "implementation_commit": "b4b541554b22ab7bac066bd51476f01d850441716c823d0cf92828aea9b62e96",
   "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
   "source_cache_sha256": "ab1cd022121f6c152ad8652908df000683af3cdf371940e5bf829d61e3964a1c",
   "source_cache_schema": 2,
@@ -104,6 +104,35 @@
     "Short preview performance does not verify 60 FPS on an old GPU"
   ],
   "ci": {
-    "status": "pending"
+    "run_id": 48450622936,
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48450622936",
+    "head_sha": "b4b541554b22ab7bac066bd51476f01d850441716c823d0cf92828aea9b62e96",
+    "status": "success",
+    "jobs": [
+      {
+        "conclusion": "success",
+        "name": "Rust / windows-latest",
+        "id": 148825593847
+      },
+      {
+        "conclusion": "success",
+        "name": "Rust / ubuntu-latest",
+        "id": 148825594164
+      },
+      {
+        "conclusion": "success",
+        "name": "Rust / MSRV 1.88",
+        "id": 148825594201
+      }
+    ]
+  },
+  "release_client_sha256": "5f8e7571c6a55ebbc8953db9f1d07765272d6db937f46ebbcd7a25712db98aad",
+  "original_ladder_regression": {
+    "validation_errors": 0,
+    "attachments": 1,
+    "frames": 240,
+    "climb_ticks": 141,
+    "exits": 1,
+    "grounded": true
   }
 }
