@@ -23,9 +23,13 @@ Tutorial:47 объектов,98658 вершин,7 текстур512²,23 box/166
 | №2 — контент | `D:\UnturnedRust\worktrees\agent-2-content\unturned-rust` | `codex/agent-2-content` | Assets/dat, чтение оригинальных данных, реестр, зависимости контента, Workshop |
 | №3 — графика | `D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust` | `codex/agent-3-renderer` | Renderer и scene geometry, Vulkan, shaders/materials/lighting, GPU |
 
-Ветки новых агентов создаются после bootstrap этого протокола от одной
-интеграционной базы. STATUS.md в их собственных каталогах фиксирует точный
-bootstrap SHA и handoff; дальнейший base/head хранится в каждом PR.
+Обе ветки созданы от bootstrap `77814ad9eff02bcfc8e548cc9dccd83d87e40e55abcfea9c9673ffd5c0d55d22`.
+№2: [draft PR №2](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/2),
+№3: [draft PR №3](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/3).
+Их initial handoff содержит только собственный STATUS.md; implementation
+не начата. CI обоих PR полностью PASS, включая ownership и Linux/Vulkan.
+Offline locked Cargo metadata и EnvironmentProbe подтвердили разные каталоги.
+STATUS.md фиксирует bootstrap; дальнейший exact base/head хранится в каждом PR.
 Подготовленные рабочие копии сами по себе не запускают внешних ИИ-агентов.
 
 ### Владение файлами
@@ -43,7 +47,7 @@ bootstrap SHA и handoff; дальнейший base/head хранится в к�
 
 | ID | Исполнитель / статус | Зависимости | Результат и критерий приёмки |
 | --- | --- | --- | --- |
-| INFRA-001 | №1 / подготовка | Проверенный0af0801 | TASKS/AGENTS,2 worktree на D, отдельные runtime, scope guard с отрицательными тестами, draft PR в правильную базу; EnvironmentProbe и Cargo metadata подтверждают изоляцию; CI текущего bootstrap проходит. |
+| INFRA-001 | №1 / проверено | Проверенный0af0801 | TASKS/AGENTS,2 worktree на D, отдельные runtime, scope guard:19 cases PASS; draft PR №2/№3, EnvironmentProbe/offline Cargo metadata/CI bootstrap и обоих PR PASS. Receipt: reports/2026-12-10-agent-coordination.json. |
 | CPU-001 | №1 / в работе | Интеграция после INFRA-001 | Воспроизводимый release baseline serial/1/2/4/8 workers для64/4096/65536 demo bodies, seed42. Побитовое совпадение состояния каждого тика, повторные p50/p95/p99, pool creation/reset/JSON вне таймера. Отдельно стоимость таймера и ограничения AoS24/demo; без заявления об AI или ускорении до замеров. |
 | CONTENT-001 | №2 / назначена, готова к началу | INFRA-001 | Продуктовый read-only аудит материалов/зависимостей6 импортируемых типов Tutorial. См. подробности ниже. Schema2/renderer/physics не меняются. |
 | GPU-001 | №3 / назначена, готова к началу | INFRA-001 | Консервативное отсечение static instances вне камеры на основе существующего cache2, без изменения cache DTO. См. подробности ниже. Независима от CONTENT-001. |
@@ -82,6 +86,10 @@ MSRV/CI; краткая заметка в `docs/agents/agent-2/STATUS.md`.
 доказанно невидимые instances; использовать Vulkan clip0≤z≤w и настоящий
 view-projection. Контакт с плоскостью остаётся видимым; invalid matrix — draw all.
 Порядок оставшихся draw сохраняется, static revision/upload не меняются.
+Соседние видимые диапазоны объединять, чтобы all-visible не увеличивал число
+draw calls. Большой bounds Tutorial_0 ограничивает пользу instance-only culling;
+последовательные triangle batches допустимы только без reorder/новой cache-схемы,
+с измерением их CPU-цены и консервативной видимости.
 
 Schema2 допускает range gaps/overlap: покрыть их консервативным fallback,
 не потерять геометрию у валидного кэша. Не добавлять LOD/occlusion/streaming

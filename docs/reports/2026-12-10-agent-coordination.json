@@ -1,0 +1,110 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "bootstrap_commit": "77814ad9eff02bcfc8e548cc9dccd83d87e40e55abcfea9c9673ffd5c0d55d22",
+  "integration_branch": "codex/native-foundation",
+  "ownership_policy_tests": 19,
+  "bootstrap_ci": {
+    "run_id": 48468001465,
+    "status": "success"
+  },
+  "agents": [
+    {
+      "id": 1,
+      "checkout": "D:\\UnturnedRust\\repo",
+      "branch": "codex/native-foundation",
+      "runtime": "D:\\UnturnedRust\\agents\\agent-1",
+      "task": "CPU-001",
+      "status": "implementation under validation"
+    },
+    {
+      "id": 2,
+      "checkout": "D:\\UnturnedRust\\worktrees\\agent-2-content\\unturned-rust",
+      "branch": "codex/agent-2-content",
+      "runtime": "D:\\UnturnedRust\\agents\\agent-2",
+      "task": "CONTENT-001",
+      "head": "d16048af386289bf209daed29e40f381fbdb2ff495982ca37b54087e40dca3f0",
+      "pr": 2,
+      "ci_run": 48468294935,
+      "ci_jobs": [
+        {
+          "id": 148885816798,
+          "name": "Task and path ownership",
+          "conclusion": "success"
+        },
+        {
+          "id": 148885901435,
+          "name": "Rust / ubuntu-latest",
+          "conclusion": "success"
+        },
+        {
+          "id": 148885901507,
+          "name": "Rust / MSRV 1.88",
+          "conclusion": "success"
+        },
+        {
+          "id": 148885901541,
+          "name": "Rust / windows-latest",
+          "conclusion": "success"
+        }
+      ],
+      "status": "assigned; external agent not started"
+    },
+    {
+      "id": 3,
+      "checkout": "D:\\UnturnedRust\\worktrees\\agent-3-renderer\\unturned-rust",
+      "branch": "codex/agent-3-renderer",
+      "runtime": "D:\\UnturnedRust\\agents\\agent-3",
+      "task": "GPU-001",
+      "head": "7e74be2603662c60a8f4fc2352376f2785086365564ac0587e5a5a8d3913031b",
+      "pr": 3,
+      "ci_run": 48468296405,
+      "ci_jobs": [
+        {
+          "id": 148885822236,
+          "name": "Task and path ownership",
+          "conclusion": "success"
+        },
+        {
+          "id": 148885879301,
+          "name": "Rust / MSRV 1.88",
+          "conclusion": "success"
+        },
+        {
+          "id": 148885879310,
+          "name": "Rust / ubuntu-latest",
+          "conclusion": "success"
+        },
+        {
+          "id": 148885879322,
+          "name": "Rust / windows-latest",
+          "conclusion": "success"
+        }
+      ],
+      "status": "assigned; external agent not started"
+    }
+  ],
+  "isolation": {
+    "directories": [
+      "target",
+      "cargo-home",
+      "temp",
+      "cache",
+      "outputs"
+    ],
+    "environment_probe": "pass all three checkouts",
+    "worker_offline_locked_cargo_metadata": "pass; distinct workspace_root and target_directory",
+    "cargo_seed": "Copied registry cache/index only; no credentials/config/compiled outputs or writable shared links",
+    "gpu_reservation": "D:\\UnturnedRust\\coordination\\gpu.lock; exclusive OS file handle",
+    "build_jobs_per_agent": 2,
+    "shared_original_game_and_validated_cache": "read only",
+    "main_or_release_merged": false,
+    "github_branch_protection_changed": false
+  },
+  "limits": [
+    "Path ownership is checked automatically; semantic architecture review is still required.",
+    "Prepared worktrees and handoff PRs do not launch external AI agents.",
+    "Before integration, verify exact current base/head and combined-tree tests; old green checks are insufficient.",
+    "Published playable client and validated cache are unchanged by this infrastructure setup."
+  ]
+}

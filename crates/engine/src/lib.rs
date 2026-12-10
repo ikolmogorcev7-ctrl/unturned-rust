@@ -311,45 +311,63 @@ impl Simulator {
         }
         self.pool.install(|| {
             world.bodies.par_iter_mut().for_each(|body| {
-                body.velocity[1] -= 9.81 * FIXED_DT;
-                for (axis, limit) in POSITION_LIMITS.into_iter().enumerate() {
-                    body.velocity[axis] =
-                        body.velocity[axis].clamp(-MAX_SPEED_COMPONENT, MAX_SPEED_COMPONENT);
-                    let delta = body.velocity[axis] * FIXED_DT;
-                    let mut movement = delta;
-                    for obstacle in &world.obstacles {
-                        if (0..3).filter(|other| *other != axis).all(|other| {
-                            body.position[other] + BODY_HALF_SIZE > obstacle.min[other]
-                                && body.position[other] - BODY_HALF_SIZE < obstacle.max[other]
-                        }) {
-                            let leading_max = body.position[axis] + BODY_HALF_SIZE;
-                            let leading_min = body.position[axis] - BODY_HALF_SIZE;
-                            if delta > 0.0 && leading_max <= obstacle.min[axis] {
-                                movement = movement.min(obstacle.min[axis] - leading_max);
-                            } else if delta < 0.0 && leading_min >= obstacle.max[axis] {
-                                movement = movement.max(obstacle.max[axis] - leading_min);
-                            }
-                        }
-                    }
-                    body.position[axis] += movement;
-                    if movement != delta {
-                        body.velocity[axis] = 0.0;
-                    }
-                    if body.position[axis] < -limit {
-                        body.position[axis] = -limit;
-                        body.velocity[axis] = body.velocity[axis].max(0.0);
-                    } else if body.position[axis] > limit {
-                        body.position[axis] = limit;
-                        body.velocity[axis] = body.velocity[axis].min(0.0);
-                    }
-                }
-                if body.position[1] < BODY_HALF_SIZE {
-                    body.position[1] = BODY_HALF_SIZE;
-                    body.velocity[1] = body.velocity[1].max(0.0);
-                }
+                integrate_body(body, &world.obstacles);
             });
         });
         world.tick = world.tick.saturating_add(1);
+    }
+
+    /// Scheduling reference without constructing or entering a Rayon pool.
+    /// Uses the same per-body arithmetic as `step`, in stable slice order.
+    /// This checks parallel execution against serial execution; it is not an
+    /// independent reference implementation of the physics rules themselves.
+    pub fn step_serial(world: &mut World) {
+        if world.tick >= u64::MAX - 1 {
+            return;
+        }
+        for body in &mut world.bodies {
+            integrate_body(body, &world.obstacles);
+        }
+        world.tick = world.tick.saturating_add(1);
+    }
+}
+
+/// Shared arithmetic kernel; no scheduler state, allocation or global RNG.
+fn integrate_body(body: &mut Body, obstacles: &[Aabb]) {
+    body.velocity[1] -= 9.81 * FIXED_DT;
+    for (axis, limit) in POSITION_LIMITS.into_iter().enumerate() {
+        body.velocity[axis] = body.velocity[axis].clamp(-MAX_SPEED_COMPONENT, MAX_SPEED_COMPONENT);
+        let delta = body.velocity[axis] * FIXED_DT;
+        let mut movement = delta;
+        for obstacle in obstacles {
+            if (0..3).filter(|other| *other != axis).all(|other| {
+                body.position[other] + BODY_HALF_SIZE > obstacle.min[other]
+                    && body.position[other] - BODY_HALF_SIZE < obstacle.max[other]
+            }) {
+                let leading_max = body.position[axis] + BODY_HALF_SIZE;
+                let leading_min = body.position[axis] - BODY_HALF_SIZE;
+                if delta > 0.0 && leading_max <= obstacle.min[axis] {
+                    movement = movement.min(obstacle.min[axis] - leading_max);
+                } else if delta < 0.0 && leading_min >= obstacle.max[axis] {
+                    movement = movement.max(obstacle.max[axis] - leading_min);
+                }
+            }
+        }
+        body.position[axis] += movement;
+        if movement != delta {
+            body.velocity[axis] = 0.0;
+        }
+        if body.position[axis] < -limit {
+            body.position[axis] = -limit;
+            body.velocity[axis] = body.velocity[axis].max(0.0);
+        } else if body.position[axis] > limit {
+            body.position[axis] = limit;
+            body.velocity[axis] = body.velocity[axis].min(0.0);
+        }
+    }
+    if body.position[1] < BODY_HALF_SIZE {
+        body.position[1] = BODY_HALF_SIZE;
+        body.velocity[1] = body.velocity[1].max(0.0);
     }
 }
 

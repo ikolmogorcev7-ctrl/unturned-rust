@@ -710,3 +710,24 @@ GPU-001 (conservative camera-frustum culling без cache-schema изменен�
 Worktrees/ветки и draft handoff PR создаются от следующего bootstrap commit;
 проверку реальных EnvironmentProbe/metadata и CI записать после создания.
 №1 параллельно готовит CPU-001 serial/1/2/4/8 baseline в своём engine scope.
+
+## Три агента готовы к подключению
+
+Bootstrap77814ad проверен CI48468001465. Worktrees №2/№3 созданы на D от
+одной базы, отдельные Cargo/target/temp/cache/outputs подтверждены реальными
+EnvironmentProbe и offline locked Cargo metadata. Credentials/config и
+скомпилированные файлы в новые Cargo homes не копировались.
+
+[Draft PR2](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/2),
+CONTENT-001, head d16048a: CI48468294935 полностью PASS.
+[Draft PR3](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/3),
+GPU-001, head7e74be2: CI48468296405 полностью PASS. Оба — handoff с личным
+STATUS.md, а не реализация задач; внешние агенты ещё не запущены. Права GitHub,
+main, пользовательские client/cache не менялись. Политика19cases PASS.
+Точные пути/границы/зависимости/приёмка: TASKS и agent-coordination receipt.
+
+№1 продолжает CPU-001: общий arithmetic kernel и настоящий serial reference,
+benchmark CLI для64/4096/65536 и1/2/4/8workers, нетаймируемый побитовый oracle
+каждого тика. Targeted105+8tests/fmt/Clippy и tiny release smoke PASS;
+полная workspace-проверка/изолированная сборка и измерения ещё выполняются.
+Новых deps и изменений формата cache/физики Player нет.
