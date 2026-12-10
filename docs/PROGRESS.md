@@ -673,3 +673,25 @@ grounded,validation0,10mips. Независимый CPU726/726+3058/3058,strict 
 и fingerprints, desktop launcher на новый проверенный cache. Оригинальные
 lighting/shaders/terrain normals, terrain CCD/Unity diagonal/полный CCT
 parity остаются открытыми.
+
+## Поверхности: результат сохранён и проверен в GitHub
+
+Реализация `cd479e8f04910e57eeb2db65f46d7659bd2b27de967b296c9f44820f2e68af2e`.
+[CI 48465936544](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48465936544)
+точного commit полностью PASS: Windows, Ubuntu с Vulkan и Rust MSRV1.88.
+Локальные218обычных/6GPU tests, release/fmt/Clippy PASS. Дополнительные
+120-frame idle Vulkan прогоны подтверждают grounded на баке и ровном полу
+комнаты: Y33,82535 /17,82535, validation0.
+
+Desktop entrypoint теперь запускает `tutorial-surface-fixes-v1.native-scene.json`
+(SHA a7232e7e); реальный Desktop→Rust launcher→release smoke3frames PASS.
+Все проектные исходники, cache, build, temp и отчёты находятся на D.
+Короткий receipt с точными hashes, независимым QA, pixel oracle и пределами:
+[reports/2026-12-10-surfaces.json](reports/2026-12-10-surfaces.json).
+
+Сообщённые hover/ложная опора и видимый static texture moire исправлены в
+проверенных сценариях. Серый Landscape оставлен по источнику; runtime-вида
+оригинала в той же точке нет. Оставшиеся slope/terrain CCD/CCT и shader
+различия не закрыты этим checkpoint. Далее вернуться к принятому плану
+CPU profiling/масштабирования перед массовыми AI и streaming; графические
+эффекты и полный terrain material pipeline переносить по ROADMAP.
