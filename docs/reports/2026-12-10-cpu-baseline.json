@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "CPU-001",
+  "implementation_commit": "a53c3588c87c8054d0817c59bad3573ee40fdbbab7b652140744d54eb4f28a97",
+  "status": "harness_verified_measurement_deferred",
+  "changes": [
+    "Shared integrate_body arithmetic unchanged; true serial scheduling reference without Rayon",
+    "Bounded release example, serial and dedicated1/2/4/8 workers, complete state bitwise verification every tick",
+    "Separate timing trials, warmup/reset/pool creation/checks/I-O excluded; report create_new"
+  ],
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "ordinary_tests": 226,
+    "engine_unit_tests": 105,
+    "new_engine_integration_tests": 8,
+    "release_workspace_bins": "pass",
+    "release_example": "pass",
+    "local_gpu_demo": "pass",
+    "gpu_demo_validation_errors": 0,
+    "scope_policy_cases": 19
+  },
+  "ci": {
+    "run_id": 48468921224,
+    "head_sha": "a53c3588c87c8054d0817c59bad3573ee40fdbbab7b652140744d54eb4f28a97",
+    "status": "success",
+    "jobs": [
+      {
+        "name": "Rust / windows-latest",
+        "id": 148887894357,
+        "conclusion": "success"
+      },
+      {
+        "name": "Rust / ubuntu-latest",
+        "id": 148887894847,
+        "conclusion": "success"
+      },
+      {
+        "name": "Rust / MSRV 1.88",
+        "id": 148887894898,
+        "conclusion": "success"
+      }
+    ]
+  },
+  "full_performance_run": {
+    "status": "intentionally_cancelled",
+    "reason": "User confirmed both other agents active; their concurrent builds would invalidate an isolated comparison",
+    "report_created": false,
+    "accepted_timing_results": false,
+    "cpu_profile_process_only_stopped": true,
+    "other_agent_processes_stopped": false,
+    "next_step": "Coordinate a quiet local window and rerun full matrix; do not infer speedup from cancelled or smoke runs"
+  },
+  "scope": "AoS24 demo bodies/floor, no AI, original-map workload, Vulkan or measured allocations. Serial path shares arithmetic and is not an independent physics oracle.",
+  "evidence_sha256": {
+    "tests": "23da56c40f398ec3a552aba78a3fd44dc70b3d76e461cf781a21361129450f80",
+    "clippy": "3c158b9512433e89f69b4e26bef7e3a3dd159dc3d4d25aba168f9d0319bb4d97",
+    "release_bins": "35de531f88b30a38ad3d0005f7ffd1222f2b44d65b90568494eab7b5fccfd81f",
+    "gpu_demo": "33ff661e242f94dabaea61478bc7ef482f1343d30f1fea121c8252660d8857e1",
+    "cancelled_run": "a7541f36a2d4df2e58a682031dd4141f74aeed21fe6a6bbfdb2e8181ff2a1f5c"
+  }
+}

@@ -731,3 +731,24 @@ benchmark CLI для64/4096/65536 и1/2/4/8workers, нетаймируемый �
 каждого тика. Targeted105+8tests/fmt/Clippy и tiny release smoke PASS;
 полная workspace-проверка/изолированная сборка и измерения ещё выполняются.
 Новых deps и изменений формата cache/физики Player нет.
+
+## CPU-инструмент проверен; оба внешних агента работают
+
+CPU-001 code a53c358: fmt/Clippy all-targets,226 обычных тестов, workspace
+release bins и example в отдельном runtime агента1 — PASS. Локальный GPU demo
+через общий exclusive lock тоже PASS, validation0. CI48468921224 точного
+commit полностью PASS: Windows, Ubuntu/Vulkan, MSRV1.88.
+
+Пользователь подтвердил запуск агентов2/3 в отдельных чатах. Проверены их
+реальные worktrees/ветки и текущие изменения: №2 только assets, №3 только
+renderer/scene/GPU tests. Общий root clean, конфликтов с a53c358 нет
+(read-only merge-tree обоих handoff branches, без слияния в worktree/main).
+TASKS переведены в работу; личные файлы и процессы других агентов не менялись.
+
+Полный CPU performance run намеренно остановлен только у агента1 после
+сообщения о параллельной работе: чужие сборки делают isolated baseline
+недостоверным. Итоговый JSON замера не создан, timings не приняты. Это не
+падение физики/теста; инструмент и correctness checks проверены, чистый
+performance baseline остаётся открытым до согласованного свободного окна.
+Receipt: reports/2026-12-10-cpu-baseline.json. До него не делать выводы
+о SoA/chunk/worker speedup. CPU-002 по-прежнему зависит от измеренного baseline.

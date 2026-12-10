@@ -15,7 +15,7 @@
       "branch": "codex/native-foundation",
       "runtime": "D:\\UnturnedRust\\agents\\agent-1",
       "task": "CPU-001",
-      "status": "implementation under validation"
+      "status": "CPU-001 harness validated; isolated performance run deferred while other agents work"
     },
     {
       "id": 2,
@@ -48,7 +48,8 @@
           "conclusion": "success"
         }
       ],
-      "status": "assigned; external agent not started"
+      "status": "active: user confirmation and local changes in assigned worktree",
+      "observed_scope": "Only assigned owner paths modified at verification"
     },
     {
       "id": 3,
@@ -81,7 +82,8 @@
           "conclusion": "success"
         }
       ],
-      "status": "assigned; external agent not started"
+      "status": "active: user confirmation and local changes in assigned worktree",
+      "observed_scope": "Only assigned owner paths modified at verification"
     }
   ],
   "isolation": {
