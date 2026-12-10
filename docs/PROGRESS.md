@@ -10,7 +10,15 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- Последний проверенный код: AUDIO-001B2B `6c06c3f`, tree272c3774,
+- Последний проверенный код: INT-006/AUDIO-001B2C1 `a9a7b77`, tree5ba12dbe,
+  CI48558305336 Windows/Linux-Vulkan/MSRV1.88 PASS;661ordinary/76reused,
+  fmt/Clippy/release/37scope/sourceauthored49 PASS.
+  [Receipt](reports/2026-12-10-integration-6-authored-surfaces.json).
+  PR12/13 приняты: CONTENT006/GPU007, actualmerge80e8f8f/tree1eb99aa9 равен
+  проверенномуcandidate;654ordinary/11GPUfunctions+4children/originalquery/
+  frozenTutorial иCI48554113796 PASS. Authoredfacts неruntimeeligibility;
+  terrain/source runtime context/phase/gameplay audio следующий.
+- Предыдущий AUDIO-001B2B `6c06c3f`, tree272c3774,
   CI48543420691 Windows/Linux-Vulkan/MSRV1.88 PASS;601ordinary/60reused,
   9no-default targeted/fmt/Clippy/release/originalcollisionreplay/frozenTutorial PASS.
   [Receipt](reports/2026-12-10-collision-surfaces.json).49placedcolliders/
@@ -30,12 +38,11 @@
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
-- CONTENT-005/GPU-006 приняты через PR11/10, combined tree7ae1d09f совпал
-  с проверенным premerge candidate. Следующий шаг: №2 CONTENT-006 (source
-  collider flags/layer/tag и effective terrain context), №3 GPU-007 (explicit
-  Lambert normal/ambient/directional calibration); ведущий AUDIO-001B2 surface
-  companion/placement remap/source query filtering/contact adapter.
-  Source shader/lighting GPU-005 ждёт подтверждённых inputs.
+- Следующие поручения: №2 CONTENT-007 (node/component/Rigidbody source witness),
+  №3 GPU-008 (exact original shader/material/normal/lighting input audit);
+  ведущий AUDIO-001B2 runtime context/cooked terrain/phase/contact adapter.
+  История принятых CONTENT005/GPU006 — INT005; CONTENT006/GPU007 — INT006.
+  GPU005 original shader implementation ждёт подтверждённых inputs GPU008.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
 - Цель пользователя: 60 FPS, 1080p, низкие настройки, старая дискретная видеокарта;
   конкретный минимальный ПК ещё не определён и не проверен.
@@ -1263,3 +1270,16 @@ release PASS,7новых tests (6converter+1join). Original opt-in42.27s PASS:
 SourceCPUhelperreview и независимыйsecondaryreadonlyreview безblockers.
 Scope назначений CONTENT007/GPU008 и37ownershipregressions PASS; C1 exactCI
 будет проверен послеcodepush. ВсёD, Desktop54e247b/main/sourcebank/scene прежние.
+
+Finalsourcea9a7b77ad363f22684b89fa287d6adbcb7d0dbdd2405ee7258429d8cca647337,
+tree5ba12dbe: exactCI48558305336 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
+Integration80e8f8f exactCI48554113796 такжеSUCCESS. OwnershipPR-only наpush
+skipped;37regressions выполняютсяordinaryjobs илокальноPASS. C1legacyNoDefault
+иполныйGPU suite повторно не запускались: новыйкодтолькоofflineauthoredmapping,
+renderer/gameplay path неизменён; ранеепроверенныйINT006GPU/frozenproof отделён.
+Receipt: reports/2026-12-10-integration-6-authored-surfaces.json.
+Зависимости/AGENTS/TASKS обновлены; C7/G8 назначены, старые задачи6/7 закрыты
+дляновыхPR. Пользовательские вопросы сами по себе не меняют текущийэтап.
+Финальная readonlyсверка receipt проверила17artifacts size/SHA,actualcounts/
+trees/CI/scope37 безblockers. Историческийrootnamespacecompilefail сохранён;
+последующиепроверкиисправленногоa9PASS. НовыхRustправокпослеa9не было.

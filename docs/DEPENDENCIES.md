@@ -1,6 +1,6 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 10 декабря 2026, AUDIO-001B2B (`6c06c3f`, local/CI PASS). Справочник для продолжения разработки;
+Контрольная точка: 10 декабря 2026, INT-006/AUDIO-001B2C1 (`a9a7b77`, local/CI PASS). Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -27,13 +27,13 @@ HEAD и чужие изменения, прежде чем продолжать.
 Rust; перенос/удаление этой установки не является задачей проекта.
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
-Следующая волна после INT-005: №2 CONTENT-006 (source collider flags/layer/tag
-и explicit effective terrain context), №3 GPU-007 (Lambert lighting calibration).
-CONTENT-005/GPU-006 приняты; ведущий делает AUDIO-001B2 surface companion,
-placement remap/source filtering и contact audio adapter.
-Для GPU-007 разрешён client/build.rs под новый renderer WGSL; Cargo/CI/main/cache
+Следующая волна после INT-006: №2 CONTENT-007 (node/component/Rigidbody witness),
+№3 GPU-008 (exact original shader/material/normal/lighting input audit).
+CONTENT-006/GPU-007 приняты; ведущий делает AUDIO-001B2 runtime context,
+cooked terrain/source filtering/phase/contact audio adapter.
+GPU-008 — source audit и minimal shared-input proposal; Cargo/CI/main/cache
 остаются у ведущего. Проверки объединённого кода —
-[receipt INT-005](reports/2026-12-10-integration-5-ground.json).
+[receipt INT-006/C1](reports/2026-12-10-integration-6-authored-surfaces.json).
 
 AUDIO-001B1: native PCM bank format1 без новых dependencies/lock changes.
 Клиент читает толькоNATPCM01; original decoder остаётся import-bundles. Shared
@@ -55,7 +55,7 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Sound ground probe | B2A native short sweep + B2B borrowed source-index policies insideBVH,17ground tests; radius=float32(.4-.001), length.125 | CONTENT006 metadata→eligibility mapping и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; COLLISION_SURFACES; motion_audio/ground.rs, collision/capsule.rs; collision-surfaces receipt |
 | Physical surface import | CONTENT006 PR12 exact5599b6a0 принят; verified authoredquerylinks/tagcatalog и explicit effective terrain context; B2Bworldmapping/C1 authoredtransfer | CONTENT007 node/component/Rigidbody witness; runtime repairs/activation context, cooked terrain/contact adapter | agents/agent-2/CONTENT-006*; bundle/surfaces/query.rs; terrain_effective.rs; audio_inventory/surface_map/query.rs |
 | Runtime surface cache | B2B scene binding/coverage/index lookup; C1 original49authoredqueryfacts/5materials localPASS; Scene2/companion1 прежние | CONTENT007 sourcewitness+explicit native runtime context; cooked effective terrain companion/phase/routing без Unity parser вclient | Владелец — ведущий; COLLISION_SURFACES, cache/surfaces.rs, audio_inventory/surface_map/{query,import}.rs; collision-surfaces receipt и INT006 checkpoint |
-| Material renderer | GPU-006 PR10 exactff2ed998 принят; native unlit v1/v2, rectangular sampling | Source adapter и original shader/lighting inputs; отдельный explicit normal/lighting calibration | MATERIAL_CONTRACT; agents/agent-3/GPU-006*; renderer/materials.rs; cache/materials/resources.rs |
+| Material renderer | GPU007 PR13 exactdaa313cb принят; native unlit v1/v2 + Lambert normal/ambient/directional calibration/immutableUBO | GPU008 exact source shader/normalpacking/lighting evidence; source adapter иoriginalStandard parity | MATERIAL_CONTRACT; agents/agent-3/GPU-007*; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 
 INT-005 merge729ada70/tree7ae1d09f: worker exactCI4/4 и независимое review PASS.
 Итоговый sourceefd1f70/treec9486144:572ordinary/100no-default/fmt/Clippy/release/

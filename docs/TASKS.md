@@ -7,12 +7,13 @@
 ## Проверенная база
 
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-Приняты CONTENT-001..005/GPU-001..004/GPU-006 (PR №2..№11), DATA-001A/B.
-Текущий проверенный root code AUDIO-001B2B6c06c3f/tree272c3774:601ordinary/
-60reused/9no-default targeted/fmt/Clippy/release/originalcollisionreplay/
-frozenTutorial PASS; CI48543420691 Windows/Linux-Vulkan/MSRV1.88 SUCCESS.
-49placedcolliders/5source materials привязаны к scene snapshot; queryfactsPending,
-terrain/runtime phase/audio adapter следующий. Receipt: collision-surfaces.json.
+Приняты CONTENT-001..006/GPU-001..004/GPU-006..007 (PR №2..№13), DATA-001A/B.
+Текущий проверенный code INT006/C1a9a7b77/tree5ba12dbe:661ordinary/76reused,
+fmt/Clippy/release/37scope/original49authoredfacts PASS; CI48558305336
+Windows/Linux-Vulkan/MSRV1.88 SUCCESS. INT006 actualmerge80e8f8f/tree1eb99aa9
+равенcandidate;654ordinary/11GPUfunctions+4children/sourcequery/frozen/CI PASS.
+Authoredfacts неruntimeeligibility; terrain/phase/audio adapter следующий.
+Receipt: reports/2026-12-10-integration-6-authored-surfaces.json.
 INT-005 merge729ada70/tree7ae1d09f: оба worker exactCI4/4/review без blockers.
 Итоговый sourceefd1f70/treec9486144:572ordinary/60reused/100no-default,
 fmt/Clippy/release/10GPUfunctions+3children/source audit/frozenTutorial PASS;
@@ -102,8 +103,8 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | AUDIO-001B2C | №1 / следующий | AUDIO-001B2B, принятый CONTENT-006 | Verified runtime eligibility из sourcefacts/SDK repairs, scene-bound effective terrain данные, pre/post move contact routing. Original footsteps/landing на объектных и terrain surfaces без diagnostic override, отсутствие ложных fallback/through-object sounds; native backend/physics/frozen regressions. Desktop promotion только после этого proof. |
 | CONTENT-006 | №2 / принято | CONTENT-005, INT-005 | PR12 exact5599b6a0→merge80e8f8f,workerCI48549734042 4/4/review PASS. Rootreport b87e7d04 совпал:28sources/7querylinks/32effective slots/0blockers. Authoredfacts неruntimeeligibility. |
 | GPU-007 | №3 / принято | GPU-006, SyntheticLambert shared prerequisite | PR13 exactdaa313cb→merge88a6f059,workerCI48547007757 4/4/review PASS. RootLambert6scenes/24phases/164patches,UBO288/upload1/residency/validation0. Standardparity отдельноGPU005. |
-| INT-006 | №1 / локальная приёмка завершена | CONTENT-006, GPU-007, AUDIO-001B2B | Actual80e8f8f/tree1eb99aa9 равенcandidate.654ordinary/fmt/Clippy/release/11GPUfunctions+4children/originalquery/frozenTutorial PASS; exactmergedCI ожидается. |
-| AUDIO-001B2C1 | №1 / в работе | AUDIO-001B2B, CONTENT-006 | Exactqueryjoin→native authored QueryFacts сverifiedTagCatalog, missing→Pending. Не runtimeeligibility и неготовыйgroundaudio; main/physics прежние. |
+| INT-006 | №1 / проверено | CONTENT-006, GPU-007, AUDIO-001B2B | Actual80e8f8f/tree1eb99aa9 равенcandidate.654ordinary/fmt/Clippy/release/11GPUfunctions+4children/originalquery/frozenTutorial PASS; exactCI48554113796 Windows/Linux-Vulkan/MSRV SUCCESS. |
+| AUDIO-001B2C1 | №1 / проверено | AUDIO-001B2B, CONTENT-006 | Sourcea9a7b77/CI48558305336 PASS,661ordinary/7new/37scope/fmt/Clippy/release/original49authoredrecords PASS. Exactqueryjoin→native authored QueryFacts сverifiedTagCatalog, missing→Pending. Неruntimeeligibility/groundaudio; main/physics прежние. |
 | CONTENT-007 | №2 / назначена | CONTENT-006, B2C SDK audit | Bounded prefab node-name/component/Rigidbody witness и source type/rubble context facts для7colliders; точный join, geometry прежняя. Effective runtime context — ведущий. |
 | GPU-008 | №3 / назначена | GPU-007, pending GPU-005 inputs | Exact-version original shader/material/normal-packing/lighting input audit, source availability/provenance и root DTO proposal. Production pipeline до контракта не менять. |
 | AUDIO-001 | №1 / фундамент реализован, source bindings впереди | Movement events, CONTENT-004, surface mapping | AUDIO-001A events/PCM/backend отдельно от AUDIO-001B оригинальных clips/physics material/3D. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
