@@ -61,7 +61,10 @@ pub struct ColliderSurface {
     pub collision: CollisionRange,
 }
 
-fn field_unique<'a>(tree: &'a TypeValue, name: &str) -> Result<Option<&'a TypeValue>, String> {
+pub(super) fn field_unique<'a>(
+    tree: &'a TypeValue,
+    name: &str,
+) -> Result<Option<&'a TypeValue>, String> {
     let TypeValue::Object(fields) = tree else {
         return Err("Surface metadata must be an object".into());
     };
@@ -72,7 +75,7 @@ fn field_unique<'a>(tree: &'a TypeValue, name: &str) -> Result<Option<&'a TypeVa
     }
     Ok(first)
 }
-fn raw_pointer(value: &TypeValue) -> Result<ObjectReference, String> {
+pub(super) fn raw_pointer(value: &TypeValue) -> Result<ObjectReference, String> {
     let integer = |name| {
         field_unique(value, name)?
             .and_then(integer_value)
@@ -393,7 +396,11 @@ impl BundleReader {
             object_sha256: format!("{:x}", hash.finalize()),
         })
     }
-    fn surface_reference(&self, source: usize, pointer: ObjectReference) -> ImportResult<Key> {
+    pub(super) fn surface_reference(
+        &self,
+        source: usize,
+        pointer: ObjectReference,
+    ) -> ImportResult<Key> {
         let fi = if pointer.file_id == 0 {
             source
         } else {
