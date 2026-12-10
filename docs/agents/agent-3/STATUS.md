@@ -1,74 +1,71 @@
-# Агент №3: GPU-006
+# Агент №3: GPU-007
 
-Task: GPU-006
+Task: GPU-007
 Owner: Agent3
 Status: PR/review — локальные проверки завершены, ожидает приёмки ведущим
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
-Base: 9a5df976b537f85134ccd24a8a04381cdac7034b3989902367ba1b1a18fed46a
-Implementation head: ce9600c8639414ffaf5e59244807c2bcebecbb3679e98dd08219629f7e6f8c0e
-PR base: codex/native-foundation; новый draft с Task: GPU-006
+Base: 663a5b63420af5a1a17a901fbafb57d6e8ef81acbeb18dbc759741b696e60f44
+Initial implementation: 7197f421e378bcf05952079bd53518633a5cfb914327ecbac7c74e5e6b3d0686
+Implementation head: a02bb682f1d4397b2271f9efa3bada09cad940625c62a1958c873b5041f88170
+PR base: codex/native-foundation; новый draft с Task: GPU-007
 
 ## Начало и результат
 
-Checkout был чистым на a22ce4ad; незавершённых изменений не было. PR8 проверен
-как merged. Разрешённый ff-only успешен до 9a5df97. Актуальные инструкции,
-«Пятая волна», контракт и журнал прочитаны. EnvironmentProbe подтвердил Agent3 на D.
+Checkout был чистым на ff2ed998. PR10 merged проверен через GitHub. По поручению
+пользователя выполнены fetch origin codex/native-foundation и merge --ff-only
+до663a5b6; checkpoint ancestry проверен. Новые AGENTS/TASKS/MATERIAL_CONTRACT/
+PROGRESS/DEPENDENCIES прочитаны. EnvironmentProbe подтвердил Agent3 runtime на D.
 
-Template native.synthetic.opaque-unlit-base-color version2 поддерживает
-прямоугольные RGBA8 и явно заданный sampler из общего DTO: nearest/linear
-min/mag, none/nearest/linear mip, Repeat/Clamp/Mirror по U/V, signed mip bias и AF.
-Version1 сохраняет квадратные текстуры, фиксированный sampler и старый путь
-построения/загрузки mip. Legacy renderer и WGSL также сохранены.
+Отдельный native.synthetic.opaque-lambert version1 по shared SyntheticLambert:
+Lambert-only сцены, NativeWorld UnitLength normals + UV0dimension2, без повторного
+source transform. Mixed unlit/lit и unsupported channels дают диагностику.
+RGB ambient/каждого из<=8 lights ограничен0..16 до allocations. Sampling наследует
+GPU006. Fragment нормализует N после interpolation; при length²<=1e-12 остаётся
+ambient. L направлен к свету и нормализуется безопасно. Alpha не освещается;
+discard/tone mapping не добавлены, LDR saturation явная. Это не Standard parity.
 
-Группировка учитывает dimensions, encoding и весь sampler. Копии одного source
-с разным sampling учитываются отдельно. Base cap 32 MiB и resource cap 64
-сохранены. Для all-v1 mip cap прежний: 44 739 243 bytes; для v2/mixed — 64 MiB
-с точным суммированием, включая NPOT/1×N. Геометрия и draw/index order прежние.
-
-Все hardware limits проверяются до первого image allocation. Неподдержанные
-AF/bias/filter получают диагностику без fallback/clamp. AF>1 требует Linear
-min/mag. Request, configured maximum и device limits видимы через stats.
-Review выявило ошибку maxLOD0 при разных min/mag без mip: для v2 исправлено
-на NEAREST mip/maxLOD0.25, v1 state сохранена. Оба независимых review без blockers.
+Lit vertex32bytes, unlit20 прежний. Immutable owned UBO288bytes/set1binding0,
+отдельный descriptor/layout, actual coherent host copy1. Push112bytes прежний.
+Device caps всех material ресурсов и budgets (включая stride32 иUBO288) проверены
+до allocations. Recreate/resize сохраняют свет/geometry/textures. Нового API
+обновления света нет. Compile-time offsets/sizes guards добавлены; два review
+без blockers. Старый unlit diagnostic восстановлен после exact-message regression.
 
 ## Проверки
 
 Через свою tools/dev.ps1 -Agent 3: fmt, workspace Clippy all-targets -D warnings,
-workspace tests и release workspace build — PASS. 517 ordinary invocations,
-включая 60 reused module tests. 20 новых CPU functions: 9 rect mips, 10 v2 plan
-и один независимый oracle. Проверены 108 typed combinations и негативные случаи.
-Layout-only 1×8388608 = 67 108 860 bytes без payload allocation; это не GPU extent
-support claim. Legal DTO stress: 64 sampler copies 16×8192 = 44 826 368 mip bytes.
+workspace tests, release workspace build — PASS. 604 ordinary invocations,
+включая76 reused module tests. 15 новых readiness/budget functions и один
+независимый f64 pixel oracle. Проверены normals/lighting/template/state readiness,
+0/8/9lights, cap16, invalid/mixed inputs, max220000vertices/660000indices и
+точные rectangular/sampler budgets; unlit не получает UBO и сохраняет stride20.
 
 Все GPU-запуски через dev.ps1 -Agent 3 -Gpu, Khronos nightly-16a0af0 + sync validation:
-- Полный debug GPU suite: 10 functions PASS, включая GPU-003/GPU-004 и 16 прежних
-  Tutorial/culling RGBA comparisons. Ручной geometry benchmark не запускался.
-- V2 debug и release: по 34 patches × 4 phases, каждый patch 3×3 pixels.
-  Initial/repeated/recreate/resize 640×360→360×640; 4×2/3×5/1×7, оба encodings,
-  wrap/bilinear/min/mag/mip/bias/alpha. Target B8G8R8A8_SRGB; RGB tolerance 2,
-  alpha tolerance 1; максимальная измеренная ошибка 1.
-- 28 ресурсов, 1288 logical texture bytes, 2720 vertex bytes, 816 index bytes,
-  34 draws. Поколения ресурсов стабильны; фактический transfer counter 1 на
-  ресурс, geometry upload 1. Validation errors 0, включая destroy.
-- AF проверен отдельно на constant-image invariants: requested/configured 2,
-  enabled device limit 16, bias limit 15. Exact AF footprint не утверждается.
+- Полный debug GPU suite11functions PASS, включая GPU003/GPU004/GPU006 и16
+  legacy Tutorial/culling RGBA comparisons с optional original scene.
+- Lambert debug и release: по6сцен/24phase records/164patch comparisons,
+  3×3pixels. Initial/repeated/recreate/resize641×361→361×641. +/-axes, oblique,
+  ambient-only, zero lighting,8lights, zero/near-zero interpolated N, HDR cap/
+  saturation, оба encodings иalpha0. Три varying-normal witnesses отличают
+  fragment lighting от vertex lighting с заметной разницей.
+- Target B8G8R8A8_SRGB, tolerancesRGB2/A1; максимальная измеренная ошибка1.
+  UBO288bytes/upload1, поколения стабильны в каждой сцене и новые при замене
+  Renderer; texture transfer1/resource, geometry upload1, validation0 включаяdestroy.
 
-Release Tutorial побайтно совпал с принятым GPU-003 frozen baseline. PNG SHA256:
-0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9.
-Static vertices 98658, geometry upload1/dynamic0, textures7×512²/10mips/AF8 и
-validation0 прежние. Cache SHA a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771.
-Original PNG/payload остаются только в runtime. Main/CLI, Cargo/CI, shared
-cache/DTO, build.rs и legacy scene.wgsl не менялись. Ownership PASS.
+Frozen release Tutorial повторён тем же CLI и byte-identical принятому GPU003
+baseline изf8c5b29: SHA2560e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9.
+Staticvertices98658/staticupload1/dynamic0, textures7×512²/10mips/9786700logicalbytes/
+AF8/validation0 прежние. Cache SHAa7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771.
+Original PNG/payload остаются только в runtime. Engine/main/CLI/Cargo/CI/shared
+cache/DTO иlegacy scene.wgsl не менялись. Build.rs меняет только новые shader outputs.
 
 ## Передача и границы
 
-GPU-006.md описывает контракт; GPU-006.json содержит результаты обоих builds.
-Последний notes commit также уточняет один устаревший комментарий format query;
-исполняемый код указан implementation head выше. Exact final head/CI фиксируются
-в новом draft PR. Самостоятельного слияния нет; приёмка и интеграция у ведущего.
+GPU-007.md описывает контракт; GPU-007.json содержит sanitised measurements обоих
+builds, layouts/counters/границы. Exact final head/CI фиксируются в новом draft PR.
+Ownership PASS. Самостоятельного слияния нет; приёмка и integration у ведущего.
 
-Это synthetic calibration. Logical bytes не включают Vulkan padding/driver
-allocations; total VRAM/peak RAM/FPS преимущества не измерялись и не заявлены.
-GPU-005 original shader/lighting остаётся отдельной задачей после audited inputs,
-includes/packing и original golden evidence.
+Logical payload не включает Vulkan padding/driver allocations. Total VRAM/peak
+RAM/FPS преимущества не измерялись и не заявлены. GPU-005 original Standard,
+normal maps, shadows и source lighting остаются отдельными задачами.

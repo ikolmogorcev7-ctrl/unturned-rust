@@ -1,13 +1,24 @@
 //! Executable synthetic template, not an adapter for source shaders or baked RGB.
 //! The shared MaterialScene remains the sole input DTO. These private structures
 //! are a bounded GPU upload/draw plan, with borrowed decoded source bytes.
-use super::{DeviceContext, Result, TextureEncoding, Textures, textures};
+use super::{
+    DeviceContext, Result, TextureEncoding, Textures,
+    lighting::{LIGHT_BYTES, LightData, LightGpu, LightRecord},
+    textures,
+};
 use ash::vk;
 use native_assets::cache::materials::{
-    TextureRef, resources::*, scene::MaterialScene, semantics::*, vertices::VertexSpace,
+    TextureRef,
+    resources::*,
+    scene::MaterialScene,
+    semantics::*,
+    vertices::{DirectionNormalization, VertexSpace},
 };
 use std::{mem, ptr};
 
+#[cfg(test)]
+#[path = "lambert_tests.rs"]
+mod lambert_tests;
 #[cfg(test)]
 #[path = "material_tests.rs"]
 mod tests;
@@ -18,6 +29,7 @@ mod v2_tests;
 pub const TEMPLATE_ID: &str = "native.synthetic.opaque-unlit-base-color";
 pub const TEMPLATE_VERSION: &str = "1";
 pub const TEMPLATE_VERSION_V2: &str = "2";
+pub const LAMBERT_TEMPLATE_ID: &str = "native.synthetic.opaque-lambert";
 pub const MAX_RESOURCES: usize = 64;
 pub const MAX_TEXTURE_BYTES: usize = (MAX_DECODED_TEXTURE_BYTES * 4).div_ceil(3);
 /// A rectangular 1xN chain may approach twice its base size. Every allocation
@@ -53,6 +65,17 @@ pub(super) struct MaterialVertex {
     position: [f32; 3],
     uv: [f32; 2],
 }
+#[repr(C)]
+#[derive(Clone, Copy)]
+pub(super) struct LitMaterialVertex {
+    position: [f32; 3],
+    uv: [f32; 2],
+    normal: [f32; 3],
+}
+// Matches the separate Lambert pipeline's vertex binding exactly.
+const _: [(); 32] = [(); mem::size_of::<LitMaterialVertex>()];
+const _: [(); 12] = [(); mem::offset_of!(LitMaterialVertex, uv)];
+const _: [(); 20] = [(); mem::offset_of!(LitMaterialVertex, normal)];
 pub(super) struct Resource<'a> {
     pub width: u32,
     pub height: u32,
@@ -75,8 +98,48 @@ pub(super) struct Plan<'a> {
     resources: Vec<Resource<'a>>,
     draws: Vec<Draw>,
     vertices: Vec<MaterialVertex>,
+    lit_vertices: Vec<LitMaterialVertex>,
+    lighting: Option<LightData>,
     indices: Vec<u32>,
     stats: MaterialStats,
+}
+
+fn prepare_lighting(input: &LightingInput) -> Result<LightData> {
+    let LightingInput::LinearAmbientDirectional {
+        ambient_linear_rgb,
+        directionals,
+        ..
+    } = input
+    else {
+        return Err("GPU-007: Lambert requires explicit LinearAmbientDirectional lighting".into());
+    };
+    let bounded_rgb = |rgb: &[f32; 3]| rgb.iter().all(|v| (0. ..=16.).contains(v));
+    require(
+        bounded_rgb(ambient_linear_rgb)
+            && directionals.len() <= 8
+            && directionals
+                .iter()
+                .all(|light| bounded_rgb(&light.linear_rgb)),
+        "Lambert ambient/light RGB must be in [0,16], with at most eight lights",
+    )?;
+    let mut lighting = LightData {
+        ambient: [
+            ambient_linear_rgb[0],
+            ambient_linear_rgb[1],
+            ambient_linear_rgb[2],
+            0.,
+        ],
+        counts: [directionals.len() as u32, 0, 0, 0],
+        directionals: [LightRecord {
+            direction: [0.; 4],
+            rgb: [0.; 4],
+        }; 8],
+    };
+    for (out, light) in lighting.directionals.iter_mut().zip(directionals) {
+        out.direction[..3].copy_from_slice(&light.direction);
+        out.rgb[..3].copy_from_slice(&light.linear_rgb);
+    }
+    Ok(lighting)
 }
 
 fn require(valid: bool, message: &str) -> Result<()> {
@@ -187,10 +250,36 @@ fn sampling_caps(
 
 /// Reject unsupported values before allocating packed geometry or GPU objects.
 pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
-    require(
-        matches!(scene.lighting(), LightingInput::SyntheticUnlit { .. }),
-        "unsupported/pending lighting; SyntheticUnlit required",
-    )?;
+    let lambert = scene.materials().iter().any(|material| {
+        matches!(
+            &material.template,
+            TemplateSelection::Confirmed {
+                workflow: Workflow::SyntheticLambert,
+                ..
+            }
+        )
+    });
+    let lighting = if lambert {
+        require(
+            scene.materials().iter().all(|material| {
+                matches!(
+                    &material.template,
+                    TemplateSelection::Confirmed {
+                        workflow: Workflow::SyntheticLambert,
+                        ..
+                    }
+                )
+            }),
+            "mixed Lambert/unlit materials are unsupported",
+        )?;
+        Some(prepare_lighting(scene.lighting())?)
+    } else {
+        require(
+            matches!(scene.lighting(), LightingInput::SyntheticUnlit { .. }),
+            "unsupported/pending lighting; SyntheticUnlit required",
+        )?;
+        None
+    };
     require(!scene.primitives().is_empty(), "empty material geometry")?;
     let mut resources: Vec<Resource<'_>> = Vec::new();
     let mut keys = Vec::new();
@@ -207,6 +296,19 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
                 shader: key,
                 template_id,
                 version,
+                workflow: Workflow::SyntheticLambert,
+                ..
+            } if lambert
+                && key == shader
+                && template_id == LAMBERT_TEMPLATE_ID
+                && version == TEMPLATE_VERSION =>
+            {
+                version.as_str()
+            }
+            TemplateSelection::Confirmed {
+                shader: key,
+                template_id,
+                version,
                 workflow: Workflow::SyntheticOpaqueUnlit,
                 ..
             } if key == shader
@@ -217,7 +319,7 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
             }
             _ => return Err("GPU-004: unsupported/pending template id/version/workflow".into()),
         };
-        let v2 = version == TEMPLATE_VERSION_V2;
+        let v2 = lambert || version == TEMPLATE_VERSION_V2;
         has_v2 |= v2;
         require(
             material.render_queue == 2000
@@ -437,13 +539,27 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
             "unsupported SourceLocal geometry; NativeWorld required",
         )?;
         require(
-            input.vertices.normals.is_none()
-                && input.vertices.tangents.is_none()
+            (if lambert {
+                input.vertices.normals.is_some()
+                    && matches!(
+                        input.vertices.space,
+                        VertexSpace::NativeWorld {
+                            direction_normalization: DirectionNormalization::UnitLength,
+                            ..
+                        }
+                    )
+            } else {
+                input.vertices.normals.is_none()
+            }) && input.vertices.tangents.is_none()
                 && input.vertices.colors.is_none()
                 && input.vertices.uv_channels.len() == 1
                 && input.vertices.uv_channels[0].channel == 0
                 && input.vertices.uv_channels[0].dimension == 2,
-            "unsupported vertex channels; position and UV0dimension2 only",
+            if lambert {
+                "unsupported vertex channels; Lambert requires NativeWorld UnitLength normals, position and UV0dimension2 only"
+            } else {
+                "unsupported vertex channels; position and UV0dimension2 only"
+            },
         )?;
         let (_, description) = materials
             .iter()
@@ -467,17 +583,22 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
             .ok_or("GPU-004: index overflow")?;
     }
     stats.vertex_bytes = vertex_count
-        .checked_mul(mem::size_of::<MaterialVertex>())
+        .checked_mul(if lambert {
+            mem::size_of::<LitMaterialVertex>()
+        } else {
+            mem::size_of::<MaterialVertex>()
+        })
         .ok_or("GPU-004: geometry overflow")? as u64;
     stats.index_bytes = index_count
         .checked_mul(mem::size_of::<u32>())
         .ok_or("GPU-004: geometry overflow")? as u64;
     require(
-        stats.vertex_bytes + stats.index_bytes
+        stats.vertex_bytes + stats.index_bytes + if lambert { LIGHT_BYTES } else { 0 }
             <= native_assets::cache::materials::scene::MAX_GEOMETRY_BYTES as u64,
         "GPU geometry byte budget exceeded",
     )?;
-    let mut vertices = Vec::with_capacity(vertex_count);
+    let mut vertices = Vec::with_capacity(if lambert { 0 } else { vertex_count });
+    let mut lit_vertices = Vec::with_capacity(if lambert { vertex_count } else { 0 });
     let mut indices = Vec::with_capacity(index_count);
     let mut draws = Vec::with_capacity(scene.primitives().len());
     // Primitive/index order is authoritative, irrespective of registry/group order.
@@ -489,18 +610,36 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
             .ok_or("GPU-004: dangling primitive material")?;
         let mut draw = *description;
         draw.first_index = u32::try_from(indices.len())?;
-        draw.vertex_offset = i32::try_from(vertices.len())?;
+        draw.vertex_offset = i32::try_from(if lambert {
+            lit_vertices.len()
+        } else {
+            vertices.len()
+        })?;
         draw.indices = u32::try_from(input.indices.len())?;
-        for (position, uv) in input
+        for (index, (position, uv)) in input
             .vertices
             .positions
             .iter()
             .zip(input.vertices.uv_channels[0].values.as_chunks::<2>().0)
+            .enumerate()
         {
-            vertices.push(MaterialVertex {
-                position: *position,
-                uv: [uv[0], uv[1]],
-            });
+            if lambert {
+                let normals = input
+                    .vertices
+                    .normals
+                    .as_ref()
+                    .ok_or("GPU-007: missing normals")?;
+                lit_vertices.push(LitMaterialVertex {
+                    position: *position,
+                    uv: [uv[0], uv[1]],
+                    normal: normals[index],
+                });
+            } else {
+                vertices.push(MaterialVertex {
+                    position: *position,
+                    uv: [uv[0], uv[1]],
+                });
+            }
         }
         indices.extend_from_slice(&input.indices);
         draws.push(draw);
@@ -510,6 +649,8 @@ pub(super) fn prepare(scene: &MaterialScene) -> Result<Plan<'_>> {
         resources,
         draws,
         vertices,
+        lit_vertices,
+        lighting,
         indices,
         stats,
     })
@@ -522,6 +663,7 @@ pub(super) struct MaterialGpu {
     index_offset: u64,
     pub resources: Vec<Textures>,
     pub sampling_stats: Vec<super::textures::TextureSamplingStats>,
+    pub lighting: Option<LightGpu>,
     draws: Vec<Draw>,
     pub stats: MaterialStats,
 }
@@ -539,6 +681,16 @@ impl MaterialGpu {
             limits.max_push_constants_size >= 112,
             "device push constant limit",
         )?;
+        if plan.lighting.is_some() {
+            require(
+                limits.max_uniform_buffer_range >= LIGHT_BYTES as u32
+                    && limits.max_bound_descriptor_sets >= 2
+                    && limits.max_per_stage_descriptor_uniform_buffers >= 1
+                    && limits.max_descriptor_set_uniform_buffers >= 1
+                    && limits.max_vertex_input_binding_stride >= 32,
+                "device does not support Lambert UBO/descriptor/vertex limits",
+            )?;
+        }
         for group in &plan.resources {
             require(
                 group.width <= limits.max_image_dimension2_d
@@ -566,9 +718,13 @@ impl MaterialGpu {
             index_offset: plan.stats.vertex_bytes,
             resources: Vec::with_capacity(plan.resources.len()),
             sampling_stats: Vec::with_capacity(plan.resources.len()),
+            lighting: None,
             draws: plan.draws,
             stats: plan.stats,
         };
+        if let Some(lighting) = &plan.lighting {
+            gpu.lighting = Some(LightGpu::new(ctx, lighting)?);
+        }
         for group in plan.resources {
             let resource = if group.width == group.height && is_v1_sampler(&group.sampler) {
                 Textures::from_rgba8_nearest(ctx, group.width, &group.layers, group.encoding)?
@@ -618,7 +774,11 @@ impl MaterialGpu {
             d.bind_buffer_memory(gpu.buffer, gpu.memory, 0)?;
             let mapped = d.map_memory(gpu.memory, 0, size, vk::MemoryMapFlags::empty())?;
             ptr::copy_nonoverlapping(
-                plan.vertices.as_ptr().cast::<u8>(),
+                if plan.lighting.is_some() {
+                    plan.lit_vertices.as_ptr().cast::<u8>()
+                } else {
+                    plan.vertices.as_ptr().cast::<u8>()
+                },
                 mapped.cast::<u8>(),
                 gpu.stats.vertex_bytes as usize,
             );
@@ -649,6 +809,16 @@ impl MaterialGpu {
                 self.index_offset,
                 vk::IndexType::UINT32,
             );
+            if let Some(lighting) = &self.lighting {
+                d.cmd_bind_descriptor_sets(
+                    command,
+                    vk::PipelineBindPoint::GRAPHICS,
+                    layout,
+                    1,
+                    &[lighting.set],
+                    &[],
+                );
+            }
             for draw in &self.draws {
                 d.cmd_bind_descriptor_sets(
                     command,
