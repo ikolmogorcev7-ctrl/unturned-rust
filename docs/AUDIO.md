@@ -1,0 +1,86 @@
+# Звуковые события и нативное воспроизведение
+
+## AUDIO-001A: границы первого среза
+
+Engine `motion_audio` наблюдает локальное движение после фиксированного тика;
+клиентский `audio/{backend,mixer}` принимает уже декодированный mono/stereo PCM.
+Физика не открывает устройство, не читает файлы и не зависит от CPAL. Пока
+CONTENT-004 готовит AudioClip/provenance/codec mapping, игровые запросы остаются
+без bindings. Процедурные тоны используются только явным `--audio-self-test`,
+который завершается до создания мира, окна и Vulkan. Это не оригинальные звуки.
+
+## Подтверждённое поведение SDK
+
+Источник: pinned U3 SDK `c8f74c43e229e0510f246b17c0650c050ae0d203`,
+[PlayerMovement.cs](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs).
+
+- 1622–1659: временная cadence строго `elapsed > 2.1f / nominal_speed`.
+  Timestamp продвигается перед moving/ground/prone/material gates, даже idle.
+  Ввод, упирающийся в стену, может создавать шаги; измерять distance неправильно.
+- 2051: начальный lastFootstep равен времени инициализации. Stand/climb4.5,
+  sprint7,crouch2.5; mastery/speed modifiers требуют подтверждённых значений.
+- 726–839: CLIMB считается grounded и использует physics material Tile;
+  Run только для effective sprint, иначе Walk. Gain0.125, Sneakybeaky уменьшает
+  его множителем `1-0.75*mastery`, crouch дополнительно×0.5. Rolloff1..32.
+- 1354–1359,778–812: local landing вне resim, при airborne→ground и abs(velocity)>1;
+  gain0.15 с теми же mastery/crouch множителями, rolloff1..24. Timer сбрасывается
+  после найденного nonnull clip. Это logical handling, не доказательство DAC/
+  native queue acceptance; не связывать ACK с full ring или ошибкой устройства.
+- 1308–1315: проверенная jump branch задаёт скорость/stamina без прямого audio
+  call. Отдельный cue здесь не добавлен. Отсутствие звука во всех animation/other
+  systems этим не доказано; глобальный аудит остаётся CONTENT-004.
+
+Собственный `landing_impact()` — планировавшаяся нисходящая скорость после
+gravity/jump integration и до native collision, только на настоящем ground edge.
+Это диагностическое чтение без изменения solver. Оно не является точной копией
+Unity CCT velocity. Ladder entry/exit исключён клиентом. Frame Update/Time.time
+SDK заменён явно переданным временем fixed ticks; quantization отличается.
+
+Physics material/fallback chain, source clip RNG (definition-scoped shuffle),
+pitch ranges, attached3D source, Doppler0, attenuation, water/swim/vehicle sounds
+и source mixer groups относятся к AUDIO-001B. Визуальный материал не подменяет
+physics material. `MotionSoundTracker` не выбирает clip и не выполняет DSP.
+
+Raw Git blob witnesses, без CRLF преобразования:
+
+| Файл под Assets/Runtime/Assembly-CSharp/Unturned | SHA-256 |
+| --- | --- |
+| Player/PlayerMovement.cs | `4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4` |
+| Bundles/PhysicMaterialCustomData.cs | `022ed68e6240363eb4940161c02c7da0d55db2a8591b95ec2f6fda52c9eab0a6` |
+| ModHooks/OneShotAudioDefinition.cs | `3a66e5ca120345899663f6d1a5b1c5681424baafc31b4f67c7594c36ee6cfef6` |
+| Managers/AudioSourcePool.cs | `a30c7a1d69b60174112ac1f3054c1ca2b2a9f0888711bec884b9cfb4f4f176ff` |
+| Tools/PhysicsTool.cs | `f3d906ae2764da702e157647026ec0a613a6222b1e1cd98b29484501562a3daf` |
+| Player/PlayerStance.cs | `9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6` |
+
+## Поток и владение
+
+CPAL `=0.18.2`, default-features=false: WASAPI Windows/ALSA Linux. rtrb `=0.4.0`
+даёт единственный producer/consumer и128 Copy commands. Callback обрабатывает
+максимум128 команд, mixer —32 фиксированных голоса; переполнение отвергает новый
+запрос с диагностикой. Ни world locks, ни I/O/новых allocations в собственном
+нормальном data callback нет. CPAL error delivery может использовать свой Mutex
+и allocated Error; обработчик лишь обновляет atomics, без logging/reopen.
+
+Банк immutable и удерживается control owner и callback. Голоса хранят ClipId,
+не отдельный Arc: окончание не освобождает PCM. Windows CPAL StreamDrop прекращает
+и join-ит callback перед освобождением queue/bank у владельца. Трёхсекундный
+activation/callback-progress timeout не ограничивает системный shutdown join.
+
+PCM: finite samples±16,mono/stereo8..192kHz,≤10s/16MiB на клип,256clips/32MiB
+на банк; checked sizes перед compaction. Gain0..1,pan−1..1,pitch0.25..4.
+Linear interpolation и простой stereo pan не воспроизводят Unity DSP/3D.
+Endpoint рассчитывается точно из dyadic f32 pitch через u128 ceil, без лишнего
+кадра из-за округления. f32/i16/u16 output и1..8channels; дополнительные каналы
+silent, mono — average. Non-silent diagnostic считает записанные samples после
+downmix/quantization. Успешные callbacks не доказывают физическую слышимость.
+
+Тесты работают offline без устройства. Native diagnostic — отдельный opt-in
+запуск; обычный headless/gameplay пока не открывает аудиоустройство.
+
+## Зависимости и лицензии
+
+[CPAL0.18.2](https://docs.rs/cpal/0.18.2/cpal/), rust-version1.85, Apache-2.0;
+[rtrb0.4.0](https://docs.rs/rtrb/0.4.0/rtrb/), MSRV1.38, MIT OR Apache-2.0.
+Сборка всего graph на1.88 проверяется CI; metadata сама по себе её не заменяет.
+Linux build/MSRV jobs устанавливают libasound2-dev. License copies — docs/licenses.
+SDK LICENSE.txt/THIRDPARTYNOTICES.txt не меняются. Точные версии — Cargo.lock.

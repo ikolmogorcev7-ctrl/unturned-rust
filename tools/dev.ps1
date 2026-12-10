@@ -101,7 +101,7 @@ if ($VulkanIcdPath) { $env:VK_ICD_FILENAMES = $VulkanIcdPath }
 
 # Only the no-argument default selects a command and --locked. Explicit Cargo
 # arguments are forwarded unchanged, including subcommand-specific separators.
-$command = if ($null -eq $CargoArgs -or $CargoArgs.Count -eq 0) {
+[string[]]$command = if ($null -eq $CargoArgs -or $CargoArgs.Count -eq 0) {
     @('build', '--release', '--workspace', '--locked')
 } else {
     $CargoArgs

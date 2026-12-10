@@ -4,6 +4,15 @@
 use std::time::{Duration, Instant};
 
 pub(crate) const UPDATE_INTERVAL: Duration = Duration::from_millis(250);
+pub(crate) const MAX_FRAME_SAMPLES: usize = 1_000_000;
+
+/// Interactive FPS display uses constant memory. Detailed profiling is opt-in
+/// and keeps a bounded prefix, never an ever-growing history of every frame.
+pub(crate) fn retain_sample(enabled: bool, samples: &mut Vec<f64>, value: f64) {
+    if enabled && samples.len() < MAX_FRAME_SAMPLES && value.is_finite() && value >= 0.0 {
+        samples.push(value);
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct FrameRate {
@@ -96,6 +105,26 @@ impl FpsCounter {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn ordinary_interactive_play_does_not_allocate_a_frame_history() {
+        let mut history = Vec::new();
+        for _ in 0..10000 {
+            retain_sample(false, &mut history, 1.0);
+        }
+        assert_eq!(history.capacity(), 0);
+        retain_sample(true, &mut history, f64::NAN);
+        assert!(history.is_empty());
+    }
+    #[test]
+    fn explicit_profile_history_stops_at_its_bound() {
+        let mut history = vec![1.0; MAX_FRAME_SAMPLES];
+        let capacity = history.capacity();
+        retain_sample(true, &mut history, 2.0);
+        assert_eq!(history.len(), MAX_FRAME_SAMPLES);
+        assert_eq!(history.capacity(), capacity);
+        assert_eq!(history.last(), Some(&1.0));
+    }
 
     #[test]
     fn reports_completed_intervals_at_most_four_times_per_second() {

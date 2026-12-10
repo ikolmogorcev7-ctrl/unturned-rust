@@ -7,6 +7,7 @@ use std::fmt;
 
 pub mod collision;
 pub mod ladder;
+pub mod motion_audio;
 pub mod player;
 pub mod stance;
 pub mod terrain;

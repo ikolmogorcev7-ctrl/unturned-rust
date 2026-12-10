@@ -14,6 +14,8 @@ Rust-лаунчер и реальные рабочие потоки, без Unit
 | `crates/client/src/main.rs` | Окно, ввод, игровой цикл, соединение контроллера с камерой | Переводит ввод в команды движка; не заменяет тестируемую физику |
 | `crates/client/src/renderer.rs` | Vulkan и владение GPU-ресурсами | Отрисовывает состояние; не определяет правила игровых механик |
 | `crates/launcher` | Выбор/запуск клиента, диагностика, возврат кода завершения | Отдельный процесс; не содержит симуляцию и рендерер |
+| `engine/src/motion_audio.rs`, `client/src/audio/` | Чистые source sound requests и отдельный bounded PCM/backend | Physics без I/O/устройства; immutable bank/фиксированные voices/commands, CPAL callback не читает мир. Source bindings/3D остаются отдельным этапом; см. AUDIO |
+| `client/src/fps_counter.rs` | Presented FPS/title diagnostics и bounded profiling history | F3 не меняет physics60Hz/present mode, подробные samples opt-in; max mode задаётся --uncapped |
 | `crates/dat` | Библиотека текстового дерева SDK и его читателя | Не зависит от окна, симуляции или файловой системы |
 | `crates/assets` | CLI инвентаризации, происхождение и диагностика входных файлов | Использует `native-dat`; не загружает GPU/Unity и не меняет исходники |
 | `client/src/scene.rs` | Кэш CPU-геометрии и единый бюджет вершин | Отделён от владения Vulkan-ресурсами; общий пригодный для переиспользования контракт |

@@ -18,6 +18,8 @@ clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 png = "0.18"
+cpal = { version = "=0.18.2", default-features = false }
+rtrb = "=0.4.0"
 
 [build-dependencies]
 naga = { version = "27.0.3", features = ["wgsl-in", "spv-out"] }

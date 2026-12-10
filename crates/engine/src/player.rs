@@ -86,6 +86,8 @@ pub struct Player {
     pub position: [f32; 3],
     pub velocity: [f32; 3],
     pub grounded: bool,
+    /// Per-tick native landing diagnostic, separate from gameplay physics.
+    last_landing_impact: Option<f32>,
     /// Time remaining at the current SDK jump velocity. Vertical motion is
     /// integrated over this piecewise source curve while collision stays 60 Hz.
     /// Walking off a ledge still uses the prototype's ordinary fixed-tick fall.
@@ -112,6 +114,7 @@ impl Player {
             position,
             velocity: [0.0; 3],
             grounded: false,
+            last_landing_impact: None,
             source_jump_remaining: None,
             jump_takeoff_y: None,
             climbing_ladder: None,
@@ -136,6 +139,7 @@ impl Player {
             position,
             velocity: [0.0; 3],
             grounded: false,
+            last_landing_impact: None,
             source_jump_remaining: None,
             jump_takeoff_y: None,
             climbing_ladder: None,
@@ -157,6 +161,15 @@ impl Player {
 
     pub fn stance(&self) -> PlayerStance {
         self.stance
+    }
+
+    /// Native planned vertical velocity for this tick's new descending ground
+    /// contact. Captured after gravity/source-jump integration, before collision
+    /// can zero velocity; None on later grounded ticks or ladder attachment.
+    /// This is not the exact Unity CCT velocity parameter, impact energy, surface
+    /// identity, or confirmation that a source landing sound should be played.
+    pub fn landing_impact(&self) -> Option<f32> {
+        self.last_landing_impact
     }
 
     pub fn height(&self) -> f32 {
@@ -258,6 +271,7 @@ impl Player {
     /// validated finite, increasing bounds (World::validate). Moving bodies
     /// are not obstacles. Static AABBs retain their exact solid box geometry.
     pub fn step(&mut self, input: PlayerInput, obstacles: &[Aabb]) {
+        self.last_landing_impact = None;
         self.clear_ladder_state();
         self.step_on_surface(input, obstacles, None, None);
     }
@@ -274,6 +288,7 @@ impl Player {
         obstacles: &[Aabb],
         terrain: &HeightField,
     ) {
+        self.last_landing_impact = None;
         self.clear_ladder_state();
         self.step_on_surface(input, obstacles, Some(terrain), None);
     }
@@ -288,6 +303,7 @@ impl Player {
         terrain: &HeightField,
         scene: &StaticTriangleScene,
     ) {
+        self.last_landing_impact = None;
         self.clear_ladder_state();
         self.step_on_surface(input, obstacles, Some(terrain), Some(scene));
     }
@@ -313,6 +329,8 @@ impl Player {
         scene: &StaticTriangleScene,
         ladders: &[LadderVolume],
     ) {
+        // Active attachment can return before the ordinary surface path.
+        self.last_landing_impact = None;
         self.clamp_for_surface(Some(terrain));
         let hit = self
             .stance
@@ -433,6 +451,8 @@ impl Player {
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) {
+        self.last_landing_impact = None;
+        let was_grounded = self.grounded;
         self.consume_stance_request(obstacles, terrain, scene);
         self.advance_stance_clock();
         self.clamp_for_surface(terrain);
@@ -466,6 +486,9 @@ impl Player {
                 peak: delta.max(0.0),
             }
         };
+        // Keep this value before move_axis, move_downward, terrain support or
+        // cloned step/snap candidates can replace the movement velocity.
+        let planned_vertical_velocity = self.velocity[1];
         let previous_position = self.position;
         let previous_support = terrain.and_then(|grid| self.terrain_support(grid));
         // Keep the genuine support anchor before clearing grounded for this
@@ -598,6 +621,10 @@ impl Player {
             self.clear_jump_phase();
             self.ladder_exit = None;
         }
+        // Always overwrite candidate-cloned metadata, including the None case.
+        self.last_landing_impact =
+            (!was_grounded && self.grounded && planned_vertical_velocity < 0.0)
+                .then_some(planned_vertical_velocity);
     }
 
     fn descending_jump_step(
@@ -990,3 +1017,203 @@ fn normalize_input([x, z]: [f32; 2]) -> [f32; 2] {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod landing_impact_tests {
+    use super::*;
+
+    fn flat_terrain() -> HeightField {
+        HeightField::new([-16.0; 2], 1.0, [33, 33], vec![0.0; 33 * 33]).unwrap()
+    }
+
+    #[test]
+    fn floor_contact_retains_integrated_velocity_for_exactly_one_tick() {
+        let mut player = Player::spawn([0.0, 0.05, 0.0]);
+        assert_eq!(player.landing_impact(), None);
+        player.velocity[1] = -3.0;
+        let expected = -3.0 - GRAVITY * FIXED_DT;
+        player.step(PlayerInput::default(), &[]);
+        assert!(player.grounded);
+        assert_eq!(player.position[1], 0.0);
+        assert_eq!(player.velocity[1], 0.0);
+        assert_eq!(player.landing_impact(), Some(expected));
+        player.step(PlayerInput::default(), &[]);
+        assert_eq!(player.landing_impact(), None);
+    }
+
+    #[test]
+    fn table_contact_reports_planned_descent_even_after_solver_zeroes_velocity() {
+        let table = Aabb {
+            min: [-2.0, 0.0, -2.0],
+            max: [2.0, 1.0, 2.0],
+        };
+        let mut player = Player::spawn([0.0, 1.05, 0.0]);
+        player.velocity[1] = -3.0;
+        player.step(PlayerInput::default(), &[table]);
+        assert!(player.grounded);
+        assert!((player.position[1] - 1.0).abs() < 0.001);
+        assert_eq!(player.velocity[1], 0.0);
+        assert_eq!(player.landing_impact(), Some(-3.0 - GRAVITY * FIXED_DT));
+    }
+
+    #[test]
+    fn free_fall_reports_only_the_actual_contact_frame() {
+        let mut player = Player::spawn([0.0, 2.0, 0.0]);
+        let mut landings = 0;
+        for _ in 0..120 {
+            let was_grounded = player.grounded;
+            let expected = (player.velocity[1] - GRAVITY * FIXED_DT).max(-TERMINAL_SPEED);
+            player.step(PlayerInput::default(), &[]);
+            if !was_grounded && player.grounded {
+                landings += 1;
+                assert_eq!(player.landing_impact(), Some(expected));
+            } else {
+                assert_eq!(player.landing_impact(), None);
+            }
+        }
+        assert_eq!(landings, 1);
+    }
+
+    #[test]
+    fn jump_and_ascending_ceiling_contact_do_not_become_false_landings() {
+        let mut jumper = Player::spawn([0.0; 3]);
+        jumper.step(
+            PlayerInput {
+                jump: true,
+                ..Default::default()
+            },
+            &[],
+        );
+        assert!(!jumper.grounded);
+        assert_eq!(jumper.landing_impact(), None);
+        let mut landings = 0;
+        for _ in 0..120 {
+            jumper.step(PlayerInput::default(), &[]);
+            if let Some(impact) = jumper.landing_impact() {
+                assert!(jumper.grounded && impact < 0.0);
+                landings += 1;
+            }
+        }
+        assert_eq!(landings, 1);
+
+        let roof = Aabb {
+            min: [-2.0, 2.1, -2.0],
+            max: [2.0, 2.4, 2.0],
+        };
+        let mut rising = Player::spawn([0.0, 0.05, 0.0]);
+        rising.velocity[1] = 4.0;
+        rising.step(PlayerInput::default(), &[roof]);
+        assert!(!rising.grounded);
+        assert_eq!(rising.velocity[1], 0.0, "fixture must hit the ceiling");
+        assert_eq!(rising.landing_impact(), None);
+    }
+
+    #[test]
+    fn terrain_and_scene_public_ticks_replace_the_previous_diagnostic() {
+        let terrain = flat_terrain();
+        let scene = StaticTriangleScene::new(vec![]).unwrap();
+        for with_scene in [false, true] {
+            let mut player = Player::spawn_on_terrain([0.0, 0.05, 0.0], &terrain);
+            player.velocity[1] = -3.0;
+            for tick in 0..2 {
+                if with_scene {
+                    player.step_on_scene(PlayerInput::default(), &[], &terrain, &scene);
+                } else {
+                    player.step_on_terrain(PlayerInput::default(), &[], &terrain);
+                }
+                assert!(player.grounded);
+                if tick == 0 {
+                    assert_eq!(player.landing_impact(), Some(-3.0 - GRAVITY * FIXED_DT));
+                } else {
+                    assert_eq!(player.landing_impact(), None);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn grounded_stair_descent_and_cloned_snap_candidates_are_not_new_landings() {
+        let terrain = flat_terrain();
+        let scene = StaticTriangleScene::new(vec![]).unwrap();
+        let steps: Vec<_> = (0..4)
+            .map(|index| Aabb {
+                min: [index as f32 * 0.7, 0.0, -2.0],
+                max: [
+                    if index == 3 {
+                        10.0
+                    } else {
+                        (index + 1) as f32 * 0.7
+                    },
+                    (index + 1) as f32 * 0.2,
+                    2.0,
+                ],
+            })
+            .collect();
+        let mut player = Player::spawn_on_terrain([3.5, 0.8, 0.0], &terrain);
+        player.step_on_scene(PlayerInput::default(), &steps, &terrain, &scene);
+        assert!(player.grounded);
+        // Simulate an earlier frame's diagnostic before candidate cloning.
+        player.last_landing_impact = Some(-99.0);
+        for _ in 0..70 {
+            player.step_on_scene(
+                PlayerInput {
+                    wish_direction: [-1.0, 0.0],
+                    ..Default::default()
+                },
+                &steps,
+                &terrain,
+                &scene,
+            );
+            assert!(player.grounded, "fixture must follow the descending stairs");
+            assert_eq!(player.landing_impact(), None);
+        }
+        assert_eq!(player.position[1], 0.0);
+    }
+
+    #[test]
+    fn ladder_attachment_and_early_hold_return_clear_stale_landing_metadata() {
+        let terrain = flat_terrain();
+        let scene = StaticTriangleScene::new(vec![]).unwrap();
+        let ladders = [LadderVolume::new(
+            [0.0, 4.0, 0.0],
+            [0.0, 4.0, 0.0],
+            [0.6, 0.05, 4.0],
+            [[1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
+        )
+        .unwrap()];
+        let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
+        for forward in [1.0, 0.0] {
+            player.last_landing_impact = Some(-99.0);
+            player.step_on_scene_with_ladders(
+                PlayerInput::default(),
+                LadderInput {
+                    view_forward: [0.0, -1.0],
+                    forward,
+                },
+                &[],
+                &terrain,
+                &scene,
+                &ladders,
+            );
+            assert!(player.is_climbing());
+            assert_eq!(player.landing_impact(), None);
+        }
+        player.last_landing_impact = Some(-99.0);
+        player.grounded = true;
+        player.position = [4.0, 0.0, 4.0];
+        player.velocity = [0.0; 3];
+        player.step_on_scene_with_ladders(
+            PlayerInput::default(),
+            LadderInput {
+                view_forward: [1.0, 0.0],
+                forward: 0.0,
+            },
+            &[],
+            &terrain,
+            &scene,
+            &ladders,
+        );
+        assert!(!player.is_climbing());
+        assert_eq!(player.landing_impact(), None);
+    }
+}

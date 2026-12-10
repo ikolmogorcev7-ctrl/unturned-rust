@@ -1,3 +1,4 @@
+mod audio;
 mod camera;
 mod fps_counter;
 mod locomotion_probe;
@@ -13,6 +14,9 @@ use locomotion_probe::StanceProbe;
 use native_assets::cache::SceneCache;
 use native_engine::collision::StaticTriangleScene;
 use native_engine::ladder::{LadderInput, LadderVolume, MAX_CLIMB_PITCH, MIN_CLIMB_PITCH};
+use native_engine::motion_audio::{
+    MotionMode, MotionSoundSample, MotionSoundStats, MotionSoundTracker,
+};
 use native_engine::stance::PlayerStance;
 use native_engine::terrain::HeightField;
 use native_engine::{
@@ -43,6 +47,9 @@ use winit::{
     about = "Native Rust/Vulkan survival development prototype (U3 SDK based)"
 )]
 struct Args {
+    /// Play quiet synthetic diagnostic tones, verify native callbacks, then exit (no Vulkan).
+    #[arg(long, conflicts_with_all = ["scene", "headless", "load", "save", "frames", "capture", "player_smoke"])]
+    audio_self_test: bool,
     /// Load a separately imported native scene cache; original Steam files are never opened here.
     #[arg(long, conflicts_with_all = ["load", "save", "headless"])]
     scene: Option<PathBuf>,
@@ -182,6 +189,8 @@ struct MeshReport {
 
 #[derive(serde::Serialize)]
 struct PlayerReport {
+    motion_sound: MotionSoundStats,
+    motion_sound_errors: u64,
     position: [f32; 3],
     velocity: [f32; 3],
     grounded: bool,
@@ -348,6 +357,8 @@ struct App {
     window: Option<Window>,
     keys: HashSet<KeyCode>,
     player: Player,
+    motion_sound: MotionSoundTracker,
+    motion_sound_errors: u64,
     camera_motion: CameraMotion,
     camera_height: CameraHeight,
     stance_controls: StanceControls,
@@ -416,6 +427,8 @@ impl App {
     }
     fn player_report(&self) -> PlayerReport {
         PlayerReport {
+            motion_sound: self.motion_sound.stats(),
+            motion_sound_errors: self.motion_sound_errors,
             position: self.player.position,
             velocity: self.player.velocity,
             grounded: self.player.grounded,
@@ -611,6 +624,40 @@ impl App {
         }
         self.crouch_ticks += u64::from(self.player.stance() == PlayerStance::Crouch);
         self.prone_ticks += u64::from(self.player.stance() == PlayerStance::Prone);
+        // Read-only observation after the fixed physics tick. Surface/clip bindings
+        // remain unresolved until CONTENT-004; no synthetic cues enter gameplay.
+        let sound_sample = MotionSoundSample {
+            now: (self.player_ticks + 1) as f64 * f64::from(native_engine::FIXED_DT),
+            nominal_speed: if climbing {
+                4.5
+            } else {
+                self.player.stance().speed(input.sprint)
+            },
+            requested_moving: input.wish_direction.iter().any(|v| v.abs() > 0.1),
+            stance: self.player.stance(),
+            sprinting: input.sprint && !climbing && self.player.stance() == PlayerStance::Stand,
+            mode: if climbing {
+                MotionMode::Climb
+            } else {
+                MotionMode::Ground
+            },
+            grounded: self.player.grounded,
+            landing_impact: if was_climbing || climbing {
+                None
+            } else {
+                self.player.landing_impact()
+            },
+            is_resimulating: false,
+            sneaky_mastery: 0.0,
+            position: self.player.position,
+        };
+        if self
+            .motion_sound
+            .advance(sound_sample, |_request| false)
+            .is_err()
+        {
+            self.motion_sound_errors = self.motion_sound_errors.saturating_add(1);
+        }
         self.player_ticks += 1;
         self.camera_motion.record_tick(self.player.position);
     }
@@ -719,7 +766,7 @@ impl App {
         if let Some(milliseconds) = r.take_gpu_frame_time_ms()
             && self.frames >= 30
         {
-            self.gpu_frame_times_ms.push(milliseconds);
+            fps_counter::retain_sample(true, &mut self.gpu_frame_times_ms, milliseconds);
         }
         if let Some(gpu) = &mut self.gpu {
             gpu.forced_swapchain_recreation = self.forced_recreation_done;
@@ -740,8 +787,13 @@ impl App {
             let now = Instant::now();
             self.fps_counter.presented(now);
             if let Some(previous) = self.previous_present.replace(now) {
-                self.frame_times_ms
-                    .push((now - previous).as_secs_f64() * 1000.);
+                fps_counter::retain_sample(
+                    self.args.frames.is_some()
+                        || self.args.report.is_some()
+                        || self.args.gpu_timing,
+                    &mut self.frame_times_ms,
+                    (now - previous).as_secs_f64() * 1000.,
+                );
             }
         }
         self.resized = outcome.needs_recreate;
@@ -942,6 +994,15 @@ impl ApplicationHandler for App {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
+    if args.audio_self_test {
+        let report = audio::self_test().map_err(std::io::Error::other)?;
+        let json = serde_json::to_string_pretty(&report)?;
+        if let Some(path) = &args.report {
+            std::fs::write(path, &json)?;
+        }
+        println!("{json}");
+        return Ok(());
+    }
     let imported_scene = args.scene.as_deref().map(SceneCache::load).transpose()?;
     let mut world = if let Some(scene) = &imported_scene {
         let mut world = World::demo(42, 0);
@@ -1039,6 +1100,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         window: None,
         keys: HashSet::new(),
         player,
+        motion_sound: MotionSoundTracker::new(0.0)?,
+        motion_sound_errors: 0,
         camera_motion,
         camera_height: CameraHeight::new(initial_eye_height),
         stance_controls: StanceControls::default(),

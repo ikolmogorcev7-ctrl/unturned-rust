@@ -955,3 +955,32 @@ Checkpoint35d299e с назначениями CONTENT-004/GPU-004 и build.rs sc
 [CI48503309047](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48503309047):
 Windows,Ubuntu/Vulkan,MSRV1.88 PASS, включая26ownership regressions. Источники
 обоих агентов приняты, новые поручения можно начинать от общей чистой базы.
+
+## AUDIO-001A и FPS-001: локальная реализация — 10 декабря 2026
+
+Пользователь подтвердил работу внешних CONTENT-004/GPU-004; их worktrees не
+менялись. Ведущий добавил source cadence/landing observer, native per-tick
+descending contact diagnostic без смены physics math, bounded PCM mixer32voices,
+SPSC128 и CPAL output. Отдельный --audio-self-test использует quiet synthetic
+tones до Vulkan; в игровом пути source bindings пока отсутствуют. SDK movement
+jump branch не содержит прямого audio call, вымышленный cue не добавлен.
+Source witnesses/точный охват/limits — AUDIO.md; source routing/3D — AUDIO-001B.
+
+Параллельное review поймало лишний output frame при pitch0.75 и8000→11025Hz:
+endpoint теперь exactu128 dyadic ceil; регрессия14700frames PASS. Bank удерживается
+до join callback, voice end не освобождает PCM. Mono cancellation/quantization
+diagnostic исправлен и проверен. Не заявлять CPAL error path lock-free или
+трёхсекундный deadline для всего shutdown. Новые cpal0.18.2/rtrb0.4.0 закреплены,
+лицензии отдельно, Linux CI получает ALSA headers. SDK notices прежние.
+
+Запрос maximumFPS: существующий uncapped main loop уже Poll без frame sleep.
+F3 включает/выключает FPS/frame ms в title (defaultON), 250ms window/presented
+intervals; минимизация сбрасывает измерение и ждёт события. Physics60Hz прежняя.
+Подробная frame history теперь opt-in и≤1M samples, обычная игра не растит Vec.
+Первый implementation checkpoint33e1c6b прошёл6targetedtests; финально8FPS tests.
+
+Локально fmt/Clippy-Dwarnings/415ordinary invocations PASS (24 reused modules),
+независимое review без blockers после fixes. tools/dev.ps1 исправлен для одного
+Cargo argument: typed string[]; реальный single-arg fetch PASS. Release/native
+audio и uncapped original-scene smoke, exact CI и versioned desktop promotion
+сохраняются в следующем receipt. Пользовательский D launcher пока старый.

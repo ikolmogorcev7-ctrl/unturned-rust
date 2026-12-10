@@ -1,0 +1,619 @@
+//! Bounded offline PCM and a single-owner DSP mixer. No device, I/O, locks or
+//! allocations occur in apply()/next_stereo(). Clip storage lives in the bank;
+//! ending or stopping a voice never releases an individual PCM allocation.
+
+use std::{fmt, sync::Arc};
+
+pub(crate) const MAX_VOICES: usize = 32;
+const MAX_CLIPS: usize = 256;
+const MAX_CLIP_BYTES: usize = 16 * 1024 * 1024;
+const MAX_BANK_BYTES: usize = 32 * 1024 * 1024;
+const MIN_SAMPLE_RATE: u32 = 8_000;
+const MAX_SAMPLE_RATE: u32 = 192_000;
+const MAX_SECONDS: usize = 10;
+
+pub(crate) struct PcmClip {
+    channels: u16,
+    sample_rate: u32,
+    frames: usize,
+    samples: Box<[f32]>,
+}
+
+impl fmt::Debug for PcmClip {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("PcmClip")
+            .field("info", &self.info())
+            .finish()
+    }
+}
+
+impl PcmClip {
+    pub(crate) fn new(channels: u16, sample_rate: u32, samples: Vec<f32>) -> Result<Self, String> {
+        if !matches!(channels, 1 | 2) {
+            return Err("PCM supports only mono or stereo".into());
+        }
+        if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate) {
+            return Err("PCM sample rate must be 8000..192000 Hz".into());
+        }
+        if samples.is_empty() || !samples.len().is_multiple_of(usize::from(channels)) {
+            return Err("PCM must contain complete, nonempty interleaved frames".into());
+        }
+        let bytes = samples
+            .len()
+            .checked_mul(size_of::<f32>())
+            .ok_or("PCM byte count overflow")?;
+        if bytes > MAX_CLIP_BYTES {
+            return Err("PCM clip exceeds 16 MiB".into());
+        }
+        let frames = samples.len() / usize::from(channels);
+        let frame_limit = (sample_rate as usize)
+            .checked_mul(MAX_SECONDS)
+            .ok_or("PCM duration overflow")?;
+        if frames > frame_limit {
+            return Err("PCM clip exceeds ten seconds".into());
+        }
+        if samples
+            .iter()
+            .any(|sample| !sample.is_finite() || sample.abs() > 16.0)
+        {
+            return Err("PCM samples must be finite and in -16..16".into());
+        }
+        // All budgets are checked before compaction; unused caller capacity is
+        // released and cannot inflate the bank's retained sample payload.
+        Ok(Self {
+            channels,
+            sample_rate,
+            frames,
+            samples: samples.into_boxed_slice(),
+        })
+    }
+
+    fn info(&self) -> ClipInfo {
+        ClipInfo {
+            channels: self.channels,
+            sample_rate: self.sample_rate,
+            frames: self.frames as u64,
+            bytes: self.samples.len() * size_of::<f32>(),
+        }
+    }
+
+    fn interpolated_stereo(&self, cursor: f64) -> [f32; 2] {
+        // Integer duration decides whether the voice is active. A rounded f64
+        // phase can already equal the endpoint on its last eligible frame;
+        // hold the final source frame rather than indexing past the buffer.
+        let cursor = cursor.min((self.frames - 1) as f64);
+        let frame = cursor as usize;
+        // The last frame is held until the nominal clip endpoint. This does
+        // not insert silence into the authored buffer or change its channels.
+        let next = (frame + 1).min(self.frames - 1);
+        let fraction = cursor - frame as f64;
+        let sample = |channel: usize| {
+            let a = f64::from(self.samples[frame * usize::from(self.channels) + channel]);
+            let b = f64::from(self.samples[next * usize::from(self.channels) + channel]);
+            (a + (b - a) * fraction) as f32
+        };
+        if self.channels == 1 {
+            let value = sample(0);
+            [value, value]
+        } else {
+            [sample(0), sample(1)]
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ClipInfo {
+    pub channels: u16,
+    pub sample_rate: u32,
+    pub frames: u64,
+    pub bytes: usize,
+}
+
+pub(crate) struct ClipBank {
+    clips: Box<[PcmClip]>,
+    bytes: usize,
+}
+impl fmt::Debug for ClipBank {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ClipBank")
+            .field("clips", &self.len())
+            .field("pcm_bytes", &self.bytes)
+            .finish()
+    }
+}
+impl ClipBank {
+    pub(crate) fn new(clips: Vec<PcmClip>) -> Result<Self, String> {
+        if clips.len() > MAX_CLIPS {
+            return Err("PCM bank exceeds 256 clips".into());
+        }
+        let mut bytes = 0usize;
+        for clip in &clips {
+            bytes = bytes
+                .checked_add(clip.info().bytes)
+                .ok_or("PCM bank byte count overflow")?;
+            if bytes > MAX_BANK_BYTES {
+                return Err("PCM bank exceeds 32 MiB".into());
+            }
+        }
+        Ok(Self {
+            clips: clips.into_boxed_slice(),
+            bytes,
+        })
+    }
+    pub(crate) fn len(&self) -> usize {
+        self.clips.len()
+    }
+    pub(crate) fn is_empty(&self) -> bool {
+        self.clips.is_empty()
+    }
+    pub(crate) fn clip_info(&self, id: ClipId) -> Option<ClipInfo> {
+        self.clips.get(usize::from(id.0)).map(PcmClip::info)
+    }
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) struct ClipId(pub u16);
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Play {
+    pub clip: ClipId,
+    pub gain: f32,
+    pub pan: f32,
+    pub pitch: f32,
+}
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) enum Command {
+    Play(Play),
+    StopAll,
+}
+impl Command {
+    pub(crate) fn is_valid(&self, bank: &ClipBank) -> bool {
+        match self {
+            Self::StopAll => true,
+            Self::Play(play) => {
+                bank.clip_info(play.clip).is_some()
+                    && play.gain.is_finite()
+                    && (0.0..=1.0).contains(&play.gain)
+                    && play.pan.is_finite()
+                    && (-1.0..=1.0).contains(&play.pan)
+                    && play.pitch.is_finite()
+                    && (0.25..=4.0).contains(&play.pitch)
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub(crate) struct MixerStats {
+    pub rendered_frames: u64,
+    pub completed_voices: u64,
+    pub rejected_commands: u64,
+    pub active_voices: u64,
+}
+#[derive(Clone, Copy, Debug)]
+struct Voice {
+    clip: ClipId,
+    cursor: f64,
+    output_frames: u64,
+    end_frames: u64,
+    step: f64,
+    left_gain: f32,
+    right_gain: f32,
+}
+
+#[derive(Debug)]
+pub(crate) struct Mixer {
+    bank: Arc<ClipBank>,
+    output_rate: u32,
+    voices: [Option<Voice>; MAX_VOICES],
+    stats: MixerStats,
+}
+impl Mixer {
+    pub(crate) fn new(bank: Arc<ClipBank>, output_rate: u32) -> Result<Self, String> {
+        if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&output_rate) {
+            return Err("Mixer output rate must be 8000..192000 Hz".into());
+        }
+        Ok(Self {
+            bank,
+            output_rate,
+            voices: [None; MAX_VOICES],
+            stats: MixerStats::default(),
+        })
+    }
+
+    /// Full voice storage rejects the newest request. StopAll cancels voices;
+    /// cancelled voices are not counted as naturally completed clips.
+    pub(crate) fn apply(&mut self, command: Command) -> bool {
+        if !command.is_valid(&self.bank) {
+            self.stats.rejected_commands = self.stats.rejected_commands.saturating_add(1);
+            return false;
+        }
+        match command {
+            Command::StopAll => {
+                self.voices.fill(None);
+                self.stats.active_voices = 0;
+                true
+            }
+            Command::Play(play) => {
+                let Some(slot) = self.voices.iter_mut().find(|voice| voice.is_none()) else {
+                    self.stats.rejected_commands = self.stats.rejected_commands.saturating_add(1);
+                    return false;
+                };
+                let clip = &self.bank.clips[usize::from(play.clip.0)];
+                *slot = Some(Voice {
+                    clip: play.clip,
+                    cursor: 0.0,
+                    output_frames: 0,
+                    end_frames: output_frame_budget(clip, self.output_rate, play.pitch),
+                    step: f64::from(clip.sample_rate) / f64::from(self.output_rate)
+                        * f64::from(play.pitch),
+                    left_gain: play.gain * (1.0 - play.pan).min(1.0),
+                    right_gain: play.gain * (1.0 + play.pan).min(1.0),
+                });
+                self.stats.active_voices = self.stats.active_voices.saturating_add(1);
+                true
+            }
+        }
+    }
+
+    /// One output frame, independent of render FPS and callback block size.
+    /// The caller can convert or downmix this stereo value for its device.
+    pub(crate) fn next_stereo(&mut self) -> [f32; 2] {
+        let mut output = [0.0; 2];
+        for slot in &mut self.voices {
+            let Some(mut voice) = *slot else {
+                continue;
+            };
+            let clip = &self.bank.clips[usize::from(voice.clip.0)];
+            let sample = clip.interpolated_stereo(voice.cursor);
+            output[0] += sample[0] * voice.left_gain;
+            output[1] += sample[1] * voice.right_gain;
+            voice.output_frames += 1;
+            // Deriving phase from an integer frame counter avoids cumulative
+            // addition drift at rational rates, while retaining f64 precision.
+            voice.cursor = voice.output_frames as f64 * voice.step;
+            if voice.output_frames >= voice.end_frames {
+                *slot = None;
+                self.stats.completed_voices = self.stats.completed_voices.saturating_add(1);
+                self.stats.active_voices = self.stats.active_voices.saturating_sub(1);
+            } else {
+                *slot = Some(voice);
+            }
+        }
+        self.stats.rendered_frames = self.stats.rendered_frames.saturating_add(1);
+        output.map(|sample| sample.clamp(-1.0, 1.0))
+    }
+    pub(crate) fn stats(&self) -> MixerStats {
+        self.stats
+    }
+}
+
+/// Exact duration for the validated normal-positive f32 pitch domain 0.25..4.
+/// pitch = mantissa / 2^(150-exponent); source/output rates are integers.
+/// Ceil uses u128, never a rounded float endpoint. Existing clip/rate bounds
+/// keep all intermediates in u128 and the result at most 7_680_000 frames.
+fn output_frame_budget(clip: &PcmClip, output_rate: u32, pitch: f32) -> u64 {
+    let bits = pitch.to_bits();
+    let exponent = (bits >> 23) & 0xff;
+    let mantissa = (bits & 0x7f_ffff) | 0x80_0000;
+    let shift = 150 - exponent;
+    let numerator = (clip.frames as u128 * u128::from(output_rate)) << shift;
+    let denominator = u128::from(clip.sample_rate) * u128::from(mantissa);
+    numerator.div_ceil(denominator) as u64
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn clip(channels: u16, rate: u32, samples: &[f32]) -> PcmClip {
+        PcmClip::new(channels, rate, samples.to_vec()).unwrap()
+    }
+    fn mixer(clip: PcmClip, rate: u32) -> Mixer {
+        Mixer::new(Arc::new(ClipBank::new(vec![clip]).unwrap()), rate).unwrap()
+    }
+    fn play(gain: f32, pan: f32, pitch: f32) -> Command {
+        Command::Play(Play {
+            clip: ClipId(0),
+            gain,
+            pan,
+            pitch,
+        })
+    }
+
+    #[test]
+    fn pcm_validation_covers_channels_rates_frames_finite_values_and_limits() {
+        for channels in [0, 3, u16::MAX] {
+            assert!(PcmClip::new(channels, 8000, vec![0.0]).is_err());
+        }
+        for rate in [0, 7999, 192001, u32::MAX] {
+            assert!(PcmClip::new(1, rate, vec![0.0]).is_err());
+        }
+        for samples in [
+            vec![],
+            vec![f32::NAN],
+            vec![f32::INFINITY],
+            vec![16.01],
+            vec![-16.01],
+        ] {
+            assert!(PcmClip::new(1, 8000, samples).is_err());
+        }
+        assert!(PcmClip::new(2, 8000, vec![0.0; 3]).is_err());
+        assert!(
+            PcmClip::new(1, 8000, vec![0.0; 80001])
+                .unwrap_err()
+                .contains("ten seconds")
+        );
+        assert!(
+            PcmClip::new(2, 192000, vec![0.0; MAX_CLIP_BYTES / 4 + 2])
+                .unwrap_err()
+                .contains("16 MiB")
+        );
+        assert!(PcmClip::new(1, 192000, vec![-16.0, 16.0]).is_ok());
+    }
+
+    #[test]
+    fn pcm_compaction_and_clip_info_do_not_preserve_unused_capacity() {
+        let mut samples = Vec::with_capacity(4096);
+        samples.extend([0.25, -0.5]);
+        let bank = ClipBank::new(vec![PcmClip::new(2, 8000, samples).unwrap()]).unwrap();
+        assert_eq!(bank.len(), 1);
+        assert!(!bank.is_empty());
+        assert_eq!(
+            bank.clip_info(ClipId(0)),
+            Some(ClipInfo {
+                channels: 2,
+                sample_rate: 8000,
+                frames: 1,
+                bytes: 8
+            })
+        );
+        assert_eq!(bank.clip_info(ClipId(1)), None);
+        assert_eq!(bank.clip_info(ClipId(u16::MAX)), None);
+        assert_eq!(bank.clips[0].samples.len(), 2);
+    }
+
+    #[test]
+    fn empty_bank_is_silent_and_clip_count_is_inclusive() {
+        let bank = Arc::new(ClipBank::new(vec![]).unwrap());
+        assert!(bank.is_empty());
+        let mut mixer = Mixer::new(Arc::clone(&bank), 48000).unwrap();
+        assert!(!play(1.0, 0.0, 1.0).is_valid(&bank));
+        assert_eq!(mixer.next_stereo(), [0.0; 2]);
+        assert_eq!(mixer.stats().rendered_frames, 1);
+        assert!(mixer.apply(Command::StopAll));
+        let clips = (0..256).map(|_| clip(1, 8000, &[0.0])).collect();
+        assert_eq!(ClipBank::new(clips).unwrap().len(), 256);
+        let clips = (0..257).map(|_| clip(1, 8000, &[0.0])).collect();
+        assert!(ClipBank::new(clips).is_err());
+        for rate in [0, 7999, 192001] {
+            assert!(Mixer::new(Arc::clone(&bank), rate).is_err());
+        }
+    }
+
+    #[test]
+    fn aggregate_pcm_byte_budget_accepts_exact_limit_and_rejects_one_more_frame() {
+        let make_clips = || {
+            (0..8)
+                .map(|_| PcmClip::new(1, 192000, vec![0.0; MAX_BANK_BYTES / 8 / 4]).unwrap())
+                .collect::<Vec<_>>()
+        };
+        let bank = ClipBank::new(make_clips()).unwrap();
+        assert_eq!(bank.bytes, MAX_BANK_BYTES);
+        drop(bank);
+        let mut clips = make_clips();
+        clips.push(clip(1, 8000, &[0.0]));
+        assert!(ClipBank::new(clips).unwrap_err().contains("32 MiB"));
+    }
+
+    #[test]
+    fn mono_center_is_full_gain_in_both_channels_and_stereo_is_preserved() {
+        let mut mono = mixer(clip(1, 8000, &[0.5]), 8000);
+        assert!(mono.apply(play(0.5, 0.0, 1.0)));
+        assert_eq!(mono.next_stereo(), [0.25, 0.25]);
+        let mut stereo = mixer(clip(2, 8000, &[0.5, -0.25]), 8000);
+        assert!(stereo.apply(play(1.0, 0.0, 1.0)));
+        assert_eq!(stereo.next_stereo(), [0.5, -0.25]);
+    }
+
+    #[test]
+    fn pan_attenuates_the_opposite_channel_without_crossfeed() {
+        for (pan, expected) in [
+            (-1.0, [0.5, 0.0]),
+            (-0.5, [0.5, 0.125]),
+            (0.5, [0.25, 0.25]),
+            (1.0, [0.0, 0.25]),
+        ] {
+            let mut mixer = mixer(clip(2, 8000, &[0.5, 0.25]), 8000);
+            mixer.apply(play(1.0, pan, 1.0));
+            assert_eq!(mixer.next_stereo(), expected);
+        }
+    }
+
+    #[test]
+    fn half_rate_linear_resampling_holds_the_endpoint_and_completes_once() {
+        let mut mixer = mixer(clip(1, 8000, &[0.0, 1.0, 0.0]), 16000);
+        mixer.apply(play(1.0, 0.0, 1.0));
+        let values: Vec<_> = (0..7).map(|_| mixer.next_stereo()[0]).collect();
+        assert_eq!(values, [0.0, 0.5, 1.0, 0.5, 0.0, 0.0, 0.0]);
+        assert_eq!(
+            mixer.stats(),
+            MixerStats {
+                rendered_frames: 7,
+                completed_voices: 1,
+                rejected_commands: 0,
+                active_voices: 0
+            }
+        );
+    }
+
+    #[test]
+    fn pitch_changes_readout_speed_and_stop_all_cancels_without_completion() {
+        let mut fast = mixer(clip(1, 8000, &[0.0, 0.25, 0.5, 0.75]), 8000);
+        fast.apply(play(1.0, 0.0, 2.0));
+        assert_eq!(fast.next_stereo(), [0.0; 2]);
+        assert_eq!(fast.next_stereo(), [0.5; 2]);
+        assert_eq!(fast.stats().completed_voices, 1);
+        assert_eq!(fast.stats().active_voices, 0);
+        let mut slow = mixer(clip(1, 8000, &[1.0; 4]), 8000);
+        slow.apply(play(1.0, 0.0, 0.25));
+        assert_eq!(slow.next_stereo(), [1.0; 2]);
+        assert_eq!(slow.stats().active_voices, 1);
+        assert!(slow.apply(Command::StopAll));
+        assert_eq!(slow.next_stereo(), [0.0; 2]);
+        assert_eq!(slow.stats().completed_voices, 0);
+        assert_eq!(slow.stats().active_voices, 0);
+    }
+
+    #[test]
+    fn full_voice_storage_rejects_newest_and_output_clamps_after_mixing() {
+        let mut mixer = mixer(clip(1, 8000, &[0.5]), 8000);
+        for _ in 0..MAX_VOICES {
+            assert!(mixer.apply(play(1.0, 0.0, 1.0)));
+        }
+        assert!(!mixer.apply(play(1.0, 0.0, 1.0)));
+        assert_eq!(mixer.stats().active_voices, 32);
+        assert_eq!(mixer.next_stereo(), [1.0; 2]);
+        assert_eq!(mixer.stats().completed_voices, 32);
+        assert_eq!(mixer.stats().rejected_commands, 1);
+        assert_eq!(mixer.stats().active_voices, 0);
+        assert!(mixer.apply(play(1.0, 0.0, 1.0)));
+        assert_eq!(mixer.stats().active_voices, 1);
+        let mut negative = self::mixer(clip(1, 8000, &[-16.0]), 8000);
+        negative.apply(play(1.0, 0.0, 1.0));
+        assert_eq!(negative.next_stereo(), [-1.0; 2]);
+    }
+
+    #[test]
+    fn invalid_commands_leave_voices_unchanged_and_rejections_are_counted() {
+        let mut mixer = mixer(clip(1, 8000, &[1.0]), 8000);
+        for command in [
+            play(f32::NAN, 0.0, 1.0),
+            play(1.01, 0.0, 1.0),
+            play(-0.1, 0.0, 1.0),
+            play(1.0, f32::INFINITY, 1.0),
+            play(1.0, 1.01, 1.0),
+            play(1.0, 0.0, 0.249),
+            play(1.0, 0.0, 4.01),
+            play(1.0, 0.0, f32::NAN),
+            Command::Play(Play {
+                clip: ClipId(1),
+                gain: 1.0,
+                pan: 0.0,
+                pitch: 1.0,
+            }),
+        ] {
+            assert!(!mixer.apply(command));
+        }
+        assert_eq!(mixer.stats().rejected_commands, 9);
+        assert_eq!(mixer.stats().active_voices, 0);
+        assert_eq!(mixer.next_stereo(), [0.0; 2]);
+    }
+
+    #[test]
+    fn callback_partitioning_does_not_change_samples_or_phase() {
+        let bank = Arc::new(
+            ClipBank::new(vec![clip(1, 44100, &[0.0, 0.25, -0.5, 0.75].repeat(64))]).unwrap(),
+        );
+        let render = |partitions: &[usize]| {
+            let mut mixer = Mixer::new(Arc::clone(&bank), 48000).unwrap();
+            mixer.apply(play(0.25, -0.5, 1.1));
+            let mut output = Vec::new();
+            let mut part = 0;
+            while output.len() < 600 {
+                let frames = partitions[part % partitions.len()].min(600 - output.len());
+                for _ in 0..frames {
+                    output.push(mixer.next_stereo().map(f32::to_bits));
+                }
+                part += 1;
+            }
+            (output, mixer.stats())
+        };
+        assert_eq!(render(&[600]), render(&[1, 19, 64, 3, 7]));
+    }
+
+    #[test]
+    fn rational_rate_endpoint_and_saturating_statistics_are_stable() {
+        let mut mixer = mixer(PcmClip::new(1, 44100, vec![0.0; 44100]).unwrap(), 48000);
+        mixer.apply(play(1.0, 0.0, 1.0));
+        for _ in 0..48000 {
+            mixer.next_stereo();
+        }
+        assert_eq!(mixer.stats().active_voices, 0);
+        assert_eq!(mixer.stats().completed_voices, 1);
+        mixer.stats.rendered_frames = u64::MAX;
+        mixer.stats.completed_voices = u64::MAX;
+        mixer.stats.rejected_commands = u64::MAX;
+        assert!(mixer.apply(play(1.0, 0.0, 4.0)));
+        mixer.apply(Command::StopAll);
+        assert!(!mixer.apply(play(-1.0, 0.0, 1.0)));
+        mixer.next_stereo();
+        assert_eq!(mixer.stats().rendered_frames, u64::MAX);
+        assert_eq!(mixer.stats().rejected_commands, u64::MAX);
+        assert_eq!(mixer.stats().completed_voices, u64::MAX);
+        let mut ending = self::mixer(clip(1, 8000, &[0.0]), 8000);
+        ending.stats.completed_voices = u64::MAX;
+        ending.apply(play(1.0, 0.0, 1.0));
+        ending.next_stereo();
+        assert_eq!(ending.stats().completed_voices, u64::MAX);
+        assert_eq!(ending.stats().active_voices, 0);
+    }
+
+    #[test]
+    fn three_quarter_pitch_finishes_on_exactly_14700_output_frames() {
+        let mut mixer = mixer(PcmClip::new(1, 8000, vec![0.5; 8000]).unwrap(), 11025);
+        assert!(mixer.apply(play(1.0, 0.0, 0.75)));
+        for _ in 0..14699 {
+            assert_eq!(mixer.next_stereo(), [0.5; 2]);
+        }
+        assert_eq!(mixer.stats().active_voices, 1);
+        assert_eq!(mixer.stats().completed_voices, 0);
+        assert_eq!(mixer.next_stereo(), [0.5; 2]);
+        assert_eq!(mixer.stats().rendered_frames, 14700);
+        assert_eq!(mixer.stats().active_voices, 0);
+        assert_eq!(mixer.stats().completed_voices, 1);
+        assert_eq!(mixer.next_stereo(), [0.0; 2]);
+    }
+
+    #[test]
+    fn exact_f32_pitch_and_rate_ratios_keep_the_expected_integer_duration() {
+        // Hard-coded rational results, including the adjacent binary32 values
+        // on either side of 0.75. Do not round pitch to a decimal UI value.
+        for (frames, source_rate, output_rate, pitch, expected) in [
+            (100, 8000, 11025, 0.25, 552),
+            (257, 44100, 48000, 1.5, 187),
+            (8000, 8000, 44100, 1.25, 35280),
+            (1, 192000, 8000, 4.0, 1),
+            (1, 8000, 192000, 0.25, 96),
+            (8000, 8000, 48000, f32::from_bits(0x3f8c_cccd), 43637),
+            (8000, 8000, 11025, f32::from_bits(0x3f3f_ffff), 14701),
+            (8000, 8000, 11025, f32::from_bits(0x3f40_0001), 14700),
+        ] {
+            let mut mixer = mixer(
+                PcmClip::new(1, source_rate, vec![0.5; frames]).unwrap(),
+                output_rate,
+            );
+            assert!(mixer.apply(play(1.0, 0.0, pitch)));
+            for _ in 0..expected - 1 {
+                mixer.next_stereo();
+            }
+            assert_eq!(
+                mixer.stats().active_voices,
+                1,
+                "{frames}/{source_rate}->{output_rate}, pitch {pitch:?}"
+            );
+            assert_eq!(mixer.next_stereo(), [0.5; 2]);
+            assert_eq!(mixer.stats().rendered_frames, expected);
+            assert_eq!(mixer.stats().active_voices, 0, "pitch {pitch:?}");
+            assert_eq!(mixer.stats().completed_voices, 1);
+        }
+    }
+
+    #[test]
+    fn rounded_phase_at_endpoint_holds_last_source_frame() {
+        let clip = clip(1, 8000, &[0.25, 0.75]);
+        assert_eq!(clip.interpolated_stereo(2.0), [0.75; 2]);
+        assert_eq!(clip.interpolated_stereo(2.0000000000000004), [0.75; 2]);
+    }
+}
