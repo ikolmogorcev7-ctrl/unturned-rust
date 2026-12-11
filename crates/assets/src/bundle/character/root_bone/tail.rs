@@ -648,643 +648,6 @@ impl<'a> Cursor<'a> {
     }
 }
 
-#[cfg(test)]
-pub(crate) mod tests {
-    use super::*;
-    use std::cell::Cell;
-    use unity_rs_core::serialized::TypeTreeNode;
-
-    fn canonical_tree() -> TypeTree {
-        TypeTree {
-            string_buffer: Vec::new(),
-            nodes: CANONICAL
-                .iter()
-                .map(|n| TypeTreeNode {
-                    type_name: n.kind.into(),
-                    field_name: n.name.into(),
-                    byte_size: n.bytes,
-                    index: n.index,
-                    type_flags: n.type_flags,
-                    version: n.version,
-                    meta_flags: n.flags,
-                    level: n.level,
-                    type_string_offset: None,
-                    name_string_offset: None,
-                    reference_type_hash: 0,
-                })
-                .collect(),
-        }
-    }
-    pub(crate) fn layout_proof() -> LayoutProof {
-        verify_layout_tree(&canonical_tree()).unwrap()
-    }
-    pub(crate) fn context<'a>(
-        bytes: &[u8],
-        sha: &'a str,
-        proof: &'a LayoutProof,
-    ) -> TailContext<'a> {
-        TailContext {
-            unity_version: "2022.3.62f3",
-            serialized_version: 22,
-            endianness: 0,
-            target_platform: 19,
-            class_id: 137,
-            serialized_type_class_id: 137,
-            object_byte_start: 1024,
-            object_bytes: bytes.len() as u64,
-            expected_sha256: sha,
-            old_type_hash: Some(TYPE_HASH),
-            is_stripped_type: false,
-            script_type_index: -1,
-            script_id: None,
-            type_tree_enabled: false,
-            layout_proof: proof,
-        }
-    }
-    fn hash(bytes: &[u8]) -> String {
-        format!("{:x}", Sha256::digest(bytes))
-    }
-    fn push_u32(bytes: &mut Vec<u8>, value: u32) {
-        bytes.extend_from_slice(&value.to_le_bytes());
-    }
-    fn push_pptr(bytes: &mut Vec<u8>, file_id: i32, path_id: i64) {
-        bytes.extend_from_slice(&file_id.to_le_bytes());
-        bytes.extend_from_slice(&path_id.to_le_bytes());
-    }
-    fn align(bytes: &mut Vec<u8>) {
-        while !bytes.len().is_multiple_of(4) {
-            bytes.push(0);
-        }
-    }
-    fn set_u32(bytes: &mut [u8], offset: usize, value: u32) {
-        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
-    }
-    struct Offsets {
-        materials: usize,
-        bones: usize,
-        weights: usize,
-        root: usize,
-        center: usize,
-        extent: usize,
-        dirty: usize,
-        padding: usize,
-    }
-    pub(crate) fn minimal_fixture() -> (Vec<u8>, PrefixFacts) {
-        let (bytes, facts, _) = fixture();
-        (bytes, facts)
-    }
-    fn fixture() -> (Vec<u8>, PrefixFacts, Offsets) {
-        let facts = PrefixFacts {
-            materials: 1,
-            bones: 2,
-            blend_shape_weights: 1,
-            core_trailing_bytes: TAIL_BYTES,
-        };
-        let mut bytes = Vec::new();
-        push_pptr(&mut bytes, 0, 100);
-        bytes.extend_from_slice(&[1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
-        align(&mut bytes);
-        bytes.extend_from_slice(&[0; 44]);
-        let materials = bytes.len();
-        push_u32(&mut bytes, 1);
-        push_pptr(&mut bytes, 0, 200);
-        bytes.extend_from_slice(&[0; 4]);
-        for _ in 0..3 {
-            push_pptr(&mut bytes, 0, 0);
-        }
-        bytes.extend_from_slice(&[0; 8]);
-        push_u32(&mut bytes, 2);
-        bytes.extend_from_slice(&[1, 1]);
-        align(&mut bytes);
-        push_pptr(&mut bytes, 0, 300);
-        let bones = bytes.len();
-        push_u32(&mut bytes, 2);
-        push_pptr(&mut bytes, 0, 71);
-        push_pptr(&mut bytes, 0, 72);
-        let weights = bytes.len();
-        push_u32(&mut bytes, 1);
-        push_u32(&mut bytes, 0.5_f32.to_bits());
-        let root = bytes.len();
-        push_pptr(&mut bytes, 0, 73);
-        let center = bytes.len();
-        for value in [-0.0_f32, 2.0, 3.0] {
-            push_u32(&mut bytes, value.to_bits());
-        }
-        let extent = bytes.len();
-        for value in [4.0_f32, 5.0, 6.0] {
-            push_u32(&mut bytes, value.to_bits());
-        }
-        let dirty = bytes.len();
-        bytes.push(0x7f);
-        let padding = bytes.len();
-        bytes.extend_from_slice(&[0xa5, 0x5a, 0xff]);
-        (
-            bytes,
-            facts,
-            Offsets {
-                materials,
-                bones,
-                weights,
-                root,
-                center,
-                extent,
-                dirty,
-                padding,
-            },
-        )
-    }
-    fn audit(bytes: &[u8], facts: PrefixFacts) -> Result<TailEvidence> {
-        let proof = layout_proof();
-        let sha = hash(bytes);
-        read_tail(
-            bytes,
-            context(bytes, &sha, &proof),
-            facts,
-            TailLimits::default(),
-        )
-    }
-
-    #[test]
-    fn full_logical_map_proof_has_a_separate_class137_domain() {
-        let proof = layout_proof();
-        assert_eq!(proof.node_count(), 78);
-        assert_eq!(proof.fingerprint().len(), 64);
-        assert_eq!(proof.fingerprint(), layout_proof().fingerprint());
-        assert_ne!(
-            proof.fingerprint(),
-            "b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4"
-        );
-    }
-
-    #[test]
-    fn complete_map_checks_prefix_nodes_flags_order_and_reference_hashes() {
-        for field in 0..9 {
-            let mut tree = canonical_tree();
-            match field {
-                0 => tree.nodes[13].meta_flags ^= 0x4000,
-                1 => tree.nodes[65].type_name = "PPtr<GameObject>".into(),
-                2 => tree.nodes[68].byte_size = 12,
-                3 => tree.nodes[77].version += 1,
-                4 => tree.nodes[31].type_flags = 1,
-                5 => tree.nodes[66].level = 1,
-                6 => tree.nodes[67].index = 66,
-                7 => tree.nodes[65].reference_type_hash = 1,
-                _ => tree.nodes.swap(65, 68),
-            }
-            assert!(
-                matches!(verify_layout_tree(&tree), Err(TailError::Unsupported(_))),
-                "unchecked canonical field{field}"
-            );
-        }
-        let mut tree = canonical_tree();
-        tree.nodes.pop();
-        assert!(matches!(
-            verify_layout_tree(&tree),
-            Err(TailError::Unsupported(_))
-        ));
-    }
-
-    #[test]
-    fn type_tree_node_and_string_budgets_are_checked_before_hashing() {
-        let mut tree = canonical_tree();
-        tree.nodes[0].field_name = "x".repeat(129);
-        assert!(matches!(
-            verify_layout_tree(&tree),
-            Err(TailError::Budget(_))
-        ));
-        let mut tree = canonical_tree();
-        tree.string_buffer.resize(16 * 1024 + 1, 0);
-        assert!(matches!(
-            verify_layout_tree(&tree),
-            Err(TailError::Budget(_))
-        ));
-    }
-
-    #[test]
-    fn verified_tail_consumes_all_bytes_and_preserves_aabb_flag_padding_bits() {
-        let (bytes, facts, offsets) = fixture();
-        let evidence = audit(&bytes, facts).unwrap();
-        assert_eq!(evidence.prefix_bytes, 188);
-        assert_eq!(evidence.tail_bytes, 40);
-        assert_eq!(evidence.consumed_bytes, bytes.len() as u64);
-        assert_eq!(evidence.object_byte_start, 1024);
-        assert_eq!(
-            evidence.root_bone,
-            RawPPtr {
-                file_id: 0,
-                path_id: 73
-            }
-        );
-        assert_eq!(evidence.aabb.center_bits[0], (-0.0_f32).to_bits());
-        assert!(evidence.aabb.finite);
-        assert!(evidence.aabb.extent_nonnegative);
-        assert_eq!(evidence.dirty_aabb_raw, bytes[offsets.dirty]);
-        assert_eq!(
-            evidence.padding,
-            bytes[offsets.padding..offsets.padding + 3]
-        );
-    }
-
-    #[test]
-    fn source_signed_and_null_pptrs_are_retained_without_resolution_or_fallback() {
-        let (source, facts, offsets) = fixture();
-        for pptr in [
-            RawPPtr {
-                file_id: 0,
-                path_id: 0,
-            },
-            RawPPtr {
-                file_id: -2,
-                path_id: i64::MIN,
-            },
-            RawPPtr {
-                file_id: 7,
-                path_id: -123,
-            },
-        ] {
-            let mut bytes = source.clone();
-            bytes[offsets.root..offsets.root + 4].copy_from_slice(&pptr.file_id.to_le_bytes());
-            bytes[offsets.root + 4..offsets.root + 12].copy_from_slice(&pptr.path_id.to_le_bytes());
-            assert_eq!(audit(&bytes, facts).unwrap().root_bone, pptr);
-        }
-    }
-
-    #[test]
-    fn metadata_gates_refuse_before_capture() {
-        let (bytes, facts) = minimal_fixture();
-        let proof = layout_proof();
-        let sha = hash(&bytes);
-        let base = context(&bytes, &sha, &proof);
-        for context in [
-            TailContext {
-                unity_version: "2022.3.63f1",
-                ..base
-            },
-            TailContext {
-                serialized_version: 21,
-                ..base
-            },
-            TailContext {
-                endianness: 1,
-                ..base
-            },
-            TailContext {
-                target_platform: 5,
-                ..base
-            },
-            TailContext {
-                class_id: 43,
-                ..base
-            },
-            TailContext {
-                serialized_type_class_id: 43,
-                ..base
-            },
-            TailContext {
-                old_type_hash: None,
-                ..base
-            },
-            TailContext {
-                old_type_hash: Some([0; 16]),
-                ..base
-            },
-            TailContext {
-                is_stripped_type: true,
-                ..base
-            },
-            TailContext {
-                script_type_index: 0,
-                ..base
-            },
-            TailContext {
-                script_id: Some([0; 16]),
-                ..base
-            },
-            TailContext {
-                object_byte_start: 1025,
-                ..base
-            },
-        ] {
-            let captures = Cell::new(0);
-            let callbacks = Cell::new(0);
-            let result = read_bound_tail(
-                context,
-                facts,
-                TailLimits::default(),
-                || {
-                    captures.set(captures.get() + 1);
-                    Ok(bytes.clone())
-                },
-                |_| {
-                    callbacks.set(callbacks.get() + 1);
-                    Ok(())
-                },
-            );
-            assert!(matches!(result, Err(TailError::Unsupported(_))));
-            assert_eq!(captures.get(), 0);
-            assert_eq!(callbacks.get(), 0);
-        }
-        validate_context(
-            TailContext {
-                type_tree_enabled: true,
-                ..base
-            },
-            TailLimits::default(),
-        )
-        .unwrap();
-    }
-
-    #[test]
-    fn every_rehashed_truncation_is_rejected_before_capture_and_callback() {
-        let (bytes, facts) = minimal_fixture();
-        let proof = layout_proof();
-        for end in 0..bytes.len() {
-            let truncated = &bytes[..end];
-            let sha = hash(truncated);
-            let captures = Cell::new(0);
-            let callbacks = Cell::new(0);
-            let result = read_bound_tail(
-                context(truncated, &sha, &proof),
-                facts,
-                TailLimits::default(),
-                || {
-                    captures.set(captures.get() + 1);
-                    Ok(truncated.to_vec())
-                },
-                |_| {
-                    callbacks.set(callbacks.get() + 1);
-                    Ok(())
-                },
-            );
-            assert!(result.is_err(), "accepted truncation at{end}");
-            assert_eq!(captures.get(), 0);
-            assert_eq!(callbacks.get(), 0);
-        }
-    }
-
-    #[test]
-    fn source_counts_are_independently_checked_with_correct_object_sha() {
-        let (source, facts, offsets) = fixture();
-        let proof = layout_proof();
-        for (offset, value, expected_budget) in [
-            (offsets.materials, 33, true),
-            (offsets.bones, 257, true),
-            (offsets.weights, 257, true),
-            (offsets.materials, u32::MAX, false),
-        ] {
-            let mut bytes = source.clone();
-            set_u32(&mut bytes, offset, value);
-            let sha = hash(&bytes);
-            let captures = Cell::new(0);
-            let callbacks = Cell::new(0);
-            let result = read_bound_tail(
-                context(&bytes, &sha, &proof),
-                facts,
-                TailLimits::default(),
-                || {
-                    captures.set(captures.get() + 1);
-                    Ok(bytes.clone())
-                },
-                |_| {
-                    callbacks.set(callbacks.get() + 1);
-                    Ok(())
-                },
-            );
-            if expected_budget {
-                assert!(matches!(result, Err(TailError::Budget(_))));
-            } else {
-                assert!(matches!(result, Err(TailError::Invalid(_))));
-            }
-            assert_eq!(captures.get(), 1);
-            assert_eq!(callbacks.get(), 0);
-        }
-    }
-
-    #[test]
-    fn prefix_facts_span_work_and_reference_caps_precede_capture() {
-        let (bytes, facts) = minimal_fixture();
-        let proof = layout_proof();
-        let sha = hash(&bytes);
-        for (facts, limits) in [
-            (
-                PrefixFacts {
-                    materials: u64::MAX,
-                    ..facts
-                },
-                TailLimits::default(),
-            ),
-            (
-                facts,
-                TailLimits {
-                    maximum_work_units: 87,
-                    ..TailLimits::default()
-                },
-            ),
-            (
-                facts,
-                TailLimits {
-                    maximum_reference_bytes: 107,
-                    ..TailLimits::default()
-                },
-            ),
-            (
-                facts,
-                TailLimits {
-                    maximum_bones: 1,
-                    ..TailLimits::default()
-                },
-            ),
-        ] {
-            let captures = Cell::new(0);
-            let result = read_bound_tail(
-                context(&bytes, &sha, &proof),
-                facts,
-                limits,
-                || {
-                    captures.set(1);
-                    Ok(bytes.clone())
-                },
-                |_| Ok(()),
-            );
-            assert!(matches!(result, Err(TailError::Budget(_))));
-            assert_eq!(captures.get(), 0);
-        }
-        assert_eq!(audit(&bytes, facts).unwrap().work_units, 88);
-    }
-
-    #[test]
-    fn absolute_object_overflow_and_excessive_limits_are_rejected_before_capture() {
-        let (bytes, facts) = minimal_fixture();
-        let proof = layout_proof();
-        let sha = hash(&bytes);
-        let base = context(&bytes, &sha, &proof);
-        let captures = Cell::new(0);
-        let result = read_bound_tail(
-            TailContext {
-                object_byte_start: u64::MAX - 3,
-                ..base
-            },
-            facts,
-            TailLimits::default(),
-            || {
-                captures.set(1);
-                Ok(bytes.clone())
-            },
-            |_| Ok(()),
-        );
-        assert!(matches!(result, Err(TailError::Invalid(_))));
-        assert_eq!(captures.get(), 0);
-        let limits = TailLimits {
-            maximum_object_bytes: 64 * 1024 + 1,
-            ..TailLimits::default()
-        };
-        assert!(matches!(
-            validate_context(base, limits),
-            Err(TailError::Budget(_))
-        ));
-    }
-
-    #[test]
-    fn hash_and_snapshot_identity_fail_before_callback() {
-        let (bytes, facts) = minimal_fixture();
-        let proof = layout_proof();
-        let sha = "00".repeat(32);
-        let callbacks = Cell::new(0);
-        let result = read_bound_tail(
-            context(&bytes, &sha, &proof),
-            facts,
-            TailLimits::default(),
-            || Ok(bytes.clone()),
-            |_| {
-                callbacks.set(1);
-                Ok(())
-            },
-        );
-        assert!(matches!(result, Err(TailError::Invalid(_))));
-        assert_eq!(callbacks.get(), 0);
-        let correct_sha = hash(&bytes);
-        let context = context(&bytes, &correct_sha, &proof);
-        let result = read_bound_tail(
-            context,
-            facts,
-            TailLimits::default(),
-            || Ok(bytes[..bytes.len() - 1].to_vec()),
-            |_| {
-                callbacks.set(1);
-                Ok(())
-            },
-        );
-        assert!(matches!(result, Err(TailError::Invalid(_))));
-        assert_eq!(callbacks.get(), 0);
-        assert!(matches!(
-            validate_context(
-                TailContext {
-                    expected_sha256: "not-a-sha",
-                    ..context
-                },
-                TailLimits::default()
-            ),
-            Err(TailError::Invalid(_))
-        ));
-    }
-
-    #[test]
-    fn rehashed_nonfinite_aabb_does_not_reach_callback() {
-        let (source, facts, offsets) = fixture();
-        let proof = layout_proof();
-        for (offset, value) in [(offsets.center, f32::NAN), (offsets.extent, f32::INFINITY)] {
-            let mut bytes = source.clone();
-            set_u32(&mut bytes, offset, value.to_bits());
-            let sha = hash(&bytes);
-            let callbacks = Cell::new(0);
-            let result = read_bound_tail(
-                context(&bytes, &sha, &proof),
-                facts,
-                TailLimits::default(),
-                || Ok(bytes.clone()),
-                |_| {
-                    callbacks.set(1);
-                    Ok(())
-                },
-            );
-            assert!(matches!(result, Err(TailError::Invalid(_))));
-            assert_eq!(callbacks.get(), 0);
-        }
-    }
-
-    #[test]
-    fn finite_negative_extents_remain_explicit_source_facts() {
-        let (mut bytes, facts, offsets) = fixture();
-        set_u32(&mut bytes, offsets.extent, (-1.0_f32).to_bits());
-        let evidence = audit(&bytes, facts).unwrap();
-        assert!(evidence.aabb.finite);
-        assert!(!evidence.aabb.extent_nonnegative);
-        assert_eq!(evidence.aabb.extent_bits[0], (-1.0_f32).to_bits());
-    }
-
-    #[test]
-    fn unknown_tail_extensions_and_false_core_trailing_facts_are_refused() {
-        let (source, facts) = minimal_fixture();
-        let proof = layout_proof();
-        let mut bytes = source.clone();
-        bytes.extend_from_slice(&[0; 4]);
-        let sha = hash(&bytes);
-        let captures = Cell::new(0);
-        let result = read_bound_tail(
-            context(&bytes, &sha, &proof),
-            PrefixFacts {
-                core_trailing_bytes: 44,
-                ..facts
-            },
-            TailLimits::default(),
-            || {
-                captures.set(1);
-                Ok(bytes.clone())
-            },
-            |_| Ok(()),
-        );
-        assert!(matches!(result, Err(TailError::Unsupported(_))));
-        assert_eq!(captures.get(), 0);
-        assert!(matches!(
-            audit(
-                &source,
-                PrefixFacts {
-                    core_trailing_bytes: 39,
-                    ..facts
-                }
-            ),
-            Err(TailError::Invalid(_))
-        ));
-    }
-
-    #[test]
-    fn successful_bound_read_invokes_each_stage_once_after_complete_source_proof() {
-        let (bytes, facts) = minimal_fixture();
-        let proof = layout_proof();
-        let sha = hash(&bytes);
-        let captures = Cell::new(0);
-        let callbacks = Cell::new(0);
-        let (evidence, result) = read_bound_tail(
-            context(&bytes, &sha, &proof),
-            facts,
-            TailLimits::default(),
-            || {
-                captures.set(captures.get() + 1);
-                Ok(bytes.clone())
-            },
-            |evidence| {
-                callbacks.set(callbacks.get() + 1);
-                Ok(evidence.root_bone.path_id)
-            },
-        )
-        .unwrap();
-        assert_eq!(result, 73);
-        assert_eq!(evidence.object_sha256, sha);
-        assert_eq!(captures.get(), 1);
-        assert_eq!(callbacks.get(), 1);
-    }
-}
-
 const CANONICAL: &[CanonicalNode] = &[
     CanonicalNode {
         level: 0,
@@ -2067,3 +1430,640 @@ const CANONICAL: &[CanonicalNode] = &[
         type_flags: 0,
     },
 ];
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use std::cell::Cell;
+    use unity_rs_core::serialized::TypeTreeNode;
+
+    fn canonical_tree() -> TypeTree {
+        TypeTree {
+            string_buffer: Vec::new(),
+            nodes: CANONICAL
+                .iter()
+                .map(|n| TypeTreeNode {
+                    type_name: n.kind.into(),
+                    field_name: n.name.into(),
+                    byte_size: n.bytes,
+                    index: n.index,
+                    type_flags: n.type_flags,
+                    version: n.version,
+                    meta_flags: n.flags,
+                    level: n.level,
+                    type_string_offset: None,
+                    name_string_offset: None,
+                    reference_type_hash: 0,
+                })
+                .collect(),
+        }
+    }
+    pub(crate) fn layout_proof() -> LayoutProof {
+        verify_layout_tree(&canonical_tree()).unwrap()
+    }
+    pub(crate) fn context<'a>(
+        bytes: &[u8],
+        sha: &'a str,
+        proof: &'a LayoutProof,
+    ) -> TailContext<'a> {
+        TailContext {
+            unity_version: "2022.3.62f3",
+            serialized_version: 22,
+            endianness: 0,
+            target_platform: 19,
+            class_id: 137,
+            serialized_type_class_id: 137,
+            object_byte_start: 1024,
+            object_bytes: bytes.len() as u64,
+            expected_sha256: sha,
+            old_type_hash: Some(TYPE_HASH),
+            is_stripped_type: false,
+            script_type_index: -1,
+            script_id: None,
+            type_tree_enabled: false,
+            layout_proof: proof,
+        }
+    }
+    fn hash(bytes: &[u8]) -> String {
+        format!("{:x}", Sha256::digest(bytes))
+    }
+    fn push_u32(bytes: &mut Vec<u8>, value: u32) {
+        bytes.extend_from_slice(&value.to_le_bytes());
+    }
+    fn push_pptr(bytes: &mut Vec<u8>, file_id: i32, path_id: i64) {
+        bytes.extend_from_slice(&file_id.to_le_bytes());
+        bytes.extend_from_slice(&path_id.to_le_bytes());
+    }
+    fn align(bytes: &mut Vec<u8>) {
+        while !bytes.len().is_multiple_of(4) {
+            bytes.push(0);
+        }
+    }
+    fn set_u32(bytes: &mut [u8], offset: usize, value: u32) {
+        bytes[offset..offset + 4].copy_from_slice(&value.to_le_bytes());
+    }
+    struct Offsets {
+        materials: usize,
+        bones: usize,
+        weights: usize,
+        root: usize,
+        center: usize,
+        extent: usize,
+        dirty: usize,
+        padding: usize,
+    }
+    pub(crate) fn minimal_fixture() -> (Vec<u8>, PrefixFacts) {
+        let (bytes, facts, _) = fixture();
+        (bytes, facts)
+    }
+    fn fixture() -> (Vec<u8>, PrefixFacts, Offsets) {
+        let facts = PrefixFacts {
+            materials: 1,
+            bones: 2,
+            blend_shape_weights: 1,
+            core_trailing_bytes: TAIL_BYTES,
+        };
+        let mut bytes = Vec::new();
+        push_pptr(&mut bytes, 0, 100);
+        bytes.extend_from_slice(&[1, 1, 1, 0, 0, 0, 0, 0, 0, 0]);
+        align(&mut bytes);
+        bytes.extend_from_slice(&[0; 44]);
+        let materials = bytes.len();
+        push_u32(&mut bytes, 1);
+        push_pptr(&mut bytes, 0, 200);
+        bytes.extend_from_slice(&[0; 4]);
+        for _ in 0..3 {
+            push_pptr(&mut bytes, 0, 0);
+        }
+        bytes.extend_from_slice(&[0; 8]);
+        push_u32(&mut bytes, 2);
+        bytes.extend_from_slice(&[1, 1]);
+        align(&mut bytes);
+        push_pptr(&mut bytes, 0, 300);
+        let bones = bytes.len();
+        push_u32(&mut bytes, 2);
+        push_pptr(&mut bytes, 0, 71);
+        push_pptr(&mut bytes, 0, 72);
+        let weights = bytes.len();
+        push_u32(&mut bytes, 1);
+        push_u32(&mut bytes, 0.5_f32.to_bits());
+        let root = bytes.len();
+        push_pptr(&mut bytes, 0, 73);
+        let center = bytes.len();
+        for value in [-0.0_f32, 2.0, 3.0] {
+            push_u32(&mut bytes, value.to_bits());
+        }
+        let extent = bytes.len();
+        for value in [4.0_f32, 5.0, 6.0] {
+            push_u32(&mut bytes, value.to_bits());
+        }
+        let dirty = bytes.len();
+        bytes.push(0x7f);
+        let padding = bytes.len();
+        bytes.extend_from_slice(&[0xa5, 0x5a, 0xff]);
+        (
+            bytes,
+            facts,
+            Offsets {
+                materials,
+                bones,
+                weights,
+                root,
+                center,
+                extent,
+                dirty,
+                padding,
+            },
+        )
+    }
+    fn audit(bytes: &[u8], facts: PrefixFacts) -> Result<TailEvidence> {
+        let proof = layout_proof();
+        let sha = hash(bytes);
+        read_tail(
+            bytes,
+            context(bytes, &sha, &proof),
+            facts,
+            TailLimits::default(),
+        )
+    }
+
+    #[test]
+    fn full_logical_map_proof_has_a_separate_class137_domain() {
+        let proof = layout_proof();
+        assert_eq!(proof.node_count(), 78);
+        assert_eq!(proof.fingerprint().len(), 64);
+        assert_eq!(proof.fingerprint(), layout_proof().fingerprint());
+        assert_ne!(
+            proof.fingerprint(),
+            "b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4"
+        );
+    }
+
+    #[test]
+    fn complete_map_checks_prefix_nodes_flags_order_and_reference_hashes() {
+        for field in 0..9 {
+            let mut tree = canonical_tree();
+            match field {
+                0 => tree.nodes[13].meta_flags ^= 0x4000,
+                1 => tree.nodes[65].type_name = "PPtr<GameObject>".into(),
+                2 => tree.nodes[68].byte_size = 12,
+                3 => tree.nodes[77].version += 1,
+                4 => tree.nodes[31].type_flags = 1,
+                5 => tree.nodes[66].level = 1,
+                6 => tree.nodes[67].index = 66,
+                7 => tree.nodes[65].reference_type_hash = 1,
+                _ => tree.nodes.swap(65, 68),
+            }
+            assert!(
+                matches!(verify_layout_tree(&tree), Err(TailError::Unsupported(_))),
+                "unchecked canonical field{field}"
+            );
+        }
+        let mut tree = canonical_tree();
+        tree.nodes.pop();
+        assert!(matches!(
+            verify_layout_tree(&tree),
+            Err(TailError::Unsupported(_))
+        ));
+    }
+
+    #[test]
+    fn type_tree_node_and_string_budgets_are_checked_before_hashing() {
+        let mut tree = canonical_tree();
+        tree.nodes[0].field_name = "x".repeat(129);
+        assert!(matches!(
+            verify_layout_tree(&tree),
+            Err(TailError::Budget(_))
+        ));
+        let mut tree = canonical_tree();
+        tree.string_buffer.resize(16 * 1024 + 1, 0);
+        assert!(matches!(
+            verify_layout_tree(&tree),
+            Err(TailError::Budget(_))
+        ));
+    }
+
+    #[test]
+    fn verified_tail_consumes_all_bytes_and_preserves_aabb_flag_padding_bits() {
+        let (bytes, facts, offsets) = fixture();
+        let evidence = audit(&bytes, facts).unwrap();
+        assert_eq!(evidence.prefix_bytes, 188);
+        assert_eq!(evidence.tail_bytes, 40);
+        assert_eq!(evidence.consumed_bytes, bytes.len() as u64);
+        assert_eq!(evidence.object_byte_start, 1024);
+        assert_eq!(
+            evidence.root_bone,
+            RawPPtr {
+                file_id: 0,
+                path_id: 73
+            }
+        );
+        assert_eq!(evidence.aabb.center_bits[0], (-0.0_f32).to_bits());
+        assert!(evidence.aabb.finite);
+        assert!(evidence.aabb.extent_nonnegative);
+        assert_eq!(evidence.dirty_aabb_raw, bytes[offsets.dirty]);
+        assert_eq!(
+            evidence.padding,
+            bytes[offsets.padding..offsets.padding + 3]
+        );
+    }
+
+    #[test]
+    fn source_signed_and_null_pptrs_are_retained_without_resolution_or_fallback() {
+        let (source, facts, offsets) = fixture();
+        for pptr in [
+            RawPPtr {
+                file_id: 0,
+                path_id: 0,
+            },
+            RawPPtr {
+                file_id: -2,
+                path_id: i64::MIN,
+            },
+            RawPPtr {
+                file_id: 7,
+                path_id: -123,
+            },
+        ] {
+            let mut bytes = source.clone();
+            bytes[offsets.root..offsets.root + 4].copy_from_slice(&pptr.file_id.to_le_bytes());
+            bytes[offsets.root + 4..offsets.root + 12].copy_from_slice(&pptr.path_id.to_le_bytes());
+            assert_eq!(audit(&bytes, facts).unwrap().root_bone, pptr);
+        }
+    }
+
+    #[test]
+    fn metadata_gates_refuse_before_capture() {
+        let (bytes, facts) = minimal_fixture();
+        let proof = layout_proof();
+        let sha = hash(&bytes);
+        let base = context(&bytes, &sha, &proof);
+        for context in [
+            TailContext {
+                unity_version: "2022.3.63f1",
+                ..base
+            },
+            TailContext {
+                serialized_version: 21,
+                ..base
+            },
+            TailContext {
+                endianness: 1,
+                ..base
+            },
+            TailContext {
+                target_platform: 5,
+                ..base
+            },
+            TailContext {
+                class_id: 43,
+                ..base
+            },
+            TailContext {
+                serialized_type_class_id: 43,
+                ..base
+            },
+            TailContext {
+                old_type_hash: None,
+                ..base
+            },
+            TailContext {
+                old_type_hash: Some([0; 16]),
+                ..base
+            },
+            TailContext {
+                is_stripped_type: true,
+                ..base
+            },
+            TailContext {
+                script_type_index: 0,
+                ..base
+            },
+            TailContext {
+                script_id: Some([0; 16]),
+                ..base
+            },
+            TailContext {
+                object_byte_start: 1025,
+                ..base
+            },
+        ] {
+            let captures = Cell::new(0);
+            let callbacks = Cell::new(0);
+            let result = read_bound_tail(
+                context,
+                facts,
+                TailLimits::default(),
+                || {
+                    captures.set(captures.get() + 1);
+                    Ok(bytes.clone())
+                },
+                |_| {
+                    callbacks.set(callbacks.get() + 1);
+                    Ok(())
+                },
+            );
+            assert!(matches!(result, Err(TailError::Unsupported(_))));
+            assert_eq!(captures.get(), 0);
+            assert_eq!(callbacks.get(), 0);
+        }
+        validate_context(
+            TailContext {
+                type_tree_enabled: true,
+                ..base
+            },
+            TailLimits::default(),
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn every_rehashed_truncation_is_rejected_before_capture_and_callback() {
+        let (bytes, facts) = minimal_fixture();
+        let proof = layout_proof();
+        for end in 0..bytes.len() {
+            let truncated = &bytes[..end];
+            let sha = hash(truncated);
+            let captures = Cell::new(0);
+            let callbacks = Cell::new(0);
+            let result = read_bound_tail(
+                context(truncated, &sha, &proof),
+                facts,
+                TailLimits::default(),
+                || {
+                    captures.set(captures.get() + 1);
+                    Ok(truncated.to_vec())
+                },
+                |_| {
+                    callbacks.set(callbacks.get() + 1);
+                    Ok(())
+                },
+            );
+            assert!(result.is_err(), "accepted truncation at{end}");
+            assert_eq!(captures.get(), 0);
+            assert_eq!(callbacks.get(), 0);
+        }
+    }
+
+    #[test]
+    fn source_counts_are_independently_checked_with_correct_object_sha() {
+        let (source, facts, offsets) = fixture();
+        let proof = layout_proof();
+        for (offset, value, expected_budget) in [
+            (offsets.materials, 33, true),
+            (offsets.bones, 257, true),
+            (offsets.weights, 257, true),
+            (offsets.materials, u32::MAX, false),
+        ] {
+            let mut bytes = source.clone();
+            set_u32(&mut bytes, offset, value);
+            let sha = hash(&bytes);
+            let captures = Cell::new(0);
+            let callbacks = Cell::new(0);
+            let result = read_bound_tail(
+                context(&bytes, &sha, &proof),
+                facts,
+                TailLimits::default(),
+                || {
+                    captures.set(captures.get() + 1);
+                    Ok(bytes.clone())
+                },
+                |_| {
+                    callbacks.set(callbacks.get() + 1);
+                    Ok(())
+                },
+            );
+            if expected_budget {
+                assert!(matches!(result, Err(TailError::Budget(_))));
+            } else {
+                assert!(matches!(result, Err(TailError::Invalid(_))));
+            }
+            assert_eq!(captures.get(), 1);
+            assert_eq!(callbacks.get(), 0);
+        }
+    }
+
+    #[test]
+    fn prefix_facts_span_work_and_reference_caps_precede_capture() {
+        let (bytes, facts) = minimal_fixture();
+        let proof = layout_proof();
+        let sha = hash(&bytes);
+        for (facts, limits) in [
+            (
+                PrefixFacts {
+                    materials: u64::MAX,
+                    ..facts
+                },
+                TailLimits::default(),
+            ),
+            (
+                facts,
+                TailLimits {
+                    maximum_work_units: 87,
+                    ..TailLimits::default()
+                },
+            ),
+            (
+                facts,
+                TailLimits {
+                    maximum_reference_bytes: 107,
+                    ..TailLimits::default()
+                },
+            ),
+            (
+                facts,
+                TailLimits {
+                    maximum_bones: 1,
+                    ..TailLimits::default()
+                },
+            ),
+        ] {
+            let captures = Cell::new(0);
+            let result = read_bound_tail(
+                context(&bytes, &sha, &proof),
+                facts,
+                limits,
+                || {
+                    captures.set(1);
+                    Ok(bytes.clone())
+                },
+                |_| Ok(()),
+            );
+            assert!(matches!(result, Err(TailError::Budget(_))));
+            assert_eq!(captures.get(), 0);
+        }
+        assert_eq!(audit(&bytes, facts).unwrap().work_units, 88);
+    }
+
+    #[test]
+    fn absolute_object_overflow_and_excessive_limits_are_rejected_before_capture() {
+        let (bytes, facts) = minimal_fixture();
+        let proof = layout_proof();
+        let sha = hash(&bytes);
+        let base = context(&bytes, &sha, &proof);
+        let captures = Cell::new(0);
+        let result = read_bound_tail(
+            TailContext {
+                object_byte_start: u64::MAX - 3,
+                ..base
+            },
+            facts,
+            TailLimits::default(),
+            || {
+                captures.set(1);
+                Ok(bytes.clone())
+            },
+            |_| Ok(()),
+        );
+        assert!(matches!(result, Err(TailError::Invalid(_))));
+        assert_eq!(captures.get(), 0);
+        let limits = TailLimits {
+            maximum_object_bytes: 64 * 1024 + 1,
+            ..TailLimits::default()
+        };
+        assert!(matches!(
+            validate_context(base, limits),
+            Err(TailError::Budget(_))
+        ));
+    }
+
+    #[test]
+    fn hash_and_snapshot_identity_fail_before_callback() {
+        let (bytes, facts) = minimal_fixture();
+        let proof = layout_proof();
+        let sha = "00".repeat(32);
+        let callbacks = Cell::new(0);
+        let result = read_bound_tail(
+            context(&bytes, &sha, &proof),
+            facts,
+            TailLimits::default(),
+            || Ok(bytes.clone()),
+            |_| {
+                callbacks.set(1);
+                Ok(())
+            },
+        );
+        assert!(matches!(result, Err(TailError::Invalid(_))));
+        assert_eq!(callbacks.get(), 0);
+        let correct_sha = hash(&bytes);
+        let context = context(&bytes, &correct_sha, &proof);
+        let result = read_bound_tail(
+            context,
+            facts,
+            TailLimits::default(),
+            || Ok(bytes[..bytes.len() - 1].to_vec()),
+            |_| {
+                callbacks.set(1);
+                Ok(())
+            },
+        );
+        assert!(matches!(result, Err(TailError::Invalid(_))));
+        assert_eq!(callbacks.get(), 0);
+        assert!(matches!(
+            validate_context(
+                TailContext {
+                    expected_sha256: "not-a-sha",
+                    ..context
+                },
+                TailLimits::default()
+            ),
+            Err(TailError::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn rehashed_nonfinite_aabb_does_not_reach_callback() {
+        let (source, facts, offsets) = fixture();
+        let proof = layout_proof();
+        for (offset, value) in [(offsets.center, f32::NAN), (offsets.extent, f32::INFINITY)] {
+            let mut bytes = source.clone();
+            set_u32(&mut bytes, offset, value.to_bits());
+            let sha = hash(&bytes);
+            let callbacks = Cell::new(0);
+            let result = read_bound_tail(
+                context(&bytes, &sha, &proof),
+                facts,
+                TailLimits::default(),
+                || Ok(bytes.clone()),
+                |_| {
+                    callbacks.set(1);
+                    Ok(())
+                },
+            );
+            assert!(matches!(result, Err(TailError::Invalid(_))));
+            assert_eq!(callbacks.get(), 0);
+        }
+    }
+
+    #[test]
+    fn finite_negative_extents_remain_explicit_source_facts() {
+        let (mut bytes, facts, offsets) = fixture();
+        set_u32(&mut bytes, offsets.extent, (-1.0_f32).to_bits());
+        let evidence = audit(&bytes, facts).unwrap();
+        assert!(evidence.aabb.finite);
+        assert!(!evidence.aabb.extent_nonnegative);
+        assert_eq!(evidence.aabb.extent_bits[0], (-1.0_f32).to_bits());
+    }
+
+    #[test]
+    fn unknown_tail_extensions_and_false_core_trailing_facts_are_refused() {
+        let (source, facts) = minimal_fixture();
+        let proof = layout_proof();
+        let mut bytes = source.clone();
+        bytes.extend_from_slice(&[0; 4]);
+        let sha = hash(&bytes);
+        let captures = Cell::new(0);
+        let result = read_bound_tail(
+            context(&bytes, &sha, &proof),
+            PrefixFacts {
+                core_trailing_bytes: 44,
+                ..facts
+            },
+            TailLimits::default(),
+            || {
+                captures.set(1);
+                Ok(bytes.clone())
+            },
+            |_| Ok(()),
+        );
+        assert!(matches!(result, Err(TailError::Unsupported(_))));
+        assert_eq!(captures.get(), 0);
+        assert!(matches!(
+            audit(
+                &source,
+                PrefixFacts {
+                    core_trailing_bytes: 39,
+                    ..facts
+                }
+            ),
+            Err(TailError::Invalid(_))
+        ));
+    }
+
+    #[test]
+    fn successful_bound_read_invokes_each_stage_once_after_complete_source_proof() {
+        let (bytes, facts) = minimal_fixture();
+        let proof = layout_proof();
+        let sha = hash(&bytes);
+        let captures = Cell::new(0);
+        let callbacks = Cell::new(0);
+        let (evidence, result) = read_bound_tail(
+            context(&bytes, &sha, &proof),
+            facts,
+            TailLimits::default(),
+            || {
+                captures.set(captures.get() + 1);
+                Ok(bytes.clone())
+            },
+            |evidence| {
+                callbacks.set(callbacks.get() + 1);
+                Ok(evidence.root_bone.path_id)
+            },
+        )
+        .unwrap();
+        assert_eq!(result, 73);
+        assert_eq!(evidence.object_sha256, sha);
+        assert_eq!(captures.get(), 1);
+        assert_eq!(callbacks.get(), 1);
+    }
+}
