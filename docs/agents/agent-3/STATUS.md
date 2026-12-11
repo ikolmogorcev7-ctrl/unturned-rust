@@ -2,10 +2,11 @@
 
 Task: GPU-013
 Owner: Agent3
-Status: CPU/hardware PASS; software CI pending; new draft PR follows
+Status: CPU/hardware/software PASS; draft PR25 for leading review
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned/local base: 5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/25 (new draft, Task: GPU-013)
 
 GPU012/PR22 принят через INT011; не повторяется как новая задача. Clean branch
 ef173349 обновлена fetch + merge --ff-only до назначенной exact базы 5d737d4d.
@@ -33,8 +34,16 @@ Raw3,407,872B,hostinspected4,018,944B;uniqueactual1,703,936B onlyD. Compact rece
 gpu013/nvidia-receipt.json retains exactu64tokens,fullDreceipt/hash references;
 actualCPUxyzwords/image/position payloads notinGit. OldGPU012traces byteequalafter
 ONLYruntimehead replacement;oldcompute/oracle/fixtures/gates/SPVunchanged.
-After freeze onlynotes/metadatahelpers/receipts change. Software NOT RUN/pending
-newPRCI. Physicalnoncoherent NOT RUN(coherentchosen); original/performance notclaimed.
+After freeze onlynotes/metadatahelpers/receipts change. SoftwareCI48789491560
+SUCCESS4/4 sourcehead524ec29dd79a2857a5687f35af85713a7f8511139e2dc7de703c1d5cc61caf8b;
+actualmergecheckout73544fcb207b9d557b447ca8ee260daf84c6b69c3ed237165870d81febe001b9.
+llvmpipeLLVM20.1.2/Vulkan1.4.318/rawdriver104865800:allcounts/gates/guards/repeatsPASS,
+validation0/warnings0/syncON;softwareworstabs3.57475456791434e-7;worstfraction
+0.000334310143432108(3/A[44,41]/world.x). Rawheadnullpreservedwithworkflowbinding.
+Softwarecompactreceiptgpu013/software-receipt.json; fullrawlog/binaries/comparisons
+onlyD. OldGPU012/GPU011softwareentiretracesbyte-identicaltoacceptedbaselines,
+GPU010batches/legacy/unlit/Lambertandfull15ignoredsuitePASS. Finalnoteshead/exactCI
+recordedinPR25 afterthiscommit. PhysicalnoncoherentNOTRUN;original/performance notclaimed.
 
 ## Предыдущий GPU-012 — принят PR22 / INT011
 
