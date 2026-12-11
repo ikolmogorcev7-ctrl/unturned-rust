@@ -186,3 +186,49 @@ Original installation/SDK rights не выводятся из лицензии r
 только эта записка. Tail reader/Transform joins, synthetic failures, original
 companion repeat и финальные проверки передаются ведущим через
 [STATUS.md](STATUS.md); они не объявлены выполненными этим layout аудитом.
+
+## Production companion proof (после исследовательского probe)
+
+Новый `root_bone::tail::verify_layout_tree` проверяет все78 logical nodes из
+SHA-verified private snapshot core.masterbundle, включая `reference_type_hash==0`.
+Type/name string offsets и packing string table не определяют logical field map;
+resolved strings, level, byteSize, flags, version, index, typeFlags и reference hash
+включены в отдельный canonical class137 domain. Это новый schema, не Mesh fingerprint
+и не исследовательский checksum восьми полей выше. Actual live verification:
+`ef0ba43a89c6fdd29eedd01ea76992cbae1f4a1d5688c2d1faf72008128cb401`.
+
+Domain bytes: `unturned-skinned-renderer-root-bone-layout-v1\0unity-rs-core=0.6.3\0Unity=2022.3.62f3\0serialized=22\0LE\0platform=19\0class=137\0`,
+затем raw16 old_type_hash, LE u64 nodeCount; для каждого node два length-framed UTF8
+strings (LE u64), пять LE i32(byteSize/metaFlags/version/index/typeFlags), LE u32 level,
+LE u64 reference_type_hash. В коде есть полный78-node logical map; source dumps,
+original model/animation/texture/numeric payloads в Git отсутствуют.
+`LayoutProof` имеет закрытые поля и не Deserialize; нельзя подставить caller string
+вместо проверки полной TypeTree. Для target с TypeTree дополнительно сверяется её
+полная карта; без target TypeTree требуется весь matching context+raw old_type_hash.
+
+Source metadata, identity SHA, core prefix и tail используют те же private immutable
+FrozenSource Regions CONTENT009. `read_bound_tail` проверяет context/count/span/work
+до capture, затем SHA и независимый prefix+tail до source resolution callback.
+Отдельный Reader не меняет legacy counters/report. Mesh preflight/exact pins прежние.
+Core reference открывается с SHA-verified private snapshot, удерживаемым до завершения
+проверки; pre/post hashes исходной установки также совпадают. Core loader прежний:
+512MiB input/2GiB expanded scratch/64MiB LZMA dictionary, source exact117317144B;
+reference expansion около1.34GiB на D. Это offline proof, не игровой hot path,
+RSS и benchmark не измерялись. На каждый original audit bridge проверяется заново.
+
+Первый новый repeat уже подтвердил оба source PPtr fileID0/pathID2805, class4Transform
+resources.assets:2805/152B/SHAfec968d5ce2c05bacb04ee1c1f5d2bd838c4722ae418e1acd3d50f3cac745ef7.
+Owner GameObject2241, parent Transform2813, children в исходном порядке:
+2791,2799,2783,2883,2861,2880,3147. Только ПОСЛЕ exact join observed имя узлаSpine;
+SDK Spine, palette slot0 и Mesh name hash не участвовали в выборе. Hip transforms
+2766/2775 имеют того же родителя2813 и не обязаны быть потомками rootBone.
+Финальный repeat и все реальные команды/результаты — STATUS и metadata receipt.
+
+Минимальное предложение ведущему: upstream bounded class137 tail/DTO поверх public
+Region с raw signed PPtr/AABB bits/flags/consumed+version/context gate и source hashes.
+Для general API нужен independently pinned layout registry/proof; persistent cache
+этого proof и shared skeleton DTO принадлежат ведущему. Текущий slice обходится
+без private-field/vendor patch, новых Cargo dependencies и изменения shared schema.
+Следующие зависимости остаются: native reflected-Z bind-space/renderer-to-mesh space,
+pose evaluation, source animation evaluation, runtime generation/reload consumer.
+Наличие source rootBone не подтверждает их готовность и не снимает C009 mesh pins.
