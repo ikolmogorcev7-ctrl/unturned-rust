@@ -700,6 +700,73 @@ pub(super) fn audit_character_curves(
         captured,
     )
 }
+/// CONTENT012 companion assembly. Every numeric reader shares the same private
+/// FrozenSource; old entrypoints and their accepted reports remain unchanged.
+pub(super) fn audit_character_geometry(
+    root: &Path,
+    scratch: &Path,
+) -> geometry::GeometryResult<geometry::CharacterGeometryImport> {
+    use geometry::GeometryError;
+    let root = crate::source_io::plain_directory(root).map_err(GeometryError::Invalid)?;
+    let scratch = crate::source_io::plain_directory(scratch).map_err(GeometryError::Invalid)?;
+    if crate::source_io::within(&scratch, &root) {
+        return Err(GeometryError::Invalid(
+            "Scratch must be outside source installation".into(),
+        ));
+    }
+    let mut before = Vec::new();
+    for &path in SOURCE_FILES {
+        before.push(
+            crate::source_io::fingerprint(&root, path, 128 * 1024 * 1024)
+                .map_err(GeometryError::Invalid)?,
+        );
+    }
+    let source = open_resources(&root, &scratch, &before).map_err(GeometryError::Invalid)?;
+    let admission = curves::preflight(&source.bundle, &root, &scratch)?;
+    let mut reader = Reader::new(&source.bundle);
+    let mut audit = build(&mut reader).map_err(GeometryError::Invalid)?;
+    let keys = curves::capture(&source.bundle, &audit, admission)?;
+    let root_bones = root_bone::build(&source.bundle, &audit, &root, &scratch)
+        .map_err(GeometryError::Invalid)?;
+    let original = CharacterMeshPreflightAudit {
+        schema: 1,
+        layout_provenance: MESH_LAYOUT_PROVENANCE,
+        character: audit,
+        mesh_preflights: reader.raw_preflights.into_values().collect(),
+        preflight_source_bytes: reader.raw_source_bytes,
+    };
+    let geometry = geometry::source::capture(&source.bundle, &original, &root_bones)?;
+    curves::verify_reference_unchanged(&root, &keys)?;
+    for (path, expected) in SOURCE_FILES.iter().zip(&before) {
+        let after = crate::source_io::fingerprint(&root, path, 128 * 1024 * 1024)
+            .map_err(GeometryError::Invalid)?;
+        if after.bytes != expected.bytes || after.sha256 != expected.sha256 {
+            return Err(GeometryError::Invalid(
+                "Character source changed during geometry capture".into(),
+            ));
+        }
+    }
+    audit = original.character;
+    audit.sources = before;
+    audit.sources_verified_unchanged = true;
+    serde_json::to_writer_pretty(&mut CountReport(0), &audit)
+        .map_err(|e| GeometryError::Budget(e.to_string()))?;
+    let original = CharacterMeshPreflightAudit {
+        character: audit,
+        ..original
+    };
+    serde_json::to_writer_pretty(&mut CountReport(0), &original)
+        .map_err(|e| GeometryError::Budget(e.to_string()))?;
+    let legacy = curves::finish(
+        root_bone::CharacterBindingsAudit {
+            schema: 1,
+            original,
+            root_bones,
+        },
+        keys,
+    )?;
+    geometry::source::finish(legacy, geometry)
+}
 pub fn write_original_character_preflight(
     root: &Path,
     scratch: &Path,
