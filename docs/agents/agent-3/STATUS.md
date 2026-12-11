@@ -2,12 +2,14 @@
 
 Task: GPU-012
 Owner: Agent3
-Status: CPU codec/oracle/fixtures, до GPU
+Status: CPU/hardware PASS; повторяется software CI после root fix
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned base: b634ab4417729dc8ed8decbf9aee72819742cfd6a189a76e27febf9eb11526fb
 Pre-GPU freeze: c85d7cb3e9b058ebc38f7c4d8f22d9aedaa311a869b31fe4de5f7308e7451562
-Implementation/final head фиксируется в следующем checkpoint/PR.
+Tested implementation: 937f666ebf1010180d13d67d6d56742125b0944d060c4f0d3bb061aee38fd9ea
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/22 (новый draft, Task: GPU-012)
+Поздние commits — notes/receipts/helpers; exact final notes head и CI в PR22.
 
 Чистый2570e49 обновлён git fetch origin + merge --ff-only доb634ab4;
 назначениеb634ab4 присутствует, branch/checkout совпали. EnvironmentProbe PASS,
@@ -17,14 +19,26 @@ GPU012 assignment/GPU_SKIN_POSITIONS_V1/NATIVE_RIG_V1, engine rig API и GPU011.
 CPU crosscheck готовятся без изменения engine API. Root T/domain не подбираются.
 Первый skinning GPU run/readback — только после отдельного freeze commit.
 CPU targeted8PASS/1GPUignored, hand anchors/discrimination/domain PASS.
-Clippy workspace/all-targets/locked/-Dwarnings PASS6.16s; полные workspace/release
-пока выполняются. 62ownership policycases PASS. GPU/validation/softwareCI NOT RUN.
+Clippy workspace/all-targets/locked/-Dwarnings PASS6.16s; workspace968ordinary/36ignored
+иrelease3m57s PASS. 62ownership policycases PASS. NVIDIAhardware PASS20dispatches,
+5403GPU T+5403engineT+5403direct2T;1801exactpadding/30upload/20capacityguardhashes.
+RTX5060Ti/driver621.40.0.0/Vulkan1.4.357:validation0/warnings0/syncON throughteardown.
+GPUmaxabs2.384185791015625e-7/fraction0.009580260506524843(weightminus/v14/x),
+engine3.2782554626464844e-7/.014883818112296065; direct2Tmaxfraction.010824594990760774.
+Input/repeat/tail/guards PASS. 32GPUCPUwords differ withinrootgates, noexactequalityclaim.
+Full rawbits/comparisons толькоAgent3D; [GPU-012.md](GPU-012.md),
+[receipt](gpu012/nvidia-receipt.json) содержат source/SPV/codec/oracle/fixture hashes,
+байты/counters/caps/commands/limits/not-run; rawu64MAX token preservedexactly.
+Fulllegacyimported14functions+frameGPU1 PASS; acceptedBRDF952compute/154992rasterwords
+и784computeinputs совпалиbitwise. ПервыйCI48739755372 blockedrootassetsfrom_audit.rs43,
+softwareGPU NOTRUN; ведущийисправил6e4b4d/rootCI48739951305SUCCESS. Новыйnotescommit
+повторяетPRCI. PhysicalnoncoherentbranchNOTRUN(coherentchosen).
 10fixtures/1801vertices/5403coords;327680full-capacityreadbackbytes с повторами.
 Root T=2e-6+gamma64*S (u2^-24) и domain неизменны. Frozen fixture960535B/SHA
 ecf5d4c689ced90608dfb621f9f44c6bdcd0973816ea8f8c79b0baa2e2539437.
 Независимый Node audit восстановил16209xyz/S/Tf64words ТОЧНО из27684uploadwords.
 Во время CPU-подготовки исправлены переполнение macrorecursion metadatajson
-(разделениеобъекта, безcrateattribute) и Clippycollapsible_if; GPU не запускался.
+(разделениеобъекта, безcrateattribute) и Clippycollapsible_if — ДО первогоGPU.
 Новый draft Task: GPU-012, PR20 не переиспользовать, не сливать самостоятельно.
 Original source/bind/pose/animation, normals/tangents, draw consumption,
 visual parity/performance/FPS вне приёмки.
