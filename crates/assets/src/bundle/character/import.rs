@@ -9,6 +9,7 @@ use unity_rs_core::{
 const RESOURCE_PATH: &str = "characters/player_client";
 type QueuedNode = (Key, Option<usize>, usize, usize, Option<Key>);
 const MAX_REPORT: usize = 32 * 1024 * 1024;
+const MESH_LAYOUT_PROVENANCE: &str = "Unity2022.3.62f3/typehashc18fd529f71dbfc0f9b3cdbfb98ea7cd; independently matched core.masterbundle Mesh TT fingerprint b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4";
 struct CountReport(usize);
 impl Write for CountReport {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
@@ -630,13 +631,74 @@ fn audit_with_companion(
     serde_json::to_writer_pretty(&mut CountReport(0), &audit).map_err(text_error)?;
     let report = CharacterMeshPreflightAudit {
         schema: 1,
-        layout_provenance: "Unity2022.3.62f3/typehashc18fd529f71dbfc0f9b3cdbfb98ea7cd; independently matched core.masterbundle Mesh TT fingerprint b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4",
+        layout_provenance: MESH_LAYOUT_PROVENANCE,
         character: audit,
         mesh_preflights: r.raw_preflights.into_values().collect(),
         preflight_source_bytes: r.raw_source_bytes,
     };
     serde_json::to_writer_pretty(&mut CountReport(0), &report).map_err(text_error)?;
     Ok((report, companion))
+}
+/// New C011 admission is deliberately separate from every accepted entrypoint:
+/// BOTH class74 sources pass layout/selection/SHA before legacy build can read
+/// any selected clip numerics. Existing C008/C009/C010 sequence is unchanged.
+pub(super) fn audit_character_curves(
+    root: &Path,
+    scratch: &Path,
+) -> curves::CurveResult<curves::CharacterCurvesImport> {
+    use curves::CurveError;
+    let root = crate::source_io::plain_directory(root).map_err(CurveError::Invalid)?;
+    let scratch = crate::source_io::plain_directory(scratch).map_err(CurveError::Invalid)?;
+    if crate::source_io::within(&scratch, &root) {
+        return Err(CurveError::Invalid(
+            "Scratch must be outside source installation".into(),
+        ));
+    }
+    let mut before = Vec::new();
+    for &path in SOURCE_FILES {
+        before.push(
+            crate::source_io::fingerprint(&root, path, 128 * 1024 * 1024)
+                .map_err(CurveError::Invalid)?,
+        );
+    }
+    let source = open_resources(&root, &scratch, &before).map_err(CurveError::Invalid)?;
+    let admission = curves::preflight(&source.bundle, &root, &scratch)?;
+    let mut r = Reader::new(&source.bundle);
+    let mut audit = build(&mut r).map_err(CurveError::Invalid)?;
+    let captured = curves::capture(&source.bundle, &audit, admission)?;
+    let root_bones =
+        root_bone::build(&source.bundle, &audit, &root, &scratch).map_err(CurveError::Invalid)?;
+    curves::verify_reference_unchanged(&root, &captured)?;
+    for (path, expected) in SOURCE_FILES.iter().zip(&before) {
+        let after = crate::source_io::fingerprint(&root, path, 128 * 1024 * 1024)
+            .map_err(CurveError::Invalid)?;
+        if after.bytes != expected.bytes || after.sha256 != expected.sha256 {
+            return Err(CurveError::Invalid(
+                "Character source changed during ordinary key capture".into(),
+            ));
+        }
+    }
+    audit.sources = before;
+    audit.sources_verified_unchanged = true;
+    serde_json::to_writer_pretty(&mut CountReport(0), &audit)
+        .map_err(|e| CurveError::Budget(e.to_string()))?;
+    let original = CharacterMeshPreflightAudit {
+        schema: 1,
+        layout_provenance: MESH_LAYOUT_PROVENANCE,
+        character: audit,
+        mesh_preflights: r.raw_preflights.into_values().collect(),
+        preflight_source_bytes: r.raw_source_bytes,
+    };
+    serde_json::to_writer_pretty(&mut CountReport(0), &original)
+        .map_err(|e| CurveError::Budget(e.to_string()))?;
+    curves::finish(
+        root_bone::CharacterBindingsAudit {
+            schema: 1,
+            original,
+            root_bones,
+        },
+        captured,
+    )
 }
 pub fn write_original_character_preflight(
     root: &Path,
