@@ -10,6 +10,35 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- INT011 принят: CONTENT011/PR23 head41b1c826→mergef2323e9e и GPU012/PR22
+  headef173349→merge2872e0d0; independent review без P1/P2. Sourcee0c2abee/
+  treea4262aee побайтно равен testedcandidatebe7e5786. Lead correction касается
+  только read-only пути replay verifier: Agent1 разрешён, Agent3 writer прежний.
+  1048ordinary/936unique/112reused (71new unique/79invocations), fmt/Clippy32.26s/
+  client check/release2m39s/62policy/exact scopes20+18 PASS.
+  CONTENT011: sealed529-node class74,102curves/832authored keys/102exact bindings;
+  два fresh239365B/SHA610ade2c reports, original opt-in118.16s. Raw bits/options/
+  modes/order и C008/C009/C010/pins/geometry/source hashes сохранены.
+  GPU012:10fixtures/1801vertices, independent frozen f64/CPU/direct readback,
+  guards/repeat/faults PASS; root hardware0.89s на8aa48a60, validation0errors/
+  0warnings/syncON. GPU/engine/fixtures в combined code побайтно прежние;
+  hardware test на final head повторно не запускался. Physical noncoherent NOT RUN.
+  Worker+readyCI4/4SUCCESS; exact merged-source f2323e9e CI48760341732
+  Windows/Ubuntu-software-Vulkan/MSRV1.88 SUCCESS. e0helper-only push игнорируется
+  docs paths workflow; не выдаётся за свежий CI. Historical NVIDIA collector helper
+  hash отличается от опубликованного; numeric source/SPV/fixtures verified,
+  provenance caveat сохранён в [receipt INT11](reports/2026-12-11-integration-11.json).
+  Clip evaluator/original runtime frame/normal-tangent/draw consumption не готовы.
+  Desktop/scene/audio/entrypoint сохранены; новой runtime публикации не было.
+  Следующие назначения: CONTENT012 immutable geometry/attributes/authored N2/N4;
+  GPU013 same compute-buffer→indexed graphics по GPU_SKIN_DRAW_V1. Старые assignments
+  архивированы, новая policy117cases PASS; worker checkouts/STATUS не переписаны.
+  №1 далее B2 explicit instance/source bridge после geometry admission.
+- Original visual references:24PNG3440×1440, user Ultra/SMAA; настройки, SHA/пути
+  и ограничения сохранены в [каталоге](reports/2026-12-11-ultra-smaa-reference.md).
+  Снег/трава/день/ночь/помещения достаточны для первого ориентира. Парного
+  SMAA/FXAA/performance/temporal сравнения нет; lighting scope автоматически
+  не меняется. Source PNG read-only, не копировались и не добавлялись в Git.
 - CHAR-RIG001B1 проверен: source6e4b4dcc/tree330dd971, immutable SourceRig
   без Deserialize и runtime assets→engine dependency; fresh source reader,
   sealed class43 row-major proof, exact C010/preflight joins и generation с
@@ -30,7 +59,7 @@
   New local GPU/performance run не требовался; Desktop/scene/audio/entry unchanged.
   [Receipt](reports/2026-12-11-source-rig.json), [контракт](contracts/SOURCE_RIG_V1.md).
   Далее B2 explicit runtime/source instance и geometry admission; CONTENT011/GPU012
-  выполняются отдельно, запуск обоих подтверждён пользователем. Новых IDs не выдавали.
+  позднее приняты через INT011 выше, новые назначения CONTENT012/GPU013.
 - INT010 принят: CONTENT010/PR21 и GPU011/PR20, independent review без P1/P2.
   Source59415a2e/tree978303f9 совпадает с testedcandidatef43e2455; root correction
   разрешает original opt-in честно запускаться агенту1 или2, assertions прежние.

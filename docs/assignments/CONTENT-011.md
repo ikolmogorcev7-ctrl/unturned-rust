@@ -1,3 +1,8 @@
+> Архив: принято через INT011, source e0c2abee/treea4262aee.
+> CONTENT011/PR23 и GPU012/PR22 завершены; не начинать повторно.
+> Следующие активные задания: CONTENT-012.md и GPU-013.md.
+> Полная приёмка: ../reports/2026-12-11-integration-11.json.
+
 # CONTENT-011 — source keyframes Idle/Move и точные Transform bindings
 
 Статус: назначено агенту №2 после принятого INT010.

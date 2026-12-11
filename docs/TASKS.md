@@ -6,13 +6,16 @@
 
 ## Проверенная база
 
-INT010: приняты CONTENT010/PR21 и GPU011/PR20. Source59415a2e/tree978303f9
-равен testedcandidatef43e2455;952ordinary/848unique/104reused/149no-default,
-fmt/Clippy37.31s/release2m50s/originalrepeat60.23s/2GPU functions PASS.
-Exact push CI48732207228 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
-[Receipt INT10](reports/2026-12-11-integration-10.json). Следующие задачи только
-CONTENT011/GPU012; выполненные010/011 не повторять. CHAR-RIG001A CPU math
-готова; №1 продолжает001B source/generation/pose adapter, без guessed bind pose.
+INT011: приняты CONTENT011/PR23 и GPU012/PR22. Sourcee0c2abee/treea4262aee
+равен testedcandidatebe7e5786;1048ordinary/936unique/112reused,
+fmt/Clippy32.26s/release2m39s/originalrepeat118.16s PASS. Ready CI обоих4/4SUCCESS;
+merged-source CI48760341732 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
+Root hardware GPU0120.89s/validation0errors0warnings/syncON выполнен на8aa48a60;
+GPU/engine/fixtures в combined source побайтно прежние, повторный hardware run
+не заявляется. [Receipt INT11](reports/2026-12-11-integration-11.json).
+Следующие задачи CONTENT012/GPU013; выполненные011/012 не повторять.
+CHAR-RIG001A/B1 приняты; №1 продолжает B2 instance/source bridge после geometry
+admission, без guessed bind pose/frame. Evaluator оригинальных clips остаётся далее.
 Desktop terrain-grid-262d75e/scene/audio/entrypoint fingerprints сохранены.
 
 История: INT009 принял CONTENT009/PR19 и GPU010/PR18. Source67740af2/treeeb649294
@@ -99,22 +102,22 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 
 ### Владение файлами
 
-Текущие разрешения относятся только к CONTENT011/GPU012; широкая роль
+Текущие разрешения относятся только к CONTENT012/GPU013; широкая роль
 «контент» или «графика» не разрешает менять соседние файлы.
 
-№2/CONTENT011: `crates/assets/src/bundle/character.rs` (thin export),
-`bundle/character/import.rs` (thin companion assembly), `character/curves.rs`,
-`character/curves/`, `assets/tests/original_character_curves.rs` и собственные notes.
-Старые animation/root_bone/raw Mesh/pins, общий cache и NativeRig не менять.
-№3/GPU012: `renderer.rs` cfg(test) hook, `build.rs` thin registration,
-`renderer/skin_probe_gpu.rs`, `skin_probe_gpu/`, `skin_probe.wgsl`, свои notes.
-Optional shared test-only resource machinery: `probe_support.rs`, `probe_support/`,
-и только parent harness + vulkan.rs в brdf_probe_gpu/brdf_raster_gpu для переноса
-владения/тонких imports. Старые BRDF shader/formulas/criteria/fixtures неизменны;
-при extraction обязательны прежние compute+raster regressions. Новый private
-codec/f64 oracle реализует №3 по root GPU_SKIN_POSITIONS_V1; старые root BRDF
-codec/oracle, scene.rs, production pipelines и другие entrypoints не входят
-в разрешение. Прежние shader paths в build.rs сохраняются.
+№2/CONTENT012: `character/geometry.rs`, `geometry/`, thin module/export в
+`character.rs`, thin assembly в `character/import.rs`, новый original geometry test
+и own notes. В `character/preflight.rs` только before_decoder fn→pub(super) fn;
+body/gates/limits/counters неизменны. Curves/root_bone/raw Mesh/pins/cache/rig_source
+не входят в scope. Source arrays immutable, authored2/4 lanes отдельно от padding.
+№3/GPU013: cfg(test) renderer hook/thin build registration, `skin_draw_gpu.rs`,
+`skin_draw_gpu/`, `skin_draw.wgsl`, own notes. Допустим thin reuse/extraction только
+в `skin_probe_gpu.rs`, `skin_probe_gpu/vulkan.rs` и test-only `probe_support(.rs|/)`.
+Accepted GPU012 WGSL/codec/oracle/fixtures/gates и frozen gpu012 notes закрыты.
+BRDF shader/math/reference/fixtures и production paths неизменны; при shared helper
+extraction обязательны все затронутые прежние regressions. Новый draw oracle
+пишет №3 по GPU_SKIN_DRAW_V1; готового shared root API не предполагается.
+Прежние shader paths/build options сохраняются.
 Границы из `tools/agent-scopes.json` проверяются на полном diff PR, включая
 удалённую сторону переименования. Неизвестная ветка или чужой файл — ошибка.
 Ведущий делает предварительные изменения shared DTO/schema/manifests/main,
@@ -167,8 +170,11 @@ codec/oracle, scene.rs, production pipelines и другие entrypoints не в
 | CONTENT-010 | №2 / принято, не повторять | CONTENT009/INT009 | PR21 head3d3ffab8→merge2223367e;30new tests, class137/rootBone2805→Transform/node9 exact join, C008/C009/pins/geometry unchanged. Root original2reports390961B/SHA7450b1d5, worker/readyCI4/4, no P1/P2. |
 | GPU-011 | №3 / принято, не повторять | GPU010/BRDF_RASTER_V1 | PR20 head2570e490→mergeb1c65f33;7new CPUtests×2targets,6raster fixtures/923samples/11076numeric+143916exact checks. Hardware/software traces+validation/sync PASS, root2tests2.32s, no P1/P2. Test-only. |
 | INT-010 | №1 / проверено и интегрировано | CONTENT010, GPU011, CHAR-RIG001A | Source59415a2e/tree978303f9 equals testedcandidatef43e2455;952ordinary/848unique/104reused/149no-default/fmt/Clippy/release/originalrepeat/realGPU PASS. ExactCI48732207228 SUCCESS; receipt reports/2026-12-11-integration-10.json. |
-| CONTENT-011 | №2 / в работе, запуск подтверждён пользователем | Принятый INT010; exact class74 layout proof до numeric capture | Два ordinary legacy TRS clips: authored bits/modes/key order, exact Animation-owner-relative bindings/current generation, budgets и unchanged C008/C009/C010. Observed102curves/832keys — acceptance expectation, не hardcoded mapping. assignments/CONTENT-011.md. |
-| GPU-012 | №3 / в работе, запуск подтверждён пользователем | Принятый INT010, engine::rig001A, root GPU_SKIN_POSITIONS_V1 | Private test-only compute position skinning codec+independent f64 oracle, frozen criterion доGPU, CPU interop, software/hardware readback+validation/sync/guards/repeat. Без normals/production/original pose. assignments/GPU-012.md. |
+| CONTENT-011 | №2 / принято, не повторять | INT010 | PR23 head41b1c826→mergef2323e9e;529-node sealed class74,102curves/832authored keys/102exact bindings; fresh239365B/SHA610ade2c repeat118.16s, C008..C010 byte-equal.63new tests, readyCI4/4/review PASS; evaluator не реализован. |
+| GPU-012 | №3 / принято, не повторять | Native rig001A/B1, GPU_SKIN_POSITIONS_V1 | PR22 headef173349→merge2872e0d0;10fixtures/1801vertices/frozen independent f64/CPU interop, guards/repeat/validation/sync PASS.8unique tests×2targets, readyCI4/4/review PASS. Position compute only, без production draw/normal/original pose. |
+| INT-011 | №1 / проверено и интегрировано | CONTENT011, GPU012, CHAR-RIG001B1 | Sourcee0c2abee/treea4262aee equals testedcandidatebe7e5786;1048ordinary/936unique/112reused/fmt/Clippy/release/original/source-scopes PASS. Merged-source CI48760341732 SUCCESS; отчёт reports/2026-12-11-integration-11.json. |
+| CONTENT-012 | №2 / назначено, старт после получения нового поручения | INT011; exact published assignment/policy base | Immutable source geometry/attributes/submesh facts двух pinned Mesh464/188 и доказанные authored N2/N4 influence components, same public decoder/preflight/pins, budgets, C008..C011 unchanged. assignments/CONTENT-012.md. Native B2/frame/evaluator отдельно. |
+| GPU-013 | №3 / назначено, старт после получения нового поручения | INT011; GPU_SKIN_DRAW_V1 и exact published base | Same compute-output VkBuffer/offset → actual indexed graphics, explicit barrier, independent frozen raster oracle, A→B→A→B reuse, UV/depth/color/worldP и validation software/hardware. assignments/GPU-013.md; production/original assets вне scope. |
 | CHAR-RIG-001 | №1 / math001A и source001B1 проверены; runtime впереди | Принятый CONTENT010; runtime frame/pose для original proof | CPU kernel и immutable source descriptor+generation готовы; default prefab TRS не подменяет bind pose. Geometry/normal-tangent/clip/client отдельно. contracts/NATIVE_RIG_V1.md и SOURCE_RIG_V1.md. |
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять активные C011 curves/G012 harness. |
@@ -183,7 +189,7 @@ codec/oracle, scene.rs, production pipelines и другие entrypoints не в
 | CAMERA-001 | №1 / очередь этапа игрока | Видимая original model/minimal pose, CHAR-RIG source adapter, SDK perspective/input contract | First/third person и левое/правое плечо, smooth switch, camera clearance/near plane, stance/steps/ladders/FPS regressions без изменения капсулы. Настраиваемый ввод и SDK restrictions; дальнейший aiming по оружейному этапу. BACKLOG CAMERA001. |
 | CPU-002 | №1 / очередь | CPU-001 | Optional tracing и измеряемое сравнение serial cutoff/chunks64/128/256/SoA. Стабильный порядок команд/RNG и1/2/4/8 workers. Новые runtime pools — по реальной streaming-нагрузке, не заранее. |
 | EDITOR-REQ-001 | №1 / требования дополнены | AUDIOC4 ordinary output и проверенный Desktop audio launch | EDITOR.md уточнён: обычный контент через UI без обязательного кода/конфигов, ручные правки доступны; отдельный UI acceptance scenario. Интерфейс пока не реализован; нестандартные алгоритмы/API отдельно. |
-| TERRAIN-QA-001 | №1 / частично проверено, visual этап открыт | AUDIOC4 checkpoint, matching landscape/material inputs | Подэтап001A ниже закрыт. Для полной приёмки сверить плавность склонов и смешивание слоёв по screenshot X31.7/Y36.6/Z−95.4: Unity interpolation/normals и splat weights/tiling/filtering/shader. Нужны runtime variant/sampler, matching pose/captures и frame-time regressions; не менять активный scope GPU012 и не объявлять preview эталоном. Подробно BACKLOG. |
+| TERRAIN-QA-001 | №1 / частично проверено, visual этап открыт | AUDIOC4 checkpoint, matching landscape/material inputs | Подэтап001A ниже закрыт. Для полной приёмки сверить плавность склонов и смешивание слоёв по screenshot X31.7/Y36.6/Z−95.4: Unity interpolation/normals и splat weights/tiling/filtering/shader. Нужны runtime variant/sampler, matching pose/captures и frame-time regressions; не менять активный scope GPU013 и не объявлять preview эталоном. Подробно BACKLOG. |
 
 | TERRAIN-QA-001A | №1 / выполнено | AUDIOC4, TERRAIN-QA001 source/geometry audit | Source262d75e/tree428f8f45,846ordinary/149no-default/original4225heights/1028edges/24576vertices, exactCI48692604641(4/4), release/startup/frozen/entry PASS. Canonical Terrain.vertex/prefix validation устраняют generic f32 rounding mismatch, fallible bounded assembler. Current Tutorial4m/schema2/content hashes прежние; D release terrain-grid-262d75e. Visual sampler/shader и Unity interpolation parity отдельно. Receipt reports/2026-12-11-terrain-grid.json. |
 

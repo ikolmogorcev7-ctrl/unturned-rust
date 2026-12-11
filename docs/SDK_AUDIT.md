@@ -233,3 +233,19 @@ CrossFade и first/third/inspect context, затем применяет procedur
 Residual default-pose diagnostic не объявлен ни ошибкой original binds, ни
 original parity failure. Следующий adapter требует acceptedCONTENT010 и source
 frame/pose/clip evidence; guessed correction/recomputed authored binds запрещены.
+
+## INT011: source legacy TRS и контролируемый GPU skinning — 11 декабря 2026
+
+CONTENT011/PR23 принят: exact529-node class74 layout, два pinned ordinary legacy
+clips Idle/Walk,102curves/832authored keys/102exact owner-relative Transform joins.
+Два fresh metadata reports239365B/SHA610ade2c, raw bits/options/key order и
+C008/C009/C010/mesh pins/geometry сохранены; четыре source/reference hashes прежние.
+Используется public pinned unity-rs-core0.6.3 reader на immutable bounded source,
+без второго binary decoder, vendor patch или numeric original payload в Git.
+Source version остаётся installed-version-unverified. Числа mode/trailer не
+доказывают interpolation semantics, pose evaluation или renderer frame.
+GPU012/PR22 проверяет новую synthetic test-only position math, не исполняет
+оригинальные clips. Engine/assets/runtime/cache dependency boundary прежняя.
+Точные hashes, commands и ограничения: [receipt INT11](reports/2026-12-11-integration-11.json),
+[CONTENT011 layout](agents/agent-2/CONTENT-011-LAYOUT.md),
+[GPU012 notes](agents/agent-3/GPU-012.md). SDK notices сохранены; новых versions нет.

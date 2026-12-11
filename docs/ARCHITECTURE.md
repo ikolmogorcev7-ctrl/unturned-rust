@@ -318,6 +318,22 @@ sealed layout proof включаются только с import-bundles. Engine 
 weights, clip evaluation и client draw consumption этим этапом не подключаются.
 Точный контракт и границы: `docs/contracts/SOURCE_RIG_V1.md`.
 
+INT011 добавляет import-bundles-only immutable ordinary legacy TRS key capture
+с полными class74 admission gates и exact Animation-owner-relative Transform
+joins. Authored bits/options/key order сохраняются; weighted/tangent mode integers
+не объявлены готовой interpolation semantics. Shared SourceRig/runtime pose/cache
+не расширены автоматически этими source records. CONTENT012 отдельно сохраняет
+source geometry/attributes и подтверждает authored N2/N4 вместо decoder padding;
+root B2 позднее соединяет их по полным identities/generation.
+
+GPU012 — test-only compute skinning по принятому engine::rig и independent f64
+reference. GPU013 расширяет только проверочный путь: тот же STORAGE|VERTEX buffer
+и payload offset читаются indexed graphics после COMPUTE_WRITE→VERTEX_INPUT_READ
+barrier; без CPU substitution. Private codec/raster oracle, frozen inputs/criteria,
+ресурсные бюджеты и A→B repeats описаны в `contracts/GPU_SKIN_DRAW_V1.md`.
+Production shader/cache, original runtime frame/pose, clip evaluator и деформация
+normal/tangent остаются отдельными этапами; новые dependency versions не добавлены.
+
 ### Целевые границы подсистем (не список существующих crates)
 
 | Подсистема | Ответственность и контракт | Допустимые зависимости |

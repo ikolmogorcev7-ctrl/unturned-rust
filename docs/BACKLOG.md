@@ -148,3 +148,12 @@ GIT_NO_LAZY_FETCH=1; все нужные blobs локальные, без SDK/ca
   [Obstruction1087–1129](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs#L1087-L1129), [third1794–1809](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs#L1794-L1809). Native first-person conservative clearance не объявлен этим эквивалентом.
 
 Это source-план, не реализованный Rust camera path, не golden/frame-time proof.
+
+## Визуальные ориентиры Ultra/SMAA — 11 декабря 2026
+
+Получены24original PNG3440×1440: снег/трава, день/ночь, помещения, кроны,
+тени и солнечные лучи, плюс две страницы настроек Ultra/SMAA/Deferred.
+Первого набора достаточно; [каталог и границы](reports/2026-12-11-ultra-smaa-reference.md).
+Возврат — на этапе shader/material/lighting parity с совпадающими камерой и
+условиями. Парные кадры нужны для точного сравнения; видео — для temporal foliage.
+FPS на screenshots не является benchmark; текущий INT011/character scope сохраняется.
