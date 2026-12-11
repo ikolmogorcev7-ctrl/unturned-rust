@@ -1,50 +1,56 @@
-# Агент №3: GPU-008
+# Агент №3: GPU-009
 
-Task: GPU-008
+Task: GPU-009
 Owner: Agent3
-Status: PR/review — source audit и локальные audit checks завершены
+Status: PR/review — реализация и локальные CPU checks завершены
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
-Base: 633777bbb0f7cfc1c2f7e03bb9f77a616d40ce71313b2960cd7699d08f2cde5e
-Source/reference checkpoint: 1f9efa01d145495cc37b52e931df71a5dc4d0b378eaf80541ed030e501364311
-Evidence head: b305f5a0b0e3ef0d677edee9001962e9ba4e1d59d2156585068243cb52939cde
-PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/14 (draft, Task: GPU-008)
-PR base: codex/native-foundation; точный final head/checks — в PR14
+Base: 58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7
+Head (проверенный implementation): 0950b42aa0a4d9560a6ae77b3be0eb10caafd2eb4095029ec96181b2a0c0dea6
+Проверенный report head: 49f6b30fe1fb1fc0efc90cc62585d9e8f44f27c039984dc3da1ca402afcb88b9
+Последующие commits — только notes/handoff; точный final head/checks фиксируются в PR16.
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/16 (новый draft, Task: GPU-009)
+PR base: codex/native-foundation; при создании d4dad7efc5658cc28c75d5e60b3ff98052e1dc95565ca42a891c43f63c259da7
+Local checks относятся к assigned base58f7bf7; root audio base продвинулся отдельно.
 
 ## Результат — 11 декабря 2026
 
-PR13 merged проверен через GitHub. Чистая ветка обновлена fetch + ff-only
-с daa313cb до633777b; checkpoint присутствует. Новые инструкции прочитаны;
-EnvironmentProbe подтвердил изолированный Agent3 runtime на D.
+Чистая773d53a обновлена fetch+ff-only до58f7bf7, ancestry934e69f и coordination
+CONTENT008/GPU009 PASS. PR14 merged подтверждён, EnvironmentProbe PASS; Agent3
+runtime на D. SDK Git/downloads/Unity/игра в GPU009 не использовались.
 
-[GPU-008.md](GPU-008.md) — отчёт, availability matrix, concrete next contract.
-[GPU-008.json](GPU-008.json) — машинная контрольная запись проверок/ограничений.
-Matching official Unity2022.3.62f3 shader ZIP найден, скачан и хеширован:
-outerSHAe2f98242, innerSHAc2f5d4a2, MIT notice сохранён. Источники и ZIP в
-Agent3 cache на D; в Git только notes/hashes/helpers/authored references/notice.
-Повторно проверены19original source files,7materials/2shaders/6textures;
-metadata repeat SHA2b285d41. 11SDK blobs и2wrapper pairs проверены.
+[GPU-009.md](GPU-009.md) — отчёт/команды/границы/следующий контракт;
+[GPU-009.json](GPU-009.json) — машинная запись результатов.
+Test-only high linear SpecularSetup/BRDF1/GGX/approxSmith/nonSwitch/highlightsON
+oracle,20tracefields; explicit indirect diffuse и indirect specular0/opaquealpha1.
+Renderer.rs только3строки cfg(test)+path+mod; production paths прежние.
 
-verify.ps1:29numeric cases/20size+SHAchecks PASS; max error1.1102230246251565e-16.
-ReferencesOnly PASS. Root повторил metadata/helper/wrapper checks и rejection
-неверного snapshot. Независимый review references и пяти reports без blockers,
-24relative links существуют. Итоговый scope/CI точного head фиксируется в PR.
-Локальный ownership check: PASS14paths. Создан новый draftPR14, PR13 не переиспользован.
-Сначала audit helpers выявили ошибки Math.Min overload, comma precedence и
-предположение об одинаковых RTstates; всё исправлено до успешных повторов.
+PASS: fmt, workspace/all-target Clippy -Dwarnings, release workspace;
+8unique Rust functions×2testentrypoints (16invocations),28independentcases/
+952terms каждый. Max absolute error4.54747350886464119e-13 (grazing-both/visibility),
+max tolerance fraction4.17815382446247519e-5; abs+rel tolerance2e-10 each:
+abs(actual-expected)<=2e-10+2e-10*abs(expected). Это f64 math, не GPU pixel tolerance.
+66nonfinite/15unit/38range reject,26validboundaries,9GPU008projections PASS.
+Client bin136passed/4ignored; workspace libs449passed/3ignored =585unit invocations.
+Independent Decimal28 helper PASS28/952/5sourcehash,error0regeneration; corrupted
+input/expected rejected. Independent final review APPROVE, ownership9paths и
+40policy regressions PASS; final scope10paths PASS, CI отдельно по точному PR head.
 
-Original compiled variant, normal packing witness, effective defaults приNull,
-per-use color/sampling resolution, runtime lighting/SH и original golden ещё
-missing. Opaque Standard alpha1 и BRDF1 Disney diffuse отделены от Lambert.
-Предложение ведущему использует existing MaterialScene; camera уже runtime input.
+Exact sources2022.3.62f3/rev96770f904ca7;8include SHA вgpu009/SOURCE_MANIFEST.
+BRDF SHA256 abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054
+Utils SHA256 933ebc67abe331d2120397b50323af034a2c8324db91505bbba140d4245f1dcc
+Git LF fixturesSHA b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87
+MIT notice изGPU008 сохранён, raw sources толькоAgent3 cache наD.
 
-Локальные Cargo fmt/Clippy/test/release, GPU/Vulkan/readback/frozen capture и
-performance в GPU008 НЕ запускались: production пути не изменялись. Принятые
-GPU007/INT006 checks не записаны как свежие проверки GPU008. CI — отдельно по
-точному PR head. GPU005/original Standard parity остаётся следующей задачей.
+NOT RUN: local unfiltered workspace integration/CLI (main не запускался), ignored
+GPU/Vulkan/readback/frozenTutorial/originalgame/golden/performance/halfemulation.
+Первый fmt требовал explicit module paths (renderer переиспользуется test target);
+исправлено до compilation/tests. IndependentPS собственныеdevelopmenterrors
+записаны вREFERENCE_METHOD. Expected/tolerance не подгонялись подRust.
 
-Отклонение: sparse SDK Git подкачивал missing objects в существующий SDK .git
-на D (объём не измерен), tracked files/HEAD не менялись. Финальный helper
-использует --no-lazy-fetch. Unity ZIP/распаковка только в Agent3 cache.
-Editor не устанавливался, игра не запускалась. Production WGSL/pipeline/main/
-Cargo/CI/shared DTO/cache не менялись; PR самостоятельно не сливается.
+Следующие inputs: root-owned controlledGPUbranch/linearinputs/readback/tolerance;
+installed exactpass/variant/macros дляoriginalmapping; verifiedpayload/defaults/
+sampling/color (activeNullOcclusionMap), worldbasis/lightinguniformconversion/
+ambientSH и reproduciblegolden. Camera уже runtimeinput, sharedDTOкопии нет.
+Никакихproduction WGSL/pipeline/scene/build.rs/main/Cargo/CI/sharedDTO/cache
+changes. GPU005 не закрыт; новыйdraftPR самостоятельно не сливается.
