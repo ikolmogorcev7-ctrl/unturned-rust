@@ -340,3 +340,9 @@ Desktop entrypoint `D:\UnturnedRust\play-tutorial.cmd` теперь исполь
 surface override отсутствует. Idle smoke не обязан воспроизводить записи.
 Fixed60 cadence, finite terrain/PhysX boundaries, remote/swim/vehicle sounds,
 moving attached3D/Unity DSP и полный audio parity остаются отдельной работой.
+
+Проверены последующие наблюдения коротких W/CLIMB/камеры: три новые regressions,
+combined768/fmt/Clippy PASS, production rules прежние. SDK timer может пропускать
+короткие принятые движения между deadline; CLIMB явноTile; Small17 camera может
+оставить CCT-grounded без sound material. Положительные контроли и границы —
+[отдельная проверка](reports/2026-12-11-audio-observations.md).

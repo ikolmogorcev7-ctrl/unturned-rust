@@ -376,6 +376,50 @@ fn cct_grounded_miss_does_not_restore_the_previous_material() {
 }
 
 #[test]
+fn excluded_small_camera_support_does_not_invent_metal_or_distant_terrain_sound() {
+    // Tutorial Camera uses Small/layer17. Movement may support the player on
+    // its box, while SDK BLOCK_COLLISION excludes it from the audio spherecast.
+    // No other eligible surface lies within the short .125 ground query here.
+    let bounds = [[1.0, 0.0, -3.0], [3.0, 1.0, -1.0]];
+    let feet = [2.0, 1.0, -2.0];
+    let excluded = Fixture::with_box(Some("Metal_Dynamic"), 17, "Small", bounds);
+    let mut world = excluded.world();
+    let sample = world
+        .query(
+            feet,
+            true,
+            &excluded.boxes,
+            &excluded.meshes,
+            Some(&excluded.terrain),
+        )
+        .unwrap();
+    assert!(sample.grounded());
+    assert_eq!(sample.material(), None);
+    let report = world.report();
+    assert_eq!(report.statistics.cast_hits, 0);
+    assert_eq!(report.statistics.controller_grounded_misses, 1);
+    assert_eq!(report.statistics.unknown_material_hits, 0);
+    assert!(report.selected_materials.is_empty());
+
+    // A positive control keeps geometry, material and query feet fixed but
+    // enables the box for the spherecast. It gets material even without a CCT
+    // override. This does not change the original Camera profile.
+    let included = Fixture::with_box(Some("Metal_Dynamic"), 16, "Medium", bounds);
+    let mut control = included.world();
+    let hit = included.query(&mut control, feet);
+    assert!(hit.grounded());
+    assert_eq!(hit.material(), Some(SurfaceToken::Box(0)));
+    assert_eq!(
+        control.material_name(hit.material().unwrap()),
+        Some("Metal_Dynamic")
+    );
+    assert_eq!(
+        control.report().selected_materials.get("Metal_Dynamic"),
+        Some(&1)
+    );
+}
+
+#[test]
 fn exact_scene_collision_and_terrain_binding_mismatches_are_rejected() {
     let fixture = Fixture::new(Some("Wood"), 16, "Medium");
     let mut other_scene = fixture.scene_bytes.clone();

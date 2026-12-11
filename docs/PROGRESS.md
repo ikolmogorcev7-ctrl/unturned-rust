@@ -18,6 +18,9 @@
   `releases/audio-contacts-d4dad7e`, банк и3companions на D; entry smoke PASS.
   Frozen640 PNG побайтно прежний0e41e558. Полный audio parity не заявлен.
   [Receipt C4](reports/2026-12-11-audio-contacts.json).
+- Последующие сообщения о W/лестнице/камере проверены по SDK и тремя новыми
+  regressions:768ordinary/692unique/76reused/fmt/Clippy PASS. Production и
+  опубликованная сборка не менялись. [Проверка](reports/2026-12-11-audio-observations.md).
 - Ниже предыдущие checkpoints; указанные там следующие шаги относятся к
   моменту записи. Текущие задачи агентов: CONTENT008 и GPU009.
 - INT007/C3: приняты CONTENT007 PR15 и GPU008 PR14; source45d7b869,
@@ -1519,3 +1522,28 @@ UI ещё не реализован. CONTENT008/GPU009 готовы как сл�
 Tile приCLIMB и silence наCamera17 проверяются отдельно по SDK+regressions;
 менять source правила только ради звука на каждое нажатие нельзя. На момент
 этой записи production не менялся, новые regression tests ещё выполняются.
+
+## Audio user observations — 11 декабря 2026
+
+Source audit и три meaningful regressions завершены:768ordinary/692unique/
+76reused, fmt и Clippy workspace/all-targets/locked/-Dwarnings PASS10.58s.
+Независимый test/source review без P1/P2; исправлена точность одного комментария
+о camera positive control, без изменения операций теста. Rust production после
+d4dad7ef не менялся: повторять release/GPU/банковый output не требовалось.
+
+Короткие W: realPlayer+raisedAABB+probe+phase+tracker,8acceptedticks≈0.6м,
+due4/request0 еслиdeadlineвidle; такиеже8ticksсdeadline=>4Walk. Затем удержание
+даётWalkна140. Возможность тишины следует SDKtimestamp-before-gates, не
+доказательство точной клавиатурной последовательности пользователя.
+CLIMB: SDK явноTile, а неWood_Static геометрии; неизменныйbankTilealiases
+ведётвoriginalWalkdefinition10/22nonnullclips. CameraSmall17 исключенаизmask:
+miss+CCTgrounded=>materialNone; positive layer16 control возвращаетMetal.
+Соседняяeligibleстена/пол можетдатьдругойзвук; always-silentнеобещается.
+
+Подробные source anchors и границы:
+reports/2026-12-11-audio-observations.md. Логи:
+Agent1 outputs/audio-c4-observations-tests.log и -clippy.log.
+Actual user key trace/Unity run на этойпозе не выполнялся. Не добавлен
+искусственный звук на каждоеW и не заменён sourceTile приCLIMB. Exact-head
+CI запускается этим checkpoint автоматически; проверить свежий HEAD/run при
+продолжении. C4 source PR48675691220 уже4/4SUCCESS, new tests не ослаблены.

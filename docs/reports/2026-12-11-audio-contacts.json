@@ -325,7 +325,7 @@
     "Native fixed60 observer differs from source frame Update/Time.time and f32 timing",
     "Finite terrain/PhysX geometry/contact boundary and moving attached3D/Unity DSP are not proven",
     "Original positive gameplay trace covers Tile floor; original terrain field262144centres and synthetic routes tested separately; not every original surface traced in game",
-    "New user short-W/camera/ladder observations being checked separately; no guessed sound substitutions",
+    "Short-W, ladder and Camera17 observations checked by pinned source audit and3new regression tests; actual user key trace/Unity pose not reproduced; see2026-12-11-audio-observations.md",
     "No full-port completeness, physical hearing or weak-PC60FPS claim"
   ],
   "next": "CONTENT008/GPU009 external assignments; investigate short taps/camera/ladder; material/lighting contracts next; TERRAIN-QA-001 queued"
