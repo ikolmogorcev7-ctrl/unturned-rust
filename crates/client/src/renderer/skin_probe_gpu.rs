@@ -18,6 +18,71 @@ use std::{error::Error, fs, path::PathBuf};
 const FROZEN: &str = include_str!("../../../../docs/agents/agent-3/gpu012/fixtures.json");
 const BASE: &str = "b634ab4417729dc8ed8decbf9aee72819742cfd6a189a76e27febf9eb11526fb";
 
+// GPU-013's test-only bridge calls the accepted implementation. Neither the old
+// codec/oracle modules nor the standalone GPU-012 fixture path are changed.
+pub(super) type DrawSkinExpected = ([f64; 3], [f64; 3], [f64; 3]);
+
+pub(super) fn draw_pack(
+    palette: &[[f32; 16]],
+    positions: &[[f32; 3]],
+    indices: &[[u16; 4]],
+    weights: &[[f32; 4]],
+) -> Result<[Vec<u8>; 3], String> {
+    if positions.len() != indices.len() || positions.len() != weights.len() {
+        return Err("draw skin channel counts".into());
+    }
+    let vertices: Vec<_> = positions
+        .iter()
+        .zip(indices)
+        .zip(weights)
+        .map(|((&position, &indices), &weights)| codec::RawVertex {
+            position,
+            indices: indices.map(u32::from),
+            weights,
+        })
+        .collect();
+    let pack = codec::pack(palette, &vertices)?;
+    Ok([pack.header.to_vec(), pack.palette, pack.vertices])
+}
+
+pub(super) fn draw_validate(header: &[u8], palette: &[u8], vertices: &[u8]) -> Result<(), String> {
+    codec::validate(header, palette, vertices).map(|_| ())
+}
+
+pub(super) fn draw_evaluate(
+    palette: &[[f32; 16]],
+    position: [f32; 3],
+    indices: [u32; 4],
+    weights: [f32; 4],
+) -> Result<DrawSkinExpected, String> {
+    let v = oracle::evaluate(palette, position, indices, weights)?;
+    Ok((v.xyz, v.s, v.t))
+}
+
+pub(super) fn draw_decode_output(
+    bytes: &[u8],
+    count: usize,
+    stride: usize,
+) -> Result<Vec<[f32; 3]>, String> {
+    codec::decode_output(bytes, count, stride).map_err(|e| format!("GPU012 transport: {e:?}"))
+}
+
+pub(super) fn draw_measure(
+    name: &str,
+    positions: &[[f32; 3]],
+    expected: &[DrawSkinExpected],
+) -> Result<Value, String> {
+    let expected: Vec<_> = expected
+        .iter()
+        .map(|&(xyz, s, t)| oracle::Expected { xyz, s, t })
+        .collect();
+    serde_json::to_value(measure(name, positions, &expected)?).map_err(|e| e.to_string())
+}
+
+pub(super) fn draw_sources() -> Value {
+    sources()
+}
+
 fn compare_snapshot(actual: &Value, frozen: &Value, path: &str) -> Result<(), String> {
     match (actual, frozen) {
         (Value::Number(a), Value::Number(b)) => {
