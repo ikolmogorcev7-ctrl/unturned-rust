@@ -1,4 +1,26 @@
-# Агент №3: GPU-013
+# Агент №3: GPU-014
+
+Task: GPU-014
+Owner: Agent3
+Status: production-compiled API implementation; GPU014 NOT RUN
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df
+
+Started clean9a3a53ca; ff-only merge exact assigned commit succeeded. NO fetch,
+prune or gc (shared Git common dir already updated by leading). Read current
+AGENTS/TASKS/DEPENDENCIES/PROGRESS/ARCHITECTURE, assignmentGPU014 and
+CHARACTER_DRAW_V1/native rig/instance contracts. EnvironmentProbe PASS own Agent3 D.
+Reusable optional EXISTING Renderer native CPU position/tint indexed draw; no
+compute requirement/device/version change, no oldprobe edit, no Desktop promotion.
+Initial normal check found missing explicit nested module paths; corrected.
+Second normalcheckPASS2.73s with unused optional-entrypoint warnings pending cleanup.
+CPU/GPU/fullworkspace/release acceptance NOT RUN yet. Next: finish test handoff,
+run CPU/fixed reference gates, bounded hardware +software/affected regressions.
+
+## Предыдущий GPU-013 — принят PR25 / INT012
+
+Ниже historical checkpoint; active task GPU014.
 
 Task: GPU-013
 Owner: Agent3
