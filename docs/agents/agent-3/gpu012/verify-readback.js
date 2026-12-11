@@ -31,10 +31,13 @@ function stable(value){
     return '{'+Object.keys(value).sort().map(function(key){return JSON.stringify(key)+':'+stable(value[key]);}).join(',')+'}';
 }
 function ownFile(file){
-    var allowed='D:\\UnturnedRust\\agents\\agent-3\\';
+    // Lead integration and worker artifacts remain in their isolated D runtimes.
+    // This only permits reading evidence; the optional writer below stays Agent3.
+    var allowed=['D:\\UnturnedRust\\agents\\agent-1\\','D:\\UnturnedRust\\agents\\agent-3\\'];
     var resolved=fs.realpathSync(path.resolve(file));
-    insist(resolved.toLowerCase().indexOf(allowed.toLowerCase())===0,'Input must resolve inside own Agent3 D runtime');
-    insist(fs.statSync(resolved).size<=16*1024*1024,'Artifact exceeds16MiB audit budget');
+    insist(allowed.some(function(root){return resolved.toLowerCase().indexOf(root.toLowerCase())===0;}),'Input must resolve inside lead or renderer D runtime');
+    var info=fs.statSync(resolved);
+    insist(info.isFile()&&info.size<=16*1024*1024,'Artifact must be a regular file within16MiB audit budget');
     return resolved;
 }
 function read(file){return JSON.parse(fs.readFileSync(file,'utf8'));}
