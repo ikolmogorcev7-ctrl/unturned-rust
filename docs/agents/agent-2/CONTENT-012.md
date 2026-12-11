@@ -80,3 +80,55 @@ First observed (not preselected) source-only payload fingerprints:
 1818 `d7183d7bf1b8d04e1f3655eff07f7606d9a8e9fb5c4bae784bfbbe16d3aa43d2`;
 pair `dc8294550dc5bfedc519f68276d9662fd5a428ed5a43c41ce524197c69cbe733`.
 Final acceptance will freshly recheck these without replacing accepted baselines.
+
+## Checked checkpoint / commands
+
+Implementation + tested Rust head:
+`d629416e3651d533478903429e8554d2ef7121b3e84aed4c1612c17547a1bf79`.
+Only own notes/receipt will follow if final source repeat succeeds.
+New synthetic46/0fail/0ignored PASS0.75s:7handwritten-source fixtures,
+8attributes,14influences,8identity joins,9whole-geometry tests. Independent
+read-only final source review of this exact head found no P1/P2.
+Path ownership17files PASS, policy117cases PASS. preflight diff exact visibility only.
+
+Final checks already completed on this source head:
+- `tools/dev.ps1 -Agent 2 -CargoArgs @('fmt','--all','--','--check')` PASS.
+- `tools/dev.ps1 -Agent 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')` PASS7.98s.
+- `tools/dev.ps1 -Agent 2 -CargoArgs @('test','--workspace','--locked')` PASS1094ordinary/40ignored/0fail (includes46new; old tests are fresh regressions, not new source proof).
+- `tools/dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--no-default-features','--lib','--locked')` PASS149/0fail13.61s.
+
+Release PASS3m07s and final opt-in repeat PASS129.33s (compile1m37s separate).
+Two fresh content-012-final-v1/v2.json41412B each,
+SHA256 `e5fd94838273f3811b6e0d4d1814d89a483ce02149e9de72b2705f99d9d99bf5`.
+All bits/presence/order/submesh facts/influences equal; C008..C011 direct typed
+canonical projections and C011 raw keys unchanged. All four source/reference files
+rehash unchanged. Actual new counters:77304decoded/62744retained/49048transferred
+attribute+index/13440prefix-copy/20864fixed4-transient/5216legacyUV0-duplicate/
+47344resident/7320source-index B;902owned source stringB. No RSS claim.
+Two new geometry callbacks plus2old Mesh reads; not two total reads of combined import.
+Independent bounded Node metadata/profile/fingerprints verification PASS;
+metadata-only content-012-receipt.json21412B; no numeric original arrays.
+Workspace count1094invocations/982unique/112reused/40ignored,46newgeometry tests.
+Logs are own Agent2
+outputs/content-012-{fmt-final,clippy-final,workspace,no-default,release}.log.
+Final original uses separate explicit accepted baseline variables
+UNTURNED_C008/C009/C010/C011_BASELINE_REPORT and fresh
+UNTURNED_CHARACTER_GEOMETRY_PREFIX=content-012-final. Source root remains readonly
+D:/SteamLibrary/steamapps/common/Unturned; TEMP/cache/outputs own Agent2 runtime.
+
+Exact final original command (historical prefix already exists; choose a NEW one to rerun):
+
+```powershell
+$env:UNTURNED_ORIGINAL_ROOT='D:\SteamLibrary\steamapps\common\Unturned'
+$env:UNTURNED_C008_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-008-final-v1.json'
+$env:UNTURNED_C009_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-009-final-v1.json'
+$env:UNTURNED_C010_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-010-final-v1.json'
+$env:UNTURNED_C011_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-011-final-v1.json'
+$env:UNTURNED_CHARACTER_GEOMETRY_PREFIX='content-012-final'
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--test','original_character_geometry','--locked','--','--ignored','--nocapture')
+```
+
+The recorded invocation redirected the complete log to own
+outputs/content-012-original-final.log and checked LASTEXITCODE immediately.
+First probe and final acceptance are separate artifacts; probe failure never
+substitutes final PASS. Receipt/verifier and source checks do not decode a pose.
