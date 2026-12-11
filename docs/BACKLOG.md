@@ -86,8 +86,8 @@ ID/GUID generation, сборку и playtest через UI; нестандарт
 SHA256d933b1aa8dc609c38aad9e0baa1dfaa2a26e263eb0ebadb6ae7293d75257275e.
 Это наблюдение preview, не подтверждение дефекта оригинального Unturned.
 
-Вернуться на графическом этапе после текущего AUDIOC4 checkpoint; не менять
-активное задание GPU009 автоматически. Отдельно сравнить с matching original:
+Графический этап начат после AUDIOC4 checkpoint; не менять
+активное задание GPU010 автоматически. Отдельно сравнить с matching original:
 высоты/разрешение и интерполяцию, диагонали сетки, normals и стыки tiles;
 веса splat layers, исходные scale/tiling/UV, смешивание/фильтрацию/mips и
 terrain shader. Проверить ту же камеру и разрешение вблизи/вдали и в движении.
@@ -98,3 +98,11 @@ terrain shader. Проверить ту же камеру и разрешени�
 captures и numerical height/seam checks, отсутствие трещин/новых проходов и
 подтверждённое смешивание слоёв, измеренные GPU/CPU/memory costs. Пока штатный
 terrain — preview; полный original terrain shader и визуальный parity не приняты.
+
+Подэтап TERRAIN-QA001A выполнен11декабря: source4м/native65² без coarsening,
+1028raw seams/4225heights/24576render vertices exact; generic fractional grid
+cache/preview↔engine rounding исправлен. Текущий Tutorial4м и frozen кадр прежние.
+Custom material→shader/raw UV подтверждены source audit; runtime sampler/variant,
+Unity interpolation и matching visual capture остаются открытыми. Это не закрытие
+плавности переходов материалов. [Receipt](reports/2026-12-11-terrain-grid.json),
+[source audit](reports/2026-12-11-landscape-source.md), [контракт](TERRAIN.md).

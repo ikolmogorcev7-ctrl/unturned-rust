@@ -11,9 +11,13 @@
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 - CONTENT009/GPU010 выполняются в других чатах, подтверждено пользователем.
-  Ведущий параллельно делает TERRAIN-QA001A: source/grid audit и устранение
-  generic rounding mismatch cache/preview↔engine. Текущий Tutorial4m не coarsened;
-  visual shader/sampler parity остаётся открытой. Validation нового fix в работе.
+  Ведущий завершил TERRAIN-QA001A: source/grid audit и canonical coordinates
+  cache/preview↔engine. Source262d75e/tree428f8f45:846ordinary/752unique/94reused,
+  149no-default, original4225heights/1028edges/24576vertices, fmt/Clippy/release
+  и exact CI48692604641(4/4) PASS. Current Tutorial4m/frozen PNG не меняются.
+  D entrypoint теперь запускает releases/terrain-grid-262d75e; IMMEDIATE/366clips
+  startup PASS. Visual shader/sampler и Unity interpolation parity остаются открытыми.
+  [Receipt terrain](reports/2026-12-11-terrain-grid.json); [контракт](TERRAIN.md).
 - Текущий INT008: приняты CONTENT008/PR17 и GPU009/PR16; sourcec26a2fd1,
   treea039d72b равен testedcandidate7fe2a4c.819ordinary/735unique/84reused/
   fmt/Clippy/release2m09s/freshcharacterrepeat7.47s PASS, exactmergedCI48685147504
@@ -1608,3 +1612,38 @@ artifacts иpublishedrelease/entrypoint hashes. Выявлен и исправл
 раздел TASKS «Владение файлами»: теперь он повторяет точные character/probe
 whitelists9/10, прежнее разрешение GPU007/build.rs не используется. После code40
 менялись только docs/receipt/notes; новые Rust/GPU проверки не повторялись.
+
+## TERRAIN-QA-001A: исходная сетка и точные координаты — 11 декабря 2026
+
+Проверен SDK c8f74c43: Tutorial использует исходный шаг4м; native65×65 —
+участок256×256м, а не уменьшенный целый tile. Четыре heightmap по132098байт:
+1028общих edge-pairs,4225heights/4356source references и24576render-prefix
+vertices совпали; source hashes до/после неизменны. Unity TerrainCollider
+interpolation между samples этим не доказана.
+
+Найден generic rounding mismatch: origin2999.7/spacing1.3/index197 давал
+3255.7998046875 в preview и3255.800048828125 в engine. Source262d75e,
+tree428f8f454e58d11978973c5b237c40eb3ce63bbbecdcab9d81323fc73230b559:
+Terrain.validate/vertex и fallible bounded assembler теперь используют общую
+native f64→f32 формулу. Старый несовпадающий fractional prefix требует reimport;
+schema2 fields прежние. Tutorial4m/текстуры/физические поверхности/аудио/solver
+не менялись, новой работы в fixed tick нет. Independent review безP1/P2.
+
+846ordinary/752unique/94reused (7новых),149no-default, original opt-in1.92s,
+fmt/Clippy48.51s/release2m01s PASS. ExactPR CI48692604641 —4/4SUCCESS:
+ownership, Windows, Ubuntu24.04/Vulkan, MSRV1.88. Real Vulkan startup3frames
+640×360/validation errors0, motion/contact errors0; frozen PNG побайтно прежний
+0e41e558…. Это startup/frozen proof; полный GPU suite/звук движения/FPS здесь
+не измерялись повторно. Прежняя C4 playback проверка имеет свой receipt.
+
+Опубликован отдельный D release terrain-grid-262d75e, старый сохранён.
+Обычный play-tutorial.cmd entry3frames/IMMEDIATE/366clips/startup PASS;
+F3/uncapped сохранены, Desktop stub на C не записывался. Scene/bank/C1/effective/C2,
+Cargo.lock/SDK notices hashes прежние, original assets в Git не добавлены.
+
+Source audit установил custom landscape material→shader и raw control UV;
+height/Fade blend отличается от baked preview. Runtime variant/sampler/mips,
+matching original pose и visual parity ещё открыты. TERRAIN-QA001 целиком
+не закрыт. Контракт TERRAIN.md, audit reports/2026-12-11-landscape-source.md,
+точные артефакты и границы reports/2026-12-11-terrain-grid.json. CONTENT009/GPU010
+продолжаются в других чатах; их файлы не менялись, main/PR1draft не объединены.
