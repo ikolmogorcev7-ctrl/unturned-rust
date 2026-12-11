@@ -52,3 +52,12 @@ Dependency proposal: no dependency additions; shared skeleton/skin/animation DTO
 source-presence proof/decoder support remains explicit prerequisite before runtime skinning/cache changes.
 Next: original typed results, independent review, required fmt/Clippy/workspace/release checks,
 new draft PR with Task line (PR15 not reused), final-head CI and lead acceptance. Do not merge.
+
+Checkpoint2: read-only review found upstream packed NumItems allocation before bounds.
+Fixed with exact two objectSHA+size pins BEFORE stripped mesh decoder and all-source
+immutable hashed snapshots; unknown stripped payloads explicitly Unsupported before decode.
+Snapshot lifetime covers hash+decode; source still checked pre/post. Added pin/snapshot tests.
+Selected clip observedname+legacy flags checked, nestedblockers accurate, source budget work named
+payload_source_bytes. Fresh Clippy workspace/all-targets/-Dwarnings PASS after fixes;
+full final tests/original repeat still pending. Preliminary typed proof:464/188vertices,
+16bindposes/palette each; Idle_Stand/Move_Walk30Hz/1s, no animation evaluation.

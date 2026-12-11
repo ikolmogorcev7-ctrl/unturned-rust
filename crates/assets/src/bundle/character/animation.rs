@@ -1411,8 +1411,10 @@ mod tests {
 
     #[test]
     fn animation_curve_reference_and_key_budgets_are_aggregate() {
-        let mut limits = AnimationAuditLimits::default();
-        limits.maximum_curves = 1;
+        let limits = AnimationAuditLimits {
+            maximum_curves: 1,
+            ..Default::default()
+        };
         let tree = object(vec![
             (
                 "m_PositionCurves",
@@ -1425,8 +1427,10 @@ mod tests {
                 .unwrap_err()
                 .contains("curves budget")
         );
-        limits = AnimationAuditLimits::default();
-        limits.maximum_keyframes = 1;
+        let limits = AnimationAuditLimits {
+            maximum_keyframes: 1,
+            ..Default::default()
+        };
         let tree = object(vec![(
             "m_PositionCurves",
             TypeValue::Array(vec![curve("A", vec![object(vec![]), object(vec![])])]),
@@ -1436,8 +1440,10 @@ mod tests {
                 .unwrap_err()
                 .contains("keyframes budget")
         );
-        limits = AnimationAuditLimits::default();
-        limits.maximum_references = 1;
+        let limits = AnimationAuditLimits {
+            maximum_references: 1,
+            ..Default::default()
+        };
         let tree = object(vec![(
             "m_PPtrCurves",
             TypeValue::Array(vec![object(vec![(
@@ -1454,8 +1460,10 @@ mod tests {
 
     #[test]
     fn animation_packed_and_string_limits_precede_hash_and_fact_cloning() {
-        let mut limits = AnimationAuditLimits::default();
-        limits.maximum_packed_bytes = 3;
+        let mut limits = AnimationAuditLimits {
+            maximum_packed_bytes: 3,
+            ..Default::default()
+        };
         let tree = object(vec![
             ("m_AnimData", bytes(&[1, 2])),
             ("other", bytes(&[3, 4])),
@@ -1483,8 +1491,10 @@ mod tests {
 
     #[test]
     fn animation_metadata_and_depth_publication_caps_are_enforced() {
-        let mut limits = AnimationAuditLimits::default();
-        limits.maximum_metadata_bytes = 1;
+        let limits = AnimationAuditLimits {
+            maximum_metadata_bytes: 1,
+            ..Default::default()
+        };
         assert!(
             audit_animation(&object(vec![]), limits)
                 .unwrap_err()
@@ -1646,8 +1656,10 @@ mod tests {
             };
             2
         ];
-        let mut limits = AnimationAuditLimits::default();
-        limits.maximum_references = 1;
+        let mut limits = AnimationAuditLimits {
+            maximum_references: 1,
+            ..Default::default()
+        };
         assert!(
             audit_parsed_animation(&clip, limits)
                 .unwrap_err()

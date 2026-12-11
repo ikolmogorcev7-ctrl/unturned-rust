@@ -140,10 +140,10 @@ pub fn audit_skin(mesh: &TypeValue, limits: SkinLimits) -> Result<SkinAudit, Str
         .flatten();
     let root_count = field(mesh, "m_VertexCount")?;
     let count = nested_count.or(root_count).map(unsigned).transpose()?;
-    if let (Some(nested), Some(root)) = (nested_count, root_count) {
-        if unsigned(nested)? != unsigned(root)? {
-            return Err("Conflicting source Mesh vertex counts".into());
-        }
+    if let (Some(nested), Some(root)) = (nested_count, root_count)
+        && unsigned(nested)? != unsigned(root)?
+    {
+        return Err("Conflicting source Mesh vertex counts".into());
     }
     let vertex_count = count
         .map(|count| bounded_count(count, limits.max_vertices, "vertex"))
@@ -571,12 +571,13 @@ fn bind_pose(values: [f64; 16], storage: BindPoseStorage, width: u8) -> Result<B
         if pivot < 0.0 {
             sign = -sign;
         }
-        for row in column + 1..4 {
-            let factor = rows[row][column] / pivot;
-            for index in column + 1..4 {
-                rows[row][index] -= factor * rows[column][index];
+        let pivot_values = rows[column];
+        for row in rows.iter_mut().skip(column + 1) {
+            let factor = row[column] / pivot;
+            for (value, pivot_value) in row.iter_mut().zip(pivot_values).skip(column + 1) {
+                *value -= factor * pivot_value;
             }
-            rows[row][column] = 0.0;
+            row[column] = 0.0;
         }
     }
     let magnitude = log_abs.exp();
@@ -819,6 +820,14 @@ mod tests {
         let pose = bind_pose(reflection, BindPoseStorage::TypeTreeNamedE00RowMajor, 1).unwrap();
         assert_eq!(pose.values[3], 27.0);
         assert!(pose.determinant.unwrap() < 0.0);
+        // A row permutation of L*U with unit lower L and U diagonal 2,3,5,7.
+        // The determinant is -210 independently of the elimination algorithm.
+        let coupled = [
+            0.0, 6.0, 1.0, 11.0, 4.0, 5.0, 6.0, 1.0, 6.0, 0.0, 19.0, 1.0, 2.0, 1.0, 4.0, 0.0,
+        ];
+        let pose = bind_pose(coupled, BindPoseStorage::TypeTreeNamedE00RowMajor, 2).unwrap();
+        assert_eq!(pose.values, coupled);
+        assert!((pose.determinant.unwrap() + 210.0).abs() < 1.0e-9);
         let mut singular = identity();
         singular[5] = 0.0;
         assert!(bind_pose(singular, BindPoseStorage::CoreFlatSerializedOrder, 1).is_err());

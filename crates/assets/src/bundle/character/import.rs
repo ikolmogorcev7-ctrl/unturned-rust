@@ -7,6 +7,7 @@ use unity_rs_core::{
 };
 
 const RESOURCE_PATH: &str = "characters/player_client";
+type QueuedNode = (Key, Option<usize>, usize, usize, Option<Key>);
 const MAX_REPORT: usize = 32 * 1024 * 1024;
 struct CountReport(usize);
 impl Write for CountReport {
@@ -58,6 +59,9 @@ pub struct AnimationInput {
 }
 #[derive(Debug, Serialize)]
 pub struct ClipAudit {
+    pub animation_slot: usize,
+    pub expected_sdk_name: &'static str,
+    pub observed_name_matches: Option<bool>,
     pub source: CharacterIdentity,
     pub evidence: Option<animation::AnimationAudit>,
     pub blocker: Option<String>,
@@ -77,7 +81,7 @@ pub struct CharacterAudit {
     pub clips: Vec<ClipAudit>,
     pub blockers: Vec<String>,
     pub space: &'static str,
-    pub tree_source_bytes: u64,
+    pub payload_source_bytes: u64,
     pub hashed_object_bytes: u64,
 }
 fn scene_limits() -> SceneReadLimits {
@@ -147,8 +151,7 @@ fn key_by_id(r: &Reader<'_>, id: &CharacterIdentity) -> ImportResult<Key> {
 }
 fn build(r: &mut Reader<'_>) -> ImportResult<CharacterAudit> {
     let root = r.bundle.container(RESOURCE_PATH, 1)?;
-    let mut queue: VecDeque<(Key, Option<usize>, usize, usize, Option<Key>)> =
-        VecDeque::from([(root, None, 0usize, 0usize, None)]);
+    let mut queue: VecDeque<QueuedNode> = VecDeque::from([(root, None, 0usize, 0usize, None)]);
     let mut visited = BTreeSet::new();
     let mut nodes: Vec<BoneNode> = Vec::new();
     let mut node_components = Vec::new();
@@ -365,15 +368,15 @@ fn build(r: &mut Reader<'_>) -> ImportResult<CharacterAudit> {
                         Ok(e) => (Some(e), None),
                         Err(e) => (None, Some(e)),
                     };
-                    if let Some(e) = &evidence {
-                        if let Err(error) = validate_palette_join(
+                    if let Some(e) = &evidence
+                        && let Err(error) = validate_palette_join(
                             &palette,
                             nodes.len(),
                             e.bind_pose_count,
                             e.skin.as_ref().map(|s| s.bone_indices.as_slice()),
-                        ) {
-                            blocker = Some(error);
-                        }
+                        )
+                    {
+                        blocker = Some(error);
                     }
                     skins.push(SkinBinding {
                         node,
@@ -444,22 +447,45 @@ fn build(r: &mut Reader<'_>) -> ImportResult<CharacterAudit> {
     for a in &animations {
         if a.node == third {
             for c in a.clips.iter().filter(|c| [0, 3].contains(&c.ordinal)) {
-                if let Some(source) = &c.target {
-                    if selected.insert((source.serialized_file.clone(), source.path_id.clone())) {
-                        if clips.len() >= 2 {
-                            return Err("Clip selection exceeds2".into());
-                        }
-                        let key = key_by_id(r, source)?;
-                        let (evidence, blocker) = match read_clip(r, key) {
-                            Ok(e) => (Some(e), None),
-                            Err(e) => (None, Some(e)),
-                        };
-                        clips.push(ClipAudit {
-                            source: source.clone(),
-                            evidence,
-                            blocker,
-                        });
+                if let Some(source) = &c.target
+                    && selected.insert((source.serialized_file.clone(), source.path_id.clone()))
+                {
+                    if clips.len() >= 2 {
+                        return Err("Clip selection exceeds2".into());
                     }
+                    let key = key_by_id(r, source)?;
+                    let (evidence, blocker) = match read_clip(r, key) {
+                        Ok(e) => (Some(e), None),
+                        Err(e) => (None, Some(e)),
+                    };
+                    let expected_sdk_name = if c.ordinal == 0 {
+                        "Idle_Stand"
+                    } else {
+                        "Move_Walk"
+                    };
+                    let observed_name_matches = evidence
+                        .as_ref()
+                        .and_then(|e| e.name.value.as_ref().map(|name| name == expected_sdk_name));
+                    if observed_name_matches != Some(true) {
+                        blockers.push(format!(
+                            "Animation slot{} does not confirm SDK name {expected_sdk_name}",
+                            c.ordinal
+                        ));
+                    }
+                    if evidence.as_ref().and_then(|e| e.legacy.value) != Some(true) {
+                        blockers.push(format!(
+                            "Animation slot{} legacy flag is not confirmed true",
+                            c.ordinal
+                        ));
+                    }
+                    clips.push(ClipAudit {
+                        animation_slot: c.ordinal,
+                        expected_sdk_name,
+                        observed_name_matches,
+                        source: source.clone(),
+                        evidence,
+                        blocker,
+                    });
                 }
             }
         }
@@ -471,13 +497,13 @@ fn build(r: &mut Reader<'_>) -> ImportResult<CharacterAudit> {
         if let Some(b) = &s.blocker {
             blockers.push(format!("Skin node{}: {b}", s.node));
         }
-        if let Some(e) = &s.evidence {
-            if e.status != skin::SkinStatus::Validated {
-                blockers.push(format!(
-                    "Skin node{} status {:?}: {:?}",
-                    s.node, e.status, e.diagnostics
-                ));
-            }
+        if let Some(e) = &s.evidence
+            && e.status != skin::SkinStatus::Validated
+        {
+            blockers.push(format!(
+                "Skin node{} status {:?}: {:?}",
+                s.node, e.status, e.diagnostics
+            ));
         }
         if s.root_bone_status != "resolved" {
             blockers.push(format!(
@@ -494,7 +520,7 @@ fn build(r: &mut Reader<'_>) -> ImportResult<CharacterAudit> {
             e.decode_status == animation::AnimationDecodeStatus::UnsupportedCompressedData
         }) {
             blockers.push(format!(
-                "Clip {} compressed data is not decoded",
+                "Clip {} packed/muscle/streamed inputs are metadata-only; no animation evaluation",
                 c.source.path_id
             ));
         }
@@ -513,7 +539,7 @@ fn build(r: &mut Reader<'_>) -> ImportResult<CharacterAudit> {
         clips,
         blockers,
         space: "Raw Unity local TRS and mesh bind space; no Z reflection, pose evaluation or runtime reparenting applied",
-        tree_source_bytes: r.tree_bytes,
+        payload_source_bytes: r.tree_bytes,
         hashed_object_bytes: r.hashed_bytes,
     })
 }
@@ -539,21 +565,6 @@ pub fn validate_palette_join(
     }
     Ok(())
 }
-#[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn palette_size_is_checked_in_addition_to_mesh_validity() {
-        assert!(validate_palette_join(&[0, 1], 2, Some(3), Some(&[2])).is_err());
-        assert!(validate_palette_join(&[0, 1], 2, Some(2), Some(&[0, 1])).is_ok());
-    }
-    #[test]
-    fn palette_transform_and_vertex_indices_must_resolve() {
-        assert!(validate_palette_join(&[0, 2], 2, Some(2), None).is_err());
-        assert!(validate_palette_join(&[0], 1, Some(1), Some(&[-1])).is_err());
-        assert!(validate_palette_join(&[0], 1, None, None).is_err());
-    }
-}
 /// Audits at most two original body meshes and two authored clip slots. No files are modified.
 pub fn audit_original_character(root: &Path, scratch: &Path) -> ImportResult<CharacterAudit> {
     let root = crate::source_io::plain_directory(root)?;
@@ -565,8 +576,8 @@ pub fn audit_original_character(root: &Path, scratch: &Path) -> ImportResult<Cha
     for &p in SOURCE_FILES {
         before.push(crate::source_io::fingerprint(&root, p, 128 * 1024 * 1024)?);
     }
-    let bundle = open_resources(&root, &scratch)?;
-    let mut r = Reader::new(&bundle);
+    let source = open_resources(&root, &scratch, &before)?;
+    let mut r = Reader::new(&source.bundle);
     let mut audit = build(&mut r)?;
     for (p, expected) in SOURCE_FILES.iter().zip(&before) {
         let after = crate::source_io::fingerprint(&root, p, 128 * 1024 * 1024)?;
@@ -589,4 +600,20 @@ pub fn write_original_character_audit(
     let audit = audit_original_character(&root, scratch)?;
     crate::source_io::save_json_new(&audit, &root, &output, MAX_REPORT)?;
     Ok(audit)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn palette_size_is_checked_in_addition_to_mesh_validity() {
+        assert!(validate_palette_join(&[0, 1], 2, Some(3), Some(&[2])).is_err());
+        assert!(validate_palette_join(&[0, 1], 2, Some(2), Some(&[0, 1])).is_ok());
+    }
+    #[test]
+    fn palette_transform_and_vertex_indices_must_resolve() {
+        assert!(validate_palette_join(&[0, 2], 2, Some(2), None).is_err());
+        assert!(validate_palette_join(&[0], 1, Some(1), Some(&[-1])).is_err());
+        assert!(validate_palette_join(&[0], 1, None, None).is_err());
+    }
 }
