@@ -35,12 +35,16 @@ pub(crate) struct CandidateReport {
     pub allocation_attempts: u32,
     pub candidate_buffer_objects_created: u32,
     pub peak_old_plus_candidate_buffer_objects: u32,
+    /// Logical VkBuffer sizes, including the final unbound buffer on failure.
+    pub candidate_buffer_logical_bytes: u64,
+    pub peak_old_plus_candidate_buffer_logical_bytes: u64,
     pub candidate_allocations_created: u32,
     pub candidate_allocation_bytes: u64,
-    pub candidate_logical_bytes: u64,
+    /// Logical sizes of buffers with successfully allocated memory only.
+    pub candidate_allocation_backed_logical_bytes: u64,
     pub peak_old_plus_candidate_allocations: u32,
     pub peak_old_plus_candidate_allocation_bytes: u64,
-    pub peak_old_plus_candidate_logical_bytes: u64,
+    pub peak_old_plus_candidate_allocation_backed_logical_bytes: u64,
     pub prospective_old_plus_candidate_allocations: u32,
     pub prospective_old_plus_candidate_allocation_bytes: u64,
     pub prospective_old_plus_candidate_logical_bytes: u64,
@@ -151,9 +155,11 @@ impl CharacterGpu {
             other_live_allocations: allocation.other_live_allocations,
             old_character_allocations: allocation.old_character_allocations,
             peak_old_plus_candidate_buffer_objects: allocation.old_character_allocations,
+            peak_old_plus_candidate_buffer_logical_bytes: allocation.old_character_logical_bytes,
             peak_old_plus_candidate_allocations: allocation.old_character_allocations,
             peak_old_plus_candidate_allocation_bytes: allocation.old_character_allocation_bytes,
-            peak_old_plus_candidate_logical_bytes: allocation.old_character_logical_bytes,
+            peak_old_plus_candidate_allocation_backed_logical_bytes: allocation
+                .old_character_logical_bytes,
             ..CandidateReport::default()
         };
         let bytes = plan.bytes();
@@ -252,11 +258,12 @@ impl CharacterGpu {
             position_payload_bytes: bytes.position_payload_bytes as u64,
             index_payload_bytes: bytes.index_payload_bytes as u64,
             guard_bytes: bytes.guard_bytes as u64,
-            logical_bytes: report.candidate_logical_bytes,
+            logical_bytes: report.candidate_allocation_backed_logical_bytes,
             allocation_bytes: report.candidate_allocation_bytes,
             retained_cpu_index_bytes: bytes.retained_index_bytes as u64,
             retained_cpu_mesh_metadata_bytes: bytes.retained_mesh_metadata_bytes as u64,
-            initial_host_write_bytes: report.candidate_logical_bytes + bytes.payload_bytes as u64,
+            initial_host_write_bytes: report.candidate_allocation_backed_logical_bytes
+                + bytes.payload_bytes as u64,
             transient_geometry_heap_packing_bytes: 0,
             pipeline_build_transient_spirv_bytes: pipeline.build_spirv_bytes,
             index_uploads: plan.mesh_count() as u64,
@@ -545,7 +552,19 @@ impl Buffer {
             .old_character_allocations
             .checked_add(buffer_objects)
             .ok_or("GPU014 peak buffer object count overflow")?;
-        if buffer_objects > MAX_STEADY_ALLOCATIONS || total_buffer_objects > 8 {
+        let buffer_logical_bytes = report
+            .candidate_buffer_logical_bytes
+            .checked_add(logical as u64)
+            .ok_or("GPU014 buffer logical byte overflow")?;
+        let total_buffer_logical_bytes = old
+            .old_character_logical_bytes
+            .checked_add(buffer_logical_bytes)
+            .ok_or("GPU014 peak buffer logical byte overflow")?;
+        if buffer_objects > MAX_STEADY_ALLOCATIONS
+            || total_buffer_objects > 8
+            || buffer_logical_bytes > MAX_STEADY_LOGICAL
+            || total_buffer_logical_bytes > 2 * MAX_STEADY_LOGICAL
+        {
             return Err("GPU014 buffer object peak before create".into());
         }
         let mut owner = Self {
@@ -577,6 +596,8 @@ impl Buffer {
             )?;
             report.candidate_buffer_objects_created = buffer_objects;
             report.peak_old_plus_candidate_buffer_objects = total_buffer_objects;
+            report.candidate_buffer_logical_bytes = buffer_logical_bytes;
+            report.peak_old_plus_candidate_buffer_logical_bytes = total_buffer_logical_bytes;
             let req = owner.device.get_buffer_memory_requirements(owner.buffer);
             let kind = (0..props.memory_type_count)
                 .filter(|&i| {
@@ -602,7 +623,7 @@ impl Buffer {
                 .checked_add(req.size)
                 .ok_or("GPU014 allocation byte overflow")?;
             let logical_bytes = report
-                .candidate_logical_bytes
+                .candidate_allocation_backed_logical_bytes
                 .checked_add(logical as u64)
                 .ok_or("GPU014 logical byte overflow")?;
             let all_count = old
@@ -668,10 +689,10 @@ impl Buffer {
             }
             report.candidate_allocations_created = count;
             report.candidate_allocation_bytes = allocation_bytes;
-            report.candidate_logical_bytes = logical_bytes;
+            report.candidate_allocation_backed_logical_bytes = logical_bytes;
             report.peak_old_plus_candidate_allocations = all_count;
             report.peak_old_plus_candidate_allocation_bytes = all_bytes;
-            report.peak_old_plus_candidate_logical_bytes = all_logical;
+            report.peak_old_plus_candidate_allocation_backed_logical_bytes = all_logical;
             owner
                 .device
                 .bind_buffer_memory(owner.buffer, owner.memory, 0)?;

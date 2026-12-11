@@ -36,7 +36,7 @@
     },
     {
       "path": "crates/client/src/renderer/character/gpu.rs",
-      "normalized_LF_sha256": "0bfe5ae3d3a6f6f7dc8032298b1630646ab39ee906b32913c410e8ec6163e87d"
+      "normalized_LF_sha256": "a208046474e91b45e73d9f6d4ca0ee887ec7b0986d61eb0a88fac095e85331e6"
     },
     {
       "path": "crates/client/src/renderer/character/pipeline.rs",
@@ -48,7 +48,7 @@
     },
     {
       "path": "crates/client/src/renderer/character_gpu_tests.rs",
-      "normalized_LF_sha256": "43ab685409ea7e13afd0703b9e069b13f98ed1f76b370db2982dad547cc68347"
+      "normalized_LF_sha256": "8fcd11657f32e54796f868a5e20acdb79f3ea375d369cb79fc84b11c0f74c51f"
     }
   ]
 }

@@ -892,6 +892,13 @@ fn child() {
     assert_eq!(failed.old_character_allocations, 4);
     assert_eq!(failed.peak_old_plus_candidate_allocations, 7);
     assert_eq!(failed.peak_old_plus_candidate_buffer_objects, 8);
+    assert_eq!(failed.candidate_buffer_logical_bytes, 1352);
+    assert_eq!(failed.peak_old_plus_candidate_buffer_logical_bytes, 2704);
+    assert_eq!(failed.candidate_allocation_backed_logical_bytes, 1212);
+    assert_eq!(
+        failed.peak_old_plus_candidate_allocation_backed_logical_bytes,
+        2564
+    );
     assert_eq!(failed.prospective_old_plus_candidate_allocations, 8);
     assert!(!failed.install_succeeded);
     assert_eq!(renderer.character_installations(), 1);
@@ -917,6 +924,11 @@ fn child() {
     let replacement = *renderer.character_candidate_report_for_test();
     assert!(replacement.install_succeeded);
     assert_eq!(replacement.peak_old_plus_candidate_allocations, 8);
+    assert_eq!(replacement.peak_old_plus_candidate_buffer_objects, 8);
+    assert_eq!(
+        replacement.peak_old_plus_candidate_buffer_logical_bytes,
+        2704
+    );
     let new_before = evidence.snapshot(&mut renderer);
     check_snapshot(&new_before, &f, None);
     let positions = position_slices(&f, 0);

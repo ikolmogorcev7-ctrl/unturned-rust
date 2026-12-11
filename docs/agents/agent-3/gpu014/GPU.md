@@ -44,6 +44,16 @@ The fourth unbound VkBuffer already exists while querying its memory requirement
 that controlled failure therefore reaches8 actual VkBuffer objects but7 actual
 VkDeviceMemory allocations. Separate report fields record both object and
 allocation peaks; the prospective allocation count remains8.
+`candidate_buffer_logical_bytes` and
+`peak_old_plus_candidate_buffer_logical_bytes` count every successfully created
+VkBuffer immediately after creation, including that final unbound object. Their
+checked candidate/old+candidate sums must fit2400512/4801024bytes BEFORE creation.
+Separate `candidate_allocation_backed_logical_bytes` and
+`peak_old_plus_candidate_allocation_backed_logical_bytes` advance only after
+vkAllocateMemory succeeds. Prospective allocation totals remain separate and
+unchanged; a failed last allocation therefore includes all four candidate buffer
+sizes in the buffer-object logical peak, but only three in the allocation-backed
+logical peak.
 
 All frame inputs and future counters are checked before the first map; the parent
 also validates before acquiring a swapchain image. The parent's existing preceding

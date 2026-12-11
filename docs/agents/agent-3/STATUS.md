@@ -22,7 +22,11 @@ submission-error tests and rejected legacy/recreate reuse after character GPU er
 Ownership policy132cases PASS. Targeted11CPU PASS/1GPUignored, independent controls
 include Some(legacy) overlay and validated offscreen-floor ordinary geometry.
 Clippy workspace/alltargets/locked-Dwarnings PASS7.14s after routine lint fixes;
-release workspace PASS2m56s. Fullworkspace running; GPU/software NOT RUN yet.
+release workspace PASS2m56s. Fullworkspace1144ordinary/44ignored PASS (build4m08s).
+Pre-GPU checkpoint8255efd; final accounting refinement additionally distinguishes
+logical bytes of unbound VkBuffers (2704B peak) from allocation-backed logical
+bytes (2564B on controlled failure); no shader/reference arithmetic changed.
+GPU/software NOT RUN yet.
 Fixed pre-GPU manifest/cpu-reference/SPIR-V hashes retained in gpu014/; RGB2,
 alpha255/clear-exact/4px margin, worst raw charge3036864B <4MiB. Next: commit
 pre-GPU checkpoint, bounded hardware +software/affected regressions. PR25 merged.
