@@ -2,9 +2,11 @@
 //! See docs/contracts/NATIVE_RIG_V1.md; no original bind-array layout is inferred.
 
 mod affine;
+mod instance;
 mod skin;
 
 pub use affine::Affine;
+pub use instance::{MAX_INSTANCE_RENDERERS, RigFrame, RigInstance, RigRendererFrame};
 pub use skin::{Influences, PreparedSkin, SkinOutput};
 use std::{fmt, sync::Arc};
 
