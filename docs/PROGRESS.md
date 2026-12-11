@@ -26,6 +26,10 @@
   exact239-node class43 context/hash и source SHA до/после совпали. Numeric Mesh
   decoder не вызывался; metadata receipt reports/2026-12-11-rig-layout.json.
   Это exact-source bridge, не автоматический importer и не original animation.
+  CI3a3ed30: MSRV/ownership PASS, stable1.100.1 Clippy нашёл needless_range_loop
+  в serial skin loop, который local1.99.1 не выдавал. Исправлен iter_mut/enumerate
+  без изменения арифметики/waivers; старый общий local run остановлен после
+  Clippy, incomplete test run не считается PASS. Итоговый source проверяется заново.
 - INT009: CONTENT009/PR19 и GPU010/PR18 приняты после independent review безP1/P2.
   Actualmerge67740af2/treeeb649294 равен testedcandidatef9dea468;886ordinary/
   789unique/97reused,149no-default/fmt/Clippy44.18s/release2m04s PASS.

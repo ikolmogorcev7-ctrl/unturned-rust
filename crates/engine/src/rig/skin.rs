@@ -100,8 +100,8 @@ impl PreparedSkin {
         output: &mut SkinOutput,
     ) -> Result<(), RigError> {
         self.check(palette, output)?;
-        for vertex in 0..self.vertex_count() {
-            output.scratch[vertex] = self
+        for (vertex, value) in output.scratch.iter_mut().enumerate() {
+            *value = self
                 .position(palette, vertex)
                 .ok_or(RigError::VertexFailure(vertex))?;
         }
