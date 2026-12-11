@@ -72,5 +72,7 @@
     "Reproducible original lighting/golden witness"
   ],
   "gpu005_closed": false,
-  "ci": "Not yet requested; exact final PR head result separate"
+  "ci": "Draft PR16 created; final exact-head CI result in PR, not local GPU proof",
+  "pr_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/16",
+  "pr_base_at_creation": "d4dad7efc5658cc28c75d5e60b3ff98052e1dc95565ca42a891c43f63c259da7"
 }
