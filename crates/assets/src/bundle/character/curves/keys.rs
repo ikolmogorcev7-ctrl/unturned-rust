@@ -521,13 +521,13 @@ fn ensure_ordinary(clip: &AnimationClip) -> Result<()> {
             || data.streamed.curve_count != 0
             || data.streamed.discrete_curve_count.is_some_and(|n| n != 0)
             || data.streamed.data.count != 0
-            || data.streamed.data.region.len() != 0
+            || !data.streamed.data.region.is_empty()
             || data.dense.frame_count != 0
             || data.dense.curve_count != 0
             || data.dense.samples.count != 0
-            || data.dense.samples.region.len() != 0
+            || !data.dense.samples.region.is_empty()
             || data.constant.values.count != 0
-            || data.constant.values.region.len() != 0
+            || !data.constant.values.region.is_empty()
         {
             return Err(unsupported(
                 "Nonempty streamed/dense/constant/ACL/muscle binding data: no numeric-region materialization or decoder",
