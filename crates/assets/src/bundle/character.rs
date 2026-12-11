@@ -10,6 +10,7 @@ mod import;
 pub mod preflight;
 mod projection;
 pub mod raw_mesh;
+pub mod root_bone;
 pub mod skin;
 pub use import::{
     CharacterAudit, CharacterMeshPreflightAudit, audit_original_character,
