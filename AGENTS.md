@@ -134,11 +134,13 @@ SDK и соответствующего официального контент�
 - Одна назначенная задача — один исполнитель и один PR. Не начинать чужую
   или зависимую задачу без записи назначения ведущим. Текущие назначения:
   CONTENT-007 агента №2 принят через PR15, GPU-008 агента №3 — через PR14.
-  Новые задания: №2 CONTENT-008, №3 GPU-009; не продолжать закрытые поручения.
-  Полные тексты: docs/assignments/CONTENT-008.md и GPU-009.md.
-  GPU009 имеет узкий scope: только test-only brdf_reference и thin renderer export,
-  production shaders/pipeline/scene/build.rs не менять. CONTENT008 готовит
-  character rig/skin/animation audit, не меняет shared cache и аудио ведущего.
+  CONTENT-008 уже принят через PR17, GPU-009 — через PR16. Повторно их не выдавать.
+  Следующие задания: №2 CONTENT-009 (raw Mesh preflight), №3 GPU-010
+  (controlled Vulkan compute/readback). Полные тексты: docs/assignments/CONTENT-009.md
+  и GPU-010.md. GPU010 test-only; разрешена только тонкая compute registration
+  в build.rs и отдельные probe shader/harness, production pipeline не менять.
+  Root codec brdf_probe_contract и oracle остаются у ведущего. CONTENT009
+  не меняет shared cache/Cargo/аудио, сохраняет C008 exact pins до нового proof.
   Границы смотреть в TASKS. GPU-007/008 приняты; production shaders/shared DTO
   не менять до отдельного согласованного контракта GPU-005.
   Существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
@@ -147,9 +149,8 @@ SDK и соответствующего официального контент�
   №2 не меняет audio_inventory/ и
   bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
   отдельных модулях. CLI routing assets временно принадлежит ведущему; №2 может
-  добавить только export своего surface module в assets/lib.rs, который №1
-  не меняет параллельно с CONTENT-008. То же правило для bundle.rs.
-  Во время CONTENT-008 shared helper surface_import/effective.rs зарезервирован
+  менять только character module/tests по whitelist CONTENT009; assets/lib.rs
+  и bundle.rs не требуют изменений этого задания. Shared helper surface_import/effective.rs зарезервирован
   ведущему: только расширение внутренней видимости существующего parser API для
   terrain cache, без дублирования parser и изменения source semantics.
 - Личные checkpoint-заметки вести в `docs/agents/agent-2/` или `agent-3/`:
@@ -169,7 +170,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-008` либо `Task: GPU-009`. CI проверяет владельца путей,
+  `Task: CONTENT-009` либо `Task: GPU-010`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный
@@ -181,11 +182,18 @@ SDK и соответствующего официального контент�
 `tools/dev.ps1 -Agent N -EnvironmentProbe`. Если реальный checkout/branch/base
 отличается от назначения, остановить свои изменения и сообщить ведущему.
 
-После закрытия PR новая задача получает новый PR. По поручению ведущего
+После закрытия PR новая задача получает новый PR.
+Перед выдачей любого задания ведущий сверяет актуальные STATUS обоих агентов,
+точные heads и открытые/закрытые PR с TASKS. Выполненный Task ID не выдаётся
+повторно даже если его старый текст сохранился в чате. Исторический assignment
+помечается выполненным; новый ID получает отдельный файл, scope и prerequisites.
+Повторная пересылка старого задания не является новой работой. CI active_tasks
+не содержит закрытые CONTENT008/GPU009; регрессии проверяют отказ их reuse.
+По поручению ведущего
 разрешена синхронизация своей чистой ветки через `git merge --ff-only
 origin/codex/native-foundation`; перед ней сохранить свои изменения.
 Force/rebase и самостоятельное слияние реализаций по-прежнему запрещены.
-Не добавлять следующие задачи в завершённые PR №2..№15. GPU-005 original shader/
+Не добавлять следующие задачи в завершённые PR №2..№17. GPU-005 original shader/
 lighting остаётся в очереди до подтверждённых source inputs; принятый GPU-007 —
 native Lambert calibration. GPU-008 собирает недостающие versioned inputs,
 не объявляет Standard parity и не вводит неподтверждённый production pipeline.

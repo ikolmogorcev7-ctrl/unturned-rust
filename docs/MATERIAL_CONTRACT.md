@@ -217,3 +217,17 @@ unlit/Standard значений. Это не source shader mapping и не ис�
 новых shared fields нет. Generic RGB допускает finite nonnegative без uppercap,
 поэтому GPU007 обязан явно применить backend0..16 readiness limit доallocations.
 Точный lighting/alpha/UBO/normal-zero contract и приёмка — TASKS GPU007.
+
+## GPU009 и BRDF-PROBE001 — INT008
+
+Принят source-confirmed f64 BRDF1 oracle GPU009,28independentcases/952terms.
+Это test-only математический эталон выбранного specular/linear/high/GGX slice,
+не готовый material shader. Root добавил bounded test-only compute wire codec:
+[BRDF_PROBE_V1](contracts/BRDF_PROBE_V1.md), VERSION1/header16/input112/output320,
+1..64cases/34named outputs. Input f64 policy и явная f32 quantization отделены;
+finite/padding/readback validation не сертифицирует численную правильность.
+
+GPU010 реализует compute/readback и отдельный обоснованный GPU tolerance.
+Новый протокол не дублирует MaterialScene и не меняет его schema/workflows.
+Production material/camera/lighting inputs, installed exact variant/defaults/
+texture sampling и runtime golden по-прежнему отдельные prerequisites GPU005.

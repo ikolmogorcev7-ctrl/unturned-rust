@@ -7,7 +7,9 @@
       "branch_pattern": "^(main|codex/native-foundation|codex/agent-1-core(?:/.*)?)$",
       "task_pattern": null,
       "active_tasks": [],
-      "allowed_prefixes": [""],
+      "allowed_prefixes": [
+        ""
+      ],
       "denied_paths": [],
       "denied_prefixes": []
     },
@@ -15,12 +17,14 @@
       "name": "content",
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
-      "active_tasks": ["CONTENT-008"],
+      "active_tasks": [
+        "CONTENT-009"
+      ],
       "allowed_prefixes": [
-        "crates/assets/src/",
-        "crates/assets/tests/",
-        "crates/dat/src/",
-        "crates/dat/tests/",
+        "crates/assets/src/bundle/character.rs",
+        "crates/assets/src/bundle/character/",
+        "crates/assets/tests/original_character.rs",
+        "crates/assets/tests/original_character_preflight.rs",
         "docs/agents/agent-2/"
       ],
       "denied_paths": [
@@ -40,11 +44,15 @@
       "name": "renderer",
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
-      "active_tasks": ["GPU-009"],
+      "active_tasks": [
+        "GPU-010"
+      ],
       "allowed_prefixes": [
         "crates/client/src/renderer.rs",
-        "crates/client/src/renderer/brdf_reference.rs",
-        "crates/client/src/renderer/brdf_reference/",
+        "crates/client/build.rs",
+        "crates/client/src/renderer/brdf_probe_gpu.rs",
+        "crates/client/src/renderer/brdf_probe_gpu/",
+        "crates/client/src/renderer/brdf_probe.wgsl",
         "docs/agents/agent-3/"
       ],
       "denied_paths": [],

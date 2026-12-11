@@ -1,6 +1,7 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 11 декабря 2026, AUDIOC4 (`d4dad7ef`, PR CI48675691220 4/4SUCCESS).
+Контрольная точка: 11 декабря 2026, INT008 (`c26a2fd1`, treea039d72b),
+root BRDF-PROBE001; прежний AUDIOC4 d4dad7ef остаётся опубликованным runtime.
 Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
@@ -30,8 +31,9 @@ Rust; перенос/удаление этой установки не явля�
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
 CONTENT007 агента №2 принят через PR15 merge45d7b869; GPU008 агента №3 через
-PR14 mergef26f0cdc. Назначены CONTENT008 (character rig/skin/animation audit) и
-GPU009 (test-only source BRDF1 oracle); оба независимы от AUDIOC4 ведущего.
+PR14 mergef26f0cdc. CONTENT008/PR17 и GPU009/PR16 уже приняты через INT008,
+повторно их не запускать. Новые CONTENT009 (raw Mesh preflight) и GPU010
+(controlled Vulkan compute/readback) используют отдельные задания/scopes.
 CONTENT-006/GPU-007 приняты; AUDIOC4 подключил runtime context,
 cooked terrain/source filtering/phase/contact audio adapter к обычному запуску.
 GPU-008 — source audit и minimal shared-input proposal; Cargo/CI/main/cache
@@ -60,6 +62,8 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Runtime surface cache | C1 exactscene/C2 4tiles/C4 collision+witness hashes; immutable settled-static-intact, dense lookup; normal client consumer | General runtime state evaluator/region activation/mutations/editor/holiday context | Владелец — ведущий; COLLISION_SURFACES; cache/surfaces/runtime.rs; client/audio/contacts.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
+| Character import | CONTENT008:30nodes/2meshes/652vertices,16bindposes/palette,2metadata clips30Hz/1s; fresh repeat SHAfb40732b | Bounded raw packed-count/channel proof CONTENT009; installed rootBone и animation evaluator ещё отсутствуют | bundle/character/; agents/agent-2/CONTENT-008-SDK.md; assignments/CONTENT-009.md |
+| BRDF GPU calibration | GPU009 f64 oracle28cases/952terms, independent Decimal/hash verification; root VERSION1 wire codec | Реальный Vulkan f32 shader/readback/guards/sync и отдельный tolerance GPU010; original variant/lighting/golden далее | renderer/brdf_reference.rs; brdf_probe_contract.rs; contracts/BRDF_PROBE_V1.md; assignments/GPU-010.md |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,
 normal-runtime/no-holiday context, immutable validated palette/cells/dependencies.

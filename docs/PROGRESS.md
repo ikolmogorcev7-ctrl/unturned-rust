@@ -10,6 +10,18 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- Текущий INT008: приняты CONTENT008/PR17 и GPU009/PR16; sourcec26a2fd1,
+  treea039d72b равен testedcandidate7fe2a4c.819ordinary/735unique/84reused/
+  fmt/Clippy/release2m09s/freshcharacterrepeat7.47s PASS, exactmergedCI48685147504
+  Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS. Raw/rootBone/animation blockers6
+  сохраняются; playable animated character не заявлен.
+- Root BRDF-PROBE001: test-only bounded compute ABI,10new unique tests×2targets;
+  839ordinary/745unique/94reused/fmt/Clippy PASS, independent review безP1/P2.
+  Shader/GPU execution ещё впереди в GPU010. [Receipt INT8](reports/2026-12-11-integration-8.json).
+- Повторная выдача CONTENT008/GPU009 была ошибкой координации. Assignment8/9
+  архивированы как выполненные; новые CONTENT009/GPU010 имеют отдельные файлы
+  и scopes.46policy cases отклоняют reuse8/9. Перед каждым поручением сверять
+  STATUS/heads/фактические PR. Worker checkouts root не менял.
 - Текущий AUDIOC4: source `d4dad7ef`, tree `922b91d6`;765ordinary/689unique/
   76reused, fmt/Clippy/release/11GPU functions+4children/standalone client PASS.
   PR CI48675691220 —4/4SUCCESS. Автоматический Tile_Static route в original
@@ -22,7 +34,7 @@
   regressions:768ordinary/692unique/76reused/fmt/Clippy PASS. Production и
   опубликованная сборка не менялись. [Проверка](reports/2026-12-11-audio-observations.md).
 - Ниже предыдущие checkpoints; указанные там следующие шаги относятся к
-  моменту записи. Текущие задачи агентов: CONTENT008 и GPU009.
+  моменту записи. Текущие задачи агентов: CONTENT009 и GPU010.
 - INT007/C3: приняты CONTENT007 PR15 и GPU008 PR14; source45d7b869,
   treed7f575df равен testedcandidate8ff1b8e.730ordinary/76reused/38scope/fmt/
   Clippy/release/originalwitness/standaloneclientgraph PASS; CI48579246713
@@ -64,7 +76,7 @@
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
   Прежняя пользовательская сборка `releases/fps-audio-54e247b` сохранена отдельно.
-- CONTENT007/GPU008 приняты; №2 назначен CONTENT008, №3 — GPU009.
+- CONTENT007/GPU008 приняты; CONTENT008/GPU009 также приняты через INT008.
   AUDIOC4 подключён к обычному запуску; ведущий принимает следующие общие
   contracts материалов/освещения по roadmap, не меняет файлы заданий агентов.
   История принятых CONTENT005/GPU006 — INT005; CONTENT006/GPU007 — INT006.
@@ -1547,3 +1559,40 @@ Actual user key trace/Unity run на этойпозе не выполнялся.
 искусственный звук на каждоеW и не заменён sourceTile приCLIMB. Exact-head
 CI запускается этим checkpoint автоматически; проверить свежий HEAD/run при
 продолжении. C4 source PR48675691220 уже4/4SUCCESS, new tests не ослаблены.
+
+## INT008 и исправление повторных поручений — 11 декабря 2026
+
+Проверены exact CONTENT008 headb0f7fa1d и GPU009 heada5bfec4b отbase58f7bf7.
+Оба независимых code reviews безP1/P2; content secondary/scope/metadata audit
+совпали. WorkerCI48680625166/48678562245 иreadyCI48684629470/48684282223 —4/4SUCCESS.
+PR16 mergedcf66a329, затемPR17 mergedc26a2fd1. Actualtreea039d72b побайтно равен
+локальному candidate7fe2a4c после root903770b; чужие worktrees не переключались.
+
+Candidate:819ordinary/735unique/84reused, fmt/Clippy23.20s/release2m09s PASS.
+Root fresh original_character opt-in PASS7.47s, два импорта307170bytes,
+SHAfb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e совпалworker.
+30nodes/2meshes652vertices/16palette+bindposes/2clips30Hz1s/6explicit blockers;
+sources до/после неизменны. General packed decode всё ещё требует raw preflight,
+installed rootBone и animation evaluator не восстановлены. GPU009 Decimal
+recalculation28cases/952terms/error0,5source и8manifest hashes PASS; f64 Rust
+error4.54747350886464119e-13 относится кauthor/unit traces, неGPUreadback.
+MergedCI48685147504 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS; PR-only ownership
+skipped наpush,40scope regressions и21changed-path guard проверены отдельно.
+
+Ведущий продолжил BRDF-PROBE001: bounded manualLE test-only ABI с f64 validation
+доallocation, f32 quantization безclamps/renormalize, exact/finite/padding output
+доallocation.10unique tests×2targets, combined839/745unique/94reused PASS.
+Clippy3.59s/fmt PASS после замены2chunks_exact наas_chunks (MSRV1.88 API),
+без ослабления warnings; independent codec review безP1/P2. GPUshader/dispatch/
+tolerance ещё не реализованы. Source runtime после INT008 не менялся, новый
+release/GPU/performance run для test-only wire stage не выполнялся.
+
+Ошибка: в предыдущем ответе повторно отправлены уже завершённые8/9. Исправление:
+архивные assignment headers, актуальные TASKS/AGENTS/DEPENDENCIES, новые отдельные
+CONTENT009/GPU010 и46policy cases. Закрытые IDs отклоняются даже при собственных
+notes paths. Новые задачи: bounded raw Mesh preflight до core decoder и controlled
+Vulkan BRDF1 compute/readback поroot ABI. Не переиспользовать PR16/17.
+
+Desktop audio-contacts-d4dad7e/scene/bank/lock/notices сохранены; main/PR1draft
+прежние. Полный receipt reports/2026-12-11-integration-8.json. Root protocol
+commit/checks после push сверять по текущему HEAD; исходный mergedCI выше точный.

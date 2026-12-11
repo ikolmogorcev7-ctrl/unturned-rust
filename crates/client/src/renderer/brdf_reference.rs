@@ -81,7 +81,7 @@ fn pow5(x: f64) -> f64 {
     x * x * x * x * x
 }
 
-fn validate(input: Input) -> Result<(), ReferenceError> {
+pub(super) fn validate(input: Input) -> Result<(), ReferenceError> {
     let vectors = [
         ("normal", input.normal),
         ("light_direction", input.light_direction),
