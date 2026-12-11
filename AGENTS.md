@@ -139,26 +139,33 @@ SDK и соответствующего официального контент�
   CONTENT010/PR21 и GPU011/PR20 приняты через INT010: source59415a2e,
   exactCI48732207228 SUCCESS; повторно их не выдавать. CONTENT011/PR23 и
   GPU012/PR22 приняты через INT011: sourcee0c2abee/treea4262aee, merged-source
-  CI48760341732 SUCCESS. Следующие назначения: №2 CONTENT-012 — retained original
-  geometry/attributes и authored N2/N4 influences; №3 GPU-013 — compute positions
-  consumed by actual indexed graphics. Полные тексты: docs/assignments/CONTENT-012.md
-  и GPU-013.md; root contracts GPU_SKIN_POSITIONS_V1 и GPU_SKIN_DRAW_V1.
-  Новый draw codec/raster oracle реализует №3; готового shared Rust API нет.
-  Accepted GPU012 compute WGSL/codec/oracle/fixtures/gates и BRDF math неизменны.
+  CI48760341732 SUCCESS. CONTENT012/PR24 и GPU013/PR25 приняты через INT012:
+  sourcec0b41d5d/treebb77cd06, exactCI48836004374 SUCCESS. Новые назначения:
+  №2 CONTENT-013 — authored renderer/material/texture-object associations, с явным
+  HumanClothes runtime override blocker; №3 GPU-014 — reusable native indexed
+  position/tint draw в существующем Renderer по CHARACTER_DRAW_V1.
+  Полные тексты: docs/assignments/CONTENT-013.md и GPU-014.md. Готового нового
+  source/cache/native/frame API не предполагается: №3 реализует свой draw API,
+  №1 делает source/instance bridge отдельно. Accepted GPU012/13 math/WGSL/SPV/
+  codec/oracles/fixtures/gates immutable. GPU014 получает CPU SkinOutput positions;
+  production device selection GRAPHICS/Vulkan1.0 сохраняется. Original frame,
+  appearance, normal/tangent и shader parity этим не объявляются готовыми.
   Shared source/native DTO/cache, manifests/CI и общие контракты у ведущего.
-  Готового нового общего codec API не предполагается. Production не менять.
-  Границы смотреть в TASKS. GPU-007/008 приняты; production shaders/shared DTO
-  не менять до отдельного согласованного контракта GPU-005.
+  Готового нового общего codec API не предполагается. Production изменения только
+  в exact GPU014 whitelist/CHARACTER_DRAW_V1; остальные production paths закрыты.
+  Границы смотреть в TASKS. GPU-007/008 приняты; existing production shader paths
+  и shared DTO не менять до отдельного контракта GPU-005. Новый character.wgsl
+  и optional character path разрешены только GPU014/CHARACTER_DRAW_V1.
   Существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
   остаются у ведущего. №1 подключил AUDIO-001B2C4: query/surface cache/contact
   adapter; текущий receipt docs/reports/2026-12-11-audio-contacts.json.
   №2 не меняет audio_inventory/ и
   bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
   отдельных модулях. CLI routing assets временно принадлежит ведущему; №2 может
-  менять только geometry module/test и thin import/export по whitelist CONTENT012;
-  в character/preflight.rs разрешено ТОЛЬКО before_decoder fn→pub(super) fn,
-  без изменения body/pin gates/limits/counters. assets/lib.rs и bundle.rs не входят
-  в scope. Shared helper surface_import/effective.rs зарезервирован
+  менять только appearance module/test и thin import/export/orchestration по
+  whitelist CONTENT013; старые geometry/preflight/curves/rootBone/pins immutable.
+  Own notes только STATUS.md, CONTENT-013.md и content013/. assets/lib.rs/bundle.rs
+  не входят в scope. Shared helper surface_import/effective.rs зарезервирован
   ведущему: только расширение внутренней видимости существующего parser API для
   terrain cache, без дублирования parser и изменения source semantics.
 - Личные checkpoint-заметки вести в `docs/agents/agent-2/` или `agent-3/`:
@@ -178,7 +185,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-012` либо `Task: GPU-013`. CI проверяет владельца путей,
+  `Task: CONTENT-013` либо `Task: GPU-014`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный

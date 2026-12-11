@@ -10,6 +10,31 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- INT012 принят: CONTENT012/PR24head7c48c425→mergec0b41d5d и GPU013/PR25head9a3a53ca
+  →merge4b9f3a1b; independent content/Vulkan/f64 reviews безP1/P2. Sourcec0b41d5d/
+  treebb77cd06 equals testedcandidatea5449f9c;1122ordinary/1001unique/121reused,
+  55new unique/64invocations,fmt/Clippy40.00s/clientcheck/release2m12s/117policy/
+  exact scopes18+22 PASS. Worker+readyCI4/4SUCCESS; exact mergedCI48836004374
+  Windows/Ubuntu-software-Vulkan/MSRV1.88 SUCCESS; ownership skipped on push.
+  C012: immutable2Mesh652V/1830I/1680authored influence pairs, N2 padding excluded;
+  raw54764B/retainedlogical62744B.2new callbacks+2legacy Mesh reads, source/default
+  coordinates/attribute presence/bits/order сохранены. Fresh original test111.73s:
+  два41412B/SHAe5fd9483; C008..C011/pins/oldgeometry/4source hashes unchanged.
+  G013 root hardware наcombinedcandidate11.54s:16dispatch/48indexedDraws/16frames,
+  36864raster+574464exact+19260×3skin/direct/128guard-input checks PASS;validation
+  0errors/0warnings/syncON, whole repeats and40HOSTfaults. Independent Node audit
+  PASS, frozen76212f64words exact/modelworst0.1731gate; oldGPU012 root0.90s PASS.
+  Physical noncoherent NOT RUN; host errors rejected, warnings recorded (actual0),
+  separate warning-as-error implementation не заявлена. GPU/engine sources in
+  actual tree equal tested candidate; old worker rig.rs differs by accepted B2A
+  exports/module, не выдаётся за whole-file unchanged. [Receipt INT12](reports/2026-12-12-integration-12.json).
+  Original frame/pose/evaluator/normal-tangent/material/runtime draw ещё впереди;
+  Desktop/scene/audio/entrypoint publication прежняя. Новые назначения CONTENT013
+  authored appearance joins и GPU014 reusable native position/tint draw; scope132
+  regressions PASS. Предварительный review исправил replacement peak8buffers/64MiB
+  и public-reader transient512 vs post-reader texture-env32 boundary до активации.
+  Ведущий далее source/native geometry/cache/frame bridge; worker checkouts/STATUS
+  не переписаны. Автокоординация использует существующие чаты №2/№3.
 - CHAR-RIG001B2A принят: source109f2513/treef3c5d746, native RigInstance с
   published/pending pose+всеми ordered renderer palettes. Count/Arc/revision guards,
   explicit caller instance/renderer world frames, readonly borrowed frame views;

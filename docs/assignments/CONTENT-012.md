@@ -1,3 +1,8 @@
+> Архив: принято через INT012, sourcec0b41d5d/treebb77cd06.
+> CONTENT012/PR24 и GPU013/PR25 завершены; не повторять.
+> Новые назначения: CONTENT-013.md и GPU-014.md.
+> Приёмка: ../reports/2026-12-12-integration-12.json.
+
 # CONTENT-012 — retained original skinned geometry и authored influence components
 
 Статус: назначено после принятого INT011 (CONTENT011/PR23, GPU012/PR22).

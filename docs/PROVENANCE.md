@@ -337,3 +337,16 @@ GPU012/PR22 проверяет новую synthetic test-only position math, н�
 Точные hashes, commands и ограничения: [receipt INT11](reports/2026-12-11-integration-11.json),
 [CONTENT011 layout](agents/agent-2/CONTENT-011-LAYOUT.md),
 [GPU012 notes](agents/agent-3/GPU-012.md). SDK notices сохранены; новых versions нет.
+
+## INT012: retained character source geometry — 12 декабря 2026
+
+CONTENT012/PR24 сохраняет два actual pinned Mesh464/188: source positions/normals/
+tangents/UNorm8-decoded colors/full UV0/indices/submesh facts и authored N2/N4.
+Reader padding проверен и исключён; public pinned decoder и same FrozenSource
+admission/pins прежние. New callbacks2 +legacy Mesh reads2; source hashes4 прежние.
+Root fresh repeat111.73s: два41412B/SHAe5fd94838273f3811b6e0d4d1814d89a483ce02149e9de72b2705f99d9d99bf5;
+C008..C011 canonical typed bytes сохранены. Numeric source arrays только immutable
+memory/local D, не Git. Source/material/runtime appearance не смешиваются:
+следующий C013 authored renderer material не отменяет HumanClothes sharedMaterial
+runtime override. GPU013 independent synthetic compute-to-indexed draw не доказывает
+original frame/pose/shader parity. [Receipt INT12](reports/2026-12-12-integration-12.json).

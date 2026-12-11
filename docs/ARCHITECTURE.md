@@ -448,3 +448,19 @@ shear отвергается. Этот общий компонент приго�
 не читает оригинальную установку. Список ladders строится один раз при загрузке.
 При десяти resident-лестницах используется ограниченный линейный ray-query;
 для больших регионов индекс выбирать по измерению, а не создавать заранее.
+
+## INT012 и следующий native draw consumer — 12 декабря 2026
+
+CONTENT012 сохраняет immutable source geometry/attributes/submesh facts и authored
+N2/N4 components, отдельно от decoder padding; numeric arrays остаются source-only.
+GPU013 доказывает test-only compute→same buffer indexed draw, сохраняя frozen math.
+Root source/native/cache/frame bridge ещё должен явно связать эти данные с B1/B2A.
+
+CHARACTER_DRAW_V1 задаёт следующий normal-compiled optional Renderer API для
+CPU SkinOutput positions/immutable native indices/explicit model/camera/tint.
+Production device остаётся GRAPHICS/Vulkan1.0; новый compute feature не требуется.
+Steady4buffers/32MiB и bounded transactional replacement peak8/64MiB считаются
+раздельно; frame input fully validated до writes/acquire. Pipeline drop precedes
+render_pass/device teardown. Это diagnostic position draw, не original appearance.
+C013 authored material slots не effective HumanClothes runtime material: source
+override witness и pending boundary обязательны. Общая cache-схема принадлежит root.
