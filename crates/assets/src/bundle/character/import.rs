@@ -582,6 +582,27 @@ pub fn audit_original_character_preflight(
     root: &Path,
     scratch: &Path,
 ) -> ImportResult<CharacterMeshPreflightAudit> {
+    Ok(audit_with_companion(root, scratch, false)?.0)
+}
+pub(super) fn audit_character_bindings(
+    root: &Path,
+    scratch: &Path,
+) -> ImportResult<root_bone::CharacterBindingsAudit> {
+    let (original, companion) = audit_with_companion(root, scratch, true)?;
+    Ok(root_bone::CharacterBindingsAudit {
+        schema: 1,
+        original,
+        root_bones: companion.ok_or("Requested rootBone companion missing")?,
+    })
+}
+fn audit_with_companion(
+    root: &Path,
+    scratch: &Path,
+    include_bindings: bool,
+) -> ImportResult<(
+    CharacterMeshPreflightAudit,
+    Option<root_bone::RootBoneAudit>,
+)> {
     let root = crate::source_io::plain_directory(root)?;
     let scratch = crate::source_io::plain_directory(scratch)?;
     if crate::source_io::within(&scratch, &root) {
@@ -594,6 +615,10 @@ pub fn audit_original_character_preflight(
     let source = open_resources(&root, &scratch, &before)?;
     let mut r = Reader::new(&source.bundle);
     let mut audit = build(&mut r)?;
+    // Independent reader/counters; legacy projection and preflight are frozen.
+    let companion = include_bindings
+        .then(|| root_bone::build(&source.bundle, &audit, &root, &scratch))
+        .transpose()?;
     for (p, expected) in SOURCE_FILES.iter().zip(&before) {
         let after = crate::source_io::fingerprint(&root, p, 128 * 1024 * 1024)?;
         if after.bytes != expected.bytes || after.sha256 != expected.sha256 {
@@ -611,7 +636,7 @@ pub fn audit_original_character_preflight(
         preflight_source_bytes: r.raw_source_bytes,
     };
     serde_json::to_writer_pretty(&mut CountReport(0), &report).map_err(text_error)?;
-    Ok(report)
+    Ok((report, companion))
 }
 pub fn write_original_character_preflight(
     root: &Path,
