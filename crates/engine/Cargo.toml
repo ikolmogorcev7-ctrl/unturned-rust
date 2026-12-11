@@ -3,7 +3,7 @@ name = "native-engine"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-publish.workspace = false
+publish.workspace = true
 license-file.workspace = true
 
 [dependencies]

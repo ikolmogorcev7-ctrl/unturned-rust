@@ -17,6 +17,11 @@
   Independent hand/f64 tests и source bind-matrix field order сейчас проверяются.
   Reused locked glam0.30.10 добавлен engine; новых версий dependency нет.
   Контракт docs/contracts/NATIVE_RIG_V1.md; CONTENT010/GPU011 работают отдельно.
+  Промежуточный e87a0c4 содержал ошибку publish.workspace=false в manifest;
+  восстановлено корректное наследование true (workspace publish=false прежний).
+  На исправленном варианте20 independent rig integration tests PASS, включая
+  explicit renderer frame/weighted singular blend/1,2,4,8workers bit equality.
+  Full workspace/source-layout/release checks ещё в работе.
 - INT009: CONTENT009/PR19 и GPU010/PR18 приняты после independent review безP1/P2.
   Actualmerge67740af2/treeeb649294 равен testedcandidatef9dea468;886ordinary/
   789unique/97reused,149no-default/fmt/Clippy44.18s/release2m04s PASS.
