@@ -6,6 +6,35 @@ fn main() {
     compile("src/renderer/lambert.wgsl", "lambert_");
     compile_compute("src/renderer/brdf_probe.wgsl");
     compile_raster("src/renderer/brdf_raster.wgsl");
+    compile_skin_compute("src/renderer/skin_probe.wgsl");
+}
+
+fn compile_skin_compute(path: &str) {
+    println!("cargo:rerun-if-changed={path}");
+    let source = fs::read_to_string(path).expect("read skin position probe WGSL");
+    let module = naga::front::wgsl::parse_str(&source).expect("parse skin position probe WGSL");
+    let info = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::empty(),
+    )
+    .validate(&module)
+    .expect("validate skin position probe WGSL");
+    let words = naga::back::spv::write_vec(
+        &module,
+        &info,
+        &naga::back::spv::Options::default(),
+        Some(&naga::back::spv::PipelineOptions {
+            shader_stage: naga::ShaderStage::Compute,
+            entry_point: "cs_main".to_owned(),
+        }),
+    )
+    .expect("compile skin position probe SPIR-V");
+    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+    fs::write(
+        PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("skin_probe_cs_main.spv"),
+        bytes,
+    )
+    .expect("write skin position probe SPIR-V");
 }
 
 fn compile_compute(path: &str) {
