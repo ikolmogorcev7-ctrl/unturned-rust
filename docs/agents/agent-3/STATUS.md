@@ -1,4 +1,37 @@
-# Агент №3: GPU-011
+# Агент №3: GPU-012
+
+Task: GPU-012
+Owner: Agent3
+Status: CPU codec/oracle/fixtures, до GPU
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned base: b634ab4417729dc8ed8decbf9aee72819742cfd6a189a76e27febf9eb11526fb
+Pre-GPU freeze: c85d7cb3e9b058ebc38f7c4d8f22d9aedaa311a869b31fe4de5f7308e7451562
+Implementation/final head фиксируется в следующем checkpoint/PR.
+
+Чистый2570e49 обновлён git fetch origin + merge --ff-only доb634ab4;
+назначениеb634ab4 присутствует, branch/checkout совпали. EnvironmentProbe PASS,
+TEMP/cache/outputs/Cargo только Agent3 D. Прочитаны AGENTS/TASKS/ARCHITECTURE,
+GPU012 assignment/GPU_SKIN_POSITIONS_V1/NATIVE_RIG_V1, engine rig API и GPU011.
+Новый private test-only LE codec, независимый scalar f64 expected/S/T и engine
+CPU crosscheck готовятся без изменения engine API. Root T/domain не подбираются.
+Первый skinning GPU run/readback — только после отдельного freeze commit.
+CPU targeted8PASS/1GPUignored, hand anchors/discrimination/domain PASS.
+Clippy workspace/all-targets/locked/-Dwarnings PASS6.16s; полные workspace/release
+пока выполняются. 62ownership policycases PASS. GPU/validation/softwareCI NOT RUN.
+10fixtures/1801vertices/5403coords;327680full-capacityreadbackbytes с повторами.
+Root T=2e-6+gamma64*S (u2^-24) и domain неизменны. Frozen fixture960535B/SHA
+ecf5d4c689ced90608dfb621f9f44c6bdcd0973816ea8f8c79b0baa2e2539437.
+Независимый Node audit восстановил16209xyz/S/Tf64words ТОЧНО из27684uploadwords.
+Во время CPU-подготовки исправлены переполнение macrorecursion metadatajson
+(разделениеобъекта, безcrateattribute) и Clippycollapsible_if; GPU не запускался.
+Новый draft Task: GPU-012, PR20 не переиспользовать, не сливать самостоятельно.
+Original source/bind/pose/animation, normals/tangents, draw consumption,
+visual parity/performance/FPS вне приёмки.
+
+## Предыдущий GPU-011 — принят PR20 / INT010
+
+Ниже исторический checkpoint, активная задача GPU012.
 
 Task: GPU-011
 Owner: Agent3
