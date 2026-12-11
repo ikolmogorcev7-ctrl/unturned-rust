@@ -2,7 +2,7 @@
 
 Task: GPU-013
 Owner: Agent3
-Status: CPU reference/tests PASS; pre-GPU freeze; GPU013 NOT RUN
+Status: CPU/hardware PASS; software CI pending; new draft PR follows
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned/local base: 5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25
@@ -22,8 +22,19 @@ recomputed76212f64words exactly,41568uploadwords,2048samples/23424clearpixels,
 1048576modelcorners and14wrongmodels. Frozen SHAa2872e908587df6bb4c54dcb79146f22007be08bf64e8ef0db117b89bc4a5597.
 Worst predicted fraction0.17313457763825876 <=0.5; fixed gates unchanged. Raw plan
 16dispatches/48indexedDraws/3407872B including repeats; all bounds beforeinstance.
-Pre-GPU freeze exact SHA is this commit (recorded externally after creation);
-full workspace/release/hardware/software checks still NOT RUN for GPU013.
+Pre-GPU freeze/tested implementation: 33b7a1c3d6a80b5db20b441221e38dbe1be334dc1ee6eb5be1fb9d4e269d0d11.
+Full workspace1066ordinary/41ignored PASS, release2m53s PASS. Hardware new+oldGPU012
+2tests PASS14.69s walltime (notGPUbusy/loadmeasurement). RTX5060Ti/621.40.0.0/Vulkan1.4.357:
+16dispatches/48indexedDraws,36864raster/574464exact/19260GPU+19260engine+19260direct
+checks PASS;validation0errors/0warnings,syncON,teardownPASS. Worst3/A[48,44]/world.x
+abs5.1296972129688534e-5,gatefraction0.04771066757349417. 128reconstructedguard/input
+hashes,allA/Bfullrepeats/sameVkBuffer+offset64 PASS;40recordedhostfaults rejected.
+Raw3,407,872B,hostinspected4,018,944B;uniqueactual1,703,936B onlyD. Compact receipt
+gpu013/nvidia-receipt.json retains exactu64tokens,fullDreceipt/hash references;
+actualCPUxyzwords/image/position payloads notinGit. OldGPU012traces byteequalafter
+ONLYruntimehead replacement;oldcompute/oracle/fixtures/gates/SPVunchanged.
+After freeze onlynotes/metadatahelpers/receipts change. Software NOT RUN/pending
+newPRCI. Physicalnoncoherent NOT RUN(coherentchosen); original/performance notclaimed.
 
 ## Предыдущий GPU-012 — принят PR22 / INT011
 
