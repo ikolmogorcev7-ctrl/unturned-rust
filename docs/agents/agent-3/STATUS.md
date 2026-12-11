@@ -2,7 +2,7 @@
 
 Task: GPU-012
 Owner: Agent3
-Status: CPU/hardware PASS; повторяется software CI после root fix
+Status: CPU/hardware/software PASS; draft PR22 на review
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned base: b634ab4417729dc8ed8decbf9aee72819742cfd6a189a76e27febf9eb11526fb
@@ -10,13 +10,14 @@ Pre-GPU freeze: c85d7cb3e9b058ebc38f7c4d8f22d9aedaa311a869b31fe4de5f7308e7451562
 Tested implementation: 937f666ebf1010180d13d67d6d56742125b0944d060c4f0d3bb061aee38fd9ea
 PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/22 (новый draft, Task: GPU-012)
 Поздние commits — notes/receipts/helpers; exact final notes head и CI в PR22.
+Verified report/CI head: cc023b137d9450dda5184da11822ef8f770d321c4bd2b8ab675c743f407dc2d2
 
 Чистый2570e49 обновлён git fetch origin + merge --ff-only доb634ab4;
 назначениеb634ab4 присутствует, branch/checkout совпали. EnvironmentProbe PASS,
 TEMP/cache/outputs/Cargo только Agent3 D. Прочитаны AGENTS/TASKS/ARCHITECTURE,
 GPU012 assignment/GPU_SKIN_POSITIONS_V1/NATIVE_RIG_V1, engine rig API и GPU011.
 Новый private test-only LE codec, независимый scalar f64 expected/S/T и engine
-CPU crosscheck готовятся без изменения engine API. Root T/domain не подбираются.
+CPU crosscheck созданы без изменения engine API. Root T/domain не подбираются.
 Первый skinning GPU run/readback — только после отдельного freeze commit.
 CPU targeted8PASS/1GPUignored, hand anchors/discrimination/domain PASS.
 Clippy workspace/all-targets/locked/-Dwarnings PASS6.16s; workspace968ordinary/36ignored
@@ -32,7 +33,12 @@ Full rawbits/comparisons толькоAgent3D; [GPU-012.md](GPU-012.md),
 Fulllegacyimported14functions+frameGPU1 PASS; acceptedBRDF952compute/154992rasterwords
 и784computeinputs совпалиbitwise. ПервыйCI48739755372 blockedrootassetsfrom_audit.rs43,
 softwareGPU NOTRUN; ведущийисправил6e4b4d/rootCI48739951305SUCCESS. Новыйnotescommit
-повторяетPRCI. PhysicalnoncoherentbranchNOTRUN(coherentchosen).
+повторяетPRCI. ПовторныйCI48742305156 наcc023b1 SUCCESS4/4, softwarellvmpipeLLVM20.1.2/
+Vulkan1.4.318/rawdriver104865800:20dispatches/5403GPU+5403engine+5403direct/1801pad PASS,
+validation0/warnings0/syncON. SoftwareGPUmax3.2782554626464844e-7/frac.014883818112296065
+weightminus/v6/z; directGPUengineall5403exact0 (критерий2T). [Software receipt](gpu012/software-receipt.json)
+содержитworkflowbinding/rawheadnull/source/SPV/bytes/hashes. Fullactual142205B SHA4b76ecb0…f5fe
+иfullcomparisons4789311B толькоD. FinalnotesheadCI в PR22. PhysicalnoncoherentNOTRUN(coherentchosen).
 10fixtures/1801vertices/5403coords;327680full-capacityreadbackbytes с повторами.
 Root T=2e-6+gamma64*S (u2^-24) и domain неизменны. Frozen fixture960535B/SHA
 ecf5d4c689ced90608dfb621f9f44c6bdcd0973816ea8f8c79b0baa2e2539437.
