@@ -40,3 +40,14 @@ Three verified source snapshots now freeze into private public-Source Vec Region
 This adds actual65,317,564logicalsourcebytes (~62.29MiB), not measured RSS.
 Raw/source evidence/projection remain separate. Original C009 probe with newprefix currently runs;
 no original raw flags/counts success claimed until it finishes. Read-only review found no remainingcritical.
+
+Checkpoint2: original probe2 PASS10.56s, TWO imports; direct C008 compatibility output bytes
+unchanged (baselineJSONdecoding was one-ULP comparison artifact; byte comparison is stronger).
+Both independent baseline geometry digests unchanged; raw preflight54764bytes,2unique decoder gates/report.
+Actualraw Model_0 weights/indices dimension2, sourcecount928 each; Model_1 dimension4/count752 each.
+Both weightsFloat32format0/indicesUInt32format10 in stream2; no legacy serializedskin;
+no compression/nonempty packed/streaming/variableweights;16boneAABBs,16bindposes each.
+Flags [IsReadable,KeepVertices,KeepIndices]=[1,0,0] and[1,1,1].
+Fresh workspace Clippy/-Dwarnings PASS21.14s; .is_multiple_of style fixes only, no allow.
+Remaining finalchecks: currenthead fmt/69targeted/workspace/release/no-default, freshfinalprefixreports,
+metadata-onlyreceipt and NEW draft PR TaskCONTENT009. RootBone/animationeval not closed.

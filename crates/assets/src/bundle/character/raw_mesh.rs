@@ -68,7 +68,7 @@ pub fn validate_layout(layout: RawMeshLayout<'_>) -> Result<()> {
         || layout.script_type_index != -1
         || layout.script_id.is_some()
         || layout.old_type_hash != Some(TYPE_HASH)
-        || layout.object_byte_start % 4 != 0
+        || !layout.object_byte_start.is_multiple_of(4)
     {
         return Err(PreflightError::Unsupported("Unverified Mesh layout: requires Unity2022.3.62f3/serialized22/LE/platform19/nativeclass43/typehashc18fd529f71dbfc0f9b3cdbfb98ea7cd/unstripped/scriptindex-1/noScriptId/alignedobject".into()));
     }
@@ -260,7 +260,7 @@ pub fn preflight_bytes(
         if sub.base_vertex != 0 || sub.topology != 0 {
             unsupported = true;
         }
-        if sub.topology == 0 && sub.index_count % 3 != 0 {
+        if sub.topology == 0 && !sub.index_count.is_multiple_of(3) {
             return Err(invalid("Triangle submesh index count is not divisible by3"));
         }
         referenced = cap_add(
