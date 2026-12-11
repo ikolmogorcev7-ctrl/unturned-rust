@@ -1,0 +1,215 @@
+//! A render-pass-dependent child of the existing production Vulkan context.
+use super::super::super::{DeviceContext, Result};
+use ash::vk;
+
+pub(super) struct CharacterPipeline {
+    device: ash::Device,
+    pub(super) layout: vk::PipelineLayout,
+    pub(super) pipeline: vk::Pipeline,
+    /// Actual capacities of the two temporary read_spv Vec<u32> allocations;
+    /// released at the end of construction, never retained or per-frame.
+    pub(super) build_spirv_bytes: u64,
+}
+
+impl CharacterPipeline {
+    pub(super) fn new(
+        ctx: &DeviceContext,
+        pass: vk::RenderPass,
+        format: vk::Format,
+    ) -> Result<Self> {
+        if !matches!(
+            format,
+            vk::Format::R8G8B8A8_SRGB | vk::Format::B8G8R8A8_SRGB
+        ) {
+            return Err("GPU014 diagnostic character requires RGBA8/BGRA8 SRGB target".into());
+        }
+        if pass == vk::RenderPass::null() {
+            return Err("GPU014 character requires a live render pass".into());
+        }
+        // SAFETY: this physical device and instance belong to the existing live
+        // context; no optional feature, extension or API-version request changes.
+        let limits = unsafe {
+            ctx.base
+                .instance
+                .get_physical_device_properties(ctx.physical)
+        }
+        .limits;
+        if limits.max_push_constants_size < 80
+            || limits.max_vertex_input_binding_stride < 12
+            || limits.max_vertex_input_attributes < 1
+            || limits.max_vertex_input_bindings < 1
+            || limits.max_draw_indexed_index_value < 49999
+        {
+            return Err("GPU014 character push/vertex/index limits insufficient".into());
+        }
+        let features = unsafe {
+            ctx.base
+                .instance
+                .get_physical_device_format_properties(ctx.physical, vk::Format::R32G32B32_SFLOAT)
+        };
+        if !features
+            .buffer_features
+            .contains(vk::FormatFeatureFlags::VERTEX_BUFFER)
+        {
+            return Err("GPU014 RGB32 vertex input unsupported".into());
+        }
+        let vertex = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/character_vs_main.spv"
+        ))))?;
+        let fragment = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
+            env!("OUT_DIR"),
+            "/character_fs_main.spv"
+        ))))?;
+        let device = &ctx.device;
+        let build_spirv_bytes = vertex
+            .capacity()
+            .checked_add(fragment.capacity())
+            .and_then(|words| words.checked_mul(4))
+            .ok_or("GPU014 SPIRV host byte count overflow")? as u64;
+        let mut modules = Modules {
+            device,
+            vertex: vk::ShaderModule::null(),
+            fragment: vk::ShaderModule::null(),
+        };
+        let mut owner = Self {
+            device: device.clone(),
+            layout: vk::PipelineLayout::null(),
+            pipeline: vk::Pipeline::null(),
+            build_spirv_bytes,
+        };
+        // SAFETY: validated Naga modules and all borrowed descriptions outlive
+        // creation. RAII records every successful handle before the next call.
+        unsafe {
+            modules.vertex = device
+                .create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&vertex), None)?;
+            modules.fragment = device.create_shader_module(
+                &vk::ShaderModuleCreateInfo::default().code(&fragment),
+                None,
+            )?;
+            let range = [vk::PushConstantRange {
+                stage_flags: vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT,
+                offset: 0,
+                size: 80,
+            }];
+            owner.layout = device.create_pipeline_layout(
+                &vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&range),
+                None,
+            )?;
+            let stages = [
+                vk::PipelineShaderStageCreateInfo::default()
+                    .stage(vk::ShaderStageFlags::VERTEX)
+                    .module(modules.vertex)
+                    .name(c"vs_main"),
+                vk::PipelineShaderStageCreateInfo::default()
+                    .stage(vk::ShaderStageFlags::FRAGMENT)
+                    .module(modules.fragment)
+                    .name(c"fs_main"),
+            ];
+            let bindings = [vk::VertexInputBindingDescription {
+                binding: 0,
+                stride: 12,
+                input_rate: vk::VertexInputRate::VERTEX,
+            }];
+            let attributes = [vk::VertexInputAttributeDescription {
+                location: 0,
+                binding: 0,
+                format: vk::Format::R32G32B32_SFLOAT,
+                offset: 0,
+            }];
+            let vertex = vk::PipelineVertexInputStateCreateInfo::default()
+                .vertex_binding_descriptions(&bindings)
+                .vertex_attribute_descriptions(&attributes);
+            let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
+                .topology(vk::PrimitiveTopology::TRIANGLE_LIST)
+                .primitive_restart_enable(false);
+            let viewport = vk::PipelineViewportStateCreateInfo::default()
+                .viewport_count(1)
+                .scissor_count(1);
+            let raster = vk::PipelineRasterizationStateCreateInfo::default()
+                .depth_clamp_enable(false)
+                .rasterizer_discard_enable(false)
+                .polygon_mode(vk::PolygonMode::FILL)
+                .cull_mode(vk::CullModeFlags::NONE)
+                .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
+                .depth_bias_enable(false)
+                .line_width(1.0);
+            let sample = vk::PipelineMultisampleStateCreateInfo::default()
+                .rasterization_samples(vk::SampleCountFlags::TYPE_1)
+                .sample_shading_enable(false)
+                .alpha_to_coverage_enable(false)
+                .alpha_to_one_enable(false);
+            let depth = vk::PipelineDepthStencilStateCreateInfo::default()
+                .depth_test_enable(true)
+                .depth_write_enable(true)
+                .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL)
+                .depth_bounds_test_enable(false)
+                .stencil_test_enable(false);
+            let attachments = [vk::PipelineColorBlendAttachmentState::default()
+                .blend_enable(false)
+                .color_write_mask(vk::ColorComponentFlags::RGBA)];
+            let blend = vk::PipelineColorBlendStateCreateInfo::default()
+                .logic_op_enable(false)
+                .attachments(&attachments);
+            let states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+            let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&states);
+            let info = [vk::GraphicsPipelineCreateInfo::default()
+                .stages(&stages)
+                .vertex_input_state(&vertex)
+                .input_assembly_state(&assembly)
+                .viewport_state(&viewport)
+                .rasterization_state(&raster)
+                .multisample_state(&sample)
+                .depth_stencil_state(&depth)
+                .color_blend_state(&blend)
+                .dynamic_state(&dynamic)
+                .layout(owner.layout)
+                .render_pass(pass)
+                .subpass(0)];
+            match device.create_graphics_pipelines(vk::PipelineCache::null(), &info, None) {
+                Ok(pipelines) => owner.pipeline = pipelines[0],
+                Err((partial, error)) => {
+                    for handle in partial {
+                        if handle != vk::Pipeline::null() {
+                            device.destroy_pipeline(handle, None);
+                        }
+                    }
+                    return Err(error.into());
+                }
+            }
+        }
+        Ok(owner)
+    }
+}
+impl Drop for CharacterPipeline {
+    fn drop(&mut self) {
+        // SAFETY: root waited preceding completion; this owner is explicitly
+        // released before the compatible render pass and DeviceContext.
+        unsafe {
+            if self.pipeline != vk::Pipeline::null() {
+                self.device.destroy_pipeline(self.pipeline, None);
+            }
+            if self.layout != vk::PipelineLayout::null() {
+                self.device.destroy_pipeline_layout(self.layout, None);
+            }
+        }
+    }
+}
+struct Modules<'a> {
+    device: &'a ash::Device,
+    vertex: vk::ShaderModule,
+    fragment: vk::ShaderModule,
+}
+impl Drop for Modules<'_> {
+    fn drop(&mut self) {
+        // SAFETY: pipelines retain compiled code, not shader-module lifetimes.
+        unsafe {
+            if self.fragment != vk::ShaderModule::null() {
+                self.device.destroy_shader_module(self.fragment, None);
+            }
+            if self.vertex != vk::ShaderModule::null() {
+                self.device.destroy_shader_module(self.vertex, None);
+            }
+        }
+    }
+}

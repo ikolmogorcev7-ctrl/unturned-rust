@@ -14,9 +14,18 @@ CHARACTER_DRAW_V1/native rig/instance contracts. EnvironmentProbe PASS own Agent
 Reusable optional EXISTING Renderer native CPU position/tint indexed draw; no
 compute requirement/device/version change, no oldprobe edit, no Desktop promotion.
 Initial normal check found missing explicit nested module paths; corrected.
-Second normalcheckPASS2.73s with unused optional-entrypoint warnings pending cleanup.
-CPU/GPU/fullworkspace/release acceptance NOT RUN yet. Next: finish test handoff,
-run CPU/fixed reference gates, bounded hardware +software/affected regressions.
+Normalcheck3 PASS0.70s without warnings; only precise unused opt-in annotations.
+Initial targeted CPU run:9PASS/1ignored/1fixtureFAIL (poseB had no4px-safe overlap).
+Fixture translations corrected by independent CPU projection BEFORE any GPU run;
+RGB2/alpha255/clear-exact criteria unchanged. Added cleanup classification/sticky
+submission-error tests and rejected legacy/recreate reuse after character GPU error.
+Ownership policy132cases PASS. Targeted11CPU PASS/1GPUignored, independent controls
+include Some(legacy) overlay and validated offscreen-floor ordinary geometry.
+Clippy workspace/alltargets/locked-Dwarnings PASS7.14s after routine lint fixes;
+release workspace PASS2m56s. Fullworkspace running; GPU/software NOT RUN yet.
+Fixed pre-GPU manifest/cpu-reference/SPIR-V hashes retained in gpu014/; RGB2,
+alpha255/clear-exact/4px margin, worst raw charge3036864B <4MiB. Next: commit
+pre-GPU checkpoint, bounded hardware +software/affected regressions. PR25 merged.
 
 ## Предыдущий GPU-013 — принят PR25 / INT012
 

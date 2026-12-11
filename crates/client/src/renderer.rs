@@ -11,6 +11,14 @@ mod brdf_raster_gpu;
 #[cfg(test)]
 #[path = "renderer/brdf_reference.rs"]
 mod brdf_reference;
+#[path = "renderer/character.rs"]
+mod character;
+#[cfg(test)]
+#[path = "renderer/character_gpu_tests.rs"]
+mod character_gpu_tests;
+#[cfg(test)]
+#[path = "renderer/character_tests.rs"]
+mod character_tests;
 #[path = "renderer/culling.rs"]
 pub(crate) mod culling;
 #[path = "renderer/gpu_timing.rs"]
@@ -51,6 +59,9 @@ use glam::{Mat4, Vec3};
 use gpu_timing::GpuTiming;
 pub use lighting::LightStats;
 use materials::MaterialGpu;
+// Opt-in constructor input is consumed by the forthcoming root bridge.
+#[allow(unused_imports)]
+pub(crate) use character::{CharacterFrame, CharacterHandle, CharacterMeshInput, CharacterPlan};
 pub use materials::MaterialStats;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use std::{
@@ -69,6 +80,8 @@ use winit::window::Window;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 static VALIDATION_ERRORS: AtomicUsize = AtomicUsize::new(0);
+#[cfg(test)]
+static VALIDATION_WARNINGS: AtomicUsize = AtomicUsize::new(0);
 
 unsafe extern "system" fn debug_callback(
     severity: vk::DebugUtilsMessageSeverityFlagsEXT,
@@ -78,6 +91,10 @@ unsafe extern "system" fn debug_callback(
 ) -> vk::Bool32 {
     if severity.contains(vk::DebugUtilsMessageSeverityFlagsEXT::ERROR) {
         VALIDATION_ERRORS.fetch_add(1, Ordering::Relaxed);
+    }
+    #[cfg(test)]
+    if severity.contains(vk::DebugUtilsMessageSeverityFlagsEXT::WARNING) {
+        VALIDATION_WARNINGS.fetch_add(1, Ordering::Relaxed);
     }
     if !data.is_null() {
         // SAFETY: Vulkan owns callback data and guarantees its lifetime during this callback.
@@ -328,6 +345,13 @@ pub struct Renderer {
     swapchain_builds: u64,
     textures: Option<Textures>,
     material: Option<MaterialGpu>,
+    character: Option<character::CharacterGpu>,
+    character_installations: u64,
+    character_submission_failed: std::cell::Cell<bool>,
+    #[cfg(test)]
+    character_install_fault: Option<character::CharacterInstallFault>,
+    #[cfg(test)]
+    character_candidate_report: character::CandidateReport,
     gpu_timing: Option<GpuTiming>,
     #[cfg(test)]
     culling_stats: culling::DrawStats,
@@ -429,7 +453,7 @@ impl Renderer {
         if self.material.is_none() {
             return Err("Renderer has no MaterialScene".into());
         }
-        self.draw_inner(None, eye, target, capture, false)
+        self.draw_inner(None, eye, target, capture, false, None)
     }
 
     #[cfg(test)]
@@ -532,6 +556,13 @@ impl Renderer {
             swapchain_builds: 0,
             textures: None,
             material: None,
+            character: None,
+            character_installations: 0,
+            character_submission_failed: std::cell::Cell::new(false),
+            #[cfg(test)]
+            character_install_fault: None,
+            #[cfg(test)]
+            character_candidate_report: character::CandidateReport::default(),
             gpu_timing: None,
             #[cfg(test)]
             culling_stats: culling::DrawStats::default(),
@@ -596,6 +627,196 @@ impl Renderer {
         Ok(r)
     }
 
+    /// Optional native CPU draw consumer; source admission belongs to the caller.
+    #[allow(dead_code)]
+    pub(crate) fn install_character(
+        &mut self,
+        plan: std::sync::Arc<CharacterPlan>,
+    ) -> Result<CharacterHandle> {
+        if self.material.is_some() {
+            return Err("MaterialScene+character mixing is unsupported".into());
+        }
+        let next = self
+            .character_installations
+            .checked_add(1)
+            .ok_or("Character installation counter overflow")?;
+        if self.character_submission_failed.get() {
+            return Err("Character submission failed; Renderer shutdown required".into());
+        }
+        // A failed candidate must not mutate even the old success/completion
+        // counters. Completion is waited here, and observed by explicit finish.
+        unsafe {
+            self.ctx
+                .device
+                .wait_for_fences(&[self.fence], true, u64::MAX)?;
+        }
+        let context = character::AllocationContext {
+            other_live_allocations: self.character_other_allocations(),
+            old_character_allocations: self.character.as_ref().map_or(0, |g| g.allocation_count()),
+            old_character_allocation_bytes: self
+                .character
+                .as_ref()
+                .map_or(0, |g| g.allocation_bytes()),
+            old_character_logical_bytes: self.character.as_ref().map_or(0, |g| g.logical_bytes()),
+        };
+        let mut report = character::CandidateReport::default();
+        #[cfg(test)]
+        let candidate = if let Some(fault) = self.character_install_fault.take() {
+            character::CharacterGpu::new_with_fault(
+                &self.ctx,
+                plan,
+                self.render_pass,
+                self.format,
+                context,
+                &mut report,
+                fault,
+            )
+        } else {
+            character::CharacterGpu::new(
+                &self.ctx,
+                plan,
+                self.render_pass,
+                self.format,
+                context,
+                &mut report,
+            )
+        };
+        #[cfg(not(test))]
+        let candidate = character::CharacterGpu::new(
+            &self.ctx,
+            plan,
+            self.render_pass,
+            self.format,
+            context,
+            &mut report,
+        );
+        #[cfg(test)]
+        {
+            self.character_candidate_report = report;
+        }
+        let candidate = candidate?;
+        let handle = candidate.handle().clone();
+        self.character = Some(candidate);
+        self.character_installations = next;
+        Ok(handle)
+    }
+
+    // At this public boundary Textures::new has completed and freed staging.
+    // Material+character is rejected, so exactly one resident texture allocation
+    // plus live Renderer-owned vertex/depth/readback allocations are counted.
+    fn character_other_allocations(&self) -> u32 {
+        u32::from(self.memory != vk::DeviceMemory::null())
+            + u32::from(self.textures.is_some())
+            + u32::from(self.depth_memory != vk::DeviceMemory::null())
+            + u32::from(self.readback_memory != vk::DeviceMemory::null())
+    }
+    fn character_allocation_room(&self) -> Result<()> {
+        if let Some(gpu) = &self.character {
+            let limit = unsafe {
+                self.ctx
+                    .base
+                    .instance
+                    .get_physical_device_properties(self.ctx.physical)
+            }
+            .limits
+            .max_memory_allocation_count;
+            let live = self
+                .character_other_allocations()
+                .checked_add(gpu.allocation_count())
+                .ok_or("Character allocation count overflow")?;
+            if live >= limit {
+                return Err(
+                    "No remaining device memory allocation allowance for swapchain child".into(),
+                );
+            }
+        }
+        Ok(())
+    }
+
+    /// Completes preceding work on the existing frame fence, without device idle.
+    #[allow(dead_code)]
+    pub(crate) fn finish_character(&mut self) -> Result<()> {
+        if self.character_submission_failed.get() {
+            return Err("Character submission failed; Renderer shutdown required".into());
+        }
+        unsafe {
+            self.ctx
+                .device
+                .wait_for_fences(&[self.fence], true, u64::MAX)?;
+        }
+        if let Some(gpu) = &mut self.character {
+            gpu.note_completion();
+        }
+        Ok(())
+    }
+    #[allow(dead_code)]
+    pub(crate) fn remove_character(&mut self) -> Result<()> {
+        self.finish_character()?;
+        self.character.take();
+        Ok(())
+    }
+    #[allow(dead_code)]
+    pub(crate) fn character_stats(&self) -> character::CharacterStats {
+        self.character
+            .as_ref()
+            .map_or_else(character::CharacterStats::default, |g| g.stats())
+    }
+    #[allow(dead_code)]
+    pub(crate) fn character_installations(&self) -> u64 {
+        self.character_installations
+    }
+    #[allow(dead_code)]
+    pub(crate) fn draw_with_character(
+        &mut self,
+        geometry: Option<&SceneGeometry>,
+        eye: Vec3,
+        target: Vec3,
+        capture: Option<&Path>,
+        frame: &CharacterFrame<'_>,
+    ) -> Result<DrawOutcome> {
+        self.draw_inner(geometry, eye, target, capture, true, Some(frame))
+    }
+    #[cfg(test)]
+    pub(crate) fn fail_next_character_install_for_test(&mut self, allocation: u32) {
+        self.character_install_fault = Some(character::CharacterInstallFault::BeforeAllocation(
+            allocation,
+        ));
+    }
+    #[cfg(test)]
+    pub(crate) fn character_candidate_report_for_test(&self) -> &character::CandidateReport {
+        &self.character_candidate_report
+    }
+    #[cfg(test)]
+    pub(crate) fn character_snapshot_for_test(&mut self) -> Result<character::CharacterSnapshot> {
+        self.finish_character()?;
+        self.character
+            .as_ref()
+            .ok_or("No character installed")?
+            .snapshot()
+    }
+    #[cfg(test)]
+    pub(crate) fn character_device_for_test(&self) -> serde_json::Value {
+        let p = unsafe {
+            self.ctx
+                .base
+                .instance
+                .get_physical_device_properties(self.ctx.physical)
+        };
+        serde_json::json!({"device":self.ctx.name,"driver_raw":p.driver_version,"api_requested":"1.0","physical_api":p.api_version,
+            "format":format!("{:?}",self.format),"queue_family":self.ctx.family,"max_memory_allocations":p.limits.max_memory_allocation_count,
+            "max_push_constants":p.limits.max_push_constants_size,"validation_errors":Self::validation_errors(),"validation_warnings":Self::validation_warnings(),
+            "compute_required":false,"ordinary_renderer_device":true})
+    }
+    #[cfg(test)]
+    pub(crate) fn validation_warnings() -> usize {
+        VALIDATION_WARNINGS.load(Ordering::Relaxed)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn character_cleanup_losses_for_test() -> usize {
+        character::cleanup_device_losses()
+    }
+
     pub fn device_name(&self) -> &str {
         &self.ctx.name
     }
@@ -633,6 +854,9 @@ impl Renderer {
     }
 
     pub fn recreate(&mut self, window: &Window) -> Result<()> {
+        if self.character_submission_failed.get() {
+            return Err("Character submission failed; Renderer shutdown required".into());
+        }
         let size = window.inner_size();
         if size.width == 0 || size.height == 0 {
             return Ok(());
@@ -640,6 +864,9 @@ impl Renderer {
         // SAFETY: wait-idle makes swapchain resources unused before destroying/replacing them.
         unsafe {
             self.ctx.device.device_wait_idle()?;
+            if let Some(gpu) = &mut self.character {
+                gpu.note_completion();
+            }
             if let Some(timing) = &mut self.gpu_timing {
                 timing.discard();
             }
@@ -768,6 +995,7 @@ impl Renderer {
                     None,
                 )?;
                 let requirements = d.get_buffer_memory_requirements(self.readback);
+                self.character_allocation_room()?;
                 self.readback_memory = d.allocate_memory(
                     &vk::MemoryAllocateInfo::default()
                         .allocation_size(requirements.size)
@@ -808,6 +1036,7 @@ impl Renderer {
                 None,
             )?;
             let req = d.get_image_memory_requirements(self.depth);
+            self.character_allocation_room()?;
             self.depth_memory = d.allocate_memory(
                 &vk::MemoryAllocateInfo::default()
                     .allocation_size(req.size)
@@ -900,6 +1129,9 @@ impl Renderer {
                 );
             }
             self.create_pipeline()?;
+            if let Some(gpu) = &mut self.character {
+                gpu.recreate_pipeline(&self.ctx, self.render_pass, self.format)?;
+            }
             self.swapchain_builds += 1;
         }
         Ok(())
@@ -1082,7 +1314,7 @@ impl Renderer {
         target: Vec3,
         capture: Option<&Path>,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(Some(geometry), eye, target, capture, true)
+        self.draw_inner(Some(geometry), eye, target, capture, true, None)
     }
 
     // Test-only control: no new product CLI, environment or report contract.
@@ -1096,7 +1328,7 @@ impl Renderer {
         capture: Option<&Path>,
         enabled: bool,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(Some(geometry), eye, target, capture, enabled)
+        self.draw_inner(Some(geometry), eye, target, capture, enabled, None)
     }
 
     #[cfg(test)]
@@ -1112,7 +1344,24 @@ impl Renderer {
         target: Vec3,
         capture: Option<&Path>,
         culling_enabled: bool,
+        character_frame: Option<&CharacterFrame<'_>>,
     ) -> Result<DrawOutcome> {
+        if self.character_submission_failed.get() {
+            return Err("Character submission failed; Renderer shutdown required".into());
+        }
+        let character_vp = if let Some(frame) = character_frame {
+            if self.material.is_some() {
+                return Err("MaterialScene+character mixing is unsupported".into());
+            }
+            let vp = character::validate_camera(eye, target, self.dimensions())?;
+            self.character
+                .as_ref()
+                .ok_or("No character installed")?
+                .validate_frame(frame, &vp)?;
+            Some(vp)
+        } else {
+            None
+        };
         if self.material.is_some() && geometry.is_some() {
             return Err("Use draw_material for a MaterialScene renderer".into());
         }
@@ -1132,11 +1381,16 @@ impl Renderer {
         if capture.is_some() && !self.capture_enabled {
             return Err("Renderer was not initialized for frame capture".into());
         }
+        let mut character_guard =
+            character_frame.map(|_| character::FrameGuard::new(&self.character_submission_failed));
         // SAFETY: one frame in flight, fence protects vertex memory/command buffer/depth attachment reuse.
         // Presentation semaphores are per swapchain image and reused only after reacquiring that image.
         unsafe {
             let d = &self.ctx.device;
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
+            if let Some(gpu) = &mut self.character {
+                gpu.note_completion();
+            }
             if let Some(timing) = &mut self.gpu_timing {
                 timing.collect_completed()?;
             }
@@ -1148,6 +1402,9 @@ impl Renderer {
             ) {
                 Ok(v) => v,
                 Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => {
+                    if let Some(guard) = &mut character_guard {
+                        guard.completed();
+                    }
                     return Ok(DrawOutcome {
                         presented: false,
                         needs_recreate: true,
@@ -1155,6 +1412,15 @@ impl Renderer {
                 }
                 Err(e) => return Err(e.into()),
             };
+            if let Some(frame) = character_frame {
+                self.character
+                    .as_mut()
+                    .ok_or("No character installed")?
+                    .upload_positions(
+                        frame,
+                        &character_vp.ok_or("Missing checked character VP")?,
+                    )?;
+            }
             if bytes > 0 {
                 let mapped =
                     d.map_memory(self.memory, 0, bytes as u64, vk::MemoryMapFlags::empty())?;
@@ -1181,6 +1447,12 @@ impl Renderer {
             }
             d.reset_command_buffer(self.command, vk::CommandBufferResetFlags::empty())?;
             d.begin_command_buffer(self.command, &vk::CommandBufferBeginInfo::default())?;
+            if character_frame.is_some() {
+                self.character
+                    .as_ref()
+                    .ok_or("No character installed")?
+                    .host_dependency(self.command);
+            }
             if let Some(timing) = &self.gpu_timing {
                 timing.begin(self.command);
             }
@@ -1238,17 +1510,18 @@ impl Renderer {
                 d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
             }
             // Naga's SPIR-V backend flips clip Y; glam uses Vulkan's 0..1 depth convention.
-            let view_projection = Mat4::perspective_rh(
-                65_f32.to_radians(),
-                self.extent.width as f32 / self.extent.height as f32,
-                0.05,
-                300.,
-            ) * Mat4::look_at_rh(eye, target, Vec3::Y);
+            let view_projection = character_vp.unwrap_or_else(|| {
+                Mat4::perspective_rh(
+                    65_f32.to_radians(),
+                    self.extent.width as f32 / self.extent.height as f32,
+                    0.05,
+                    300.,
+                ) * Mat4::look_at_rh(eye, target, Vec3::Y)
+            });
             let matrix = view_projection.to_cols_array();
             if let Some(material) = &self.material {
                 material.record(self.command, self.pipeline_layout, &matrix);
-            } else {
-                let geometry = geometry.ok_or("Missing legacy geometry")?;
+            } else if let Some(geometry) = geometry {
                 let push = std::slice::from_raw_parts(matrix.as_ptr().cast::<u8>(), 64);
                 d.cmd_push_constants(
                     self.command,
@@ -1282,6 +1555,12 @@ impl Renderer {
                     self.culling_stats = _stats;
                 }
             }
+            if let Some(frame) = character_frame {
+                self.character
+                    .as_ref()
+                    .ok_or("No character installed")?
+                    .record(self.command, view_projection, frame)?;
+            }
             d.cmd_end_render_pass(self.command);
             if let Some(timing) = &self.gpu_timing {
                 timing.end(self.command);
@@ -1309,6 +1588,12 @@ impl Renderer {
                 .signal_semaphores(&signal);
             d.reset_fences(&[self.fence])?;
             d.queue_submit(self.ctx.queue, &[submit], self.fence)?;
+            if character_frame.is_some() {
+                self.character
+                    .as_mut()
+                    .ok_or("No character installed")?
+                    .note_submission()?;
+            }
             if let Some(timing) = &mut self.gpu_timing {
                 timing.submitted();
             }
@@ -1318,10 +1603,13 @@ impl Renderer {
                 .wait_semaphores(&signal)
                 .swapchains(&swaps)
                 .image_indices(&indices);
-            match self.ctx.swap_api.queue_present(self.ctx.queue, &info) {
+            let outcome = match self.ctx.swap_api.queue_present(self.ctx.queue, &info) {
                 Ok(present_suboptimal) => {
                     if let Some(path) = capture {
                         self.write_capture(path)?;
+                        if let Some(gpu) = &mut self.character {
+                            gpu.note_completion();
+                        }
                     }
                     Ok(DrawOutcome {
                         presented: true,
@@ -1333,7 +1621,11 @@ impl Renderer {
                     needs_recreate: true,
                 }),
                 Err(e) => Err(e.into()),
+            };
+            if let (true, Some(guard)) = (outcome.is_ok(), &mut character_guard) {
+                guard.completed();
             }
+            outcome
         }
     }
 
@@ -1452,6 +1744,9 @@ impl Renderer {
     }
 
     fn destroy_swapchain(&mut self) {
+        if let Some(gpu) = &mut self.character {
+            gpu.release_pipeline();
+        }
         // SAFETY: caller ensures device idle; null handles are valid for Vulkan destruction functions.
         unsafe {
             let d = &self.ctx.device;
@@ -1490,7 +1785,8 @@ impl Drop for Renderer {
     fn drop(&mut self) {
         // SAFETY: children are destroyed after idle and before the device; command buffers are freed with the pool.
         unsafe {
-            let _ = self.ctx.device.device_wait_idle();
+            character::idle_before_cleanup(self.ctx.device.device_wait_idle());
+            self.character.take();
             self.destroy_swapchain();
             self.textures.take();
             self.material.take();

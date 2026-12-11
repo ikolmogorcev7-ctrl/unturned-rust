@@ -8,6 +8,7 @@ fn main() {
     compile_raster("src/renderer/brdf_raster.wgsl");
     compile_skin_compute("src/renderer/skin_probe.wgsl");
     compile_skin_draw("src/renderer/skin_draw.wgsl");
+    compile("src/renderer/character.wgsl", "character_");
 }
 
 fn compile_skin_draw(path: &str) {
