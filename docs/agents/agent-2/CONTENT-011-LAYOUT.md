@@ -188,3 +188,64 @@ bytes/count/overflow; node-count-alone не proof; bounded full-tree hashing.
 Original metadata bridge не доказывает authored key values, bindings, pose
 evaluation либо runtime readiness. Code/metadata notes в Git; source/numeric
 assets, raw full trees и runtime outputs остаются на D вне Git.
+
+## C011 callable keys, bindings и metadata-only result
+
+`curves::{audit_original_character_curves,write_original_character_curves}` возвращают
+immutable owned `CharacterCurvesImport`: `keys()` — raw authored records с shared
+getters, `bindings()` — validated conditional identities/indices, `selection()` —
+actual Animation111/owner/slot source facts, `legacy()` — unchanged typed C010 snapshot.
+`report()` — borrowed Serialize view: counts/modes/diagnostics/fingerprints/paths/joins,
+без key arrays, legacy numeric TRS/Mesh или новой persistence schema. Decoded paths
+в новом capture owned один раз; report сериализует их по ссылке. Старый legacy
+snapshot сохраняет собственную старую metadata; эти старые данные учитываются отдельно.
+Raw types не реализуют Serialize/Deserialize/Clone; source bits сравниваются через Eq.
+
+Сначала resource `characters/player_client` проверяется до единственного direct
+`Third`, attached Animation111 и обратных owner/Transform/source links. Actual list
+PPtrs ordinal0/3 разрешаются AssetCollection; exact original pins — только admission.
+Оба selected class74 metadata/layout/SHA gates проходят ДО неизменённого legacy build.
+Затем private immutable FrozenSource file/object повторно проверяется и читается
+публичным typed parser. Separate counters не меняют legacy report. Public parser
+сам требует exact EOF; unsupported lists/packets останавливают projection до publication.
+Две old selected reads сохраняются ради совместимости; два new typed DTO читаются
+последовательно и освобождаются перед следующим clip. Reference529 loader/spool
+освобождён до legacy/rootBonebridge; accepted C010 bridge отдельно переоткрывает core.
+
+Caps:64KiB/clip,2clips/128KiB на каждый SHA pass; typed parser64curves на список,
+1024keys/curve+total/clip, string1KiB/total64KiB, reference16KiB, allocation2MiB/clip.
+Остальные explicit typed limits≤C008: arrays16384/total32768, packed64KiB/total64KiB,
+streamed32768words, samples65536/total65536. Это per-clip ceilings public reader,
+не aggregate preflight всех source lists. Shared retention128curves/2048keys/
+64KiBstrings/2MiBrepresentation проверяется ДО projection clone/reserve; source paths,
+имя, struct/key slots, curve summaries и digest strings учтены. Optional metadata_copy
+самостоятельно charges extra owned summary; main report view обходится без этой копии.
+Bindings65536logicalunits, charged до segment/child comparison; reused graph fingerprint,
+1..256nodes/depth64; metadata retention/sink2MiB. Source scene64KiB/object/1MiBaggregate
+before reads. Published metadata2MiB INCLUDING final newline; outer source_io32MiB.
+Это bounded logical requested storage/counters; allocator/transient scratch и RSS
+не выдаются за измеренные2MiB. Старые reader/report limits/copies отдельно прежние.
+
+Canonical source-key fingerprint schema1 (SHA256, без decimal floats/memory layout):
+
+- Curve domain: `unturned-content011-source-trs-curve-v1\0unity-rs-core=0.6.3\0`;
+  groupu8 Q1/P2/S3, dimensionsu64LE, sourceOrdinalu64LE, path frame(u64LE UTF8length
+  +decoded bytes), pre/post infinity и rotation_order i32LE, keyCountu64LE.
+- Каждый key в authored order: keyOrdinalu64LE,timeu32LE, value/inSlope/outSlope
+  components u32LE в XYZW/XYZ; mode presenceu8 + optional signed i32LE; in/outweight
+  presenceu8 + optional component u32LE. Absent отличается от Somezero, signedzero/
+  NaN payload/Inf/modes/trailers/order не чинятся и участвуют в digest.
+- Clip domain: `unturned-content011-source-trs-clip-v1\0unity-rs-core=0.6.3\0`;
+  pathIDi64LE,nameframe,3flagbytes legacy/compressed/HQ,sampleRatebitsu32LE,wrapi32LE,
+  musclepresenceu8,eventCountu64LE; группы Q/P/S с groupu8/countu64LE, затем каждого
+  sourceOrdinalu64LE+raw32-byte curve digest. ObjectSHA и graph/generation identity
+  — отдельные provenance fields, не подмена key-payload fingerprint.
+
+Диагностика сохраняет raw evidence: finite/nonfinite/order/duplicates, quaternion
+squared norm, weighted field presence и unusual signed modes/ranges, NaN/Inf/maxfinite
+slopes. Inspection ranges не объявляются Unity enum semantics или interpolation.
+Никакой normalization/sign fixing/resampling/evaluator. U+FFFD в paths/graphnames
+не получает usable binding; raw decoded string не обещает lossless raw UTF8 bytes.
+Будущий general reader потребует upstream raw-string span/API, не второго walker.
+Текущий slice обходится без private API/vendor/Cargo/new dependencies. NativeRig/
+shared source DTO/evaluator/coordinate/frame/bind-space остаются у ведущего.

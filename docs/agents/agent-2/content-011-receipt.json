@@ -1,0 +1,342 @@
+{
+  "task": "CONTENT-011",
+  "schema": 1,
+  "assigned_base": "b634ab4417729dc8ed8decbf9aee72819742cfd6a189a76e27febf9eb11526fb",
+  "tested_rust_head": "fdcd7a41688072f3dc2364e14235af230740cc0a511def6b7ff9150f889dccb9",
+  "scope": "Metadata only; immutable raw key arrays remain in callable result, never serialized here",
+  "source_version": "installed-version-unverified",
+  "sources_verified_unchanged": true,
+  "sources": [
+    {
+      "path": "Unturned_Data/resources.assets",
+      "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428",
+      "bytes": 64059360
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers.assets",
+      "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed",
+      "bytes": 910192
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers",
+      "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85",
+      "bytes": 348012
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    }
+  ],
+  "layout": {
+    "source": {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    },
+    "sources_verified_unchanged": true,
+    "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+    "witness_path_id": "-9211169907440004053",
+    "unity_version": "2022.3.62f3",
+    "serialized_version": 22,
+    "endianness": 0,
+    "target_platform": 19,
+    "old_type_hash": "b4377c9ecdec903d985ce3c669308faa",
+    "node_count": 529,
+    "fingerprint": "749db6e21a4305c0b93b840b6484539f4ef9d3fbf2af4defd0e588781e2ccdf3"
+  },
+  "animation_selection": {
+    "component": {
+      "serialized_file": "resources.assets",
+      "path_id": "3480",
+      "class_id": 111,
+      "object_bytes": 380,
+      "object_sha256": "67cb6a4abb93088d40489a7f588e3385f2f4752dc48e15b76b6fa12f1141fe0e"
+    },
+    "game_object": {
+      "serialized_file": "resources.assets",
+      "path_id": "2292",
+      "class_id": 1,
+      "object_bytes": 83,
+      "object_sha256": "f6a5d5272c94f04fa3d9cf6b66b6a10c5df5bb55d054659a3d01b571a351a9e5"
+    },
+    "transform": {
+      "serialized_file": "resources.assets",
+      "path_id": "2826",
+      "class_id": 4,
+      "object_bytes": 104,
+      "object_sha256": "61ed1b763b8d5a1dec5787a13b4916a8dba3f1e9697adcf9cfff89efecd12442"
+    },
+    "component_owner": {
+      "file_id": 0,
+      "path_id": "2292"
+    },
+    "enabled_raw": 1,
+    "default_clip": {
+      "file_id": 0,
+      "path_id": "1953"
+    },
+    "list_count": 28,
+    "trailing_bytes": 12,
+    "clips": [
+      {
+        "ordinal": 0,
+        "raw": {
+          "file_id": 0,
+          "path_id": "1953"
+        },
+        "source": {
+          "serialized_file": "resources.assets",
+          "path_id": "1953",
+          "class_id": 74,
+          "object_bytes": 43240,
+          "object_sha256": "8e446792fda63dc67f664b509abacd49cf0e95f20710c471b1b496d3fe8af7a8"
+        }
+      },
+      {
+        "ordinal": 3,
+        "raw": {
+          "file_id": 0,
+          "path_id": "1954"
+        },
+        "source": {
+          "serialized_file": "resources.assets",
+          "path_id": "1954",
+          "class_id": 74,
+          "object_bytes": 37256,
+          "object_sha256": "98a988d4e69f92fd4d157fd71f4e78db3bd27d8c9b56e7b154c35ed5698b1a74"
+        }
+      }
+    ]
+  },
+  "graph_fingerprint": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+  "report": {
+    "prefix": "content-011-final",
+    "copies": 2,
+    "bytes": 239365,
+    "sha256": "610ade2c0e5767a565d51b0168797666bdbd09f3cdbc906c34a5551e11d6286f",
+    "byte_identical": true,
+    "raw_bits_options_order_equality": "PASS via explicit original Rust test"
+  },
+  "clips": [
+    {
+      "source": {
+        "serialized_file": "resources.assets",
+        "path_id": "1953",
+        "class_id": 74,
+        "object_bytes": 43240,
+        "object_sha256": "8e446792fda63dc67f664b509abacd49cf0e95f20710c471b1b496d3fe8af7a8"
+      },
+      "animation_ordinal": 0,
+      "raw_clip_pptr": {
+        "file_id": 0,
+        "path_id": "1953"
+      },
+      "observed_name": "Idle_Stand",
+      "object_byte_start": 40752240,
+      "object_bytes": 43240,
+      "public_parser_exact_eof": true,
+      "curves": 51,
+      "keys": 450,
+      "key_counts_by_group": {
+        "quaternion": 382,
+        "position": 34,
+        "scale": 34
+      },
+      "payload_sha256": "3b6c75e8b44e40464b8ff1c848b3a07255281d0d9df73ca520298ebcdcaae3ba",
+      "weighted_modes": {
+        "absent": 0,
+        "counts_0_through_3": [
+          450,
+          0,
+          0,
+          0
+        ],
+        "outside_0_through_3": 0,
+        "in_weight_absent": 0,
+        "out_weight_absent": 0
+      },
+      "distinct_curve_trailers": [
+        "2/2/4"
+      ],
+      "diagnostics": {
+        "nonfinite_time_keys": 0,
+        "reversed_time_transitions": 0,
+        "equal_time_transitions": 0,
+        "duplicate_finite_time_keys": 0,
+        "nonfinite_value_components": 0,
+        "nan_slope_components": 0,
+        "positive_infinite_slope_components": 0,
+        "negative_infinite_slope_components": 0,
+        "max_finite_slope_components": 0,
+        "nonfinite_weight_components": 0,
+        "out_of_unit_range_weight_components": 0,
+        "partial_weighted_fields_keys": 0,
+        "zero_quaternion_keys": 0,
+        "nonunit_quaternion_keys": 0
+      },
+      "binding_status": "all51resolved",
+      "evaluator_status": "not_assessed_no_evaluator_or_packet_decoder"
+    },
+    {
+      "source": {
+        "serialized_file": "resources.assets",
+        "path_id": "1954",
+        "class_id": 74,
+        "object_bytes": 37256,
+        "object_sha256": "98a988d4e69f92fd4d157fd71f4e78db3bd27d8c9b56e7b154c35ed5698b1a74"
+      },
+      "animation_ordinal": 3,
+      "raw_clip_pptr": {
+        "file_id": 0,
+        "path_id": "1954"
+      },
+      "observed_name": "Move_Walk",
+      "object_byte_start": 40795480,
+      "object_bytes": 37256,
+      "public_parser_exact_eof": true,
+      "curves": 51,
+      "keys": 382,
+      "key_counts_by_group": {
+        "quaternion": 314,
+        "position": 34,
+        "scale": 34
+      },
+      "payload_sha256": "fd13db104e78d9982e2b569bd395e6cb416c7b28a7200a5405c50130797aa35a",
+      "weighted_modes": {
+        "absent": 0,
+        "counts_0_through_3": [
+          382,
+          0,
+          0,
+          0
+        ],
+        "outside_0_through_3": 0,
+        "in_weight_absent": 0,
+        "out_weight_absent": 0
+      },
+      "distinct_curve_trailers": [
+        "2/2/4"
+      ],
+      "diagnostics": {
+        "nonfinite_time_keys": 0,
+        "reversed_time_transitions": 0,
+        "equal_time_transitions": 0,
+        "duplicate_finite_time_keys": 0,
+        "nonfinite_value_components": 0,
+        "nan_slope_components": 0,
+        "positive_infinite_slope_components": 0,
+        "negative_infinite_slope_components": 0,
+        "max_finite_slope_components": 0,
+        "nonfinite_weight_components": 0,
+        "out_of_unit_range_weight_components": 0,
+        "partial_weighted_fields_keys": 0,
+        "zero_quaternion_keys": 0,
+        "nonunit_quaternion_keys": 0
+      },
+      "binding_status": "all51resolved",
+      "evaluator_status": "not_assessed_no_evaluator_or_packet_decoder"
+    }
+  ],
+  "total_curves": 102,
+  "total_keys": 832,
+  "observed_target_order_each_of_six_groups": [
+    4,
+    9,
+    12,
+    23,
+    26,
+    28,
+    13,
+    24,
+    27,
+    29,
+    14,
+    7,
+    10,
+    19,
+    8,
+    11,
+    20
+  ],
+  "counters": {
+    "metadata_hashed_object_bytes": 567,
+    "metadata_scene_read_bytes": 824,
+    "selection_preflight": {
+      "hashed_objects": 2,
+      "hashed_bytes": 80496
+    },
+    "numeric_gate": {
+      "hashed_objects": 2,
+      "hashed_bytes": 80496
+    },
+    "numeric_parser_calls": 2,
+    "legacy_selected_clip_reads": 2,
+    "packet_materialize_calls": 0,
+    "packet_decoder_calls": 0,
+    "evaluator_calls": 0,
+    "retained": {
+      "clips": 2,
+      "curves": 102,
+      "keys": 832,
+      "string_bytes": 9999,
+      "representation_bytes": 129423
+    },
+    "binding": {
+      "curves": 102,
+      "work_units": 2382,
+      "retained_metadata_bytes": 23576
+    }
+  },
+  "compatibility": {
+    "c008": {
+      "bytes": 307170,
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e"
+    },
+    "c009": {
+      "bytes": 352704,
+      "sha256": "d4d972009933ae26ceee7eecaaaebaa47bed67ded47cde705634bac841f15b4e"
+    },
+    "c010": {
+      "bytes": 390961,
+      "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762"
+    }
+  },
+  "checks": {
+    "node": "v24.22.3",
+    "new_synthetic": 63,
+    "workspace_passed": 1015,
+    "workspace_ignored": 36,
+    "no_default_library_passed": 149,
+    "fmt": "PASS --check",
+    "clippy": "PASS workspace all-targets -Dwarnings",
+    "release_workspace": "PASS --locked",
+    "original_final": "PASS two fresh imports",
+    "ownership_cases": 62,
+    "independent_node_source_hashes_metadata_and_compatibility": "PASS"
+  },
+  "limits": {
+    "clip_bytes": 65536,
+    "gate_objects": 2,
+    "gate_bytes_per_pass": 131072,
+    "typed_curves_per_list": 64,
+    "typed_keys_per_curve_and_clip": 1024,
+    "typed_allocation_per_clip": 2097152,
+    "retained_curves": 128,
+    "retained_keys": 2048,
+    "retained_strings": 65536,
+    "retained_representation": 2097152,
+    "binding_work": 65536,
+    "metadata_including_newline": 2097152,
+    "outer_publication": 33554432
+  },
+  "limitations": [
+    "Ordinary authored quaternion/position/scale key bits only; no interpolation/resampling/looping/mixing/evaluator",
+    "No coordinate conversion, quaternion normalization/sign fixing, renderer-frame or native bind/pose claim",
+    "Graph indices require resolved status and the current exact graph fingerprint; reload/change needs revalidation",
+    "C008/C009/C010 projections and limitations stay unchanged; Mesh preflight and exact pins remain required",
+    "Nonempty unsupported curve/packet representations abort the new companion; packet materialize/decode/evaluator calls remain0",
+    "Legacy build rereads the selected clips under its unchanged limits; new typed parse2MiB/clip and raw retention2MiB aggregate are distinct ceilings; no RSS/benchmark claim"
+  ],
+  "dependency_proposal": "No vendor/private/Cargo/schema change required. General lossless raw UTF8 needs an upstream span API; native DTO/frame/bind-space/evaluator remain lead-owned"
+}
