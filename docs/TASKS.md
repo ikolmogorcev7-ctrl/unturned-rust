@@ -12,7 +12,8 @@ fmt/Clippy32.26s/release2m39s/originalrepeat118.16s PASS. Ready CI обоих4/4
 merged-source CI48760341732 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
 Root hardware GPU0120.89s/validation0errors0warnings/syncON выполнен на8aa48a60;
 GPU/engine/fixtures в combined source побайтно прежние, повторный hardware run
-не заявляется. [Receipt INT11](reports/2026-12-11-integration-11.json).
+не заявляется. Assignment/policy7d5a3c86, exactCI48773456516 SUCCESS,
+117local ownership cases PASS. [Receipt INT11](reports/2026-12-11-integration-11.json).
 Следующие задачи CONTENT012/GPU013; выполненные011/012 не повторять.
 CHAR-RIG001A/B1 приняты; №1 продолжает B2 instance/source bridge после geometry
 admission, без guessed bind pose/frame. Evaluator оригинальных clips остаётся далее.

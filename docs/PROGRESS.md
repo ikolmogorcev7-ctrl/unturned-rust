@@ -33,6 +33,8 @@
   Следующие назначения: CONTENT012 immutable geometry/attributes/authored N2/N4;
   GPU013 same compute-buffer→indexed graphics по GPU_SKIN_DRAW_V1. Старые assignments
   архивированы, новая policy117cases PASS; worker checkouts/STATUS не переписаны.
+  Final assignment/policy head7d5a3c86, exact push CI48773456516 Windows/Ubuntu-
+  software-Vulkan/MSRV1.88 SUCCESS; ownership skipped on push,117local cases PASS.
   №1 далее B2 explicit instance/source bridge после geometry admission.
 - Original visual references:24PNG3440×1440, user Ultra/SMAA; настройки, SHA/пути
   и ограничения сохранены в [каталоге](reports/2026-12-11-ultra-smaa-reference.md).

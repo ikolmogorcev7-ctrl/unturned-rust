@@ -4,6 +4,7 @@
 CONTENT011/PR23 и GPU012/PR22 приняты;1048ordinary/936unique/112reused,
 fmt/Clippy/release/original repeat/root hardware PASS в указанных границах.
 Exact merged-source CI48760341732 SUCCESS; helper-only e0push docs-ignored.
+Assignment/policy7d5a3c86 exactCI48773456516 SUCCESS,117local scope cases PASS.
 CHAR-RIG001A/B1 приняты ранее; geometry/instance/evaluator/draw остаются далее.
 Published runtime terrain-grid-262d75e сохранён; dependency versions прежние.
 Assets добавил native-engine только в dev-dependencies для source interoperability;

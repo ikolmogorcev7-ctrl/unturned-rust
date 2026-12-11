@@ -732,15 +732,14 @@
       "provenance": "Lead reports source e0 contains only documentation-located readback helper change; do not attribute fresh Rust/Vulkan CI to that docs/helper commit"
     },
     "final_policy_head_CI": {
-      "head": null,
-      "run": null,
-      "status": "PENDING_LEAD_PUBLICATION_AND_CHECK",
-      "required_jobs": [
-        "ownership",
-        "Windows",
-        "Ubuntu_Vulkan",
-        "MSRV1_88"
-      ]
+      "status": "SUCCESS",
+      "commit": "7d5a3c86de3bc7709649e7ac8217bdbd9353699a4432108b3282d9abadab0eda",
+      "tree": "8a955a93aeca8807db458a83656c7ec57f14e4444085be8fff04cb6239ec35f2",
+      "event": "push",
+      "run": 48773456516,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48773456516",
+      "result": "Windows, Ubuntu/software Vulkan, MSRV1.88 SUCCESS; ownership skipped on push;117 local policy cases PASS",
+      "Rust_WGSL_fixtures_unchanged_from_tested_source": true
     },
     "assets_no_default_root_rerun": false,
     "assets_no_default_worker_evidence": 149,
@@ -881,7 +880,6 @@
     "Physical noncoherent hardware path NOT_RUN",
     "Original pose/bind/animation evaluator, interpolation/resampling/mixing/coordinate conversion remain unimplemented/unproven by these tasks",
     "Normal/tangent deformation and production draw-buffer consumption are outside GPU012",
-    "Final task-policy/documentation head and its CI remain for lead publication",
     "Published runtime/Desktop/cache/audio artifacts were not reopened or rehashed during this metadata-only assembly"
   ],
   "receipt_assembly": {
@@ -889,6 +887,7 @@
     "writes": "Only D:/UnturnedRust/agents/agent-1/outputs/int011-receipt-proposal.json",
     "repository_modified": false,
     "network_CI_refresh": false,
-    "lead_live_CI_verification": true
+    "lead_live_CI_verification": true,
+    "publication": "Lead published this metadata-only receipt, verified ready/merged/policy CI live, and preserved all historical hardware/source provenance boundaries."
   }
 }
