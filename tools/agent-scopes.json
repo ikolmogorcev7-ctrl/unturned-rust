@@ -18,14 +18,14 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-010"
+        "CONTENT-011"
       ],
       "allowed_prefixes": [
         "crates/assets/src/bundle/character.rs",
         "crates/assets/src/bundle/character/import.rs",
-        "crates/assets/src/bundle/character/root_bone.rs",
-        "crates/assets/src/bundle/character/root_bone/",
-        "crates/assets/tests/original_character_bindings.rs",
+        "crates/assets/src/bundle/character/curves.rs",
+        "crates/assets/src/bundle/character/curves/",
+        "crates/assets/tests/original_character_curves.rs",
         "docs/agents/agent-2/"
       ],
       "denied_paths": [
@@ -46,19 +46,21 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-011"
+        "GPU-012"
       ],
       "allowed_prefixes": [
         "crates/client/src/renderer.rs",
         "crates/client/build.rs",
+        "crates/client/src/renderer/skin_probe_gpu.rs",
+        "crates/client/src/renderer/skin_probe_gpu/",
+        "crates/client/src/renderer/skin_probe.wgsl",
+        "crates/client/src/renderer/probe_support.rs",
+        "crates/client/src/renderer/probe_support/",
         "crates/client/src/renderer/brdf_probe_gpu.rs",
-        "crates/client/src/renderer/brdf_probe_gpu/",
-        "crates/client/src/renderer/brdf_probe.wgsl",
-        "docs/agents/agent-3/",
+        "crates/client/src/renderer/brdf_probe_gpu/vulkan.rs",
         "crates/client/src/renderer/brdf_raster_gpu.rs",
-        "crates/client/src/renderer/brdf_raster_gpu/",
-        "crates/client/src/renderer/brdf_raster.wgsl",
-        "crates/client/src/renderer/brdf_shared.wgsl"
+        "crates/client/src/renderer/brdf_raster_gpu/vulkan.rs",
+        "docs/agents/agent-3/"
       ],
       "denied_paths": [],
       "denied_prefixes": []

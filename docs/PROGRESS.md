@@ -26,6 +26,16 @@
   Следующие задачи: CONTENT011 legacy TRS key capture/path joins и GPU012
   controlled position skinning; ведущий CHAR-RIG001B source/generation adapter.
   [Receipt INT10](reports/2026-12-11-integration-10.json).
+- Назначения после INT010 подготовлены: CONTENT011/GPU012, отдельные draft PR,
+  новые scopes и root GPU_SKIN_POSITIONS_V1. Старые CONTENT010/GPU011 assignments
+  архивированы; worker STATUS/checkout не переписаны. 62ownership cases PASS
+  (10новых отказов/разрешений), git diff--check PASS. Новых Rust/runtime изменений
+  в этом checkpoint нет; full local Cargo/GPU повторно не запускались.
+  CONTENT011 сначала доказывает class74 layout; GPU012 сам реализует private
+  test-only codec/f64 oracle по контракту, готового shared API не предполагает.
+  Новый exact assigned base — опубликованный foundation SHA с этими файлами,
+  фиксируется агентом до изменений. №1 продолжает source/generation/pose adapter,
+  normal/tangent и runtime clip evaluation остаются отдельными этапами.
 - CHAR-RIG001A проверен: sourceb325375d/treed5f20d68, native CPU pose/bind
   palette и position-only SoA skinning, explicit renderer frame/Arc guards/
   reusable transactional buffers/caller-owned Rayon pool128chunks.

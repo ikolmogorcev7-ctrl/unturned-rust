@@ -235,7 +235,11 @@ test-only numeric proof, не production shader или original golden.
 Production material/camera/lighting inputs, installed exact variant/defaults/
 texture sampling и runtime golden по-прежнему отдельные prerequisites GPU005.
 
-Следующий GPU011 проверяет controlled raster interpolation/fragment N/V/BRDF
-в RGBA32F через [BRDF_RASTER_V1](contracts/BRDF_RASTER_V1.md). Private fixtures
-не становятся вторым runtime DTO; serialized camera и новый workflow не вводятся.
-Source arithmetic переиспользуется с compute, existing oracle остаётся root-owned.
+GPU011 принят через PR20/INT010: controlled raster interpolation/fragment N/V/BRDF
+в RGBA32F по [BRDF_RASTER_V1](contracts/BRDF_RASTER_V1.md),6fixtures/923interior
+samples, hardware/software validation+sync и independent oracle PASS. Private
+fixtures не являются runtime DTO; source arithmetic общего compute/raster kernel
+сохранена, existing BRDF oracle/codec остаются root-owned. Original Standard
+паритет по-прежнему не заявлен. GPU012 — отдельный private test-only position
+skinning interop по [GPU_SKIN_POSITIONS_V1](contracts/GPU_SKIN_POSITIONS_V1.md);
+production materials/lighting/normal policy этим этапом не меняются.

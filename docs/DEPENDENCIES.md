@@ -1,8 +1,9 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 11 декабря 2026, CHAR-RIG001A (`b325375d`, treed5f20d68),
-908ordinary/22new unique/149no-default/release/exactCI4/4 PASS.
-INT009/CONTENT009/GPU010 приняты; published runtime terrain-grid-262d75e сохранён.
+Контрольная точка: 11 декабря 2026, INT010 (`59415a2e`, tree978303f9),
+952ordinary/848unique/104reused/149no-default/release/exactCI48732207228 PASS.
+CONTENT010/PR21 и GPU011/PR20 приняты; CHAR-RIG001A CPU math ранее проверена.
+Published runtime terrain-grid-262d75e сохранён; dependency versions прежние.
 Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
@@ -34,8 +35,9 @@ Rust; перенос/удаление этой установки не явля�
 CONTENT007 агента №2 принят через PR15 merge45d7b869; GPU008 агента №3 через
 PR14 mergef26f0cdc. CONTENT008/PR17 и GPU009/PR16 уже приняты через INT008,
 повторно их не запускать. CONTENT009/PR19 и GPU010/PR18 также приняты через
-INT009; новые CONTENT010 (source rootBone/Transform join) и GPU011 (controlled
-raster BRDF) используют отдельные задания/scopes и root BRDF_RASTER_V1 contract.
+INT009; CONTENT010/PR21 и GPU011/PR20 приняты через INT010. Следующие
+CONTENT011 (source TRS keys/path joins) и GPU012 (test-only GPU position skinning)
+используют отдельные задания/scopes; новый root GPU_SKIN_POSITIONS_V1 contract.
 CONTENT-006/GPU-007 приняты; AUDIOC4 подключил runtime context,
 cooked terrain/source filtering/phase/contact audio adapter к обычному запуску.
 GPU-008 — source audit и minimal shared-input proposal; Cargo/CI/main/cache
@@ -64,9 +66,9 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Runtime surface cache | C1 exactscene/C2 4tiles/C4 collision+witness hashes; immutable settled-static-intact, dense lookup; normal client consumer | General runtime state evaluator/region activation/mutations/editor/holiday context | Владелец — ведущий; COLLISION_SURFACES; cache/surfaces/runtime.rs; client/audio/contacts.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
-| Character import | CONTENT009/PR19: bounded source-bound raw preflight сохраняет exact pins; raw skin2/4components доказаны отдельно от padding. Root repeat352704bytes/SHAd4d97200; C008/geometry прежние | CONTENT010 installed renderer rootBone/layout/Transform join; native bind-space и animation evaluator ещё отсутствуют | bundle/character/; agents/agent-2/CONTENT-009-LAYOUT.md; assignments/CONTENT-010.md; reports/2026-12-11-integration-9.json |
-| Native rig math | CHAR-RIG001A: immutable topology/binding, world pose/palette snapshots, position-only SoA serial/Rayon128chunks;20math+2layout unique tests. Exact class43 row-major bridge proven metadata-only | Source adapter/generation после acceptedCONTENT010; runtime renderer frame/default-vs-bind pose, clip evaluator и normal/tangent policy ещё не доказаны/не подключены | engine/rig.rs и rig/; contracts/NATIVE_RIG_V1.md; reports/2026-12-11-native-rig.json; reports/2026-12-11-rig-layout.json; reports/2026-12-11-rig-default-pose.json |
-| BRDF GPU calibration | GPU010/PR18 controlled compute28cases/952terms, hardware/software validation+sync; root combined1/28/64 PASS и952f32words bit-exact | GPU011 perspective-correct raster/fragment proof по root BRDF_RASTER_V1; original variant/defaults/lighting/golden далее | renderer/brdf_reference.rs; brdf_probe_contract.rs; contracts/BRDF_PROBE_V1.md; contracts/BRDF_RASTER_V1.md; assignments/GPU-011.md |
+| Character import | C009 exact raw Mesh/pins; C010/PR21 source-bound class137 rootBone2805→Transform/node9 и current graph join, fresh390961B/SHA7450b1d5/C008+C009 unchanged | C011 exact class74 layout+ordinary TRS keys/path joins; native frame/bind pose и evaluator отдельно | bundle/character/; assignments/CONTENT-011.md; reports/2026-12-11-integration-10.json |
+| Native rig math | CHAR-RIG001A: immutable topology/binding, world pose/palette snapshots, position-only SoA serial/Rayon128chunks;20math+2layout unique tests. Exact class43 row-major bridge proven metadata-only | Source adapter/generation после принятого CONTENT010; runtime renderer frame/default-vs-bind pose, clip evaluator и normal/tangent policy ещё не доказаны/не подключены | engine/rig.rs и rig/; contracts/NATIVE_RIG_V1.md; reports/2026-12-11-native-rig.json; reports/2026-12-11-rig-layout.json; reports/2026-12-11-rig-default-pose.json |
+| BRDF GPU calibration | G010 compute +G011/PR20 controlled raster BRDF1/P/N/V; hardware/software+independent f64/guards/validation/sync PASS | Original variant/defaults/lighting/golden далее; G012 отдельно проверяет GPU position skinning interop | contracts/BRDF_PROBE_V1.md; contracts/BRDF_RASTER_V1.md; contracts/GPU_SKIN_POSITIONS_V1.md; reports/2026-12-11-integration-10.json |
 | Terrain grid/visual fidelity | Source4m/65² height samples и native diagonal; canonical cache/preview/engine grid fix TERRAIN-QA001A | Cross-crate/original proof PASS:846ordinary,4225heights/1028edges/24576vertices; source262d75e exactCI4/4, release/startup/frozen/entry PASS. Custom shader filter/variant/golden и Unity interpolation ещё не подтверждены | TERRAIN.md; cache.rs Terrain; preview.rs; original_terrain_grid.rs; reports/2026-12-11-landscape-source.md; reports/2026-12-11-terrain-grid.json |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,
