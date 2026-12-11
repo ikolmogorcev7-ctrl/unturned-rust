@@ -4,6 +4,35 @@ fn main() {
     compile("src/scene.wgsl", "");
     compile("src/renderer/material.wgsl", "material_");
     compile("src/renderer/lambert.wgsl", "lambert_");
+    compile_compute("src/renderer/brdf_probe.wgsl");
+}
+
+fn compile_compute(path: &str) {
+    println!("cargo:rerun-if-changed={path}");
+    let source = fs::read_to_string(path).expect("read compute probe WGSL");
+    let module = naga::front::wgsl::parse_str(&source).expect("parse compute probe WGSL");
+    let info = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::PUSH_CONSTANT,
+    )
+    .validate(&module)
+    .expect("validate compute probe WGSL");
+    let words = naga::back::spv::write_vec(
+        &module,
+        &info,
+        &naga::back::spv::Options::default(),
+        Some(&naga::back::spv::PipelineOptions {
+            shader_stage: naga::ShaderStage::Compute,
+            entry_point: "cs_main".to_owned(),
+        }),
+    )
+    .expect("compile compute probe SPIR-V");
+    let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+    fs::write(
+        PathBuf::from(env::var_os("OUT_DIR").unwrap()).join("brdf_probe_cs_main.spv"),
+        bytes,
+    )
+    .expect("write compute probe SPIR-V");
 }
 
 fn compile(path: &str, prefix: &str) {
