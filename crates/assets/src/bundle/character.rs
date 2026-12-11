@@ -4,6 +4,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 pub mod animation;
+pub mod appearance;
 pub mod curves;
 mod frozen_source;
 pub mod geometry;

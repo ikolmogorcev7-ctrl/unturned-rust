@@ -1,4 +1,19 @@
-# Agent 2 — CONTENT-012
+# Agent 2 — CONTENT-013 (in progress)
+
+Task: CONTENT-013. Branch codex/agent-2-content. Exact assigned clean ff-only base
+`b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df`.
+Startup clean. NO fetch/prune/gc; lead supplied shared objects/refs. Merge --ff-only
+exact SHA and EnvironmentProbe Agent2 PASS. CONTENT012/PR24 accepted; not repeated.
+New appearance module + SAME FrozenSource callback assembly, public Material/renderer
+readers; old geometry/preflight/curves/rootBone/pins/cache/source-rig immutable.
+First original discovery PASS117.68s, two22507B/SHA8d037a99 reports, C008..C012 byte-equal,
+four sources unchanged. First observed closure frozen content013/observed-closure.json:
+one Material21 resources.assets:2/976B,9texture-envs/16floats/3colors,6authorednull/
+3Texture2D object refs/1Shader identity; tail4B. Final checks pending.
+AuthoredPrefabDefaultBeforeHumanClothes / RuntimeHumanClothesOverridePending mandatory;
+DoubleSidedGI unavailable public reader, texture payload/pixels/sampler/color-space NotAdmitted.
+
+## Historical accepted CONTENT-012 checkpoint
 
 Task: CONTENT-012
 Branch: codex/agent-2-content.
