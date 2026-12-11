@@ -43,7 +43,7 @@ object SHA256, source-file SHA256 или C003 полным TypeTree fingerprint.
 
 ## Original evidence bridge: embedded tree → stripped resources
 
-Ведущий выполнил bounded original probes; автор записки независимо прочитал
+Агент №2 выполнил bounded original probes; автор записки независимо прочитал
 их завершённые metadata outputs. Rust/Unity автор записки не запускал.
 
 | Источник | Наблюдение |
