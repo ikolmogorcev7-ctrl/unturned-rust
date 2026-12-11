@@ -366,26 +366,28 @@ mod tests {
     use super::*;
     #[test]
     fn snapshot_is_bound_to_fingerprint_and_survives_original_changes() {
-        let root = tempfile::tempdir().unwrap();
+        let original_root = tempfile::tempdir().unwrap();
+        let root = crate::source_io::plain_directory(original_root.path()).unwrap();
         let scratch = tempfile::tempdir().unwrap();
-        fs::write(root.path().join("sample"), b"original").unwrap();
-        let expected = crate::source_io::fingerprint(root.path(), "sample", 1024).unwrap();
-        let copy = snapshot(root.path(), scratch.path(), &expected).unwrap();
-        fs::write(root.path().join("sample"), b"modified").unwrap();
+        fs::write(root.as_path().join("sample"), b"original").unwrap();
+        let expected = crate::source_io::fingerprint(root.as_path(), "sample", 1024).unwrap();
+        let copy = snapshot(root.as_path(), scratch.path(), &expected).unwrap();
+        fs::write(root.as_path().join("sample"), b"modified").unwrap();
         assert_eq!(fs::read(copy.path()).unwrap(), b"original");
-        assert!(snapshot(root.path(), scratch.path(), &expected).is_err());
+        assert!(snapshot(root.as_path(), scratch.path(), &expected).is_err());
     }
     #[test]
     fn snapshot_size_and_hash_must_match_before_parse() {
-        let root = tempfile::tempdir().unwrap();
+        let original_root = tempfile::tempdir().unwrap();
+        let root = crate::source_io::plain_directory(original_root.path()).unwrap();
         let scratch = tempfile::tempdir().unwrap();
-        fs::write(root.path().join("sample"), b"input").unwrap();
-        let mut expected = crate::source_io::fingerprint(root.path(), "sample", 1024).unwrap();
+        fs::write(root.as_path().join("sample"), b"input").unwrap();
+        let mut expected = crate::source_io::fingerprint(root.as_path(), "sample", 1024).unwrap();
         expected.bytes = 128 * 1024 * 1024 + 1;
-        assert!(snapshot(root.path(), scratch.path(), &expected).is_err());
+        assert!(snapshot(root.as_path(), scratch.path(), &expected).is_err());
         expected.bytes = 5;
         expected.sha256 = "0".repeat(64);
-        assert!(snapshot(root.path(), scratch.path(), &expected).is_err());
+        assert!(snapshot(root.as_path(), scratch.path(), &expected).is_err());
         assert_eq!(fs::read_dir(scratch.path()).unwrap().count(), 0);
     }
     #[test]
