@@ -2,13 +2,15 @@
 
 Task: GPU-010
 Owner: Agent3
-Status: PR preparation — hardware compute/legacy GPU checks PASS, full CPU suite running, softwareCI pending
+Status: PR/review — hardware/software Vulkan calibration и локальные checks завершены
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Base: 40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553
 Head (tested implementation): 5db6f100aa830c589b2f40ef77b04991406d1fd9c0c210e58a8e8830e6f12485
 Pre-GPU criterion: 84054c401c727639de633d894e033065323716c9d3016a78453a3084b9b0d686
-Последующие commits — receipts/notes; final exact head/CI фиксируется в новом PR.
+Report/CI head: 6ed148793cdaf9919e1923972253cdd818c800bda1da38f6159f394876e9baff
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/18 (draft, Task: GPU-010)
+Поздние commits — только receipts/notes; final exact head/CI фиксируется в PR18.
 
 ## Результат — 11 декабря 2026
 
@@ -34,7 +36,11 @@ max2.842170943040401e-14, no criterion/outcome/expectedchanges.
 PASS: Naga/SPIRV/releaseworkspace, fmt, Clippyalltargets-Dwarnings,
 probeCPU13functions×2entrypoints(26invocations), importedignored12functions
 (11GPU+oldCPUgeometrydiagnostic), separateframeGPU1; ownership46policycases.
-Fullordinary workspace currentlycompiling/running, softwareVulkanCI pending.
+Fullordinary workspace PASS845invocations/26ignored. SoftwareVulkanCI48692536164
+head6ed1487 SUCCESS4/4, llvmpipeLLVM20.1.2/Vulkan1.4.318/driverraw104865800,
+952terms/wrongmath0/validation0/syncON/guardsPASS, maxabs0.000256460931723268,
+maxcriterionfraction0.010878877719377414. Fullsoftware-receipt.json сохранён.
+46policy/14pathguard PASS. FinalCI late-notes head отдельно в PR18.
 Geometrydiagnostic timings not used forperformanceclaims. No benchmarksclaimed.
 
 ПервыйGPUattemptFAILbeforedispatch:2missingOverwolfimplicitJSONloadererrors.
@@ -46,7 +52,7 @@ Clippychunks_exact→as_chunks fixedwithoutwaivers. Collector0xprefixnormalizati
 не меняла биты. GPUarithmetic/expected/criterion послеreadbackнеподгонялись.
 
 NOTRUN: originalUnity/runtime/golden, half/f16, shaderperformance, production
-material/terrain/SH/shadow/probes; noncoherenthardwarebranch(unavailableinchosen
-coherenttypes) notexecuted. Codehandleswholeallocationflush/invalidate; reviewPASS.
+material/terrain/SH/shadow/probes; noncoherenthardwarebranch на выбранной
+coherent memory notexecuted. Codehandleswholeallocationflush/invalidate; reviewPASS.
 Нужны последующий root GPU005/sourcevariant/defaults/sampling/color/runtime
 lighting/golden contracts. НовыйdraftTask:GPU-010, неPR16, самостоятельнонесливать.

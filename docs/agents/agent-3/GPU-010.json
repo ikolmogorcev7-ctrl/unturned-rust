@@ -184,7 +184,7 @@
   "local_checks": {
     "probe_cpu_unique": 13,
     "imported_gpu_functions": 11,
-    "ordinary_workspace": "running",
+    "ordinary_workspace": "PASS845 ordinary invocations/26ignored",
     "fmt": "PASS",
     "frame_gpu_functions": 1,
     "probe_cpu_invocations": 26,
@@ -194,7 +194,71 @@
     "ownership_policy_cases": 46
   },
   "independent_review": "APPROVE,952errors/784inputwords/8hashesverified",
-  "software_ci": "pending",
+  "software_ci": {
+    "run": 48692536164,
+    "job": 149671441661,
+    "head": "6ed148793cdaf9919e1923972253cdd818c800bda1da38f6159f394876e9baff",
+    "conclusion": "SUCCESS4/4",
+    "receipt": "gpu010/software-receipt.json",
+    "device": {
+      "device_api": "1.4.318",
+      "device_api_version": 4211006,
+      "device_id": 0,
+      "device_lost_during_cleanup": false,
+      "device_name": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "device_type": "CPU",
+      "dispatches_completed": 4,
+      "driver_version_raw": 104865800,
+      "fence_timeout_ns": 60000000000,
+      "host_input_coherent": true,
+      "host_output_coherent": true,
+      "host_read_after": "compute->host barrier + fence completion + invalidate when noncoherent",
+      "input_storage_capacity_bytes": 7168,
+      "noncoherent_atom_size": 64,
+      "noncoherent_path_executed": false,
+      "noncoherent_support": "whole-allocation map/flush/invalidate with offset0 and VK_WHOLE_SIZE",
+      "nvidia_driver_version": null,
+      "optional_device_features_enabled": false,
+      "output_storage_capacity_bytes": 20480,
+      "prefix_guard_bytes": 64,
+      "queue_family": 0,
+      "queue_flags": "GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING",
+      "shader_float16_enabled": false,
+      "storage_offset_alignment": 16,
+      "suffix_guard_bytes": 64,
+      "synchronization_validation": true,
+      "validation_errors": 0,
+      "validation_layer": "VK_LAYER_KHRONOS_validation",
+      "validation_messages": [],
+      "validation_required": true,
+      "validation_warnings": 0,
+      "vendor_id": 65541
+    },
+    "cases": 28,
+    "components": 952,
+    "worst_absolute": {
+      "absolute_error": 0.000256460931723268,
+      "actual": 2606.610107421875,
+      "actual_bits": "4522e9c3",
+      "allowed_error": 0.782003109164842,
+      "case": "grazing-both",
+      "component": "visibility",
+      "expected": 2606.6103638828067,
+      "tolerance_fraction": 0.00032795385174000304
+    },
+    "worst_fraction": {
+      "absolute_error": 2.227379881985722E-07,
+      "actual": 0.0015814010985195637,
+      "actual_bits": "3acf4704",
+      "allowed_error": 2.0474353508159412E-05,
+      "case": "near-opposite-safe-half-clamp",
+      "component": "lh",
+      "expected": 0.001581178360531365,
+      "tolerance_fraction": 0.010878877719377414
+    },
+    "input_words_match_hardware": 784,
+    "later_commits": "notes only; final exact-head CI in PR18"
+  },
   "not_run": [
     "Original Unity/runtime/golden",
     "Half/f16 emulation",
@@ -202,5 +266,7 @@
     "Production Standard/terrain/SH/probe/shadow paths",
     "Hardware noncoherent branch"
   ],
-  "gpu005_closed": false
+  "gpu005_closed": false,
+  "pr_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/18",
+  "pr_base_at_creation": "fc0748ad407facb7e204c55133133a2545db76ee604299ab418e86e82a720ba1"
 }
