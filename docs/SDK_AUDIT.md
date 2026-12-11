@@ -217,3 +217,19 @@ LEqual, что отражено в pipeline. Mip/AF исправляют preview
 оригинальные lighting, specular, decals и terrain shader ещё отсутствуют.
 Доказательства, pinned SDK ссылки и ограничения:
 [SURFACE_CONTACT.md](SURFACE_CONTACT.md).
+
+## CHAR-RIG001A — 11 декабря 2026
+
+Проверены native pose/bind/position kernels и exact-source matrix field order,
+но original animation не принята. Root metadata-only audit подтвердил239-node
+class43 layout16float32 e00..e33/64bytes row-major, source hashes до/после прежние.
+20independent rig+2layout CPUtests, workspace908invocations/811unique/97reused,
+149no-default/fmt/Clippy/release/exactCI4/4 PASS; sourceb325375d.
+
+Исторические C009 default TRS не доказывают bind pose. SDK выбирает clip states,
+CrossFade и first/third/inspect context, затем применяет procedural pose и
+временное parenting; один prefab snapshot не заменяет эти фазы. Source anchors,
+6verified hashes и точные ограничения: reports/2026-12-11-rig-init-source.md.
+Residual default-pose diagnostic не объявлен ни ошибкой original binds, ни
+original parity failure. Следующий adapter требует acceptedCONTENT010 и source
+frame/pose/clip evidence; guessed correction/recomputed authored binds запрещены.

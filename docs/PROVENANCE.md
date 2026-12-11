@@ -299,3 +299,25 @@ SDK LICENSE/THIRDPARTYNOTICES не меняются. GPU-004 synthetic shader н
 явного native template; source Standard shader/lighting пока не исполняется.
 Frozen release Tutorial ведущего: PNG SHA0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9
 побайтно совпал с принятым GPU-003/GPU-004 baseline; validation0/staticupload1.
+
+## CHAR-RIG001: новая native-математика и source bridge — 11 декабря 2026
+
+Engine::rig реализует новую CPU-математику скелета/position skinning. Формула
+mesh-relative bind palette сверена с Unity2022.3 Mesh.bindposes и Renderer frame
+API; raw quaternion XYZW и последовательное чтение16f32 — с pinned core0.6.3.
+Ссылки, source SHA и численные ограничения: contracts/NATIVE_RIG_V1.md.
+Это не перенос Unity Animation/Animator или доказательство original rendering.
+
+Original source-layout opt-in читает metadata class43 core.masterbundle:
+source117317144bytes/SHAa3c7fc77…, old_type_hashc18fd529…,239nodes/fingerprint
+b6dd59db…. Шестнадцать float fields e00..e33/64bytes подтверждают row-major
+для exact context2022.3.62f3/format22/LE/platform19. Hash до/после неизменен,
+numeric Mesh decoder не вызывается. Metadata report reports/2026-12-11-rig-layout.json
+не содержит raw matrices/vertices/SDK prefab. Неизвестные layouts не разрешены.
+
+Default-TRS diagnostic использует исторический accepted C009 report, а не
+живой Unity sample. Его residuals не являются animation/visual parity failure
+и не разрешают fitting/recompute authored binds. Matrix-slot spread не длина,
+translation palette выражена в mesh-local units. Нужны source initialization,
+renderer frame и pose sample. SDK LICENSE/THIRDPARTYNOTICES сохранены побайтно;
+новых библиотечных versions нет, engine reused locked glam0.30.10/Rayon.

@@ -10,26 +10,22 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- CHAR-RIG001 в работе: native CPU skeleton/world pose, renderer-relative bind
-  palette и position-only SoA skinning реализованы; engine check/Clippy PASS.
-  Отдельный caller-owned Rayon pool/128vertex chunks, transactional snapshots,
-  exact Arc guards; normals/clip evaluator/original runtime ещё не подключены.
-  Independent hand/f64 tests и source bind-matrix field order сейчас проверяются.
-  Reused locked glam0.30.10 добавлен engine; новых версий dependency нет.
-  Контракт docs/contracts/NATIVE_RIG_V1.md; CONTENT010/GPU011 работают отдельно.
-  Промежуточный e87a0c4 содержал ошибку publish.workspace=false в manifest;
-  восстановлено корректное наследование true (workspace publish=false прежний).
-  На исправленном варианте20 independent rig integration tests PASS, включая
-  explicit renderer frame/weighted singular blend/1,2,4,8workers bit equality.
-  Full workspace/source-layout/release checks ещё в работе.
-  Source-layout opt-in PASS48.33s:16namedfloat32 e00..e33/64bytes row-major,
-  exact239-node class43 context/hash и source SHA до/после совпали. Numeric Mesh
-  decoder не вызывался; metadata receipt reports/2026-12-11-rig-layout.json.
-  Это exact-source bridge, не автоматический importer и не original animation.
-  CI3a3ed30: MSRV/ownership PASS, stable1.100.1 Clippy нашёл needless_range_loop
-  в serial skin loop, который local1.99.1 не выдавал. Исправлен iter_mut/enumerate
-  без изменения арифметики/waivers; старый общий local run остановлен после
-  Clippy, incomplete test run не считается PASS. Итоговый source проверяется заново.
+- CHAR-RIG001A проверен: sourceb325375d/treed5f20d68, native CPU pose/bind
+  palette и position-only SoA skinning, explicit renderer frame/Arc guards/
+  reusable transactional buffers/caller-owned Rayon pool128chunks.
+  20rig+2layout новых unique tests;908ordinary/811unique/97reused,
+  149no-default/fmt/Clippy1m42s/release2m39s/52policy PASS. ExactPR CI48715685793
+  Windows/Ubuntu-Vulkan/MSRV1.88/ownership —4/4SUCCESS.
+  Original metadata opt-in48.33s:16namedfloat32 e00..e33/64bytes row-major,
+  source SHA до/после неизменен, numeric Mesh decoder не вызывался.
+  Original default TRS replay не доказывает bind pose; source runtime init/frame/
+  animation остаются prerequisites. Normals/clip evaluator/client integration
+  не реализованы. Locked glam0.30.10 reused, без новых versions.
+  CONTENT010/GPU011 выполняются отдельно, подтверждено пользователем.
+  Desktop terrain-grid-262d75e/scene/audio сохранены, новая runtime публикация
+  для ещё не подключённого kernel не делалась. Следующий001B — source adapter
+  после acceptedCONTENT010 и подтверждения frame/pose, не guessed correction.
+  [Receipt](reports/2026-12-11-native-rig.json), [контракт](contracts/NATIVE_RIG_V1.md).
 - INT009: CONTENT009/PR19 и GPU010/PR18 приняты после independent review безP1/P2.
   Actualmerge67740af2/treeeb649294 равен testedcandidatef9dea468;886ordinary/
   789unique/97reused,149no-default/fmt/Clippy44.18s/release2m04s PASS.
@@ -1725,3 +1721,41 @@ oracle, perspective/fragment N/V и четырьмя float passes; source math r
 с compute, не второй scene DTO. Root contract прошёл независимый sanity review.
 Ведущий далее готовит CHAR-RIG001 pose/bind-space контракт; original proof
 требует CONTENT010. Main/PR1draft не объединены, raw original assets не в Git.
+
+## CHAR-RIG001A: native skeleton math — 11 декабря 2026
+
+Codeb325375d2256428efe762fe2fc93c3e7da7b199a0e11853b0255b5cca3c21bd6,
+Tree d5f20d68dc75f1e90de96e3e47f4877cf183947d0fd2bf9280c94b5c36eb00cf.
+Engine::rig: full affine hierarchy/explicit renderer-relative ordered palette,
+position-only SoA skinning, retained transactional snapshots и exact Arc joins.
+Caller-owned Rayon pool/128vertex chunks, serial и1/2/4/8workers bit-identical;
+минимальный failing vertex стабилен. No locks/IO в kernel, result buffers reuse.
+
+20rig tests с independent hand/f64 oracles и2unique metadata-layout tests PASS.
+Full908ordinary/811unique/97reused;22new unique/22invocations (layout module
+только один normal entrypoint),149no-default/fmt/Clippy1m42s/release2m39s/
+52policy PASS. ExactPR CI48715685793 Windows/Ubuntu-Vulkan/MSRV1.88/ownership
+4/4SUCCESS. Independent production/source/helper reviews безP1/P2.
+
+Original layout opt-in48.33s PASS:117317144B corebundle/sourceSHA a3c7fc77…,
+239nodes/hash b6dd59db…/type c18fd529…/2022.3.62f3/format22/LE/platform19;
+16float32 e00..e33/64B row-major, hashes до/после неизменны, no numeric Mesh
+reader. Следующий adapter проверяет эти exact pins/context, не general flat.
+Historical C009 diagnostic32finite/invertible binds/128exactaffine bottom entries,
+но default TRS не даёт identity palette и не доказана bindpose. Это diagnostic,
+не original failure; mesh-local units не метры. SDK init/clip/mixing/procedural
+phase/frame evidence сохранены в rig-init-source report. Authored binds не fitted.
+
+Исправлены intermediate e87 Cargo inheritance и stable1.100 Clippy loop issue
+из3a3, без waivers. Старый incomplete local run не считается PASS; все итоговые
+проверки выше относятся к исправленному sourceb325. Existing locked glam0.30.10
+reused в engine, lock graph delta только новая прямая engine→glam dependency.
+SDK notices/scene/audio/published Desktop прежние; C не записывался.
+Нового local GPU/performance/frozen run нет: client пока не вызывает rig math.
+Original actor/normal-tangent/clip evaluator/animation/GPU skinning не объявлены.
+
+Receipt reports/2026-12-11-native-rig.json; metadata reports rig-layout,
+rig-default-pose и rig-init-source; общий контракт contracts/NATIVE_RIG_V1.md.
+Далее001B source/generation/pose adapter после принятого CONTENT010. Внешние
+агенты выполняют CONTENT010/GPU011; новых IDs/дублирования не выдавалось.
+Main/PR1draft не объединены. Всё локально на D, original numeric assets не в Git.

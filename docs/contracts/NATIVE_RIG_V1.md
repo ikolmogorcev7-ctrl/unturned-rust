@@ -33,6 +33,11 @@ when batching or another source feature can alter the rendering frame.
 Bind_i = inverse(W_bone_i(bind))*W_renderer(bind).
 Palette_i(pose) = inverse(W_renderer(pose))*W_bone_i(pose)*Bind_i.
 Position_out = sum(weight_i * Palette_i * mesh_local_position).
+The bind-definition formula does not authorize recomputing imported bind matrices
+from an unproven prefab default pose. Preserve authored binds. The independent
+default-TRS replay of the accepted C009 report does not produce identity palettes;
+runtime initialization/renderer frame and actual bind/default pose correspondence
+remain source-adapter prerequisites. Do not fit transforms to hide that difference.
 Do not replace renderer-relative matrices with rootBone-relative matrices;
 rootBone is separate source/bounds evidence and need not contain all bones.
 Multiply the resulting mesh-local position by renderer world only at placement.

@@ -1,7 +1,8 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 11 декабря 2026, INT009 (`67740af2`, treeeb649294),
-CONTENT009/GPU010 приняты; published runtime terrain-grid-262d75e сохранён.
+Контрольная точка: 11 декабря 2026, CHAR-RIG001A (`b325375d`, treed5f20d68),
+908ordinary/22new unique/149no-default/release/exactCI4/4 PASS.
+INT009/CONTENT009/GPU010 приняты; published runtime terrain-grid-262d75e сохранён.
 Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
@@ -64,6 +65,7 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
 | Character import | CONTENT009/PR19: bounded source-bound raw preflight сохраняет exact pins; raw skin2/4components доказаны отдельно от padding. Root repeat352704bytes/SHAd4d97200; C008/geometry прежние | CONTENT010 installed renderer rootBone/layout/Transform join; native bind-space и animation evaluator ещё отсутствуют | bundle/character/; agents/agent-2/CONTENT-009-LAYOUT.md; assignments/CONTENT-010.md; reports/2026-12-11-integration-9.json |
+| Native rig math | CHAR-RIG001A: immutable topology/binding, world pose/palette snapshots, position-only SoA serial/Rayon128chunks;20math+2layout unique tests. Exact class43 row-major bridge proven metadata-only | Source adapter/generation после acceptedCONTENT010; runtime renderer frame/default-vs-bind pose, clip evaluator и normal/tangent policy ещё не доказаны/не подключены | engine/rig.rs и rig/; contracts/NATIVE_RIG_V1.md; reports/2026-12-11-native-rig.json; reports/2026-12-11-rig-layout.json; reports/2026-12-11-rig-default-pose.json |
 | BRDF GPU calibration | GPU010/PR18 controlled compute28cases/952terms, hardware/software validation+sync; root combined1/28/64 PASS и952f32words bit-exact | GPU011 perspective-correct raster/fragment proof по root BRDF_RASTER_V1; original variant/defaults/lighting/golden далее | renderer/brdf_reference.rs; brdf_probe_contract.rs; contracts/BRDF_PROBE_V1.md; contracts/BRDF_RASTER_V1.md; assignments/GPU-011.md |
 | Terrain grid/visual fidelity | Source4m/65² height samples и native diagonal; canonical cache/preview/engine grid fix TERRAIN-QA001A | Cross-crate/original proof PASS:846ordinary,4225heights/1028edges/24576vertices; source262d75e exactCI4/4, release/startup/frozen/entry PASS. Custom shader filter/variant/golden и Unity interpolation ещё не подтверждены | TERRAIN.md; cache.rs Terrain; preview.rs; original_terrain_grid.rs; reports/2026-12-11-landscape-source.md; reports/2026-12-11-terrain-grid.json |
 

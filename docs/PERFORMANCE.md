@@ -262,3 +262,24 @@ Original smoke1500frames1920×1080 подтвердил IMMEDIATE/validation0 н
 AI/streaming/lighting/network/animation workload здесь отсутствует. По мере
 добавления этих систем заново измерять frame-time/p99/stalls на одинаковом
 маршруте и отдельно выбранном минимальном hardware; full-game60FPS ещё не доказаны.
+
+## CHAR-RIG001: стоимость данных и границы измерений
+
+Native CPU kernel использует плоские parent/order, world/scratch matrices,
+ordered palette/bind и отдельные position/index/weight arrays. Расчёт позы —
+O(nodes), palette — O(bones), positions — O(4*vertices). Buffer allocation и input
+validation выполняются при создании; успешные updates переиспользуют scratch
+и публикуют результат swap. Это свойство кода, не измерение allocations Rayon.
+
+На50000vertices logical source arrays содержат36*V=1800000bytes, два position
+output buffers —24*V=1200000bytes. Не включены Vec/Arc/allocator/driver overhead
+или остальные данные модели. Asset input можно разделять между instances;
+поза/palette/output принадлежат конкретному instance. Параллельный update берёт
+переданный pool и128vertex chunks, serial доступен явно. Пороги/выигрыш скорости
+и scaling на реальных animated models пока не измерены; background builds
+других агентов не изолированы. Новой FPS/GPU/performance оценки нет.
+
+Обычный клиент ещё не вызывает rig kernel; это reusable CPU math/reference
+и подготовка общего game/editor пути. Source adapter, animation evaluation,
+GPU skinning и normals/tangents имеют отдельные критерии. CI проверяет численную
+корректность, но не заменяет будущий workload profile или original visual proof.
