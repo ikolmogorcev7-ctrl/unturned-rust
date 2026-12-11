@@ -1143,6 +1143,7 @@ dependencies = [
  "glam",
  "lzma-rust2",
  "native-dat",
+ "native-engine",
  "rayon",
  "serde",
  "serde_json",

@@ -10,6 +10,15 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- CHAR-RIG001B1 в проверке: новый immutable SourceRig без Deserialize и runtime
+  assets→engine dependency; fresh source reader, sealed class43 row-major proof,
+  exact C010/preflight joins и content generation с bind/palette/mesh bits.
+  Lib check24.23s/no-default check3.21s и13новых targeted synthetic tests PASS;
+  отдельный reference proof освобождает scratch до character audit. Общий набор,
+  original opt-in/release/CI ещё не завершены; это промежуточный checkpoint.
+  Original PreparedSkin/clip/client loading не подключены: positions отсутствуют,
+  padded decoded influences не разрешены, frame только caller-selected diagnostic.
+  [Контракт](contracts/SOURCE_RIG_V1.md). CONTENT011/GPU012 выполняются отдельно.
 - INT010 принят: CONTENT010/PR21 и GPU011/PR20, independent review без P1/P2.
   Source59415a2e/tree978303f9 совпадает с testedcandidatef43e2455; root correction
   разрешает original opt-in честно запускаться агенту1 или2, assertions прежние.

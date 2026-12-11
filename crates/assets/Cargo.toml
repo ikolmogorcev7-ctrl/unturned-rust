@@ -21,3 +21,6 @@ tempfile = "3"
 unity-rs-core = { version = "=0.6.3", optional = true }
 lzma-rust2 = { version = "=0.22.0", default-features = false, features = ["std"], optional = true }
 glam = { version = "0.30", optional = true }
+
+[dev-dependencies]
+native-engine = { path = "../engine" }

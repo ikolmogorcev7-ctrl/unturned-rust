@@ -11,6 +11,7 @@ pub mod material_audit;
 #[cfg(feature = "import-bundles")]
 pub mod preview;
 pub mod registry;
+pub mod rig_source;
 pub mod source;
 mod source_io;
 #[cfg(feature = "import-bundles")]

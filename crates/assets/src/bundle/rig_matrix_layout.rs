@@ -1,6 +1,8 @@
-//! Opt-in metadata-only proof of the serialized bind-matrix field order.
+//! Bounded metadata-only proof of the serialized bind-matrix field order.
 //! No Mesh/TypeValue numeric decoder is invoked and no original matrix is exported.
 use super::BundleReader;
+use crate::cache::SourceFile;
+#[cfg(test)]
 use serde::Serialize;
 use std::{collections::BTreeSet, path::Path};
 use unity_rs_core::serialized::{TypeTree, TypeTreeNode};
@@ -13,7 +15,170 @@ const TYPE_HASH: [u8; 16] = [
     0xc1, 0x8f, 0xd5, 0x29, 0xf7, 0x1d, 0xbf, 0xc0, 0xf9, 0xb3, 0xcd, 0xbf, 0xb9, 0x8e, 0xa7, 0xcd,
 ];
 
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// Source-bound permission to interpret the pinned class43 bind fields as rows.
+/// Construction is private: caller strings or report JSON cannot mint a proof.
+/// The proof retains no source Regions, BundleReader, or expanded scratch file.
+#[derive(Debug, Clone)]
+pub(crate) struct BindMatrixLayoutProof {
+    source: SourceFile,
+    fingerprint: String,
+}
+
+impl BindMatrixLayoutProof {
+    pub(crate) fn source(&self) -> &SourceFile {
+        &self.source
+    }
+
+    pub(crate) fn fingerprint(&self) -> &str {
+        &self.fingerprint
+    }
+}
+
+/// Verify the pinned reference layout before any original numeric Mesh decode.
+/// The existing bounded bundle reader expands only into a plain caller scratch
+/// directory outside the selected source. Its expanded file is dropped before
+/// the final source hash and before returning to the subsequent source audit.
+pub(crate) fn read_original_layout(
+    root: &Path,
+    scratch: &Path,
+) -> Result<BindMatrixLayoutProof, String> {
+    let root = crate::source_io::plain_directory(root)?;
+    let scratch = crate::source_io::plain_directory(scratch)?;
+    if crate::source_io::within(&scratch, &root) {
+        return Err("Bind-matrix layout scratch must be outside the source root".into());
+    }
+    let before = crate::source_io::fingerprint(&root, SOURCE, SOURCE_BYTES)?;
+    validate_source(&before)?;
+    let path = crate::source_io::checked_input(&root, SOURCE)?;
+    // Keep an error as a value so the reader is gone and the source is checked
+    // again even when reference metadata fails validation.
+    let inspected = (|| {
+        let bundle = BundleReader::open(&path, &scratch)?;
+        let result = verify_reference_layout(&bundle);
+        drop(bundle);
+        result
+    })();
+    let after = crate::source_io::fingerprint(&root, SOURCE, SOURCE_BYTES)?;
+    if before.path != after.path || before.bytes != after.bytes || before.sha256 != after.sha256 {
+        return Err("Bind-matrix layout source changed during metadata verification".into());
+    }
+    inspected?;
+    Ok(BindMatrixLayoutProof {
+        source: before,
+        fingerprint: TREE_SHA.into(),
+    })
+}
+
+fn validate_source(source: &SourceFile) -> Result<(), String> {
+    if source.path != SOURCE || source.bytes != SOURCE_BYTES || source.sha256 != SOURCE_SHA {
+        return Err(
+            "Unsupported bind-matrix layout reference: exact source path/SHA/size differs".into(),
+        );
+    }
+    Ok(())
+}
+
+fn verify_reference_layout(bundle: &BundleReader) -> Result<(), String> {
+    let files = bundle.collection.serialized_files();
+    if files.is_empty() || files.len() > 64 {
+        return Err("Bind-matrix layout reference exceeds the serialized-file budget".into());
+    }
+    let mut objects = 0usize;
+    let mut seen = BTreeSet::new();
+    for loaded in files {
+        if loaded.path.len() > 1024 || loaded.file.types.len() > 4096 {
+            return Err(
+                "Bind-matrix layout reference exceeds the file/type metadata budget".into(),
+            );
+        }
+        objects = objects
+            .checked_add(loaded.file.objects.len())
+            .ok_or("Bind-matrix layout object count overflow")?;
+        if objects > 1_000_000 {
+            return Err("Bind-matrix layout reference exceeds the object budget".into());
+        }
+        for (index, object) in loaded.file.objects.iter().enumerate() {
+            if object.class_id != 43 {
+                continue;
+            }
+            let type_index = object
+                .serialized_type_index
+                .ok_or("Bind-matrix reference Mesh has no serialized type")?;
+            let kind = loaded
+                .file
+                .types
+                .get(type_index)
+                .ok_or("Bind-matrix reference Mesh serialized type is out of range")?;
+            if kind.old_type_hash != Some(TYPE_HASH)
+                || !seen.insert((loaded.path.clone(), type_index))
+            {
+                continue;
+            }
+            if seen.len() > 16 {
+                return Err("Bind-matrix layout reference exceeds the matching-type budget".into());
+            }
+            if loaded.file.unity_version.full_version != "2022.3.62f3"
+                || loaded.file.header.version.0 != 22
+                || loaded.file.header.endianness != 0
+                || loaded.file.target_platform != 19
+                || !loaded.file.type_tree_enabled
+                || kind.class_id != 43
+                || kind.is_stripped_type
+                || kind.script_type_index != -1
+                || kind.script_id.is_some()
+            {
+                return Err(
+                    "Unsupported bind-matrix reference class/version/script context".into(),
+                );
+            }
+            let tree = loaded
+                .file
+                .object_type_tree(index)
+                .map_err(|error| error.to_string())?;
+            if tree.nodes.len() != 239 {
+                return Err("Unsupported bind-matrix reference TypeTree node count".into());
+            }
+            verify_row_major_fields(tree)?;
+            // Hash the full existing class43 context and TypeTree, not only
+            // the sixteen bind fields or a caller-provided digest.
+            if super::mesh_preflight::fingerprint(&loaded.file, index)? != TREE_SHA {
+                return Err("Unsupported bind-matrix reference full layout fingerprint".into());
+            }
+        }
+    }
+    if seen.is_empty() {
+        return Err("Unsupported: no pinned class43 bind-matrix reference TypeTree".into());
+    }
+    Ok(())
+}
+
+fn verify_row_major_fields(tree: &TypeTree) -> Result<(), String> {
+    let fields = bind_matrix_fields(tree)?;
+    if fields
+        .iter()
+        .enumerate()
+        .any(|(index, field)| field.row * 4 + field.column != index)
+    {
+        return Err("Unsupported bind-matrix order: expected exact e00,e01,...,e33 rows".into());
+    }
+    Ok(())
+}
+
+/// Test-only stand-in for root adapter fixtures; never original-source evidence.
+#[cfg(test)]
+pub(crate) fn synthetic_proof() -> BindMatrixLayoutProof {
+    BindMatrixLayoutProof {
+        source: SourceFile {
+            path: SOURCE.into(),
+            bytes: SOURCE_BYTES,
+            sha256: SOURCE_SHA.into(),
+        },
+        fingerprint: TREE_SHA.into(),
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(test, derive(Serialize))]
 struct MatrixField {
     name: String,
     row: usize,
@@ -129,6 +294,7 @@ fn bind_matrix_fields(tree: &TypeTree) -> Result<Vec<MatrixField>, String> {
     Ok(result)
 }
 
+#[cfg(test)]
 #[test]
 #[ignore = "Explicit original core bundle: read-only matrix layout evidence, no numeric Mesh decoder"]
 fn original_bind_matrix_field_order_is_source_bound() {
@@ -336,5 +502,62 @@ mod tests {
         for bad in cases {
             assert!(bind_matrix_fields(&bad).is_err());
         }
+    }
+
+    #[test]
+    fn production_order_gate_rejects_columns_and_other_named_permutations() {
+        verify_row_major_fields(&fixture(false)).unwrap();
+        let columns = fixture(true);
+        assert!(bind_matrix_fields(&columns).is_ok());
+        assert!(verify_row_major_fields(&columns).is_err());
+        let mut permuted = fixture(false);
+        permuted.nodes.swap(6, 7);
+        assert!(bind_matrix_fields(&permuted).is_ok());
+        assert!(verify_row_major_fields(&permuted).is_err());
+    }
+
+    #[test]
+    fn proof_source_requires_the_exact_reference_identity() {
+        let proof = synthetic_proof();
+        validate_source(proof.source()).unwrap();
+        assert_eq!(proof.fingerprint(), TREE_SHA);
+        let mut bad = proof.source().clone();
+        bad.path = "Bundles/other.masterbundle".into();
+        assert!(validate_source(&bad).is_err());
+        let mut bad = proof.source().clone();
+        bad.bytes -= 1;
+        assert!(validate_source(&bad).is_err());
+        let mut bad = proof.source().clone();
+        bad.sha256 = "0".repeat(64);
+        assert!(validate_source(&bad).is_err());
+    }
+
+    #[test]
+    fn scratch_inside_source_is_rejected_before_source_io() {
+        let source = tempfile::tempdir().unwrap();
+        let nested = source.path().join("scratch");
+        std::fs::create_dir(&nested).unwrap();
+        for scratch in [source.path(), nested.as_path()] {
+            let error = read_original_layout(source.path(), scratch).unwrap_err();
+            assert!(error.contains("scratch must be outside"), "{error}");
+        }
+        assert_eq!(std::fs::read_dir(&nested).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn unpinned_source_is_rejected_before_bundle_expansion() {
+        let source = tempfile::tempdir().unwrap();
+        let scratch = tempfile::tempdir().unwrap();
+        std::fs::create_dir(source.path().join("Bundles")).unwrap();
+        let path = source.path().join(SOURCE);
+        let bytes = b"synthetic wrong source, not a UnityFS bundle";
+        std::fs::write(&path, bytes).unwrap();
+        let error = read_original_layout(source.path(), scratch.path()).unwrap_err();
+        assert!(
+            error.contains("exact source path/SHA/size differs"),
+            "{error}"
+        );
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+        assert_eq!(std::fs::read_dir(scratch.path()).unwrap().count(), 0);
     }
 }
