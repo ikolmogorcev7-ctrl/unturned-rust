@@ -9,6 +9,7 @@ Rust-лаунчер и реальные рабочие потоки, без Unit
 | Участок | Отвечает за | Граница |
 | --- | --- | --- |
 | `crates/engine` | Математика, мир, фиксированная симуляция, физика, контроллер персонажа, проверка сохранений | Не зависит от окна и Vulkan; расчёты проверяются без GPU |
+| `engine/src/rig.rs`, `rig/` | Immutable skeleton/binding, world pose/palette snapshots и position-only SoA skinning | Explicit native matrices/renderer frame, reusable transactional buffers, caller-owned Rayon pool; source import/clip evaluation/normal-tangent policy отдельно. Контракт NATIVE_RIG_V1 |
 | `engine/src/player.rs`, `player/motion.rs` | Персонаж, капсульные столкновения, contact slide, ступени/лестницы | Принимает команды движения; не читает клавиатуру и не управляет камерой ОС |
 | `engine/src/stance.rs`, `client/src/stance_controls.rs`, `camera.rs` | Параметры режимов, локальный запрос и визуальный переход | Фактический collider и clearance принадлежат engine; локальные переключатели и сглаживание не меняют физику |
 | `crates/client/src/main.rs` | Окно, ввод, игровой цикл, соединение контроллера с камерой | Переводит ввод в команды движка; не заменяет тестируемую физику |

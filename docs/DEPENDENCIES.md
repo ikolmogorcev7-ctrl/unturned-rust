@@ -146,6 +146,7 @@ SPDX-выражение лицензии конкретного пакета
 | winit | 0.30.13 | Окно, ввод, события ОС |
 | raw-window-handle | 0.6.2 | Передача оконных дескрипторов |
 | glam | 0.30.10 | Векторы/матрицы камеры и преобразования импорта |
+| engine rig math | существующий glam0.30.10 + Rayon | Native pose/bind palette/position-only SoA; новых versions нет, Cargo.lock только связывает engine→glam. NATIVE_RIG_V1 и rig-layout receipt фиксируют row-major bridge exact source |
 | naga | 27.0.3 | Сборка своих WGSL-шейдеров в SPIR-V, build dependency |
 | cpal | **=0.18.2**, Apache-2.0 | Нативное WASAPI/ALSA output; opt-in diagnostics/game --audio-bank, headless без устройства |
 | rtrb | **=0.4.0**, MIT OR Apache-2.0 | Bounded SPSC128 commands между управляющим и audio callback потоком |

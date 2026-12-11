@@ -7,6 +7,8 @@ mod channels;
 pub mod character;
 mod geometry_budget;
 mod mesh_preflight;
+#[cfg(test)]
+mod rig_matrix_layout;
 pub mod surfaces;
 pub mod witness;
 pub use channels::{ImportedVertexChannels, VertexAttribute};

@@ -38,10 +38,15 @@ rootBone is separate source/bounds evidence and need not contain all bones.
 Multiply the resulting mesh-local position by renderer world only at placement.
 
 The API semantics are cross-checked against Unity2022.3 Mesh.bindposes and the
-pinned SDK C008 note. **CoreFlatSerializedOrder bind-pose arrays currently lack
-a proven serialized row/column bridge.** They are not automatically fed into
-this kernel. Named TypeTree e[row][column] can explicitly use from_rows after
-separate source validation. Installed rootBone evidence remains CONTENT010.
+pinned SDK C008 note. The CHAR-RIG001 source opt-in now proves row-major field
+order for the exact class43 layout: 239nodes/fingerprint b6dd59db…, old_type_hash
+c18fd529…, Unity2022.3.62f3/format22/LE/platform19, source SHAa3c7fc77….
+Its sixteen sequential float fields are e00,e01,…,e33, covering64bytes.
+For that exact source bridge, core0.6.3's sequential values can explicitly use
+from_rows, followed by one basis reflection. This does not reinterpret arbitrary
+CoreFlatSerializedOrder data or wire the current audit output into the kernel.
+The future adapter must verify the same context/pins before conversion.
+Installed rootBone evidence remains CONTENT010.
 
 ## Ownership, bounds and execution
 
@@ -94,3 +99,29 @@ API: engine::rig::{Affine,Skeleton,Pose,SkinBinding,SkinPalette,Influences,
 PreparedSkin,SkinOutput,RigError}. No engine dependency on assets or renderer.
 Existing locked glam0.30 is reused for matrix/quaternion operations; no version
 upgrade, decoder dependency or imported numeric payload is required.
+
+## Source anchors and scope
+
+- [Unity2022.3 Mesh.bindposes](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Mesh-bindposes.html)
+  demonstrates bone.worldToLocal * mesh.localToWorld and ordered palette joins.
+- [Renderer frame warning](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Transform-localToWorldMatrix.html)
+  distinguishes Renderer.localToWorldMatrix from a blindly assumed Transform frame.
+- [Matrix4x4 API](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/Matrix4x4.html)
+  describes column-vector/index conventions, not stripped serialized byte order.
+- Pinned unity-rs-core0.6.3 scene reader reads XYZW; source SHA256
+  286cc87bab68a4168cb03edca4192ab99814ec1d0c8e208cc0dded613dc5d4bb.
+  Mesh reader reads sixteen sequential f32 per bind matrix; source SHA256
+  987db172af25fcfefdcbe6aee49e539e088993372552447a8b50a60a087c3922.
+- SDK c8f74c43 Player_Client.prefab ordered palette/rootBone and sibling hips
+  are documented in [CONTENT008 source audit](../agents/agent-2/CONTENT-008-SDK.md).
+  Cached prefab SHA256b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3
+  and Gitblob034ac34951b89bd25ade63f05f142fed1bdc528b were independently verified.
+
+These are API/reader/layout anchors. They do not prove installed animation pose,
+normal/tangent deformation or original rendered output. Source notices remain
+unchanged; no raw SDK prefab, numeric original matrices or geometry enter Git.
+
+Source field-order receipt: [metadata-only original layout](../reports/2026-12-11-rig-layout.json).
+The ignored test reads only the reference bundle metadata, verifies source SHA
+before/after, and invokes no Mesh/TypeValue numeric decoder. Existing CONTENT009
+provides the matching stripped Mesh context/pins; these are distinct proofs.
