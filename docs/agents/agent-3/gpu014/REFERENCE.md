@@ -139,3 +139,41 @@ the parent performs builds/tests through tools/dev.ps1 -Agent3 and -Gpu and reco
 the actual commands/results. Existing legacy/material/unlit/Lambert regressions
 remain required. Accepted GPU012/GPU013 probes, formulas, fixtures and SPIR-V are
 unchanged. This stage does not close GPU005 or original runtime/appearance work.
+
+## Compiled interface witness before GPU
+
+A read-only author Node parser inspected both actual compiled character stages
+in all four existing Agent3 debug build configurations; each stage's bytes were
+identical across configurations. Both are SPIR-V1.0, Shader capability only,
+f32 only. Push member offsets are0 and64; the matrix is ColMajor/stride16, so
+the declared MVP64 + tint16 interface is80B. The vertex module has exactly one
+MatrixTimesVector and one backend Y-negation. The fragment module has no extended
+math or discard instruction, consistent with the explicit tint-only profile.
+
+| Stage | Bytes | SHA-256 |
+| --- | ---: | --- |
+| character_vs_main.spv |896 |`7ec723228300997fc19ed3b8fe85fb53c5d4033531a7fb7adf4609fb31019874` |
+| character_fs_main.spv |684 |`1f2f9ebd71588d1a772ce757c130e2080f85d8fd25df5f77bb2e7d8d6b9e91ed` |
+
+This verifies compiled arithmetic/interface structure, not Vulkan execution,
+device validation, performance or original appearance.
+
+## Evidence-only PNG transport follow-up
+
+The first successful software CI receipt retained hashes and job-local PNG paths.
+Those paths are unavailable to an independent cross-backend auditor after the
+remote job ends. An evidence-only follow-up therefore embeds the already captured
+actual encoded PNG bytes as `png_hex` in each image receipt, with `png_bytes` and
+the unchanged PNG/RGBA hashes. This does not change sources, projection, control
+selection, expected pixels, shader/data input, renderer behavior or criteria.
+
+Each encoded PNG must be <=4096 bytes **before hex conversion**. All11 retained
+phase images together must be <=45,056 encoded bytes. The original raw capture/
+snapshot charge and3,036,864-byte bound remain unchanged. The receipt separately
+reports actual `png_transport_bytes`, `total_evidence_bytes` (original charge plus
+encoded PNG payloads), and `planned_evidence_bound`=3,081,920 bytes, still below
+4MiB. Hex/JSON representation and metadata are not additional GPU readbacks.
+
+The original pre-GPU manifest remains immutable. Root records a separate
+evidence-only manifest/commit for this transport change. Actual rerun results are
+reported by root; this source note does not claim that they have run.

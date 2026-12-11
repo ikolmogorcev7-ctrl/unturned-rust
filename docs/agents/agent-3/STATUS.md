@@ -2,10 +2,30 @@
 
 Task: GPU-014
 Owner: Agent3
-Status: production-compiled API implementation; GPU014 NOT RUN
+Status: native draw/source491d097 hardware+software PASS; final evidence transport in progress
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned/local base: b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df
+Draft PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/26
+Tested implementation head: 491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9
+
+Hardware RTX5060Ti/driver raw2605318144/Vulkan1.4.357, requested1.0/GRAPHICS:
+11captures/17snapshots/9character frames/18indexed draws PASS; fixedRGB2/alpha255/
+clear-exact, A/B/A/B repeats, all guards/staticindices/invalid-last retention,
+candidate-failure/reinstall/resize/legacy-overlay/remove/finish/drop PASS.
+Validation0errors/0warnings/0cleanupDeviceLoss, syncON, coherent4; noncoherent NOT RUN.
+Rawcapture+snapshot charge1024456B. Steady4buffers/1352logical/1368actualB;
+replacement8/2704logical/2736actualB. Failedcandidate peak8objects/7allocations.
+Seven affected imported regressions +one legacy capturedframe PASS through -Gpu.
+Final productionrelease PASS2m05s; fmt/Clippy-Dwarnings/ownership PASS.
+CI48884164644 source491d097 SUCCESS4/4 (Windows/Linux/MSRV1.88/ownership).
+Software llvmpipe LLVM20.1.2/256bits, rawdriver104865800/Vulkan1.4.318: same11/17/
+9frames18draws,1352Bactualsteady, zeroerrors/warnings/loss, coherent4. Runtimehead
+null retained; external workflow binding source491d097 and merge61569ed9d70eab22afb1ee92db9d2a7f7cb55ce7a815e411a3e8f0ca2ee3338b.
+Existing CI suite16ignored imported +legacy1 PASS, no workflow edit.
+Additional evidence-only PNG transport is being bounded to45056B extra so remote
+software PNGs can be independently rechecked locally; arithmetic/cases/gates stay
+fixed. New transport source/hardware/software checks still pending. GPU005 stays open.
 
 Started clean9a3a53ca; ff-only merge exact assigned commit succeeded. NO fetch,
 prune or gc (shared Git common dir already updated by leading). Read current
@@ -26,7 +46,8 @@ release workspace PASS2m56s. Fullworkspace1144ordinary/44ignored PASS (build4m08
 Pre-GPU checkpoint8255efd; final accounting refinement additionally distinguishes
 logical bytes of unbound VkBuffers (2704B peak) from allocation-backed logical
 bytes (2564B on controlled failure); no shader/reference arithmetic changed.
-GPU/software NOT RUN yet.
+The above implementation checkpoint has now passed hardware/software; detailed
+receipts are in gpu014/. Historical pre-GPU description below remains provenance.
 Fixed pre-GPU manifest/cpu-reference/SPIR-V hashes retained in gpu014/; RGB2,
 alpha255/clear-exact/4px margin, worst raw charge3036864B <4MiB. Next: commit
 pre-GPU checkpoint, bounded hardware +software/affected regressions. PR25 merged.

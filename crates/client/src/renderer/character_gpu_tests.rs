@@ -41,6 +41,11 @@ const MAX_SNAPSHOTS: usize = 24;
 const PLANNED_CAPTURE_BYTES: usize = (8 * 160 * 120 * 4 + 3 * 224 * 144 * 4) * MAX_CAPTURE_ATTEMPTS;
 const PLANNED_RAW_BYTES: usize = PLANNED_CAPTURE_BYTES + MAX_SNAPSHOTS * SNAPSHOT_BYTES;
 const _: () = assert!(PLANNED_RAW_BYTES < MAX_RAW_BYTES);
+const MAX_PNG_BYTES_PER_IMAGE: usize = 4096;
+const MAX_PNG_IMAGES: usize = 11;
+const MAX_PNG_TRANSPORT_BYTES: usize = MAX_PNG_IMAGES * MAX_PNG_BYTES_PER_IMAGE;
+const PLANNED_EVIDENCE_BYTES: usize = PLANNED_RAW_BYTES + MAX_PNG_TRANSPORT_BYTES;
+const _: () = assert!(PLANNED_EVIDENCE_BYTES < MAX_RAW_BYTES);
 
 struct NativeMesh {
     source: Vec<[f32; 3]>,
@@ -563,7 +568,15 @@ fn check_controls(
         let offset = ((c.pixel[1] * size[0] + c.pixel[0]) * 4) as usize;
         observed.push(json!({"name":c.name,"pixel":c.pixel,"expected":expected,"observed":&pixels[offset..offset+4],"edge_margin":c.margin}));
     }
-    json!({"path":path,"dimensions":size,"raw_bytes":pixels.len(),"raw_RGBA_sha256":sha256(&pixels),"png_sha256":sha256(&fs::read(path).unwrap()),"controls":observed,"ordinary_no_character":ordinary})
+    let png_bytes = fs::read(path).unwrap();
+    assert!(
+        png_bytes.len() <= MAX_PNG_BYTES_PER_IMAGE,
+        "GPU014 encoded PNG exceeds bounded evidence transport"
+    );
+    // Transport actual bytes only. Pixel expectations and checks above are
+    // unchanged and never use this encoded payload to produce expected values.
+    let png_hex: String = png_bytes.iter().map(|byte| format!("{byte:02x}")).collect();
+    json!({"path":path,"dimensions":size,"raw_bytes":pixels.len(),"raw_RGBA_sha256":sha256(&pixels),"png_sha256":sha256(&png_bytes),"png_bytes":png_bytes.len(),"png_hex":png_hex,"controls":observed,"ordinary_no_character":ordinary})
 }
 fn capture(
     renderer: &mut Renderer,
@@ -1030,7 +1043,20 @@ fn child() {
     assert_eq!(Renderer::validation_errors(), 0);
     assert_eq!(Renderer::validation_warnings(), 0);
     assert_eq!(Renderer::character_cleanup_losses_for_test(), 0);
-    let report = json!({"task":"GPU-014","base":BASE,"head":std::env::var("GPU014_HEAD_SHA").ok(),"device":device,"validation_after_drop":{"errors":Renderer::validation_errors(),"warnings":Renderer::validation_warnings(),"cleanup_device_losses":Renderer::character_cleanup_losses_for_test()},"syncvalidation_requested":true,"CPU_PreparedSkin_SkinOutput":true,"GPU_skinning":false,"RGB_tolerance_u8":2,"alpha":255,"clear":color(CLEAR),"planned_raw_bytes":PLANNED_RAW_BYTES,"charged_raw_bytes":evidence.charged_bytes,"capture_calls":evidence.capture_calls,"snapshots":evidence.snapshots,"noncoherent_path_executed":noncoherent,"material_mix_rejected":true,"invalid_frame_retention":rejection,"character_installations":2,"removed_and_finished":true,"frames":records,"sources":{"WGSL_sha256":sha256(include_str!("character.wgsl").replace("\r\n","\n").as_bytes()),"vertex_spv_sha256":sha256(include_bytes!(concat!(env!("OUT_DIR"),"/character_vs_main.spv"))),"fragment_spv_sha256":sha256(include_bytes!(concat!(env!("OUT_DIR"),"/character_fs_main.spv")))},"scope":"synthetic native diagnostic positions/tint only; no original appearance/frame/normal/tangent/performance proof"});
+    assert_eq!(records.len(), MAX_PNG_IMAGES);
+    let png_transport_bytes = records
+        .iter()
+        .try_fold(0usize, |sum, frame| {
+            sum.checked_add(usize::try_from(frame["image"]["png_bytes"].as_u64().unwrap()).unwrap())
+        })
+        .unwrap();
+    assert!(png_transport_bytes <= MAX_PNG_TRANSPORT_BYTES);
+    let total_evidence_bytes = evidence
+        .charged_bytes
+        .checked_add(png_transport_bytes)
+        .unwrap();
+    assert!(total_evidence_bytes <= PLANNED_EVIDENCE_BYTES);
+    let report = json!({"task":"GPU-014","base":BASE,"head":std::env::var("GPU014_HEAD_SHA").ok(),"device":device,"validation_after_drop":{"errors":Renderer::validation_errors(),"warnings":Renderer::validation_warnings(),"cleanup_device_losses":Renderer::character_cleanup_losses_for_test()},"syncvalidation_requested":true,"CPU_PreparedSkin_SkinOutput":true,"GPU_skinning":false,"RGB_tolerance_u8":2,"alpha":255,"clear":color(CLEAR),"planned_raw_bytes":PLANNED_RAW_BYTES,"charged_raw_bytes":evidence.charged_bytes,"png_transport_bytes":png_transport_bytes,"total_evidence_bytes":total_evidence_bytes,"planned_evidence_bound":PLANNED_EVIDENCE_BYTES,"png_image_limit_bytes":MAX_PNG_BYTES_PER_IMAGE,"png_transport_limit_bytes":MAX_PNG_TRANSPORT_BYTES,"capture_calls":evidence.capture_calls,"snapshots":evidence.snapshots,"noncoherent_path_executed":noncoherent,"material_mix_rejected":true,"invalid_frame_retention":rejection,"character_installations":2,"removed_and_finished":true,"frames":records,"sources":{"WGSL_sha256":sha256(include_str!("character.wgsl").replace("\r\n","\n").as_bytes()),"vertex_spv_sha256":sha256(include_bytes!(concat!(env!("OUT_DIR"),"/character_vs_main.spv"))),"fragment_spv_sha256":sha256(include_bytes!(concat!(env!("OUT_DIR"),"/character_fs_main.spv")))},"scope":"synthetic native diagnostic positions/tint only; no original appearance/frame/normal/tangent/performance proof"});
     if let Some(path) = std::env::var_os("GPU014_RECEIPT_PATH") {
         fs::write(path, serde_json::to_vec(&report).unwrap()).unwrap();
     }
