@@ -14,6 +14,10 @@ use std::{collections::BTreeMap, error::Error, path::Path};
 const SIDE: u32 = 512;
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
+#[cfg(test)]
+#[path = "preview/terrain_grid_tests.rs"]
+mod terrain_grid_tests;
+
 pub fn import_tutorial(
     installation: &Path,
     scratch: &Path,
@@ -99,7 +103,7 @@ pub fn import_tutorial(
         id: "Tutorial/terrain-preview".into(),
         rgba: baked,
     });
-    append_terrain(&mut scene);
+    append_terrain(&mut scene)?;
     let mut prefabs = BTreeMap::<String, ImportedPrefab>::new();
     let min = sdk_terrain.origin;
     let max = [
@@ -368,21 +372,27 @@ fn add_texture(scene: &mut SceneCache, image: &ImportedTexture, source_hash: &st
     Ok(index)
 }
 
-fn append_terrain(scene: &mut SceneCache) {
+fn append_terrain(scene: &mut SceneCache) -> Result<()> {
     let t = &scene.terrain;
+    t.validate()?;
     let [columns, rows] = t.dimensions;
-    let point = |x: usize, z: usize| {
-        [
-            t.origin[0] + x as f32 * t.spacing,
-            t.heights[z * columns + x],
-            t.origin[1] + z as f32 * t.spacing,
-        ]
+    let vertex_count = (columns - 1) * (rows - 1) * 6;
+    if !scene.vertices.is_empty() || scene.terrain_vertices != 0 {
+        return Err("Terrain must precede object geometry in the native cache".into());
+    }
+    if vertex_count > MAX_VERTICES {
+        return Err("Terrain mesh exceeds native vertex budget".into());
+    }
+    scene.vertices.try_reserve_exact(vertex_count)?;
+    let point = |x: usize, z: usize| -> Result<[f32; 3]> {
+        t.vertex(x, z)
+            .ok_or_else(|| "Invalid imported terrain grid sample".into())
     };
     for z in 0..rows - 1 {
         for x in 0..columns - 1 {
             for tri in [
-                [point(x, z), point(x, z + 1), point(x + 1, z + 1)],
-                [point(x, z), point(x + 1, z + 1), point(x + 1, z)],
+                [point(x, z)?, point(x, z + 1)?, point(x + 1, z + 1)?],
+                [point(x, z)?, point(x + 1, z + 1)?, point(x + 1, z)?],
             ] {
                 for p in tri {
                     // The same shared grid vertex always gets the same normal.
@@ -414,6 +424,7 @@ fn append_terrain(scene: &mut SceneCache) {
         }
     }
     scene.terrain_vertices = scene.vertices.len();
+    Ok(())
 }
 
 fn bake_terrain(

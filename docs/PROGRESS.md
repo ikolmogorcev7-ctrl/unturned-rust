@@ -10,6 +10,10 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- CONTENT009/GPU010 выполняются в других чатах, подтверждено пользователем.
+  Ведущий параллельно делает TERRAIN-QA001A: source/grid audit и устранение
+  generic rounding mismatch cache/preview↔engine. Текущий Tutorial4m не coarsened;
+  visual shader/sampler parity остаётся открытой. Validation нового fix в работе.
 - Текущий INT008: приняты CONTENT008/PR17 и GPU009/PR16; sourcec26a2fd1,
   treea039d72b равен testedcandidate7fe2a4c.819ordinary/735unique/84reused/
   fmt/Clippy/release2m09s/freshcharacterrepeat7.47s PASS, exactmergedCI48685147504

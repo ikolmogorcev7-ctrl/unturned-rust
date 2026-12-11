@@ -37,6 +37,59 @@ pub struct Terrain {
     pub heights: Vec<f32>,
 }
 
+impl Terrain {
+    /// Validate the cache grid's shape, finite samples and world bounds. The
+    /// engine applies additional controller constraints when constructing its
+    /// HeightField; a small renderable grid need not fit a standing capsule.
+    pub fn validate(&self) -> Result<(), Box<dyn Error>> {
+        let count = self.dimensions[0]
+            .checked_mul(self.dimensions[1])
+            .ok_or("Terrain dimensions overflow")?;
+        if self.dimensions.iter().any(|&v| !(2..=1025).contains(&v))
+            || count != self.heights.len()
+            || !self.spacing.is_finite()
+            || !(0.25..=64.).contains(&self.spacing)
+            || self
+                .origin
+                .iter()
+                .chain(&self.heights)
+                .any(|v| !v.is_finite() || v.abs() > 8192.)
+        {
+            return Err("Invalid cached terrain".into());
+        }
+        if (0..2).any(|axis| {
+            (f64::from(self.origin[axis])
+                + (self.dimensions[axis] - 1) as f64 * f64::from(self.spacing))
+            .abs()
+                > 8192.
+        }) {
+            return Err("Cached terrain extent exceeds world bounds".into());
+        }
+        Ok(())
+    }
+
+    /// One native grid sample, using the same single f32 rounding as
+    /// engine::terrain::HeightField::vertex. Separate f32 multiply/add can
+    /// disagree at distant origins with fractional spacing. This accessor
+    /// allocates nothing and remains checked even before envelope validation.
+    pub fn vertex(&self, x: usize, z: usize) -> Option<[f32; 3]> {
+        if x >= self.dimensions[0]
+            || z >= self.dimensions[1]
+            || !self.spacing.is_finite()
+            || self.spacing <= 0.
+        {
+            return None;
+        }
+        let index = z.checked_mul(self.dimensions[0])?.checked_add(x)?;
+        let position = [
+            (f64::from(self.origin[0]) + x as f64 * f64::from(self.spacing)) as f32,
+            *self.heights.get(index)?,
+            (f64::from(self.origin[1]) + z as f64 * f64::from(self.spacing)) as f32,
+        ];
+        position.iter().all(|v| v.is_finite()).then_some(position)
+    }
+}
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RenderVertex {
@@ -110,25 +163,7 @@ impl SceneCache {
             return Err("Unsupported native scene cache schema; reimport Tutorial with the current native-assets tool".into());
         }
         let t = &self.terrain;
-        let count = t.dimensions[0]
-            .checked_mul(t.dimensions[1])
-            .ok_or("Terrain dimensions overflow")?;
-        if t.dimensions.iter().any(|&v| !(2..=1025).contains(&v))
-            || count != t.heights.len()
-            || !t.spacing.is_finite()
-            || !(0.25..=64.).contains(&t.spacing)
-            || t.origin
-                .iter()
-                .chain(&t.heights)
-                .any(|v| !v.is_finite() || v.abs() > 8192.)
-        {
-            return Err("Invalid cached terrain".into());
-        }
-        if (0..2).any(|axis| {
-            (t.origin[axis] + (t.dimensions[axis] - 1) as f32 * t.spacing).abs() > 8192.
-        }) {
-            return Err("Cached terrain extent exceeds world bounds".into());
-        }
+        t.validate()?;
         if self.vertices.len() > MAX_VERTICES
             || !self.vertices.len().is_multiple_of(3)
             || self.terrain_vertices > self.vertices.len()
@@ -174,13 +209,7 @@ impl SceneCache {
             return Err("A triangle must have exactly one texture layer".into());
         }
         // A cache cannot display one ground while the controller samples another.
-        let point = |x: usize, z: usize| {
-            [
-                t.origin[0] + x as f32 * t.spacing,
-                t.heights[z * t.dimensions[0] + x],
-                t.origin[1] + z as f32 * t.spacing,
-            ]
-        };
+        let point = |x: usize, z: usize| t.vertex(x, z);
         let mut index = 0;
         for z in 0..t.dimensions[1] - 1 {
             for x in 0..t.dimensions[0] - 1 {
@@ -192,9 +221,9 @@ impl SceneCache {
                     point(x + 1, z + 1),
                     point(x + 1, z),
                 ] {
-                    if self.vertices[index].position != p {
+                    if Some(self.vertices[index].position) != p {
                         return Err(
-                            "Cached terrain geometry does not match collision samples".into()
+                            "Cached terrain geometry does not match canonical collision samples; reimport with the current native-assets tool".into()
                         );
                     }
                     index += 1;
