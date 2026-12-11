@@ -33,6 +33,8 @@
   authored appearance joins и GPU014 reusable native position/tint draw; scope132
   regressions PASS. Предварительный review исправил replacement peak8buffers/64MiB
   и public-reader transient512 vs post-reader texture-env32 boundary до активации.
+  Assignment/policy07c490d3 exactCI48874125210 Windows/Ubuntu-software-Vulkan/
+  MSRV1.88 SUCCESS;132local cases PASS; ownership skipped on push.
   Ведущий далее source/native geometry/cache/frame bridge; worker checkouts/STATUS
   не переписаны. Автокоординация использует существующие чаты №2/№3.
 - CHAR-RIG001B2A принят: source109f2513/treef3c5d746, native RigInstance с

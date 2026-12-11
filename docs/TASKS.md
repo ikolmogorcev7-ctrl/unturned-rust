@@ -13,7 +13,8 @@ release2m12s/117policy/exactscope18+22 PASS. Fresh original2reports41412B/e5fd94
 111.73s test; C008..C011/pins/geometry/source hashes сохранены. Root hardware
 GPU01311.54s +GPU0120.90s:16dispatch/48draw16frames/validation0errors0warnings/syncON,
 independent readback audit PASS. Exact mergedCI48836004374 SUCCESS.
-[Receipt INT12](reports/2026-12-12-integration-12.json). Новые назначения C013/G014;
+[Receipt INT12](reports/2026-12-12-integration-12.json). Assignment/policy07c490d3
+exactCI48874125210 SUCCESS/132local cases PASS. Новые назначения C013/G014;
 root B2 native source/geometry/cache/frame bridge далее. Desktop прежний.
 
 CHAR-RIG001B2A source109f2513/treef3c5d746: native whole pose/palettes publication,

@@ -3,6 +3,7 @@
 Контрольная точка: 12 декабря 2026, INT012 sourcec0b41d5d/treebb77cd06,
 1122ordinary/1001unique/121reused/fmt/Clippy/release/original/HW/readback PASS,
 exactCI48836004374 SUCCESS. CONTENT012/GPU013 приняты; следующие CONTENT013/GPU014.
+Assignment/policy07c490d3 exactCI48874125210 SUCCESS,132local cases PASS.
 Предыдущий CHAR-RIG001B2A (`109f2513`, treef3c5d746),
 1058ordinary/946unique/112reused/10new/fmt/Clippy/release/117policy и exactCI48797127375 PASS.
 Принятый INT011 (`e0c2abee`, treea4262aee):

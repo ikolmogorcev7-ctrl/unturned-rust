@@ -837,6 +837,12 @@
         "150166166912",
         "150166167120"
       ]
+    },
+    "assignment_policy": {
+      "head": "07c490d393618a02ee1684f0b789e31c542ff5d66b6cfb7e6ede4435bedc4551",
+      "run": "48874125210",
+      "status": "SUCCESS",
+      "result": "Windows, Ubuntu/software Vulkan, MSRV1.88 successful; ownership skipped on push;132local policy cases PASS"
     }
   },
   "ownership_policy": {
@@ -847,7 +853,7 @@
       "bytes": 40,
       "sha256": "3faabd2cd569b7882d46d6f47b0f2958744d4028a4212824b371c5a7f5611558"
     },
-    "final_policy_result": "PASS:132local cases; publication CI pending",
+    "final_policy_result": "PASS:132local cases; exact assignment/policy push CI48874125210 SUCCESS",
     "proposal": {
       "path": "tools/agent-scopes.json",
       "sha256": "9aa23429b0a1c105a65cbf254eca06f1b3ae8c58bf9dd085f5b2b6c92a38396d",
@@ -869,7 +875,5 @@
     "GPU-005 completion.",
     "Fresh Cargo, GPU, source decoding, numerical verifier execution or external CI refresh during receipt assembly."
   ],
-  "lead_finalization_required": [
-    "Record assignment/policy commit and CI after publication."
-  ]
+  "lead_finalization_required": []
 }
