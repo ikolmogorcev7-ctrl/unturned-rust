@@ -47,7 +47,10 @@ fn canonical(value: &impl serde::Serialize) -> Vec<u8> {
 #[test]
 #[ignore = "Requires explicit original source, accepted C008/C009 baselines and isolated Agent2 runtime"]
 fn original_root_bone_repeat_preserves_c008_c009_and_exact_meshes() {
-    assert_eq!(std::env::var("UNTURNED_AGENT_ID").as_deref(), Ok("2"));
+    assert!(
+        matches!(std::env::var("UNTURNED_AGENT_ID").as_deref(), Ok("1" | "2")),
+        "Use isolated lead or content-agent wrapper"
+    );
     let root = PathBuf::from(std::env::var_os("UNTURNED_ORIGINAL_ROOT").expect("Explicit source"));
     let scratch = PathBuf::from(std::env::var_os("TEMP").expect("Use tools/dev.ps1 -Agent2"));
     let outputs =
