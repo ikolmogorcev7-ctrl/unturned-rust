@@ -2,36 +2,52 @@
 
 Task: GPU-009
 Owner: Agent3
-Status: в работе — source review и independent fixtures готовы, Rust checks идут
+Status: PR/review — реализация и локальные CPU checks завершены
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Base: 58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7
-Head: implementation checkpoint (точный commit будет указан в следующей записи)
+Head (проверенный implementation): 0950b42aa0a4d9560a6ae77b3be0eb10caafd2eb4095029ec96181b2a0c0dea6
+Последующие commits — только notes/handoff; точный final head/checks фиксируются в новом PR.
+PR base: codex/native-foundation; отдельная строка Task: GPU-009, не PR14
 
-## Контрольная запись — 11 декабря 2026
+## Результат — 11 декабря 2026
 
-Чистая ветка773d53a обновлена разрешёнными fetch+ff-only до58f7bf7;
-934e69f ancestry PASS, coordination CONTENT008/GPU009 прочитан. PR14 merged
-подтверждён GitHub; новая задача не продолжает PR14. EnvironmentProbe PASS,
-весь runtime Agent3 на D. SDK Git/новые downloads/Unity/игра не использовались.
+Чистая773d53a обновлена fetch+ff-only до58f7bf7, ancestry934e69f и coordination
+CONTENT008/GPU009 PASS. PR14 merged подтверждён, EnvironmentProbe PASS; Agent3
+runtime на D. SDK Git/downloads/Unity/игра в GPU009 не использовались.
 
-Test-only renderer/brdf_reference реализует выбранный high linear SpecularSetup/
-BRDF1/GGX/approxSmith/nonSwitch/highlightsON slice с explicit indirect diffuse0+
-value, indirect specular0 и alpha1. 20tracefields; nohalf/f32emulation, noDTOcopy.
-Production renderer.rs получает только cfg(test) module с path attribute.
+[GPU-009.md](GPU-009.md) — отчёт/команды/границы/следующий контракт;
+[GPU-009.json](GPU-009.json) — машинная запись результатов.
+Test-only high linear SpecularSetup/BRDF1/GGX/approxSmith/nonSwitch/highlightsON
+oracle,20tracefields; explicit indirect diffuse и indirect specular0/opaquealpha1.
+Renderer.rs только3строки cfg(test)+path+mod; production paths прежние.
 
-28independent Decimal28 fixtures/952tracecomponents, abs+rel tolerances2e-10.
-PS independent default PASS28/952/hash5,error0 regeneration; это НЕ измеренная
-Rust-vs-fixtures ошибка. Rust8tests готовы, compilation/test результаты ещё pending.
-Source review Rust APPROVE, 8include hashes/branches/limits закреплены в
-[gpu009/SOURCE_MANIFEST.md](gpu009/SOURCE_MANIFEST.md). BRDF SHAabed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054.
+PASS: fmt, workspace/all-target Clippy -Dwarnings, release workspace;
+8unique Rust functions×2testentrypoints (16invocations),28independentcases/
+952terms каждый. Max absolute error4.54747350886464119e-13 (grazing-both/visibility),
+max tolerance fraction4.17815382446247519e-5; abs+rel tolerance2e-10 each:
+abs(actual-expected)<=2e-10+2e-10*abs(expected). Это f64 math, не GPU pixel tolerance.
+66nonfinite/15unit/38range reject,26validboundaries,9GPU008projections PASS.
+Client bin136passed/4ignored; workspace libs449passed/3ignored =585unit invocations.
+Independent Decimal28 helper PASS28/952/5sourcehash,error0regeneration; corrupted
+input/expected rejected. Independent final review APPROVE, ownership9paths и
+40policy regressions PASS; final scope/CI отдельно в PR.
 
-Первый fmt обнаружил отсутствие явных module paths при reused renderer entrypoint;
-добавлены path attributes, wrapper fmt после исправления PASS. Значения fixtures
-и формулы не подгонялись. Release workspace build выполняется, остальные code
-checks будут записаны после завершения. Непроведённые проверки не объявлены PASS.
+Exact sources2022.3.62f3/rev96770f904ca7;8include SHA вgpu009/SOURCE_MANIFEST.
+BRDF SHA256 abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054
+Utils SHA256 933ebc67abe331d2120397b50323af034a2c8324db91505bbba140d4245f1dcc
+Git LF fixturesSHA b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87
+MIT notice изGPU008 сохранён, raw sources толькоAgent3 cache наD.
 
-Далее: Rust-vs-independent comparison/negative cases/GPU008 projections, Clippy/
-fmt/release/CPU regressions, scope, новый draft PR с Task: GPU-009. GPU/golden/
-performance не запускались. Необходимы отдельные root-owned GPU contract,
-installed variant/defaults/sampling/color/runtime light inputs; GPU005 открыт.
+NOT RUN: local unfiltered workspace integration/CLI (main не запускался), ignored
+GPU/Vulkan/readback/frozenTutorial/originalgame/golden/performance/halfemulation.
+Первый fmt требовал explicit module paths (renderer переиспользуется test target);
+исправлено до compilation/tests. IndependentPS собственныеdevelopmenterrors
+записаны вREFERENCE_METHOD. Expected/tolerance не подгонялись подRust.
+
+Следующие inputs: root-owned controlledGPUbranch/linearinputs/readback/tolerance;
+installed exactpass/variant/macros дляoriginalmapping; verifiedpayload/defaults/
+sampling/color (activeNullOcclusionMap), worldbasis/lightinguniformconversion/
+ambientSH и reproduciblegolden. Camera уже runtimeinput, sharedDTOкопии нет.
+Никакихproduction WGSL/pipeline/scene/build.rs/main/Cargo/CI/sharedDTO/cache
+changes. GPU005 не закрыт; новыйdraftPR самостоятельно не сливается.
