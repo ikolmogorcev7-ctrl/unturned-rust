@@ -117,7 +117,12 @@
         "bytes": 13863,
         "sha256": "9f9b4fb6dc0f43a2dc599524ad72db47ae2098e249c860ddb307cee12dffd7be"
       }
-    ]
+    ],
+    "code_commit": "40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553",
+    "code_tree": "d06fbdcd4127749a203e6880c5367d0d6163f02f67ed05ee02656d9a02fec649",
+    "push_CI": 48687095964,
+    "PR_CI": 48687102060,
+    "CI_conclusion": "success; exact PR4/4 ownership/Windows/Ubuntu24.04-Vulkan/MSRV1.88"
   },
   "coordination": {
     "error": "lead sent completed CONTENT008/GPU009 assignments again",
@@ -133,7 +138,8 @@
     "current_policy_cases": 46,
     "closed_task_reuse_rejected": true,
     "root_probe_and_oracle_not_owned_by_GPU010": true,
-    "worker_checkouts_modified_by_lead": false
+    "worker_checkouts_modified_by_lead": false,
+    "final_scope_docs": "TASKS broad historical ownership paragraph replaced by exact CONTENT009/GPU010 whitelist; source40 unchanged"
   },
   "preserved": {
     "published_release": "D:\\UnturnedRust\\releases\\audio-contacts-d4dad7e",

@@ -83,13 +83,17 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 
 ### Владение файлами
 
-№2: `crates/assets/src/` **кроме cache.rs/cache/, main.rs, audio_inventory.rs/
-audio_inventory/ и bundle/audio_audit.rs/audio_audit/**, `crates/assets/tests/`,
-`crates/dat/src/`, `crates/dat/tests/`, `docs/agents/agent-2/`.
-№3: `crates/client/src/renderer.rs`, `renderer/`, `scene.rs`,
-`crates/client/tests/gpu.rs`, `imported_gpu.rs`, `docs/agents/agent-3/`.
-Для GPU-007 дополнительно разрешён `crates/client/build.rs`: только новый
-WGSL→SPIR-V путь с отдельными именами outputs; прежний scene shader сохраняется.
+Текущие разрешения относятся только к CONTENT009/GPU010; широкая роль
+«контент» или «графика» не разрешает менять соседние файлы.
+
+№2/CONTENT009: `crates/assets/src/bundle/character.rs`, `bundle/character/`,
+`crates/assets/tests/original_character.rs`, `original_character_preflight.rs`
+и `docs/agents/agent-2/`. Cache/dat/CLI/Cargo/CI и чужие модули не разрешены.
+№3/GPU010: `crates/client/src/renderer.rs` (тонкий cfg(test) hook),
+`renderer/brdf_probe_gpu.rs`, `brdf_probe_gpu/`, `brdf_probe.wgsl`,
+`crates/client/build.rs` (тонкая compute registration) и `docs/agents/agent-3/`.
+Root codec/oracle, scene.rs, production pipelines и прочие GPU entrypoints
+не входят в разрешение. Прежние три shader paths в build.rs сохраняются.
 Границы из `tools/agent-scopes.json` проверяются на полном diff PR, включая
 удалённую сторону переименования. Неизвестная ветка или чужой файл — ошибка.
 Ведущий делает предварительные изменения shared DTO/schema/manifests/main,

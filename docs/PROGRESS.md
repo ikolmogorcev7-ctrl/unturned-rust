@@ -1596,3 +1596,11 @@ Vulkan BRDF1 compute/readback поroot ABI. Не переиспользоват�
 Desktop audio-contacts-d4dad7e/scene/bank/lock/notices сохранены; main/PR1draft
 прежние. Полный receipt reports/2026-12-11-integration-8.json. Root protocol
 commit/checks после push сверять по текущему HEAD; исходный mergedCI выше точный.
+
+Final root BRDF-PROBE001 code40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553,
+treed06fbdcd: pushCI48687095964 и PRCI48687102060 SUCCESS; PR4/4 включает
+46policy cases, Windows/Ubuntu-Vulkan иMSRV1.88. Metadata audit сверил11log
+artifacts иpublishedrelease/entrypoint hashes. Выявлен и исправлен старый широкий
+раздел TASKS «Владение файлами»: теперь он повторяет точные character/probe
+whitelists9/10, прежнее разрешение GPU007/build.rs не используется. После code40
+менялись только docs/receipt/notes; новые Rust/GPU проверки не повторялись.
