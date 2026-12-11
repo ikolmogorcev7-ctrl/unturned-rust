@@ -1,55 +1,92 @@
-# Agent 2 — CONTENT-007
+# Agent 2 — CONTENT-008
 
-Task: CONTENT-007
-Owner: Agent 2
-Status: local validation complete; draft PR ready for lead acceptance
+Task: CONTENT-008
 Branch: `codex/agent-2-content`
-Assigned/ff-only base: `633777bbb0f7cfc1c2f7e03bb9f77a616d40ce71313b2960cd7699d08f2cde5e`
-Production code: `0f1595e1d06838ccba29a666404dd3d96d84a7536e14e751ba9b6865cd3b3d4c`
-Final tests: `0b4d972231eae02fa48243b86d4d0589a720a6bad499f43fa7ea5fe5a7e46d89`
-New draft PR: <https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/15>
-Exact final head and final-head CI: recorded in PR15 after final notes commit.
+Status: local checks complete; new draft PR prepared for lead acceptance. Do not merge.
+Base/ff-only checkpoint: `58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7`.
+Required934e69f ancestor and CONTENT008/GPU009 coordination verified.
+Production head: `cf34eea311118b13f5ce27fc67acae52a7e985b4f140d44d1f45334555814cb9`.
+Final tested Rust head: `225c47bb6d73168a33487d75f0ad9088e639747c284021f66a43c612a59a114f`.
+After this head only own notes/receipt; exact final documentation head and GitHub CI are recorded in new PR.
+PR15 was accepted and is not reused. No reset/rebase/force or PR merge.
 
-Начальный checkout чистый; git fetch origin и разрешённый ff-only выполнены,
-633777b подтверждён. Прочитаны AGENTS/PROGRESS/DEPENDENCIES/TASKS и прежнийSTATUS.
-CONTENT-006 принят через PR12, он не переиспользован. Без reset/rebase/force.
-Сборки/тесты только tools/dev.ps1 -Agent2, собственные каталоги на D, Steam read-only.
+Startup clean; `git fetch origin` and `git merge --ff-only origin/codex/native-foundation` PASS.
+AGENTS/TASKS/assignment/ARCHITECTURE/ROADMAP/DEPENDENCIES/PROGRESS/previous STATUS read.
+`.\tools\dev.ps1 -Agent 2 -EnvironmentProbe` PASS; all build/cache/temp/outputs ownAgent2 on D.
+SDK read with GIT_NO_LAZY_FETCH=1; missing exact blobs in own cache/content-008-sdk with pinned blob/hash checks.
+Original Steam installation read-only; Unity not installed, shared SDK not modified.
 
-Новый отдельный prefab witness: имена, orderedchildren/components, полный class/
-identity/object hash inventory, owner/reverse links, Rigidbody states. Истинное
-absence требует полного подтверждённого inventory; broken/null/duplicate/
-unsupported/owner mismatch оставляет Unknown. Accepted collider membership и
-sourcecount/identity/range/order проверяются. ColliderSurface/ColliderQuery и
-C006report прежние. SDK repair/region/clutter/rubble/effectivehittransform не
-вычисляются, runtime externalparent не угадывается. Root-only RBremoval и
-семантика source DAT задокументированы. Sections lookup по имени проверен
-отдельным тестом с порядком Section_7 перед Section_0 без перенумерации.
+New separate API `bundle::character::{audit_original_character,write_original_character_audit}`.
+Selection: SDK remote `Characters/Player_Client`, unique root-direct Third, direct Model_0/Model_1
+with one class137 each; one Third legacy Animation111, slots0Idle_Stand/3Move_Walk.
+Actual names/legacy checked against SDK expectation. Ordered hierarchy/rawTRS/identities/objectSHA,
+exact child Transform reverse joins, owner/parent/class/cycle checks; palette/bind-pose/index joins.
+No C007 APIs/report meanings changed. Existing C007 source files are byte-unchanged in Git diff.
 
-Originalv1 PASS75.71s с C006 byte regression и fresh legacy import;
-v2 repeat PASS22.16s. 6prefabs/47placements/7bindings/18nodes/49components,
-20sources/0reader-blockers; у всех18inventoryполные, class54отсутствует.
-Root source scope не равен полной runtime-input completeness. Raw missingDAT
-и неприменённый runtime context сохранены явно. Object hash work4926bytes.
-Reportsv1/v2 byte-identical239126bytes:
-SHA256 `2d330ce4d6d664c2fbb25c38c11f22d19ba7eaf0e0489d2b4683a8d542f3882a`.
-C006report3579508bytes сохранил SHA256 `b87e7d04ad97f4355edcd74b2c0830353b6156ced3daee364ce7560e42ad8153`.
-Fresh legacy38789304bytes сохранил SHA256 `a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771`.
+Final original proof:30nodes/2meshes/652vertices (464+188),16bindposes/palette each,
+1Animation111/28cliprefs/2selected clips,30Hz/explicit length1s each, compressed flags false.
+Numeric skin checks: no invalid indices/weights; sums within explicit1e-4 tolerance.
+Three source fingerprints rechecked pre/post; immutable hashed snapshots bind object hash+decode.
+Final reports307170bytes each, byte-identical SHA256:
+`fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e`.
+Own outputs/content-008-final-v1.json and v2.json. Object hash work959562bytes;
+payload source work136044bytes. Full numeric payload remains on D, metadata-only Git receipt excludes it.
 
-Проверки: targeted29PASS, дополнительная Sectionsregression PASS в finalworkspace;
-всего30новых unit tests. Final fmt/Clippy PASS, workspace691PASS/22ignored/0fail,
-releaseworkspace PASS, no-default assets lib120PASS. Ownershippolicy37cases PASS;
-finalpaths после notes commit. Original harness отдельно ignored в ordinaryCI,
-запущен явно на локальной установке. Code-head CI48572051487 4/4SUCCESS; exact final GitHubCI/head фиксируются в PR15.
+Known limits/blockers retained (6): two unverified raw skin channel-presence/projection statuses,
+two unavailable installed rootBone PPtrs (typed reader omits tail; SDK Spine not substituted),
+two packed/muscle/streamed animation evaluation prerequisites. decoded_animation=false always.
+Names/30Hz/1s are source metadata, not imported runtime motion. Full wardrobe/first-person/equipment
+clips/procedural pose/retargeting/native rendering/reload are not implemented by this audit.
+Source version remains installed-version-unverified; source SHA is exact, SDK/content parity not assumed.
 
-Checkpoint1:282cf84 source witness/reader/parser/synthetic cases, initial29PASS.
-Checkpoint2:0f1595e Clippy style guard, productionfreeze, originalv1/v2 PASS.
-Checkpoint3:0b4d972 namedSections regression; finalworkspace/Clippy PASS.
-Contract: [CONTENT-007.md](CONTENT-007.md); SDK: [CONTENT-007-SDK.md](CONTENT-007-SDK.md);
-metadata receipt: [CONTENT-007.json](CONTENT-007.json).
+Memory-safety review caught upstream0.6.3 packed NumItems reserve before decoded-count guards.
+Stripped mesh fixed-layout decode now admits only the two exact verified objectSHA+size pins BEFORE
+core decoder, from the same immutable snapshots. Unknown stripped meshes Unsupported before decode.
+General packed-count preflight and source channel/rootBone exposure are explicit prerequisites,
+not hidden by post-decode Unsupported. Independent read-only review confirmed guard closure.
 
-Budgets explicit: graph8MiB и отдельный cache8MiB, финальный envelope checked;
-это serialized/work limits, не RSS. Неизвестные classes вне auditedsubset
-сохраняются Unsupported. Raw assets/SDK payload/PCM в Git нет. Audio/cache/engine/
-client/Cargo/CI не менялись, dependencies не добавлены. Следующий шаг — приёмка
-конкретного head PR15 ведущим и его runtime-context adapter. Самостоятельно
-PR не сливать.
+Fresh character proof (not reused old results):
+- 35 NEW synthetic tests PASS/0fail, including invalid joins/cycles/TRS/weights/matrices/counts,
+  unknown compression, before-I/O/expansion/retention budgets, pin rejection, immutable snapshot/hash checks.
+- Original opt-in PASS6.92s, TWO imports with real count/name/rate/length/palette assertions and byte comparison.
+
+Separate freshly RUN project regressions (not additional character proof):
+- workspace765 passed/24ignored/0failures (invocations, includes reused module tests).
+- assets no-default library134 passed/0failures; import feature excluded here.
+- fmt PASS; Clippy workspace/all-targets/locked/-Dwarnings PASS.
+- release workspace/locked PASS2m08s. No GPU/runtime skinning or FPS claims.
+- ownership policy40cases PASS; final changed paths checked at notes commit.
+
+Exact commands, all from own assigned checkout (logs own outputs/content-008-*.log):
+```powershell
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('fmt','--all','--','--check')
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--lib','--locked','bundle::character')
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','--workspace','--locked')
+$env:UNTURNED_ORIGINAL_ROOT='D:\SteamLibrary\steamapps\common\Unturned'
+$env:UNTURNED_CHARACTER_REPORT_PREFIX='content-008-final'
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--test','original_character','--locked','--','--ignored','--nocapture')
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('build','--release','--workspace','--locked')
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--no-default-features','--lib','--locked')
+.\tools\check-ownership.ps1 -BaseRef 58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7 -HeadBranch codex/agent-2-content -PullRequestBody 'Task: CONTENT-008'
+.\tools\tests\check-ownership.Tests.ps1
+```
+Original command writes create-new; choose a NEW prefix for a future run. Earlier discovery/typed1
+and initial snapshot-fixture failure logs are not final proof; canonical fixture roots fixed in225c47b.
+
+Bounds:3snapshots128MiB/file; graph256nodes/64depth/64components/256children;
+scene64KiB/object; selected payload4MiB/object/16MiB work; identity hash32MiB/1024entries/64KiBbuffer;
+TypeTree32MiB materialized/object; skin50000vertices/256bones/4influences/8MiB numeric;
+clip512curves/16384keys/4096refs, typed8MiB allocations; final32MiB pretty metadata envelope.
+Logical/work/serialized bounds are not RSS guarantees. ExactUnity2022.3.62f3,
+serialized22/little-endian/Windows19 source layouts only. Metadata publication atomic create-new.
+
+Dependency proposal: no dependency additions. Minimal versioned skeleton/skin/animation DTO proposal
+in SDK note covers mesh/rig/bind spaces, nativeZ D*M*D once, immutable asset generation vs pose,
+reload joins and editor stable references. Raw channel/rootBone exposure and bounded packed-count
+preflight must precede general unknown-content/runtime skinning. Lead owns shared DTO/cache changes.
+No audio_inventory/cache/effective/client/engine/launcher/Cargo/CI/shared docs changes.
+
+Saved checkpoints:78685b1 initial API/synthetics; cf34eea pin+snapshot guard;225c47b canonical fixture tests.
+[Implementation](CONTENT-008.md), [SDK/DTO proposal](CONTENT-008-SDK.md), [metadata receipt](CONTENT-008.json).
+Next: new draft PR final-head CI, lead reviews this exact head/limits and accepts or assigns prerequisite.
