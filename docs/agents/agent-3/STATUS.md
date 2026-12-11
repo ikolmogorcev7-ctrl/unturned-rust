@@ -1,56 +1,37 @@
-# Агент №3: GPU-009
+# Агент №3: GPU-010
 
-Task: GPU-009
+Task: GPU-010
 Owner: Agent3
-Status: PR/review — реализация и локальные CPU checks завершены
+Status: в работе — WGSL и независимый f32 preflight готовы, Vulkan harness завершается
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
-Base: 58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7
-Head (проверенный implementation): 0950b42aa0a4d9560a6ae77b3be0eb10caafd2eb4095029ec96181b2a0c0dea6
-Проверенный report head: 49f6b30fe1fb1fc0efc90cc62585d9e8f44f27c039984dc3da1ca402afcb88b9
-Последующие commits — только notes/handoff; точный final head/checks фиксируются в PR16.
-PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/16 (новый draft, Task: GPU-009)
-PR base: codex/native-foundation; при создании d4dad7efc5658cc28c75d5e60b3ff98052e1dc95565ca42a891c43f63c259da7
-Local checks относятся к assigned base58f7bf7; root audio base продвинулся отдельно.
+Base: 40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553
+Head: pre-GPU checkpoint; exact implementation/head будет записан после CPU checks
 
-## Результат — 11 декабря 2026
+## Контрольная запись — 11 декабря 2026
 
-Чистая773d53a обновлена fetch+ff-only до58f7bf7, ancestry934e69f и coordination
-CONTENT008/GPU009 PASS. PR14 merged подтверждён, EnvironmentProbe PASS; Agent3
-runtime на D. SDK Git/downloads/Unity/игра в GPU009 не использовались.
+Чистая a5bfec4 обновлена fetch+ff-only до40b5cb1 с INT008/BRDF-PROBE001.
+AGENTS/TASKS/MATERIAL_CONTRACT/STATUS/GPU009SOURCE_MANIFEST/BRDF_PROBE_V1 и
+GPU010 assignment прочитаны; EnvironmentProbe подтвердил Agent3 D runtime.
+Root oracle/codec не меняются. Три production shader registrations сохранены.
+Добавлен отдельный f32 compute entry cs_main; release workspace build PASS2m37s,
+что проверило Naga validation/SPIR-V compilation. Vulkan ещё не исполнялся.
 
-[GPU-009.md](GPU-009.md) — отчёт/команды/границы/следующий контракт;
-[GPU-009.json](GPU-009.json) — машинная запись результатов.
-Test-only high linear SpecularSetup/BRDF1/GGX/approxSmith/nonSwitch/highlightsON
-oracle,20tracefields; explicit indirect diffuse и indirect specular0/opaquealpha1.
-Renderer.rs только3строки cfg(test)+path+mod; production paths прежние.
+До первого GPU-прогона зафиксирован criterion:
+abs(GPU-independent_f64)<=2e-5+3e-4*abs(independent_f64), отдельный отGPU009.
+[gpu010/F32_CRITERION.md](gpu010/F32_CRITERION.md): independent CPU Decimal28 +
+6f32/FMA/rsqrt sensitivity models,28cases/952terms, no shader-derivedexpected.
+Max modeled criterion fraction0.10182801080913031, combined absolute6.0954e-4.
+Это fixed-catalog sensitivity estimate, не universaldeviceerrorguarantee.
+Все28слов quantizedinputbits и quantized-f64/nominal/modelspan сохранены.
+WGSL SHA256 ba66f7253e3ed116d74e0b62cfaa743cd475f2ad82e2ba0f4c49de4e4e34b079
+Source BRDF SHA abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054
+Fixture LF SHA b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87
+MIT notice изGPU008 сохранён; raw Unity source толькоAgent3 cache наD.
 
-PASS: fmt, workspace/all-target Clippy -Dwarnings, release workspace;
-8unique Rust functions×2testentrypoints (16invocations),28independentcases/
-952terms каждый. Max absolute error4.54747350886464119e-13 (grazing-both/visibility),
-max tolerance fraction4.17815382446247519e-5; abs+rel tolerance2e-10 each:
-abs(actual-expected)<=2e-10+2e-10*abs(expected). Это f64 math, не GPU pixel tolerance.
-66nonfinite/15unit/38range reject,26validboundaries,9GPU008projections PASS.
-Client bin136passed/4ignored; workspace libs449passed/3ignored =585unit invocations.
-Independent Decimal28 helper PASS28/952/5sourcehash,error0regeneration; corrupted
-input/expected rejected. Independent final review APPROVE, ownership9paths и
-40policy regressions PASS; final scope10paths PASS, CI отдельно по точному PR head.
-
-Exact sources2022.3.62f3/rev96770f904ca7;8include SHA вgpu009/SOURCE_MANIFEST.
-BRDF SHA256 abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054
-Utils SHA256 933ebc67abe331d2120397b50323af034a2c8324db91505bbba140d4245f1dcc
-Git LF fixturesSHA b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87
-MIT notice изGPU008 сохранён, raw sources толькоAgent3 cache наD.
-
-NOT RUN: local unfiltered workspace integration/CLI (main не запускался), ignored
-GPU/Vulkan/readback/frozenTutorial/originalgame/golden/performance/halfemulation.
-Первый fmt требовал explicit module paths (renderer переиспользуется test target);
-исправлено до compilation/tests. IndependentPS собственныеdevelopmenterrors
-записаны вREFERENCE_METHOD. Expected/tolerance не подгонялись подRust.
-
-Следующие inputs: root-owned controlledGPUbranch/linearinputs/readback/tolerance;
-installed exactpass/variant/macros дляoriginalmapping; verifiedpayload/defaults/
-sampling/color (activeNullOcclusionMap), worldbasis/lightinguniformconversion/
-ambientSH и reproduciblegolden. Camera уже runtimeinput, sharedDTOкопии нет.
-Никакихproduction WGSL/pipeline/scene/build.rs/main/Cargo/CI/sharedDTO/cache
-changes. GPU005 не закрыт; новыйdraftPR самостоятельно не сливается.
+Далее: CPU harness/codec-vs-math checks, real Vulkan batches1/28/64+repeat28,
+full guard/tail/input checks и finish validation/syncvalidation, hardwareGPU и
+softwareCI отдельно. Missingcapability/layer будет failure, не PASS.
+NOTRUN наэтомcheckpoint: GPU dispatch/readback, oldGPUregressions, CI, original
+runtime/golden/performance/halfemulation. Gameplay/render/scene/DTO/Cargo/CI не
+меняются. НовыйdraftPR будет Task: GPU-010, неPR16; GPU005 остаётся открытой.
