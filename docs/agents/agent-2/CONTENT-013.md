@@ -69,3 +69,64 @@ SHAd0916fbff6fcc5f2737de18034f0cb83ee8ef8e90714c76ce54705654354755b.
 Awake1623..1685 creates runtime material; setCharacterMaterial1612..1620 replaces
 both renderer.sharedMaterial. RuntimeHumanClothesOverridePending never auto-clears.
 Future native material/cache/frame/runtime bridge stays lead-owned.
+
+## Implementation checkpoint / final checks in progress
+
+Implementation `549e778d085a25ca564766c5a3ebc626fd15b2f4e1bda96cbeb714b16d296c4d`.
+Test-only Clippy correction and tested Rust head:
+`c1f3553de33ef7a3521a2cce4e072656c2c18f8a28eae28b9d511a193f009acd`.
+45new tests PASS0.03s:5public fixtures/13identity gates/12saved-prefix/
+7conditional joins/3whole-appearance fingerprints/5publication/profile tests.
+Includes independent271B LE saved-prefix golden, Source streamed hash64KiB spy,
+33texture-env parse SUCCESS→post32 refusal before transfer/target work, metadata
+clone/alias status preservation, negative pathIDs, wrong scope/context/SHA callbacks0,
+nonfinite/replacement names, parser512 vs semantic/shared limits, and failed second
+public Material read/semantic admission→publication callback0/no output.
+
+Static review found batching-profile omission before acceptance. New guard rejects
+nonzero batch first/count/root before owner/target lookup, with parametrized4case
+regression. Actual public-reader batch fields retained in binding metadata and hash;
+final original must confirm admitted non-batched form. This extends initial discovery
+metadata/fingerprint protocol with newly retained facts; the frozen ORIGINAL closure
+fields/IDs/hashes remain unchanged and checked. No baseline expected value is replaced.
+
+Initial Clippy identified collapsed-if/manual-is-multiple/default-reassignment style
+issues in new code/tests; corrected without waivers. Final-source fmt/Clippy PASS16.16s.
+Workspace/no-default/finalrelease/original fresh prefix checks still pending here.
+Early release PASS2m36s is an intermediate proof, not a substitute for final-source release.
+Ownership132policy cases PASS, implementation scope18files PASS; final receipt adds
+one permitted metadata-only file. No GPU/performance/original rendering run required.
+
+## Final source acceptance
+
+All final checks PASS at tested Rust head c1f3553de33ef7a3521a2cce4e072656c2c18f8a28eae28b9d511a193f009acd:
+fmt/Clippy16.16s;workspace1167ordinary/1046unique/121reused/43ignored;
+assets no-default149/12.38s;release2m34s;source original129.95s.
+Final two reports content-013-final-v1/v2.json23626B,
+SHA`35d0936a9e3b02cdce2496b2094cd5b8587f3d0a53f10b0019036ce56103fa92`.
+AppearanceFP`b3e3ca663d88a2bc086bff074bb04b96d6ba547018b7324f43317ab2506315a3`.
+All saved bits/options/order/status + source joins + C008..C012 typed projections equal;
+four source/reference hashes unchanged. Original batch first/count/root fields observed0.
+Independent bounded Node audit PASS; content013/receipt.json20922B metadata only.
+Actual404numericB/2780retainedstringsB/13820logicalmetadataB;newhash1302202B,
+5typedcalls=2renderer+2owner+1Material;9texenv occurrences vs3Texture OBJECTs/6null.
+Alias_hits24 includes guard/cache reuse; not a material-only alias count.
+No texture reader/decoder/new resource loading. SavedPrefixOnly / unavailableGI /
+TextureObjectIdentityOnly / RuntimeHumanClothesOverridePending remain explicit.
+
+Exact original command (historical prefix already exists, use a NEW prefix to rerun):
+
+```powershell
+$env:UNTURNED_ORIGINAL_ROOT='D:\SteamLibrary\steamapps\common\Unturned'
+$env:UNTURNED_C008_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-008-final-v1.json'
+$env:UNTURNED_C009_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-009-final-v1.json'
+$env:UNTURNED_C010_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-010-final-v1.json'
+$env:UNTURNED_C011_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-011-final-v1.json'
+$env:UNTURNED_C012_BASELINE_REPORT='D:\UnturnedRust\agents\agent-2\outputs\content-012-final-v1.json'
+$env:UNTURNED_CHARACTER_APPEARANCE_PREFIX='content-013-final'
+.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--test','original_character_appearance','--locked','--','--ignored','--nocapture')
+```
+
+Full logs/outputs own Agent2 D; no original numeric properties/meshes/textures/programs in Git.
+After tested Rust head only these own notes/metadata receipt change; exact final head/PR/CI
+stored in NEW PR and own outputs/content-013-handoff.json without a self-referential commit.
