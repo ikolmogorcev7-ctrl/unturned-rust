@@ -334,6 +334,15 @@ barrier; без CPU substitution. Private codec/raster oracle, frozen inputs/cri
 Production shader/cache, original runtime frame/pose, clip evaluator и деформация
 normal/tangent остаются отдельными этапами; новые dependency versions не добавлены.
 
+CHAR-RIG001B2A добавляет engine::rig::RigInstance: mutable pose и ordered palettes
+публикуются общим swap после полного успеха. Input locals/instance placement/каждый
+renderer frame явно передаёт вызывающий; source frame/clip не выводятся из defaults.
+Readonly borrowed views связывают palette с её placement; instance-local revision
+не заменяет source-generation/reload proof. Два preallocated state сохраняют старый
+кадр при позднем overflow. Cap16renderer/max2099200B explicit matrix payload; shared
+данные/allocator/RSS отдельно. Контракт: contracts/RIG_INSTANCE_V1.md. Это pose/
+palette atomicity, не публикация deformed vertex buffers или GPU resources.
+
 ### Целевые границы подсистем (не список существующих crates)
 
 | Подсистема | Ответственность и контракт | Допустимые зависимости |

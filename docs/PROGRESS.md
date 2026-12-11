@@ -3,13 +3,32 @@
 Обновлять после каждого завершённого этапа. Это краткая точка восстановления
 контекста; результаты и ограничения подробно описаны в связанных документах.
 
-## Текущее состояние — 11 декабря 2026
+## Текущее состояние — 12 декабря 2026
 
 - Репозиторий: `ikolmogorcev7-ctrl/unturned-rust`, приватный.
 - Рабочая ветка: `codex/native-foundation`; исходная `main` содержала только README.
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- CHAR-RIG001B2A принят: source109f2513/treef3c5d746, native RigInstance с
+  published/pending pose+всеми ordered renderer palettes. Count/Arc/revision guards,
+  explicit caller instance/renderer world frames, readonly borrowed frame views;
+  whole-state swap только после полного успеха. Прежняя Affine/Pose/SkinPalette/
+  skinning math неизменна, assets/client/worker paths и dependencies прежние.
+  10new unique tests (8integration+2private),1058ordinary/946unique/112reused,
+  old20rig math/fmt/Clippy40.14s/release2m07s/117policy PASS; независимое review
+  без P1/P2. Late-last-palette overflow сохраняет все published pose/palette/frame
+  bits/revision; проверены recovery, first failure, reload Binding Arc guards,
+  independent instances/repeats,96updates с прежними owned buffer addresses/caps.
+  Exact push CI48797127375 Windows/Ubuntu-software-Vulkan/MSRV1.88 SUCCESS;
+  ownership skipped on push. Cap16renderers/max2099200B explicit matrix payload
+  двух внешних states+внутренних scratch; shared immutable/allocator/RSS отдельно.
+  Original source/geometry/clip/frame/native conversion не выполнялись, GPU/gameplay/
+  audio/performance локально не повторялись; runtime publication прежняя.
+  B2 целиком открыт: geometry admission зависит от CONTENT012, original frame/pose
+  и client/draw отдельно. [Receipt](reports/2026-12-12-rig-instance.json),
+  [контракт](contracts/RIG_INSTANCE_V1.md). Пользователь подтвердил отправку
+  CONTENT012/GPU013; оба назначения в работе, checkouts/STATUS не переписаны.
 - INT011 принят: CONTENT011/PR23 head41b1c826→mergef2323e9e и GPU012/PR22
   headef173349→merge2872e0d0; independent review без P1/P2. Sourcee0c2abee/
   treea4262aee побайтно равен testedcandidatebe7e5786. Lead correction касается

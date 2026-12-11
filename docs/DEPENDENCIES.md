@@ -1,11 +1,14 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 11 декабря 2026, INT011 (`e0c2abee`, treea4262aee),
+Контрольная точка: 12 декабря 2026, CHAR-RIG001B2A (`109f2513`, treef3c5d746),
+1058ordinary/946unique/112reused/10new/fmt/Clippy/release/117policy и exactCI48797127375 PASS.
+Принятый INT011 (`e0c2abee`, treea4262aee):
 CONTENT011/PR23 и GPU012/PR22 приняты;1048ordinary/936unique/112reused,
 fmt/Clippy/release/original repeat/root hardware PASS в указанных границах.
 Exact merged-source CI48760341732 SUCCESS; helper-only e0push docs-ignored.
 Assignment/policy7d5a3c86 exactCI48773456516 SUCCESS,117local scope cases PASS.
-CHAR-RIG001A/B1 приняты ранее; geometry/instance/evaluator/draw остаются далее.
+CHAR-RIG001A/B1 приняты ранее; B2A native instance aggregate готов, geometry/
+source admission/original frame/evaluator/draw остаются далее.
 Published runtime terrain-grid-262d75e сохранён; dependency versions прежние.
 Assets добавил native-engine только в dev-dependencies для source interoperability;
 normal no-default dependency graph не включает engine/Unity decoder/lzma/glam.
@@ -74,7 +77,7 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
 | Character import | C009 raw Mesh/pins, C010 rootBone/current graph, C011 sealed class74/102curves/832keys/102owner-relative bindings, fresh239365B/SHA610ade2c; C008..C010 byte-equal | C012 retained geometry/attributes/authored N2/N4; native frame/bind pose и clip evaluator отдельно | bundle/character/; assignments/CONTENT-012.md; reports/2026-12-11-integration-11.json |
-| Native rig math/source | CHAR-RIG001A native position SoA/pose/binding; B1 immutable source descriptor+sealed class43 proof/full C010 joins/generation,17new tests/969ordinary,2fresh original imports104.50s/C010 unchanged; exactCI48739951305 PASS | B2 runtime instance/source bridge and geometry admission. Original positions absent, padded influences unverified; runtime renderer frame/default-vs-bind/clip evaluator/normal-tangent still separate | rig_source.rs/from_audit; engine/rig; contracts/SOURCE_RIG_V1.md; contracts/NATIVE_RIG_V1.md; reports/2026-12-11-source-rig.json |
+| Native rig math/source | CHAR-RIG001A native position SoA/pose/binding; B1 immutable source descriptor+sealed class43 proof/full C010 joins/generation,17new tests/969ordinary,2fresh original imports104.50s/C010 unchanged; exactCI48739951305 PASS | B2A native coherent pose/palettes instance accepted109f2513/CI48797127375; source/geometry admission требует C012. Original positions absent, padded influences unverified; runtime renderer frame/default-vs-bind/clip evaluator/normal-tangent still separate | rig_source.rs/from_audit; engine/rig; contracts/SOURCE_RIG_V1.md; contracts/NATIVE_RIG_V1.md; reports/2026-12-11-source-rig.json; contracts/RIG_INSTANCE_V1.md; reports/2026-12-12-rig-instance.json |
 | BRDF/skin GPU calibration | G010/G011 BRDF compute+raster; G012/PR22 controlled position skinning/frozen f64/CPU interop/software+hardware guards/repeat/validation/sync PASS | G013 actual indexed consumption того же compute buffer; original variant/defaults/lighting/golden и normals отдельно | contracts/GPU_SKIN_POSITIONS_V1.md; contracts/GPU_SKIN_DRAW_V1.md; assignments/GPU-013.md; reports/2026-12-11-integration-11.json |
 | Terrain grid/visual fidelity | Source4m/65² height samples и native diagonal; canonical cache/preview/engine grid fix TERRAIN-QA001A | Cross-crate/original proof PASS:846ordinary,4225heights/1028edges/24576vertices; source262d75e exactCI4/4, release/startup/frozen/entry PASS. Custom shader filter/variant/golden и Unity interpolation ещё не подтверждены | TERRAIN.md; cache.rs Terrain; preview.rs; original_terrain_grid.rs; reports/2026-12-11-landscape-source.md; reports/2026-12-11-terrain-grid.json |
 

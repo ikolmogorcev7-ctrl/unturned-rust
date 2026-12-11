@@ -142,3 +142,13 @@ interop explicitly use the basis operations above; no default pose becomes a
 proved bind pose. Original positions are not retained by the existing audit and
 decoded padded influences are not admitted. Runtime instance/loader, original
 PreparedSkin, clip evaluation, normals and draw consumption remain separate.
+
+## Native instance aggregate — CHAR-RIG001B2A, 12 December 2026
+
+RigInstance now composes existing pose and ordered palette operations behind one
+whole-state publication. Explicit caller frames, caps, borrowed views and failure
+retention are defined in [RIG_INSTANCE_V1](RIG_INSTANCE_V1.md). Source identity/
+generation/native conversion and original geometry/frame/clip evidence remain
+outside this wrapper. Existing math, low-level binding guards and source readers
+are unchanged; sharing immutable binding data between instances remains valid.
+Receipt: [B2A](../reports/2026-12-12-rig-instance.json).
