@@ -10,6 +10,22 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- INT010 принят: CONTENT010/PR21 и GPU011/PR20, independent review без P1/P2.
+  Source59415a2e/tree978303f9 совпадает с testedcandidatef43e2455; root correction
+  разрешает original opt-in честно запускаться агенту1 или2, assertions прежние.
+  952ordinary/848unique/104reused (37new unique/44invocations),149no-default,
+  fmt/Clippy37.31s/release2m50s/52policy/11+18scope PASS.
+  Fresh original repeat60.23s: два390961bytes/SHA7450b1d5, exact class137
+  rootBone2805→Transform/node9 доказан; C008/C009/mesh pins/geometry сохранены.
+  Root Vulkan compute+raster2tests/2.32s,6raster fixtures/923interior samples,
+  independent recorded-bit verifier PASS, validation0errors/0warnings/syncON.
+  Exact push CI48732207228 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS; ownership
+  skipped on push, worker readyCI4/4 и local exact scopes PASS.
+  Original shader/animation/bind-pose/frame parity и runtime publication не заявлены.
+  Desktop terrain-grid-262d75e/scene/audio/entrypoint fingerprints прежние.
+  Следующие задачи: CONTENT011 legacy TRS key capture/path joins и GPU012
+  controlled position skinning; ведущий CHAR-RIG001B source/generation adapter.
+  [Receipt INT10](reports/2026-12-11-integration-10.json).
 - CHAR-RIG001A проверен: sourceb325375d/treed5f20d68, native CPU pose/bind
   palette и position-only SoA skinning, explicit renderer frame/Arc guards/
   reusable transactional buffers/caller-owned Rayon pool128chunks.
@@ -21,7 +37,7 @@
   Original default TRS replay не доказывает bind pose; source runtime init/frame/
   animation остаются prerequisites. Normals/clip evaluator/client integration
   не реализованы. Locked glam0.30.10 reused, без новых versions.
-  CONTENT010/GPU011 выполняются отдельно, подтверждено пользователем.
+  CONTENT010/GPU011 приняты позднее через INT010 выше.
   Desktop terrain-grid-262d75e/scene/audio сохранены, новая runtime публикация
   для ещё не подключённого kernel не делалась. Следующий001B — source adapter
   после acceptedCONTENT010 и подтверждения frame/pose, не guessed correction.
@@ -32,8 +48,7 @@
   Root original repeat9.80s:352704bytes/SHA d4d97200, C008/geometry неизменны.
   Root Vulkan compute1/28/64cases PASS,952terms byte-equal worker NVIDIA,
   guards/repeat/faults/validation0/syncON. Exact merged CI48710642766 SUCCESS (Windows/Ubuntu-Vulkan/MSRV1.88).
-  Дальше CONTENT010 rootBone source join и GPU011 controlled raster BRDF;
-  свои новые задания: docs/assignments/CONTENT-010.md и GPU-011.md.
+  После INT009 были назначены CONTENT010/GPU011, теперь приняты через INT010.
   Desktop terrain-grid-262d75e/scene/audio сохранены, runtime animation не готова.
   Ведущий далее готовит CHAR-RIG001 native pose/bind-space контракт; original proof
   зависит от CONTENT010, runtime animation не обещается одним этим шагом.
@@ -70,7 +85,7 @@
   regressions:768ordinary/692unique/76reused/fmt/Clippy PASS. Production и
   опубликованная сборка не менялись. [Проверка](reports/2026-12-11-audio-observations.md).
 - Ниже предыдущие checkpoints; указанные там следующие шаги относятся к
-  моменту записи. Текущие задачи агентов: CONTENT010 и GPU011.
+  моменту записи. Текущие задачи агентов: CONTENT011 и GPU012.
 - INT007/C3: приняты CONTENT007 PR15 и GPU008 PR14; source45d7b869,
   treed7f575df равен testedcandidate8ff1b8e.730ordinary/76reused/38scope/fmt/
   Clippy/release/originalwitness/standaloneclientgraph PASS; CI48579246713
