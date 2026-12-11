@@ -1759,3 +1759,13 @@ rig-default-pose и rig-init-source; общий контракт contracts/NATIV
 Далее001B source/generation/pose adapter после принятого CONTENT010. Внешние
 агенты выполняют CONTENT010/GPU011; новых IDs/дублирования не выдавалось.
 Main/PR1draft не объединены. Всё локально на D, original numeric assets не в Git.
+
+## CAMERA001: третье лицо и выбор плеча — 11 декабря 2026
+
+Запрос добавлен в ROADMAP/BACKLOG/TASKS, владелец№1, очередь после видимой
+original model/minimal pose/source adapter. Подтверждены pinned SDK H/Q/E,
+HOLD short/long distinction, smoothing/gating/handedness и sphere obstruction;
+точные anchors и ограничения в BACKLOG CAMERA001. Runtime пока first person,
+Rust implementation/testing этого пункта не выполнялись; правились только docs.
+Текущие CONTENT010/GPU011 и CHAR-RIG001B не переназначаются. git diff--check PASS,
+повторных Rust/build/GPU прогонов для плановой записи нет. Всё на D.

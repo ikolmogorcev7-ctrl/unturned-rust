@@ -106,3 +106,45 @@ Custom material→shader/raw UV подтверждены source audit; runtime s
 Unity interpolation и matching visual capture остаются открытыми. Это не закрытие
 плавности переходов материалов. [Receipt](reports/2026-12-11-terrain-grid.json),
 [source audit](reports/2026-12-11-landscape-source.md), [контракт](TERRAIN.md).
+
+## CAMERA-001: третье лицо и выбор плеча — 11 декабря 2026
+
+Запрос пользователя: режим от третьего лица с переключением камеры между
+левым и правым плечом. Включено в этап игрока/камеры; текущий срез пока first
+person, эта запись не означает готовую реализацию и не меняет задачи2/3.
+
+Вернуться при подключении видимой оригинальной модели и минимальных поз
+персонажа после CHAR-RIG/source adapter. Владелец — ведущий; реализовать в
+общем client camera/input пути, переиспользуя engine collision queries.
+
+Приёмка: first/third person и левое/правое плечо, настраиваемые действия ввода
+с проверкой SDK defaults/разрешений perspective; плавное переключение без
+смещения самой капсулы. Ближние стены, углы, потолки и terrain не пропускают
+камеру/near plane при вращении и смене плеча. Проверить обе стороны и быстрые
+повторные переключения, stand/crouch/prone, ступени/лестницы и разные частоты
+кадров. Капсула/скорости/прыжок от режима камеры не меняются. При последующем
+оружейном этапе согласовать направление прицела/попадания и препятствие перед
+оружием с обоими плечами. Сохранить исходное различение короткого нажатия и
+удержания leanLeft/leanRight; смена плеча и наклон не являются одним состоянием.
+
+Отдельно сохранять исходную логику выбранного игрового режима и настроек
+сервера; не объявлять неподтверждённые SDK offsets/masks готовым parity.
+Source anchors добавлены ниже; точная реализация/тесты — будущий этап.
+
+Source audit pinned SDK c8f74c43e229e0510f246b17c0650c050ae0d203 (read-only,
+GIT_NO_LAZY_FETCH=1; все нужные blobs локальные, без SDK/cache writes):
+
+- ControlsSettings restoreDefaults: H=PERSPECTIVE, Q/E=LEAN_LEFT/RIGHT,
+  leaning=HOLD. [Defaults393–451](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Settings/ControlsSettings.cs#L393-L451), HOLD492.
+- В HOLD короткий Q/E выбирает сторону; удержание вthird person включает lean
+  после0.075s. TOGGLE имеет отдельные ветки. [PlayerAnimator1267–1364](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs#L1267-L1364).
+- Shoulder сглаживается к−1/+1 с8*deltaTime, gating Gameplay.Allow_Shoulder_Camera;
+  начальная сторона зависит от IsLeftHanded. [1543–1552](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs#L1543-L1552),1676. Default самого Allow_Shoulder_Camera этим узким audit не проверен.
+- Perspective toggle ограничен mode BOTH либо VEHICLE при driving, player alive
+  и скрытым UI cursor. [PlayerLook1251–1265](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs#L1251-L1265).
+- Камера: SphereCast radius0.39, ignore triggers/nearest hit; пеший third person
+  direction normalize перед query distance2, mask BLOCK_PLAYERCAM. Coefficients
+  1.5/.25/1 — направление до normalize, не независимые конечные metre offsets.
+  [Obstruction1087–1129](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs#L1087-L1129), [third1794–1809](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs#L1794-L1809). Native first-person conservative clearance не объявлен этим эквивалентом.
+
+Это source-план, не реализованный Rust camera path, не golden/frame-time proof.
