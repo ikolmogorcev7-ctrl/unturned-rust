@@ -2,36 +2,51 @@
 
 Task: GPU-010
 Owner: Agent3
-Status: в работе — WGSL и независимый f32 preflight готовы, Vulkan harness завершается
+Status: PR preparation — hardware compute/legacy GPU checks PASS, full CPU suite running, softwareCI pending
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Base: 40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553
-Head: pre-GPU checkpoint; exact implementation/head будет записан после CPU checks
+Head (tested implementation): 5db6f100aa830c589b2f40ef77b04991406d1fd9c0c210e58a8e8830e6f12485
+Pre-GPU criterion: 84054c401c727639de633d894e033065323716c9d3016a78453a3084b9b0d686
+Последующие commits — receipts/notes; final exact head/CI фиксируется в новом PR.
 
-## Контрольная запись — 11 декабря 2026
+## Результат — 11 декабря 2026
 
 Чистая a5bfec4 обновлена fetch+ff-only до40b5cb1 с INT008/BRDF-PROBE001.
-AGENTS/TASKS/MATERIAL_CONTRACT/STATUS/GPU009SOURCE_MANIFEST/BRDF_PROBE_V1 и
-GPU010 assignment прочитаны; EnvironmentProbe подтвердил Agent3 D runtime.
-Root oracle/codec не меняются. Три production shader registrations сохранены.
-Добавлен отдельный f32 compute entry cs_main; release workspace build PASS2m37s,
-что проверило Naga validation/SPIR-V compilation. Vulkan ещё не исполнялся.
+Обновлённые инструкции/контракты прочитаны, EnvironmentProbe PASS Agent3D.
+Root codec/oracle неизменны. Только test-only compute/harness и тонкая
+build registration с прежними3shaderpaths; production renderer не вызываетprobe.
+[GPU-010.md](GPU-010.md), [GPU-010.json](GPU-010.json),
+[gpu010/nvidia-receipt.json](gpu010/nvidia-receipt.json) содержат source/fixture/
+SPV hashes, all952errors и784quantizedinputwords; independentpreflightсохранён.
 
-До первого GPU-прогона зафиксирован criterion:
-abs(GPU-independent_f64)<=2e-5+3e-4*abs(independent_f64), отдельный отGPU009.
-[gpu010/F32_CRITERION.md](gpu010/F32_CRITERION.md): independent CPU Decimal28 +
-6f32/FMA/rsqrt sensitivity models,28cases/952terms, no shader-derivedexpected.
-Max modeled criterion fraction0.10182801080913031, combined absolute6.0954e-4.
-Это fixed-catalog sensitivity estimate, не universaldeviceerrorguarantee.
-Все28слов quantizedinputbits и quantized-f64/nominal/modelspan сохранены.
-WGSL SHA256 ba66f7253e3ed116d74e0b62cfaa743cd475f2ad82e2ba0f4c49de4e4e34b079
-Source BRDF SHA abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054
-Fixture LF SHA b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87
-MIT notice изGPU008 сохранён; raw Unity source толькоAgent3 cache наD.
+OwnGPU NVIDIA RTX5060Ti, driver621.40.0.0/raw2605318144, Vulkan1.4.357,
+Khronos1.4.370: validation0errors/0warnings, syncvalidationON, teardownchecked.
+Batches1/28/64=34/952/2176terms:wrongmath0; tail20160/11520/0 untouched,
+prefix/suffix64,inputunchanged. Repeat28bitidentical,faultinjectionsPASS.
+Criterion frozen BEFOREGPU: abs_error<=2e-5+3e-4*abs(independent_f64), notGPU009tol.
+Maxactualabs0.000256460931723268 grazing-both/visibility; worstcriterionfraction
+0.01088456362891202 near-opposite-safe-half-clamp/lh (tiehalf_direction.z).
+Independentreview reproduced952errors/784words/8hashes; allGPUvaluesinside6model
+samples (not universaldriver/FMAproof). Expectedparser44values differ<=1f64ULP,
+max2.842170943040401e-14, no criterion/outcome/expectedchanges.
 
-Далее: CPU harness/codec-vs-math checks, real Vulkan batches1/28/64+repeat28,
-full guard/tail/input checks и finish validation/syncvalidation, hardwareGPU и
-softwareCI отдельно. Missingcapability/layer будет failure, не PASS.
-NOTRUN наэтомcheckpoint: GPU dispatch/readback, oldGPUregressions, CI, original
-runtime/golden/performance/halfemulation. Gameplay/render/scene/DTO/Cargo/CI не
-меняются. НовыйdraftPR будет Task: GPU-010, неPR16; GPU005 остаётся открытой.
+PASS: Naga/SPIRV/releaseworkspace, fmt, Clippyalltargets-Dwarnings,
+probeCPU13functions×2entrypoints(26invocations), importedignored12functions
+(11GPU+oldCPUgeometrydiagnostic), separateframeGPU1; ownership46policycases.
+Fullordinary workspace currentlycompiling/running, softwareVulkanCI pending.
+Geometrydiagnostic timings not used forperformanceclaims. No benchmarksclaimed.
+
+ПервыйGPUattemptFAILbeforedispatch:2missingOverwolfimplicitJSONloadererrors.
+ПроцессныеVK_IMPLICIT_LAYER_PATH=ownemptyDdir иVK_LOADER_LAYERS_DISABLE=~implicit~
+изолировалиautomaticoverlays, explicitKhronosvalidationсохранена. Envrestored,
+registry/systemfiles не менялись. Initialfailurelogged, notpresentedasPASS.
+Reviewfixes: detachedpNext; idleunknownerrorabortbeforefrees, devicelossstickyFAIL.
+Clippychunks_exact→as_chunks fixedwithoutwaivers. Collector0xprefixnormalization
+не меняла биты. GPUarithmetic/expected/criterion послеreadbackнеподгонялись.
+
+NOTRUN: originalUnity/runtime/golden, half/f16, shaderperformance, production
+material/terrain/SH/shadow/probes; noncoherenthardwarebranch(unavailableinchosen
+coherenttypes) notexecuted. Codehandleswholeallocationflush/invalidate; reviewPASS.
+Нужны последующий root GPU005/sourcevariant/defaults/sampling/color/runtime
+lighting/golden contracts. НовыйdraftTask:GPU-010, неPR16, самостоятельнонесливать.
