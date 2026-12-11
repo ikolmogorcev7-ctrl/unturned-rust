@@ -40,7 +40,7 @@ fn digest(text: &str) -> Result<[u8; 32]> {
         return Err("Expected canonical bounded SHA256".into());
     }
     let mut bytes = [0; 32];
-    for (out, pair) in bytes.iter_mut().zip(text.as_bytes().chunks_exact(2)) {
+    for (out, pair) in bytes.iter_mut().zip(text.as_bytes().as_chunks::<2>().0) {
         let hex = |b: u8| if b <= b'9' { b - b'0' } else { b - b'a' + 10 };
         *out = hex(pair[0]) * 16 + hex(pair[1]);
     }
