@@ -4,6 +4,7 @@
 pub(crate) mod audio_audit;
 pub(crate) mod audit;
 mod channels;
+pub mod character;
 mod geometry_budget;
 mod mesh_preflight;
 pub mod surfaces;

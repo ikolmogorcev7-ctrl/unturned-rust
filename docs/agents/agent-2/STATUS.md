@@ -1,55 +1,54 @@
-# Agent 2 — CONTENT-007
+# Agent 2 — CONTENT-008
 
-Task: CONTENT-007
-Owner: Agent 2
-Status: local validation complete; draft PR ready for lead acceptance
+Task: CONTENT-008
 Branch: `codex/agent-2-content`
-Assigned/ff-only base: `633777bbb0f7cfc1c2f7e03bb9f77a616d40ce71313b2960cd7699d08f2cde5e`
-Production code: `0f1595e1d06838ccba29a666404dd3d96d84a7536e14e751ba9b6865cd3b3d4c`
-Final tests: `0b4d972231eae02fa48243b86d4d0589a720a6bad499f43fa7ea5fe5a7e46d89`
-New draft PR: <https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/15>
-Exact final head and final-head CI: recorded in PR15 after final notes commit.
+Base/ff-only checkpoint: `58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7`.
+Required934e69f ancestor verified; coordination CONTENT008/GPU009 present.
+Head: stage commits below; exact final head will be recorded in the new draft PR.
+Status: bounded implementation and 32 new synthetic tests ready; original typed audit/final checks in progress.
 
-Начальный checkout чистый; git fetch origin и разрешённый ff-only выполнены,
-633777b подтверждён. Прочитаны AGENTS/PROGRESS/DEPENDENCIES/TASKS и прежнийSTATUS.
-CONTENT-006 принят через PR12, он не переиспользован. Без reset/rebase/force.
-Сборки/тесты только tools/dev.ps1 -Agent2, собственные каталоги на D, Steam read-only.
+Startup: clean checkout, `git fetch origin`, `git merge --ff-only origin/codex/native-foundation` PASS.
+AGENTS/TASKS/assignment/ARCHITECTURE/ROADMAP/DEPENDENCIES/PROGRESS/previous STATUS read.
+`.\tools\dev.ps1 -Agent 2 -EnvironmentProbe` PASS; target/cargo-home/temp/cache/outputs ownAgent2 on D.
+No reset/rebase/force, no Steam writes, no Unity install, no shared SDK lazy-fetch.
 
-Новый отдельный prefab witness: имена, orderedchildren/components, полный class/
-identity/object hash inventory, owner/reverse links, Rigidbody states. Истинное
-absence требует полного подтверждённого inventory; broken/null/duplicate/
-unsupported/owner mismatch оставляет Unknown. Accepted collider membership и
-sourcecount/identity/range/order проверяются. ColliderSurface/ColliderQuery и
-C006report прежние. SDK repair/region/clutter/rubble/effectivehittransform не
-вычисляются, runtime externalparent не угадывается. Root-only RBremoval и
-семантика source DAT задокументированы. Sections lookup по имени проверен
-отдельным тестом с порядком Section_7 перед Section_0 без перенумерации.
+SDK selection: remote `Characters/Player_Client`, root-direct Third/Model_0 and Model_1;
+legacy Animation111 Third slots0Idle_Stand and3Move_Walk. SDK evidence/23sourcehashes/DTO proposal:
+[CONTENT-008-SDK.md](CONTENT-008-SDK.md). Runtime clothing override/reparenting is separate.
 
-Originalv1 PASS75.71s с C006 byte regression и fresh legacy import;
-v2 repeat PASS22.16s. 6prefabs/47placements/7bindings/18nodes/49components,
-20sources/0reader-blockers; у всех18inventoryполные, class54отсутствует.
-Root source scope не равен полной runtime-input completeness. Raw missingDAT
-и неприменённый runtime context сохранены явно. Object hash work4926bytes.
-Reportsv1/v2 byte-identical239126bytes:
-SHA256 `2d330ce4d6d664c2fbb25c38c11f22d19ba7eaf0e0489d2b4683a8d542f3882a`.
-C006report3579508bytes сохранил SHA256 `b87e7d04ad97f4355edcd74b2c0830353b6156ced3daee364ce7560e42ad8153`.
-Fresh legacy38789304bytes сохранил SHA256 `a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771`.
+New `bundle::character::{audit_original_character,write_original_character_audit}`.
+Separate source hierarchy/raw TRS/renderer palette/skin/animation evidence, no shared cache DTO.
+Exact file/pathId/class/objectSHA joins, reciprocal expected child Transform/owner/parent checks;
+unique Third/models/components; fixed max2meshes/2clips. Raw unknown is never repaired.
+Mesh/clip TypeTrees are stripped in installed resources: strict versioned bounded typed adapters
+are separate evidence. Typed skin does not prove original channel presence/padding, remains Unsupported.
+RootBone binary tail is not guessed; unsupported installed rootBone retained with renderer trailing size.
+Animation output always decoded_animation=false; compressed/streamed unknown remains Unsupported.
 
-Проверки: targeted29PASS, дополнительная Sectionsregression PASS в finalworkspace;
-всего30новых unit tests. Final fmt/Clippy PASS, workspace691PASS/22ignored/0fail,
-releaseworkspace PASS, no-default assets lib120PASS. Ownershippolicy37cases PASS;
-finalpaths после notes commit. Original harness отдельно ignored в ordinaryCI,
-запущен явно на локальной установке. Code-head CI48572051487 4/4SUCCESS; exact final GitHubCI/head фиксируются в PR15.
+Fresh command:
+`.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--lib','--locked','bundle::character')`
+PASS **32 new tests /0failures**,286 unrelated tests filtered out. Log ownoutputs/content-008-targeted.log.
+Covers joins/cycles/order/invalid TRS/matrices/indices/weights/raw absence/unknown compression,
+before-source-read callback and failed read work retention, count/expansion/metadata budgets.
+Unchanged previous tests are not claimed as fresh proof.
 
-Checkpoint1:282cf84 source witness/reader/parser/synthetic cases, initial29PASS.
-Checkpoint2:0f1595e Clippy style guard, productionfreeze, originalv1/v2 PASS.
-Checkpoint3:0b4d972 namedSections regression; finalworkspace/Clippy PASS.
-Contract: [CONTENT-007.md](CONTENT-007.md); SDK: [CONTENT-007-SDK.md](CONTENT-007-SDK.md);
-metadata receipt: [CONTENT-007.json](CONTENT-007.json).
+Original preliminary probe verified30nodes/2SMRs/16palette each/ThirdAnimation28refs;
+read meshes1815/1818 and clips1953/1954 identities. That probe had no typed payload evidence
+and is not final import proof. Current opt-in `--test original_character -- --ignored --nocapture`
+with explicit UNTURNED_ORIGINAL_ROOT repeats two reports create-new in own outputs and rehashes
+all inputs before/after. Final fingerprints/blockers/checks to follow after current run.
 
-Budgets explicit: graph8MiB и отдельный cache8MiB, финальный envelope checked;
-это serialized/work limits, не RSS. Неизвестные classes вне auditedsubset
-сохраняются Unsupported. Raw assets/SDK payload/PCM в Git нет. Audio/cache/engine/
-client/Cargo/CI не менялись, dependencies не добавлены. Следующий шаг — приёмка
-конкретного head PR15 ведущим и его runtime-context adapter. Самостоятельно
-PR не сливать.
+Limits: graph256nodes/64depth/64components/256children; scene64KiB perobject;
+selected payload4MiB/object/16MiB work; identity hash32MiB/1024entries/64KiB chunks;
+TypeTree32MiB materialized perobject; skin50000vertices/256bones/4influences/8MiB numeric;
+clip512curves/16384keys/4096refs, typed8MiB allocations; final32MiB metadata envelope.
+Logical/serialized/work limits are not an RSS guarantee. Only exactUnity2022.3.62f3,
+serialized22/little-endian/Windows19 source layouts admitted. Metadata publication atomic create-new.
+
+All original numeric skin/bind payload and reports stay in isolated D runtime; Git contains only
+code, synthetic fixtures, SDK references, and a metadata-only receipt. No original meshes/clips/textures/raw dumps.
+No audio_inventory/cache/effective/client/engine/launcher/Cargo/CI/shared docs changes.
+Dependency proposal: no dependency additions; shared skeleton/skin/animation DTO proposal in SDK note,
+source-presence proof/decoder support remains explicit prerequisite before runtime skinning/cache changes.
+Next: original typed results, independent review, required fmt/Clippy/workspace/release checks,
+new draft PR with Task line (PR15 not reused), final-head CI and lead acceptance. Do not merge.
