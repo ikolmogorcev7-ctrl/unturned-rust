@@ -10,7 +10,19 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- CONTENT009/GPU010 выполняются в других чатах, подтверждено пользователем.
+- INT009: CONTENT009/PR19 и GPU010/PR18 приняты после independent review безP1/P2.
+  Actualmerge67740af2/treeeb649294 равен testedcandidatef9dea468;886ordinary/
+  789unique/97reused,149no-default/fmt/Clippy44.18s/release2m04s PASS.
+  Root original repeat9.80s:352704bytes/SHA d4d97200, C008/geometry неизменны.
+  Root Vulkan compute1/28/64cases PASS,952terms byte-equal worker NVIDIA,
+  guards/repeat/faults/validation0/syncON. Exact merged CI48710642766 SUCCESS (Windows/Ubuntu-Vulkan/MSRV1.88).
+  Дальше CONTENT010 rootBone source join и GPU011 controlled raster BRDF;
+  свои новые задания: docs/assignments/CONTENT-010.md и GPU-011.md.
+  Desktop terrain-grid-262d75e/scene/audio сохранены, runtime animation не готова.
+  Ведущий далее готовит CHAR-RIG001 native pose/bind-space контракт; original proof
+  зависит от CONTENT010, runtime animation не обещается одним этим шагом.
+  [Receipt INT9](reports/2026-12-11-integration-9.json).
+  Ранее:
   Ведущий завершил TERRAIN-QA001A: source/grid audit и canonical coordinates
   cache/preview↔engine. Source262d75e/tree428f8f45:846ordinary/752unique/94reused,
   149no-default, original4225heights/1028edges/24576vertices, fmt/Clippy/release
@@ -42,7 +54,7 @@
   regressions:768ordinary/692unique/76reused/fmt/Clippy PASS. Production и
   опубликованная сборка не менялись. [Проверка](reports/2026-12-11-audio-observations.md).
 - Ниже предыдущие checkpoints; указанные там следующие шаги относятся к
-  моменту записи. Текущие задачи агентов: CONTENT009 и GPU010.
+  моменту записи. Текущие задачи агентов: CONTENT010 и GPU011.
 - INT007/C3: приняты CONTENT007 PR15 и GPU008 PR14; source45d7b869,
   treed7f575df равен testedcandidate8ff1b8e.730ordinary/76reused/38scope/fmt/
   Clippy/release/originalwitness/standaloneclientgraph PASS; CI48579246713
@@ -1647,3 +1659,49 @@ matching original pose и visual parity ещё открыты. TERRAIN-QA001 ц�
 не закрыт. Контракт TERRAIN.md, audit reports/2026-12-11-landscape-source.md,
 точные артефакты и границы reports/2026-12-11-terrain-grid.json. CONTENT009/GPU010
 продолжаются в других чатах; их файлы не менялись, main/PR1draft не объединены.
+
+## INT009: raw Mesh preflight и реальный Vulkan BRDF — 11 декабря 2026
+
+Проверены exact heads CONTENT009/PR19 0ddd7327 и GPU010/PR18 188af667
+от назначенной базы40b5cb19. WorkerCI48694462170/48694147267 и новые readyCI
+48709475880/48709473756 —4/4SUCCESS каждый. Независимые content/Vulkan/numeric
+reviews безP1/P2;27worker paths/46policy cases PASS. Чужие checkouts не менялись.
+
+Сначала проверен combined candidatef9dea468 от rootc31308c. Затем PR18 merged
+b383b4a6, PR19 merged67740af2. Actualtreeeb649294188efdd0a00dae7d1874b812a266196f1039cd1274f6df752146aa27
+побайтно равен candidate.886ordinary/789unique/97reused (37новых unique,
+40invocations),149no-default/fmt/Clippy44.18s/release2m04s PASS.
+
+Root original_character_preflight PASS9.80s: два fresh reports352704bytes,
+SHAd4d972009933ae26ceee7eecaaaebaa47bed67ded47cde705634bac841f15b4e равныworker.
+C008 compatibility307170bytes/SHAfb40732b и обе geometry digests прежние.
+Raw skin2/4components доказаны отдельно от padding; sources до/после неизменны.
+Private immutable Source(Vec) связывает metadata/hash/preflight/decoder;128MiB
+aggregate проверяется до allocation. Сохранены два exact pins, Unsupported для
+неподтверждённых layouts/packed/compression/streaming. RootBone/native bind-space/
+animation evaluator этим этапом не реализованы.
+
+Root real NVIDIA Vulkan compute на candidate: batches1/28/64=34/952/2176terms,
+wrongmath0, guards/tail/input/repeat/faults PASS, validation0errors/0warnings,
+syncON через teardown.952f32trace words побайтно равны worker NVIDIA.
+Maxabs0.000256460931723268 grazing-both/visibility; worstcriterionfraction
+0.01088456362891202 near-opposite-safe-half-clamp/lh. Pre-GPU criterion и
+independent expected не менялись. Root wire/oracle/source fixtures прежние.
+Process-only implicit overlay isolation на D, explicit Khronos validation
+сохранена, registry/systemfiles не менялись. Noncoherent hardware branch,
+original runtime/golden, performance и production Standard остаются NOTRUN.
+Full local legacy GPU suite не повторялся; CI запускает его отдельно.
+
+Exact mergedCI48710642766 SUCCESS: Windows/Ubuntu-Vulkan/MSRV1.88; PR-only ownership skipped на push,27path guard/46policy проверены отдельно.
+Сохранены Desktop terrain-grid-262d75e/scene/bank/C1/effective/C2/Cargo.lock/
+SDK notices. Новая публикация runtime не нужна для offline/test-only изменений.
+Receipt reports/2026-12-11-integration-9.json содержит точные fingerprints.
+
+Новые CONTENT010 и GPU011 имеют отдельные assignments и whitelists; старые
+файлы9/10 архивированы.52policy cases отклоняют закрытые IDs даже для own notes.
+CONTENT010 — matching source renderer rootBone/tail+Transform join без guess.
+GPU011 — controlled raster BRDF по root BRDF_RASTER_V1 с independent pixel
+oracle, perspective/fragment N/V и четырьмя float passes; source math reused
+с compute, не второй scene DTO. Root contract прошёл независимый sanity review.
+Ведущий далее готовит CHAR-RIG001 pose/bind-space контракт; original proof
+требует CONTENT010. Main/PR1draft не объединены, raw original assets не в Git.

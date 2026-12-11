@@ -6,12 +6,19 @@
 
 ## Проверенная база
 
+INT009: приняты CONTENT009/PR19 и GPU010/PR18. Source67740af2/treeeb649294
+побайтно равен candidatef9dea468;886ordinary/789unique/97reused/149no-default,
+fmt/Clippy/release2m04s/root original9.80s/real Vulkan compute PASS.
+Новые задания только CONTENT010/GPU011; 9/10 больше не выдавать.
+Пользовательская сборка terrain-grid-262d75e сохранена; новые изменения
+касаются offline importer/test-only calibration. Receipt INT9 — authoritative.
+
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
 INT008: CONTENT008/PR17 и GPU009/PR16 приняты. Source `c26a2fd1`, treea039d72b
 побайтно равен local candidate7fe2a4c;819ordinary/735unique/84reused/fmt/Clippy/
 release PASS. Fresh original character repeat7.47s:307170bytes/SHAfb40732b,
 30nodes/2meshes/2metadata clips/6explicit blockers; runtime animation не готова.
-Старые задания008/009 не повторять. Следующие: CONTENT009 и GPU010, отдельные
+Старые задания008/009 не повторять. На момент INT008 следовали CONTENT009/GPU010,
 assignments/scopes; перед выдачей всегда сверять worker STATUS и фактические PR.
 AUDIOC4 source `d4dad7ef`/tree `922b91d6`:765ordinary/689unique/76reused,
 fmt/Clippy/release/11GPU functions+4children/original automatic Tile audio PASS;
@@ -48,7 +55,7 @@ fmt/Clippy/release/9GPU functions/original audit и frozen Tutorial PASS;
 итоговый [CI48519087375](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48519087375)
 точного0627d73:Windows/Linux-Vulkan/MSRV1.88 PASS.
 [Receipt](reports/2026-12-10-integration-4.json).
-Пользовательская сборка — `releases/audio-contacts-d4dad7e` с --uncapped/F3
+Пользовательская сборка — `releases/terrain-grid-262d75e` с --uncapped/F3
 и автоматическим выбором звука поверхности.
 Предыдущий INT-003 — `d5694d4`, проверенное combined tree `3b83f437`.
 [CI 48501668033](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48501668033):
@@ -83,15 +90,17 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 
 ### Владение файлами
 
-Текущие разрешения относятся только к CONTENT009/GPU010; широкая роль
+Текущие разрешения относятся только к CONTENT010/GPU011; широкая роль
 «контент» или «графика» не разрешает менять соседние файлы.
 
-№2/CONTENT009: `crates/assets/src/bundle/character.rs`, `bundle/character/`,
-`crates/assets/tests/original_character.rs`, `original_character_preflight.rs`
-и `docs/agents/agent-2/`. Cache/dat/CLI/Cargo/CI и чужие модули не разрешены.
-№3/GPU010: `crates/client/src/renderer.rs` (тонкий cfg(test) hook),
-`renderer/brdf_probe_gpu.rs`, `brdf_probe_gpu/`, `brdf_probe.wgsl`,
-`crates/client/build.rs` (тонкая compute registration) и `docs/agents/agent-3/`.
+№2/CONTENT010: `crates/assets/src/bundle/character.rs` (thin export),
+`bundle/character/import.rs` (thin companion assembly), `character/root_bone.rs`,
+`character/root_bone/`, `assets/tests/original_character_bindings.rs`
+и `docs/agents/agent-2/`. Mesh preflight/pins/старые audits не менять.
+№3/GPU011: `crates/client/src/renderer.rs` (тонкий cfg(test) hook),
+`renderer/brdf_raster_gpu.rs`, `brdf_raster_gpu/`, `brdf_raster.wgsl`,
+`brdf_shared.wgsl`, existing brdf_probe shader/harness только reuse/regressions,
+`crates/client/build.rs` (тонкая registration) и `docs/agents/agent-3/`.
 Root codec/oracle, scene.rs, production pipelines и прочие GPU entrypoints
 не входят в разрешение. Прежние три shader paths в build.rs сохраняются.
 Границы из `tools/agent-scopes.json` проверяются на полном diff PR, включая
@@ -140,8 +149,12 @@ Root codec/oracle, scene.rs, production pipelines и прочие GPU entrypoint
 | GPU-009 | №3 / принято, не повторять | G008 exact includes/reference | PR16 exacta5bfec4b→mergecf66a329.8unique tests×2entrypoints,28independentcases/952terms, Decimal source/hash review PASS. Только test-only full chosen BRDF1 oracle; production shader/parity не реализованы. |
 | INT-008 | №1 / проверено и интегрировано | CONTENT008, GPU009, root903770b | Actualtreea039d72b равен candidate;819ordinary/735unique/84reused/fmt/Clippy/release2m09s/freshcharacterrepeat PASS; оба worker readyCI4/4SUCCESS, scope21paths/40policy PASS. Новых local GPU/performance прогонов не было. |
 | BRDF-PROBE-001 | №1 / реализован и проверен | GPU009 | Test-only bounded numeric GPU protocol VERSION1: header16/input112/output320,1..64cases/34named outputs;10unique tests×2entrypoints,839ordinary/745unique/94reused/fmt/Clippy PASS.46scope cases защищают новые9/10 и запрещают reuse8/9. Контракт contracts/BRDF_PROBE_V1.md; не sceneDTO/shader/численный GPU proof. |
-| CONTENT-009 | №2 / в работе, подтверждено пользователем | Принятый CONTENT008 | Bounded raw Mesh preflight до core decoder: count/packed/expanded budgets и raw presence evidence, сохранение exact pins, Unsupported layouts; rootBone/animation отдельно. Только character module/tests/notes. assignments/CONTENT-009.md. |
-| GPU-010 | №3 / в работе, подтверждено пользователем | Принятый GPU009 и root BRDF-PROBE001 | Реальный controlled test-only Vulkan compute/readback28cases/952terms, f32 tolerance/guards/syncvalidation; root codec неизменен, тонкий build registration разрешён, production pipeline прежний. assignments/GPU-010.md. |
+| CONTENT-009 | №2 / принято | Принятый CONTENT008 | PR19 head0ddd7327→merge67740af2,34новых tests/raw preflight+exact pins+immutable source. Root repeat9.80s/SHAd4d97200; raw weights2/4components отдельно от padding, C008/geometry прежние. Worker/readyCI4/4SUCCESS, independent review PASS. |
+| GPU-010 | №3 / принято | Принятый GPU009 и root BRDF-PROBE001 | PR18 head188af667→mergeb383b4a6;3новых unique CPUtests×2targets, real compute28cases/952terms. Hardware/software/frozen criterion/guards/sync/teardown PASS; root combined1/28/64/validation0,952f32words bit-exact. Worker/readyCI4/4SUCCESS, independent Vulkan/numeric review PASS. |
+| INT-009 | №1 / проверено и интегрировано | CONTENT009, GPU010, terrain262d75e | Source67740af2/treeeb649294 равен testedcandidatef9dea468.886ordinary/789unique/97reused/149no-default/fmt/Clippy/release2m04s/originalrepeat9.80s/realGPU PASS. Exact mergedCI48710642766 SUCCESS (Windows/Ubuntu-Vulkan/MSRV1.88; ownership skipped on push); receipt reports/2026-12-11-integration-9.json. |
+| CONTENT-010 | №2 / назначена | Принятый CONTENT009/INT009, matching class137 layout bridge | Source-bound renderer rootBone/tail+exact Transform join companion; без guess Spine/slot0, без изменения C008/C009. Synthetic invalid/layout/join и original repeat. assignments/CONTENT-010.md. |
+| GPU-011 | №3 / назначена | Принятый GPU010/INT009, root BRDF_RASTER_V1 | Controlled raster BRDF1/worldP/unitN/unitV в RGBA32F, perspective interpolation и independent pixel oracle, pre-GPU criterion, hardware/software validation+sync. Не production Standard. assignments/GPU-011.md. |
+| CHAR-RIG-001 | №1 / следующий контракт | Принятые C008/C009; source rootBone из CONTENT010 для original proof | Общие NativeWorld local/global pose и bind-space правила с независимыми noncommuting synthetic fixtures; raw Unity TRS/bind matrices не преобразовывать догадками. Engine/renderer API принадлежит ведущему, не входит в задания2/3. Runtime animation/equipment отдельно после source curves. |
 | AUDIO-001 | №1 / локальные movement bindings подключены; полный звук впереди | Movement events, CONTENT-004, surface mapping | C4 ordinary footsteps/landing через original bank и physical surfaces. Unity DSP/attached3D/другие системы не закрыты. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004..007 | B1 bank и B2C4 source-filtered contacts/phase/ordinary footsteps/landing подключены. Далее полное coverage поверхностей/modes/remote и moving attached3D/Unity DSP; AUDIO-001B целиком не закрыт. |
@@ -150,7 +163,7 @@ Root codec/oracle, scene.rs, production pipelines и прочие GPU entrypoint
 | FPS-001 | №1 / проверено и опубликовано | Запрос пользователя | F3 FPS/frame ms в title,defaultON,8tests; versioned release fps-audio-54e247b и D launcher --uncapped. Original smoke1500frames1920×1080/IMMEDIATE/validation0,entrypoint3frames PASS. Physics60Hz прежняя. Profile history opt-in≤1M samples. |
 | CPU-002 | №1 / очередь | CPU-001 | Optional tracing и измеряемое сравнение serial cutoff/chunks64/128/256/SoA. Стабильный порядок команд/RNG и1/2/4/8 workers. Новые runtime pools — по реальной streaming-нагрузке, не заранее. |
 | EDITOR-REQ-001 | №1 / требования дополнены | AUDIOC4 ordinary output и проверенный Desktop audio launch | EDITOR.md уточнён: обычный контент через UI без обязательного кода/конфигов, ручные правки доступны; отдельный UI acceptance scenario. Интерфейс пока не реализован; нестандартные алгоритмы/API отдельно. |
-| TERRAIN-QA-001 | №1 / частично проверено, visual этап открыт | AUDIOC4 checkpoint, matching landscape/material inputs | Подэтап001A ниже закрыт. Для полной приёмки сверить плавность склонов и смешивание слоёв по screenshot X31.7/Y36.6/Z−95.4: Unity interpolation/normals и splat weights/tiling/filtering/shader. Нужны runtime variant/sampler, matching pose/captures и frame-time regressions; не менять активный scope GPU010 и не объявлять preview эталоном. Подробно BACKLOG. |
+| TERRAIN-QA-001 | №1 / частично проверено, visual этап открыт | AUDIOC4 checkpoint, matching landscape/material inputs | Подэтап001A ниже закрыт. Для полной приёмки сверить плавность склонов и смешивание слоёв по screenshot X31.7/Y36.6/Z−95.4: Unity interpolation/normals и splat weights/tiling/filtering/shader. Нужны runtime variant/sampler, matching pose/captures и frame-time regressions; не менять активный scope GPU011 и не объявлять preview эталоном. Подробно BACKLOG. |
 
 | TERRAIN-QA-001A | №1 / выполнено | AUDIOC4, TERRAIN-QA001 source/geometry audit | Source262d75e/tree428f8f45,846ordinary/149no-default/original4225heights/1028edges/24576vertices, exactCI48692604641(4/4), release/startup/frozen/entry PASS. Canonical Terrain.vertex/prefix validation устраняют generic f32 rounding mismatch, fallible bounded assembler. Current Tutorial4m/schema2/content hashes прежние; D release terrain-grid-262d75e. Visual sampler/shader и Unity interpolation parity отдельно. Receipt reports/2026-12-11-terrain-grid.json. |
 

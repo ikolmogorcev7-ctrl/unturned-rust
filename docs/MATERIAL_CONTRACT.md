@@ -227,7 +227,15 @@ unlit/Standard значений. Это не source shader mapping и не ис�
 1..64cases/34named outputs. Input f64 policy и явная f32 quantization отделены;
 finite/padding/readback validation не сертифицирует численную правильность.
 
-GPU010 реализует compute/readback и отдельный обоснованный GPU tolerance.
+GPU010 принят через PR18/INT009: compute/readback28cases/952terms, отдельный
+pre-GPU criterion, hardware/software validation+sync PASS. Root повторил
+1/28/64batches на combinedtreeeb649294,952NVIDIAbits совпали worker. Это
+test-only numeric proof, не production shader или original golden.
 Новый протокол не дублирует MaterialScene и не меняет его schema/workflows.
 Production material/camera/lighting inputs, installed exact variant/defaults/
 texture sampling и runtime golden по-прежнему отдельные prerequisites GPU005.
+
+Следующий GPU011 проверяет controlled raster interpolation/fragment N/V/BRDF
+в RGBA32F через [BRDF_RASTER_V1](contracts/BRDF_RASTER_V1.md). Private fixtures
+не становятся вторым runtime DTO; serialized camera и новый workflow не вводятся.
+Source arithmetic переиспользуется с compute, existing oracle остаётся root-owned.
