@@ -84,6 +84,15 @@ pub struct CharacterAudit {
     pub payload_source_bytes: u64,
     pub hashed_object_bytes: u64,
 }
+#[derive(Debug, Serialize)]
+pub struct CharacterMeshPreflightAudit {
+    pub schema: u32,
+    pub layout_provenance: &'static str,
+    /// Preserved C008 projection/report semantics; new raw facts live alongside it.
+    pub character: CharacterAudit,
+    pub mesh_preflights: Vec<preflight::DecodedMeshPreflight>,
+    pub preflight_source_bytes: u64,
+}
 fn scene_limits() -> SceneReadLimits {
     SceneReadLimits {
         maximum_string_bytes: 1024,
@@ -567,6 +576,12 @@ pub fn validate_palette_join(
 }
 /// Audits at most two original body meshes and two authored clip slots. No files are modified.
 pub fn audit_original_character(root: &Path, scratch: &Path) -> ImportResult<CharacterAudit> {
+    Ok(audit_original_character_preflight(root, scratch)?.character)
+}
+pub fn audit_original_character_preflight(
+    root: &Path,
+    scratch: &Path,
+) -> ImportResult<CharacterMeshPreflightAudit> {
     let root = crate::source_io::plain_directory(root)?;
     let scratch = crate::source_io::plain_directory(scratch)?;
     if crate::source_io::within(&scratch, &root) {
@@ -588,7 +603,26 @@ pub fn audit_original_character(root: &Path, scratch: &Path) -> ImportResult<Cha
     audit.sources = before;
     audit.sources_verified_unchanged = true;
     serde_json::to_writer_pretty(&mut CountReport(0), &audit).map_err(text_error)?;
-    Ok(audit)
+    let report = CharacterMeshPreflightAudit {
+        schema: 1,
+        layout_provenance: "Unity2022.3.62f3/typehashc18fd529f71dbfc0f9b3cdbfb98ea7cd; independently matched core.masterbundle Mesh TT fingerprint b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4",
+        character: audit,
+        mesh_preflights: r.raw_preflights.into_values().collect(),
+        preflight_source_bytes: r.raw_source_bytes,
+    };
+    serde_json::to_writer_pretty(&mut CountReport(0), &report).map_err(text_error)?;
+    Ok(report)
+}
+pub fn write_original_character_preflight(
+    root: &Path,
+    scratch: &Path,
+    output: &Path,
+) -> ImportResult<CharacterMeshPreflightAudit> {
+    let root = crate::source_io::plain_directory(root)?;
+    let output = crate::source_io::checked_output(&root, output)?;
+    let report = audit_original_character_preflight(&root, scratch)?;
+    crate::source_io::save_json_new(&report, &root, &output, MAX_REPORT)?;
+    Ok(report)
 }
 pub fn write_original_character_audit(
     root: &Path,

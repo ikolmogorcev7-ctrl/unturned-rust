@@ -4,10 +4,18 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 pub mod animation;
+mod frozen_source;
 pub mod hierarchy;
 mod import;
+pub mod preflight;
+mod projection;
+pub mod raw_mesh;
 pub mod skin;
-pub use import::{CharacterAudit, audit_original_character, write_original_character_audit};
+pub use import::{
+    CharacterAudit, CharacterMeshPreflightAudit, audit_original_character,
+    audit_original_character_preflight, write_original_character_audit,
+    write_original_character_preflight,
+};
 
 const MAX_TREE_OBJECT: u64 = 4 * 1024 * 1024;
 const MAX_TREE_TOTAL: u64 = 16 * 1024 * 1024;
@@ -34,46 +42,33 @@ fn has_tree(r: &Reader<'_>, k: Key) -> ImportResult<bool> {
         .object_type_tree(o)
         .is_ok())
 }
+fn skin_read_limits() -> MeshReadLimits {
+    MeshReadLimits {
+        maximum_object_bytes: MAX_TREE_OBJECT,
+        maximum_string_bytes: 1024,
+        maximum_total_string_bytes: 64 * 1024,
+        maximum_sub_meshes: 32,
+        maximum_vertices: 50_000,
+        maximum_indices: 150_000,
+        maximum_bones: 256,
+        maximum_skin_weights: 50_000,
+        maximum_blend_shape_vertices: 0,
+        maximum_blend_shape_frames: 0,
+        maximum_blend_shape_channels: 0,
+        maximum_channels: 16,
+        maximum_array_elements: 200_000,
+        maximum_vertex_data_bytes: 4 * 1024 * 1024,
+        maximum_compressed_data_bytes: 0,
+        maximum_auxiliary_bytes: 256 * 1024,
+        maximum_decoded_bytes: 8 * 1024 * 1024,
+        maximum_output_bytes: 8 * 1024 * 1024,
+    }
+}
 fn read_skin(r: &mut Reader<'_>, k: Key) -> ImportResult<skin::SkinAudit> {
     if has_tree(r, k)? {
         return skin::audit_skin(&r.tree(k)?, skin::SkinLimits::default());
     }
-    // Core0.6.3 packed vectors reserve m_NumItems before validating data bits.
-    // Only immutable snapshots of the TWO independently inspected originals
-    // may use this fixed-layout path. Unknown payloads never enter that decoder.
-    require_pinned_skin(&r.identity(k)?)?;
-    let (f, o) = r.bundle.locate(k)?;
-    let file = &r.bundle.collection.serialized_files()[f].file;
-    charge_before_read(
-        &mut r.tree_bytes,
-        file.objects[o].byte_size,
-        MAX_TREE_OBJECT,
-        MAX_TREE_TOTAL,
-        || {
-            let limits = MeshReadLimits {
-                maximum_object_bytes: MAX_TREE_OBJECT,
-                maximum_string_bytes: 1024,
-                maximum_total_string_bytes: 64 * 1024,
-                maximum_sub_meshes: 32,
-                maximum_vertices: 50_000,
-                maximum_indices: 150_000,
-                maximum_bones: 256,
-                maximum_skin_weights: 50_000,
-                maximum_blend_shape_vertices: 0,
-                maximum_blend_shape_frames: 0,
-                maximum_blend_shape_channels: 0,
-                maximum_channels: 16,
-                maximum_array_elements: 200_000,
-                maximum_vertex_data_bytes: 4 * 1024 * 1024,
-                maximum_compressed_data_bytes: 0,
-                maximum_auxiliary_bytes: 256 * 1024,
-                maximum_decoded_bytes: 8 * 1024 * 1024,
-                maximum_output_bytes: 8 * 1024 * 1024,
-            };
-            let mesh = unity_rs_core::mesh::read_mesh(file, o, limits).map_err(text_error)?;
-            skin::audit_decoded_skin(&mesh, skin::SkinLimits::default())
-        },
-    )
+    preflight::read_guarded_skin(r, k)
 }
 fn read_clip(r: &mut Reader<'_>, k: Key) -> ImportResult<animation::AnimationAudit> {
     if has_tree(r, k)? {
@@ -125,6 +120,8 @@ struct Reader<'a> {
     tree_bytes: u64,
     hashed_bytes: u64,
     identities: BTreeMap<Key, CharacterIdentity>,
+    raw_preflights: BTreeMap<Key, preflight::DecodedMeshPreflight>,
+    raw_source_bytes: u64,
 }
 impl<'a> Reader<'a> {
     fn new(bundle: &'a BundleReader) -> Self {
@@ -133,6 +130,8 @@ impl<'a> Reader<'a> {
             tree_bytes: 0,
             hashed_bytes: 0,
             identities: BTreeMap::new(),
+            raw_preflights: BTreeMap::new(),
+            raw_source_bytes: 0,
         }
     }
     fn tree(&mut self, key: Key) -> ImportResult<TypeValue> {
@@ -258,6 +257,7 @@ fn open_resources(
 ) -> ImportResult<CharacterSource> {
     let mut files = Vec::new();
     let mut snapshots = Vec::new();
+    let mut frozen_bytes = 0;
     let names = [
         "resources.assets",
         "globalgamemanagers.assets",
@@ -266,13 +266,17 @@ fn open_resources(
     if fingerprints.len() != names.len() {
         return Err("Source fingerprint catalog count mismatch".into());
     }
+    frozen_source::validate_source_sizes(fingerprints)?;
     for (name, expected) in names.into_iter().zip(fingerprints) {
         if expected.path != format!("Unturned_Data/{name}") {
             return Err("Source fingerprint catalog order mismatch".into());
         }
         let copied = snapshot(root, scratch, expected)?;
+        // Metadata, object hashing, raw preflight and decoder share these same
+        // immutable bytes, even if a private scratch file is externally edited.
+        let region = frozen_source::freeze(copied.path(), expected, &mut frozen_bytes)?;
         let file = SerializedFile::open_with_limits(
-            Region::from_file(copied.path()).map_err(text_error)?,
+            region,
             SerializedParseLimits {
                 maximum_metadata_bytes: 32 * 1024 * 1024,
                 maximum_objects: 100_000,
