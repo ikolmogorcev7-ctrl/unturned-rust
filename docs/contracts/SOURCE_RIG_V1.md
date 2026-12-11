@@ -7,9 +7,15 @@ live reader is gated by `import-bundles`. Engine is a dev dependency of assets
 only for interoperability tests; there is no production assets→engine edge.
 
 `SourceRig` is not Deserialize, has private fields and immutable views. Its
-only public construction path is `rig_source::from_audit::read_original`.
-It returns the admitted source descriptor and unchanged live C010 report.
-Changing that returned report cannot mutate the admitted descriptor.
+public construction paths are the fresh live readers in `rig_source::from_audit`.
+`read_original` returns the admitted descriptor and unchanged live C010 report;
+changing that report cannot mutate the admitted descriptor.
+CHAR-RIG001B2B1 adds `read_original_with_geometry`, returning a private-field
+`CharacterSourcePair` with shared-reference `rig()` and `geometry()` views. It
+projects the rig directly from the C010 snapshot retained inside the same live
+C012 import. There is no second character import, caller-supplied report or JSON
+constructor. The sealed layout proof still precedes the geometry reader and
+must match the live reference source before projection succeeds.
 
 ## Source proof and associations
 
@@ -32,9 +38,12 @@ Bounds:1..256 graph nodes,1..2 renderers,1..256 palette entries per renderer,
 at most16 source-file identities,1024bytes per identity filename/hash framing,
 bounded canonical pathIDs and class/object sizes. Old source/hash/metadata/read
 budgets remain in force. Node and binding counts are checked before retaining
-the second graph. There is no new numeric decoder, positions/weights array,
-unbounded path catalogue or per-frame allocation path in this stage. The
-returned full audit and compact descriptor coexist; this is not an RSS bound.
+the second graph. The original B1 reader adds no numeric decoder or geometry
+arrays. B2B1 retains the existing bounded C012 geometry alongside that descriptor;
+C012 decoding, pins, counters and payload limits remain unchanged. No extra
+geometry clone, unbounded path catalogue or per-frame allocation path is added.
+The returned full audit, compact descriptor and optional C012 payload coexist;
+this is not an RSS bound.
 Source nodes/identity strings are cold import/editor metadata. Runtime evaluation
 uses the existing flat engine topology, pose and SoA skin buffers; this descriptor
 must not be scanned as heavy per-vertex/per-entity objects in a simulation loop.
@@ -75,11 +84,20 @@ reordered companion lists and corrupted joins, and constructs native Skeleton/
 Pose/SkinBinding/SkinPalette with an explicitly caller-selected diagnostic frame.
 It records no numeric original matrices or geometry in Git.
 
+The B2B1 ignored original opt-in makes two fresh paired reads. It compares typed
+canonical pretty+LF C010/C012 bytes against explicit accepted baselines, full
+renderer/Mesh identities, ordered palettes/rootBone, exact authored TRS/bind bits
+and all C012 attribute/index/influence arrays. The first pair remains alive and
+unchanged across the second read. All four source sizes/hashes remain unchanged;
+only a bounded metadata receipt is written to the explicit Agent1 output prefix.
+
 The diagnostic pose is **SerializedDefaultsBeforeRuntime**, not bind/idle/clip0.
 Its renderer frame is **CallerSelectedDiagnosticNodeFrame**, not a captured Unity
 Renderer frame. Authored mesh is not a proved current LOD/clothing selection.
 No animation sample, handedness override, procedural parenting or runtime frame
-is supplied. Existing audit positions are absent and decoded padded influences
-remain unverified, so no original PreparedSkin is constructed. Normal/tangent,
-clip evaluation, client loader/draw consumption and original visual parity remain
+is supplied. C012 provides source positions and authored N2/N4 influences through
+the paired companion; `SourceRig` itself still holds no geometry arrays. B2B1
+does not convert them or construct an original PreparedSkin. A distinct bounded
+cache/normal-client bridge, explicit native association/basis conversion,
+normal/tangent skinning, clip evaluation, client draw and original visual parity remain
 separate work. Desktop publication does not change for this source-only stage.

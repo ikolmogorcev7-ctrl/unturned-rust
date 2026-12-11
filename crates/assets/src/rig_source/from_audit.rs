@@ -1,10 +1,11 @@
-//! CHAR-RIG001B1: fresh source import -> immutable, source-space rig descriptor.
+//! Fresh source import -> immutable, source-space rig descriptor (B1/B2B1).
 //! No user-supplied JSON/status/fingerprint can stand in for the sealed layout
 //! proof and live source-reader/pin gates. Does not authorize original skinning.
 use super::{ObjectIdentity, SourceBinding, SourceNode, SourceRig};
 use crate::bundle::{
     character::{
         CharacterIdentity,
+        geometry::{CharacterGeometryImport, audit_original_character_geometry},
         raw_mesh::LayoutEvidence,
         root_bone::{
             CharacterBindingsAudit, audit_original_character_bindings,
@@ -29,6 +30,34 @@ pub fn read_original(root: &Path, scratch: &Path) -> Result<(SourceRig, Characte
     let report = audit_original_character_bindings(root, scratch)?;
     let source = project(&report, &proof)?;
     Ok((source, report))
+}
+
+/// Fresh paired source evidence, kept together for an offline bridge/exporter.
+/// This is not a cache payload, an evaluated pose or an original renderer frame.
+/// Only the live reader below constructs a pair; neither member is mutable here.
+pub struct CharacterSourcePair {
+    rig: SourceRig,
+    geometry: CharacterGeometryImport,
+}
+impl CharacterSourcePair {
+    pub fn rig(&self) -> &SourceRig {
+        &self.rig
+    }
+
+    pub fn geometry(&self) -> &CharacterGeometryImport {
+        &self.geometry
+    }
+}
+
+/// Admit the rig from the SAME live C010 snapshot retained by the C012 geometry
+/// import. No second character import, JSON reconstruction or caller-minted proof.
+/// Layout-proof scratch is released before the geometry import opens its reference.
+pub fn read_original_with_geometry(root: &Path, scratch: &Path) -> Result<CharacterSourcePair> {
+    let proof = rig_matrix_layout::read_original_layout(root, scratch)?;
+    let geometry =
+        audit_original_character_geometry(root, scratch).map_err(|error| error.to_string())?;
+    let rig = project(geometry.legacy().legacy(), &proof)?;
+    Ok(CharacterSourcePair { rig, geometry })
 }
 
 fn digest(text: &str) -> Result<[u8; 32]> {

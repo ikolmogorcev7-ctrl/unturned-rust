@@ -1,7 +1,8 @@
 //! Immutable source rig admission, independent of engine, window and decoder.
 //! This is in-memory source data, not a persistence schema or an evaluated pose.
 //! Only the live import adapter can construct it. Authored defaults are NOT a
-//! bind pose; source renderer frame, positions and animation are not supplied.
+//! bind pose; source renderer frame and animation are not supplied. The paired
+//! live reader also retains immutable C012 geometry alongside the descriptor.
 #[cfg(feature = "import-bundles")]
 pub mod from_audit;
 
