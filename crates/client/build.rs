@@ -5,11 +5,12 @@ fn main() {
     compile("src/renderer/material.wgsl", "material_");
     compile("src/renderer/lambert.wgsl", "lambert_");
     compile_compute("src/renderer/brdf_probe.wgsl");
+    compile_raster("src/renderer/brdf_raster.wgsl");
 }
 
 fn compile_compute(path: &str) {
     println!("cargo:rerun-if-changed={path}");
-    let source = fs::read_to_string(path).expect("read compute probe WGSL");
+    let source = probe_source(path);
     let module = naga::front::wgsl::parse_str(&source).expect("parse compute probe WGSL");
     let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
@@ -33,6 +34,47 @@ fn compile_compute(path: &str) {
         bytes,
     )
     .expect("write compute probe SPIR-V");
+}
+
+fn probe_source(path: &str) -> String {
+    const SHARED: &str = "src/renderer/brdf_shared.wgsl";
+    println!("cargo:rerun-if-changed={SHARED}");
+    let shared = fs::read_to_string(SHARED).expect("read shared probe BRDF WGSL");
+    let wrapper = fs::read_to_string(path).expect("read probe WGSL wrapper");
+    format!("{shared}\n{wrapper}")
+}
+
+fn compile_raster(path: &str) {
+    println!("cargo:rerun-if-changed={path}");
+    let source = probe_source(path);
+    let module = naga::front::wgsl::parse_str(&source).expect("parse raster probe WGSL");
+    let info = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::PUSH_CONSTANT,
+    )
+    .validate(&module)
+    .expect("validate raster probe WGSL");
+    for (stage, entry) in [
+        (naga::ShaderStage::Vertex, "vs_main"),
+        (naga::ShaderStage::Fragment, "fs_main"),
+    ] {
+        let words = naga::back::spv::write_vec(
+            &module,
+            &info,
+            &naga::back::spv::Options::default(),
+            Some(&naga::back::spv::PipelineOptions {
+                shader_stage: stage,
+                entry_point: entry.to_owned(),
+            }),
+        )
+        .expect("compile raster probe SPIR-V");
+        let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+        fs::write(
+            PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("brdf_raster_{entry}.spv")),
+            bytes,
+        )
+        .expect("write raster probe SPIR-V");
+    }
 }
 
 fn compile(path: &str, prefix: &str) {

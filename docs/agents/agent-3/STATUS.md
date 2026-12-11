@@ -1,4 +1,33 @@
-# Агент №3: GPU-010
+# Агент №3: GPU-011
+
+Task: GPU-011
+Owner: Agent3
+Status: CPU preflight; GPU ещё не запускался
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Base: 93bd0bd48466f07117c967902ac4d1e060051df25360f51bdc296d330e47bd44
+Pre-GPU freeze head: 097009459588c07c4ac177e4f05a3858c43fc5be8246d21ca84c6ded02b40c15
+Implementation/final head будет указан в receipt/PR после проверок.
+
+Чистая ветка188af66 обновлена fetch+ff-only до93bd0bd с INT009/GPU011.
+Прочитаны актуальные AGENTS/TASKS/MATERIAL_CONTRACT, assignment и BRDF_RASTER_V1,
+GPU009 source manifest и принятый GPU010. EnvironmentProbe PASS: только Agent3 D.
+Разделены общий WGSL kernel, offscreen RGBA32F harness и независимый pixel oracle.
+Существующие production paths/DTO/Cargo/CI/root oracle не меняются.
+
+PASS: release workspace/Naga/SPIR-V (tools/dev.ps1 -Agent3, 2m26s), Clippy workspace/
+all-targets/locked/-Dwarnings (33.55s). Criterion/fixtures/oracle закреплены отдельным
+commit ДО GPU: RGB5e-4+2e-3|expected|, P/N/V1e-3+1e-4|expected|; alpha/clear exact.
+6fixtures48x40,923interior/8764clear; bytes737280, с повторами1474560 доallocations.
+CPU84models/930384terms: maxfraction0.41122164221505547; matrices/light f32 bits pinned.
+Первоначальный CPU diagnostic gate2e-4 не прошёл model; исправлен ДО GPU.
+Полный workspace test сейчас выполняется. GPU/validation/CI пока NOT RUN.
+Новый draft PR будет Task: GPU-011; PR18 принят и не переиспользуется.
+Original runtime/golden/performance/Standard/terrain parity и GPU005 не закрыты.
+
+## Предыдущий GPU-010 — принят через PR18 / INT009
+
+Ниже сохранён исторический checkpoint; его PR уже принят. Актуальная задача — GPU011.
 
 Task: GPU-010
 Owner: Agent3
