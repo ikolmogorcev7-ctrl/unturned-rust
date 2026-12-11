@@ -86,10 +86,9 @@ fn original_source_rig_admission_preserves_c010_and_engine_contract() {
     let proof = rig_matrix_layout::read_original_layout(&root, &scratch).unwrap();
     let mut first_report = audit_original_character_bindings(&root, &scratch).unwrap();
     let first = project(&first_report, &proof).unwrap();
-    assert_eq!(
-        canonical(&first_report),
-        accepted,
-        "C010/C009/C008 canonical bytes retained"
+    assert!(
+        canonical(&first_report) == accepted,
+        "C010/C009/C008 canonical bytes differ; original payload omitted"
     );
     assert_eq!(first.nodes().len(), 30);
     assert_eq!(first.bindings().len(), 2);
@@ -137,10 +136,9 @@ fn original_source_rig_admission_preserves_c010_and_engine_contract() {
     );
     drop(first_report);
     let (second, second_report) = read_original(&root, &scratch).unwrap();
-    assert_eq!(
-        canonical(&second_report),
-        accepted,
-        "Fresh public entrypoint retains C010 bytes"
+    assert!(
+        canonical(&second_report) == accepted,
+        "Fresh public entrypoint C010 bytes differ; original payload omitted"
     );
     assert_eq!(first.content_generation(), second.content_generation());
     assert_eq!(first.graph_generation(), second.graph_generation());
