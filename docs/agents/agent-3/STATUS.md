@@ -1,4 +1,24 @@
-# Агент №3: GPU-012
+# Агент №3: GPU-013
+
+Task: GPU-013
+Owner: Agent3
+Status: CPU preparation; GPU013 NOT RUN
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: 5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25
+
+GPU012/PR22 принят через INT011; не повторяется как новая задача. Clean branch
+ef173349 обновлена fetch + merge --ff-only до назначенной exact базы 5d737d4d.
+Прочитаны updated AGENTS/TASKS/assignment GPU013/GPU_SKIN_DRAW_V1 и связанные
+архитектурные/native-rig/позиционные контракты. EnvironmentProbe PASS: own Agent3 D.
+Работа: test-only same compute output buffer -> actual indexed graphics;
+GPU012 arithmetic/codec/oracle/fixtures/gates остаются прежними. До первого GPU013
+run будет отдельный freeze commit независимых CPU expected/upload/mask/model/gates.
+Production/original assets/normal-tangent/animation/performance вне scope.
+
+## Предыдущий GPU-012 — принят PR22 / INT011
+
+Ниже исторический checkpoint, активная задача GPU013.
 
 Task: GPU-012
 Owner: Agent3
