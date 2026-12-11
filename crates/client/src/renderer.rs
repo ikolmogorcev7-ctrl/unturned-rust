@@ -6,6 +6,9 @@ mod brdf_probe_contract;
 #[path = "renderer/brdf_probe_gpu.rs"]
 mod brdf_probe_gpu;
 #[cfg(test)]
+#[path = "renderer/brdf_raster_gpu.rs"]
+mod brdf_raster_gpu;
+#[cfg(test)]
 #[path = "renderer/brdf_reference.rs"]
 mod brdf_reference;
 #[path = "renderer/culling.rs"]

@@ -1,4 +1,51 @@
-# Агент №3: GPU-010
+# Агент №3: GPU-011
+
+Task: GPU-011
+Owner: Agent3
+Status: hardware/software/CPU PASS; draft PR20 на review
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Base: 93bd0bd48466f07117c967902ac4d1e060051df25360f51bdc296d330e47bd44
+Pre-GPU freeze head: 097009459588c07c4ac177e4f05a3858c43fc5be8246d21ca84c6ded02b40c15
+Tested implementation: 4105f04bcc35b1ba80f9d11686bc8f5d0e890e6427216cad2722fbe9718b8515
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/20 (новый draft, Task: GPU-011)
+Поздние commits — notes/receipts; exact final head и CI фиксируются в PR20.
+Verified report/CI head: 054d785b4fe140c5c3dab5b700b4d975f8c060444f14bee1aa6af423ac6a423f
+
+Чистая ветка188af66 обновлена fetch+ff-only до93bd0bd с INT009/GPU011.
+Прочитаны актуальные AGENTS/TASKS/MATERIAL_CONTRACT, assignment и BRDF_RASTER_V1,
+GPU009 source manifest и принятый GPU010. EnvironmentProbe PASS: только Agent3 D.
+Разделены общий WGSL kernel, offscreen RGBA32F harness и независимый pixel oracle.
+Существующие production paths/DTO/Cargo/CI/root oracle не меняются.
+
+PASS: release workspace/Naga/SPIR-V (tools/dev.ps1 -Agent3, 2m26s), Clippy workspace/
+all-targets/locked/-Dwarnings (33.55s). Criterion/fixtures/oracle закреплены отдельным
+commit ДО GPU: RGB5e-4+2e-3|expected|, P/N/V1e-3+1e-4|expected|; alpha/clear exact.
+6fixtures48x40,923interior/8764clear; bytes737280, с повторами1474560 доallocations.
+CPU84models/930384terms: maxfraction0.41122164221505547; matrices/light f32 bits pinned.
+Первоначальный CPU diagnostic gate2e-4 не прошёл model; исправлен ДО GPU.
+Workspace900ordinary invocations/31ignored PASS,7newCPUfunctions×2 included.
+NVIDIA RTX5060Ti/driver621.40.0.0/Vulkan1.4.357:11076numeric+143916exact checks
+PASS,923samples/8764clear,12renders/guards/repeat/input PASS; validation0/warnings0/syncON.
+Maxabs0.00011484696265851024/fraction0.10781095315823833 worldP.x,[16,23],
+specular0-oblique-smooth(tie rough). Maxrelative0.0359775 nearzero worldP.y.
+Fulltrace3MB только Agent3outputs; metadata/source/fixture/SPV hashes и commands:
+[GPU-011.md](GPU-011.md),[receipt](gpu011/nvidia-receipt.json). Node+independent review PASS.
+Importedignored13functions иframeGPU1 PASS; acceptedcompute952bits/784inputs unchanged.
+Ownership52policycases PASS. FirstCI48715323624 blockedrootengine/rig/skin.rs103
+Clippy1.100; первыеsoftwareGPUsteps NOT RUN. Ведущийисправилb325375.
+Повторный CI48718256119 на054d785 SUCCESS4/4: softwarellvmpipeLLVM20.1.2,
+Vulkan1.4.318/driverraw104865800/subpixel8,11076numeric+143916exact PASS,
+12renders/repeat/guards/input/validation0/warnings0/syncON. Softwaremaxabs
+0.000011148996808429956/fraction0.003819356504607202 obliqueRGB.x,[27,20].
+Rawactualtrace3082100B только D; [software receipt](gpu011/software-receipt.json)
+содержитCIhead/job/source/SPVhashes/independentaudit. FinalnotesheadCI в PR20.
+Rust/WGSL/fixtures/criterion после4105f04 не менялись. PR18 не переиспользован.
+Original runtime/golden/performance/Standard/terrain parity и GPU005 не закрыты.
+
+## Предыдущий GPU-010 — принят через PR18 / INT009
+
+Ниже сохранён исторический checkpoint; его PR уже принят. Актуальная задача — GPU011.
 
 Task: GPU-010
 Owner: Agent3
