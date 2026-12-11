@@ -2,7 +2,7 @@
 
 Task: GPU-011
 Owner: Agent3
-Status: hardware/CPU PASS; ожидается повторный integrated software CI
+Status: hardware/software/CPU PASS; draft PR20 на review
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Base: 93bd0bd48466f07117c967902ac4d1e060051df25360f51bdc296d330e47bd44
@@ -10,6 +10,7 @@ Pre-GPU freeze head: 097009459588c07c4ac177e4f05a3858c43fc5be8246d21ca84c6ded02b
 Tested implementation: 4105f04bcc35b1ba80f9d11686bc8f5d0e890e6427216cad2722fbe9718b8515
 PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/20 (новый draft, Task: GPU-011)
 Поздние commits — notes/receipts; exact final head и CI фиксируются в PR20.
+Verified report/CI head: 054d785b4fe140c5c3dab5b700b4d975f8c060444f14bee1aa6af423ac6a423f
 
 Чистая ветка188af66 обновлена fetch+ff-only до93bd0bd с INT009/GPU011.
 Прочитаны актуальные AGENTS/TASKS/MATERIAL_CONTRACT, assignment и BRDF_RASTER_V1,
@@ -32,8 +33,14 @@ Fulltrace3MB только Agent3outputs; metadata/source/fixture/SPV hashes и c
 [GPU-011.md](GPU-011.md),[receipt](gpu011/nvidia-receipt.json). Node+independent review PASS.
 Importedignored13functions иframeGPU1 PASS; acceptedcompute952bits/784inputs unchanged.
 Ownership52policycases PASS. FirstCI48715323624 blockedrootengine/rig/skin.rs103
-Clippy1.100; MSRV/ownershipPASS, softwareGPU NOT RUN. Leading notified; newnotes
-commit triggersintegratedCIagain. PR18 принят и не переиспользуется.
+Clippy1.100; первыеsoftwareGPUsteps NOT RUN. Ведущийисправилb325375.
+Повторный CI48718256119 на054d785 SUCCESS4/4: softwarellvmpipeLLVM20.1.2,
+Vulkan1.4.318/driverraw104865800/subpixel8,11076numeric+143916exact PASS,
+12renders/repeat/guards/input/validation0/warnings0/syncON. Softwaremaxabs
+0.000011148996808429956/fraction0.003819356504607202 obliqueRGB.x,[27,20].
+Rawactualtrace3082100B только D; [software receipt](gpu011/software-receipt.json)
+содержитCIhead/job/source/SPVhashes/independentaudit. FinalnotesheadCI в PR20.
+Rust/WGSL/fixtures/criterion после4105f04 не менялись. PR18 не переиспользован.
 Original runtime/golden/performance/Standard/terrain parity и GPU005 не закрыты.
 
 ## Предыдущий GPU-010 — принят через PR18 / INT009
