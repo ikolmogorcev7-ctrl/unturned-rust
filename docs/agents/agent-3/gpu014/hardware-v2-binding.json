@@ -1,0 +1,23 @@
+{
+  "task": "GPU-014",
+  "source_head": "64f17038fbdbfae20883784bd9bc1e8cd3faaf27ec7d0e306bc46e408314bc0f",
+  "raw_receipt": {
+    "path": "D:/UnturnedRust/agents/agent-3/outputs/gpu014-hardware-v2-receipt.json",
+    "sha256": "0834db3bfdee23f278ad32b3d11d9f372894a5d2439350c6ca1d163eb9b914e1"
+  },
+  "log": {
+    "path": "D:/UnturnedRust/agents/agent-3/outputs/gpu014-hardware-v2.log",
+    "sha256": "eec5edbbb57fba33094fa13b8f9529eb83041b7a6f77d5dbb2db57933c508688"
+  },
+  "hardware_v1_images_unchanged": true,
+  "new_code_scope": "Only bounded PNG receipt transport; production source/SPIR-V/controls/expected/gates identical to491d097",
+  "validation_after_drop": {
+    "cleanup_device_losses": 0,
+    "errors": 0,
+    "warnings": 0
+  },
+  "raw": 1024456,
+  "PNG_encoded": 6921,
+  "total_evidence": 1031377,
+  "planned_bound": 3081920
+}

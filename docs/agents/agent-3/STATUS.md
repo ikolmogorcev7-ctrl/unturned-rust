@@ -2,55 +2,76 @@
 
 Task: GPU-014
 Owner: Agent3
-Status: native draw/source491d097 hardware+software PASS; final evidence transport in progress
+Status: ready for root review; new draft PR26, no self merge or Desktop promotion
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned/local base: b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df
 Draft PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/26
-Tested implementation head: 491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9
+Production/tested implementation head: 491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9
+Final test/evidence head: 64f17038fbdbfae20883784bd9bc1e8cd3faaf27ec7d0e306bc46e408314bc0f
+Later delivery commit is notes/audit metadata only; exact final head is PR26 head.
 
-Hardware RTX5060Ti/driver raw2605318144/Vulkan1.4.357, requested1.0/GRAPHICS:
-11captures/17snapshots/9character frames/18indexed draws PASS; fixedRGB2/alpha255/
-clear-exact, A/B/A/B repeats, all guards/staticindices/invalid-last retention,
-candidate-failure/reinstall/resize/legacy-overlay/remove/finish/drop PASS.
-Validation0errors/0warnings/0cleanupDeviceLoss, syncON, coherent4; noncoherent NOT RUN.
-Rawcapture+snapshot charge1024456B. Steady4buffers/1352logical/1368actualB;
-replacement8/2704logical/2736actualB. Failedcandidate peak8objects/7allocations.
-Seven affected imported regressions +one legacy capturedframe PASS through -Gpu.
-Final productionrelease PASS2m05s; fmt/Clippy-Dwarnings/ownership PASS.
-CI48884164644 source491d097 SUCCESS4/4 (Windows/Linux/MSRV1.88/ownership).
-Software llvmpipe LLVM20.1.2/256bits, rawdriver104865800/Vulkan1.4.318: same11/17/
-9frames18draws,1352Bactualsteady, zeroerrors/warnings/loss, coherent4. Runtimehead
-null retained; external workflow binding source491d097 and merge61569ed9d70eab22afb1ee92db9d2a7f7cb55ce7a815e411a3e8f0ca2ee3338b.
-Existing CI suite16ignored imported +legacy1 PASS, no workflow edit.
-Additional evidence-only PNG transport is being bounded to45056B extra so remote
-software PNGs can be independently rechecked locally; arithmetic/cases/gates stay
-fixed. New transport source/hardware/software checks still pending. GPU005 stays open.
+Clean9a3a53ca ff-only synced to exact assigned base; NO fetch/prune/gc/reset/rebase/
+force. EnvironmentProbe PASS; mutable files/build/cache/temp/output only Agent3 D.
+Read current instructions/contracts. Original assets/Steam/SDK not modified.
 
-Started clean9a3a53ca; ff-only merge exact assigned commit succeeded. NO fetch,
-prune or gc (shared Git common dir already updated by leading). Read current
-AGENTS/TASKS/DEPENDENCIES/PROGRESS/ARCHITECTURE, assignmentGPU014 and
-CHARACTER_DRAW_V1/native rig/instance contracts. EnvironmentProbe PASS own Agent3 D.
-Reusable optional EXISTING Renderer native CPU position/tint indexed draw; no
-compute requirement/device/version change, no oldprobe edit, no Desktop promotion.
-Initial normal check found missing explicit nested module paths; corrected.
-Normalcheck3 PASS0.70s without warnings; only precise unused opt-in annotations.
-Initial targeted CPU run:9PASS/1ignored/1fixtureFAIL (poseB had no4px-safe overlap).
-Fixture translations corrected by independent CPU projection BEFORE any GPU run;
-RGB2/alpha255/clear-exact criteria unchanged. Added cleanup classification/sticky
-submission-error tests and rejected legacy/recreate reuse after character GPU error.
-Ownership policy132cases PASS. Targeted11CPU PASS/1GPUignored, independent controls
-include Some(legacy) overlay and validated offscreen-floor ordinary geometry.
-Clippy workspace/alltargets/locked-Dwarnings PASS7.14s after routine lint fixes;
-release workspace PASS2m56s. Fullworkspace1144ordinary/44ignored PASS (build4m08s).
-Pre-GPU checkpoint8255efd; final accounting refinement additionally distinguishes
-logical bytes of unbound VkBuffers (2704B peak) from allocation-backed logical
-bytes (2564B on controlled failure); no shader/reference arithmetic changed.
-The above implementation checkpoint has now passed hardware/software; detailed
-receipts are in gpu014/. Historical pre-GPU description below remains provenance.
-Fixed pre-GPU manifest/cpu-reference/SPIR-V hashes retained in gpu014/; RGB2,
-alpha255/clear-exact/4px margin, worst raw charge3036864B <4MiB. Next: commit
-pre-GPU checkpoint, bounded hardware +software/affected regressions. PR25 merged.
+Concrete normal-compiled CharacterPlan/Handle/borrowed Frame +install/draw/finish/
+remove/stats API uses EXISTING Renderer/device/swapchain/pass, native CPU SkinOutput
+positions and explicit indices/Affine/camera/opaque linear tint. GRAPHICS+present/
+Vulkan1.0 selection unchanged. Full plan validation before copies/allocations, full
+frame validation before acquire/writes; old-resource retention on invalid last
+mesh and failed last-candidate allocation; shared poison/cleanup/lifecycle guards.
+Legacy+character share the same camera/pass; MaterialScene mixing rejected.
+
+PASS local:11new CPU/1GPUignored, workspace1144ordinary/44ignored (build4m08s);
+fmt, Clippy workspace/alltargets/locked-Dwarnings, releaseworkspace2m05s,
+132ownership policy cases/path checks/diff. Source64Clippy15.04s PASS. Initial
+CPU fixture lacked safe overlap; corrected BEFORE GPU with unchanged criteria.
+Review P1 shared-semaphore reuse after GPU error fixed before GPU and re-reviewed.
+Old source/math/shader/oracles/frozen evidence unchanged; prior SPIR-V hashes match.
+
+Hardware RTX5060Ti/driver raw2605318144(621.40.0.0)/physical Vulkan1.4.357;
+software llvmpipe LLVM20.1.2/256bits/rawdriver104865800/Vulkan1.4.318. Both request
+1.0/queue0/B8G8R8A8_SRGB. Each:11captures/17snapshots/9character frames/18draws,
+2successful installs,7344position upload bytes; indexuploads2/24B per installed
+set,4/48B across successful sets. A/B/A/B hashes repeat; last-input/failure retention,
+retry/reinstall stale-handle rejection,resize/legacy overlay/remove/finish/drop PASS.
+Validation0errors/0warnings/0cleanupDeviceLoss through context teardown, syncON.
+Steady4buffers/1352logicalB, actual1368hardware/1352softwareB. Replacement8buffers/
+8allocs/2704logicalB, actual2736/2704B. Failedcandidate peak8objects/7allocs:
+2704bufferlogical vs2564allocation-backed logical, actual2596/2564B.
+32MiBsteady/64MiBpeak/each8MiB/remainingallocation limits enforced before allocation;
+maintenance3query unavailable under preserved1.0, explicitly null.
+
+Independent replay per backend:11PNG/486control pixels/1458RGBcomponents +
+486alpha/828clear exact components; both ordinary images51456pixels clear exact.
+40guard digests/10exported resource summaries reconstructed independently; all17
+snapshots checked internally. Fixed RGB<=2,alpha255,clear[162,203,230,255],4pxcenter
+margin. HWmaxRGB0; SWmax1 at pose0/far-only[90,52].G,expected188→187. No gate tuning.
+HWv1/v2 and SWv1/v2 each retain all11PNG/RGBA hashes. CI heap capacity may differ.
+Rawcapture+snapshot charge1024456B/device; encodedPNG6921/6925B; total1031377/
+1031381B <3081920 <4MiB. Hex/full receipts/raw logs only D; Git metadata+hashes.
+
+CI48884164644 source491d097 and CI48886104439 source64f1703 SUCCESS4/4:
+Windows/Linux/MSRV1.88/ownership. Second Ubuntu job150340440557 actualmerge
+7321a252e4d4907c5056427f66bdfe60bd45e20fc7810c87592c6246fd0337b0;
+runtimehead:null preserved/externalbinding. Full software PNG audit PASS. Existing
+CI16ignored imported +legacy1 PASS; local7affected imported +legacy1 PASS. No
+redundant local old compute replay or workflow edits. Final notes-head CI is tracked
+on PR26; production and GPU test source remain exactly the tested heads above.
+
+WGSL SHA01d1761d0790847d514d7252de64df0d9939b82d2fadff2ff0f3a1125de12dcd;
+VS7ec723228300997fc19ed3b8fe85fb53c5d4033531a7fb7adf4609fb31019874;
+FS1f2f9ebd71588d1a772ce757c130e2080f85d8fd25df5f77bb2e7d8d6b9e91ed.
+Exact manifests/commands/receipts/audits: GPU-014.md and gpu014/. Pre-GPU freeze
+8255efd then491d097; evidence-only follow-up64f1703 preserves all numerical inputs.
+
+NOT RUN: physical noncoherent (coherent4 on both devices), actual driver OOM/device
+loss/unknown-idle injection, original source/frame/pose/material/normal/tangent
+parity, performance/FPS. CPU classification tests are not driver-fault execution.
+GPU005 remains open. Next root supplies admitted original arrays, source/Mesh/
+renderer/Binding/RigFrame associations, explicit model/camera/tints and generation;
+renderer counts/hash/revision do not authenticate those source/instance joins.
 
 ## Предыдущий GPU-013 — принят PR25 / INT012
 
