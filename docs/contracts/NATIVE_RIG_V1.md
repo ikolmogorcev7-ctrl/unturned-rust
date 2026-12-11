@@ -130,3 +130,15 @@ Source field-order receipt: [metadata-only original layout](../reports/2026-12-1
 The ignored test reads only the reference bundle metadata, verifies source SHA
 before/after, and invokes no Mesh/TypeValue numeric decoder. Existing CONTENT009
 provides the matching stripped Mesh context/pins; these are distinct proofs.
+
+## Source admission checkpoint — CHAR-RIG001B1
+
+[SOURCE_RIG_V1](SOURCE_RIG_V1.md) now defines an immutable, always-available
+asset descriptor and a feature-gated live source admission path. The sealed
+class43 proof is reused before numeric decode; exact C010 rootBone/owner/palette/
+Mesh preflight joins and source content generation are checked. Descriptor TRS
+remain raw Unity and binds remain exact source rows. Synthetic and original CPU
+interop explicitly use the basis operations above; no default pose becomes a
+proved bind pose. Original positions are not retained by the existing audit and
+decoded padded influences are not admitted. Runtime instance/loader, original
+PreparedSkin, clip evaluation, normals and draw consumption remain separate.

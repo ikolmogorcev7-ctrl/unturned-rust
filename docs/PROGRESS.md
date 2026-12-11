@@ -10,15 +10,27 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
-- CHAR-RIG001B1 в проверке: новый immutable SourceRig без Deserialize и runtime
-  assets→engine dependency; fresh source reader, sealed class43 row-major proof,
-  exact C010/preflight joins и content generation с bind/palette/mesh bits.
-  Lib check24.23s/no-default check3.21s и13новых targeted synthetic tests PASS;
-  отдельный reference proof освобождает scratch до character audit. Общий набор,
-  original opt-in/release/CI ещё не завершены; это промежуточный checkpoint.
+- CHAR-RIG001B1 проверен: source6e4b4dcc/tree330dd971, immutable SourceRig
+  без Deserialize и runtime assets→engine dependency; fresh source reader,
+  sealed class43 row-major proof, exact C010/preflight joins и generation с
+  bind/palette/mesh bits. 17new unique tests (13source+4layout),969ordinary/
+  865unique/104reused,149no-default/fmt/Clippy41.03s/client check/release2m23s/
+  62policy PASS. Normal no-default graph исключает engine/Unity decoder/lzma/glam;
+  engine только dev-dependency для interoperability tests, versions прежние.
+  Final-source original opt-in104.50s: два fresh imports/30nodes/2bindings/
+  32authored binds, C010390961bytes/SHA7450b1d5 и C008/C009/pins/geometry прежние.
+  Content generation2c5350c1 стабилен; corrupted joins rejected/retained snapshot
+  immutable. Source reference scratch освобождается до повторного character audit.
+  Exact push CI48739951305 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS; ownership
+  skipped on push,62local cases PASS; independent review без P1/P2.
+  Intermediate cf80 CI48739395868 отклонён новым Clippy chunks_exact lint;
+  исправлен fixed-size as_chunks без waiver, итоговые проверки зелёные.
   Original PreparedSkin/clip/client loading не подключены: positions отсутствуют,
   padded decoded influences не разрешены, frame только caller-selected diagnostic.
-  [Контракт](contracts/SOURCE_RIG_V1.md). CONTENT011/GPU012 выполняются отдельно.
+  New local GPU/performance run не требовался; Desktop/scene/audio/entry unchanged.
+  [Receipt](reports/2026-12-11-source-rig.json), [контракт](contracts/SOURCE_RIG_V1.md).
+  Далее B2 explicit runtime/source instance и geometry admission; CONTENT011/GPU012
+  выполняются отдельно, запуск обоих подтверждён пользователем. Новых IDs не выдавали.
 - INT010 принят: CONTENT010/PR21 и GPU011/PR20, independent review без P1/P2.
   Source59415a2e/tree978303f9 совпадает с testedcandidatef43e2455; root correction
   разрешает original opt-in честно запускаться агенту1 или2, assertions прежние.

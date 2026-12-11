@@ -308,6 +308,16 @@ client зависит от него с `default-features=false`, получае�
 triangles; очереди streaming/соседние регионы ещё не реализованы.
 Подробности преобразований, кэша, проверок и границ: TUTORIAL_PREVIEW.md.
 
+CHAR-RIG001B1 добавляет `assets::rig_source`: immutable source descriptor для
+костей/исходных TRS/упорядоченных authored bind matrices и content generation.
+Он доступен без default features и не зависит от engine. Live source adapter и
+sealed layout proof включаются только с import-bundles. Engine добавлен только
+в dev-dependencies assets для независимых interoperability tests. Это in-memory
+контракт, не новая cache-схема/формат предметов. Source metadata — холодные
+данные импорта/редактора; runtime pose/SoA остаются в engine. Original positions,
+weights, clip evaluation и client draw consumption этим этапом не подключаются.
+Точный контракт и границы: `docs/contracts/SOURCE_RIG_V1.md`.
+
 ### Целевые границы подсистем (не список существующих crates)
 
 | Подсистема | Ответственность и контракт | Допустимые зависимости |

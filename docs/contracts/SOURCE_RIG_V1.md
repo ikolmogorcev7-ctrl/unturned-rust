@@ -35,6 +35,9 @@ budgets remain in force. Node and binding counts are checked before retaining
 the second graph. There is no new numeric decoder, positions/weights array,
 unbounded path catalogue or per-frame allocation path in this stage. The
 returned full audit and compact descriptor coexist; this is not an RSS bound.
+Source nodes/identity strings are cold import/editor metadata. Runtime evaluation
+uses the existing flat engine topology, pose and SoA skin buffers; this descriptor
+must not be scanned as heavy per-vertex/per-entity objects in a simulation loop.
 
 ## Authored data, basis and generations
 
