@@ -76,10 +76,10 @@ impl Fixture {
             let reference = reader
                 .resolve(0, environment.value().texture(), 28)
                 .unwrap();
-            if let Some(target) = &reference.target {
-                if !textures.iter().any(|e: &ObjectEvidence| e == target) {
-                    textures.push(target.clone());
-                }
+            if let Some(target) = &reference.target
+                && !textures.iter().any(|e: &ObjectEvidence| e == target)
+            {
+                textures.push(target.clone());
             }
             references.push(reference);
         }
