@@ -142,7 +142,8 @@ SDK и соответствующего официального контент�
   Границы смотреть в TASKS. GPU-007/008 приняты; production shaders/shared DTO
   не менять до отдельного согласованного контракта GPU-005.
   Существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
-  остаются у ведущего. №1 делает AUDIO-001B2: query/surface cache/contact adapter.
+  остаются у ведущего. №1 подключил AUDIO-001B2C4: query/surface cache/contact
+  adapter; текущий receipt docs/reports/2026-12-11-audio-contacts.json.
   №2 не меняет audio_inventory/ и
   bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
   отдельных модулях. CLI routing assets временно принадлежит ведущему; №2 может

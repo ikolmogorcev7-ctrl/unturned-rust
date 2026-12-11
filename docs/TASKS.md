@@ -7,6 +7,11 @@
 ## Проверенная база
 
 Интеграция: `codex/native-foundation`, draft [PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+AUDIOC4 source `d4dad7ef`/tree `922b91d6`:765ordinary/689unique/76reused,
+fmt/Clippy/release/11GPU functions+4children/original automatic Tile audio PASS;
+PR CI48675691220 4/4SUCCESS. Desktop `audio-contacts-d4dad7e` с банком и полным
+набором companions; native callback output подтверждён без override.
+Границы и точные evidence: [receipt C4](reports/2026-12-11-audio-contacts.json).
 Приняты CONTENT-001..006/GPU-001..004/GPU-006..007 (PR №2..№13), DATA-001A/B.
 INT007/C3: CONTENT007 принят через PR15 exact213f3a04→merge45d7b869;
 GPU008 принят через PR14. C3 codedbb6ac4; actualtreed7f575df равен tested
@@ -14,7 +19,7 @@ candidate8ff1b8e.730ordinary/76reused/13phase+4integration/38scope/fmt/Clippy/
 release/originalwitness/standaloneclientgraph PASS; mergedCI48579246713
 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
 [Receipt INT7](reports/2026-12-11-integration-7-ground-phase.json).
-Текущий проверенный code C2 `74c78f29`/treecb1eade8:683ordinary/76reused,
+Предыдущий проверенный code C2 `74c78f29`/treecb1eade8:683ordinary/76reused,
 14targeted no-default/38scope/fmt/Clippy/release/original4tiles262144centres PASS;
 CI48568815375 Windows/Linux-Vulkan/MSRV1.88 SUCCESS.
 [Receipt C2](reports/2026-12-11-terrain-surfaces.json).
@@ -37,7 +42,8 @@ fmt/Clippy/release/9GPU functions/original audit и frozen Tutorial PASS;
 итоговый [CI48519087375](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48519087375)
 точного0627d73:Windows/Linux-Vulkan/MSRV1.88 PASS.
 [Receipt](reports/2026-12-10-integration-4.json).
-Пользовательская сборка остаётся `releases/fps-audio-54e247b` с --uncapped/F3.
+Пользовательская сборка — `releases/audio-contacts-d4dad7e` с --uncapped/F3
+и автоматическим выбором звука поверхности.
 Предыдущий INT-003 — `d5694d4`, проверенное combined tree `3b83f437`.
 [CI 48501668033](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48501668033):
 Windows, Linux/Vulkan, MSRV1.88 — PASS. INT-003 локально:370 обычных test
@@ -119,17 +125,18 @@ WGSL→SPIR-V путь с отдельными именами outputs; преж�
 | CONTENT-007 | №2 / принято | CONTENT-006, B2C SDK audit | PR15 exact213f3a04→merge45d7b869; workerCI48574203276/48577176477 4/4 SUCCESS, independent review PASS. Root original239126bytes/SHA2d330ce4 совпал:6prefabs/7colliders/18nodes/49components/20sources/0blockers. Authored witness, не runtime eligibility. |
 | GPU-008 | №3 / принято | GPU-007, pending GPU-005 inputs | PR14 exact773d53a1→mergef26f0cdc/treef894faa2, CI48565188229 4/4 SUCCESS; два readonly review без blockers. Root29numeric/20archive hashes/19source hashes/2normalized wrapper comparisons совпали. Merge tree равен candidate; production paths побайтно прежний C2. Original Standard parity остаётся открытой. |
 | AUDIO-001B2C3 | №1 / проверено | C2, SDK phase audit; CONTENT007 нужен для дальнейшего runtime eligibility | Source dbb6ac4, merged45d7b869,CI48579246713 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.13unit+4geometry→phase→sound tests, independent source review, combined730/fmt/Clippy/release PASS. Cached source snapshot доprecheck, requiredpost/reset/queryfeet/CCTmiss/loading/specialmode retention; helper ещё не подключён кmain. |
-| AUDIO-001B2C4 | №1 / следующий | C3, принятый CONTENT007 | Отдельный scene/witness-bound effective native-static context, source repairs/intact rubble/activation/noexternalRB и плотные query policies; material route без Unity parser вclient. Не менять authored QueryFacts. Затем contact/phase→playback и ordinary gameplay proof перед Desktop promotion. |
+| AUDIO-001B2C4 | №1 / проверен ограниченный Tutorial срез | C3, принятый CONTENT007 | Source d4dad7ef/PR CI48675691220 4/4SUCCESS;49effective records/29included, точные scene/C1/witness bindings, static-intact context. Contact/phase→playback, original Tile footsteps/landing output без override,765ordinary/GPU/regressions PASS; Desktop promoted. Полная runtime/PhysX/DSP parity и original gameplay traces других поверхностей остаются далее. |
 | CONTENT-008 | №2 / назначена | Принятый C007, source player SDK | Bounded original character rig/skin/animation audit/import API, максимум2meshes/2clips в первом slice; exact identities/hierarchy/bindposes/weights/compression evidence и shared DTO proposal. Тесты invalid links/cycles/indices/budgets, original repeat/source unchanged. Полный текст: assignments/CONTENT-008.md. |
 | GPU-009 | №3 / назначена | Принятый G008 exact includes/reference | Test-only Rust BRDF1 reference oracle для controlled linear/specular/opaque slice, independent numeric fixtures/source manifest/tolerances; полный direct+indirectdiffuse/Disney/GGX/Fresnel. Только brdf_reference и thin cfg(test) export; production renderer прежний. Полный текст: assignments/GPU-009.md. |
-| AUDIO-001 | №1 / фундамент реализован, source bindings впереди | Movement events, CONTENT-004, surface mapping | AUDIO-001A events/PCM/backend отдельно от AUDIO-001B оригинальных clips/physics material/3D. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
+| AUDIO-001 | №1 / локальные movement bindings подключены; полный звук впереди | Movement events, CONTENT-004, surface mapping | C4 ordinary footsteps/landing через original bank и physical surfaces. Unity DSP/attached3D/другие системы не закрыты. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
-| AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004, CONTENT-005, CONTENT-006 | B1 PCM bank/source selection/output и B2A native geometry probe реализованы; B2 mapping ждёт source flags/layer/tag/effective context CONTENT-006 и world-placement companion. Source AudioClip→PCM, fallback, RNG/pitch и listener/3D. |
+| AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004..007 | B1 bank и B2C4 source-filtered contacts/phase/ordinary footsteps/landing подключены. Далее полное coverage поверхностей/modes/remote и moving attached3D/Unity DSP; AUDIO-001B целиком не закрыт. |
 | AUDIO-001B1 | №1 / проверено | AUDIO-001A, CONTENT-004 | Source1439491,CI48525530146 Windows/Linux-Vulkan/MSRV PASS. Полный movement bank366clips/29definitions/24surfaces/28994260PCMbytes,509ordinary/94no-default/9targetedcache,fmt/Clippy/release/native3clip output PASS. Tutorial240frame diagnostic4sounds/validation0; surface override не proofmapping. |
-| AUDIO-001B2 | №1 / в работе | AUDIO-001B1, AUDIO-001B2A, CONTENT-005, CONTENT-006 | Surface→scene/contact adapter и игровые шаги/landing на подтверждённых collider/terrain surfaces. Unknown не заменять Grass/Tile; movingattached3D/UnityDSP отдельно. |
+| AUDIO-001B2 | №1 / первый локальный сценарий проверен | AUDIO-001B1, AUDIO-001B2A, CONTENT-005..007 | C4 source-filtered collider/terrain adapter, synthetic routes и original Tile gameplay output; normal Desktop launch обновлён. Unknown не заменяется Grass/Tile. Original terrain field проверен отдельно; gameplay traces каждого original surface ещё не выполнены. |
 | FPS-001 | №1 / проверено и опубликовано | Запрос пользователя | F3 FPS/frame ms в title,defaultON,8tests; versioned release fps-audio-54e247b и D launcher --uncapped. Original smoke1500frames1920×1080/IMMEDIATE/validation0,entrypoint3frames PASS. Physics60Hz прежняя. Profile history opt-in≤1M samples. |
 | CPU-002 | №1 / очередь | CPU-001 | Optional tracing и измеряемое сравнение serial cutoff/chunks64/128/256/SoA. Стабильный порядок команд/RNG и1/2/4/8 workers. Новые runtime pools — по реальной streaming-нагрузке, не заранее. |
-| EDITOR-REQ-001 | №1 / после звука | AUDIO-001B2 и проверенный Desktop audio launch | Дополнить EDITOR: обычные карты/контентные моды создаются/собираются/тестируются через UI без обязательного кодинга; ручная правка кода/файлов допустима. Нестандартные алгоритмы/API отдельно. До завершения звука требования и UI редактора не расширять. См. BACKLOG. |
+| EDITOR-REQ-001 | №1 / требования дополнены | AUDIOC4 ordinary output и проверенный Desktop audio launch | EDITOR.md уточнён: обычный контент через UI без обязательного кода/конфигов, ручные правки доступны; отдельный UI acceptance scenario. Интерфейс пока не реализован; нестандартные алгоритмы/API отдельно. |
+| TERRAIN-QA-001 | №1 / очередь графического этапа | AUDIOC4 checkpoint, matching landscape/material inputs | Сверить плавность склонов и смешивание слоёв по screenshot X31.7/Y36.6/Z−95.4: heights/interpolation/normals/tile seams и splat weights/tiling/filtering/shader. Matching pose/captures, numerical seam checks, collision и frame-time regressions; не отвлекать GPU009 и не объявлять preview эталоном. Подробно BACKLOG. |
 
 Статусы: назначена → в работе → PR/review → проверено/интегрировано.
 Блокер содержит конкретную отсутствующую зависимость и следующий шаг.

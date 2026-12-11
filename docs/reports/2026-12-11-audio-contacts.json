@@ -1,0 +1,332 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "AUDIO-001B2C4",
+  "source_commit": "d4dad7efc5658cc28c75d5e60b3ff98052e1dc95565ca42a891c43f63c259da7",
+  "source_tree": "922b91d652fcc57e845d8c0ebe322e5e03f01cfb12052b2a9544acc250a864c6",
+  "implementation": {
+    "effective_format": "native-effective-surfaces",
+    "schema": 1,
+    "context": "settled_static_intact",
+    "strict_original_guid_profiles": 6,
+    "records": 49,
+    "included": 29,
+    "excluded_layer17": 20,
+    "scene_collision_witness_exact_bindings": true,
+    "authored_C1_semantics_unchanged": true,
+    "successful_runtime_query_allocations_locks_io": false,
+    "fresh_C1_replay_and_C7_witness": true,
+    "source_fingerprints_before_after": true,
+    "witness_sha256": "2d330ce4d6d664c2fbb25c38c11f22d19ba7eaf0e0489d2b4683a8d542f3882a",
+    "terrain_layer": 20,
+    "terrain_tag": "Ground",
+    "terrain_sdk_path": "Assets/Runtime/Assembly-CSharp/Framework/Landscapes/LandscapeTile.cs",
+    "terrain_sdk_sha256": "52d70ccc60852d58c03f9bb9d95d987f2190091ac53cc4ee6250dd0e3c28059a",
+    "terrain_other_flags": "explicit native construction context, not Unity runtime snapshot",
+    "source_phase": "cached state before PRE; POST iff old cache false; real loading-time check",
+    "velocity": "signed working Move velocity before collision zeroing; physics math unchanged",
+    "selected_materials": "query selections including initial/PRE/POST; not played clip counts",
+    "reviews": "independent cache/producer and client/launcher reviews; no P1/P2"
+  },
+  "checks": {
+    "fmt": "pass",
+    "clippy": "workspace/all-targets/locked/-D warnings; pass27.78s",
+    "ordinary_invocations": 765,
+    "unique_names": 689,
+    "reused_module_invocations": 76,
+    "new_tests": 35,
+    "targeted_no_default_cache_tests": 15,
+    "compiler_and_IO_tests": 9,
+    "contact_tests": 8,
+    "release_workspace": "pass;3m01s",
+    "standalone_client_check": "pass;32.86s",
+    "client_normal_graph_has_importer_decoder": false,
+    "GPU_functions": 11,
+    "isolated_GPU_children": 4,
+    "validation": "pass",
+    "incidental_ignored_CPU_geometry_test": "pass; concurrent release compilation; no performance conclusion",
+    "ownership_policy_cases": 40,
+    "performance_profile": false
+  },
+  "ordinary_original_gameplay": {
+    "command": "release client; original scene/native bank/C1/effective/C2; --player-smoke --realtime-player-smoke --frames1200 --width1280 --height720 --validation",
+    "diagnostic_surface_override": null,
+    "presented_frames": 1200,
+    "player_ticks": 374,
+    "motion_sound": {
+      "due_checks": 19,
+      "footstep_requests": 2,
+      "landing_requests": 2,
+      "logically_handled": 4
+    },
+    "motion_sound_errors": 0,
+    "contacts": {
+      "context": "settled_static_intact",
+      "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+      "witness_sha256": "2d330ce4d6d664c2fbb25c38c11f22d19ba7eaf0e0489d2b4683a8d542f3882a",
+      "statistics": {
+        "queries": 415,
+        "cast_hits": 335,
+        "misses": 80,
+        "controller_grounded_misses": 0,
+        "unknown_material_hits": 0,
+        "ladder_overrides": 0,
+        "errors": 0
+      },
+      "selected_materials": {
+        "Tile_Static": 335
+      }
+    },
+    "audio": {
+      "clips": 366,
+      "pcm_bytes": 28994260,
+      "routing": {
+        "unknown_surfaces": 0,
+        "absent_definitions": 0,
+        "null_selections": 0,
+        "resolved_clips": 4,
+        "scheduled_clips": 4,
+        "not_scheduled": 0
+      },
+      "startup_error": null,
+      "output": {
+        "sample_rate": 48000,
+        "channels": 2,
+        "sample_format": "f32",
+        "clips": 366,
+        "callbacks": 1377,
+        "output_frames": 661536,
+        "non_silent_frames": 51656,
+        "completed_voices": 4,
+        "active_voices": 0,
+        "mixer_rejected_commands": 0,
+        "queue_overflows": 0,
+        "invalid_commands": 0,
+        "backend_errors": 0,
+        "xruns": 0,
+        "device_changes": 0,
+        "priority_denied": 0,
+        "failed": false
+      }
+    },
+    "validation_errors": 0,
+    "mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "physical_speaker_hearing_proven": false,
+    "FPS_baseline": false,
+    "debug_probe": "also passed1200frames640x360;2steps+2landings/4completed/55496non-silent"
+  },
+  "frozen": {
+    "frames": 240,
+    "ticks": 240,
+    "width": 640,
+    "height": 360,
+    "realtime": false,
+    "validation_errors": 0,
+    "PNG": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-frozen-640.png",
+      "bytes": 86011,
+      "sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9"
+    },
+    "byte_identical_to_previous_baseline": true,
+    "exploratory_1280_capture": "different dimensions; not a failed parity comparison; matching640 rerun is authoritative"
+  },
+  "published": {
+    "release": "D:\\UnturnedRust\\releases\\audio-contacts-d4dad7e",
+    "content": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e",
+    "client": {
+      "path": "D:\\UnturnedRust\\releases\\audio-contacts-d4dad7e\\native-client.exe",
+      "bytes": 2710528,
+      "sha256": "2cedd7fa944f5405193f4dc1fe1e6ea3eb16cfcc42cdc118619288a96a5eed5b"
+    },
+    "launcher": {
+      "path": "D:\\UnturnedRust\\releases\\audio-contacts-d4dad7e\\native-launcher.exe",
+      "bytes": 758272,
+      "sha256": "a63f429a7a6bdfee1b13435d98d59212781f023973c8e078d3256e9b02347d8c"
+    },
+    "entrypoint": {
+      "path": "D:\\UnturnedRust\\play-tutorial.cmd",
+      "bytes": 844,
+      "sha256": "37a4ca42f954ea1857501246a142e48de192fd47524c238543966719512a5d7e"
+    },
+    "previous_entrypoint": {
+      "path": "D:\\UnturnedRust\\releases\\audio-contacts-d4dad7e\\play-tutorial.previous.cmd",
+      "bytes": 447,
+      "sha256": "09e57f22c1c5d916b2c6a2fe1588b91ef392e245b48363a5cf674112f2b9f699"
+    },
+    "entry_smoke_frames": 3,
+    "present_mode": "IMMEDIATE",
+    "surface_override": null,
+    "audio_startup_error": null,
+    "idle_entry_non_silent_frames": 0,
+    "idle_entry_note": "three-frame idle startup is not a playback test",
+    "original_scene": {
+      "path": "D:\\UnturnedRust\\cache\\tutorial-surface-fixes-v1.native-scene.json",
+      "bytes": 38789304,
+      "sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+    },
+    "bank": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\movement.native-audio.bank",
+      "bytes": 29183175,
+      "sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf"
+    },
+    "collision": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\collision.native-surfaces.json",
+      "bytes": 61954,
+      "sha256": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367"
+    },
+    "effective": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\effective.native-surfaces.json",
+      "bytes": 26770,
+      "sha256": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259"
+    },
+    "terrain": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\terrain.native-surfaces.json",
+      "bytes": 528764,
+      "sha256": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0"
+    },
+    "old_release_preserved": true,
+    "Desktop_C_stub_changed": false
+  },
+  "CI": {
+    "head_sha": "d4dad7efc5658cc28c75d5e60b3ff98052e1dc95565ca42a891c43f63c259da7",
+    "push_run": 48675685543,
+    "pull_request_run": 48675691220,
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 149612974284,
+        "name": "Task and path ownership",
+        "conclusion": "success"
+      },
+      {
+        "id": 149613074981,
+        "name": "Rust / ubuntu-24.04",
+        "conclusion": "success"
+      },
+      {
+        "id": 149613074995,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 149613075089,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "preserved": {
+    "cargo_lock": {
+      "path": "D:\\UnturnedRust\\repo\\Cargo.lock",
+      "bytes": 75366,
+      "sha256": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840"
+    },
+    "SDK_license": {
+      "path": "D:\\UnturnedRust\\repo\\LICENSE.txt",
+      "bytes": 6568,
+      "sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8"
+    },
+    "third_party_notices": {
+      "path": "D:\\UnturnedRust\\repo\\THIRDPARTYNOTICES.txt",
+      "bytes": 32179,
+      "sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb"
+    },
+    "new_dependencies": false,
+    "original_payload_committed": false,
+    "main_merged": false
+  },
+  "log_artifacts": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-tests.log",
+      "bytes": 86664,
+      "sha256": "b401ba5a113475718a32ac658f0ee886a388f7d1f5ecf4a349696bb0b6fe66fa"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-clippy.log",
+      "bytes": 366,
+      "sha256": "34b2474a70f8dd457ce67a9fe434558f5849ff7aa273aa2626be529bfa22912b"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-cache-tests.log",
+      "bytes": 2087,
+      "sha256": "f5ecee11cf5f48121a6a7a0f652049c9724c910e181d858a5d26b006754419ba"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-compiler-tests.log",
+      "bytes": 1595,
+      "sha256": "89afe79e75f0dd16f52c804592f6f63e831760d8b1e147b720268c93552d7d77"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-contact-tests.log",
+      "bytes": 1339,
+      "sha256": "14e50af4bb748bfc3bf4d12a0addfbe9a79765276339ad9443a59675c1f67e6e"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-original-import.log",
+      "bytes": 481,
+      "sha256": "0748e57249406750047df9d86ef1fdd02a0e68aa9a74fa89883c3e4a11d92051"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-release.log",
+      "bytes": 356,
+      "sha256": "1a91ae180ce3cb74176714169f0a43330802384c7cf1df528fe669614b2e0aaa"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-gpu.log",
+      "bytes": 2792,
+      "sha256": "6fcede2abebe6e2b7529aa0b138175361e8d9395635b56bad58479b2481f1b11"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-imported-gpu.log",
+      "bytes": 208572,
+      "sha256": "b2cb40666a6aa2ce4cda4fd4ad442e41ea704aab24d5c4b6e768e1bba4610297"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-client-check.log",
+      "bytes": 290,
+      "sha256": "0008ed060acf8d9e583f0ad1fa48b4b21ac722334826cfa76b3b86022167de93"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-client-tree.log",
+      "bytes": 6425,
+      "sha256": "28db1d5a9c2e304f156d82c37e9d5b5a159fcccf6379ffbf110c3dfa5d7730dd"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-gameplay-debug.json",
+      "bytes": 5177,
+      "sha256": "68a3387aa00df77227db952e02cba810a40b930ec7bb0a7d0873029c98478436"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-gameplay-release.json",
+      "bytes": 5250,
+      "sha256": "705eb9ead31d4cb613f268a16d008a84e7e7e3a123ebf1735f3cea1132ebbbb5"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-frozen-640.json",
+      "bytes": 5229,
+      "sha256": "07478d5bd47874e3195e14f8236e95841f4315c3daff81db1d31f62c841dbd19"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-c4-desktop-entry.log",
+      "bytes": 5280,
+      "sha256": "cb39bb6a1f38073871393c5ec281915edf464aaf69e67eda5ce480be47a0c372"
+    }
+  ],
+  "limits": [
+    "Explicit settled static intact context; not arbitrary Unity runtime/region activation/parent/Rigidbody/mutations parity",
+    "Native fixed60 observer differs from source frame Update/Time.time and f32 timing",
+    "Finite terrain/PhysX geometry/contact boundary and moving attached3D/Unity DSP are not proven",
+    "Original positive gameplay trace covers Tile floor; original terrain field262144centres and synthetic routes tested separately; not every original surface traced in game",
+    "New user short-W/camera/ladder observations being checked separately; no guessed sound substitutions",
+    "No full-port completeness, physical hearing or weak-PC60FPS claim"
+  ],
+  "next": "CONTENT008/GPU009 external assignments; investigate short taps/camera/ladder; material/lighting contracts next; TERRAIN-QA-001 queued"
+}

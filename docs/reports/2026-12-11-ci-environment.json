@@ -21,6 +21,6 @@
     "GPU-009"
   ],
   "new_scope": "GPU009 only brdf_reference + thin renderer export + own notes; CONTENT008 owns assets/dat excluding root cache/audio/effective helpers",
-  "new_ci": "pending after push",
+  "new_ci": "58f7bf7 coordination push48670780967 SUCCESS; C4 exact push48675685543 and PR48675691220 SUCCESS",
   "rust_game_code_changed_by_this_checkpoint": false
 }

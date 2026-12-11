@@ -10,11 +10,21 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- Текущий AUDIOC4: source `d4dad7ef`, tree `922b91d6`;765ordinary/689unique/
+  76reused, fmt/Clippy/release/11GPU functions+4children/standalone client PASS.
+  PR CI48675691220 —4/4SUCCESS. Автоматический Tile_Static route в original
+  Tutorial:2шага+2приземления,4scheduled/4completed,51656non-silent output
+  frames, ошибки звука/contacts/Vulkan0. Desktop обновлён на
+  `releases/audio-contacts-d4dad7e`, банк и3companions на D; entry smoke PASS.
+  Frozen640 PNG побайтно прежний0e41e558. Полный audio parity не заявлен.
+  [Receipt C4](reports/2026-12-11-audio-contacts.json).
+- Ниже предыдущие checkpoints; указанные там следующие шаги относятся к
+  моменту записи. Текущие задачи агентов: CONTENT008 и GPU009.
 - INT007/C3: приняты CONTENT007 PR15 и GPU008 PR14; source45d7b869,
   treed7f575df равен testedcandidate8ff1b8e.730ordinary/76reused/38scope/fmt/
   Clippy/release/originalwitness/standaloneclientgraph PASS; CI48579246713
   Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
-  C3phasehelper13unit+4integration готов отдельно от клиентского wiring.
+  C3phasehelper13unit+4integration был подготовлен отдельно; C4 подключил его.
   [Receipt INT7](reports/2026-12-11-integration-7-ground-phase.json).
 - AUDIO-001B2C2: реализован scene-bound cooked terrain companion для явного
   normal/no-holiday/no-editor context.683ordinary/76reused,22new/fmt/Clippy,
@@ -22,7 +32,7 @@
   source74c78f29/treecb1eade8, CI48568815375 Windows/Ubuntu-Vulkan/MSRV1.88 SUCCESS.
   [Receipt C2](reports/2026-12-11-terrain-surfaces.json).
   Материалы/XZ не доказывают высоты, Ground
-  eligibility или обычный звук; Desktop по-прежнему54e247b.
+  eligibility или обычный звук сами по себе; последующее подключение — C4.
 - Предыдущий проверенный код: INT-006/AUDIO-001B2C1 `a9a7b77`, tree5ba12dbe,
   CI48558305336 Windows/Linux-Vulkan/MSRV1.88 PASS;661ordinary/76reused,
   fmt/Clippy/release/37scope/sourceauthored49 PASS.
@@ -50,10 +60,10 @@
   audit/frozenTutorial PASS; exact0627d73 CI48519087375 Windows/Linux-Vulkan/MSRV PASS.
   Ранее AUDIO-001A/FPS-001 `54e247b`:415local tests/Clippy/release/native audio/
   IMMEDIATE и exact CI48513361224 PASS — [receipt](reports/2026-12-10-audio-fps.json).
-  Пользовательская сборка `releases/fps-audio-54e247b`, cache schema2, --uncapped/F3.
-- CONTENT007/GPU008 приняты; №2/№3 новые задачи пока не назначены.
-  Ведущий AUDIO-001B2C4: explicit runtime context/eligibility/material routing,
-  затем применение phase/contact adapter вclient и ordinary gameplay proof.
+  Прежняя пользовательская сборка `releases/fps-audio-54e247b` сохранена отдельно.
+- CONTENT007/GPU008 приняты; №2 назначен CONTENT008, №3 — GPU009.
+  AUDIOC4 подключён к обычному запуску; ведущий принимает следующие общие
+  contracts материалов/освещения по roadmap, не меняет файлы заданий агентов.
   История принятых CONTENT005/GPU006 — INT005; CONTENT006/GPU007 — INT006.
   GPU005 original shader implementation ждёт подтверждённых inputs GPU008.
 - Полный перенос не завершён. Оригинальные ресурсы и большинство механик отсутствуют.
@@ -1467,3 +1477,45 @@ scriptedgameplay/nativeoutput/validation иCI ещё впереди. Desktopне
 Предыдущий CI environment coordination58f7bf7 source CI48670780967 SUCCESS;
 ошибкаPR934e69f быладоcargoнаUbuntu26apt repo, неsource regression. Новые задачи
 агентов CONTENT008/GPU009 опубликованы; их exports/rendererreference rootнеправит.
+
+## AUDIOC4 — ordinary output и Desktop, 11 декабря 2026
+
+Implementation `d4dad7efc5658cc28c75d5e60b3ff98052e1dc95565ca42a891c43f63c259da7`,
+tree922b91d652fcc57e845d8c0ebe322e5e03f01cfb12052b2a9544acc250a864c6.
+765ordinary/689unique/76reused/fmt/Clippy PASS;35новых tests, втомчисле15cache,
+9compiler/IO и8contact; release workspace3m01s и standaloneclient32.86s PASS.
+Normal dependency graph без Unity-format decoder. Source motion/collision math
+не менялась; source-phase использует рабочую скорость до contact zeroing.
+Полный GPU suite:11GPU functions/4isolatedchildren PASS,validation0. Incidental
+CPU geometry benchmark шёл одновременно сrelease build, цифры не использованы.
+
+Actual original Tutorial release:1200frames/374ticks,335Tile_Static query selections,
+2footsteps+2landings/4logicalACK/4scheduled/4completed/51656non-silent output
+frames; contact/motion/backend/Vulkan errors0, unknown surfaces0. OverrideNone.
+Это output proof, не физическая слышимость/полный audio parity. Original terrain
+field ранее проверен на262144centres; gameplay trace здесь толькоTile floor,
+не все original поверхности. Debug1200frame probe также PASS.
+
+Matching frozen640×360/240ticks PNG0e41e558 побайтно прежний. Первоначальный
+1280×720 capture был несопоставим поразмеру; причина проверена независимо,
+последующий matching640 run — authoritative. Scene/bank/C1/C2/lock/notices SHA
+сохранены. Exact source pushCI48675685543 и PRCI48675691220 —SUCCESS, PR4/4.
+
+Новый release D:\UnturnedRust\releases\audio-contacts-d4dad7e, bank/3companions
+D:\UnturnedRust\cache\movement-contacts-d4dad7e. D:\UnturnedRust\play-tutorial.cmd
+обновлён; Desktop C stub не менялся. Entry3frames:IMMEDIATE/366clips/nooverride/
+backendstartup PASS. Idle entry невыдаётsounds и не заменяет movement trace.
+Старый release и предыдущий D script сохранены. BUILD.json и recipe в
+tools/local-launch/play-tutorial-d4dad7e.cmd; полный receipt:
+reports/2026-12-11-audio-contacts.json. Mainнеmerged, PR1draft.
+
+После audio+entry proof выполнен EDITOR-REQ001: требования к обычному GUI
+авторингу без обязательного кода/конфигов, с доступной ручной правкой.
+UI ещё не реализован. CONTENT008/GPU009 готовы как следующие поручения
+вdocs/assignments; текущие авторские scope/exports ведущий не меняет.
+
+Новые user observations сохранены: TERRAIN-QA001 — preview рельеф/смешивание
+слоёв, screenshot+hash наD/BACKLOG; вернуться на графическом этапе. Короткие W,
+Tile приCLIMB и silence наCamera17 проверяются отдельно по SDK+regressions;
+менять source правила только ради звука на каждое нажатие нельзя. На момент
+этой записи production не менялся, новые regression tests ещё выполняются.

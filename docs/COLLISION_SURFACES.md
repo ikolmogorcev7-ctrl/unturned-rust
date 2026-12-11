@@ -126,7 +126,7 @@ resolver, точные координаты/name/GUID, codec roundtrip и зап
 Источник физических материалов не определяет eligibility коллайдеров;
 source repairs/activation/Rigidbody и фаза движения требуют следующего адаптера.
 
-## C4: подготовленный контракт, реализация ещё впереди
+## C4: подготовка контракта и последующая реализация
 
 Не менять смысл authored `QueryFacts::Resolved`. Предлагается отдельный
 immutable effective/native-static companion, привязанный к exact SceneBinding,
@@ -171,3 +171,27 @@ collider layer/tag/activity/RB context и landscape collision parity здесь 
 доказаны таблицей object colliders и требуют отдельной проверки в C4.
 SDK anchors: ObjectAsset126–170/687–700/760–824, LevelObject180–187/784–815/
 973–984/1047–1073, InteractableObjectRubble259–295/424–522, RayMasks126.
+
+Реализация C4 завершена source `d4dad7ef`: отдельный format1
+`cache::surfaces::runtime::EffectiveSurfaces`, bounded codec8MiB/16384records,
+strict compiler только для этих шести GUID и проверенных DAT keys. Exact C1
+bytes, scene и fresh C007 witness связываются хэшами; ordered records, source
+kind/identity/hash/range и полное geometry coverage проверяются до runtime.
+Authored C1 смысл не меняет. Новые runtime states/данные не принимаются по
+умолчанию. Producer повторяет C1 placement, проверяет source fingerprints до
+и после; compact publication create-new/flush/sync/persist_noclobber.
+
+Terrain evidence дополнительно подтверждён pinned
+`Assets/Runtime/Assembly-CSharp/Framework/Landscapes/LandscapeTile.cs`,
+SHA25652d70ccc60852d58c03f9bb9d95d987f2190091ac53cc4ee6250dd0e3c28059a:
+layer20/tagGround. Enabled/active/nontrigger/noRB — явный native construction
+context, не снимок Unity. Движение и geometry не изменены; finite terrain
+triangulation/holes/PhysX boundary по-прежнему не доказаны этой metadata.
+
+Client `ContactWorld` создаёт плотные flags и borrowed material tokens на
+startup; map compiler/Unity decoder в игровой цикл не входят. Включено29из49
+placed records,20Small/layer17 исключены. Tile original gameplay без override,
+native output и Desktop запуск проверены. Terrain route/unknown occlusion/
+queryfeet/nativeZ/CCTmiss/ladder покрыты synthetic tests; original terrain
+field ранее проверен на262144centres. Отдельный original игровой trace для
+каждой поверхности не выполнен. [Receipt](reports/2026-12-11-audio-contacts.json).

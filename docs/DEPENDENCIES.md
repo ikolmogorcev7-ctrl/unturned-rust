@@ -1,6 +1,7 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 11 декабря 2026, INT007/C3 (`45d7b869`, local/CI48579246713 SUCCESS). Справочник для продолжения разработки;
+Контрольная точка: 11 декабря 2026, AUDIOC4 (`d4dad7ef`, PR CI48675691220 4/4SUCCESS).
+Справочник для продолжения разработки;
 точные разрешённые версии находятся в `Cargo.lock`, требования — в Cargo.toml.
 Обновлять вместе с изменениями библиотек, форматов и окружения. Не обновлять
 все зависимости при возобновлении работы без причины.
@@ -16,7 +17,8 @@
 | Сборки агента | `D:\UnturnedRust\agents\agent-N\target` |
 | Временная распаковка/тесты агента | `D:\UnturnedRust\agents\agent-N\temp` |
 | Изменяемый кэш и результаты агента | `D:\UnturnedRust\agents\agent-N\cache`, `outputs` |
-| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\fps-audio-54e247b` |
+| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\audio-contacts-d4dad7e` |
+| Проверенные audio/surface companions запуска | `D:\UnturnedRust\cache\movement-contacts-d4dad7e` |
 | Локальный кэш оригинального контента | `D:\UnturnedRust\cache` |
 | Original Unturned, только чтение | `D:\SteamLibrary\steamapps\common\Unturned` |
 | Зафиксированный U3 SDK | `D:\UnturnedRust\session\work\u3-sdk` |
@@ -30,8 +32,8 @@ Rust; перенос/удаление этой установки не явля�
 CONTENT007 агента №2 принят через PR15 merge45d7b869; GPU008 агента №3 через
 PR14 mergef26f0cdc. Назначены CONTENT008 (character rig/skin/animation audit) и
 GPU009 (test-only source BRDF1 oracle); оба независимы от AUDIOC4 ведущего.
-CONTENT-006/GPU-007 приняты; ведущий делает AUDIO-001B2 runtime context,
-cooked terrain/source filtering/phase/contact audio adapter.
+CONTENT-006/GPU-007 приняты; AUDIOC4 подключил runtime context,
+cooked terrain/source filtering/phase/contact audio adapter к обычному запуску.
 GPU-008 — source audit и minimal shared-input proposal; Cargo/CI/main/cache
 остаются у ведущего. Проверки объединённого кода —
 [receipt INT-006/C1](reports/2026-12-10-integration-6-authored-surfaces.json).
@@ -52,12 +54,12 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 
 | Работа | Что уже принято | Что ещё необходимо | Где восстановить точные детали |
 | --- | --- | --- | --- |
-| Original audio bank/playback | AUDIO-001B1 source1439491;366clips/29definitions/24surfaces,32MiB/512cap | Обычная ground surface пока не подключена | AUDIO; cache/audio.rs; audio_inventory/playback.rs; client/audio/{route,selection}.rs; original-audio-bank receipt |
-| Sound ground probe | B2A native short sweep + B2B borrowed source-index policies insideBVH,17ground tests; radius=float32(.4-.001), length.125 | CONTENT006 metadata→eligibility mapping и pre/post move phase; nativef64 centre/sourcef32 addition остаются явной границей | AUDIO B2 notes; COLLISION_SURFACES; motion_audio/ground.rs, collision/capsule.rs; collision-surfaces receipt |
-| Physical surface import | CONTENT006 PR12 authoredquerylinks/tagcatalog/effective terrain; CONTENT007 PR15 exact213f3a04 source node/component/RB witness, root report byte-equal SHA2d330ce4 | C4 runtime repairs/intact rubble/activation/external context, effective material-route companion | agents/agent-2/CONTENT-007*; bundle/witness*; surface_witness*; audio_inventory/surface_map/ |
-| Runtime surface cache | B2B scene binding/coverage/index lookup; C1 original49authoredqueryfacts; C2 cooked terrain4tiles/262144cells; C7 witness и C3 phase приняты | C4 explicit effective native-static eligibility/material route и применениеphase вclient; terrain source collider context отдельно | Владелец — ведущий; COLLISION_SURFACES C4 proposal; cache/surfaces/; audio_inventory/surface_map/ |
+| Original audio bank/playback | B1 366clips/29definitions/24surfaces; C4 ordinary contacts→source selection→native output, Desktop promoted | Moving attached3D/Unity DSP, remote/swim/vehicle и полный audio parity | AUDIO; client/audio/{route,selection,contacts}.rs; audio-contacts receipt |
+| Sound ground probe | B2A/B policies insideBVH; C4 source-filtered adapter и PRE/POST route | Nativef64 centre/sourcef32 addition, finite terrain/PhysX boundary; gameplay traces остальных original surfaces | AUDIO; COLLISION_SURFACES; motion_audio/ground.rs; client/audio/contacts.rs |
+| Physical surface import | CONTENT006/007; C4 strict6 GUID compiler, verified DAT/graph/identities,49effective records/29included/20excluded | Новые профили и mutable runtime states требуют verified inputs; не угадывать repairs/activation/external parents | cache/surfaces/runtime.rs; audio_inventory/surface_map/runtime{,/compiler}.rs; audio-contacts receipt |
+| Runtime surface cache | C1 exactscene/C2 4tiles/C4 collision+witness hashes; immutable settled-static-intact, dense lookup; normal client consumer | General runtime state evaluator/region activation/mutations/editor/holiday context | Владелец — ведущий; COLLISION_SURFACES; cache/surfaces/runtime.rs; client/audio/contacts.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
-| Source query phase | C3 dbb6ac4: отдельный initialfalse cache, snapshot beforepre, conditionalpost, query-time feet, explicit loading branch;13unit+4integration PASS | C4 eligibility/material evaluator и game-loop wiring; signed Move velocity, role/mode/remote boundaries | engine/motion_audio/phase.rs; engine/tests/motion_audio_phase.rs; AUDIO; INT7 receipt |
+| Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,
 normal-runtime/no-holiday context, immutable validated palette/cells/dependencies.
@@ -67,7 +69,7 @@ API (расширена только видимость, bodies прежние).
 за ведущим в scope guard; принятый CONTENT007 находится в surface_witness.
 Original output: Agent1 outputs/audio-b2c2-terrain-v1.native-terrain.json,
 528764 bytes, SHA64522416. Fields source splat256² не являются heightfield mesh;
-полноценный gameplay consumer ещё не подключён. Новых crates/lock changes нет.
+`ContactWorld` подключён как gameplay consumer в C4. Новых crates/lock changes нет.
 
 INT-005 merge729ada70/tree7ae1d09f: worker exactCI4/4 и независимое review PASS.
 Итоговый sourceefd1f70/treec9486144:572ordinary/100no-default/fmt/Clippy/release/
@@ -191,8 +193,12 @@ New-player spawn использует `Provider.loadPlayerSpawn`: точка +0.
 это не общий offset для всех телепортаций/сохранений.
 Schema кэша 2 содержит Ladder trigger volumes и stable instance refs. Старый
 schema1 требует повторного импорта. Текущий desktop запускает опубликованный
-`fps-audio-54e247b` через `D:\UnturnedRust\play-tutorial.cmd` с --uncapped и
-`D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json`.
+`audio-contacts-d4dad7e` через `D:\UnturnedRust\play-tutorial.cmd` с --uncapped,
+`D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json`, native bank
+и тремя collision/effective/terrain companions из `cache\movement-contacts-d4dad7e`.
+Пути передаются отдельными OS arguments; --audio-surface override отсутствует.
+Предыдущая сборка fps-audio-54e247b сохранена отдельно. Receipt:
+[audio-contacts](reports/2026-12-11-audio-contacts.json).
 `cache::materials::scene::MaterialScene` — отдельный material companion format1,
 не schema3 сцены. API: new(SceneInput), from_json, to_canonical_json; работает
 без import-bundles. Legacy schema2 определяется inspect_format и требует reimport

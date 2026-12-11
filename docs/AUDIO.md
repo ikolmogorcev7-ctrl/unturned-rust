@@ -5,8 +5,10 @@
 Engine `motion_audio` наблюдает локальное движение после фиксированного тика;
 клиентский `audio/{backend,mixer}` принимает уже декодированный mono/stereo PCM.
 Физика не открывает устройство, не читает файлы и не зависит от CPAL. После
-принятия CONTENT-004 игровые запросы foundation пока остаются
-без bindings. Процедурные тоны используются только явным `--audio-self-test`,
+принятия CONTENT-004 подготовлен банк оригинальных записей; C4 подключил
+автоматический выбор поверхности к обычному локальному движению. Запуск требует
+банк и полный набор collision/effective/terrain companions одной сцены.
+Процедурные тоны используются только явным `--audio-self-test`,
 который завершается до создания мира, окна и Vulkan. Это не оригинальные звуки.
 
 ## Подтверждённое поведение SDK
@@ -31,9 +33,10 @@ Engine `motion_audio` наблюдает локальное движение п�
   systems этим не доказано. CONTENT-004 подтвердил related Bones landing injury;
   полнота всех audio/animation effects этим не заявлена.
 
-Собственный `landing_impact()` — планировавшаяся нисходящая скорость после
-gravity/jump integration и до native collision, только на настоящем ground edge.
-Это диагностическое чтение без изменения solver. Оно не является точной копией
+С автоматическими contacts клиент использует source-phase landing candidate и
+`move_vertical_velocity()`: рабочую signed скорость после gravity/jump integration,
+до collision zeroing. `landing_impact()` остаётся descending-only диагностикой и
+старым путём без contacts. Оба чтения не меняют solver и не являются точной копией
 Unity CCT velocity. Ladder entry/exit исключён клиентом. Frame Update/Time.time
 SDK заменён явно переданным временем fixed ticks; quantization отличается.
 
@@ -157,9 +160,10 @@ height interpolation/ceiling constraint. Volume доdistance ограничен0
 [AudioSource.volume2022.3](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/AudioSource-volume.html);
 [Linear mode](https://docs.unity3d.com/2022.3/Documentation/ScriptReference/AudioRolloffMode.Linear.html).
 
-Ladder Tile подтверждён source; обычный ground ждёт CONTENT-005. Hidden
---audio-surface — explicit diagnostic override, виден в PlayerReport, не proof
-physical mapping; пользовательский launcher его не включает.
+Ladder Tile подтверждён source; CONTENT005–007 и C4 обеспечивают обычный ground
+route в ограниченном static/intact контексте. Hidden --audio-surface остаётся
+explicit diagnostic override, виден в PlayerReport и исключает автоматические
+companions; пользовательский launcher его не включает.
 
 Локально509ordinary/40reused PASS после pathfix. Original import всех366 клипов
 PASS/source unchanged: bank29183175bytes,metadata188903,
@@ -287,7 +291,52 @@ abs(vy)>1, non-dedicated, !resim и выбранный ненулевой clip �
 расширяет поддержку remote/swim/vehicle и не меняет physics solver.
 
 Helper и regressions проверены:13unit+4geometry→phase→tracker, combined730,
-Clippy/release PASS; independent source review без P1/P2. Игровой клиент пока
-использует прежний diagnostic override. CONTENT007 уже принят; обычные материалы
-и Desktop audio требуют C4 runtime context/contact adapter. Fixed60Hz
+Clippy/release PASS; independent source review без P1/P2. C4 ниже подключает
+этот helper к игровому клиенту и обычному запуску без surface override. Fixed60Hz
 вместо frame Update/Time.time и Unity/PhysX boundary остаются явно незакрытыми.
+
+## AUDIO-001B2C4: автоматические поверхности в обычной игре
+
+Source `d4dad7ef`, tree `922b91d6`; receipt
+[2026-12-11-audio-contacts.json](reports/2026-12-11-audio-contacts.json).
+Отдельный `cache::surfaces::runtime::EffectiveSurfaces` format1 связывает exact
+scene/C1 bytes и C007 witness. Compiler принимает только шесть проверенных
+Tutorial GUID: verified DAT, source graph, полные component inventories и
+необходимые no-op repairs. Fresh cook дал49records:29included/20layer17excluded.
+Unknown eligibility не принимается; ближайший unknown material остаётся
+препятствием, без поиска слышимой поверхности сквозь него.
+
+Контекст `settled_static_intact`: normal native client, все выбранные объекты
+активны/conditions satisfied, rubble intact255 с положительным health, нет
+external Rigidbody/parent, editor/holiday и последующих мутаций. Это явные
+условия текущей native-сцены. SDK LandscapeTile layer20/tagGround подтверждены;
+enabled/active/nontrigger/noRB — условия native construction, не Unity snapshot.
+Общий evaluator произвольных SDK runtime states этим не реализован.
+
+`client::audio::contacts::ContactWorld` создаёт плотные flags/token IDs на startup.
+Successful query не делает I/O, allocation или locks. Material name заимствуется
+из immutable cache; terrain sampling использует query-time feet и native Z.
+PRE/POST выбираются по старому source cached state; начальный loading check
+выполняет реальный probe. CCT-grounded miss не восстанавливает material.
+`selected_materials` считает выборы при queries, включая начальный/PRE/POST;
+ladder overrides добавляются отдельно. Это не число воспроизведённых шагов.
+
+765 ordinary invocations/689unique/76reused, fmt/Clippy/release,15targeted
+no-default cache tests,9compiler/I/O и8contact tests PASS. Независимые reviews
+cache/producer и client wiring без P1/P2. GPU regressions:11GPU functions,
+4isolated children; incidental CPU geometry test выполнен при компиляции и не
+используется как performance baseline. Exact PR CI48675691220 —4/4SUCCESS.
+
+Оригинальный Tutorial release trace:1200frames,374fixed ticks, без override,
+335Tile_Static selections,2footsteps+2landings,4scheduled/4completed,
+51656non-silent output frames; backend/contact/motion/Vulkan errors0.
+Это output proof, не подтверждение физической слышимости. Original terrain
+field ранее проверен на262144cell centres, routing покрыт synthetic tests;
+отдельного игрового trace по original terrain/каждому объекту в этом срезе нет.
+
+Desktop entrypoint `D:\UnturnedRust\play-tutorial.cmd` теперь использует
+`releases/audio-contacts-d4dad7e` и `cache/movement-contacts-d4dad7e` на D.
+Трёхкадровый entry smoke: IMMEDIATE,366clips, backend startup без ошибки,
+surface override отсутствует. Idle smoke не обязан воспроизводить записи.
+Fixed60 cadence, finite terrain/PhysX boundaries, remote/swim/vehicle sounds,
+moving attached3D/Unity DSP и полный audio parity остаются отдельной работой.
