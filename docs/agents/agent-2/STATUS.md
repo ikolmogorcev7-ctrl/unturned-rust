@@ -1,4 +1,19 @@
-# Agent 2 — CONTENT-011
+# Agent 2 — CONTENT-012 (in progress)
+
+Task: CONTENT-012
+Branch: `codex/agent-2-content`.
+Exact assigned clean ff-only base:
+`5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25`.
+Startup clean; fetch/ff-only/EnvironmentProbe Agent2 PASS. CONTENT011/PR23 accepted via INT011.
+Implementation: separate geometry companion using same FrozenSource, public read_mesh_geometry,
+old preflight + exact pins, private immutable arrays, raw N2/N4 authored-prefix proof.
+Only before_decoder visibility widened; accepted helper body/limits/old calls unchanged.
+Synthetic fixture writer/attributes/influences/budgets/joins and original repeat under preparation.
+First compile attempt caught a borrowed/moved value in a new test (fixed) and unfinished
+new attribute test file. No source-import acceptance yet; all final checks pending.
+See CONTENT-012.md. All build/cache/output paths own Agent2 D; no Steam/SDK writes.
+
+## Historical accepted CONTENT-011 checkpoint
 
 Task: CONTENT-011
 Branch: `codex/agent-2-content`

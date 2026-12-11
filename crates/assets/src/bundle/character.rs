@@ -6,6 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 pub mod animation;
 pub mod curves;
 mod frozen_source;
+pub mod geometry;
 pub mod hierarchy;
 mod import;
 pub mod preflight;

@@ -65,7 +65,7 @@ pub fn preflight_bound_object(
 }
 
 /// The callback is reached only after raw validation AND the independent C008 pins.
-fn before_decoder<T>(
+pub(super) fn before_decoder<T>(
     bytes: &[u8],
     object: &CharacterIdentity,
     layout: RawMeshLayout<'_>,
