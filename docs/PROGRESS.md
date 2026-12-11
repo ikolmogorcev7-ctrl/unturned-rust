@@ -10,6 +10,13 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- CHAR-RIG001 в работе: native CPU skeleton/world pose, renderer-relative bind
+  palette и position-only SoA skinning реализованы; engine check/Clippy PASS.
+  Отдельный caller-owned Rayon pool/128vertex chunks, transactional snapshots,
+  exact Arc guards; normals/clip evaluator/original runtime ещё не подключены.
+  Independent hand/f64 tests и source bind-matrix field order сейчас проверяются.
+  Reused locked glam0.30.10 добавлен engine; новых версий dependency нет.
+  Контракт docs/contracts/NATIVE_RIG_V1.md; CONTENT010/GPU011 работают отдельно.
 - INT009: CONTENT009/PR19 и GPU010/PR18 приняты после independent review безP1/P2.
   Actualmerge67740af2/treeeb649294 равен testedcandidatef9dea468;886ordinary/
   789unique/97reused,149no-default/fmt/Clippy44.18s/release2m04s PASS.

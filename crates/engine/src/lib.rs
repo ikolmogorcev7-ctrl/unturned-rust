@@ -9,6 +9,7 @@ pub mod collision;
 pub mod ladder;
 pub mod motion_audio;
 pub mod player;
+pub mod rig;
 pub mod stance;
 pub mod terrain;
 pub use collision::{Capsule, CollisionError};
