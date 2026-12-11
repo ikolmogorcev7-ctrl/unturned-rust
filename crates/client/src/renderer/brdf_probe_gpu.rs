@@ -142,6 +142,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut batches = Vec::new();
     let mut complete_28 = None;
     let mut failures = 0;
+    let mut fault_injections_verified = false;
     for count in [1, 28, 64] {
         let selected: Vec<_> = (0..count)
             .map(|i| fixtures[i % fixtures.len()].clone())
@@ -156,6 +157,27 @@ fn run() -> Result<(), Box<dyn Error>> {
         if count == 28 {
             assert_eq!(report.component_count, 952);
             complete_28 = Some(dispatch.active_bytes.clone());
+            if report.wrong_math_components == 0 {
+                // Change a single finite active value, keeping valid wire. It
+                // must fail math; no shader output is used as an expected value.
+                let mut wrong_math = dispatch.active_bytes.clone();
+                let wrong =
+                    expected_component(&selected[0], "one_minus_reflectivity") as f32 + 0.01;
+                wrong_math[16..20].copy_from_slice(&wrong.to_le_bytes());
+                assert_eq!(
+                    measure(packed.header(), &wrong_math, &selected)
+                        .unwrap()
+                        .wrong_math_components,
+                    1
+                );
+                let mut bad_padding = dispatch.active_bytes.clone();
+                bad_padding[12..16].copy_from_slice(&(-0.0_f32).to_le_bytes());
+                assert!(matches!(
+                    measure(packed.header(), &bad_padding, &selected),
+                    Err(CheckError::MalformedWire(_))
+                ));
+                fault_injections_verified = true;
+            }
         }
         // Full 952-component record retained for the independent positive pack.
         let components = if count == 28 {
@@ -183,10 +205,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         "repeat dispatch changed values/guards"
     );
     let device = probe.finish()?; // Includes validation errors during teardown.
-    let quantized: Vec<_> = packed.bytes().chunks_exact(wire::INPUT_CASE_BYTES)
+    let quantized: Vec<_> = packed.bytes().as_chunks::<{wire::INPUT_CASE_BYTES}>().0.iter()
         .zip(&fixtures).map(|(bytes, case)| json!({
             "case": case.id,
-            "input_words_f32_bits": bytes.chunks_exact(4).map(|word| format!("{:08x}", u32::from_le_bytes(word.try_into().unwrap()))).collect::<Vec<_>>()
+            "input_words_f32_bits": bytes.as_chunks::<4>().0.iter().map(|word| format!("{:08x}", u32::from_le_bytes(*word))).collect::<Vec<_>>()
         })).collect();
     let receipt = json!({
         "task": "GPU-010", "base": "40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553",
@@ -196,6 +218,9 @@ fn run() -> Result<(), Box<dyn Error>> {
             "formula": "abs(GPU-independent_f64)<=absolute+relative*abs(independent_f64)",
             "reference": "GPU009 independent Decimal28 fixtures; not shader-derived"},
         "repeat_28_bit_identical": repeat_bit_identical, "batches": batches,
+        "fault_injections_verified": fault_injections_verified,
+        "source_brdf_sha256": "abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054",
+        "independent_fixture_sha256_utf8_lf": "b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87",
         "quantized_inputs": quantized,
         "shader_spv_path": concat!(env!("OUT_DIR"), "/brdf_probe_cs_main.spv"),
         "original_runtime_or_golden_proof": false,

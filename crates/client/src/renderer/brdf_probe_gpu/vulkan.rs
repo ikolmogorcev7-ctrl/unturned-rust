@@ -11,6 +11,7 @@ use std::{
     cell::Cell,
     error::Error,
     ffi::{CStr, c_void},
+    io::Write,
     sync::{
         Mutex,
         atomic::{AtomicUsize, Ordering},
@@ -187,6 +188,7 @@ struct DeviceOwner {
     device: ash::Device,
     instance: InstanceOwner,
     alive: bool,
+    lost_during_cleanup: Cell<bool>,
 }
 impl DeviceOwner {
     fn destroy(&mut self) {
@@ -194,7 +196,11 @@ impl DeviceOwner {
             // SAFETY: ComputeProbe destroys child handles after waiting idle.
             // A lost-device result still permits destruction of its resources.
             unsafe {
-                let _ = self.device.device_wait_idle();
+                cleanup_idle_or_abort(
+                    self.device.device_wait_idle(),
+                    "device_wait_idle before device destruction",
+                    &self.lost_during_cleanup,
+                );
                 self.device.destroy_device(None);
             }
             self.alive = false;
@@ -356,6 +362,7 @@ impl ComputeProbe {
                 device,
                 instance,
                 alive: true,
+                lost_during_cleanup: Cell::new(false),
             },
             properties,
             memory,
@@ -493,6 +500,7 @@ impl ComputeProbe {
             device,
             queue: self.queue,
             armed: false,
+            lost_during_cleanup: &self.owner.lost_during_cleanup,
         };
         // SAFETY: this !Sync owner serializes queue/pool/descriptor access. All
         // referenced handles remain live until fence completion or the error
@@ -679,6 +687,7 @@ impl ComputeProbe {
             "input_storage_capacity_bytes": MAX_INPUT_BYTES, "output_storage_capacity_bytes": MAX_READBACK_BYTES,
             "dispatches_completed": self.dispatches.get(), "host_read_after": "compute->host barrier + fence completion + invalidate when noncoherent",
             "fence_timeout_ns": FENCE_TIMEOUT_NS,
+            "device_lost_during_cleanup": self.owner.lost_during_cleanup.get(),
         })
     }
 
@@ -688,6 +697,9 @@ impl ComputeProbe {
         self.destroy_children();
         self.owner.destroy();
         self.owner.instance.destroy();
+        if self.owner.lost_during_cleanup.get() {
+            return Err("GPU010 cleanup failure: VK_ERROR_DEVICE_LOST; lost-device destruction was permitted, calibration is not PASS".into());
+        }
         self.check_validation()?;
         Ok(self.metadata())
     }
@@ -700,7 +712,11 @@ impl ComputeProbe {
         // idle also covers errors. Child handles are destroyed before their owner.
         unsafe {
             let device = &self.owner.device;
-            let _ = device.device_wait_idle();
+            cleanup_idle_or_abort(
+                device.device_wait_idle(),
+                "device_wait_idle before child destruction",
+                &self.owner.lost_during_cleanup,
+            );
             if self.fence != vk::Fence::null() {
                 device.destroy_fence(self.fence, None);
                 self.fence = vk::Fence::null();
@@ -753,15 +769,83 @@ struct PendingSubmission<'a> {
     device: &'a ash::Device,
     queue: vk::Queue,
     armed: bool,
+    lost_during_cleanup: &'a Cell<bool>,
 }
 impl Drop for PendingSubmission<'_> {
     fn drop(&mut self) {
         if self.armed {
             // SAFETY: this guard drops before referenced buffers on an error path.
             unsafe {
-                let _ = self.device.queue_wait_idle(self.queue);
+                cleanup_idle_or_abort(
+                    self.device.queue_wait_idle(self.queue),
+                    "queue_wait_idle after incomplete submission",
+                    self.lost_during_cleanup,
+                );
             }
         }
+    }
+}
+
+/// Only successful completion, or the Vulkan lost-device destruction rule,
+/// permits freeing resources that might have been submitted. Other errors do
+/// not establish completion and cannot safely be ignored by a destructor.
+fn cleanup_idle_state(
+    result: std::result::Result<(), vk::Result>,
+) -> std::result::Result<bool, vk::Result> {
+    match result {
+        Ok(()) => Ok(false),
+        Err(vk::Result::ERROR_DEVICE_LOST) => Ok(true),
+        Err(error) => Err(error),
+    }
+}
+
+fn cleanup_idle_or_abort(
+    result: std::result::Result<(), vk::Result>,
+    operation: &str,
+    lost_during_cleanup: &Cell<bool>,
+) {
+    match cleanup_idle_state(result) {
+        Ok(false) => {}
+        Ok(true) => {
+            lost_during_cleanup.set(true);
+            let _ = writeln!(
+                std::io::stderr(),
+                "GPU010 cleanup: VK_ERROR_DEVICE_LOST at {operation}; lost-device destruction is allowed, but calibration must fail"
+            );
+        }
+        Err(error) => {
+            // Aborting is intentional: unwinding/returning here would run buffer
+            // destructors without evidence that pending device accesses ended.
+            // The fallible diagnostic cannot prevent the unconditional abort.
+            let _ = writeln!(
+                std::io::stderr(),
+                "GPU010 fatal cleanup failure: {operation} returned {error:?}; completion is unknown, aborting before resource destruction"
+            );
+            std::process::abort();
+        }
+    }
+}
+
+#[test]
+fn cleanup_requires_completion_and_never_treats_device_loss_as_success() {
+    let lost = Cell::new(false);
+    cleanup_idle_or_abort(Ok(()), "CPU policy test", &lost);
+    assert!(!lost.get());
+    cleanup_idle_or_abort(Err(vk::Result::ERROR_DEVICE_LOST), "CPU policy test", &lost);
+    assert!(lost.get());
+    cleanup_idle_or_abort(Ok(()), "CPU policy test after loss", &lost);
+    assert!(
+        lost.get(),
+        "a later successful wait cannot erase device loss"
+    );
+    for error in [
+        vk::Result::ERROR_OUT_OF_HOST_MEMORY,
+        vk::Result::ERROR_OUT_OF_DEVICE_MEMORY,
+        vk::Result::ERROR_INITIALIZATION_FAILED,
+        vk::Result::ERROR_UNKNOWN,
+        vk::Result::TIMEOUT,
+    ] {
+        assert_eq!(cleanup_idle_state(Err(error)), Err(error));
     }
 }
 

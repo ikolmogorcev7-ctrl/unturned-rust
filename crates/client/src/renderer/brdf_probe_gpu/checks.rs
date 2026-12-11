@@ -42,7 +42,7 @@ fn gpu_criterion_is_separate_and_quantization_is_not_repaired() {
     assert_eq!(packed.bytes().len(), 28 * 112);
     assert_eq!(packed.header().output_byte_len(), 28 * 320);
     assert_eq!(packed.header().workgroups_x(), 1);
-    for (bytes, case) in packed.bytes().chunks_exact(112).zip(&fixtures) {
+    for (bytes, case) in packed.bytes().as_chunks::<112>().0.iter().zip(&fixtures) {
         for (slot, vector) in [
             case.input.normal,
             case.input.light_direction,
