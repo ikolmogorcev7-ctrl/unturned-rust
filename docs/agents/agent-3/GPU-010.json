@@ -257,7 +257,21 @@
       "tolerance_fraction": 0.010878877719377414
     },
     "input_words_match_hardware": 784,
+    "independent_review": "PASS952actualbits/errors and784inputwords",
+    "backend_differing_active_words": 85,
+    "backend_max_absolute_difference": 2.384185791015625e-7,
+    "backend_max_difference_component": "front-dielectric/specular_term",
+    "outside_sampled_model_envelopes": 10,
+    "max_sampled_envelope_excess": 1.4901161193847656e-8,
+    "max_excess_component": "front-smoothness0/specular_term",
+    "max_excess_component_criterion_fraction": 6.845584812124581e-5,
+    "sampled_envelope_policy": "sensitivity samples, not formal hardware bounds; all952 frozen criteria pass",
     "later_commits": "notes only; final exact-head CI in PR18"
+  },
+  "notes_ci": {
+    "run": 48693474845,
+    "head": "3bc7827d0fa38ef10f71322c5d5e369ef781022c4b761145fecd2f9a81eb5b14",
+    "conclusion": "SUCCESS4/4; later notes-only head CI in PR18"
   },
   "not_run": [
     "Original Unity/runtime/golden",

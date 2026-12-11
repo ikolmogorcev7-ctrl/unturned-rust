@@ -29,7 +29,7 @@ prefix/suffix64,inputunchanged. Repeat28bitidentical,faultinjectionsPASS.
 Criterion frozen BEFOREGPU: abs_error<=2e-5+3e-4*abs(independent_f64), notGPU009tol.
 Maxactualabs0.000256460931723268 grazing-both/visibility; worstcriterionfraction
 0.01088456362891202 near-opposite-safe-half-clamp/lh (tiehalf_direction.z).
-Independentreview reproduced952errors/784words/8hashes; allGPUvaluesinside6model
+Independentreview reproduced952errors/784words/8hashes; allNVIDIAvaluesinside6model
 samples (not universaldriver/FMAproof). Expectedparser44values differ<=1f64ULP,
 max2.842170943040401e-14, no criterion/outcome/expectedchanges.
 
@@ -40,7 +40,13 @@ Fullordinary workspace PASS845invocations/26ignored. SoftwareVulkanCI48692536164
 head6ed1487 SUCCESS4/4, llvmpipeLLVM20.1.2/Vulkan1.4.318/driverraw104865800,
 952terms/wrongmath0/validation0/syncON/guardsPASS, maxabs0.000256460931723268,
 maxcriterionfraction0.010878877719377414. Fullsoftware-receipt.json сохранён.
-46policy/14pathguard PASS. FinalCI late-notes head отдельно в PR18.
+46policy/15pathguard PASS. CI48693474845 на head3bc7827 — SUCCESS4/4;
+последующий notes-only head и его final CI фиксируются в PR18.
+Software review: все952errors/784words пересчитаны точно. Между backends
+отличаются85activewords, maxabs2.384185791015625e-7 front-dielectric/specular_term.
+10softwarevalues выходят за6sampled model envelopes, maxexcess1.4901161193847656e-8
+front-smoothness0/specular_term (1f32ULP). Это не failure frozen criterion:
+fractionтам6.845584812124581e-5. Samples не являются формальными hardware bounds.
 Geometrydiagnostic timings not used forperformanceclaims. No benchmarksclaimed.
 
 ПервыйGPUattemptFAILbeforedispatch:2missingOverwolfimplicitJSONloadererrors.
