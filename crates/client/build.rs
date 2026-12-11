@@ -7,6 +7,40 @@ fn main() {
     compile_compute("src/renderer/brdf_probe.wgsl");
     compile_raster("src/renderer/brdf_raster.wgsl");
     compile_skin_compute("src/renderer/skin_probe.wgsl");
+    compile_skin_draw("src/renderer/skin_draw.wgsl");
+}
+
+fn compile_skin_draw(path: &str) {
+    println!("cargo:rerun-if-changed={path}");
+    let source = fs::read_to_string(path).expect("read skin draw WGSL");
+    let module = naga::front::wgsl::parse_str(&source).expect("parse skin draw WGSL");
+    let info = naga::valid::Validator::new(
+        naga::valid::ValidationFlags::all(),
+        naga::valid::Capabilities::PUSH_CONSTANT,
+    )
+    .validate(&module)
+    .expect("validate skin draw WGSL");
+    for (stage, entry) in [
+        (naga::ShaderStage::Vertex, "vs_main"),
+        (naga::ShaderStage::Fragment, "fs_main"),
+    ] {
+        let words = naga::back::spv::write_vec(
+            &module,
+            &info,
+            &naga::back::spv::Options::default(),
+            Some(&naga::back::spv::PipelineOptions {
+                shader_stage: stage,
+                entry_point: entry.to_owned(),
+            }),
+        )
+        .expect("compile skin draw SPIR-V");
+        let bytes: Vec<u8> = words.into_iter().flat_map(u32::to_le_bytes).collect();
+        fs::write(
+            PathBuf::from(env::var_os("OUT_DIR").unwrap()).join(format!("skin_draw_{entry}.spv")),
+            bytes,
+        )
+        .expect("write skin draw SPIR-V");
+    }
 }
 
 fn compile_skin_compute(path: &str) {

@@ -35,6 +35,9 @@ mod material_v2_gpu_tests;
 #[path = "renderer/materials.rs"]
 mod materials;
 #[cfg(test)]
+#[path = "renderer/skin_draw_gpu.rs"]
+mod skin_draw_gpu;
+#[cfg(test)]
 #[path = "renderer/skin_probe_gpu.rs"]
 mod skin_probe_gpu;
 #[cfg(test)]

@@ -2,7 +2,7 @@
 
 Task: GPU-013
 Owner: Agent3
-Status: CPU preparation; GPU013 NOT RUN
+Status: CPU reference/tests PASS; pre-GPU freeze; GPU013 NOT RUN
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned/local base: 5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25
@@ -15,6 +15,15 @@ ef173349 обновлена fetch + merge --ff-only до назначенной 
 GPU012 arithmetic/codec/oracle/fixtures/gates остаются прежними. До первого GPU013
 run будет отдельный freeze commit независимых CPU expected/upload/mask/model/gates.
 Production/original assets/normal-tangent/animation/performance вне scope.
+
+Pre-GPU CPU evidence: new9tests PASS/1GPUignored, fmt/Clippy workspace all-targets
+locked-Dwarnings PASS24.25s; ownership policy117cases PASS. Independent Node
+recomputed76212f64words exactly,41568uploadwords,2048samples/23424clearpixels,
+1048576modelcorners and14wrongmodels. Frozen SHAa2872e908587df6bb4c54dcb79146f22007be08bf64e8ef0db117b89bc4a5597.
+Worst predicted fraction0.17313457763825876 <=0.5; fixed gates unchanged. Raw plan
+16dispatches/48indexedDraws/3407872B including repeats; all bounds beforeinstance.
+Pre-GPU freeze exact SHA is this commit (recorded externally after creation);
+full workspace/release/hardware/software checks still NOT RUN for GPU013.
 
 ## Предыдущий GPU-012 — принят PR22 / INT011
 
