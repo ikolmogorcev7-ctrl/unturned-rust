@@ -32,7 +32,7 @@
       "Retain sharedMesh at Awake entry, ordered by explicit named slots, not child ordinal",
       "No intervening setters/apply/external material or mesh/context changes",
       "Normal completion of full apply is conditional on nonbody actions; no lifecycle-order claim",
-      "Usable Assets.coreMasterBundle; both face LoadAsset calls return normally before nine body writes; null returned references remain allowed, not assumed"
+      "Usable Assets.coreMasterBundle; both face LoadAsset calls must return normally to complete all nine body writes; null returned references remain allowed, not assumed"
     ]
   },
   "property_keys": [
@@ -140,7 +140,7 @@
           "3f800000"
         ]
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 2,
@@ -151,7 +151,7 @@
         "status": "RequestedLookupResultPending",
         "key": "Items/Faces/0/Texture.png"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 3,
@@ -162,7 +162,7 @@
         "status": "RequestedLookupResultPending",
         "key": "Items/Faces/0/Emission.png"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 4,
@@ -172,7 +172,7 @@
       "value": {
         "status": "AssignNull"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 5,
@@ -182,7 +182,7 @@
       "value": {
         "status": "AssignNull"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 6,
@@ -192,7 +192,7 @@
       "value": {
         "status": "AssignNull"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 7,
@@ -202,7 +202,7 @@
       "value": {
         "status": "AssignNull"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 8,
@@ -212,7 +212,7 @@
       "value": {
         "status": "AssignNull"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     },
     {
       "order": 9,
@@ -222,7 +222,7 @@
       "value": {
         "status": "AssignNull"
       },
-      "target": "materialClothing runtime instance; immutable installed identity Pending"
+      "target": "Runtime-created materialClothing instance identity/generation Pending; no installed Material21 identity substituted"
     }
   ],
   "flip_shirt": {

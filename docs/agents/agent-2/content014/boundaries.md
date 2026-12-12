@@ -19,7 +19,10 @@ Awake, explicit caller inputs и одного полного apply; экипир
 SHA256 и Git blob SHA1 пересчитаны последовательно чанками до65536B. Сумма
 прочитанного поднабора113520B; полный разрешённый набор восьми239779B подтверждён
 inventory ведущего. Все шесть blob IDs совпали с readonly `git ls-tree` exact
-SDK pin при `GIT_NO_LAZY_FETCH=1`. Прочих source contents не читалось.
+SDK pin при `GIT_NO_LAZY_FETCH=1`. Для последующего независимого review caller
+note дополнительно проверены size/SHA256/Git blob SHA1 и адресно прочитаны
+разрешённые Player.cs/PlayerClothing.cs; их полные pins — в [inventory](inventory.json).
+Итоговый прочитанный набор8/239779B; за пределы восьми источников чтение не выходило.
 
 | Source path в pinned SDK | Bytes | Git blob SHA1 | SHA256 |
 | --- | ---: | --- | --- |
@@ -55,7 +58,7 @@ SDK pin при `GIT_NO_LAZY_FETCH=1`. Прочих source contents не чита
 
 - [ItemShirt57–156](https://github.com/smartlydressedgames/u3-sdk/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemShirtAsset.cs#L57-L156): dedicated явно обнуляет override arrays/material. Non-dedicated читает Bool `Has_1P_Character_Mesh_Override` defaultfalse и UInt16 `Character_Mesh_3P_Override_LODs`; для Third запрашивает `Character_Mesh_3P_Override_{index}`, затем legacy `Character_Mesh_Override_{index}` при null GameObject. Нужен MeshFilter.sharedMesh каждого найденного объекта; array entry может остатьсяnull при неудаче. Материал запрашивается как `Character_Material_Override` лишь при Bool `Has_Character_Material_Override` defaultfalse; missing Material не становится готовым override.
 - [ItemShirt154–206](https://github.com/smartlydressedgames/u3-sdk/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemShirtAsset.cs#L154-L206): shirt texture requests выполняются только non-dedicated и при `characterMaterialOverride==null`: required `Shirt`, optional `Emission`/`Metallic`. `Ignore_Hand` — presence flag. Не выводить доступность texture из имени или nullable поля.
-- [ItemPants20–80](https://github.com/smartlydressedgames/u3-sdk/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemPantsAsset.cs#L20-L80): non-dedicated requests required `Pants`, optional `Emission`/`Metallic`. Body apply использует эти три references; отдельного `_FlipPants` write в рассматриваемом pants block нет.
+- [ItemPants20–77](https://github.com/smartlydressedgames/u3-sdk/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemPantsAsset.cs#L20-L77): non-dedicated requests required `Pants`, optional `Emission`/`Metallic`. Body apply использует эти три references; отдельного `_FlipPants` write в рассматриваемом pants block нет.
 
 Восьмой source `ItemVestAsset.cs` отдельно разрешён ведущим после size/pin check;
 собственный cache `content014-sdk/ItemVestAsset.cs` независимо проверен до чтения.
