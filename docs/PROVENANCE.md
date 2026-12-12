@@ -362,3 +362,16 @@ bytes и source4hashes прежние. Metadata receipt1941B/SHA4df4b84e леж�
 Git содержит его provenance/counts и ограничения, не исходные arrays.
 Source defaults не объявлены bind/idle/clip или effective runtime appearance.
 [Receipt B2B1](reports/2026-12-12-source-pair.json).
+
+## INT013: authored material associations и native draw — 12 декабря 2026
+
+C013 связывает same-live renderer/submesh с одним authored Material21 и тремя
+Texture2D object identities, сохраняя raw saved property bits/options/order в
+immutable памяти. Это SavedPrefixOnly/TextureObjectIdentityOnly; HumanClothes
+заменяет sharedMaterial, effective appearance остаётся Pending. Root2fresh reports
+23626B/SHA35d0936a, старые C008..C012 и4source hashes unchanged. Нового decoder,
+texture/resource payload, runtime Unity/CLR или dependencies нет.
+G014 synthetic CPU PreparedSkin/SkinOutput→existing Vulkan Renderer проверен
+отдельно; explicit tint не выдаётся за оригинальный material/shader. Original
+numeric arrays, PNG/PNGhex/raw receipts остаются только D. Source761f8ecd и
+точные tests/CI/ограничения: [receipt INT13](reports/2026-12-12-integration-13.json).

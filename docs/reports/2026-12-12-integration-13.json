@@ -1,0 +1,331 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "task": "INT013",
+  "status": "ACCEPTED",
+  "source_commit": "761f8ecd36e0e8db631ccc54c9545f9f6c41a68539ad8e3294111260baf28b00",
+  "source_tree": "6f718862805f0825d3bfd563d6b6047d67e3535ce211b718a08fc20da2a8a2fc",
+  "base": "062bb518dff9ff64d865eea7e7e32af56633bed3ca6271b926d1aecf236ac583",
+  "tested_candidate": "1a0c8d5b9e3f58883dc8eec54752bfff9862f3eef9349f90ee744bd92b67b9ac",
+  "tested_tree_equal": true,
+  "merges": [
+    {
+      "task": "GPU-014",
+      "pr": 26,
+      "head": "4ede1d5c8da24a756fb442615afe891302fe49f85b40443b5fbf4e074a0b2262",
+      "merge": "5efb4e2b1b2d917664187cd72d7257dfdb5441bcb9dba64c0e44da27df0442d5",
+      "worker_ci": 48888111915,
+      "ready_ci": 48917167709,
+      "worker_and_ready": "4/4 SUCCESS each",
+      "scope_files": 34
+    },
+    {
+      "task": "CONTENT-013",
+      "pr": 27,
+      "head": "88bb411573fd28aaf866448b391990bde474fd6a0334cf97bd96dad270db49a3",
+      "merge": "761f8ecd36e0e8db631ccc54c9545f9f6c41a68539ad8e3294111260baf28b00",
+      "worker_ci": 48885951103,
+      "ready_ci": 48917169937,
+      "worker_and_ready": "4/4 SUCCESS each",
+      "scope_files": 19
+    }
+  ],
+  "reviews": {
+    "content_code": "Independent no open P1/P2",
+    "renderer_code": "Independent no open P1/P2",
+    "saved_content_metadata": "Frozen closure/order/counts/old C008..C012/source4hashes PASS; full arrays not independently decoded outside original test",
+    "saved_gpu_metadata": "Hardware-v2/final-software/frozen scalar f64/PNG/guards/resources PASS",
+    "root_gpu": "Fresh candidate hardware plus independent helper replay PASS",
+    "source_pair": "Root B2B1 unchanged by workers; its fresh two-pair original opt-in was accepted immediately before INT013, not redundantly rerun"
+  },
+  "checks": {
+    "ordinary_passes": 1189,
+    "unique_names": 1057,
+    "reused_names": 132,
+    "ignored": 46,
+    "new_unique_tests": 56,
+    "new_invocations": 67,
+    "new_content_tests": 45,
+    "new_gpu_cpu_tests": 11,
+    "new_gpu_targets": 2,
+    "fmt": "PASS",
+    "clippy": "PASS workspace/all-targets/locked/-Dwarnings",
+    "release": "PASS workspace/locked normal client compiled",
+    "old_policy_cases": 132,
+    "next_assignment_policy_cases": 257,
+    "original": "PASS two fresh C013 imports, retained bits/options/order/status/joins repeated; typed C008..C012 unchanged",
+    "new_root_gpu_tests": 1,
+    "affected_imported_gpu_functions": 7,
+    "legacy_capture_functions": 1,
+    "full_gpu_old_compute_replay": "Not repeated locally: accepted math/SPV/fixtures unchanged; existing software CI coverage retained",
+    "new_no_default_run": "Not repeated locally: normal decoder-free code graph unchanged, worker C013149 and prior B2B1149 accepted"
+  },
+  "wall_seconds": {
+    "fmt": 12.7840769,
+    "clippy": 54.3444307,
+    "workspace": 448.6727058,
+    "original": 305.6522706,
+    "gpu014-root": 303.6997228,
+    "gpu-regressions": 28.3015175,
+    "release": 207.3656656
+  },
+  "test_seconds": {
+    "original": 206.78,
+    "new_gpu_parent": 1.99,
+    "new_gpu_child": 1.87,
+    "affected_gpu_functions": 14.02,
+    "legacy_capture": 2.13
+  },
+  "compiler_timings": {
+    "clippy": "54.02s",
+    "release": "3m23s",
+    "gpu_test_build_report": "5m00s includes build directory lock wait; not GPU runtime"
+  },
+  "timing_scope": "Observed verification runtimes, not frame/throughput benchmark; original import and GPU Cargo invocations overlapped and build lock wait is included in wall/compiler reports",
+  "content": {
+    "source_status": "AuthoredPrefabDefaultBeforeHumanClothes",
+    "effective_status": "RuntimeHumanClothesOverridePending",
+    "reports": 2,
+    "report_bytes": 23626,
+    "report_sha256": "35d0936a9e3b02cdce2496b2094cd5b8587f3d0a53f10b0019036ce56103fa92",
+    "appearance_fingerprint": "b3e3ca663d88a2bc086bff074bb04b96d6ba547018b7324f43317ab2506315a3",
+    "renderer_bindings": 2,
+    "slots": 2,
+    "submeshes": 2,
+    "unique_materials": 1,
+    "texture_environment_occurrences": 9,
+    "authored_null_texture_refs": 6,
+    "texture_object_identities": 3,
+    "shader_object_identities": 1,
+    "properties": 28,
+    "retained_numeric_bytes": 404,
+    "retained_string_bytes": 2780,
+    "retained_logical_metadata_bytes": 13820,
+    "old_geometry_numeric_bytes": 62744,
+    "texture_reader_decoder_resource_open_calls": 0,
+    "new_hashed_object_bytes": 1302202,
+    "new_typed_reader_calls": 5,
+    "reference_calls": 12,
+    "alias_hits": 24,
+    "alias_scope": "All identity cache reuses, not material-only aliases",
+    "bounds": "Material256KiB,aggregate2MiB,public string1KiB/64KiB aggregate/array512 transient. POST-reader texture-env32/material,refs64shared before transfer/target hashing. Shared properties4096/strings256KiB/numeric1MiB/metadata2MiB. Existing FrozenSource/decompression/pins unchanged.",
+    "four_sources_unchanged": true,
+    "legacy_c008_c012_canonical_typed_bytes_unchanged": true,
+    "limitations": [
+      "SavedPrefixOnly; trailing texture-stack bytes unparsed",
+      "DoubleSidedGI skipped by public reader: NotAdmitted",
+      "TextureObjectIdentityOnly: no pixels/sampler/color-space/defaults/shader program/pass",
+      "Authored C013 material is overridden by HumanClothes at runtime"
+    ]
+  },
+  "gpu": {
+    "scope": "synthetic native diagnostic positions/tint only; no original appearance/frame/normal/tangent/performance proof",
+    "runtime_candidate_head": "1a0c8d5b9e3f58883dc8eec54752bfff9862f3eef9349f90ee744bd92b67b9ac",
+    "device": {
+      "api_requested": "1.0",
+      "compute_required": false,
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "driver_raw": 2605318144,
+      "format": "B8G8R8A8_SRGB",
+      "max_memory_allocations": 4294967295,
+      "max_push_constants": 256,
+      "ordinary_renderer_device": true,
+      "physical_api": 4211045,
+      "queue_family": 0,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "validation_after_drop": {
+      "cleanup_device_losses": 0,
+      "errors": 0,
+      "warnings": 0
+    },
+    "syncvalidation_requested": true,
+    "capture_calls": 11,
+    "live_snapshots": 17,
+    "character_frames": 9,
+    "indexed_draws": 18,
+    "successful_installs": 2,
+    "position_upload_bytes": 7344,
+    "indices_uploaded_per_successful_install": 2,
+    "index_payload_bytes_per_successful_install": 24,
+    "steady_buffers": 4,
+    "steady_logical_bytes": 1352,
+    "steady_actual_allocation_bytes": 1368,
+    "replacement_peak_buffers": 8,
+    "replacement_logical_bytes": 2704,
+    "replacement_actual_allocation_bytes": 2736,
+    "failed_last_candidate_peak_allocations": 7,
+    "failed_last_candidate_actual_allocation_bytes": 2596,
+    "bounds": "Character steady4buffers/32MiB, transactional old+candidate8buffers/64MiB,each requirement8MiB, logical2400512/4801024. Vulkan1.0GRAPHICS+present selection unchanged; maintenance3 unavailable.",
+    "cpu_skinoutput_upload": true,
+    "gpu_skinning": false,
+    "shader_spirv": {
+      "WGSL_sha256": "01d1761d0790847d514d7252de64df0d9939b82d2fadff2ff0f3a1125de12dcd",
+      "fragment_spv_sha256": "1f2f9ebd71588d1a772ce757c130e2080f85d8fd25df5f77bb2e7d8d6b9e91ed",
+      "vertex_spv_sha256": "7ec723228300997fc19ed3b8fe85fb53c5d4033531a7fb7adf4609fb31019874"
+    },
+    "evidence_bytes": 1031377,
+    "png_transport_bytes": 6921,
+    "planned_evidence_bound": 3081920,
+    "physical_noncoherent_executed": false,
+    "independent_root_counts": {
+      "images": 11,
+      "controls": 54,
+      "pixels": 486,
+      "RGB_components": 1458,
+      "alpha_components": 486,
+      "exact_clear_components": 828,
+      "full_ordinary_clear_pixels": 51456,
+      "resource_summaries": 10,
+      "guard_hashes": 40
+    },
+    "root_max_rgb_error": 0,
+    "fixed_rgb_allowance": 2,
+    "alpha_clear_exact": true,
+    "independent_exported_snapshot_note": "10 exported resource summaries/40 digests; remaining7 of17live snapshots checked inside GPU test only",
+    "worker_hardware_software": "Both independently replayed and exact worker/ready software CI SUCCESS. Final software runtime head remains null; external run/job/merge binding preserved in preparatory audits."
+  },
+  "ci": {
+    "event": "push",
+    "run_id": 48919323608,
+    "head": "761f8ecd36e0e8db631ccc54c9545f9f6c41a68539ad8e3294111260baf28b00",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 150454573169,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 150454573561,
+        "name": "Rust / ubuntu-24.04",
+        "conclusion": "success"
+      },
+      {
+        "id": 150454573668,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 150454614460,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ],
+    "note": "Ownership PR-only; exact worker ready runs4/4 and local full-diff scopes19/34 PASS before policy rotation"
+  },
+  "evidence": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-candidate.json",
+      "bytes": 507,
+      "sha256": "b5c635afe62f1d929e88c9f80df52a480ae4930f25c9506944bc79547a5676fa"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-actual.json",
+      "bytes": 398,
+      "sha256": "73a5a83bee87c84243c89c79efce0105dd68391b31050785b089c8eccb72cbfe"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-clippy.log",
+      "bytes": 218,
+      "sha256": "11fe168edfcf1663bedc91adcd231d531bfb014e5b3faeb4fbada8fcfa2e5e25"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-workspace.log",
+      "bytes": 142652,
+      "sha256": "7615f3921fbdc4a77af683706c30ca2dcfc7c4a389d8ead929c4914fc0a9548d"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-original.log",
+      "bytes": 867,
+      "sha256": "8d3834d0e7dc0961575ffdebbd30b3622f90acd790404d37fd404f79e3460af9"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-character-root-v1.json",
+      "bytes": 23626,
+      "sha256": "35d0936a9e3b02cdce2496b2094cd5b8587f3d0a53f10b0019036ce56103fa92"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-character-root-v2.json",
+      "bytes": 23626,
+      "sha256": "35d0936a9e3b02cdce2496b2094cd5b8587f3d0a53f10b0019036ce56103fa92"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu014-root-receipt.json",
+      "bytes": 54277,
+      "sha256": "9e76bec8a2b16a1564731058fa426e0f7dd412280d860a58e122170f9763dde7"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu014-root-independent.json",
+      "bytes": 8534,
+      "sha256": "1bd33fe9394ff236ee5e2747d342832c633fc56485e5e5e80d1ea44a1c056c87"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu014-root.log",
+      "bytes": 55152,
+      "sha256": "aa248aeaf6912ac55851f5f2193b260b48b4b7c9b611076bf1f423ec67e2593f"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu-regressions.log",
+      "bytes": 197028,
+      "sha256": "1d8b98d5160f88d31c2f53ec58d78ab15a2b8077638fa24042d2d0b40d9628e3"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu-legacy.log",
+      "bytes": 3030,
+      "sha256": "f241efba3efcacbb42cd06e6daf0eb89e3ce11bfa41b8ac41431613a438a3474"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-release.log",
+      "bytes": 208,
+      "sha256": "58f6f36d98fef172ab2be95df48155008b8fa14cd0dbaf2abb4aaa0c41b310f4"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-preparatory-review.json",
+      "bytes": 2582,
+      "sha256": "ea8412532e7f0626d349e79618720bcb92daf9edd5d0a65ebd702d85d77b8aa0"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-content-metadata-review.json",
+      "bytes": 9605,
+      "sha256": "f7754f0452b7bd2ef96e0880d4f4349e390800fcf927d1619512b4488e099ee6"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu014-hardware-review.json",
+      "bytes": 8534,
+      "sha256": "3fc0b6467a57a5d45ce4d2219e857c2da1e4392c2fb2f6e3981cffc5a70b05c5"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu014-finalsoftware-review.json",
+      "bytes": 8079,
+      "sha256": "54b31e3861448dc827b23efff76d3aa2d6d03396076fd6f92a621ad3fc131b5a"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int013-gpu014-oracle-review.json",
+      "bytes": 4790,
+      "sha256": "a09482f29de381aa5ee28f38362efa833b126812d5b049469479de79457db8d8"
+    }
+  ],
+  "not_run": [
+    "Physical noncoherent; actual driver OOM/device-loss/unknown-idle injection",
+    "Original source frame/pose/evaluator/effective HumanClothes/normal-tangent/material parity",
+    "Original native PreparedSkin/cache/client bridge or animation playback",
+    "New Desktop publication, main merge, public release or old-GPU60FPS proof"
+  ],
+  "next": {
+    "content": "CONTENT014 source-only bounded HumanClothes controlled body-input witness",
+    "renderer": "GPU015 additive explicit material profile, preserve V1 legacy rejections/frozen evidence and Plan/Handle/Frame ABI",
+    "root": "B2 distinct bounded neutral cache + import producer + normal-client one-shot native CPU bridge, then original diagnostic draw",
+    "assignment_review": "Independent no P1/P2",
+    "assignments_dispatched": false
+  },
+  "dependency_versions_unchanged": true,
+  "runtime_publication_unchanged": true,
+  "worker_checkouts_not_modified_by_root": true
+}

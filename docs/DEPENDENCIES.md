@@ -1,9 +1,14 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 12 декабря 2026, B2B1 sourcef98ee465/treea0efa3f1,
+Контрольная точка: 12 декабря 2026, INT013 source761f8ecd/tree6f718862 equals
+tested candidate1a0c8d5b; C013/PR27 и G014/PR26 приняты,1189ordinary/fmt/Clippy/
+release/original/rootHW/7affected+1legacy/independent audits PASS;
+exactCI48919323608 SUCCESS. Следующие C014 source-only HumanClothes witness и
+G015 additive material+character composition; root cache/native/client отдельно.
+Предыдущий B2B1 sourcef98ee465/treea0efa3f1,
 1122ordinary/149no-default/fmt/Clippy/release/fresh pair repeat PASS,
 exactCI48897967539 SUCCESS. Paired source admission готов, native/cache/client
-bridge впереди. C013/PR27 и G014/PR26 готовы, combined integration ещё не принята.
+bridge впереди. На момент B2B1 C013/G014 были готовы; затем приняты через INT013.
 Предыдущий INT012 sourcec0b41d5d/treebb77cd06,
 1122ordinary/1001unique/121reused/fmt/Clippy/release/original/HW/readback PASS,
 exactCI48836004374 SUCCESS. CONTENT012/GPU013 приняты; следующие CONTENT013/GPU014.
@@ -53,8 +58,10 @@ PR14 mergef26f0cdc. CONTENT008/PR17 и GPU009/PR16 уже приняты чер�
 повторно их не запускать. CONTENT009/PR19 и GPU010/PR18 также приняты через
 INT009; CONTENT010/PR21 и GPU011/PR20 приняты через INT010, CONTENT011/PR23 и
 GPU012/PR22 — через INT011. CONTENT012 geometry и GPU013 same-compute-buffer→indexed graphics приняты.
-Следующие CONTENT013 (authored appearance refs) и GPU014 (reusable native position draw)
-имеют отдельные assignments/scopes; root GPU_SKIN_DRAW_V1 продолжает принятый
+CONTENT013 (authored appearance refs) и GPU014 (reusable native position draw)
+приняты через INT013. Следующие CONTENT014/GPU015 имеют отдельные scopes;
+CHARACTER_MATERIAL_DRAW_V1 добавляет explicit material profile, сохраняя legacyV1
+mixed refusals/frozen evidence. Root GPU_SKIN_DRAW_V1 продолжает принятый
 GPU_SKIN_POSITIONS_V1, не меняя compute math/fixtures/gates.
 CONTENT-006/GPU-007 приняты; AUDIOC4 подключил runtime context,
 cooked terrain/source filtering/phase/contact audio adapter к обычному запуску.
@@ -84,9 +91,9 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Runtime surface cache | C1 exactscene/C2 4tiles/C4 collision+witness hashes; immutable settled-static-intact, dense lookup; normal client consumer | General runtime state evaluator/region activation/mutations/editor/holiday context | Владелец — ведущий; COLLISION_SURFACES; cache/surfaces/runtime.rs; client/audio/contacts.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
-| Character import | C009..C011, C012 immutable source geometry652V/1830I/authoredN2/N4 and41412B/e5fd9483 repeat; unchanged C008..C011 | C013 authored material/texture-object joins; native source/cache/frame bridge and evaluator separate | assignments/CONTENT-013.md; reports/2026-12-12-integration-12.json |
+| Character import | C009..C012 source geometry; C013 authored Material/Texture-object joins accepted,2fresh23626B/35d0936a and oldC008..C012 unchanged | C014 source-only HumanClothes body-input witness; effective appearance/resource identities/shader defaults/native cache/frame/evaluator separate | assignments/CONTENT-014.md; reports/2026-12-12-integration-13.json |
 | Native rig math/source | CHAR-RIG001A/B1 native position kernel + immutable source descriptor/proof; B2A coherent native instance109f2513/CI48797127375; B2B1 paired same-live C010/C012 source admissionf98ee465/CI48897967539 PASS | Native geometry association/basis conversion/cache/client bridge pending; runtime renderer frame/default-vs-bind/clip evaluator/normal-tangent still separate. B2B1 retains existing C012 positions/authored N2/N4 without cloning geometry or introducing production engine/decoder edges | rig_source.rs/from_audit; engine/rig; contracts/SOURCE_RIG_V1.md; contracts/NATIVE_RIG_V1.md; contracts/RIG_INSTANCE_V1.md; reports/2026-12-12-source-pair.json |
-| BRDF/skin GPU calibration | G010..G013 independent compute/raster/same-buffer skin draw/software+hardware/guards/repeat/validation/sync PASS | GPU014 reusable native CPU position/tint production-compiled opt-in; original variants/frame/lighting/normals separate | contracts/CHARACTER_DRAW_V1.md; assignments/GPU-014.md; reports/2026-12-12-integration-12.json |
+| BRDF/skin GPU calibration | G010..G013 independent compute/raster; G014 reusable existingRenderer CPU position/tint path accepted, root11captures/486pixels/validation0 PASS | G015 additive explicit MaterialScene+character composition with oldV1refusals; root original source/cache/frame bridge and variants/lighting/normals separate | contracts/CHARACTER_DRAW_V1.md; contracts/CHARACTER_MATERIAL_DRAW_V1.md; assignments/GPU-015.md; reports/2026-12-12-integration-13.json |
 | Terrain grid/visual fidelity | Source4m/65² height samples и native diagonal; canonical cache/preview/engine grid fix TERRAIN-QA001A | Cross-crate/original proof PASS:846ordinary,4225heights/1028edges/24576vertices; source262d75e exactCI4/4, release/startup/frozen/entry PASS. Custom shader filter/variant/golden и Unity interpolation ещё не подтверждены | TERRAIN.md; cache.rs Terrain; preview.rs; original_terrain_grid.rs; reports/2026-12-11-landscape-source.md; reports/2026-12-11-terrain-grid.json |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,

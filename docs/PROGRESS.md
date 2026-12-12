@@ -10,6 +10,24 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- INT013 принят: source761f8ecd/tree6f718862 equals tested candidate1a0c8d5b;
+  C013/PR27head88bb4115→merge761f8ecd и G014/PR26head4ede1d5→merge5efb4e2b.
+  1189ordinary/1057unique/132reused/46ignored (56newunique/67invocations),fmt/
+  Clippy54.02s/release3m23s/132policy PASS; worker+ready CI4/4SUCCESS, exact
+  sourceCI48919323608 Windows/Ubuntu-software-Vulkan/MSRV1.88 SUCCESS.
+  C013 root2fresh23626B/SHA35d0936a in206.78s: same authored1Material/3Texture
+  object identities/1Shader/9texenv/6null; oldC008..C012 and4sourcehashes unchanged.
+  G014 root existingRenderer1.99s:11captures/17snapshots/9frames/18indexed draws,
+  same GPU resources/indices, rejected inputs/replacement/recovery/resize PASS;
+  validation0errors0warnings/syncON. Independent11PNG/486pixels/40guarddigests/
+  10exported summaries/f64 PASS, maxRGB0 vsfixed2;7remaining live snapshots not
+  independently reconstructed.7affected GPU tests14.02s +legacy capture2.13s PASS.
+  Physical noncoherent/real driver faults NOT RUN; original frame/pose/evaluator/
+  effective clothing/normal-tangent/parity/cache/client consumption впереди.
+  Desktop/entrypoint/audio publication прежняя. [Receipt INT13](reports/2026-12-12-integration-13.json).
+  Следующие C014 source-only HumanClothes witness и G015 additive material-profile
+  composition;257policy cases PASS, independent assignment review безP1/P2.
+  Starting exact assignment/policy SHA передаётся существующим чатам №2/№3 после CI.
 - CHAR-RIG001B2B1 принят: sourcef98ee465/treea0efa3f1, immutable SourceRig и
   C012 geometry возвращаются одной парой из одного live C010 snapshot; sealed
   layout proof/pins прежние.1122ordinary/1001unique/121reused/43ignored,
@@ -20,10 +38,8 @@
   pushCI48897967539 Windows/Ubuntu-software-Vulkan/MSRV1.88 SUCCESS.
   Native conversion/cache/client/frame/evaluator ещё впереди; Desktop прежний.
   [Receipt B2B1](reports/2026-12-12-source-pair.json).
-  C013/PR27head88bb4115 и G014/PR26head4ede1d5 готовы к интеграции: exact
-  workerCI4/4SUCCESS, read-only code review и independent saved evidence PASS.
-  Их combined code/root original/GPU checks ещё не выполнялись; новые задания
-  не отправлены до принятия интеграции, повторных назначений C013/G014 нет.
+  На момент B2B1 C013/G014 были готовы к интеграции; позднее приняты через INT013
+  выше. Выполненные Task IDs не повторять.
 - INT012 принят: CONTENT012/PR24head7c48c425→mergec0b41d5d и GPU013/PR25head9a3a53ca
   →merge4b9f3a1b; independent content/Vulkan/f64 reviews безP1/P2. Sourcec0b41d5d/
   treebb77cd06 equals testedcandidatea5449f9c;1122ordinary/1001unique/121reused,

@@ -140,34 +140,33 @@ SDK и соответствующего официального контент�
   exactCI48732207228 SUCCESS; повторно их не выдавать. CONTENT011/PR23 и
   GPU012/PR22 приняты через INT011: sourcee0c2abee/treea4262aee, merged-source
   CI48760341732 SUCCESS. CONTENT012/PR24 и GPU013/PR25 приняты через INT012:
-  sourcec0b41d5d/treebb77cd06, exactCI48836004374 SUCCESS. Новые назначения:
-  №2 CONTENT-013 — authored renderer/material/texture-object associations, с явным
-  HumanClothes runtime override blocker; №3 GPU-014 — reusable native indexed
-  position/tint draw в существующем Renderer по CHARACTER_DRAW_V1.
-  Полные тексты: docs/assignments/CONTENT-013.md и GPU-014.md. Готового нового
-  source/cache/native/frame API не предполагается: №3 реализует свой draw API,
-  №1 делает source/instance bridge отдельно. Accepted GPU012/13 math/WGSL/SPV/
-  codec/oracles/fixtures/gates immutable. GPU014 получает CPU SkinOutput positions;
-  production device selection GRAPHICS/Vulkan1.0 сохраняется. Original frame,
-  appearance, normal/tangent и shader parity этим не объявляются готовыми.
-  Shared source/native DTO/cache, manifests/CI и общие контракты у ведущего.
-  Готового нового общего codec API не предполагается. Production изменения только
-  в exact GPU014 whitelist/CHARACTER_DRAW_V1; остальные production paths закрыты.
-  Границы смотреть в TASKS. GPU-007/008 приняты; existing production shader paths
-  и shared DTO не менять до отдельного контракта GPU-005. Новый character.wgsl
-  и optional character path разрешены только GPU014/CHARACTER_DRAW_V1.
-  Существующие scene.wgsl и legacy shader path сохраняются. Cargo/CI/main/cache
-  остаются у ведущего. №1 подключил AUDIO-001B2C4: query/surface cache/contact
-  adapter; текущий receipt docs/reports/2026-12-11-audio-contacts.json.
-  №2 не меняет audio_inventory/ и
-  bundle/audio_audit*, assets/src/main.rs: surface mapping делается в своих
-  отдельных модулях. CLI routing assets временно принадлежит ведущему; №2 может
-  менять только appearance module/test и thin import/export/orchestration по
-  whitelist CONTENT013; старые geometry/preflight/curves/rootBone/pins immutable.
-  Own notes только STATUS.md, CONTENT-013.md и content013/. assets/lib.rs/bundle.rs
-  не входят в scope. Shared helper surface_import/effective.rs зарезервирован
-  ведущему: только расширение внутренней видимости существующего parser API для
-  terrain cache, без дублирования parser и изменения source semantics.
+  sourcec0b41d5d/treebb77cd06, exactCI48836004374 SUCCESS. CONTENT013/PR27 и
+  GPU014/PR26 приняты через INT013: source761f8ecd/tree6f718862, tested candidate
+  1a0c8d5b с тем же tree; receipt docs/reports/2026-12-12-integration-13.json.
+  Новые назначения: №2 CONTENT-014 — source-only HumanClothes body-input witness
+  для явного controlled post-Awake/full-apply profile, без runtime appearance;
+  №3 GPU-015 — additive MaterialScene+character composition по отдельному
+  CHARACTER_MATERIAL_DRAW_V1. Полные тексты: docs/assignments/CONTENT-014.md и
+  GPU-015.md. Exact starting SHA опубликованного assignment/policy commit ведущий
+  передаёт в сообщении; workers только clean ff-only без fetch/lazy-fetch.
+  Старые install_character/draw_with_character сохраняют legacy V1 и MaterialScene
+  rejection. Новые install_material_character/draw_material_with_character имеют
+  explicit material profile, shared implementation и полный live allocation count.
+  Character Plan/Handle/Frame ABI, backend, G014 tests/frozen evidence и shaders
+  закрыты; new composition не добавляет allocations/uploads/submits сама по себе.
+  Production hunks только renderer.rs и узкие readonly allocation getters в
+  materials.rs/textures.rs/lighting.rs; два новых character_material tests модуля.
+  Device selection GRAPHICS/Vulkan1.0, existing material templates/math/shaders/
+  legacy paths, accepted GPU012..014 oracles/fixtures/gates immutable. GPU005 open.
+  №2 пишет только own STATUS.md, CONTENT-014.md и content014/; Rust/import/cache
+  paths закрыты. SDK/Steam readonly; missing shader blob не подменять другой версией.
+  №3 own notes только STATUS.md, GPU-015.md, gpu015/. build.rs/imported_gpu/CI/Cargo/
+  main/source/native adapter/shared DTO/cache/normal-tangent не входят в scope.
+  №1 продолжает B2 bounded source/native/cache/normal-client bridge отдельно;
+  original frame/pose/evaluator/effective clothing/parity пока не доказаны.
+  AUDIO-001B2C4 и published terrain-grid-262d75e прежние; source/cooked surface
+  helpers и client orchestration остаются у ведущего. Границы смотреть в TASKS
+  и tools/agent-scopes.json; широкая роль не расширяет whitelist.
 - Личные checkpoint-заметки вести в `docs/agents/agent-2/` или `agent-3/`:
   Task ID, base/head SHA, сделано, точные проверки, границы и следующий шаг.
   Не править общий журнал параллельно; ведущий переносит принятый результат.
@@ -185,7 +184,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-013` либо `Task: GPU-014`. CI проверяет владельца путей,
+  `Task: CONTENT-014` либо `Task: GPU-015`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный

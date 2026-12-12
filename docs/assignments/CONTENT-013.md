@@ -1,3 +1,8 @@
+> Архив: принято через INT013, source761f8ecd/tree6f718862.
+> CONTENT013/PR27 и GPU014/PR26 завершены; не повторять.
+> Новые назначения: CONTENT-014.md и GPU-015.md.
+> Приёмка: ../reports/2026-12-12-integration-13.json.
+
 # CONTENT-013 — authored character material slots and texture-reference joins
 
 Назначено после принятого INT012 / CONTENT012 PR24 и GPU013 PR25.

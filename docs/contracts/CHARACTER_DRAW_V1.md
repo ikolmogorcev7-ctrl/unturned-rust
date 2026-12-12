@@ -1,5 +1,10 @@
 # CHARACTER_DRAW_V1 — reusable native indexed position draw
 
+GPU014/V1 is accepted through INT013. Its legacy entrypoints and MaterialScene
+rejections remain unchanged. The separate additive material profile is specified
+by [CHARACTER_MATERIAL_DRAW_V1](CHARACTER_MATERIAL_DRAW_V1.md), with new explicit
+entrypoints; it does not reinterpret this contract or frozen GPU014 evidence.
+
 Root contract published after accepted INT012 (CONTENT012/PR24 and GPU013/PR25).
 Record the exact published assignment/policy foundation base before implementation. This describes APIs to IMPLEMENT in GPU014; no ready root Rust API
 is assumed. Source/native geometry admission and original frame/pose remain root

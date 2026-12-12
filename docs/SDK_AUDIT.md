@@ -272,3 +272,15 @@ typed C010/C012 bytes, numeric bits в памяти и четырёх исход
 Ни animation sample, ни original Renderer frame, effective HumanClothes state,
 native PreparedSkin или gameplay draw не выведены из prefab defaults.
 [Receipt B2B1](reports/2026-12-12-source-pair.json).
+
+## INT013: authored material associations и native draw — 12 декабря 2026
+
+C013 same-source joins проверяют renderer/owner/reverse membership/Mesh/ordered
+palette/static-batch profile и authored slot0/submesh0→один Material21. Public
+reader transient arrays512 отделены от post-reader texture-env32/ref64 admission
+до target resolution/hash/retention. Root repeat сохранил C008..C012 и4sourcehashes.
+HumanClothes.Awake override не очищен: следующим C014 исследуется explicit
+body-input/apply recipe. Texture sampler/color-space, skipped DoubleSidedGI и
+shader defaults остаются NotAdmitted. G014 рисует synthetic native CPU positions
+с explicit tint; original frame/pose/evaluator/effective clothing/parity отдельно.
+[Receipt INT13](reports/2026-12-12-integration-13.json).
