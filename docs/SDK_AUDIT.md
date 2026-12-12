@@ -284,3 +284,14 @@ body-input/apply recipe. Texture sampler/color-space, skipped DoubleSidedGI и
 shader defaults остаются NotAdmitted. G014 рисует synthetic native CPU positions
 с explicit tint; original frame/pose/evaluator/effective clothing/parity отдельно.
 [Receipt INT13](reports/2026-12-12-integration-13.json).
+
+## INT014 — 12 декабря 2026
+
+C014 source-only recipe проверяет pinned HumanClothes input/write ordering;
+null writes и requested face keys не превращены в texels/runtime identities.
+Missing pinned StandardClothes shader не получен и не подменён. G015 additive
+native renderer composition использует прежние shaders/templates/ABI; new synthetic
+positions/tints не выдаются за original actor. Original payload/PNGhex/raw receipts
+остаются на D. Source dc38f612/tree d8c55d92, no dependencies/schema changes.
+[Receipt INT14](reports/2026-12-12-integration-14.json). C015 далее читает только
+config/core source identities; G016 observability не переносит SDK mechanics.

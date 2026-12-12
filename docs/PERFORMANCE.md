@@ -283,3 +283,15 @@ output buffers —24*V=1200000bytes. Не включены Vec/Arc/allocator/dri
 и подготовка общего game/editor пути. Source adapter, animation evaluation,
 GPU skinning и normals/tangents имеют отдельные критерии. CI проверяет численную
 корректность, но не заменяет будущий workload profile или original visual proof.
+
+## INT014 — material-world/character composition, 12 декабря 2026
+
+Shared Renderer/pass/depth/fence сохраняет resident world и character index buffers;
+composition не добавляет submissions/allocations, existing position writes прежние.
+Root hardware:4characterbuffers668logical/672requested-allocationB, device allocation
+counts10unlit/11Lambert, afterremove6/7; prospectiveold+candidate14/15. Failed candidate
+7actualallocations1192B отличается от8prospective1344B. Material payload/actualbytes
+раздельны: actual queried material sizes unavailable в G015, G016 следующий.
+8captures/backend240324B<=452704B,24snapshot charges; independently replayed лишь
+4exported summaries/16digests. Build/test wall timings в receipt не FPS/benchmarks.
+Old-GPU1080p60FPS target остаётся непроверенным; Desktop terrain-grid-262d75e прежний.

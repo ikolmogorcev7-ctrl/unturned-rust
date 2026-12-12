@@ -1,5 +1,7 @@
 # CONTENT-014 — HumanClothes body-input witness
 
+ЗАВЕРШЕНО И ПРИНЯТО через INT014 source dc38f612/tree d8c55d92, CI48954490259 SUCCESS4/4. Это историческое назначение; не выполнять повторно. Следующие задания CONTENT-015/GPU-016 имеют отдельные scopes/contracts.
+
 Task: CONTENT-014
 Owner: Agent2
 Assigned foundation base: `полный SHA опубликованного assignment/policy commit из сообщения ведущего (потомок INT013 source761f8ecd)`

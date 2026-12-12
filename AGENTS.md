@@ -143,25 +143,25 @@ SDK и соответствующего официального контент�
   sourcec0b41d5d/treebb77cd06, exactCI48836004374 SUCCESS. CONTENT013/PR27 и
   GPU014/PR26 приняты через INT013: source761f8ecd/tree6f718862, tested candidate
   1a0c8d5b с тем же tree; receipt docs/reports/2026-12-12-integration-13.json.
-  Новые назначения: №2 CONTENT-014 — source-only HumanClothes body-input witness
-  для явного controlled post-Awake/full-apply profile, без runtime appearance;
-  №3 GPU-015 — additive MaterialScene+character composition по отдельному
-  CHARACTER_MATERIAL_DRAW_V1. Полные тексты: docs/assignments/CONTENT-014.md и
-  GPU-015.md. Exact starting SHA опубликованного assignment/policy commit ведущий
-  передаёт в сообщении; workers только clean ff-only без fetch/lazy-fetch.
-  Старые install_character/draw_with_character сохраняют legacy V1 и MaterialScene
-  rejection. Новые install_material_character/draw_material_with_character имеют
-  explicit material profile, shared implementation и полный live allocation count.
-  Character Plan/Handle/Frame ABI, backend, G014 tests/frozen evidence и shaders
-  закрыты; new composition не добавляет allocations/uploads/submits сама по себе.
-  Production hunks только renderer.rs и узкие readonly allocation getters в
-  materials.rs/textures.rs/lighting.rs; два новых character_material tests модуля.
-  Device selection GRAPHICS/Vulkan1.0, existing material templates/math/shaders/
-  legacy paths, accepted GPU012..014 oracles/fixtures/gates immutable. GPU005 open.
-  №2 пишет только own STATUS.md, CONTENT-014.md и content014/; Rust/import/cache
-  paths закрыты. SDK/Steam readonly; missing shader blob не подменять другой версией.
-  №3 own notes только STATUS.md, GPU-015.md, gpu015/. build.rs/imported_gpu/CI/Cargo/
-  main/source/native adapter/shared DTO/cache/normal-tangent не входят в scope.
+  CONTENT014/PR29 и GPU015/PR28 приняты через INT014 source dc38f612/tree d8c55d92,
+  exact CI48954490259 SUCCESS4/4. Новые назначения: №2 CONTENT-015 — exactly2 face0
+  source Texture2D identity chains по FACE0_RESOURCE_IDENTITIES_V1; №3 GPU-016 —
+  successful material allocation bytes по MATERIAL_ALLOCATION_BYTES_V1.
+  Полные тексты: docs/assignments/CONTENT-015.md и GPU-016.md. Exact starting SHA
+  опубликованного assignment/policy commit ведущий передаёт после зелёного CI;
+  workers только clean ff-only без fetch/lazy-fetch.345policy cases PASS.
+  №2 новые face_resources.rs/face_resources/** и только thin pub mod export в
+  character.rs; same public readers, bounded immutable serialized Regions,
+  no old loader/index mutation, pixels/runtime appearance или source proof token.
+  Duplicate portable serialized basenames отвергать до index/resolution.
+  №3 narrow size/bookkeeping/getters в materials/textures/lighting, summary wrapper
+  и test registrations в renderer.rs, два новых material_memory test modules.
+  Material categories отдельно от main/depth/readback/character; zero new PNG.
+  Own notes: №2 STATUS/CONTENT-015/content015; №3 STATUS/GPU-016/gpu016.
+  Frozen G014/G015 tests/fixtures/notes, backend/ABI/all shaders и old import paths
+  закрыты. build.rs/imported_gpu/CI/Cargo/main/source/native adapter/shared DTO/
+  cache/normal-tangent/engine не входят в worker scopes. GPU005 остаётся open.
+  SDK/Steam readonly; missing pinned shader не подменять другой версией.
   №1 продолжает B2 bounded source/native/cache/normal-client bridge отдельно;
   original frame/pose/evaluator/effective clothing/parity пока не доказаны.
   AUDIO-001B2C4 и published terrain-grid-262d75e прежние; source/cooked surface
@@ -184,7 +184,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-014` либо `Task: GPU-015`. CI проверяет владельца путей,
+  `Task: CONTENT-015` либо `Task: GPU-016`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный

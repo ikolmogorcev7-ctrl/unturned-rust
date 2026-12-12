@@ -10,6 +10,19 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- INT014 принят: source dc38f612/tree d8c55d92 равен tested candidate b5ad4a26.
+  G015/PR28 headbd6db117→merge3894789f, C014/PR29 head48bb4928→mergedc38f612;
+  independent code/source/replay reviews без открытых P1/P2. Worker/ready CI4/4
+  SUCCESS; exact merged-source PR CI48954490259 —4/4SUCCESS.
+  1242ordinary/1104unique/138reused/48ignored, fmt/Clippy23.82s/release19.54s,
+  root G015 hardware1.06s +8affected/1legacy GPU PASS, validation0errors/0warnings.
+  Independent root/SW replay:8PNG/432pixels/16guarddigests/backend, maxRGB0/1
+  при fixed2. Только4exported summaries независимы; остальные live snapshots,
+  world before/after и old-install totals — producer assertions. C014 source-only
+  9writes/6null/2requestedfacekeys/11dirtygroups не доказывают runtime appearance.
+  [Receipt INT14](reports/2026-12-12-integration-14.json). C015 face0 source identities
+  и G016 successful material allocation bytes опубликованы для следующего dispatch;
+  345ownership cases PASS. Root следующий B2B2B live-pair exporter, затем B2B2C.
 - CHAR-RIG001B2B2A принят: source937f0bdd/treec5c0cef4, отдельный immutable
   position-only cache/model/codec без engine/Unity decoder в normal dependencies.
   Новый canonical binary format UPOSCHR1/version1 с48B header и SHA256; старые
@@ -26,8 +39,7 @@
   ownership skipped on push). [Receipt](reports/2026-12-12-character-cache.json).
   Exporter/atomic file publication/client/native pose/draw ещё не реализованы;
   original decode/GPU/gameplay локально не повторялись без изменения этих путей.
-  C014/PR29head48bb4928 и G015/PR28headbd6db117 готовы, exact workerCI4/4SUCCESS
-  и independent source/code review PASS; combined integration/rootG015 ещё впереди.
+  C014/PR29 и G015/PR28 после этого приняты через INT014 выше; не повторять.
 - INT013 принят: source761f8ecd/tree6f718862 equals tested candidate1a0c8d5b;
   C013/PR27head88bb4115→merge761f8ecd и G014/PR26head4ede1d5→merge5efb4e2b.
   1189ordinary/1057unique/132reused/46ignored (56newunique/67invocations),fmt/
@@ -1959,3 +1971,25 @@ original151.23s, exactCI48897967539 SUCCESS. Проверены только sou
 подключены. GPU/gameplay/audio локально не повторялись без изменения этих путей.
 Следующий root этап — проверенная интеграция готовых C013/G014, затем отдельный
 bounded cache/normal-client bridge. [Receipt](reports/2026-12-12-source-pair.json).
+
+## INT014: material-world/character и source body inputs — 12 декабря 2026
+
+Source dc38f6123553b1c4abb26d3972d2f8f7f25cac6524c3b8d3535f41e49317bb84,
+tree d8c55d9299e40afdf928fb7e45aa31a9b6b3c5b194204f2aa71c65308a695c70
+равен candidate b5ad4a26828a1a857d924e718ed35f45fecf529801b9ed609ecd04d3e46b32e1.
+G015/PR28→3894789f и C014/PR29→dc38f612 приняты последовательно; main/PR1draft
+не объединены.1242ordinary/1104unique/138reused/48ignored/fmt/Clippy/release,
+root fresh hardware/newchild+8affected+legacy и independent replay PASS.
+Exact worker+ready CI4/4SUCCESS; source PRCI48954490259 fourjobs SUCCESS.
+C014 inspected helper дважды дал4097B/SHA5dd288b3;8pinnedfiles239779B/17anchors/
+10keys/28calls/9bodywrites(6null+2requestedfacekeys+skincolor)/11dirtygroups/9negatives.
+Это controlled explicitfullapply recipe: initializer remoteThird/isServer=false
+сам apply не вызывает. Actual texture/defaulttexel/runtime completion не доказаны.
+G015 сохраняет oldV1refusal, shared camera/depth/pass/fence и full device count.
+Root8PNG/432pixels/16digests/fixedRGB2 PASS(max0), savedSW replay max1. Только
+4exported summaries независимы; unexported live/world/oldinstall totals отдельно.
+Character668logical/672allocatedB HW; material actual allocation bytes пока unavailable.
+Physicalnoncoherent/realdriverfaults/originalframe/pose/evaluator/effectiveclothing/
+normal-tangent/parity open. B2B2A binarycache сохранён; exporter/client далее.
+Receipt reports/2026-12-12-integration-14.json. Следующие C015/G016 contracts/scopes
+опубликованы,345policyPASS; dispatch после exactCI. Root продолжает B2B2B.

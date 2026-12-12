@@ -6,12 +6,19 @@
 
 ## Проверенная база
 
+INT014 принят: source dc38f612/tree d8c55d92 equals tested candidate b5ad4a26.
+G015/PR28→merge3894789f; C014/PR29→mergedc38f612; worker+ready CI4/4SUCCESS,
+exact sourceCI48954490259 SUCCESS4/4.1242ordinary/1104unique/138reused/48ignored,
+fmt/Clippy/release/root hardware/8affected+legacy/independent replay PASS.
+[Receipt INT14](reports/2026-12-12-integration-14.json). Следующие CONTENT015
+и GPU016 опубликованы в отдельных assignments/contracts; dispatch только после
+exact assignment/policy CI.345scope cases PASS. Root B2B2B exporter, затем B2B2C.
+
 CHAR-RIG001B2B2A source937f0bdd/treec5c0cef4 принят: neutral canonical binary
 position cache/model/codec,41new/1230ordinary/190no-default/fmt/Clippy/release PASS,
 sourceCI48940403209 SUCCESS. [Receipt](reports/2026-12-12-character-cache.json).
-C014/PR29head48bb4928 и G015/PR28headbd6db117 завершены и готовы к приёмке,
-exact workerCI4/4 и independent source/code review PASS. Не повторять назначения;
-новые C015/G016 выдавать после root combined acceptance. Root B2B2B exporter,
+C014/PR29head48bb4928 и G015/PR28headbd6db117 приняты через INT014 выше.
+Не повторять назначения. Root B2B2B exporter,
 затем B2B2C normal-client CPU bridge; source/native/frame/evaluator отдельно.
 
 INT013 принят: source761f8ecd/tree6f718862 равен tested candidate1a0c8d5b.
@@ -23,7 +30,7 @@ SUCCESS, push ownership skipped. Independent source/Vulkan/oracle reviews без
 [Receipt INT13](reports/2026-12-12-integration-13.json). Следующие C014 source-only
 HumanClothes body-input witness и G015 additive material+character composition;
 Exact start commitcf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a
-передан existing чатам №2/№3; C014/G015 active. Assignment pushCI48924466957 и
+передан existing чатам №2/№3; теперь C014/G015 приняты через INT014. Assignment pushCI48924466957 и
 PRCI48924472709 SUCCESS,257local cases PASS. Root B2 cache/native/client отдельно.
 
 CHAR-RIG001B2B1 sourcef98ee465/treea0efa3f1 принят: fresh paired SourceRig/C012,
@@ -147,23 +154,24 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 
 ### Владение файлами
 
-Текущие разрешения относятся только к CONTENT014/GPU015; широкая роль
+Текущие разрешения относятся только к CONTENT015/GPU016; широкая роль
 «контент» или «графика» не разрешает менять соседние файлы.
 
-№2/CONTENT014: только docs/agents/agent-2/STATUS.md, CONTENT-014.md, content014/.
-Source-only explicit HumanClothes input/dirty/property/resource recipe, не runtime
-appearance и не новый helper ради формального наличия кода. Все Rust/import/cache
-paths закрыты; missing pinned shader не подменять другой ревизией/guess defaults.
-№3/GPU015: renderer.rs additive material-profile integration; materials.rs/textures.rs/
-lighting.rs только narrow readonly live allocation getters; новые character_material_
-tests.rs/character_material_gpu_tests.rs. Own notes ONLY STATUS.md, GPU-015.md, gpu015/.
-Старые V1 install/draw MaterialScene rejections и frozen G014 tests сохраняются;
-новые explicit material entrypoints используют shared internal path. Старый
-character backend/Plan/Handle/Frame ABI/WGSL/GPU012..014 math/oracles/fixtures/notes,
-material templates/shaders, build/imported_gpu/scene/main/Cargo/CI/cache закрыты.
-Новых allocations/uploads/submits сама composition не создаёт; полный actual
-material+Renderer+old/candidate count проверяется до новых character/swapchain
-allocations. Прежние character steady4buffers/32MiB и peak8/64MiB сохранены.
+№2/CONTENT015: new face_resources.rs/face_resources/** и ровно thin export
+pub mod face_resources в character.rs; own STATUS/CONTENT-015/content015.
+Exactly2 face0 source object identities, same public readers, bounded immutable
+serialized Regions<=256MiB и class142 transient<=64MiB отдельно от RSS. Legacy
+BundleReader не менять: он теряет raw duplicates/null facts. Duplicate portable
+serialized basenames отвергать до reference index/resolution; no pixels/runtime.
+№3/GPU016: renderer.rs только summary wrapper/test registrations; owner fields,
+successful-allocation/free bookkeeping/getters в materials/textures/lighting;
+new material_memory_tests.rs/material_memory_gpu_tests.rs; own STATUS/GPU-016/gpu016.
+Material geometry/every image/optional light/retained staging отдельно, checked
+count/bytes; main/depth/readback/character исключены. Zero new captures/PNG.
+Frozen G014/G015 tests/notes/receipts, character/backend/ABI/shaders, old source
+modules, cache/main/Cargo/CI/engine закрыты. Full contracts/acceptance:
+assignments/CONTENT-015.md, GPU-016.md и contracts/FACE0_RESOURCE_IDENTITIES_V1.md,
+MATERIAL_ALLOCATION_BYTES_V1.md. SDK/Steam readonly; missing shader не подменять.
 Границы из `tools/agent-scopes.json` проверяются на полном diff PR, включая
 удалённую сторону переименования. Неизвестная ветка или чужой файл — ошибка.
 Ведущий делает предварительные изменения shared DTO/schema/manifests/main,
@@ -225,8 +233,11 @@ allocations. Прежние character steady4buffers/32MiB и peak8/64MiB сох
 | CONTENT-013 | №2 / принято, не повторять | INT012 | PR27head88bb4115→merge761f8ecd;45new tests, immutable authored slots/Material/Texture-object joins,2fresh23626B/35d0936a, oldC008..C012/source4hashes unchanged. RuntimeHumanClothesOverridePending preserved. |
 | GPU-014 | №3 / принято, не повторять | INT012, CHARACTER_DRAW_V1 | PR26head4ede1d5→merge5efb4e2b;11newCPUtests×2targets, existingRenderer CPU position/tint indexed draw;root11captures/486pixels/17snapshots/9frames/18draws/validation0 PASS. Original frame/appearance/GPUskinning отдельно. |
 | INT-013 | №1 / принято и проверено | C013,G014,B2B1 | Source761f8ecd/tree6f718862 equals candidate1a0c8d5b;1189ordinary/fmt/Clippy/release/original/rootHW/regressions/independent audits PASS; exactCI48919323608 SUCCESS. reports/2026-12-12-integration-13.json. |
-| CONTENT-014 | №2 / назначено | INT013, exact published assignment/policy base | Source-only bounded HumanClothes body-input witness: explicit controlled post-Awake/full-apply bare profile, setters/dirty/property/resource dependencies. No runtime identities/defaulttexels/helper implementation. assignments/CONTENT-014.md. |
-| GPU-015 | №3 / назначено | INT013, CHARACTER_MATERIAL_DRAW_V1, exact published base | Additive explicit MaterialScene+character composition; oldV1rejections/frozen tests retained, full resident allocation count and shared pass/camera/depth/fence, no shader/ABI changes. assignments/GPU-015.md. |
+| CONTENT-014 | №2 / принято, не повторять | INT013 | PR29 head48bb4928→mergedc38f612; source-only9writes/6null/2facekeys/11dirtygroups/28applysites, independent2RAM source reports4097B/5dd288b3. Runtime appearance отдельно. |
+| GPU-015 | №3 / принято, не повторять | INT013, CHARACTER_MATERIAL_DRAW_V1 | PR28 headbd6db117→merge3894789f;6CPU×2targets, shared material+character pass and complete allocation counts, root hardware/independentPNG+guards/CI PASS. OldV1/frozen evidence unchanged. |
+| INT-014 | №1 / принято и проверено | C014,G015,B2B2A | Sourcedc38f612/treed8c55d92 equals testedcandidateb5ad4a26;1242ordinary/fmt/Clippy/release/rootHW/8affected+legacy/independent audits PASS; exactCI48954490259 SUCCESS4/4. Receipt integration-14. |
+| CONTENT-015 | №2 / опубликовано, dispatch после CI | INT014, FACE0_RESOURCE_IDENTITIES_V1 | Two fixed face0 requests→sourceTexture2D identity chains; same public readers/bounded transient/duplicate+null+external outcomes; no pixels/runtime. assignments/CONTENT-015.md. |
+| GPU-016 | №3 / опубликовано, dispatch после CI | INT014, MATERIAL_ALLOCATION_BYTES_V1 | Retain successful material allocation sizes, readonly checked category summary and tiny lifecycle/direct requirements probe; no new PNG/shader/ABI/engine. assignments/GPU-016.md. |
 | CHAR-RIG-001 | №1 / math001A и source001B1 проверены; runtime впереди | Принятый CONTENT010; runtime frame/pose для original proof | CPU kernel и immutable source descriptor+generation готовы; default prefab TRS не подменяет bind pose. Geometry/normal-tangent/clip/client отдельно. contracts/NATIVE_RIG_V1.md и SOURCE_RIG_V1.md. |
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |
