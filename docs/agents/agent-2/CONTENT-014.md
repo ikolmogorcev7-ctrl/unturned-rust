@@ -121,8 +121,32 @@ rig-init frame/pose/bind/procedural blockers этим witness не закрыт�
 
 ## Проверки и публикация
 
-In progress: source inventory/anchors/recipe и независимые notes собраны; final verifier, policy, ownership,
-link/byte budgets и повторный receipt будут записаны после их фактического запуска.
-EnvironmentProbe PASS; Cargo/workspace/release/GPU/Unity/original decoder **NOT RUN**: задача source-only/docs-only.
-Точный tested head, результаты, команды и новый draft PR фиксируются в [STATUS](STATUS.md) и handoff receipt.
-Полные прежние тесты C008..C013 не выдаются за свежий proof.
+Локальные source/docs проверки PASS на tested head `ef2c086993ecca8a0912580f5e4e96b63522d229f4937ccec07dbedc54cc0bed`:
+8files/239779B, streaming SHA256 + Git blob/tree,17 anchors,10 keys,9 ordered writes,9 negative cases;
+257 policy cases, assigned-base→HEAD ownership и whitespace PASS. Два stdout receipt по4097B совпали:
+SHA256 `a49a30ba6b2dae3ac1f56be06940cbe9072c232357bef93ba662430bb939eb27`.
+Точный размер receipt указан также в [metadata receipt](content014/receipt.json); он относится к tested head до добавления handoff notes.
+80 pinned SDK source-link extents,27 reference definitions/28 uses и18 relative links проверены.
+Единственная ссылка вне восьми файлов — SDK LICENSE.txt: NotVerified, не читалась/не получалась.
+Conservative full output/string bytes125756 на tested head; final head повторно проверяется после notes.
+
+Exact повторяемые команды из assigned checkout (Node24.22.3, PowerShell; отчёты только own D):
+
+```powershell
+.\tools\dev.ps1 -Agent 2 -EnvironmentProbe
+$content014Node='C:\Users\User\.cache\codex-runtimes\codex-primary-runtime\dependencies\node\bin\node.exe'
+$content014Outputs='D:\UnturnedRust\agents\agent-2\outputs'
+& $content014Node .\docs\agents\agent-2\content014\verify-source.cjs > "$content014Outputs\content014-tested-v1.json"
+& $content014Node .\docs\agents\agent-2\content014\verify-source.cjs > "$content014Outputs\content014-tested-v2.json"
+Get-FileHash "$content014Outputs\content014-tested-v1.json","$content014Outputs\content014-tested-v2.json"
+& .\tools\tests\check-ownership.Tests.ps1
+& .\tools\check-ownership.ps1 -BaseRef cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a -HeadRef HEAD -HeadBranch codex/agent-2-content -PullRequestBody 'Task: CONTENT-014'
+git diff --check cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a HEAD
+```
+
+Фактические shell runs проверяли exit status каждого шага и равенство обоих hash; prefix tested сохранён,
+после handoff notes новый prefix final. Helper ничего не пишет, lookup/Unity не выполняет.
+EnvironmentProbe PASS; local Cargo/workspace/release/GPU/Unity/original decoder **NOT RUN**: source-only/docs-only.
+CI фиксируется по реальному run: текущая workflow не обещает docs-only skip. Старые C008..C013 тесты не свежий proof.
+Final documentation head/NEW draft PR — в PR body и own outputs/content014-handoff.json;
+[STATUS](STATUS.md) и receipt содержат exact tested head, без невозможной self-hash ссылки на собственный commit.
