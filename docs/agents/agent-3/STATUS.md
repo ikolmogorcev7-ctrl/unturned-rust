@@ -13,8 +13,11 @@ changes. EnvironmentProbe PASS own Agent3 D. PR26 verified merged/accepted INT01
 Read assignment/contract/current instructions; root owns source/cache/native/client
 bridge. Additive Legacy/Material typed route and actual live-owner allocation
 counts implemented; normal native-client check PASS22.09s without warnings.
-Five pure CPU tests prepared; tiny independent pre-GPU fixture reviewed. New GPU
-harness/capture plan in progress. CPU/workspace/release/GPU/software NOT RUN yet.
+6CPU tests PASS/1GPUignored; releaseworkspace PASS2m38s. Tiny independent fixture
+and controls prepared beforeGPU,8captures total/40snapshots668B/PNG4096B,
+bound452704B<4MiB; RGB2/alpha255/clear exact/3px center margin. Harness texture
+metadata type and Clippy iterator correction completed beforeGPU. Clippy/full
+workspace in progress; GPU/software NOT RUN yet. Source review noP1/P2.
 Old character ABI/backend/shaders/tests/frozen notes unchanged; new draft PR later.
 
 ## Предыдущий GPU-014 — принят PR26 / INT013

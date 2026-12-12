@@ -1,9 +1,9 @@
 //! GPU015 pure admission/accounting tests. No fake Renderer or Vulkan device.
+use super::character::{CharacterHandle, CharacterMeshInput, CharacterPlan};
 use super::{
     CharacterProfile, check_allocation_allowance, checked_live_allocation_count,
     validate_character_profile,
 };
-use super::character::{CharacterHandle, CharacterMeshInput, CharacterPlan};
 use glam::Mat4;
 use native_engine::rig::Affine;
 use std::sync::Arc;
@@ -76,19 +76,28 @@ fn material_character_allocation_allowance_checks_exact_and_near_capacity() {
     }
     assert!(check_allocation_allowance(old_and_other, 4, 11).is_err());
     let maximum_material = checked_live_allocation_count(&[0, 1, 1, 0, 1, 64, 1, 4, 4]).unwrap();
-    assert_eq!(check_allocation_allowance(maximum_material, 0, 76).unwrap(), 76);
+    assert_eq!(
+        check_allocation_allowance(maximum_material, 0, 76).unwrap(),
+        76
+    );
     assert!(check_allocation_allowance(maximum_material, 1, 76).is_err());
     // The recreate depth/readback check must also enforce the allowance when
     // no character is installed: material owners still occupy real allocations.
     // shared geometry1 + resident images3 + light1 + depth1 + readback1
     let material_without_character = checked_live_allocation_count(&[1, 3, 1, 1, 1]).unwrap();
     assert!(check_allocation_allowance(material_without_character, 1, 7).is_err());
-    assert_eq!(check_allocation_allowance(material_without_character, 1, 8).unwrap(), 8);
+    assert_eq!(
+        check_allocation_allowance(material_without_character, 1, 8).unwrap(),
+        8
+    );
 }
 
 #[test]
 fn material_character_allocation_arithmetic_rejects_overflow() {
-    assert_eq!(checked_live_allocation_count(&[u32::MAX, 0]).unwrap(), u32::MAX);
+    assert_eq!(
+        checked_live_allocation_count(&[u32::MAX, 0]).unwrap(),
+        u32::MAX
+    );
     assert!(checked_live_allocation_count(&[u32::MAX, 1]).is_err());
     assert!(checked_live_allocation_count(&[u32::MAX - 3, 2, 2]).is_err());
     assert_eq!(
@@ -101,11 +110,17 @@ fn material_character_allocation_arithmetic_rejects_overflow() {
 }
 
 fn native_plan() -> Arc<CharacterPlan> {
-    Arc::new(CharacterPlan::new([0x15; 32], &[CharacterMeshInput {
-        vertex_count: 3,
-        indices: &[2, 0, 1],
-        tint: [0.25, 0.5, 0.75, 1.],
-    }]).unwrap())
+    Arc::new(
+        CharacterPlan::new(
+            [0x15; 32],
+            &[CharacterMeshInput {
+                vertex_count: 3,
+                indices: &[2, 0, 1],
+                tint: [0.25, 0.5, 0.75, 1.],
+            }],
+        )
+        .unwrap(),
+    )
 }
 
 #[test]
@@ -117,17 +132,28 @@ fn material_character_reuses_existing_opaque_handle_identity_without_flags() {
     let other_renderer_marker = CharacterHandle::installed(Arc::clone(&plan));
     let equal_content_new_plan = CharacterHandle::installed(native_plan());
     assert!(installed.matches_installation(&shared));
-    for other in [&reinstalled_same_plan, &other_renderer_marker, &equal_content_new_plan] {
+    for other in [
+        &reinstalled_same_plan,
+        &other_renderer_marker,
+        &equal_content_new_plan,
+    ] {
         assert!(!installed.matches_installation(other));
     }
     assert!(Arc::ptr_eq(installed.plan(), reinstalled_same_plan.plan()));
-    assert_eq!(installed.plan().content_generation(), equal_content_new_plan.plan().content_generation());
+    assert_eq!(
+        installed.plan().content_generation(),
+        equal_content_new_plan.plan().content_generation()
+    );
     let positions = [[0., 0., 0.], [1., 0., 0.], [0., 1., 0.]];
     let slices: [&[[f32; 3]]; 1] = [&positions];
     let models = [Affine::IDENTITY];
     let frame = installed.frame(15, &slices, &models).unwrap();
     frame.validate_for(&shared, &Mat4::IDENTITY).unwrap();
-    for other in [&reinstalled_same_plan, &other_renderer_marker, &equal_content_new_plan] {
+    for other in [
+        &reinstalled_same_plan,
+        &other_renderer_marker,
+        &equal_content_new_plan,
+    ] {
         assert!(frame.validate_for(other, &Mat4::IDENTITY).is_err());
     }
     // CPU-only marker checks do not claim a Vulkan owner exists. Actual

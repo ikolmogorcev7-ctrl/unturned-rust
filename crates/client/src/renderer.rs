@@ -17,11 +17,11 @@ mod character;
 #[path = "renderer/character_gpu_tests.rs"]
 mod character_gpu_tests;
 #[cfg(test)]
-#[path = "renderer/character_material_tests.rs"]
-mod character_material_tests;
-#[cfg(test)]
 #[path = "renderer/character_material_gpu_tests.rs"]
 mod character_material_gpu_tests;
+#[cfg(test)]
+#[path = "renderer/character_material_tests.rs"]
+mod character_material_tests;
 #[cfg(test)]
 #[path = "renderer/character_tests.rs"]
 mod character_tests;
@@ -99,9 +99,15 @@ fn validate_character_profile(
 ) -> Result<()> {
     match (profile, has_material, has_legacy_geometry) {
         (CharacterProfile::Legacy, false, _) | (CharacterProfile::Material, true, false) => Ok(()),
-        (CharacterProfile::Legacy, true, _) => Err("Legacy character profile rejects MaterialScene".into()),
-        (CharacterProfile::Material, false, _) => Err("Material character profile requires MaterialScene".into()),
-        (CharacterProfile::Material, true, true) => Err("Material character profile rejects legacy geometry".into()),
+        (CharacterProfile::Legacy, true, _) => {
+            Err("MaterialScene+character mixing is unsupported".into())
+        }
+        (CharacterProfile::Material, false, _) => {
+            Err("Material character profile requires MaterialScene".into())
+        }
+        (CharacterProfile::Material, true, true) => {
+            Err("Material character profile rejects legacy geometry".into())
+        }
     }
 }
 #[derive(Clone, Copy)]
@@ -111,18 +117,28 @@ enum CharacterInput<'frame, 'data> {
 }
 impl<'frame, 'data> CharacterInput<'frame, 'data> {
     fn profile(self) -> CharacterProfile {
-        match self { Self::Legacy(_) => CharacterProfile::Legacy, Self::Material(_) => CharacterProfile::Material }
+        match self {
+            Self::Legacy(_) => CharacterProfile::Legacy,
+            Self::Material(_) => CharacterProfile::Material,
+        }
     }
     fn frame(self) -> &'frame CharacterFrame<'data> {
-        match self { Self::Legacy(frame) | Self::Material(frame) => frame }
+        match self {
+            Self::Legacy(frame) | Self::Material(frame) => frame,
+        }
     }
 }
 fn checked_live_allocation_count(parts: &[u32]) -> Result<u32> {
-    parts.iter().try_fold(0u32, |sum, &part| sum.checked_add(part).ok_or_else(|| "Live device allocation count overflow".into()))
+    parts.iter().try_fold(0u32, |sum, &part| {
+        sum.checked_add(part)
+            .ok_or_else(|| "Live device allocation count overflow".into())
+    })
 }
 fn check_allocation_allowance(live: u32, additional: u32, max: u32) -> Result<u32> {
     let total = checked_live_allocation_count(&[live, additional])?;
-    if total > max { return Err("No remaining device memory allocation allowance".into()); }
+    if total > max {
+        return Err("No remaining device memory allocation allowance".into());
+    }
     Ok(total)
 }
 static VALIDATION_ERRORS: AtomicUsize = AtomicUsize::new(0);
@@ -683,7 +699,10 @@ impl Renderer {
     }
 
     /// Explicit material-world composition; keeps legacy V1 admission unchanged.
-    #[allow(dead_code, reason = "Optional GPU015 entry point awaiting root consumer")]
+    #[allow(
+        dead_code,
+        reason = "Optional GPU015 entry point awaiting root consumer"
+    )]
     pub(crate) fn install_material_character(
         &mut self,
         plan: std::sync::Arc<CharacterPlan>,
@@ -770,22 +789,28 @@ impl Renderer {
             u32::from(self.memory != vk::DeviceMemory::null()),
             u32::from(self.depth_memory != vk::DeviceMemory::null()),
             u32::from(self.readback_memory != vk::DeviceMemory::null()),
-            self.textures.as_ref().map_or(0, Textures::live_memory_allocation_count),
-            self.material.as_ref().map_or(Ok(0), MaterialGpu::live_memory_allocation_count)?,
+            self.textures
+                .as_ref()
+                .map_or(0, Textures::live_memory_allocation_count),
+            self.material
+                .as_ref()
+                .map_or(Ok(0), MaterialGpu::live_memory_allocation_count)?,
         ])
     }
     fn character_allocation_room(&self) -> Result<()> {
         let limit = unsafe {
-                self.ctx
-                    .base
-                    .instance
-                    .get_physical_device_properties(self.ctx.physical)
-            }
-            .limits
-            .max_memory_allocation_count;
+            self.ctx
+                .base
+                .instance
+                .get_physical_device_properties(self.ctx.physical)
+        }
+        .limits
+        .max_memory_allocation_count;
         let live = checked_live_allocation_count(&[
             self.character_other_allocations()?,
-            self.character.as_ref().map_or(0, |gpu| gpu.allocation_count()),
+            self.character
+                .as_ref()
+                .map_or(0, |gpu| gpu.allocation_count()),
         ])?;
         check_allocation_allowance(live, 1, limit)?;
         Ok(())
@@ -832,9 +857,19 @@ impl Renderer {
         capture: Option<&Path>,
         frame: &CharacterFrame<'_>,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(geometry, eye, target, capture, true, Some(CharacterInput::Legacy(frame)))
+        self.draw_inner(
+            geometry,
+            eye,
+            target,
+            capture,
+            true,
+            Some(CharacterInput::Legacy(frame)),
+        )
     }
-    #[allow(dead_code, reason = "Optional GPU015 entry point awaiting root consumer")]
+    #[allow(
+        dead_code,
+        reason = "Optional GPU015 entry point awaiting root consumer"
+    )]
     pub(crate) fn draw_material_with_character(
         &mut self,
         eye: Vec3,
@@ -842,21 +877,42 @@ impl Renderer {
         capture: Option<&Path>,
         frame: &CharacterFrame<'_>,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(None, eye, target, capture, false, Some(CharacterInput::Material(frame)))
+        self.draw_inner(
+            None,
+            eye,
+            target,
+            capture,
+            false,
+            Some(CharacterInput::Material(frame)),
+        )
     }
     #[cfg(test)]
     pub(crate) fn character_live_allocation_counts_for_test(&self) -> Result<serde_json::Value> {
-        let material = self.material.as_ref().map_or(Ok(0), MaterialGpu::live_memory_allocation_count)?;
+        let material = self
+            .material
+            .as_ref()
+            .map_or(Ok(0), MaterialGpu::live_memory_allocation_count)?;
         let renderer = checked_live_allocation_count(&[
             u32::from(self.memory != vk::DeviceMemory::null()),
             u32::from(self.depth_memory != vk::DeviceMemory::null()),
             u32::from(self.readback_memory != vk::DeviceMemory::null()),
-            self.textures.as_ref().map_or(0, Textures::live_memory_allocation_count),
+            self.textures
+                .as_ref()
+                .map_or(0, Textures::live_memory_allocation_count),
         ])?;
         let character = self.character.as_ref().map_or(0, |g| g.allocation_count());
         let total = checked_live_allocation_count(&[renderer, material, character])?;
-        let max = unsafe { self.ctx.base.instance.get_physical_device_properties(self.ctx.physical) }.limits.max_memory_allocation_count;
-        Ok(serde_json::json!({"renderer":renderer,"material":material,"character":character,"total":total,"max":max}))
+        let max = unsafe {
+            self.ctx
+                .base
+                .instance
+                .get_physical_device_properties(self.ctx.physical)
+        }
+        .limits
+        .max_memory_allocation_count;
+        Ok(
+            serde_json::json!({"renderer":renderer,"material":material,"character":character,"total":total,"max":max}),
+        )
     }
     #[cfg(test)]
     pub(crate) fn fail_next_character_install_for_test(&mut self, allocation: u32) {
@@ -1429,7 +1485,11 @@ impl Renderer {
         character_input: Option<CharacterInput<'_, '_>>,
     ) -> Result<DrawOutcome> {
         if let Some(input) = character_input {
-            validate_character_profile(input.profile(), self.material.is_some(), geometry.is_some())?;
+            validate_character_profile(
+                input.profile(),
+                self.material.is_some(),
+                geometry.is_some(),
+            )?;
         }
         let character_frame = character_input.map(CharacterInput::frame);
         if self.character_submission_failed.get() {
