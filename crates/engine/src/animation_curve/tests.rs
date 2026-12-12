@@ -466,6 +466,40 @@ fn construction_preserves_input_and_owns_independent_immutable_key_storage() {
 
 #[test]
 fn constructor_probes_cover_real_reserve_capacity_and_zero_copy_failure_paths() {
+    // A bad last key must not hide an early allocation behind validation of
+    // the preceding 1023 keys. Exercise every field at the maximum count.
+    for field in FIELDS {
+        for bad in [f32::NAN, 1_000_001.0] {
+            let mut keys: Vec<_> = (0..1024).map(|i| key(i as f32, 0.0, 0.0, 0.0)).collect();
+            replace_field(&mut keys[1023], field, bad);
+            let mut probe = ConstructionProbe::default();
+            assert!(
+                ScalarHermiteCurve::try_new_with_probe(&keys, ConstructionFault::None, &mut probe)
+                    .is_err()
+            );
+            assert_eq!(probe.validated_keys, 1023);
+            assert_eq!(probe.reserve_attempts, 0);
+            assert_eq!(probe.reserve_calls, 0);
+            assert_eq!(probe.copied_keys, 0);
+            assert!(!probe.capacity_checked);
+        }
+    }
+    let mut late_duplicate: Vec<_> = (0..1024).map(|i| key(i as f32, 0.0, 0.0, 0.0)).collect();
+    late_duplicate[1023].time = 1022.0;
+    let mut late_probe = ConstructionProbe::default();
+    assert_eq!(
+        ScalarHermiteCurve::try_new_with_probe(
+            &late_duplicate,
+            ConstructionFault::None,
+            &mut late_probe
+        )
+        .err(),
+        Some(CurveError::NonIncreasingTime { index: 1023 })
+    );
+    assert_eq!(late_probe.validated_keys, 1023);
+    assert_eq!(late_probe.reserve_calls, 0);
+    assert_eq!(late_probe.copied_keys, 0);
+    assert!(!late_probe.capacity_checked);
     for keys in [
         Vec::new(),
         vec![key(f32::NAN, 0.0, 0.0, 0.0)],

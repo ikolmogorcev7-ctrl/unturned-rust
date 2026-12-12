@@ -134,3 +134,21 @@ their exact heads and results. Controlled reserve/capacity probes do not prove
 physical allocator OOM, RSS accounting or every allocator's allocation policy.
 No malformed private curve was fabricated to force defensive NonFiniteResult.
 No runtime, original-animation, Unity evaluator, GPU or performance claim.
+
+## Targeted follow-up: malformed final key before reservation
+
+Reviewed the later test-only addition to the constructor probe test. For each
+of the four fields it supplies 1024 keys, with only key index 1023 changed to
+NaN or 1000001. The preceding 1023 keys remain valid and strictly increasing.
+Each case observes exactly 1023 validated keys, zero reserve attempts, zero
+real reserve calls, zero copied keys and no post-reserve capacity check. The
+separate final duplicate-time case pins NonIncreasingTime at index 1023 and
+observes the same late preflight boundary with no reserve/copy. These cases
+close the early-versus-late validation coverage gap through the actual shared
+constructor body; they do not alter its arithmetic or error policy.
+
+The added assertion that the caller array differs after caller mutation makes
+the independent-storage test's setup observable, while the subsequent owned
+key bits and sample remain unchanged. No blocking finding in this test delta.
+The reviewer made no source edits and did not execute Cargo/GPU/Git commands;
+the parent owns the renewed unit/Clippy/workspace results.
