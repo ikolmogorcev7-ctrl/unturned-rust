@@ -24,6 +24,7 @@ mod io_tests;
 mod source;
 #[cfg(test)]
 mod tests;
+pub mod texture0;
 
 const SDK_PIN: &str = "c8f74c43e229e0510f246b17c0650c050ae0d203";
 const REQUEST_KEYS: [&str; 2] = ["Items/Faces/0/Texture.png", "Items/Faces/0/Emission.png"];

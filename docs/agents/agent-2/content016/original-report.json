@@ -1,0 +1,614 @@
+{
+  "schema": "FACE0_TEXTURE0_SOURCE_V1",
+  "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "scope": "Offline source metadata/basepixels only; no runtime appearance, encoding/sampling/gamma/defaults, Unity or native/cache/instance admission. Boolean values are public-reader logical u8!=0, not raw source bytes.",
+  "sources": [
+    {
+      "path": "Bundles/MasterBundle.dat",
+      "sha256": "e60f7b1280180944951b33f0754c4a5523add5794421ec9dea40a168206bf181",
+      "bytes": 571
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    }
+  ],
+  "requests": [
+    {
+      "requested_key": "Items/Faces/0/Texture.png",
+      "formatted_key": "Assets/CoreMasterBundle/Items/Faces/0/Texture.png",
+      "occurrences": [
+        {
+          "class142": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "1",
+            "class_id": 142,
+            "object_bytes": 3073988,
+            "object_sha256": "f56882bf9fffc433dd0cb5b65ca1201f179429ab395d627811dd1c2751d2ee13"
+          },
+          "ordinal": 3604,
+          "raw_key": "assets/coremasterbundle/items/faces/0/texture.png",
+          "raw_file_id": 0,
+          "raw_path_id": -4814103724627405627,
+          "preload_index": 33075,
+          "preload_size": 1,
+          "outcome": "UniqueTexture2D"
+        }
+      ],
+      "outcome": "UniqueTexture2D",
+      "target": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "-4814103724627405627",
+        "class_id": 28,
+        "object_bytes": 1488,
+        "object_sha256": "70a7efa429ef9245f0e917567035fbb6b0870884e7a0b20f1d8c65d117e8778f"
+      }
+    },
+    {
+      "requested_key": "Items/Faces/0/Emission.png",
+      "formatted_key": "Assets/CoreMasterBundle/Items/Faces/0/Emission.png",
+      "occurrences": [],
+      "outcome": "MissingContainer",
+      "target": null
+    }
+  ],
+  "closure_complete": false,
+  "source_stats": {
+    "caps": {
+      "compressed_bytes": 134217728,
+      "expanded_disk_bytes": 2147483648,
+      "frozen_serialized_bytes": 268435456,
+      "serialized_files": 4,
+      "blocks": 4096,
+      "entries": 4096,
+      "path_bytes": 4096,
+      "blocks_info_bytes": 16777216,
+      "lzma_memory_kib": 65536,
+      "metadata_bytes": 67108864,
+      "objects": 200000,
+      "regular_types_per_file": 2048,
+      "reference_types_per_file": 2048,
+      "type_tree_nodes": 500000,
+      "joint_raw_and_resolved_tt_strings": 33554432,
+      "reference_index_entries": 300000,
+      "resource_index_entries": 0,
+      "tt_string_partition": "Before each parser: half remaining joint allowance for raw buffers, remainder for resolved strings; conservative refusal is possible"
+    },
+    "compressed_bytes": 117317144,
+    "expanded_disk_bytes": 1440469139,
+    "blocks": 1,
+    "entries": 3,
+    "serialized_files": 1,
+    "resource_entries_not_materialized": 2,
+    "frozen_serialized_bytes": 181115235,
+    "metadata_bytes": 2873437,
+    "objects": 103554,
+    "regular_types": 75,
+    "reference_types": 0,
+    "type_tree_nodes": 10828,
+    "raw_tt_string_bytes": 38035,
+    "resolved_tt_string_bytes": 150745,
+    "reference_index_entries": 103555,
+    "resource_index_entries": 0,
+    "header_reader_calls": 1,
+    "serialized_parser_calls": 1,
+    "verified_entry_digests": 1,
+    "compressed_snapshot_dropped_before_parsing": true,
+    "frozen_before_first_parser": true,
+    "observations": [
+      {
+        "path": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "metadata_bytes": 2873437,
+        "objects": 103554,
+        "object_capacity": 103554,
+        "regular_types": 75,
+        "regular_type_capacity": 75,
+        "reference_types": 0,
+        "reference_type_capacity": 0,
+        "type_tree_nodes": 10828,
+        "type_tree_node_capacity": 10828,
+        "raw_tt_string_bytes": 38035,
+        "raw_tt_string_capacity": 38035,
+        "resolved_tt_string_bytes": 150745,
+        "resolved_tt_string_capacity": 150745,
+        "raw_tt_string_allowance": 16777216,
+        "resolved_tt_string_allowance": 16777216
+      }
+    ]
+  },
+  "container_stats": {
+    "class142_objects": 1,
+    "class142_bytes": 3073988,
+    "public_reader_calls": 1,
+    "transient_envelope_bytes_per_call": 38475520,
+    "metadata_hashed_bytes": 3073988,
+    "target_hashed_bytes": 1488,
+    "unique_target_objects": 1,
+    "selected_metadata_bytes": 5335,
+    "observations": [
+      {
+        "preload_count": 144105,
+        "preload_capacity": 144105,
+        "container_count": 14264,
+        "container_capacity": 14264,
+        "dependencies_count": 0,
+        "dependencies_capacity": 0,
+        "string_bytes": 980683,
+        "string_capacity_bytes": 980683
+      }
+    ],
+    "requested_preload_slots_per_call": 1000000,
+    "requested_container_slots_per_call": 100000,
+    "requested_dependency_slots_per_call": 4096,
+    "requested_class_version_slots_per_call": 4096,
+    "requested_string_bytes": 4096,
+    "requested_total_string_bytes_per_call": 8388608
+  },
+  "identity": {
+    "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+    "path_id": "-4814103724627405627",
+    "class_id": 28,
+    "object_bytes": 1488,
+    "object_sha256": "70a7efa429ef9245f0e917567035fbb6b0870884e7a0b20f1d8c65d117e8778f"
+  },
+  "raw": {
+    "tree_evidence": {
+      "nodes": 48,
+      "maximum_source_level": 4,
+      "raw_and_resolved_name_bytes": 1218,
+      "dynamic_reader_calls": 1,
+      "full_value_dropped_before_return": true,
+      "retained_metadata_accounted_bytes": 8365,
+      "maximum_object_bytes": 16384,
+      "maximum_embedded_nodes": 512,
+      "maximum_embedded_depth": 32,
+      "maximum_embedded_name_bytes": 32768,
+      "maximum_depth": 32,
+      "maximum_values": 4096,
+      "maximum_array_elements": 4096,
+      "maximum_string_bytes": 1024,
+      "maximum_typeless_bytes": 16384,
+      "maximum_byte_array_bytes": 16384,
+      "maximum_materialized_bytes": 1048576
+    },
+    "sampler_color_code_semantics": "Unknown native sampler/encoding interpretation; source integer codes and float32 bits only",
+    "fields": [
+      {
+        "path": "m_Name",
+        "present": true,
+        "schema_type": "string",
+        "schema_bytes": -1,
+        "value": {
+          "kind": "DisplayString",
+          "value": "Texture"
+        }
+      },
+      {
+        "path": "m_ForcedFallbackFormat",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 4
+        }
+      },
+      {
+        "path": "m_DownscaleFallback",
+        "present": true,
+        "schema_type": "bool",
+        "schema_bytes": 1,
+        "value": {
+          "kind": "LogicalBoolean",
+          "value": false
+        }
+      },
+      {
+        "path": "m_IsAlphaChannelOptional",
+        "present": true,
+        "schema_type": "bool",
+        "schema_bytes": 1,
+        "value": {
+          "kind": "LogicalBoolean",
+          "value": false
+        }
+      },
+      {
+        "path": "m_Width",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 16
+        }
+      },
+      {
+        "path": "m_Height",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 16
+        }
+      },
+      {
+        "path": "m_CompleteImageSize",
+        "present": true,
+        "schema_type": "unsigned int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Unsigned",
+          "value": 1364
+        }
+      },
+      {
+        "path": "m_MipsStripped",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 0
+        }
+      },
+      {
+        "path": "m_TextureFormat",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 4
+        }
+      },
+      {
+        "path": "m_MipCount",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 5
+        }
+      },
+      {
+        "path": "m_IsReadable",
+        "present": true,
+        "schema_type": "bool",
+        "schema_bytes": 1,
+        "value": {
+          "kind": "LogicalBoolean",
+          "value": true
+        }
+      },
+      {
+        "path": "m_IsPreProcessed",
+        "present": true,
+        "schema_type": "bool",
+        "schema_bytes": 1,
+        "value": {
+          "kind": "LogicalBoolean",
+          "value": false
+        }
+      },
+      {
+        "path": "m_IgnoreMipmapLimit",
+        "present": true,
+        "schema_type": "bool",
+        "schema_bytes": 1,
+        "value": {
+          "kind": "LogicalBoolean",
+          "value": false
+        }
+      },
+      {
+        "path": "m_MipmapLimitGroupName",
+        "present": true,
+        "schema_type": "string",
+        "schema_bytes": -1,
+        "value": {
+          "kind": "DisplayString",
+          "value": ""
+        }
+      },
+      {
+        "path": "m_StreamingMipmaps",
+        "present": true,
+        "schema_type": "bool",
+        "schema_bytes": 1,
+        "value": {
+          "kind": "LogicalBoolean",
+          "value": false
+        }
+      },
+      {
+        "path": "m_StreamingMipmapsPriority",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 0
+        }
+      },
+      {
+        "path": "m_ImageCount",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 1
+        }
+      },
+      {
+        "path": "m_TextureDimension",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 2
+        }
+      },
+      {
+        "path": "m_TextureSettings",
+        "present": true,
+        "schema_type": "GLTextureSettings",
+        "schema_bytes": 24,
+        "value": null
+      },
+      {
+        "path": "m_TextureSettings/m_FilterMode",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 0
+        }
+      },
+      {
+        "path": "m_TextureSettings/m_Aniso",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 16
+        }
+      },
+      {
+        "path": "m_TextureSettings/m_MipBias",
+        "present": true,
+        "schema_type": "float",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Float32Bits",
+          "value": 0
+        }
+      },
+      {
+        "path": "m_TextureSettings/m_WrapU",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 1
+        }
+      },
+      {
+        "path": "m_TextureSettings/m_WrapV",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 1
+        }
+      },
+      {
+        "path": "m_TextureSettings/m_WrapW",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 1
+        }
+      },
+      {
+        "path": "m_LightmapFormat",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 0
+        }
+      },
+      {
+        "path": "m_ColorSpace",
+        "present": true,
+        "schema_type": "int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Signed",
+          "value": 1
+        }
+      },
+      {
+        "path": "m_PlatformBlob",
+        "present": true,
+        "schema_type": "vector",
+        "schema_bytes": -1,
+        "value": null
+      },
+      {
+        "path": "image data",
+        "present": true,
+        "schema_type": "TypelessData",
+        "schema_bytes": -1,
+        "value": null
+      },
+      {
+        "path": "m_StreamData",
+        "present": true,
+        "schema_type": "StreamingInfo",
+        "schema_bytes": -1,
+        "value": null
+      },
+      {
+        "path": "m_StreamData/offset",
+        "present": true,
+        "schema_type": "UInt64",
+        "schema_bytes": 8,
+        "value": {
+          "kind": "Unsigned",
+          "value": 0
+        }
+      },
+      {
+        "path": "m_StreamData/size",
+        "present": true,
+        "schema_type": "unsigned int",
+        "schema_bytes": 4,
+        "value": {
+          "kind": "Unsigned",
+          "value": 0
+        }
+      },
+      {
+        "path": "m_StreamData/path",
+        "present": true,
+        "schema_type": "string",
+        "schema_bytes": -1,
+        "value": {
+          "kind": "DisplayString",
+          "value": ""
+        }
+      },
+      {
+        "path": "m_IgnoreMasterTextureLimit",
+        "present": false,
+        "schema_type": null,
+        "schema_bytes": null,
+        "value": null
+      },
+      {
+        "path": "m_AlphaIsTransparency",
+        "present": false,
+        "schema_type": null,
+        "schema_bytes": null,
+        "value": null
+      }
+    ],
+    "image": {
+      "kind": "TypelessData",
+      "offset": 108,
+      "size": 1364,
+      "sha256": "97fb7e53fcaa76ee395c0717a27ab3cb90e8c0e634901d068c35dbae2643ea8f"
+    },
+    "stream": {
+      "offset": 0,
+      "size": 0,
+      "path": ""
+    },
+    "platform_blob": {
+      "kind": "ByteArray",
+      "offset": null,
+      "size": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "target_platform": 19,
+    "layout_sha256": "db1d6f5da52c05f3c2fd3e203df988ff938fafe36763f08433b12487768f27e3"
+  },
+  "pixel_status": "DecodedInlineMip0",
+  "pixels": {
+    "status": "DecodedInlineMip0SourceOnly",
+    "scope": "No runtime appearance, sampler/color-space/defaults, source/native/cache proof or frame equivalence",
+    "row_order": "Tightly packed RGBA8 rows in Unity decoded row order; no vertical flip",
+    "admitted_format_profile": "RGBA32(code4) only; independently measured original source format",
+    "width": 16,
+    "height": 16,
+    "format_code": 4,
+    "image_count": 1,
+    "dimension": 2,
+    "complete_image_size": 1364,
+    "mip_count": 5,
+    "mips_stripped": 0,
+    "name_bytes": 7,
+    "name_capacity_bytes": 7,
+    "encoded_bytes": 1364,
+    "encoded_sha256": "97fb7e53fcaa76ee395c0717a27ab3cb90e8c0e634901d068c35dbae2643ea8f",
+    "encoded_capacity": null,
+    "encoded_capacity_status": "UnavailableInPublicApi; encoded length/request only, not allocator peak",
+    "mip0_encoded_bytes": 1024,
+    "mips": [
+      {
+        "level": 0,
+        "width": 16,
+        "height": 16,
+        "data_offset": 0,
+        "encoded_bytes": 1024
+      },
+      {
+        "level": 1,
+        "width": 8,
+        "height": 8,
+        "data_offset": 1024,
+        "encoded_bytes": 256
+      },
+      {
+        "level": 2,
+        "width": 4,
+        "height": 4,
+        "data_offset": 1280,
+        "encoded_bytes": 64
+      },
+      {
+        "level": 3,
+        "width": 2,
+        "height": 2,
+        "data_offset": 1344,
+        "encoded_bytes": 16
+      },
+      {
+        "level": 4,
+        "width": 1,
+        "height": 1,
+        "data_offset": 1360,
+        "encoded_bytes": 4
+      }
+    ],
+    "rgba_bytes": 1024,
+    "rgba_capacity_bytes": 1024,
+    "rgba_sha256": "0d30b33f8a0a9b732527b6b2517ddc85c2201bc2702d3e29e71a5e0299ea8907",
+    "public_uses_unity_crunch_flag": true,
+    "public_uses_unity_crunch_flag_scope": "Public flag is version-wide on2022; exact admitted format controls codec selection",
+    "limits": {
+      "maximum_dimension": 1024,
+      "maximum_mip_levels": 11,
+      "maximum_image_count": 1,
+      "maximum_string_bytes": 1024,
+      "maximum_platform_blob_bytes": 4096,
+      "maximum_payload_bytes": 16384,
+      "maximum_output_bytes": 4194304,
+      "maximum_decoder_working_bytes": 16777216
+    },
+    "counters": {
+      "texture_reader_calls": 1,
+      "decoder_calls": 1,
+      "raw_inline_hash_calls": 1,
+      "public_inline_hash_calls": 1,
+      "hashed_encoded_bytes": 2728,
+      "mip_dimension_calls": 5,
+      "mip_region_calls": 5
+    },
+    "requested_decoder_envelope": "Encoded request<=16KiB + RGBA request<=4MiB + bounded metadata; working limit16MiB is not a global RSS/allocator-peak bound"
+  }
+}

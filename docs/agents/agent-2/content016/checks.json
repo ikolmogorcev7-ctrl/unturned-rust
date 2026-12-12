@@ -1,0 +1,41 @@
+{
+  "task": "CONTENT-016",
+  "assigned_base": "dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624",
+  "tested_rust_head": "2f5c18750c2326ad4387dc5cc6283b9d593699ca0ea1fd2b19f6955f1f99b9f1",
+  "environment": "tools/dev.ps1 -Agent 2, own runtime D:/UnturnedRust/agents/agent-2",
+  "commands": [
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--lib','bundle::character::face_resources::texture0','--locked')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('fmt','--all','--','--check')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('test','--workspace','--locked')",
+    "tools/dev.ps1 -Agent 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "tools/tests/check-ownership.Tests.ps1"
+  ],
+  "results": {
+    "targeted_passed": 27,
+    "targeted_ignored": 3,
+    "original_harness_passed": 1,
+    "metadata_imports": 1,
+    "pixel_imports": 2,
+    "fmt": "PASS",
+    "clippy": "PASS22.24s",
+    "workspace_passed_invocations": 1376,
+    "workspace_ignored": 55,
+    "workspace_suite_results": 37,
+    "release": "PASS2m25s",
+    "policy_cases": 533
+  },
+  "original_report": "original-report.json",
+  "original_receipt": "original-receipt.json",
+  "report_sha256": "039d0aa61615ba6c5f72832b08c9c337072de6905a488754ad50628978c3dfab",
+  "raw_sampler_color_semantics": "Unknown native interpretation, raw integers/bits only",
+  "encoded_capacity": "UnavailableInPublicApi, length/request only",
+  "not_run": [
+    "Old C008-C015 original harnesses",
+    "Shader reader",
+    "Mesh/animation decode",
+    "Unity",
+    "Local GPU"
+  ],
+  "final_head": "Exact final documentation head, final ownership/diff/link/hash and CI results in NEW PR body and own outputs/content016-handoff.json"
+}
