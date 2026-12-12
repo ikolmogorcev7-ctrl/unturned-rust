@@ -55,6 +55,11 @@ pub(super) struct LightGpu {
 }
 
 impl LightGpu {
+    /// One actual uniform-memory allocation at most, regardless of light count.
+    pub(super) fn live_memory_allocation_count(&self) -> u32 {
+        u32::from(self.memory != vk::DeviceMemory::null())
+    }
+
     pub fn new(ctx: &DeviceContext, data: &LightData) -> Result<Self> {
         // The parent preflights every material/device budget before any image
         // allocation. Retain the uniform-specific guard for direct internal use.

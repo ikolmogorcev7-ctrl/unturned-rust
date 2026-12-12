@@ -1,3 +1,26 @@
+# Агент №3: GPU-015
+
+Task: GPU-015
+Owner: Agent3
+Status: implementation/checkpoint, GPU015 NOT RUN
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a
+
+Started clean4ede1d5; exact published commit was present, ff-only sync succeeded.
+NO fetch/lazy-fetch/prune/gc/reset/rebase/force, no other checkout/model/settings
+changes. EnvironmentProbe PASS own Agent3 D. PR26 verified merged/accepted INT013.
+Read assignment/contract/current instructions; root owns source/cache/native/client
+bridge. Additive Legacy/Material typed route and actual live-owner allocation
+counts implemented; normal native-client check PASS22.09s without warnings.
+Five pure CPU tests prepared; tiny independent pre-GPU fixture reviewed. New GPU
+harness/capture plan in progress. CPU/workspace/release/GPU/software NOT RUN yet.
+Old character ABI/backend/shaders/tests/frozen notes unchanged; new draft PR later.
+
+## Предыдущий GPU-014 — принят PR26 / INT013
+
+Historical checkpoint below; active task GPU015.
+
 # Агент №3: GPU-014
 
 Task: GPU-014
