@@ -5,6 +5,10 @@
 //! live reader also retains immutable C012 geometry alongside the descriptor.
 #[cfg(feature = "import-bundles")]
 pub mod from_audit;
+#[cfg(feature = "import-bundles")]
+pub mod position_cache;
+#[cfg(feature = "import-bundles")]
+pub mod position_cache_io;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ObjectIdentity {

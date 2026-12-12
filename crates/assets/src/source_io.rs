@@ -130,6 +130,20 @@ pub(crate) fn fingerprint(root: &Path, relative: &str, limit: u64) -> Result<Sou
 }
 
 pub(crate) fn checked_output(root: &Path, output: &Path) -> Result<PathBuf, String> {
+    // Windows absolute-path normalization can erase ambiguous filename suffixes.
+    // Validate the caller's spelling before asking the platform to normalize it.
+    let requested = output
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("Output needs a UTF-8 filename")?;
+    if output
+        .components()
+        .any(|c| matches!(c, Component::ParentDir))
+        || requested.contains([':', '/', '\\'])
+        || requested.ends_with(['.', ' '])
+    {
+        return Err("Output filename/path contains an ambiguous spelling".into());
+    }
     let absolute = std::path::absolute(output).map_err(|e| e.to_string())?;
     let parent = plain_directory(absolute.parent().ok_or("Output needs a parent directory")?)?;
     let name = absolute.file_name().ok_or("Output needs a filename")?;
@@ -174,6 +188,23 @@ pub(crate) fn save_json_new<T: Serialize>(
     path: &Path,
     limit: usize,
 ) -> Result<(), String> {
+    save_new_with(root, path, limit, |writer| {
+        serde_json::to_writer_pretty(&mut *writer, report).map_err(|e| e.to_string())?;
+        writer.write_all(b"\n").map_err(|e| e.to_string())
+    })
+}
+
+/// Publish one bounded stream outside the source root, using a same-directory
+/// temporary file and create-new persistence. The caller supplies canonical root.
+/// No final file is exposed on emitter/flush/sync/limit/collision errors. This
+/// retains the existing plain-path checks, not protection against arbitrary
+/// concurrent replacement of an already checked parent directory.
+pub(crate) fn save_new_with(
+    root: &Path,
+    path: &Path,
+    limit: usize,
+    emit: impl FnOnce(&mut dyn Write) -> Result<(), String>,
+) -> Result<(), String> {
     let output = checked_output(root, path)?;
     let mut temp = tempfile::NamedTempFile::new_in(output.parent().ok_or("Missing output parent")?)
         .map_err(|e| e.to_string())?;
@@ -181,10 +212,10 @@ pub(crate) fn save_json_new<T: Serialize>(
         inner: &mut temp,
         remaining: limit,
     };
-    serde_json::to_writer_pretty(&mut writer, report).map_err(|e| e.to_string())?;
-    writer.write_all(b"\n").map_err(|e| e.to_string())?;
+    emit(&mut writer)?;
     writer.flush().map_err(|e| e.to_string())?;
     temp.as_file().sync_all().map_err(|e| e.to_string())?;
+    checked_output(root, &output)?;
     temp.persist_noclobber(output).map_err(|e| e.to_string())?;
     Ok(())
 }
@@ -196,9 +227,7 @@ struct LimitedWriter<W> {
 impl<W: Write> Write for LimitedWriter<W> {
     fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
         if bytes.len() > self.remaining {
-            return Err(io::Error::other(
-                "Metadata report exceeds publication byte budget",
-            ));
+            return Err(io::Error::other("Stream exceeds publication byte budget"));
         }
         let written = self.inner.write(bytes)?;
         self.remaining -= written;
@@ -225,5 +254,93 @@ mod tests {
         let before = fs::read(&output).unwrap();
         assert!(save_json_new(&vec!["replace"], &root, &output, 128).is_err());
         assert_eq!(fs::read(output).unwrap(), before);
+    }
+
+    #[test]
+    fn binary_publication_preserves_exact_bytes_and_json_keeps_pretty_lf() {
+        let source = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let root = plain_directory(source.path()).unwrap();
+        let output = target.path().join("cache.bin");
+        let bytes = [0, 1, 2, 255];
+        save_new_with(&root, &output, bytes.len(), |w| {
+            w.write_all(&bytes).map_err(|e| e.to_string())
+        })
+        .unwrap();
+        assert_eq!(fs::read(output).unwrap(), bytes);
+        let json = target.path().join("report.json");
+        save_json_new(&vec!["ok"], &root, &json, 128).unwrap();
+        assert_eq!(fs::read(json).unwrap(), b"[\n  \"ok\"\n]\n");
+    }
+
+    #[test]
+    fn partial_callback_and_limit_errors_remove_temporary_files() {
+        let source = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let root = plain_directory(source.path()).unwrap();
+        let output = target.path().join("cache.bin");
+        for fail_callback in [false, true] {
+            let result = save_new_with(&root, &output, 3, |w| {
+                w.write_all(b"ab").map_err(|e| e.to_string())?;
+                if fail_callback {
+                    return Err("deliberate emitter failure".into());
+                }
+                w.write_all(b"cd").map_err(|e| e.to_string())
+            });
+            assert!(result.is_err());
+            assert!(!output.exists());
+            assert_eq!(fs::read_dir(target.path()).unwrap().count(), 0);
+        }
+    }
+
+    #[test]
+    fn destination_collision_during_emit_preserves_new_sentinel() {
+        let source = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let root = plain_directory(source.path()).unwrap();
+        let output = target.path().join("cache.bin");
+        assert!(
+            save_new_with(&root, &output, 16, |w| {
+                w.write_all(b"candidate").map_err(|e| e.to_string())?;
+                fs::write(&output, b"sentinel").map_err(|e| e.to_string())
+            })
+            .is_err()
+        );
+        assert_eq!(fs::read(&output).unwrap(), b"sentinel");
+        assert_eq!(fs::read_dir(target.path()).unwrap().count(), 1);
+        let mut called = false;
+        assert!(
+            save_new_with(&root, &output, 16, |_| {
+                called = true;
+                Ok(())
+            })
+            .is_err()
+        );
+        assert!(!called);
+        assert_eq!(fs::read(output).unwrap(), b"sentinel");
+    }
+
+    #[test]
+    fn source_root_and_ambiguous_names_reject_before_emitter() {
+        let source = tempfile::tempdir().unwrap();
+        let target = tempfile::tempdir().unwrap();
+        let root = plain_directory(source.path()).unwrap();
+        for path in [
+            root.join("new.bin"),
+            target.path().join("bad.bin:stream"),
+            target.path().join("trailing."),
+        ] {
+            let mut called = false;
+            assert!(
+                save_new_with(&root, &path, 8, |_| {
+                    called = true;
+                    Ok(())
+                })
+                .is_err()
+            );
+            assert!(!called);
+        }
+        assert_eq!(fs::read_dir(source.path()).unwrap().count(), 0);
+        assert_eq!(fs::read_dir(target.path()).unwrap().count(), 0);
     }
 }
