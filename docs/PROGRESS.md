@@ -10,6 +10,24 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- CHAR-RIG001B2B2A принят: source937f0bdd/treec5c0cef4, отдельный immutable
+  position-only cache/model/codec без engine/Unity decoder в normal dependencies.
+  Новый canonical binary format UPOSCHR1/version1 с48B header и SHA256; старые
+  scene/material/audio/surface schemas неизменны. Counts/remaining bytes/общие
+  numeric/string/actual capacity budgets проверяются до вложенных reservations;
+  full identities/graph/rootBone/all slots/submeshes/finite raw bits проверяются.
+  41new tests,1230ordinary/1098unique/132reused/46ignored,190no-default lib,
+  standalone no-default check/tree/fmt/Clippy20.29s/release2m14s PASS.
+  Independent golden1197payload/1245file/SHA b9709e84 совпал; maximum numeric
+  payload5646656B, full numeric/count/string-budget wire5742034B<8MiB.
+  Retained explicit capacities<=10MiB и strings<=64KiB; allocator/RSS отдельно.
+  Source hashes/generations — declared provenance, self-hash не source proof.
+  Независимое review безP1/P2; exact sourceCI48940403209 SUCCESS (3Rustjobs,
+  ownership skipped on push). [Receipt](reports/2026-12-12-character-cache.json).
+  Exporter/atomic file publication/client/native pose/draw ещё не реализованы;
+  original decode/GPU/gameplay локально не повторялись без изменения этих путей.
+  C014/PR29head48bb4928 и G015/PR28headbd6db117 готовы, exact workerCI4/4SUCCESS
+  и independent source/code review PASS; combined integration/rootG015 ещё впереди.
 - INT013 принят: source761f8ecd/tree6f718862 equals tested candidate1a0c8d5b;
   C013/PR27head88bb4115→merge761f8ecd и G014/PR26head4ede1d5→merge5efb4e2b.
   1189ordinary/1057unique/132reused/46ignored (56newunique/67invocations),fmt/

@@ -6,6 +6,14 @@
 
 ## Проверенная база
 
+CHAR-RIG001B2B2A source937f0bdd/treec5c0cef4 принят: neutral canonical binary
+position cache/model/codec,41new/1230ordinary/190no-default/fmt/Clippy/release PASS,
+sourceCI48940403209 SUCCESS. [Receipt](reports/2026-12-12-character-cache.json).
+C014/PR29head48bb4928 и G015/PR28headbd6db117 завершены и готовы к приёмке,
+exact workerCI4/4 и independent source/code review PASS. Не повторять назначения;
+новые C015/G016 выдавать после root combined acceptance. Root B2B2B exporter,
+затем B2B2C normal-client CPU bridge; source/native/frame/evaluator отдельно.
+
 INT013 принят: source761f8ecd/tree6f718862 равен tested candidate1a0c8d5b.
 C013/PR27head88bb4115→merge761f8ecd; G014/PR26head4ede1d5→merge5efb4e2b.
 1189ordinary/1057unique/132reused/46ignored, fmt/Clippy54.02s/release3m23s,
@@ -224,6 +232,7 @@ allocations. Прежние character steady4buffers/32MiB и peak8/64MiB сох
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |
 | CHAR-RIG-001B1 | №1 / проверено | SOURCE_RIG_V1, class43 full-layout proof, CONTENT010 | Source6e4b4dcc/tree330dd971,17new/969ordinary/865unique/104reused/149no-default/fmt/Clippy/release/62policy PASS;2fresh original imports104.50s/C010 unchanged; exactCI48739951305 SUCCESS, receipt reports/2026-12-11-source-rig.json. In-memory raw source, no new cache/item format. |
 | CHAR-RIG-001B2 | №1 / B2A native aggregate и B2B1 source pair приняты; native/cache bridge далее | B1/C012; original runtime требует explicit проверенных identities/frame | B2A source109f2513/CI48797127375/10new tests PASS; B2B1 sourcef98ee465/CI48897967539: SourceRig и geometry из одного live snapshot,2fresh repeat/accepted C010-C012 unchanged. Native conversion/cache/frame/clip/client draw отдельно. |
+| CHAR-RIG-001B2B2A | №1 / pure codec проверен | B2B1,C012,POSITION_ONLY_CHARACTER_CACHE_V1 | Source937f0bdd/CI48940403209; immutable neutral binary cache/model/codec,41new/1230ordinary/190no-default PASS. Fullshape5742034B<8MiB, shared preallocation budgets, no source proof from cache. Exporter/file publication/client/native/GPU не реализованы. |
 | AUDIO-001 | №1 / локальные movement bindings подключены; полный звук впереди | Movement events, CONTENT-004, surface mapping | C4 ordinary footsteps/landing через original bank и physical surfaces. Unity DSP/attached3D/другие системы не закрыты. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004..007 | B1 bank и B2C4 source-filtered contacts/phase/ordinary footsteps/landing подключены. Далее полное coverage поверхностей/modes/remote и moving attached3D/Unity DSP; AUDIO-001B целиком не закрыт. |

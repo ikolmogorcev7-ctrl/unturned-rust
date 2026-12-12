@@ -1,6 +1,11 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 12 декабря 2026, INT013 source761f8ecd/tree6f718862 equals
+Контрольная точка: 12 декабря 2026, B2B2A source937f0bdd/treec5c0cef4,
+41new/1230ordinary/190no-default/fmt/Clippy/release PASS; exactCI48940403209 SUCCESS.
+Neutral position cache/model/codec доступны default-features=false; existing
+schemas/versions/dependencies прежние. Exporter/client/native bridge следующие.
+C014/PR29 и G015/PR28 готовы, ещё не интегрированы; не повторять старые задания.
+Предыдущий INT013 source761f8ecd/tree6f718862 equals
 tested candidate1a0c8d5b; C013/PR27 и G014/PR26 приняты,1189ordinary/fmt/Clippy/
 release/original/rootHW/7affected+1legacy/independent audits PASS;
 exactCI48919323608 SUCCESS. Следующие C014 source-only HumanClothes witness и
@@ -95,6 +100,7 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
 | Character import | C009..C012 source geometry; C013 authored Material/Texture-object joins accepted,2fresh23626B/35d0936a and oldC008..C012 unchanged | C014 source-only HumanClothes body-input witness; effective appearance/resource identities/shader defaults/native cache/frame/evaluator separate | assignments/CONTENT-014.md; reports/2026-12-12-integration-13.json |
 | Native rig math/source | CHAR-RIG001A/B1 native position kernel + immutable source descriptor/proof; B2A coherent native instance109f2513/CI48797127375; B2B1 paired same-live C010/C012 source admissionf98ee465/CI48897967539 PASS | Native geometry association/basis conversion/cache/client bridge pending; runtime renderer frame/default-vs-bind/clip evaluator/normal-tangent still separate. B2B1 retains existing C012 positions/authored N2/N4 without cloning geometry or introducing production engine/decoder edges | rig_source.rs/from_audit; engine/rig; contracts/SOURCE_RIG_V1.md; contracts/NATIVE_RIG_V1.md; contracts/RIG_INSTANCE_V1.md; reports/2026-12-12-source-pair.json |
+| Position-only character cache | B2B2A937f0bdd/CI48940403209: immutable bounded model/canonical binary codec,41tests, default-features=false, no decoder/engine production edge; header48/file8MiB/numeric8MiB/owned10MiB/strings64KiB | Live-pair exporter with full joins/atomic create-new and ordinary-client native CPU consumer ещё не реализованы. Cache integrity is not source/frame/pose/appearance authority | cache/character.rs; contracts/POSITION_ONLY_CHARACTER_CACHE_V1.md; reports/2026-12-12-character-cache.json |
 | BRDF/skin GPU calibration | G010..G013 independent compute/raster; G014 reusable existingRenderer CPU position/tint path accepted, root11captures/486pixels/validation0 PASS | G015 additive explicit MaterialScene+character composition with oldV1refusals; root original source/cache/frame bridge and variants/lighting/normals separate | contracts/CHARACTER_DRAW_V1.md; contracts/CHARACTER_MATERIAL_DRAW_V1.md; assignments/GPU-015.md; reports/2026-12-12-integration-13.json |
 | Terrain grid/visual fidelity | Source4m/65² height samples и native diagonal; canonical cache/preview/engine grid fix TERRAIN-QA001A | Cross-crate/original proof PASS:846ordinary,4225heights/1028edges/24576vertices; source262d75e exactCI4/4, release/startup/frozen/entry PASS. Custom shader filter/variant/golden и Unity interpolation ещё не подтверждены | TERRAIN.md; cache.rs Terrain; preview.rs; original_terrain_grid.rs; reports/2026-12-11-landscape-source.md; reports/2026-12-11-terrain-grid.json |
 

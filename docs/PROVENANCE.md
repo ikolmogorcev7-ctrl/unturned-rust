@@ -375,3 +375,14 @@ G014 synthetic CPU PreparedSkin/SkinOutput→existing Vulkan Renderer прове
 отдельно; explicit tint не выдаётся за оригинальный material/shader. Original
 numeric arrays, PNG/PNGhex/raw receipts остаются только D. Source761f8ecd и
 точные tests/CI/ограничения: [receipt INT13](reports/2026-12-12-integration-13.json).
+
+## CHAR-RIG001B2B2A: neutral position cache — 12 декабря 2026
+
+Новый собственный canonical binary cache не является Unity decoder и не меняет
+original source admission или прежние cache schemas. Input model/SHA256 содержат
+полные declared identities, ordered graph/binds/positions/authored N2/N4/index
+bits; omitted C012 channels не восстанавливаются по их provenance digest.
+Тестовые данные созданы авторами; original numeric payload/decode/export не
+выполнялись. Самохеш cache подтверждает целостность, не подлинность источника,
+sealed proof, runtime pose/frame/selection/material. Dependencies/lockfile прежние.
+[Receipt](reports/2026-12-12-character-cache.json).
