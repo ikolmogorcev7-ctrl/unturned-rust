@@ -1,0 +1,141 @@
+name: Native Rust checks
+
+on:
+  push:
+    # Worker branches are checked by their PR events, avoiding a second run
+    # for the same push. Integration branches also remain directly checked.
+    branches: [main, codex/native-foundation]
+    paths-ignore:
+      - 'docs/**'
+      - 'AGENTS.md'
+      - 'README.md'
+  pull_request:
+    branches: [main, codex/native-foundation]
+    types: [opened, reopened, ready_for_review, synchronize]
+    # Do not ignore documentation-only PRs: task/path ownership applies to
+    # them too, and required PR checks must receive a result on every update.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-checks-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  ownership:
+    name: Task and path ownership
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Validate assigned task and changed paths
+        shell: pwsh
+        env:
+          TASK_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          TASK_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          TASK_HEAD_BRANCH: ${{ github.event.pull_request.head.ref }}
+          TASK_PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          & ./tools/check-ownership.ps1 -BaseRef $env:TASK_BASE_SHA -HeadRef $env:TASK_HEAD_SHA -HeadBranch $env:TASK_HEAD_BRANCH -PullRequestBody $env:TASK_PR_BODY
+  checks:
+    name: Rust / ${{ matrix.os }}
+    needs: ownership
+    if: always() && (github.event_name != 'pull_request' || needs.ownership.result == 'success')
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust tools
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - name: Identify compiler for the build cache
+        id: rust-version
+        shell: pwsh
+        run: |
+          $compiler = (rustc -Vv) -join "`n"
+          $digest = [Convert]::ToHexString([Security.Cryptography.SHA256]::HashData([Text.Encoding]::UTF8.GetBytes($compiler)))
+          "compiler=$digest" >> $env:GITHUB_OUTPUT
+      - name: Reuse Rust dependencies and build outputs
+        uses: actions/cache@v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: rust-v1-${{ runner.os }}-${{ steps.rust-version.outputs.compiler }}-${{ hashFiles('Cargo.lock') }}
+      - name: Install Linux window-system headers
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev
+      - name: Verify preserved SDK notices
+        shell: pwsh
+        run: |
+          $expected = @{
+            'LICENSE.txt' = '122F386DAA860E8F662C2AAB3E692D3EAB5D75DADFAD313824B151C9478D0EB8'
+            'THIRDPARTYNOTICES.txt' = 'FE0C0131EBC7A5D1BB553222642054F5E973D03C948781020351E66791B8ADCB'
+          }
+          foreach ($file in $expected.Keys) {
+            $actual = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            if ($actual -ne $expected[$file]) { throw "SDK notice changed: $file" }
+          }
+      - name: Ownership guard regressions
+        shell: pwsh
+        run: '& ./tools/tests/check-ownership.Tests.ps1'
+      - name: Formatting
+        run: cargo fmt --all -- --check
+      - name: Clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - name: Tests
+        run: cargo test --workspace --locked
+      - name: Build native executables
+        run: cargo build --locked -p native-client -p native-launcher -p native-assets
+      - name: Client headless smoke
+        run: cargo run --locked -p native-client -- --headless --ticks 120 --workers 2
+      - name: Launcher smoke
+        run: cargo run --locked -p native-launcher -- smoke --ticks 120 --workers 2
+      - name: SDK text metadata smoke
+        run: cargo run --locked -p native-assets -- inspect crates/dat/tests/fixtures/sdk_safe_v1.dat --workers 2 --strict --source-kind sdk
+      - name: Install software Vulkan for rendering checks
+        if: runner.os == 'Linux'
+        run: sudo apt-get install -y mesa-vulkan-drivers vulkan-validationlayers xvfb
+      - name: Render and validate a captured Vulkan frame
+        if: runner.os == 'Linux'
+        env:
+          VK_VALIDATION_VALIDATE_SYNC: '1'
+          VK_LAYER_VALIDATE_SYNC: '1'
+        run: xvfb-run -a cargo test --locked -p native-client --test gpu -- --ignored --nocapture
+      - name: Validate imported scene textures and collision on Vulkan
+        if: runner.os == 'Linux'
+        env:
+          VK_VALIDATION_VALIDATE_SYNC: '1'
+          VK_LAYER_VALIDATE_SYNC: '1'
+        run: xvfb-run -a cargo test --locked -p native-client --test imported_gpu -- --ignored --nocapture
+  msrv:
+    name: Rust / MSRV 1.88
+    needs: ownership
+    if: always() && (github.event_name != 'pull_request' || needs.ownership.result == 'success')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.88.0
+      - name: Install Linux window-system headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libasound2-dev libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libx11-dev libxcursor-dev libxi-dev libxrandr-dev
+      - name: Check locked workspace on minimum compiler
+        run: cargo check --workspace --all-targets --locked

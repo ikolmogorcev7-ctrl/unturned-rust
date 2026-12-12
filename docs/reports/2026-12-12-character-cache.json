@@ -1,0 +1,206 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "task": "CHAR-RIG001B2B2A",
+  "status": "ACCEPTED_PURE_CODEC_SUBSTAGE",
+  "source_commit": "937f0bdd95f68b49f1db999df1b8b4005f47793da982ba0fc5ada5768e6b59f2",
+  "source_tree": "c5c0cef4931b2f2a7e7ba0b33dd198dac07fa3c0c4ecb272c6009faada1a1545",
+  "base": "18190957d750066cbb0a57c8a06bffc60b116a63b735f91102d405e6641a00c6",
+  "problem": "Ordinary decoder-free client cannot consume gated source geometry, and a distinct bounded neutral persistence boundary is needed before native conversion.",
+  "result": "New immutable PositionOnlyCharacterCache with private state/shared views, caller-owned input admission, fixed-width canonical binary from_bytes/write_to and streaming content key. Source exporter/filesystem publication/native consumer remain separate.",
+  "design_choice": "Unpublished JSON proposal replaced by new binary codec to check nested counts/remaining bytes/shared budgets before allocation without another Wire object graph. Existing published scene/material/audio/surface schemas unchanged; this is not another Unity decoder.",
+  "wire": {
+    "magic": "UPOSCHR1",
+    "version": 1,
+    "header_bytes": 48,
+    "endianness": "little",
+    "generation": "SHA256 ASCII unturned.position-only-character-cache/v1 +NUL +versionLEu32 +canonical payload",
+    "f32_storage": "Exact u32 bit words; no float JSON conversion",
+    "topology_width": "signed i32",
+    "none_parent": "u32::MAX",
+    "tags": "SourceZPlus/SourceRowMajor/SerializedDefaultsBeforeRuntime/RuntimeSelectionUnproven alltag1",
+    "file_cap": 8388608,
+    "numeric_cap": 8388608,
+    "retained_owned_capacity_cap": 10485760,
+    "aggregate_string_capacity_cap": 65536,
+    "individual_string_utf8_len_cap": 1024
+  },
+  "shape": {
+    "sources": 16,
+    "nodes": 256,
+    "skins": 2,
+    "palette_per_skin": 256,
+    "vertices_per_skin": 50000,
+    "vertices_total": 100000,
+    "indices_per_skin": 150000,
+    "indices_total": 300000,
+    "submeshes_per_skin": 8,
+    "authored_dimension": "Exactly2or4; no padded source influences",
+    "per_source_declared_bytes_cap": 134217728,
+    "declared_manifest_aggregate_bytes_cap": 268435456,
+    "actual_previous_four_source_metadata_sum": 182634708,
+    "source_manifest_note": "New provenance-only cache cap; existing128MiB original guard is per file, not aggregate. No original files read by synthetic regression."
+  },
+  "maximum_tests": {
+    "numeric_payload_bytes": 5646656,
+    "maximum_counts_fixture_string_bytes": 8625,
+    "maximum_counts_fixture_wire_bytes": 5685123,
+    "full_string_budget_bytes": 65536,
+    "maximum_counts_and_strings_wire_bytes": 5742034,
+    "byte_limit": 8388608,
+    "independent_counting_writer": true,
+    "maximum_numeric_shape_roundtrip": true,
+    "retained_capacity_checked": true,
+    "allocator_rss_note": "Explicit Vec/String capacities only. Borrowed input slice<=8MiB coexists with ownedcache<=10MiB; caller buffers/allocator/RSS excluded."
+  },
+  "golden": {
+    "payload_bytes": 1197,
+    "file_bytes": 1245,
+    "sha256": "b9709e84743976f3d0813027982057f0b7f273f851b8821f6a9b801903ad4faa",
+    "independence": "Independent .NET BinaryWriter/SHA256 reconstruction repeated by non-author reviewer in RAM, not production decoder or encoder",
+    "data": "Author-created N2 fixture with signed-zero bits, negative pathIDs and arbitrary parent order"
+  },
+  "checks": {
+    "new_unique_tests": 41,
+    "targeted_no_default_passes": 41,
+    "ordinary_passes": 1230,
+    "unique_names": 1098,
+    "reused_names": 132,
+    "ignored": 46,
+    "no_default_lib_passes": 190,
+    "fmt": "PASS",
+    "clippy": "PASS workspace/alltargets/locked/-Dwarnings",
+    "standalone_no_default_library_check": "PASS",
+    "normal_dependency_tree": "Inspected native-assets --no-default-features --edges normal --locked: no native-engine/unity-rs-core/lzma-rust2/glam",
+    "release": "PASS workspace/locked",
+    "test_instrumentation": "Thread-local cfgtest reservation counters; rehashed malformed arrays fail before corresponding reservations",
+    "independent_review": "No open P1/P2; independent golden; maximal string wire count and source-index preallocation regression added"
+  },
+  "compiler_and_test_seconds": {
+    "clippy": 20.29,
+    "standalone_no_default_check": 2.93,
+    "targeted_compile": 4.37,
+    "targeted_tests": 0.78,
+    "workspace_compile": 227,
+    "no_default_tests": 11.46,
+    "release": 134
+  },
+  "wall_seconds": {
+    "fmt-final": 1.9747687,
+    "targeted-final": 5.5775804,
+    "clippy-final": 20.4952115,
+    "no-default-check": 3.3432575,
+    "workspace": 287.1372215,
+    "no-default": 29.3745181,
+    "release": 134.9118275
+  },
+  "validation": {
+    "full_identity_conflict_class_source_joins": true,
+    "arbitrary_parent_order_forests_no_cycles": true,
+    "all_graph_references_including_root_bone": true,
+    "all_authored_slots_including_zero_weight": true,
+    "exact_signed_zero_order_bits": true,
+    "finite_source_values_and_unit_quaternion_tolerance": true,
+    "affine_rows_no_inversion_or_normalization": true,
+    "submesh_index_and_source_ranges": true,
+    "header_tags_version_checksum_expected_generation_before_allocation": true,
+    "shared_checked_count_numeric_owned_string_capacity_ledgers": true,
+    "minimum_remaining_wire_before_reserve": true,
+    "fallible_exact_reserve_actual_capacity_verified": true,
+    "streaming_hash_count_write_without_full_payload_vec": true,
+    "short_interrupted_zero_error_writer": true
+  },
+  "authority": {
+    "cache": "Structure/content integrity only",
+    "source": "Declared provenance, not authenticated original/source proof",
+    "original_c012_digest": "Retained label; omitted normals/tangents/colors/UV do not allow full C012 rehash",
+    "SourceRig": "No constructor/Deserialize change",
+    "native": "No singularity/inverse/runtime frame/bind-default/pose guarantee",
+    "output_stream": "Caller-owned partial bytes on error; no atomic filesystem publication implemented here"
+  },
+  "ci": {
+    "event": "push",
+    "head": "937f0bdd95f68b49f1db999df1b8b4005f47793da982ba0fc5ada5768e6b59f2",
+    "run_id": 48940403209,
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 150523708309,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 150523708599,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 150523708600,
+        "name": "Rust / ubuntu-24.04",
+        "conclusion": "success"
+      },
+      {
+        "id": 150523709812,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "evidence": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-source.json",
+      "bytes": 417,
+      "sha256": "c9b7ec3d8792f99dbf1372d05db23f799ea9d2f18a19303debfc0b05d5e5c672"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-fmt-final.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-targeted-final.log",
+      "bytes": 4762,
+      "sha256": "caa312c760c74303c38277bea7cebd5e25577be5f584145ee86dfd77bef3098e"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-clippy-final.log",
+      "bytes": 218,
+      "sha256": "80a9c361bcd4a4a545de49708e470f3617b965fd5d801552cd68bdd93c182d92"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-no-default-check.log",
+      "bytes": 145,
+      "sha256": "8e9dfe3dba13841a0ffcc482c7252d5ef0e5100915833940ccde1b0a7e08fb5e"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-workspace.log",
+      "bytes": 147025,
+      "sha256": "988f142668d24f079c09787f6704373e8072dd264af1eb68f4e7b6c0e7a9ec82"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-no-default.log",
+      "bytes": 20130,
+      "sha256": "345e4a527f90f15496c184e36a371c8c3564fc71859fa29fd6388403c6a60071"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-release.log",
+      "bytes": 208,
+      "sha256": "7e8f0179f7de248c3087da06b4fe0c841c2037928070fc3e22ce95915e347ca4"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\character-cache-independent-review.md",
+      "bytes": 10328,
+      "sha256": "aef37e411e5d27d2a4d0e53205564e0a3e550fc5368008dd78fcafb7132f6097"
+    }
+  ],
+  "dependency_versions_and_old_cache_schemas_unchanged": true,
+  "production_assets_engine_decoder_edges_added": 0,
+  "not_run": [
+    "Original source decoding or character cache export",
+    "Filesystem loader/atomic publication",
+    "Native pose/PreparedSkin/client/GPU/gameplay",
+    "Performance/RSS/oldGPU60FPS proof",
+    "Main merge or new Desktop publication"
+  ],
+  "next": "Root combined C014/G015 acceptance, then paired live exporter using read_original_with_geometry and full pre-copy joins/atomic create-new; then used decoder-free normal-client one-shotCPU path. C014/G015 ready, not reissued."
+}

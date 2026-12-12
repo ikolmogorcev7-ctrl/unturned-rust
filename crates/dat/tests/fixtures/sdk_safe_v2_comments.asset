@@ -1,0 +1,35 @@
+
+		// comment
+		// comment
+		"Metadata" // comment
+		{ // comment
+			"GUID" "4d362f61e4324509844feedd1a69ae19" // comment
+			"Type" "SDG.Unturned.ItemAsset" // comment
+		} // comment
+		// comment
+		"Asset" // comment
+		{ // comment
+			"Name" "Bear+Dog" // comment
+			"Struct" // comment
+			{ // comment
+				"X" "1" // comment
+				"Y" "2" // comment
+			} // comment
+			"Array" // comment
+			[ // comment
+				// comment
+				
+				// comment
+				{ // comment
+					"A" "3" // comment
+					"B" "4" // comment
+				} // comment
+				// comment
+				{ // comment
+					"A" "5" // comment
+					"B" "6" // comment
+				} // comment
+			] // comment
+		} // comment
+		// comment
+	

@@ -1,0 +1,237 @@
+use std::{
+    path::Path,
+    process::{Command, Output},
+};
+
+fn client() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_native-client"));
+    // Headless commands must work even when no Vulkan driver can be selected.
+    command.env(
+        "VK_DRIVER_FILES",
+        "nonexistent-native-client-test-driver.json",
+    );
+    command.env(
+        "VK_ICD_FILENAMES",
+        "nonexistent-native-client-test-driver.json",
+    );
+    command
+}
+
+fn successful_report(output: Output) -> serde_json::Value {
+    assert!(
+        output.status.success(),
+        "status: {:?}\nstdout: {}\nstderr: {}",
+        output.status.code(),
+        String::from_utf8_lossy(&output.stdout),
+        String::from_utf8_lossy(&output.stderr)
+    );
+    serde_json::from_slice(&output.stdout).expect("stdout contains a JSON report")
+}
+
+fn simulate(ticks: &str, workers: &str, save: &Path) -> serde_json::Value {
+    successful_report(
+        client()
+            .args([
+                "--headless",
+                "--ticks",
+                ticks,
+                "--workers",
+                workers,
+                "--save",
+            ])
+            .arg(save)
+            .output()
+            .unwrap(),
+    )
+}
+
+#[test]
+fn headless_reports_and_saved_world_are_identical_with_one_and_four_workers() {
+    let directory = tempfile::tempdir().unwrap();
+    let one_save = directory.path().join("one worker.json");
+    let four_save = directory.path().join("four workers.json");
+    let one = simulate("90", "1", &one_save);
+    let four = simulate("90", "4", &four_save);
+    assert_eq!(one["mode"], "headless");
+    assert_eq!(one["ticks"], 90);
+    assert_eq!(one["workers"], 1);
+    assert_eq!(four["workers"], 4);
+    assert_eq!(one["checksum"], four["checksum"]);
+    assert_eq!(
+        std::fs::read(one_save).unwrap(),
+        std::fs::read(four_save).unwrap()
+    );
+}
+
+#[test]
+fn saved_world_can_resume_with_a_different_worker_count_without_changing_results() {
+    let directory = tempfile::tempdir().unwrap();
+    let checkpoint = directory.path().join("checkpoint.json");
+    let resumed_save = directory.path().join("resumed.json");
+    let continuous_save = directory.path().join("continuous.json");
+    simulate("30", "1", &checkpoint);
+    let resumed = successful_report(
+        client()
+            .args(["--headless", "--ticks", "45", "--workers", "4", "--load"])
+            .arg(&checkpoint)
+            .arg("--save")
+            .arg(&resumed_save)
+            .output()
+            .unwrap(),
+    );
+    let continuous = simulate("75", "2", &continuous_save);
+    assert_eq!(resumed["ticks"], 75);
+    assert_eq!(resumed["checksum"], continuous["checksum"]);
+    assert_eq!(
+        std::fs::read(resumed_save).unwrap(),
+        std::fs::read(continuous_save).unwrap()
+    );
+}
+
+#[test]
+fn report_file_matches_stdout_and_confirms_headless_run_did_not_present_frames() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("report.json");
+    let report = successful_report(
+        client()
+            .args(["--headless", "--ticks", "2", "--report"])
+            .arg(&path)
+            .output()
+            .unwrap(),
+    );
+    let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(report, saved);
+    assert_eq!(report["mode"], "headless");
+    assert_eq!(report["ticks"], 2);
+    assert_eq!(report["presented_frames"], 0);
+    assert_eq!(report["validation_enabled"], false);
+    assert_eq!(report["validation_errors"], 0);
+    assert!(report["gpu"].is_null());
+    assert!(report["average_fps"].is_null());
+    assert!(report["p99_frame_ms"].is_null());
+    assert_eq!(report["measured_frames"], 0);
+    assert!(report["present_mode"].is_null());
+    assert_eq!(report["width"], 0);
+    assert_eq!(report["height"], 0);
+    assert_eq!(report["mesh"]["static_geometry_builds"], 0);
+    assert_eq!(report["mesh"]["dynamic_geometry_builds"], 0);
+    assert_eq!(report["mesh"]["uploaded_vertex_bytes"], 0);
+}
+
+#[test]
+fn invalid_cli_inputs_fail_before_starting_a_run() {
+    for args in [
+        vec!["--headless", "--ticks", "0"],
+        vec!["--headless", "--workers", "0"],
+        vec!["--headless", "--workers", "65"],
+        vec!["--headless", "--frames", "0"],
+        vec!["--headless", "--capture", "forbidden.png"],
+        vec!["--headless", "--uncapped"],
+        vec!["--headless", "--width", "0"],
+        vec!["--headless", "--height", "8193"],
+        vec!["--recreate-at-frame", "30"],
+        vec!["--headless", "--frames", "90", "--recreate-at-frame", "30"],
+        vec!["--frames", "90", "--recreate-at-frame", "0"],
+        vec!["--unknown-native-option"],
+        vec!["--headless", "--audio-bank", "missing.native-audio.bank"],
+        vec![
+            "--headless",
+            "--audio-bank-test",
+            "missing.native-audio.bank",
+        ],
+        vec!["--audio-surface", "Tile"],
+        vec!["--audio-test-surface", "Tile"],
+        vec!["--effective-surfaces", "missing.json"],
+        vec![
+            "--scene",
+            "scene.json",
+            "--audio-bank",
+            "bank.bin",
+            "--collision-surfaces",
+            "collision.json",
+            "--effective-surfaces",
+            "effective.json",
+        ],
+        vec![
+            "--scene",
+            "scene.json",
+            "--audio-bank",
+            "bank.bin",
+            "--collision-surfaces",
+            "collision.json",
+            "--effective-surfaces",
+            "effective.json",
+            "--terrain-surfaces",
+            "terrain.json",
+            "--audio-surface",
+            "Tile",
+        ],
+    ] {
+        let output = client().args(&args).output().unwrap();
+        assert_eq!(output.status.code(), Some(2), "arguments: {args:?}");
+        assert!(output.stdout.is_empty());
+        assert!(!output.stderr.is_empty());
+    }
+}
+
+#[test]
+fn invalid_original_audio_bank_fails_before_device_or_vulkan_start() {
+    let directory = tempfile::tempdir().unwrap();
+    let bank = directory.path().join("bad.native-audio.bank");
+    std::fs::write(&bank, b"bad bank").unwrap();
+    let output = client()
+        .arg("--audio-bank-test")
+        .arg(bank)
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(output.stdout.is_empty());
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("Vulkan"));
+}
+
+#[test]
+fn malformed_or_unsupported_worlds_fail_without_creating_output_files() {
+    let directory = tempfile::tempdir().unwrap();
+    let source = directory.path().join("bad world.json");
+    let save = directory.path().join("must not save.json");
+    let report = directory.path().join("must not report.json");
+    for json in [
+        "{malformed JSON",
+        r#"{"version":2,"tick":0,"bodies":[],"obstacles":[]}"#,
+        r#"{"version":1,"tick":0,"bodies":[],"obstacles":[],"typo":1}"#,
+        r#"{"version":1,"tick":0,"bodies":[{"position":[null,0,0],"velocity":[0,0,0]}],"obstacles":[]}"#,
+        r#"{"version":1,"tick":0,"bodies":[],"obstacles":[{"min":[0,0,0],"max":[0,0,0]}]}"#,
+    ] {
+        std::fs::write(&source, json).unwrap();
+        let output = client()
+            .args(["--headless", "--ticks", "1", "--load"])
+            .arg(&source)
+            .arg("--save")
+            .arg(&save)
+            .arg("--report")
+            .arg(&report)
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(1), "input: {json}");
+        assert!(String::from_utf8_lossy(&output.stderr).contains("native-client:"));
+        assert!(!save.exists());
+        assert!(!report.exists());
+    }
+}
+
+#[test]
+fn save_io_failure_is_returned_as_a_failed_process() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = client()
+        .args(["--headless", "--ticks", "1", "--save"])
+        .arg(
+            directory
+                .path()
+                .join("missing directory")
+                .join("world.json"),
+        )
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(1));
+    assert!(String::from_utf8_lossy(&output.stderr).contains("native-client:"));
+}

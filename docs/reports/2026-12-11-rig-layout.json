@@ -1,0 +1,216 @@
+{
+  "decoder_contract": "unity-rs-core0.6.3 read_bind_poses: sixteen sequential f32 per64-byte record",
+  "decoder_source_audit_sha256": "987db172af25fcfefdcbe6aee49e539e088993372552447a8b50a60a087c3922",
+  "decoder_source_hash_scope": "separately reviewed pinned reader; not recalculated by this opt-in",
+  "installed_mesh_layout_bridge": "same class43 old_type_hash/context independently verified by accepted CONTENT009; this opt-in reads only the reference bundle",
+  "layouts": [
+    {
+      "class_id": 43,
+      "endianness": 0,
+      "fields_in_serialized_order": [
+        {
+          "byte_offset_in_matrix": 0,
+          "byte_size": 4,
+          "column": 0,
+          "meta_flags": 1,
+          "name": "e00",
+          "row": 0,
+          "serialized_f32_index": 0
+        },
+        {
+          "byte_offset_in_matrix": 4,
+          "byte_size": 4,
+          "column": 1,
+          "meta_flags": 1,
+          "name": "e01",
+          "row": 0,
+          "serialized_f32_index": 1
+        },
+        {
+          "byte_offset_in_matrix": 8,
+          "byte_size": 4,
+          "column": 2,
+          "meta_flags": 1,
+          "name": "e02",
+          "row": 0,
+          "serialized_f32_index": 2
+        },
+        {
+          "byte_offset_in_matrix": 12,
+          "byte_size": 4,
+          "column": 3,
+          "meta_flags": 1,
+          "name": "e03",
+          "row": 0,
+          "serialized_f32_index": 3
+        },
+        {
+          "byte_offset_in_matrix": 16,
+          "byte_size": 4,
+          "column": 0,
+          "meta_flags": 1,
+          "name": "e10",
+          "row": 1,
+          "serialized_f32_index": 4
+        },
+        {
+          "byte_offset_in_matrix": 20,
+          "byte_size": 4,
+          "column": 1,
+          "meta_flags": 1,
+          "name": "e11",
+          "row": 1,
+          "serialized_f32_index": 5
+        },
+        {
+          "byte_offset_in_matrix": 24,
+          "byte_size": 4,
+          "column": 2,
+          "meta_flags": 1,
+          "name": "e12",
+          "row": 1,
+          "serialized_f32_index": 6
+        },
+        {
+          "byte_offset_in_matrix": 28,
+          "byte_size": 4,
+          "column": 3,
+          "meta_flags": 1,
+          "name": "e13",
+          "row": 1,
+          "serialized_f32_index": 7
+        },
+        {
+          "byte_offset_in_matrix": 32,
+          "byte_size": 4,
+          "column": 0,
+          "meta_flags": 1,
+          "name": "e20",
+          "row": 2,
+          "serialized_f32_index": 8
+        },
+        {
+          "byte_offset_in_matrix": 36,
+          "byte_size": 4,
+          "column": 1,
+          "meta_flags": 1,
+          "name": "e21",
+          "row": 2,
+          "serialized_f32_index": 9
+        },
+        {
+          "byte_offset_in_matrix": 40,
+          "byte_size": 4,
+          "column": 2,
+          "meta_flags": 1,
+          "name": "e22",
+          "row": 2,
+          "serialized_f32_index": 10
+        },
+        {
+          "byte_offset_in_matrix": 44,
+          "byte_size": 4,
+          "column": 3,
+          "meta_flags": 1,
+          "name": "e23",
+          "row": 2,
+          "serialized_f32_index": 11
+        },
+        {
+          "byte_offset_in_matrix": 48,
+          "byte_size": 4,
+          "column": 0,
+          "meta_flags": 1,
+          "name": "e30",
+          "row": 3,
+          "serialized_f32_index": 12
+        },
+        {
+          "byte_offset_in_matrix": 52,
+          "byte_size": 4,
+          "column": 1,
+          "meta_flags": 1,
+          "name": "e31",
+          "row": 3,
+          "serialized_f32_index": 13
+        },
+        {
+          "byte_offset_in_matrix": 56,
+          "byte_size": 4,
+          "column": 2,
+          "meta_flags": 1,
+          "name": "e32",
+          "row": 3,
+          "serialized_f32_index": 14
+        },
+        {
+          "byte_offset_in_matrix": 60,
+          "byte_size": 4,
+          "column": 3,
+          "meta_flags": 1,
+          "name": "e33",
+          "row": 3,
+          "serialized_f32_index": 15
+        }
+      ],
+      "file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+      "flat_read_index_to_column_major_index": [
+        0,
+        4,
+        8,
+        12,
+        1,
+        5,
+        9,
+        13,
+        2,
+        6,
+        10,
+        14,
+        3,
+        7,
+        11,
+        15
+      ],
+      "flat_read_index_to_row_major_index": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "full_tree_fingerprint": "b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4",
+      "matches_named_column_major": false,
+      "matches_named_row_major": true,
+      "matrix_bytes": 64,
+      "old_type_hash": "c18fd529f71dbfc0f9b3cdbfb98ea7cd",
+      "path": "m_BindPose/Array/data",
+      "platform": 19,
+      "serialized_version": 22,
+      "tree_nodes": 239,
+      "unity": "2022.3.62f3"
+    }
+  ],
+  "not_proven": "installed renderer rootBone/runtime renderer frame/animation/Unity visual parity",
+  "numeric_mesh_decoder_invoked": false,
+  "original_matrix_values_exported": false,
+  "proof": "source-bound serialized bind-matrix named-field sequence; metadata only",
+  "source": {
+    "bytes": 117317144,
+    "path": "Bundles/core.masterbundle",
+    "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf"
+  },
+  "source_unchanged": true,
+  "task": "CHAR-RIG-001"
+}

@@ -1,0 +1,26 @@
+[package]
+name = "native-assets"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+license-file.workspace = true
+
+[features]
+default = ["import-bundles"]
+import-bundles = ["dep:unity-rs-core", "dep:lzma-rust2", "dep:glam"]
+
+[dependencies]
+native-dat = { path = "../dat" }
+clap.workspace = true
+rayon.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2 = "0.10.9"
+tempfile = "3"
+unity-rs-core = { version = "=0.6.3", optional = true }
+lzma-rust2 = { version = "=0.22.0", default-features = false, features = ["std"], optional = true }
+glam = { version = "0.30", optional = true }
+
+[dev-dependencies]
+native-engine = { path = "../engine" }

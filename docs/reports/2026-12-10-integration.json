@@ -1,0 +1,491 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "INT-001",
+  "implementation_commit": "1bc11cacd521c0b1587fe7596e865732576a525575b68fe8399cc3f7e7b28312",
+  "tree": "a25bc9fef8eb576c7d2d9d0b5d3d55fe99d65a567700c245a8e39e587a949b56",
+  "content": {
+    "pr": 2,
+    "head": "024963dcca2f90f842f7869a69e0ac6c0461366593f8261baab374f19a700006",
+    "merge": "9252c8ae103f4a00f3772446e06bb5721a29515f7a8cf2a5ea06635d97657a5b",
+    "review": "independent and lead; no blockers",
+    "worker_ci": 48471658306,
+    "integrated_real_audit_sha256": "049f5c153d943c717bab1716dcf5408eb4004d73f97eedee68b8a5470222d570",
+    "sources": 19,
+    "nodes": 98,
+    "raw_original_payload_committed": false
+  },
+  "renderer": {
+    "pr": 3,
+    "head": "a06fa4dc19a8afd1e6cca13da19b2e2babe0edbdf276104eafd45accff584a09",
+    "review": "independent and lead; no blockers",
+    "worker_ci": 48471950256,
+    "premerge_local_tree_matches_github_merge": true,
+    "pixel_comparisons": [
+      {
+        "case": "partitioned",
+        "culled": {
+          "culled_objects": 3,
+          "culled_vertices": 9,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 1,
+          "submitted_vertices": 9
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "front"
+      },
+      {
+        "case": "partitioned",
+        "culled": {
+          "culled_objects": 3,
+          "culled_vertices": 9,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 1,
+          "submitted_vertices": 9
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "rear_180"
+      },
+      {
+        "case": "partitioned",
+        "culled": {
+          "culled_objects": 3,
+          "culled_vertices": 9,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 1,
+          "submitted_vertices": 9
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "recreated_front"
+      },
+      {
+        "case": "partitioned",
+        "culled": {
+          "culled_objects": 3,
+          "culled_vertices": 9,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 1,
+          "submitted_vertices": 9
+        },
+        "dimensions": [
+          360,
+          640
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "resized_portrait"
+      },
+      {
+        "case": "gap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "front"
+      },
+      {
+        "case": "gap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "rear_180"
+      },
+      {
+        "case": "gap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "recreated_front"
+      },
+      {
+        "case": "gap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          360,
+          640
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 3,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "resized_portrait"
+      },
+      {
+        "case": "overlap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "front"
+      },
+      {
+        "case": "overlap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "rear_180"
+      },
+      {
+        "case": "overlap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "recreated_front"
+      },
+      {
+        "case": "overlap",
+        "culled": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "dimensions": [
+          360,
+          640
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": true,
+          "submitted_objects": 4,
+          "submitted_vertices": 18
+        },
+        "identical_rgba": true,
+        "pose": "resized_portrait"
+      },
+      {
+        "case": "original_read_only",
+        "culled": {
+          "culled_objects": 29,
+          "culled_vertices": 5580,
+          "draw_calls": 6,
+          "range_fallback": false,
+          "submitted_objects": 18,
+          "submitted_vertices": 93078
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 47,
+          "submitted_vertices": 98658
+        },
+        "identical_rgba": true,
+        "pose": "front"
+      },
+      {
+        "case": "original_read_only",
+        "culled": {
+          "culled_objects": 24,
+          "culled_vertices": 4386,
+          "draw_calls": 8,
+          "range_fallback": false,
+          "submitted_objects": 23,
+          "submitted_vertices": 94272
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 47,
+          "submitted_vertices": 98658
+        },
+        "identical_rgba": true,
+        "pose": "rear_180"
+      },
+      {
+        "case": "original_read_only",
+        "culled": {
+          "culled_objects": 29,
+          "culled_vertices": 5580,
+          "draw_calls": 6,
+          "range_fallback": false,
+          "submitted_objects": 18,
+          "submitted_vertices": 93078
+        },
+        "dimensions": [
+          640,
+          360
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 47,
+          "submitted_vertices": 98658
+        },
+        "identical_rgba": true,
+        "pose": "recreated_front"
+      },
+      {
+        "case": "original_read_only",
+        "culled": {
+          "culled_objects": 41,
+          "culled_vertices": 7836,
+          "draw_calls": 5,
+          "range_fallback": false,
+          "submitted_objects": 6,
+          "submitted_vertices": 90822
+        },
+        "dimensions": [
+          360,
+          640
+        ],
+        "full": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 47,
+          "submitted_vertices": 98658
+        },
+        "identical_rgba": true,
+        "pose": "resized_portrait"
+      }
+    ],
+    "validation_errors": 0
+  },
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "ordinary_test_invocations": 264,
+    "repeated_module_tests": 19,
+    "gpu_test_functions": 7,
+    "ignored_test_invocations": 8,
+    "extra_ignored_geometry_profile": 1,
+    "release_workspace": "pass",
+    "no_default_features_assets": "pass",
+    "actual_routes": [
+      "table",
+      "ladder7",
+      "crouch",
+      "prone"
+    ],
+    "route_stalls": 0,
+    "ladder_climb_ticks": 141,
+    "desktop_frames": 3,
+    "schema": 2,
+    "source_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+  },
+  "ci": {
+    "run_id": 48474301493,
+    "status": "success",
+    "jobs": [
+      {
+        "conclusion": "success",
+        "name": "Rust / MSRV 1.88",
+        "id": 148905975197
+      },
+      {
+        "conclusion": "success",
+        "name": "Rust / ubuntu-latest",
+        "id": 148905975489
+      },
+      {
+        "conclusion": "success",
+        "name": "Rust / windows-latest",
+        "id": 148905975589
+      }
+    ]
+  },
+  "published": {
+    "directory": "D:\\UnturnedRust\\releases\\int-001-1bc11ca",
+    "client_sha256": "4fba6ae34c2800a6d4c3e8cf0ac936694e876ef42bddfc254bc6adad4ea9617c",
+    "launcher_sha256": "d88ce6a09cba1d1a25ff37e577951e71059cab8fd1674efbcb544020c5da3af1",
+    "desktop_target_script_sha256": "8fd7c09043116ec798b19f71ef7e19eecba88bd4fca95a3b96f6d3f3972e3b66",
+    "previous_binaries_preserved": true
+  },
+  "evidence_sha256": {
+    "tests": "0de98a5dfccfa89fee3cd5abf7d2029414b5c027100ad36e28e67a2d7693f4d8",
+    "clippy": "1308b21d7ca060cc988106441e6a0bd9a5f062271744aa336c821a7e785f867e",
+    "release": "82c1e1efad35c76bc1da61302f8c8be6d6748bc62485a2f503a5f31656be369d",
+    "gpu": "6c80118e5ce43ba29a493a4ab568146e89ed9149e58f5a40e094c1a1406821bf"
+  },
+  "limits": [
+    "Manifest statuses describe metadata, not runtime material compatibility; sources_verified covers only selected inputs.",
+    "Culling preserves the old preview pixels, not original Unity shader parity; terrain stays fully drawn.",
+    "Short worker GPU profiles do not establish weak-GPU/full-game FPS; CPU preparation and draw counts can increase.",
+    "DATA-001 is a design draft; GPU-002 is preparation, GPU-003 production lighting remains gated.",
+    "No original payloads/caches/screenshots are committed; main/release branch not merged."
+  ]
+}

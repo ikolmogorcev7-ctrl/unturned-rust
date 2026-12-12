@@ -1,0 +1,440 @@
+{
+  "schema": 1,
+  "task": "CONTENT-004",
+  "assigned_base": "312907a4835d21d66b2e7f8920ed298fb2896589010c576fa422509fe5247fbb",
+  "source_validation": "3e6094197cfd9ea07740a38ef988ee7840df05d3a0b683be2bdd0049f7fb21db",
+  "pull_request": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/9",
+  "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "scope": "original_default_surface_movement_and_related_bones_landing_effect_metadata_not_playback",
+  "report": {
+    "runtime": "Agent2 outputs on D; original installation read only",
+    "files": [
+      "content-004-movement-audio-v4.json",
+      "content-004-movement-audio-v5.json"
+    ],
+    "bytes": 877208,
+    "sha256": "d68d73e5978556ac7cddf19cb9ba437c18e11f2bade70a386ba98b299a0708c6",
+    "identical": true,
+    "strict": true,
+    "source_version": "installed-version-unverified"
+  },
+  "counts": {
+    "surfaces": 24,
+    "bindings": 72,
+    "definitions": 29,
+    "clips": 367,
+    "related_effects": 1,
+    "blockers": 0
+  },
+  "encoded_payload_bytes": 1299552,
+  "decode_attempts": 1,
+  "sources_verified_unchanged": true,
+  "sources": [
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Alien.asset",
+      "sha256": "6a688429ed93d46a9b084580e4e46b6e90c15fa52ddb1ba0053cbb493bd4ed85",
+      "bytes": 480
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Cloth.asset",
+      "sha256": "0fab5ed8374524cc12749b44fa5011549e53d5d3eec61f89cd7dedee5f8c4150",
+      "bytes": 666
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Concrete.asset",
+      "sha256": "7bc1f2ff1ff6d0dc247ecf1bedf6f3a1991ec48c0ce00c59e0ebbb4621f8c017",
+      "bytes": 969
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Flesh.asset",
+      "sha256": "366c44c1dce1ede54245ccc731851540a9f6388c89a239a43ef08c97b44d9966",
+      "bytes": 480
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Foliage.asset",
+      "sha256": "5939ba94d0347028e67063f1c68a33474a34df06c55b341bc87e6d0076d1849f",
+      "bytes": 1070
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Foliage_Dynamic.asset",
+      "sha256": "cffab7ff142560bd96c0a32046716fae925e179eae73da6ecb7b2bc8c7f97778",
+      "bytes": 566
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Gravel.asset",
+      "sha256": "3c0981cfe1f1d9dfd3159d4fda0ccf30578928c520763340d0969160f98fe5b4",
+      "bytes": 1013
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Ice.asset",
+      "sha256": "09b6eb4ee7683dcf8f983287bcfa2bd04434f50360b93bb39b66fad468db3356",
+      "bytes": 961
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/MetalBase.asset",
+      "sha256": "42b29fb20bedcfc81e66fec3fa4410fc135ceba5960bc2fd1b0600794c876252",
+      "bytes": 828
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Metal_High.asset",
+      "sha256": "7aa199dc16df94e8c30e3304223eda24bc521c6de8b920660131fa784310fff3",
+      "bytes": 471
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Metal_Low.asset",
+      "sha256": "b6ef848951174ecfbdeed6e49ca730e9afb1cb6e530cbd243c42427538257536",
+      "bytes": 466
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Metal_Slip.asset",
+      "sha256": "c2b4724a5f41edab1a37aab663b516401cc79b5d94383fc9f08968d8368d4222",
+      "bytes": 426
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/PEI_Sand_00_PhysicsMaterial.asset",
+      "sha256": "23085156472501c252900ab9079896d31d4147dde2b1676263e9532054d64815",
+      "bytes": 351
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/PEI_Sand_01_PhysicsMaterial.asset",
+      "sha256": "0cd9a98ad5627a66de9980dba4a2f47260bb25cb563f5ed8c65ee626ca4de4fe",
+      "bytes": 351
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Peaks_Grass_Dry_PhysicsMaterial.asset",
+      "sha256": "f61a55b83574b44941e5338c460d7cdbe5ceaef82a21c059f91168f4e49bf135",
+      "bytes": 367
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Peaks_Grass_Wet_PhysicsMaterial.asset",
+      "sha256": "30683d418d6e5d9244ad2aa27729d37b01fc5ac41bbd81b18552424d6f8c04ff",
+      "bytes": 367
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Russia_Grass_Dead_PhysicsMaterial.asset",
+      "sha256": "c48602ecdc1a36f5b6ce7153c4be78b776afb9e577c65d2a539925ab111c480a",
+      "bytes": 370
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Russia_Grass_PhysicsMaterial.asset",
+      "sha256": "271e8f6a1fd4b018bb445b28419ac5574c7cd8531e43e4eb61fd7e22518de4ea",
+      "bytes": 365
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Russia_Leaves_PhysicsMaterial.asset",
+      "sha256": "14d4315c64887a086cc423228eef381132009eed5b40f6f05d2f32d6ab9cd608",
+      "bytes": 366
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Sand.asset",
+      "sha256": "7c3714650a600f41f6a921442c8471f93a8981d577fa5aa3da10dd2d76c65afb",
+      "bytes": 625
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Snow.asset",
+      "sha256": "4a9281225301debb42281ca1c6bbe104c4b97cd5ef3159d77abca4b3fb1258ee",
+      "bytes": 839
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Tile.asset",
+      "sha256": "70dcf2aea47a4129e04576cc3d029d42b386171d218bd261edbd59a531201791",
+      "bytes": 591
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Water.asset",
+      "sha256": "3a3e90b7c0024e07b50a007639c5c9e4176584c7710d7c115e7723a9ceb68823",
+      "bytes": 967
+    },
+    {
+      "path": "Bundles/Assets/PhysicsMaterials/Wood.asset",
+      "sha256": "5e3ff49c3f550a9137588b17f23f0206c5c2a8aca266ba6ac89791ced9fce90b",
+      "bytes": 913
+    },
+    {
+      "path": "Bundles/Effects/General/Bones/Bones.dat",
+      "sha256": "f58abacfb89535fa154cd9e96090157175efa9a66dad3b17922a4be9595d3474",
+      "bytes": 62
+    },
+    {
+      "path": "Bundles/MasterBundle.dat",
+      "sha256": "e60f7b1280180944951b33f0754c4a5523add5794421ec9dea40a168206bf181",
+      "bytes": 571
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    }
+  ],
+  "container": {
+    "path": "Bundles/core.masterbundle",
+    "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "bytes": 117317144
+  },
+  "authored_absences": [
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/Alien.asset",
+      "event": "BipedLand"
+    },
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/Alien.asset",
+      "event": "FootstepRun"
+    },
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/Alien.asset",
+      "event": "FootstepWalk"
+    },
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/Flesh.asset",
+      "event": "BipedLand"
+    },
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/Flesh.asset",
+      "event": "FootstepRun"
+    },
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/Flesh.asset",
+      "event": "FootstepWalk"
+    },
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/MetalBase.asset",
+      "event": "FootstepRun"
+    },
+    {
+      "surface_source": "Bundles/Assets/PhysicsMaterials/MetalBase.asset",
+      "event": "FootstepWalk"
+    }
+  ],
+  "metal_definitions": [
+    {
+      "path": "Assets/CoreMasterBundle/Effects/Physics/Footstep/MetalHigh_Run/Footstep_MetalHigh_Run.asset",
+      "source": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "8812062633083559162",
+        "class_id": 114,
+        "object_bytes": 312,
+        "object_sha256": "eafc370be0cad96d8049b8fa03c9f12ee5a154f2d3cbd58077134f7cf7717957"
+      },
+      "clip_slots": 20
+    },
+    {
+      "path": "Assets/CoreMasterBundle/Effects/Physics/Footstep/MetalHigh_Walk/Footstep_MetalHigh_Walk.asset",
+      "source": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "4680313159262866749",
+        "class_id": 114,
+        "object_bytes": 192,
+        "object_sha256": "a0b96a78c8ae1fb1b3ef523dd4816cd80ed9aa519cf1dbcaf3c1244d21bcc29f"
+      },
+      "clip_slots": 10
+    },
+    {
+      "path": "Assets/CoreMasterBundle/Effects/Physics/Footstep/MetalLow_Run/Footstep_MetalLow_Run.asset",
+      "source": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "1161714998949381651",
+        "class_id": 114,
+        "object_bytes": 396,
+        "object_sha256": "a0b2c9b6cf9558a8f16b1f65295e2b781d2ab57a7dad8ee7f55e9ca347f54ab5"
+      },
+      "clip_slots": 27
+    },
+    {
+      "path": "Assets/CoreMasterBundle/Effects/Physics/Footstep/MetalLow_Walk/Footstep_MetalLow_Walk.asset",
+      "source": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "7365526475548315573",
+        "class_id": 114,
+        "object_bytes": 264,
+        "object_sha256": "8623242daac110e6c6796b15fae4c75da1db3877744ac95fab4e9bd9892f2ad6"
+      },
+      "clip_slots": 16
+    }
+  ],
+  "decoded": [
+    {
+      "identity": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "-1024115594077431163",
+        "class_id": 83,
+        "object_bytes": 176,
+        "object_sha256": "d9f6834eb4907af26dc70d2be702c4226e8ee9deefda98892dc7cf86d9c9570f"
+      },
+      "metadata": {
+        "source": {
+          "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+          "path_id": "-1024115594077431163",
+          "class_id": 83,
+          "object_bytes": 176,
+          "object_sha256": "d9f6834eb4907af26dc70d2be702c4226e8ee9deefda98892dc7cf86d9c9570f"
+        },
+        "name": "footstep_grass_walk_06",
+        "load_type": 0,
+        "load_type_name": "DecompressOnLoad",
+        "streaming_declared": false,
+        "channels": 1,
+        "sample_rate": 48000,
+        "bits_per_sample": 16,
+        "duration_seconds": 0.2516250014305115,
+        "subsound_index": 0,
+        "preload_audio": true,
+        "load_in_background": true,
+        "legacy_3d": true,
+        "compression_format_raw": 1,
+        "resource_source": "archive:/CAB-13bab8a01683773dc7e9ece82d58bc7a/CAB-13bab8a01683773dc7e9ece82d58bc7a.resource",
+        "resource_resolved": "CAB-13bab8a01683773dc7e9ece82d58bc7a.resource",
+        "resource_offset": 11210848,
+        "resource_bytes": 2176,
+        "payload_sha256": "6a9bc5cfebc2efd8484037bd5dbf5f51097fba8c66556bd87fc961f288d6e33b"
+      },
+      "encoded": {
+        "codec": "fsb5_vorbis",
+        "sample_rate": 48000,
+        "channels": 1,
+        "frames": 12078,
+        "duration_seconds": 0.251625
+      },
+      "decoded": {
+        "codec": "fsb5_vorbis",
+        "sample_rate": 48000,
+        "channels": 1,
+        "frames": 12078,
+        "duration_seconds": 0.251625,
+        "pcm_sample_format": "signed_pcm16_le",
+        "pcm_bytes": 24156,
+        "pcm_sha256": "9d4c3be6eb232c31e9b76b368491ba98b573c6d16a69b3c8d5b61f71d805a7f0",
+        "finite_samples": true,
+        "peak_abs": 0.61260986328125
+      },
+      "status": "decode_verified",
+      "diagnostics": []
+    }
+  ],
+  "related_effects": [
+    {
+      "event": "landing_leg_break_effect",
+      "sdk_effect_guid": "663158e0a71346068947b29978818ef7",
+      "definition_source": "Bundles/Effects/General/Bones/Bones.dat",
+      "prefab": {
+        "requested_path": "Assets/CoreMasterBundle/Effects/General/Bones/Effect.prefab",
+        "source": {
+          "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+          "path_id": "3949443073168110206",
+          "class_id": 1,
+          "object_bytes": 47,
+          "object_sha256": "99d2c790d2d77c53ae2bdb817319300834d0b7d63e158cd8ed2c23592a1b8dbb"
+        },
+        "audio_sources": [
+          {
+            "source": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "-6298619843609595740",
+              "class_id": 82,
+              "object_bytes": 288,
+              "object_sha256": "33a959f159f3e402fcf650758392bf3aeb06730aee9254277001bdfb5315015d"
+            },
+            "game_object": {
+              "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+              "path_id": "3949443073168110206",
+              "class_id": 1,
+              "object_bytes": 47,
+              "object_sha256": "99d2c790d2d77c53ae2bdb817319300834d0b7d63e158cd8ed2c23592a1b8dbb"
+            },
+            "clip": {
+              "ordinal": 0,
+              "file_id": 0,
+              "path_id": "-1518161071274515405",
+              "target": {
+                "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+                "path_id": "-1518161071274515405",
+                "class_id": 83,
+                "object_bytes": 160,
+                "object_sha256": "9b376263d501ee1840050d6107364f013c29f20bf2356b63810408b96fe84ec7"
+              },
+              "status": "resolved",
+              "diagnostic": null
+            },
+            "enabled": true,
+            "play_on_awake": true,
+            "game_object_active_self": true,
+            "game_object_active_in_prefab": true
+          }
+        ],
+        "authoring_only": true
+      },
+      "diagnostic": null
+    }
+  ],
+  "related_clips": [
+    {
+      "identity": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "-1518161071274515405",
+        "class_id": 83,
+        "object_bytes": 160,
+        "object_sha256": "9b376263d501ee1840050d6107364f013c29f20bf2356b63810408b96fe84ec7"
+      },
+      "metadata": {
+        "source": {
+          "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+          "path_id": "-1518161071274515405",
+          "class_id": 83,
+          "object_bytes": 160,
+          "object_sha256": "9b376263d501ee1840050d6107364f013c29f20bf2356b63810408b96fe84ec7"
+        },
+        "name": "Bones",
+        "load_type": 1,
+        "load_type_name": "CompressedInMemory",
+        "streaming_declared": false,
+        "channels": 2,
+        "sample_rate": 48000,
+        "bits_per_sample": 16,
+        "duration_seconds": 0.4560000002384186,
+        "subsound_index": 0,
+        "preload_audio": false,
+        "load_in_background": false,
+        "legacy_3d": true,
+        "compression_format_raw": 1,
+        "resource_source": "archive:/CAB-13bab8a01683773dc7e9ece82d58bc7a/CAB-13bab8a01683773dc7e9ece82d58bc7a.resource",
+        "resource_resolved": "CAB-13bab8a01683773dc7e9ece82d58bc7a.resource",
+        "resource_offset": 10534656,
+        "resource_bytes": 7008,
+        "payload_sha256": "5a0c928352943d905af94f9f33b678940ee676f0cd7793b4d0a48bfe38aa7c9d"
+      },
+      "encoded": {
+        "codec": "fsb5_vorbis",
+        "sample_rate": 48000,
+        "channels": 2,
+        "frames": 21888,
+        "duration_seconds": 0.456
+      },
+      "decoded": null,
+      "status": "metadata_verified",
+      "diagnostics": []
+    }
+  ],
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets_Dwarnings": "pass",
+    "workspace_test_invocations": 400,
+    "workspace_reused_module_invocations": 24,
+    "new_windows_tests": 30,
+    "no_default_assets_library": 85,
+    "release_workspace": "pass",
+    "ownership_files": 13,
+    "ownership_policy_cases": 26,
+    "core_sha256_after": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "legacy_schema2_cache_sha256_after": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+  },
+  "ci": {
+    "status": "final_head_checks_recorded_in_PR9",
+    "note": "final documentation commit changes only own notes and this metadata receipt"
+  },
+  "limitations": [
+    "no raw audio or PCM persisted",
+    "one source clip decoded; 367 AudioClip headers inventoried, including one related injury clip",
+    "unknown codecs/metadata/selectors/aliases fail explicitly",
+    "metadata_verified is not decoded-ready",
+    "no runtime playback/codec parity/RSS/FPS claim"
+  ]
+}

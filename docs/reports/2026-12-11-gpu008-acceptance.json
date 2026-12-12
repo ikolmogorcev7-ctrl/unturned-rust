@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "GPU-008 acceptance",
+  "pr": 14,
+  "head": "773d53a1f85ab78b9d016f241d4fef841ba98f1c612cdbf9ebc9388e38b6d83c",
+  "base_at_acceptance": "572294d8c9342494e134a84ce43364e0240c66ff51b9450d3b22c17ff70f0388",
+  "merge": "f26f0cdc4252068837d1e79c0a6d83c1a0df51b291bbf8fe0cab23fdb9c1c602",
+  "merged_tree": "f894faa2eea4d343a533466e756b5c1e83fc2fdddd76500da47522c032c6a8fc",
+  "candidate_tree_matches": true,
+  "production_paths_unchanged_from_c2": true,
+  "worker_ci": {
+    "run_id": 48565188229,
+    "conclusion": "success",
+    "jobs": "4/4",
+    "head": "773d53a1f85ab78b9d016f241d4fef841ba98f1c612cdbf9ebc9388e38b6d83c"
+  },
+  "independent_readonly_reviews": "two; no P1/P2",
+  "root_reproduction": {
+    "numeric_cases": 29,
+    "archive_source_size_sha_checks": 20,
+    "original_sources_rehashed": 19,
+    "metadata_bytes": 47344,
+    "metadata_sha256": "2b285d4127c8cdcaf64394f9042449c453107843b555dd396c4d2a3d004b0949",
+    "normalized_wrapper_pairs": 2,
+    "wrapper_source_hash_checks": 4,
+    "ownership_paths": 14,
+    "sdk_blobs_independently_verified": 11
+  },
+  "local_artifacts": [
+    {
+      "name": "gpu008-root-references.log",
+      "bytes": 222,
+      "sha256": "7f7263969296869f5283cbc40e2e913a594c048c34d6f020d047f8f2e8483aa7"
+    },
+    {
+      "name": "gpu008-root-observed-materials.json",
+      "bytes": 47344,
+      "sha256": "2b285d4127c8cdcaf64394f9042449c453107843b555dd396c4d2a3d004b0949"
+    },
+    {
+      "name": "gpu008-root-wrappers.log",
+      "bytes": 622,
+      "sha256": "4a2047151e268bd5043aba8f9a60bd47d6af78139970611b945bf877ed134e5d"
+    },
+    {
+      "name": "gpu008-root-ownership.log",
+      "bytes": 183,
+      "sha256": "c22c5fb801f791020e2aa5a6a27f67196f7a9d400462db7892864b0b8e94d58b"
+    }
+  ],
+  "reused_code_ci": {
+    "commit": "74c78f29f025de5ba6ed94f5ed96f4335991e5cc6b3d7e01603702c625c2f277",
+    "run_id": 48568815375,
+    "result": "Windows/Ubuntu-Vulkan/MSRV1.88 success",
+    "local_cargo_or_gpu_repeated_for_docs_merge": false
+  },
+  "limits": [
+    "Matching includes prove source availability, not installed compiled program/pass/macros",
+    "Normal packing, effective defaults/sampling/color, runtime lighting and original golden still need evidence",
+    "Normalized source text equality is not compiled equivalence",
+    "No production renderer/DTO changes, new performance measurements or original game/Editor launch"
+  ],
+  "process_deviation": "Worker recorded historical lazy-fetch into existing SDK .git on D; bytes unknown; final helper prohibits lazy-fetch; tracked SDK/HEAD unchanged",
+  "new_agent3_assignment": false,
+  "main_merged": false
+}

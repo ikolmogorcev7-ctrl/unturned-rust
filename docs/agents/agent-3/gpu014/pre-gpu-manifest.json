@@ -1,0 +1,54 @@
+{
+  "task": "GPU-014",
+  "base": "b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df",
+  "before_first_GPU": true,
+  "CPU_reference": "cpu-reference.json",
+  "RGB_tolerance_u8": 2,
+  "covered_alpha": 255,
+  "clear_RGBA": [
+    162,
+    203,
+    230,
+    255
+  ],
+  "safe_center_margin_pixels": 4,
+  "capture_plus_snapshot_bound_bytes": 3036864,
+  "sources": [
+    {
+      "path": "crates/client/build.rs",
+      "normalized_LF_sha256": "28f19bdf27d7d7c6d35bc550d67fda477d14cb16a2c1e4cba7000242475958f6"
+    },
+    {
+      "path": "crates/client/src/renderer.rs",
+      "normalized_LF_sha256": "fcf4590b3deb7ac2c684769698a3395b15fb4f84f852d6615b6e899493304198"
+    },
+    {
+      "path": "crates/client/src/renderer/character.rs",
+      "normalized_LF_sha256": "e3a0fa6e7741e8c22dfc19b7c9dd82488cc32024d9a617afa00e4e36c0c5434a"
+    },
+    {
+      "path": "crates/client/src/renderer/character.wgsl",
+      "normalized_LF_sha256": "01d1761d0790847d514d7252de64df0d9939b82d2fadff2ff0f3a1125de12dcd"
+    },
+    {
+      "path": "crates/client/src/renderer/character/plan.rs",
+      "normalized_LF_sha256": "2c69feaeda66b351fca3074af392b455930f859ecd78068a28012b565c181fc7"
+    },
+    {
+      "path": "crates/client/src/renderer/character/gpu.rs",
+      "normalized_LF_sha256": "a208046474e91b45e73d9f6d4ca0ee887ec7b0986d61eb0a88fac095e85331e6"
+    },
+    {
+      "path": "crates/client/src/renderer/character/pipeline.rs",
+      "normalized_LF_sha256": "4207528b190f01b37a814279b99d8c2b6ee2a01df4af2c79bea05d7f7f03b6c1"
+    },
+    {
+      "path": "crates/client/src/renderer/character_tests.rs",
+      "normalized_LF_sha256": "eb09a22f2dcacfa9dd3aa07ac9a66d7ac959792bf5f3a5821725e63b53b6183c"
+    },
+    {
+      "path": "crates/client/src/renderer/character_gpu_tests.rs",
+      "normalized_LF_sha256": "8fcd11657f32e54796f868a5e20acdb79f3ea375d369cb79fc84b11c0f74c51f"
+    }
+  ]
+}

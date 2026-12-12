@@ -1,0 +1,423 @@
+# Агент №3: GPU-016
+
+Task: GPU-016
+Owner: Agent3
+Status: ready for root review; new draft PR30, no self merge or Desktop promotion
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca
+
+Started clean exactbd6db117, supplied object present, ff-only sync succeeded.
+NO fetch/lazy-fetch/prune/gc/reset/rebase/force/model/settings/othercheckout edits.
+EnvironmentProbe PASS own Agent3 D. PR28 merged/INT014 verified; G015 not reused.
+Read root instructions/contracts/assignment. StrategyB material successful requested
+allocation bytes only; excludedRenderer/main/depth/readback/legacy/character.
+Source/test head: 6a60cedc980751d24747b23562e50545c1151de678f0a9552fbb7c4d62eb1ec9
+Draft: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/30
+Later delivery commit is notes/evidence only; exact final head is reported in PR30.
+Retain successful requested bytes immediately after four owner allocations;
+five actual free paths reset handle/size after free. Checked Copy typed summary
+has geometry/images/light/staging/resident/tracked, no heap allocation/Vulkan
+query/wait/lock/mutation. Excludes main/depth/readback/legacy texture/character.
+No old install/draw/count/recreate/failure body, budget or shader change.
+
+PASS: normal check, eight new CPU tests, workspace1258ordinary/50ignored, fmt,
+Clippy workspace/all-targets/locked/-Dwarnings, release workspace,345policy cases,
+exact assigned-path scope/diff. Independent full owner/wrapper audit noP1/P2.
+HW RTX5060Ti rawdriver2605318144(621.40.0.0)/physical1.4.357 and SWllvmpipe
+LLVM20.1.2/256bits/rawdriver104865800/physical1.4.318: request1.0/GRAPHICS/queue0/
+B8G8R8A8_SRGB. Both new tiny testPASS/14lifecycle saved=freshquery matches,
+zero captures/PNG; final errors0/warnings0/cleanup0, Khronos+syncvalidation.
+HW resident unlit2256B/3allocs; Lambert2672B/4. SW1232B/3;1616B/4.
+Staging0, all summaries/material uploads/residency unchanged through host refusal,
+retry/draw/resize/finish/remove/material-only. LegacyNone. Driver bytes retained,
+not relabeled logical payload/physical residency/VRAM/RSS/total GPU footprint.
+
+Independent audit/backend:30summary/180usage records,14query/14lifecycle/
+14oldcount matches PASS. Hardware receipt23559B SHAa8aee4e9d8dc9e07212a735c47bd7dfc8a235cb60046bc2247c83f3e458a3409;
+software raw23509B inclCRLF SHA733ec9af23d3ee95ecc72a35d3b25cbc34ffc878aab3099d6fd42a1f81bb7a5d;
+committed exact23507B JSONpayload SHA2b42789bf734f87e70c7d9c6042338260deedf91ece3aab91788843e6c74318e.
+Each<64KiB. Runtime software head:null preserved/externalbinding.
+Source CI48963013217 SUCCESS4/4; Ubuntu150596403216 actualmergecheckout
+88318e5f435698b4cca687cdb6df88121d6588e46088a8de989ce4e9eb4ab9b6.
+Full unchanged software imported suite18+legacy1 PASS. Local affected imported9+
+legacy1 PASS, frozen G014/G015 receipts untouched. Raw logs only ownD.
+Detailed exact commands/layer+shader hashes and receipts in GPU-016.md/gpu016/.
+
+NOT RUN: real material driver OOM/allocate/bind/map failure, device-loss/unknown
+idle, explicitly proven physical noncoherent execution, original appearance/
+frame/payload and FPS. Character BeforeAllocation is host refusal, not material
+driver rollback proof. Old ignored idle-error policy unchanged/not certified.
+Next root input: optional typed readonly allocation summary; no source/cache/
+client bridge needed from root to complete G016. GPU005 stays open.
+No budget/allocator/device/shader/synchronization/render behavior change.
+
+## Предыдущий GPU-015 — принят PR28 / INT014
+
+Historical checkpoint below; active task GPU016.
+
+# Агент №3: GPU-015
+
+Task: GPU-015
+Owner: Agent3
+Status: ready for root review; new draft PR28, no self merge or Desktop promotion
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a
+Frozen production/test source: 3e7a2ae6dc3636cf126d01c8070c4bd293055184b3a114c801f5e23c083eec05
+Pre-GPU independent-helper/hardware head: 28a5d5078d4dcdc845a2350e5349261518f959f77fba5071ba991685d5165c86
+Draft: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/28
+Later delivery head is notes only; exact final head/checks are on PR28.
+
+Clean4ede1d5 ff-only synced to exact supplied commit; no fetch/lazy-fetch/prune/gc/
+reset/rebase/force, no model/settings/other checkout edits. PR26 verified merged,
+GPU014 accepted INT013, not repeated. EnvironmentProbe PASS own Agent3 D.
+
+New install_material_character/draw_material_with_character explicit typed profile,
+one shared install/draw path. OldV1 material rejection including diagnostic retained;
+draw_material stays material-only. Plan/Handle/Frame ABI/backend/shaders/frozenG014
+tests/notes unchanged. Actual owner allocation getters count geometry/every image/
+optional light plusRenderer; check full remaining allowance before each character/
+depth/readback allocation even with nocharacter. No new resource/upload/submit path.
+
+PASS: normalcheck22.09s,6CPU/1GPUignored,workspace1201ordinary/48ignored,fmt,
+Clippy workspace/alltargets/locked-Dwarnings4.13s,releaseworkspace36.57s,
+257policycases/path/diff. Initial metadata type+Clippyloop fixes beforeGPU.
+Independent source reviews noP1/P2. Frozen criteria beforeGPU:8capture requests
+total/both templates/no retries,<=40snapshots668B,PNG<=4096/image,bound452704B<4MiB;
+RGB<=2,alpha255,clear[162,203,230,255] exact,center>=3px.
+
+HW RTX5060Ti/driver raw2605318144(621.40.0.0)/Vulkan1.4.357 and SWllvmpipe
+LLVM20.1.2/256bits/rawdriver104865800/Vulkan1.4.318 request1.0/GRAPHICS/queue0/
+B8G8R8A8_SRGB. Both:8captures/24snapshots/240324B evidence
+(221184RGBA+24*668+3108PNG),zeroerrors/warnings/cleanupDeviceLoss,syncON.
+NativeCPU4/5vertex meshes +3worldresources for unlit-v2/Lambert:depth/interleave/
+A/B/A-repeat/V1/reverse/foreign/stale/removed/invalidlast/camera/fault-notconsumed/
+failedreplacement→retry/128noncapture→96repeat/finish/remove/drop PASS.
+8affected imported/G014 +1legacy capture PASS; no redundant localoldcompute replay.
+
+Independentaudit/backend:8PNGCRC/decode/SHA/4323x3pixels/1296RGB/432alpha/
+288clear comparisons PASS; maxRGB HW0/SW1 (unlitA[47,27].B,188→187) underfixed2.
+A-repeat fullbytes/hashes exact; center>=3px, actualpatchmin1.8959229110793578px.
+4retainedsummaries/16guarddigests reconstructed; all24live snapshots checked by
+producer. Old-install whole-run aggregates/world-before-after raw not exported,
+not claimed as independently reconstructed. Current newset uploads/submits/
+completions2→4, position216→432B/draws4→8, generation2→3,indexuploads2/48B stable.
+
+Actual livecounts:Renderer2+material4unlit/5Lambert+character4=10/11,removed6/7,
+prospectiveold+candidate14/15. Character668logical/allocated672HW/668SW.
+Failedallocation4:8bufferobjects/1336logical,7backed allocations/1192HW/1184SW,
+prospective8allocs/1344HW/1336SW. Same4/32MiBsteady and8/64MiBpeak caps.
+Material logical unlitV240/I72/tex40B;LambertV384/I72/tex40/light288B, geometry1/
+texture3/light1 uploads retained. Actualmaterial driverallocation bytes unavailable,
+not relabeled payload/RSS. Driver internals/metadata excluded.
+
+CI48928145558 source3e7a2ae SUCCESS4/4:Windows/Linux/MSRV1.88/ownership.
+Ubuntu job150483687157 actualmerge16d814541fffd5036677f4e65aa51bdb4621d12a5eadcf934011849d8af5246f;
+runtimehead:null preserved/externalbinding. Full softwarePNG audit PASS.
+Unchanged existing CI imported suite17ignored +legacy1 PASS. Source28a hardware
+crates identical3e; later notes-only head checked via PR. Six SPV/threeWGSL hashes
+in hardware/software receipts match priorG014 manifest; all closed sources intact.
+
+Exactcommands/log hashes/heads/budgets/PASS/NOTRUN in GPU-015.md,gpu015/COMMANDS.md,
+checks.json,workflow-binding.json,receipts/audits/manifests. FullPNGhex/rawlogs/full
+receipts only ownD; Git compactmetadata+hash/path. Physicalnoncoherent, realdriver
+OOM/device-loss/unknown-idle injection NOTRUN; controlledhostfault/CPUpolicy not
+driverfailureproof. Source/currentinstance/basis joins, originalframe/pose/effective
+HumanClothes/material/normals/tangents/animation/FPS/clientpublication remain root
+work; GPU005 stays open.
+
+## Предыдущий GPU-014 — принят PR26 / INT013
+
+Historical checkpoint below; active task GPU015.
+
+# Агент №3: GPU-014
+
+Task: GPU-014
+Owner: Agent3
+Status: ready for root review; new draft PR26, no self merge or Desktop promotion
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df
+Draft PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/26
+Production/tested implementation head: 491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9
+Final test/evidence head: 64f17038fbdbfae20883784bd9bc1e8cd3faaf27ec7d0e306bc46e408314bc0f
+Later delivery commit is notes/audit metadata only; exact final head is PR26 head.
+
+Clean9a3a53ca ff-only synced to exact assigned base; NO fetch/prune/gc/reset/rebase/
+force. EnvironmentProbe PASS; mutable files/build/cache/temp/output only Agent3 D.
+Read current instructions/contracts. Original assets/Steam/SDK not modified.
+
+Concrete normal-compiled CharacterPlan/Handle/borrowed Frame +install/draw/finish/
+remove/stats API uses EXISTING Renderer/device/swapchain/pass, native CPU SkinOutput
+positions and explicit indices/Affine/camera/opaque linear tint. GRAPHICS+present/
+Vulkan1.0 selection unchanged. Full plan validation before copies/allocations, full
+frame validation before acquire/writes; old-resource retention on invalid last
+mesh and failed last-candidate allocation; shared poison/cleanup/lifecycle guards.
+Legacy+character share the same camera/pass; MaterialScene mixing rejected.
+
+PASS local:11new CPU/1GPUignored, workspace1144ordinary/44ignored (build4m08s);
+fmt, Clippy workspace/alltargets/locked-Dwarnings, releaseworkspace2m05s,
+132ownership policy cases/path checks/diff. Source64Clippy15.04s PASS. Initial
+CPU fixture lacked safe overlap; corrected BEFORE GPU with unchanged criteria.
+Review P1 shared-semaphore reuse after GPU error fixed before GPU and re-reviewed.
+Old source/math/shader/oracles/frozen evidence unchanged; prior SPIR-V hashes match.
+
+Hardware RTX5060Ti/driver raw2605318144(621.40.0.0)/physical Vulkan1.4.357;
+software llvmpipe LLVM20.1.2/256bits/rawdriver104865800/Vulkan1.4.318. Both request
+1.0/queue0/B8G8R8A8_SRGB. Each:11captures/17snapshots/9character frames/18draws,
+2successful installs,7344position upload bytes; indexuploads2/24B per installed
+set,4/48B across successful sets. A/B/A/B hashes repeat; last-input/failure retention,
+retry/reinstall stale-handle rejection,resize/legacy overlay/remove/finish/drop PASS.
+Validation0errors/0warnings/0cleanupDeviceLoss through context teardown, syncON.
+Steady4buffers/1352logicalB, actual1368hardware/1352softwareB. Replacement8buffers/
+8allocs/2704logicalB, actual2736/2704B. Failedcandidate peak8objects/7allocs:
+2704bufferlogical vs2564allocation-backed logical, actual2596/2564B.
+32MiBsteady/64MiBpeak/each8MiB/remainingallocation limits enforced before allocation;
+maintenance3query unavailable under preserved1.0, explicitly null.
+
+Independent replay per backend:11PNG/486control pixels/1458RGBcomponents +
+486alpha/828clear exact components; both ordinary images51456pixels clear exact.
+40guard digests/10exported resource summaries reconstructed independently; all17
+snapshots checked internally. Fixed RGB<=2,alpha255,clear[162,203,230,255],4pxcenter
+margin. HWmaxRGB0; SWmax1 at pose0/far-only[90,52].G,expected188→187. No gate tuning.
+HWv1/v2 and SWv1/v2 each retain all11PNG/RGBA hashes. CI heap capacity may differ.
+Rawcapture+snapshot charge1024456B/device; encodedPNG6921/6925B; total1031377/
+1031381B <3081920 <4MiB. Hex/full receipts/raw logs only D; Git metadata+hashes.
+
+CI48884164644 source491d097 and CI48886104439 source64f1703 SUCCESS4/4:
+Windows/Linux/MSRV1.88/ownership. Second Ubuntu job150340440557 actualmerge
+7321a252e4d4907c5056427f66bdfe60bd45e20fc7810c87592c6246fd0337b0;
+runtimehead:null preserved/externalbinding. Full software PNG audit PASS. Existing
+CI16ignored imported +legacy1 PASS; local7affected imported +legacy1 PASS. No
+redundant local old compute replay or workflow edits. Final notes-head CI is tracked
+on PR26; production and GPU test source remain exactly the tested heads above.
+
+WGSL SHA01d1761d0790847d514d7252de64df0d9939b82d2fadff2ff0f3a1125de12dcd;
+VS7ec723228300997fc19ed3b8fe85fb53c5d4033531a7fb7adf4609fb31019874;
+FS1f2f9ebd71588d1a772ce757c130e2080f85d8fd25df5f77bb2e7d8d6b9e91ed.
+Exact manifests/commands/receipts/audits: GPU-014.md and gpu014/. Pre-GPU freeze
+8255efd then491d097; evidence-only follow-up64f1703 preserves all numerical inputs.
+
+NOT RUN: physical noncoherent (coherent4 on both devices), actual driver OOM/device
+loss/unknown-idle injection, original source/frame/pose/material/normal/tangent
+parity, performance/FPS. CPU classification tests are not driver-fault execution.
+GPU005 remains open. Next root supplies admitted original arrays, source/Mesh/
+renderer/Binding/RigFrame associations, explicit model/camera/tints and generation;
+renderer counts/hash/revision do not authenticate those source/instance joins.
+
+## Предыдущий GPU-013 — принят PR25 / INT012
+
+Ниже historical checkpoint; active task GPU014.
+
+Task: GPU-013
+Owner: Agent3
+Status: CPU/hardware/software PASS; draft PR25 for leading review
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: 5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/25 (new draft, Task: GPU-013)
+
+GPU012/PR22 принят через INT011; не повторяется как новая задача. Clean branch
+ef173349 обновлена fetch + merge --ff-only до назначенной exact базы 5d737d4d.
+Прочитаны updated AGENTS/TASKS/assignment GPU013/GPU_SKIN_DRAW_V1 и связанные
+архитектурные/native-rig/позиционные контракты. EnvironmentProbe PASS: own Agent3 D.
+Работа: test-only same compute output buffer -> actual indexed graphics;
+GPU012 arithmetic/codec/oracle/fixtures/gates остаются прежними. До первого GPU013
+run будет отдельный freeze commit независимых CPU expected/upload/mask/model/gates.
+Production/original assets/normal-tangent/animation/performance вне scope.
+
+Pre-GPU CPU evidence: new9tests PASS/1GPUignored, fmt/Clippy workspace all-targets
+locked-Dwarnings PASS24.25s; ownership policy117cases PASS. Independent Node
+recomputed76212f64words exactly,41568uploadwords,2048samples/23424clearpixels,
+1048576modelcorners and14wrongmodels. Frozen SHAa2872e908587df6bb4c54dcb79146f22007be08bf64e8ef0db117b89bc4a5597.
+Worst predicted fraction0.17313457763825876 <=0.5; fixed gates unchanged. Raw plan
+16dispatches/48indexedDraws/3407872B including repeats; all bounds beforeinstance.
+Pre-GPU freeze/tested implementation: 33b7a1c3d6a80b5db20b441221e38dbe1be334dc1ee6eb5be1fb9d4e269d0d11.
+Full workspace1066ordinary/41ignored PASS, release2m53s PASS. Hardware new+oldGPU012
+2tests PASS14.69s walltime (notGPUbusy/loadmeasurement). RTX5060Ti/621.40.0.0/Vulkan1.4.357:
+16dispatches/48indexedDraws,36864raster/574464exact/19260GPU+19260engine+19260direct
+checks PASS;validation0errors/0warnings,syncON,teardownPASS. Worst3/A[48,44]/world.x
+abs5.1296972129688534e-5,gatefraction0.04771066757349417. 128reconstructedguard/input
+hashes,allA/Bfullrepeats/sameVkBuffer+offset64 PASS;40recordedhostfaults rejected.
+Raw3,407,872B,hostinspected4,018,944B;uniqueactual1,703,936B onlyD. Compact receipt
+gpu013/nvidia-receipt.json retains exactu64tokens,fullDreceipt/hash references;
+actualCPUxyzwords/image/position payloads notinGit. OldGPU012traces byteequalafter
+ONLYruntimehead replacement;oldcompute/oracle/fixtures/gates/SPVunchanged.
+After freeze onlynotes/metadatahelpers/receipts change. SoftwareCI48789491560
+SUCCESS4/4 sourcehead524ec29dd79a2857a5687f35af85713a7f8511139e2dc7de703c1d5cc61caf8b;
+actualmergecheckout73544fcb207b9d557b447ca8ee260daf84c6b69c3ed237165870d81febe001b9.
+llvmpipeLLVM20.1.2/Vulkan1.4.318/rawdriver104865800:allcounts/gates/guards/repeatsPASS,
+validation0/warnings0/syncON;softwareworstabs3.57475456791434e-7;worstfraction
+0.000334310143432108(3/A[44,41]/world.x). Rawheadnullpreservedwithworkflowbinding.
+Softwarecompactreceiptgpu013/software-receipt.json; fullrawlog/binaries/comparisons
+onlyD. OldGPU012/GPU011softwareentiretracesbyte-identicaltoacceptedbaselines,
+GPU010batches/legacy/unlit/Lambertandfull15ignoredsuitePASS. Finalnoteshead/exactCI
+recordedinPR25 afterthiscommit. PhysicalnoncoherentNOTRUN;original/performance notclaimed.
+
+## Предыдущий GPU-012 — принят PR22 / INT011
+
+Ниже исторический checkpoint, активная задача GPU013.
+
+Task: GPU-012
+Owner: Agent3
+Status: CPU/hardware/software PASS; draft PR22 на review
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned base: b634ab4417729dc8ed8decbf9aee72819742cfd6a189a76e27febf9eb11526fb
+Pre-GPU freeze: c85d7cb3e9b058ebc38f7c4d8f22d9aedaa311a869b31fe4de5f7308e7451562
+Tested implementation: 937f666ebf1010180d13d67d6d56742125b0944d060c4f0d3bb061aee38fd9ea
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/22 (новый draft, Task: GPU-012)
+Поздние commits — notes/receipts/helpers; exact final notes head и CI в PR22.
+Verified report/CI head: cc023b137d9450dda5184da11822ef8f770d321c4bd2b8ab675c743f407dc2d2
+
+Чистый2570e49 обновлён git fetch origin + merge --ff-only доb634ab4;
+назначениеb634ab4 присутствует, branch/checkout совпали. EnvironmentProbe PASS,
+TEMP/cache/outputs/Cargo только Agent3 D. Прочитаны AGENTS/TASKS/ARCHITECTURE,
+GPU012 assignment/GPU_SKIN_POSITIONS_V1/NATIVE_RIG_V1, engine rig API и GPU011.
+Новый private test-only LE codec, независимый scalar f64 expected/S/T и engine
+CPU crosscheck созданы без изменения engine API. Root T/domain не подбираются.
+Первый skinning GPU run/readback — только после отдельного freeze commit.
+CPU targeted8PASS/1GPUignored, hand anchors/discrimination/domain PASS.
+Clippy workspace/all-targets/locked/-Dwarnings PASS6.16s; workspace968ordinary/36ignored
+иrelease3m57s PASS. 62ownership policycases PASS. NVIDIAhardware PASS20dispatches,
+5403GPU T+5403engineT+5403direct2T;1801exactpadding/30upload/20capacityguardhashes.
+RTX5060Ti/driver621.40.0.0/Vulkan1.4.357:validation0/warnings0/syncON throughteardown.
+GPUmaxabs2.384185791015625e-7/fraction0.009580260506524843(weightminus/v14/x),
+engine3.2782554626464844e-7/.014883818112296065; direct2Tmaxfraction.010824594990760774.
+Input/repeat/tail/guards PASS. 32GPUCPUwords differ withinrootgates, noexactequalityclaim.
+Full rawbits/comparisons толькоAgent3D; [GPU-012.md](GPU-012.md),
+[receipt](gpu012/nvidia-receipt.json) содержат source/SPV/codec/oracle/fixture hashes,
+байты/counters/caps/commands/limits/not-run; rawu64MAX token preservedexactly.
+Fulllegacyimported14functions+frameGPU1 PASS; acceptedBRDF952compute/154992rasterwords
+и784computeinputs совпалиbitwise. ПервыйCI48739755372 blockedrootassetsfrom_audit.rs43,
+softwareGPU NOTRUN; ведущийисправил6e4b4d/rootCI48739951305SUCCESS. Новыйnotescommit
+повторяетPRCI. ПовторныйCI48742305156 наcc023b1 SUCCESS4/4, softwarellvmpipeLLVM20.1.2/
+Vulkan1.4.318/rawdriver104865800:20dispatches/5403GPU+5403engine+5403direct/1801pad PASS,
+validation0/warnings0/syncON. SoftwareGPUmax3.2782554626464844e-7/frac.014883818112296065
+weightminus/v6/z; directGPUengineall5403exact0 (критерий2T). [Software receipt](gpu012/software-receipt.json)
+содержитworkflowbinding/rawheadnull/source/SPV/bytes/hashes. Fullactual142205B SHA4b76ecb0…f5fe
+иfullcomparisons4789311B толькоD. FinalnotesheadCI в PR22. PhysicalnoncoherentNOTRUN(coherentchosen).
+10fixtures/1801vertices/5403coords;327680full-capacityreadbackbytes с повторами.
+Root T=2e-6+gamma64*S (u2^-24) и domain неизменны. Frozen fixture960535B/SHA
+ecf5d4c689ced90608dfb621f9f44c6bdcd0973816ea8f8c79b0baa2e2539437.
+Независимый Node audit восстановил16209xyz/S/Tf64words ТОЧНО из27684uploadwords.
+Во время CPU-подготовки исправлены переполнение macrorecursion metadatajson
+(разделениеобъекта, безcrateattribute) и Clippycollapsible_if — ДО первогоGPU.
+Новый draft Task: GPU-012, PR20 не переиспользовать, не сливать самостоятельно.
+Original source/bind/pose/animation, normals/tangents, draw consumption,
+visual parity/performance/FPS вне приёмки.
+
+## Предыдущий GPU-011 — принят PR20 / INT010
+
+Ниже исторический checkpoint, активная задача GPU012.
+
+Task: GPU-011
+Owner: Agent3
+Status: hardware/software/CPU PASS; draft PR20 на review
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Base: 93bd0bd48466f07117c967902ac4d1e060051df25360f51bdc296d330e47bd44
+Pre-GPU freeze head: 097009459588c07c4ac177e4f05a3858c43fc5be8246d21ca84c6ded02b40c15
+Tested implementation: 4105f04bcc35b1ba80f9d11686bc8f5d0e890e6427216cad2722fbe9718b8515
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/20 (новый draft, Task: GPU-011)
+Поздние commits — notes/receipts; exact final head и CI фиксируются в PR20.
+Verified report/CI head: 054d785b4fe140c5c3dab5b700b4d975f8c060444f14bee1aa6af423ac6a423f
+
+Чистая ветка188af66 обновлена fetch+ff-only до93bd0bd с INT009/GPU011.
+Прочитаны актуальные AGENTS/TASKS/MATERIAL_CONTRACT, assignment и BRDF_RASTER_V1,
+GPU009 source manifest и принятый GPU010. EnvironmentProbe PASS: только Agent3 D.
+Разделены общий WGSL kernel, offscreen RGBA32F harness и независимый pixel oracle.
+Существующие production paths/DTO/Cargo/CI/root oracle не меняются.
+
+PASS: release workspace/Naga/SPIR-V (tools/dev.ps1 -Agent3, 2m26s), Clippy workspace/
+all-targets/locked/-Dwarnings (33.55s). Criterion/fixtures/oracle закреплены отдельным
+commit ДО GPU: RGB5e-4+2e-3|expected|, P/N/V1e-3+1e-4|expected|; alpha/clear exact.
+6fixtures48x40,923interior/8764clear; bytes737280, с повторами1474560 доallocations.
+CPU84models/930384terms: maxfraction0.41122164221505547; matrices/light f32 bits pinned.
+Первоначальный CPU diagnostic gate2e-4 не прошёл model; исправлен ДО GPU.
+Workspace900ordinary invocations/31ignored PASS,7newCPUfunctions×2 included.
+NVIDIA RTX5060Ti/driver621.40.0.0/Vulkan1.4.357:11076numeric+143916exact checks
+PASS,923samples/8764clear,12renders/guards/repeat/input PASS; validation0/warnings0/syncON.
+Maxabs0.00011484696265851024/fraction0.10781095315823833 worldP.x,[16,23],
+specular0-oblique-smooth(tie rough). Maxrelative0.0359775 nearzero worldP.y.
+Fulltrace3MB только Agent3outputs; metadata/source/fixture/SPV hashes и commands:
+[GPU-011.md](GPU-011.md),[receipt](gpu011/nvidia-receipt.json). Node+independent review PASS.
+Importedignored13functions иframeGPU1 PASS; acceptedcompute952bits/784inputs unchanged.
+Ownership52policycases PASS. FirstCI48715323624 blockedrootengine/rig/skin.rs103
+Clippy1.100; первыеsoftwareGPUsteps NOT RUN. Ведущийисправилb325375.
+Повторный CI48718256119 на054d785 SUCCESS4/4: softwarellvmpipeLLVM20.1.2,
+Vulkan1.4.318/driverraw104865800/subpixel8,11076numeric+143916exact PASS,
+12renders/repeat/guards/input/validation0/warnings0/syncON. Softwaremaxabs
+0.000011148996808429956/fraction0.003819356504607202 obliqueRGB.x,[27,20].
+Rawactualtrace3082100B только D; [software receipt](gpu011/software-receipt.json)
+содержитCIhead/job/source/SPVhashes/independentaudit. FinalnotesheadCI в PR20.
+Rust/WGSL/fixtures/criterion после4105f04 не менялись. PR18 не переиспользован.
+Original runtime/golden/performance/Standard/terrain parity и GPU005 не закрыты.
+
+## Предыдущий GPU-010 — принят через PR18 / INT009
+
+Ниже сохранён исторический checkpoint; его PR уже принят. Актуальная задача — GPU011.
+
+Task: GPU-010
+Owner: Agent3
+Status: PR/review — hardware/software Vulkan calibration и локальные checks завершены
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Base: 40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553
+Head (tested implementation): 5db6f100aa830c589b2f40ef77b04991406d1fd9c0c210e58a8e8830e6f12485
+Pre-GPU criterion: 84054c401c727639de633d894e033065323716c9d3016a78453a3084b9b0d686
+Report/CI head: 6ed148793cdaf9919e1923972253cdd818c800bda1da38f6159f394876e9baff
+PR: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/18 (draft, Task: GPU-010)
+Поздние commits — только receipts/notes; final exact head/CI фиксируется в PR18.
+
+## Результат — 11 декабря 2026
+
+Чистая a5bfec4 обновлена fetch+ff-only до40b5cb1 с INT008/BRDF-PROBE001.
+Обновлённые инструкции/контракты прочитаны, EnvironmentProbe PASS Agent3D.
+Root codec/oracle неизменны. Только test-only compute/harness и тонкая
+build registration с прежними3shaderpaths; production renderer не вызываетprobe.
+[GPU-010.md](GPU-010.md), [GPU-010.json](GPU-010.json),
+[gpu010/nvidia-receipt.json](gpu010/nvidia-receipt.json) содержат source/fixture/
+SPV hashes, all952errors и784quantizedinputwords; independentpreflightсохранён.
+
+OwnGPU NVIDIA RTX5060Ti, driver621.40.0.0/raw2605318144, Vulkan1.4.357,
+Khronos1.4.370: validation0errors/0warnings, syncvalidationON, teardownchecked.
+Batches1/28/64=34/952/2176terms:wrongmath0; tail20160/11520/0 untouched,
+prefix/suffix64,inputunchanged. Repeat28bitidentical,faultinjectionsPASS.
+Criterion frozen BEFOREGPU: abs_error<=2e-5+3e-4*abs(independent_f64), notGPU009tol.
+Maxactualabs0.000256460931723268 grazing-both/visibility; worstcriterionfraction
+0.01088456362891202 near-opposite-safe-half-clamp/lh (tiehalf_direction.z).
+Independentreview reproduced952errors/784words/8hashes; allNVIDIAvaluesinside6model
+samples (not universaldriver/FMAproof). Expectedparser44values differ<=1f64ULP,
+max2.842170943040401e-14, no criterion/outcome/expectedchanges.
+
+PASS: Naga/SPIRV/releaseworkspace, fmt, Clippyalltargets-Dwarnings,
+probeCPU13functions×2entrypoints(26invocations), importedignored12functions
+(11GPU+oldCPUgeometrydiagnostic), separateframeGPU1; ownership46policycases.
+Fullordinary workspace PASS845invocations/26ignored. SoftwareVulkanCI48692536164
+head6ed1487 SUCCESS4/4, llvmpipeLLVM20.1.2/Vulkan1.4.318/driverraw104865800,
+952terms/wrongmath0/validation0/syncON/guardsPASS, maxabs0.000256460931723268,
+maxcriterionfraction0.010878877719377414. Fullsoftware-receipt.json сохранён.
+46policy/15pathguard PASS. CI48693474845 на head3bc7827 — SUCCESS4/4;
+последующий notes-only head и его final CI фиксируются в PR18.
+Software review: все952errors/784words пересчитаны точно. Между backends
+отличаются85activewords, maxabs2.384185791015625e-7 front-dielectric/specular_term.
+10softwarevalues выходят за6sampled model envelopes, maxexcess1.4901161193847656e-8
+front-smoothness0/specular_term (1f32ULP). Это не failure frozen criterion:
+fractionтам6.845584812124581e-5. Samples не являются формальными hardware bounds.
+Geometrydiagnostic timings not used forperformanceclaims. No benchmarksclaimed.
+
+ПервыйGPUattemptFAILbeforedispatch:2missingOverwolfimplicitJSONloadererrors.
+ПроцессныеVK_IMPLICIT_LAYER_PATH=ownemptyDdir иVK_LOADER_LAYERS_DISABLE=~implicit~
+изолировалиautomaticoverlays, explicitKhronosvalidationсохранена. Envrestored,
+registry/systemfiles не менялись. Initialfailurelogged, notpresentedasPASS.
+Reviewfixes: detachedpNext; idleunknownerrorabortbeforefrees, devicelossstickyFAIL.
+Clippychunks_exact→as_chunks fixedwithoutwaivers. Collector0xprefixnormalization
+не меняла биты. GPUarithmetic/expected/criterion послеreadbackнеподгонялись.
+
+NOTRUN: originalUnity/runtime/golden, half/f16, shaderperformance, production
+material/terrain/SH/shadow/probes; noncoherenthardwarebranch на выбранной
+coherent memory notexecuted. Codehandleswholeallocationflush/invalidate; reviewPASS.
+Нужны последующий root GPU005/sourcevariant/defaults/sampling/color/runtime
+lighting/golden contracts. НовыйdraftTask:GPU-010, неPR16, самостоятельнонесливать.
