@@ -1,16 +1,26 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 12 декабря 2026, INT014 source dc38f612/tree d8c55d92,
+Контрольная точка: 13 декабря 2026, INT015 sourceda9a6767/tree73001f62
+равен testedcandidateb437e484. C015/PR31 и G016/PR30 приняты/closed/merged,
+worker+readyCI4/4SUCCESS;1349ordinary/fmt/Clippy/release/rootoriginal/HW/audits PASS.
+Exact merged-source PRCI48990310075 SUCCESS4/4; [receipt INT15](reports/2026-12-13-integration-15.json).
+B2B2B same-live binary exporter/source producer sourced154d6bc/treed8a2a8bf принят,
+1291ordinary/194no-default/original2fresh/CI48984271836 SUCCESS4/4;
+[receipt](reports/2026-12-13-character-export.json). Root следующий B2B2C normal-client CPU bridge.
+C016 rawmetadata/gatedinlinepixels и G017 native Hermite подготовлены,533policy PASS;
+publication CI/exact base pending, ещё НЕ dispatched. G017 — только animation_curve/lib thin-export
+engine exception, другие engine/renderer paths закрыты. Dependencies/lockfile/runtime publication прежние.
+
+Предыдущая точка: INT014 source dc38f612/tree d8c55d92,
 candidate b5ad4a26 tree-equal; C014/PR29 и G015/PR28 приняты.1242ordinary/
 1104unique/138reused/48ignored/fmt/Clippy/release/rootHW/8affected+legacy и
 independent root/SW PNG+guards PASS; exact sourceCI48954490259 SUCCESS4/4.
-[Receipt INT14](reports/2026-12-12-integration-14.json). Новые assignments C015
-face0 source identities и G016 material allocation bytes переданы чатам,345policy
-cases PASS; exact assignmentCI48960339187 SUCCESS4/4. Root exporter/client bridge далее.
+[Receipt INT14](reports/2026-12-12-integration-14.json). Тогда C015/G016 переданы
+после345policy/exact assignmentCI48960339187 SUCCESS4/4; теперь приняты через INT015.
 Предыдущая B2B2A source937f0bdd/treec5c0cef4,
 41new/1230ordinary/190no-default/fmt/Clippy/release PASS; exactCI48940403209 SUCCESS.
 Neutral position cache/model/codec доступны default-features=false; existing
-schemas/versions/dependencies прежние. Exporter/client/native bridge следующие.
+schemas/versions/dependencies прежние. Exporter позднее закрыт B2B2B; client/native bridge далее.
 C014/PR29 и G015/PR28 позднее приняты через INT014 выше; старые IDs не повторять.
 Предыдущий INT013 source761f8ecd/tree6f718862 equals
 tested candidate1a0c8d5b; C013/PR27 и G014/PR26 приняты,1189ordinary/fmt/Clippy/
@@ -105,10 +115,11 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Runtime surface cache | C1 exactscene/C2 4tiles/C4 collision+witness hashes; immutable settled-static-intact, dense lookup; normal client consumer | General runtime state evaluator/region activation/mutations/editor/holiday context | Владелец — ведущий; COLLISION_SURFACES; cache/surfaces/runtime.rs; client/audio/contacts.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
-| Character import | C009..C013 source geometry/authored associations и C014 source-only HumanClothes recipe приняты; old sources unchanged | C015 exactly2 face0 source identities; runtime appearance/shader defaults/native cache/frame/evaluator separate | assignments/CONTENT-015.md; contracts/FACE0_RESOURCE_IDENTITIES_V1.md; reports/2026-12-12-integration-14.json |
-| Native rig math/source | CHAR-RIG001A/B1 native position kernel + immutable source descriptor/proof; B2A coherent native instance109f2513/CI48797127375; B2B1 paired same-live C010/C012 source admissionf98ee465/CI48897967539 PASS | Native geometry association/basis conversion/cache/client bridge pending; runtime renderer frame/default-vs-bind/clip evaluator/normal-tangent still separate. B2B1 retains existing C012 positions/authored N2/N4 without cloning geometry or introducing production engine/decoder edges | rig_source.rs/from_audit; engine/rig; contracts/SOURCE_RIG_V1.md; contracts/NATIVE_RIG_V1.md; contracts/RIG_INSTANCE_V1.md; reports/2026-12-12-source-pair.json |
-| Position-only character cache | B2B2A937f0bdd/CI48940403209: immutable bounded model/canonical binary codec,41tests, default-features=false, no decoder/engine production edge; header48/file8MiB/numeric8MiB/owned10MiB/strings64KiB | Live-pair exporter with full joins/atomic create-new and ordinary-client native CPU consumer ещё не реализованы. Cache integrity is not source/frame/pose/appearance authority | cache/character.rs; contracts/POSITION_ONLY_CHARACTER_CACHE_V1.md; reports/2026-12-12-character-cache.json |
-| BRDF/skin GPU calibration | G010..G013 independent compute/raster; G014 reusable existingRenderer CPU position/tint path accepted, root11captures/486pixels/validation0 PASS | G015 additive explicit MaterialScene+character composition with oldV1refusals; root original source/cache/frame bridge and variants/lighting/normals separate | contracts/CHARACTER_DRAW_V1.md; contracts/CHARACTER_MATERIAL_DRAW_V1.md; assignments/GPU-015.md; reports/2026-12-12-integration-13.json |
+| Character import | C009..C014 + C015 source-only face0 identities приняты; Texture unique, EmissionMissing/closurefalse, old sources unchanged | C016 rawmetadata/gatedinlinepixels подготовлен, dispatch после exact green base; runtime appearance/defaults/frame/evaluator separate | assignments/CONTENT-016.md; contracts/FACE0_TEXTURE0_SOURCE_V1.md; reports/2026-12-13-integration-15.json |
+| Native rig math/source | CHAR-RIG001A/B1 kernel/source descriptor; B2A native instance; B2B1 same-live C010/C012 pair и B2B2B binary source producer приняты, authored N2/N4 сохранены | B2B2C native geometry association/basis conversion/normal-client bridge pending; renderer frame/default-vs-bind/clip evaluator/normal-tangent separate. Production engine/decoder edges не добавлены | rig_source.rs; engine/rig; contracts/SOURCE_RIG_V1.md; contracts/RIG_INSTANCE_V1.md; reports/2026-12-13-character-export.json |
+| Position-only character cache | B2B2A codec + B2B2B same-live exporter/atomic create-new приняты;37304B/SHAaac272d1, source4/C010C012 unchanged; normal no-default graph unchanged | B2B2C ordinary-client CPU consumer/native basis/frame/pose admission далее. Cache integrity не source/frame/appearance authority | contracts/POSITION_ONLY_CHARACTER_CACHE_V1.md; contracts/LIVE_POSITION_CACHE_EXPORT_V1.md; reports/2026-12-13-character-export.json |
+| BRDF/skin GPU calibration | G010..G015 calibration/native draw/composition и G016 successful-allocation bytes приняты; material/character категории раздельны,0new G016 captures | Original frame/pose/source-native bridge/variants/lighting/normals; physical VRAM/FPS/driverfault proof отсутствует | contracts/CHARACTER_MATERIAL_DRAW_V1.md; contracts/MATERIAL_ALLOCATION_BYTES_V1.md; reports/2026-12-13-integration-15.json |
+| Native scalar curve | G017 contract/scopes подготовлены, не dispatched; existing engine dependencies достаточны | Native Hermite module/f64 kernel и analytic tests после exact green publication SHA; не Unity/source evaluator | contracts/NATIVE_SCALAR_HERMITE_V1.md; assignments/GPU-017.md |
 | Terrain grid/visual fidelity | Source4m/65² height samples и native diagonal; canonical cache/preview/engine grid fix TERRAIN-QA001A | Cross-crate/original proof PASS:846ordinary,4225heights/1028edges/24576vertices; source262d75e exactCI4/4, release/startup/frozen/entry PASS. Custom shader filter/variant/golden и Unity interpolation ещё не подтверждены | TERRAIN.md; cache.rs Terrain; preview.rs; original_terrain_grid.rs; reports/2026-12-11-landscape-source.md; reports/2026-12-11-terrain-grid.json |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,

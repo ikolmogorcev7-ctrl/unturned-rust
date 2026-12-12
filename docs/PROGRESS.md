@@ -3,13 +3,37 @@
 Обновлять после каждого завершённого этапа. Это краткая точка восстановления
 контекста; результаты и ограничения подробно описаны в связанных документах.
 
-## Текущее состояние — 12 декабря 2026
+## Текущее состояние — 13 декабря 2026
 
 - Репозиторий: `ikolmogorcev7-ctrl/unturned-rust`, приватный.
 - Рабочая ветка: `codex/native-foundation`; исходная `main` содержала только README.
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- INT015: CONTENT015/PR31→da9a6767 и GPU016/PR30→2ce55a31 приняты и merged;
+  sourceda9a6767/tree73001f62 равен testedcandidateb437e484. Worker+ready CI4/4
+  SUCCESS; exact merged-source PRCI48990310075 SUCCESS4/4.
+  1349ordinary/1203unique/146reused/52ignored, fmt/Clippy33.70s/release145s wall PASS.
+  Root C015 два fresh5316B/SHA2f67159a reports58.95s: Texture class28/pathID
+  -4814103724627405627/1488B unique; EmissionMissing/closurefalse не Unity null.
+  G016 HW14phases/0newcaptures/validation0 и9affected+legacy PASS; independent
+  audit14saved=query/14lifecycle/14oldcount,30summaries/180usage PASS.
+  Material resident bytes HW unlit2256/Lambert2672, savedSW1232/1616; не physical
+  VRAM/FPS/driver-fault proof. [Receipt INT15](reports/2026-12-13-integration-15.json).
+- CHAR-RIG001B2B2B принят: sourced154d6bc/treed8a2a8bf; same-live source pair→
+  bounded neutral binary cache/exporter и atomic create-new publication готовы.
+  49newunique/1291ordinary/1153unique/138reused/49ignored,194no-default/fmt/
+  Clippy25.79s/release139.02s wall PASS; exact PRCI48984271836 SUCCESS4/4.
+  Original2fresh157.65s: metadata1469B/SHAe6971188, cache37304B/SHAaac272d1,
+  generation434c9f2b;30nodes/2skins/652V/1830I/1680pairs,4sources/C010/C012 unchanged.
+  Review P2 harness write-path исправлен до original run, открытых P1/P2 нет.
+  [Receipt B2B2B](reports/2026-12-13-character-export.json). Следующий root этап:
+  B2B2C normal-client CPU bridge; native basis/pose/GPU draw ещё не подключены.
+- C016 metadata/gated inline mip0 и G017 native scalar Hermite contracts/assignments/
+  exact scopes подготовлены,533policy PASS. Publication CI/exact starting SHA pending,
+  задания ещё не переданы. G017 имеет только animation_curve module/lib thin-export
+  engine exception; другие engine/renderer paths закрыты. PR1 не объединён в main;
+  Desktop прежний, всё D.
 - INT014 принят: source dc38f612/tree d8c55d92 равен tested candidate b5ad4a26.
   G015/PR28 headbd6db117→merge3894789f, C014/PR29 head48bb4928→mergedc38f612;
   independent code/source/replay reviews без открытых P1/P2. Worker/ready CI4/4
@@ -20,9 +44,8 @@
   при fixed2. Только4exported summaries независимы; остальные live snapshots,
   world before/after и old-install totals — producer assertions. C014 source-only
   9writes/6null/2requestedfacekeys/11dirtygroups не доказывают runtime appearance.
-  [Receipt INT14](reports/2026-12-12-integration-14.json). C015 face0 source identities
-  и G016 successful material allocation bytes переданы existing чатам №2/№3;
-  345ownership cases PASS. Root следующий B2B2B live-pair exporter, затем B2B2C.
+  [Receipt INT14](reports/2026-12-12-integration-14.json). Тогда C015/G016 переданы
+  existing чатам №2/№3 при345policy PASS; теперь приняты через INT015 выше.
 - CHAR-RIG001B2B2A принят: source937f0bdd/treec5c0cef4, отдельный immutable
   position-only cache/model/codec без engine/Unity decoder в normal dependencies.
   Новый canonical binary format UPOSCHR1/version1 с48B header и SHA256; старые
@@ -37,7 +60,8 @@
   Source hashes/generations — declared provenance, self-hash не source proof.
   Независимое review безP1/P2; exact sourceCI48940403209 SUCCESS (3Rustjobs,
   ownership skipped on push). [Receipt](reports/2026-12-12-character-cache.json).
-  Exporter/atomic file publication/client/native pose/draw ещё не реализованы;
+  На этапе B2B2A exporter/file publication ещё не были реализованы; B2B2B выше
+  закрывает producer, client/native pose/draw остаются далее;
   original decode/GPU/gameplay локально не повторялись без изменения этих путей.
   C014/PR29 и G015/PR28 после этого приняты через INT014 выше; не повторять.
 - INT013 принят: source761f8ecd/tree6f718862 equals tested candidate1a0c8d5b;
@@ -2004,3 +2028,50 @@ export mapping/preflight/capacity/publication plan (own D B2B2B-live-export-plan
 resolved C010 rootBone и C012 authored N2/N4; raw source count отдельно от
 flattened submeshes. Реализация exporter ещё не начата. Binary UPOSCHR1 frozen;
 сначала exporter с полными joins BEFOREcopy, потом used normal-client CPU bridge.
+
+## CHAR-RIG001B2B2B: same-live binary exporter — 13 декабря 2026
+
+Source `d154d6bc4602df6094305469465558c98600a036e3d88c1a82168ca4906bd540`,
+tree `d8a2a8bfff849d4ae6cd64a42fab4307992cc46dd57e04ab3dbf795136cfe714`.
+Producer проверяет полные source/geometry/graph/identity joins до копирования,
+сохраняет authored N2/N4 и публикует bounded UPOSCHR1 binary create-new вне Steam.
+Generic source_io binary publication сохраняет прежний JSON pretty+LF output;
+original output filename проверяется до absolute normalization. Review P2 harness,
+допускавший write inside installation, исправлен ДО original run; открытых P1/P2 нет.
+
+49newunique (38core+4sourceIO+2wrapper+5guard),1291ordinary/1153unique/138reused/
+49ignored,194no-default/fmt/Clippy25.79s/release139.02s wall PASS. Original2fresh
+157.65s test/165.40s wall:30nodes/2skins/652vertices/1830indices/1680authored pairs;
+full manifest4sources и C010/C012 bits unchanged. Metadata1469B/SHA
+`e6971188f584cbc8d1170863f035c98c97c1dcb4ee83e31ccd56e51d9f8acbe2`;
+cache37304B/SHA `aac272d1c4bc62186a4f5e8eaee85837503dcb07835d1fbabd17773fcfb81145`,
+generation `434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239`.
+Exact pushCI48984267346 Rust3SUCCESS/ownership skipped; PRCI48984271836 fourjobsSUCCESS.
+[Receipt B2B2B](reports/2026-12-13-character-export.json). Binary cache/source producer
+готовы; normal-client/native basis/pose/GPU draw ещё не подключены. Далее B2B2C CPU bridge.
+Persisted self-hash не fresh-source/frame/appearance proof. PR1 не объединён в main;
+Desktop прежний, всё D.
+
+## INT015: face0 identities и material bytes — 13 декабря 2026
+
+C015/PR31 head9c07dd9f→mergeda9a6767, G016/PR30 head651bc420→merge2ce55a31:
+приняты, закрыты, не переназначать. Actual source
+`da9a67679a931dc5623c367826140444f42c79309e6c97f4335b90d0c05d0106`,
+tree `73001f622d46e4cc817ab772b6280d421221488a5e8aa831b03120040937f8f5`
+побайтно равен testedcandidateb437e484. Exact worker+readyCI4/4SUCCESS;
+merged-source PRCI48990310075 SUCCESS4/4. Combined1349ordinary/1203unique/
+146reused/52ignored/fmt/Clippy33.70s/release145s wall PASS.
+
+Root C015 fresh2reports5316B/SHA2f67159a в58.95s test: Texture unique class28/
+pathID-4814103724627405627/1488B; EmissionMissing/closurefalse сохранены. Это source
+identity, не Unity null/default emission/pixels/runtime appearance. G016 rootHW14phases/
+0newcaptures/validation0 и9affected+legacy PASS. Independent numeric audit:
+14saved=query/14lifecycle/14oldcount,30summaries/180usage; resident material bytes
+HWunlit2256/Lambert2672, savedSW1232/1616. Successful requested allocation bytes
+не physical VRAM/residency/FPS/driver-fault proof. [Receipt INT15](reports/2026-12-13-integration-15.json).
+
+Следующие C016 rawmetadata/gatedinlinepixels и G017 native scalar Hermite подготовлены,
+533policy PASS; publication CI/exact base pending, НЕ dispatched. G017 only new
+animation_curve/lib thin-export engine exception; no source/Unity evaluator/renderer work.
+Root следующий B2B2C normal-client CPU bridge. PR1 не объединён в main, Desktop прежний; original
+frame/pose/evaluator/effective clothing/normal-tangent/parity остаются открытыми.

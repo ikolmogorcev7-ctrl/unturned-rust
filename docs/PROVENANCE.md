@@ -1,5 +1,10 @@
 # Происхождение и условия использования
 
+Текущий checkpoint — 13 декабря 2026: B2B2B exporter/source producer и C015/G016
+приняты; provenance/bounds в [exporter receipt](reports/2026-12-13-character-export.json)
+и [INT15 receipt](reports/2026-12-13-integration-15.json). Ниже сохраняется история
+источников; новые C016/G017 пока подготовлены без dispatch и без новых runtime claims.
+
 Это личный некоммерческий Mod на основе U3 SDK. Упоминание UNTURNED используется
 исключительно для некоммерческого, информационного и описательного указания на
 исходную игру, а не в качестве товарного знака в смысле Trademarks Act, RSC 1985,
@@ -397,3 +402,26 @@ positions/tints не выдаются за original actor. Original payload/PNGh
 остаются на D. Source dc38f612/tree d8c55d92, no dependencies/schema changes.
 [Receipt INT14](reports/2026-12-12-integration-14.json). C015 далее читает только
 config/core source identities; G016 observability не переносит SDK mechanics.
+
+## B2B2B / INT015 — происхождение новых outputs, 13 декабря 2026
+
+B2B2B sourced154d6bc производит neutral UPOSCHR1 cache37304B/SHAaac272d1 из одной
+live SourceRig/C012 pair; metadata1469B/SHAe6971188,30nodes/2skins/652V/1830I/1680pairs.
+Два fresh imports сохранили full manifest4sources/C010/C012 bits. No original numeric
+payload в Git; cache/metadata/raw receipts остаются own D, installation readonly.
+Binary format/SDK notices/dependency versions прежние; generic binary publication
+сохраняет JSON pretty+LF. Обнаруженный P2 original harness write-inside-installation
+исправлен до original run, raw output filename guard действует до normalization.
+Persisted hash/generation — integrity/declared provenance, не fresh-source/sealed proof,
+native basis/frame/pose/effective material. [Receipt](reports/2026-12-13-character-export.json).
+
+C015/PR31 и G016/PR30 приняты через sourceda9a6767/tree73001f62. C015 читает только
+config/core, сохраняя raw chains/hash/duplicate/null facts. Texture class28 unique1488B;
+EmissionMissing/closurefalse не runtime null/default pixels. G016 сохраняет successful
+requested allocation bytes, не shader/source appearance/physical VRAM proof.
+[Receipt INT15](reports/2026-12-13-integration-15.json); exact merged-source CI pending.
+
+C016 будущие original pixels допускаются только own D по отдельным metadata/profile gates;
+G017 native Hermite — новая математика без source/Unity evaluator/weighted/wrap/quaternion
+claims. Новые contracts/scopes533PASS подготовлены, но publication CI/base/handoff pending.
+PR1 не объединён в main; Desktop прежний. Root следующий B2B2C normal-client CPU bridge.

@@ -144,25 +144,35 @@ SDK и соответствующего официального контент�
   GPU014/PR26 приняты через INT013: source761f8ecd/tree6f718862, tested candidate
   1a0c8d5b с тем же tree; receipt docs/reports/2026-12-12-integration-13.json.
   CONTENT014/PR29 и GPU015/PR28 приняты через INT014 source dc38f612/tree d8c55d92,
-  exact CI48954490259 SUCCESS4/4. Новые назначения: №2 CONTENT-015 — exactly2 face0
-  source Texture2D identity chains по FACE0_RESOURCE_IDENTITIES_V1; №3 GPU-016 —
-  successful material allocation bytes по MATERIAL_ALLOCATION_BYTES_V1.
-  Полные тексты: docs/assignments/CONTENT-015.md и GPU-016.md. Exact starting SHA
-  опубликованного assignment/policy commit ведущий передаёт после зелёного CI;
-  workers только clean ff-only без fetch/lazy-fetch.345policy cases PASS.
-  №2 новые face_resources.rs/face_resources/** и только thin pub mod export в
-  character.rs; same public readers, bounded immutable serialized Regions,
-  no old loader/index mutation, pixels/runtime appearance или source proof token.
-  Duplicate portable serialized basenames отвергать до index/resolution.
-  №3 narrow size/bookkeeping/getters в materials/textures/lighting, summary wrapper
-  и test registrations в renderer.rs, два новых material_memory test modules.
-  Material categories отдельно от main/depth/readback/character; zero new PNG.
-  Own notes: №2 STATUS/CONTENT-015/content015; №3 STATUS/GPU-016/gpu016.
-  Frozen G014/G015 tests/fixtures/notes, backend/ABI/all shaders и old import paths
-  закрыты. build.rs/imported_gpu/CI/Cargo/main/source/native adapter/shared DTO/
-  cache/normal-tangent/engine не входят в worker scopes. GPU005 остаётся open.
+  exact CI48954490259 SUCCESS4/4. CONTENT015/PR31 и GPU016/PR30 завершены,
+  приняты и merged через INT015: source da9a6767/tree73001f62 равен tested
+  candidateb437e484; worker+ready CI4/4SUCCESS, exact merged-source PRCI48990310075 SUCCESS4/4.
+  Не выдавать их повторно. Receipt docs/reports/2026-12-13-integration-15.json.
+  Следующие CONTENT-016 и GPU-017 подготовлены в отдельных contracts/assignments;
+  533policy cases PASS, publication CI и передача exact starting SHA ещё ожидаются.
+  До сообщения ведущего с exact green publication SHA workers не начинают;
+  затем только clean ff-only без fetch/lazy-fetch, новые PR вместо PR31/PR30.
+  №2/CONTENT016: только new face_resources/texture0.rs/texture0/** и строка
+  pub mod texture0 в face_resources.rs; SAME public TypeTree/Texture readers,
+  raw metadata + gated inline mip0, no old helper/body/character.rs edits.
+  Unsupported actual storage/format — explicit measured gate, no fallback;
+  EmissionMissing/closurefalse не означает Unity null/default texel/appearance.
+  №3/GPU017: точечное engine exception роли renderer — только NEW
+  crates/engine/src/animation_curve.rs и crates/engine/src/animation_curve/**;
+  в crates/engine/src/lib.rs только pub mod animation_curve.
+  Real native Hermite module/export вместе, без root stub;
+  no source adapter/Unity evaluator/weighted/wrap/quaternion semantics.
+  Остальные engine/rig и ВСЕ renderer paths, включая G016 bookkeeping/tests,
+  закрыты. Own notes: №2 STATUS/CONTENT-016/content016; №3 STATUS/GPU-017/gpu017.
+  Frozen C015/G016 и прежние tests/fixtures/notes, backend/ABI/shaders/old imports,
+  build.rs/imported_gpu/CI/Cargo/main/source adapter/shared DTO/cache/normal-tangent
+  закрыты. Thin-export scope проверяется exact diff, не только path guard.
+  GPU005 остаётся open. Full contracts: FACE0_TEXTURE0_SOURCE_V1 и
+  NATIVE_SCALAR_HERMITE_V1; точные paths — assignments и tools/agent-scopes.json.
   SDK/Steam readonly; missing pinned shader не подменять другой версией.
-  №1 продолжает B2 bounded source/native/cache/normal-client bridge отдельно;
+  №1 завершил B2B2B same-live binary exporter/source producer (source d154d6bc,
+  exact CI PASS); следующим делает B2B2C normal-client CPU bridge отдельно.
+  Receipt docs/reports/2026-12-13-character-export.json;
   original frame/pose/evaluator/effective clothing/parity пока не доказаны.
   AUDIO-001B2C4 и published terrain-grid-262d75e прежние; source/cooked surface
   helpers и client orchestration остаются у ведущего. Границы смотреть в TASKS
@@ -184,7 +194,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-015` либо `Task: GPU-016`. CI проверяет владельца путей,
+  `Task: CONTENT-016` либо `Task: GPU-017`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный
@@ -202,12 +212,12 @@ SDK и соответствующего официального контент�
 повторно даже если его старый текст сохранился в чате. Исторический assignment
 помечается выполненным; новый ID получает отдельный файл, scope и prerequisites.
 Повторная пересылка старого задания не является новой работой. CI active_tasks
-не содержит закрытые CONTENT008/009/010 и GPU009/010/011; регрессии проверяют отказ их reuse.
+не содержит закрытые CONTENT008..015 и GPU009..016; регрессии проверяют отказ их reuse.
 По поручению ведущего
 разрешена синхронизация своей чистой ветки через `git merge --ff-only
 origin/codex/native-foundation`; перед ней сохранить свои изменения.
 Force/rebase и самостоятельное слияние реализаций по-прежнему запрещены.
-Не добавлять следующие задачи в завершённые PR №2..№21. GPU-005 original shader/
+Не добавлять следующие задачи в завершённые PR №2..№31. GPU-005 original shader/
 lighting остаётся в очереди до подтверждённых source inputs; принятый GPU-007 —
 native Lambert calibration. GPU-008 собирает недостающие versioned inputs,
 не объявляет Standard parity и не вводит неподтверждённый production pipeline.

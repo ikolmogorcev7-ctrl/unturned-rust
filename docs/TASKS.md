@@ -1,25 +1,37 @@
 # Параллельная разработка
 
-Обновлено: 12 декабря 2026. Единственный редактор этого распределения — агент №1.
+Обновлено: 13 декабря 2026. Единственный редактор этого распределения — агент №1.
 Цель — полный личный некоммерческий Rust/Vulkan-порт по ROADMAP; этот список
 задаёт ближайшие зависимости и не исключает остальные обязательные системы.
 
 ## Проверенная база
 
+INT015: C015/PR31→mergeda9a6767 и G016/PR30→merge2ce55a31 приняты и закрыты.
+Source da9a67679a931dc5623c367826140444f42c79309e6c97f4335b90d0c05d0106,
+tree73001f622d46e4cc817ab772b6280d421221488a5e8aa831b03120040937f8f5
+равен testedcandidateb437e484. Worker+readyCI4/4SUCCESS; exact source PRCI48990310075 SUCCESS4/4.
+1349ordinary/1203unique/146reused/52ignored/fmt/Clippy/release/rootC015/HW/independent
+audit PASS. [Receipt INT15](reports/2026-12-13-integration-15.json).
+B2B2B exporter sourced154d6bc/treed8a2a8bf принят:1291ordinary/194no-default,
+2fresh original/C010C012/source4 unchanged, exactPRCI48984271836 SUCCESS4/4.
+[Receipt B2B2B](reports/2026-12-13-character-export.json). Root далее B2B2C CPU bridge.
+Следующие C016/G017 contracts/assignments/scopes подготовлены,533policy PASS;
+publication CI/exact base pending, НЕ dispatched. Старт только после сообщения ведущего.
+
+Предыдущая контрольная точка:
 INT014 принят: source dc38f612/tree d8c55d92 equals tested candidate b5ad4a26.
 G015/PR28→merge3894789f; C014/PR29→mergedc38f612; worker+ready CI4/4SUCCESS,
 exact sourceCI48954490259 SUCCESS4/4.1242ordinary/1104unique/138reused/48ignored,
 fmt/Clippy/release/root hardware/8affected+legacy/independent replay PASS.
-[Receipt INT14](reports/2026-12-12-integration-14.json). Следующие CONTENT015
-и GPU016 опубликованы в отдельных assignments/contracts; dispatch выполнен после
-exact assignment/policy CI.345scope cases PASS. Root B2B2B exporter, затем B2B2C.
+[Receipt INT14](reports/2026-12-12-integration-14.json). Тогда CONTENT015/GPU016
+переданы после exact publication CI/345scope PASS; теперь приняты через INT015.
 
 CHAR-RIG001B2B2A source937f0bdd/treec5c0cef4 принят: neutral canonical binary
 position cache/model/codec,41new/1230ordinary/190no-default/fmt/Clippy/release PASS,
 sourceCI48940403209 SUCCESS. [Receipt](reports/2026-12-12-character-cache.json).
 C014/PR29head48bb4928 и G015/PR28headbd6db117 приняты через INT014 выше.
-Не повторять назначения. Root B2B2B exporter,
-затем B2B2C normal-client CPU bridge; source/native/frame/evaluator отдельно.
+Не повторять назначения. B2B2B exporter теперь принят; B2B2C normal-client CPU
+bridge следующий, source/native/frame/evaluator отдельно.
 
 INT013 принят: source761f8ecd/tree6f718862 равен tested candidate1a0c8d5b.
 C013/PR27head88bb4115→merge761f8ecd; G014/PR26head4ede1d5→merge5efb4e2b.
@@ -65,7 +77,7 @@ GPU/engine/fixtures в combined source побайтно прежние, повт
 не заявляется. Assignment/policy7d5a3c86, exactCI48773456516 SUCCESS,
 117local ownership cases PASS. [Receipt INT11](reports/2026-12-11-integration-11.json).
 На момент INT011 следовали CONTENT012/GPU013; теперь приняты через INT012.
-Выполненные IDs не повторять; текущие назначения CONTENT014/GPU015.
+Выполненные IDs не повторять; C014/G015 позднее приняты через INT014.
 CHAR-RIG001A/B1 приняты; №1 продолжает B2 instance/source bridge после geometry
 admission, без guessed bind pose/frame. Evaluator оригинальных clips остаётся далее.
 Desktop terrain-grid-262d75e/scene/audio/entrypoint fingerprints сохранены.
@@ -154,24 +166,25 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 
 ### Владение файлами
 
-Текущие разрешения относятся только к CONTENT015/GPU016; широкая роль
-«контент» или «графика» не разрешает менять соседние файлы.
+Подготовленные разрешения относятся только к CONTENT016/GPU017; publication CI
+и exact starting SHA ожидаются, задания ещё НЕ переданы. Широкая роль scope не расширяет.
 
-№2/CONTENT015: new face_resources.rs/face_resources/** и ровно thin export
-pub mod face_resources в character.rs; own STATUS/CONTENT-015/content015.
-Exactly2 face0 source object identities, same public readers, bounded immutable
-serialized Regions<=256MiB и class142 transient<=64MiB отдельно от RSS. Legacy
-BundleReader не менять: он теряет raw duplicates/null facts. Duplicate portable
-serialized basenames отвергать до reference index/resolution; no pixels/runtime.
-№3/GPU016: renderer.rs только summary wrapper/test registrations; owner fields,
-successful-allocation/free bookkeeping/getters в materials/textures/lighting;
-new material_memory_tests.rs/material_memory_gpu_tests.rs; own STATUS/GPU-016/gpu016.
-Material geometry/every image/optional light/retained staging отдельно, checked
-count/bytes; main/depth/readback/character исключены. Zero new captures/PNG.
-Frozen G014/G015 tests/notes/receipts, character/backend/ABI/shaders, old source
-modules, cache/main/Cargo/CI/engine закрыты. Full contracts/acceptance:
-assignments/CONTENT-015.md, GPU-016.md и contracts/FACE0_RESOURCE_IDENTITIES_V1.md,
-MATERIAL_ALLOCATION_BYTES_V1.md. SDK/Steam readonly; missing shader не подменять.
+№2/CONTENT016: NEW face_resources/texture0.rs и texture0/**; в parent face_resources.rs
+только pub mod texture0. Own STATUS/CONTENT-016/content016. SAME immutable collection /
+raw C015 chain gates / public TypeTree+Texture readers; raw metadata и bounded inline mip0.
+Actual storage/format ещё измерить: unsupported => explicit gate, no substitute/pixel success.
+EmissionMissing/closurefalse не Unity null/default texel. Old source/config/tests/receipts,
+character.rs/source_io/frozen_source/cache/CLI/Cargo/CI/engine/renderer закрыты.
+№3/GPU017: только NEW crates/engine/src/animation_curve.rs и animation_curve/**;
+в crates/engine/src/lib.rs только pub mod animation_curve; real module/export вместе, no root stub.
+Это точечное engine exception роли renderer, не право на другие engine/rig paths.
+Native finite scalar Hermite/f64 dt*slope, no Unity/source/weighted/wrap/quaternion adapter.
+ВСЕ renderer paths, включая formerG016 bookkeeping/memory tests/receipts, закрыты.
+Own STATUS/GPU-017/gpu017. Frozen prior evidence/backend/ABI/shaders/shared DTO/cache/main/
+Cargo/CI остаются закрыты; thin-parent body проверяется exact diff отдельно от path guard.
+Full contracts/acceptance: assignments/CONTENT-016.md, GPU-017.md и
+contracts/FACE0_TEXTURE0_SOURCE_V1.md, NATIVE_SCALAR_HERMITE_V1.md.
+SDK/Steam readonly; missing shader не подменять.
 Границы из `tools/agent-scopes.json` проверяются на полном diff PR, включая
 удалённую сторону переименования. Неизвестная ветка или чужой файл — ошибка.
 Ведущий делает предварительные изменения shared DTO/schema/manifests/main,
@@ -236,14 +249,19 @@ MATERIAL_ALLOCATION_BYTES_V1.md. SDK/Steam readonly; missing shader не под�
 | CONTENT-014 | №2 / принято, не повторять | INT013 | PR29 head48bb4928→mergedc38f612; source-only9writes/6null/2facekeys/11dirtygroups/28applysites, independent2RAM source reports4097B/5dd288b3. Runtime appearance отдельно. |
 | GPU-015 | №3 / принято, не повторять | INT013, CHARACTER_MATERIAL_DRAW_V1 | PR28 headbd6db117→merge3894789f;6CPU×2targets, shared material+character pass and complete allocation counts, root hardware/independentPNG+guards/CI PASS. OldV1/frozen evidence unchanged. |
 | INT-014 | №1 / принято и проверено | C014,G015,B2B2A | Sourcedc38f612/treed8c55d92 equals testedcandidateb5ad4a26;1242ordinary/fmt/Clippy/release/rootHW/8affected+legacy/independent audits PASS; exactCI48954490259 SUCCESS4/4. Receipt integration-14. |
-| CONTENT-015 | №2 / назначено и выполняется | INT014, FACE0_RESOURCE_IDENTITIES_V1 | Two fixed face0 requests→sourceTexture2D identity chains; same public readers/bounded transient/duplicate+null+external outcomes; no pixels/runtime. assignments/CONTENT-015.md. |
-| GPU-016 | №3 / назначено и выполняется | INT014, MATERIAL_ALLOCATION_BYTES_V1 | Retain successful material allocation sizes, readonly checked category summary and tiny lifecycle/direct requirements probe; no new PNG/shader/ABI/engine. assignments/GPU-016.md. |
+| CONTENT-015 | №2 / принято, PR31 closed/merged, не повторять | INT014, FACE0_RESOURCE_IDENTITIES_V1 | Merge da9a6767; fresh2×5316B/SHA2f67159a, unique Texture28/path-4814103724627405627/1488B; EmissionMissing/closurefalse не runtime null. Source identities only; receipt integration-15. |
+| GPU-016 | №3 / принято, PR30 closed/merged, не повторять | INT014, MATERIAL_ALLOCATION_BYTES_V1 | Merge2ce55a31; successful material allocation bytes,14query/lifecycle/count equalities/backend, HW2256/2672B and savedSW1232/1616B. Zero new PNG; не physical VRAM/FPS/driverfault proof. |
+| INT-015 | №1 / merged и локально проверено; source CI48990310075 SUCCESS4/4 | C015,G016,B2B2B | Source da9a6767/tree73001f62 equals testedcandidateb437e484;1349ordinary/fmt/Clippy/release/rootoriginal/HW/independent audits PASS. reports/2026-12-13-integration-15.json. |
+| CONTENT-016 | №2 / подготовлено, НЕ dispatched; publication CI/base pending | INT015, FACE0_TEXTURE0_SOURCE_V1 | Fresh raw metadata + gated inline basepixels SAME public readers/Regions. Unsupported actual profile не accepted pixels; only texture0 module + thin parent export. assignments/CONTENT-016.md. |
+| GPU-017 | №3 / подготовлено, НЕ dispatched; publication CI/base pending | INT015, NATIVE_SCALAR_HERMITE_V1 | Native finite unweighted scalar Hermite, immutable bounded keys/f64 kernel/no sampling allocation. Exact animation_curve module/lib thin-export engine exception; no source/renderer work. assignments/GPU-017.md. |
 | CHAR-RIG-001 | №1 / math001A и source001B1 проверены; runtime впереди | Принятый CONTENT010; runtime frame/pose для original proof | CPU kernel и immutable source descriptor+generation готовы; default prefab TRS не подменяет bind pose. Geometry/normal-tangent/clip/client отдельно. contracts/NATIVE_RIG_V1.md и SOURCE_RIG_V1.md. |
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |
 | CHAR-RIG-001B1 | №1 / проверено | SOURCE_RIG_V1, class43 full-layout proof, CONTENT010 | Source6e4b4dcc/tree330dd971,17new/969ordinary/865unique/104reused/149no-default/fmt/Clippy/release/62policy PASS;2fresh original imports104.50s/C010 unchanged; exactCI48739951305 SUCCESS, receipt reports/2026-12-11-source-rig.json. In-memory raw source, no new cache/item format. |
-| CHAR-RIG-001B2 | №1 / B2A native aggregate и B2B1 source pair приняты; native/cache bridge далее | B1/C012; original runtime требует explicit проверенных identities/frame | B2A source109f2513/CI48797127375/10new tests PASS; B2B1 sourcef98ee465/CI48897967539: SourceRig и geometry из одного live snapshot,2fresh repeat/accepted C010-C012 unchanged. Native conversion/cache/frame/clip/client draw отдельно. |
-| CHAR-RIG-001B2B2A | №1 / pure codec проверен | B2B1,C012,POSITION_ONLY_CHARACTER_CACHE_V1 | Source937f0bdd/CI48940403209; immutable neutral binary cache/model/codec,41new/1230ordinary/190no-default PASS. Fullshape5742034B<8MiB, shared preallocation budgets, no source proof from cache. Exporter/file publication/client/native/GPU не реализованы. |
+| CHAR-RIG-001B2 | №1 / B2A/B2B1/B2B2A/B2B2B приняты; B2B2C следующий | B1/C012; original runtime требует explicit проверенных identities/frame | Same-live SourceRig/C012→bounded binary exporter/source producer готов; native basis/frame/pose/client draw/clip отдельно. |
+| CHAR-RIG-001B2B2A | №1 / pure codec проверен | B2B1,C012,POSITION_ONLY_CHARACTER_CACHE_V1 | Source937f0bdd/CI48940403209; immutable neutral binary cache/model/codec,41new/1230ordinary/190no-default PASS. Fullshape5742034B<8MiB, shared budgets, no source proof from cache. Exporter/file publication позднее закрыты B2B2B ниже; client/native/GPU ещё нет. |
+| CHAR-RIG-001B2B2B | №1 / принято и проверено | B2B1,B2B2A,LIVE_POSITION_CACHE_EXPORT_V1 | Sourced154d6bc/treed8a2a8bf;49newunique/1291ordinary/194no-default/fmt/Clippy/release/original2fresh/CI4/4 PASS. Cache37304B/SHAaac272d1, metadata1469B/e6971188;4sources/C010C012 unchanged. reports/2026-12-13-character-export.json. |
+| CHAR-RIG-001B2B2C | №1 / следующий | B2B2B, explicit native basis/instance/frame/pose admission | Normal-client CPU bridge из position cache; не выводить runtime readiness из hash/declared source/default TRS. Worker C016/G017 не меняют bridge. |
 | AUDIO-001 | №1 / локальные movement bindings подключены; полный звук впереди | Movement events, CONTENT-004, surface mapping | C4 ordinary footsteps/landing через original bank и physical surfaces. Unity DSP/attached3D/другие системы не закрыты. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004..007 | B1 bank и B2C4 source-filtered contacts/phase/ordinary footsteps/landing подключены. Далее полное coverage поверхностей/modes/remote и moving attached3D/Unity DSP; AUDIO-001B целиком не закрыт. |

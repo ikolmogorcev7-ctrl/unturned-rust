@@ -1,5 +1,11 @@
 # CONTENT-015 — исходные Texture2D identities для face0
 
+**Завершено и принято — 13 декабря 2026.** PR31 closed/merged в INT015,
+merge `da9a67679a931dc5623c367826140444f42c79309e6c97f4335b90d0c05d0106`;
+worker+ready CI4/4SUCCESS. [Receipt](../reports/2026-12-13-integration-15.json).
+Exact merged-source CI pending. Ниже исторический текст, НЕ активное поручение;
+CONTENT-015/PR31 не переиспользовать. Следующий C016 стартует только по новому handoff ведущего.
+
 Root publication после INT014 source dc38f6123553b1c4abb26d3972d2f8f7f25cac6524c3b8d3535f41e49317bb84. Exact assignment/policy SHA передаётся ведущим в существующий чат после проверки CI. SDK/Steam readonly; все mutable outputs через свой tools/dev.ps1 на D.
 
 Task: CONTENT-015. Owner Agent2; existing codex/agent-2-content checkout. Назначение опубликовано; начинать после сообщения ведущего с exact base SHA и зелёного CI. Base: supplied exact post-INT014 assignment/policy SHA; clean ff-only без fetch/lazy-fetch/reset/rebase/force. Новый draft PR в codex/native-foundation, строка Task: CONTENT-015; PR29 не переиспользовать.

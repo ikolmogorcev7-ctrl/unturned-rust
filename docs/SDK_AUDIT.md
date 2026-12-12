@@ -5,6 +5,11 @@
 официального U3 SDK. Это инвентаризация исходников и границ первого рабочего
 среза, а не утверждение о полном изучении или переносе SDK.
 
+Текущий checkpoint — 13 декабря 2026: B2B2B same-live binary exporter и C015/G016
+приняты; [exporter](reports/2026-12-13-character-export.json),
+[INT15](reports/2026-12-13-integration-15.json). C016 metadata/gated pixels и G017
+native scalar kernel подготовлены, ещё не dispatched; source/runtime evaluator/parity не закрыты.
+
 ## Метод и измеренный объём
 
 Имена файлов получены командой `git ls-tree -r --name-only` для указанной
@@ -295,3 +300,24 @@ positions/tints не выдаются за original actor. Original payload/PNGh
 остаются на D. Source dc38f612/tree d8c55d92, no dependencies/schema changes.
 [Receipt INT14](reports/2026-12-12-integration-14.json). C015 далее читает только
 config/core source identities; G016 observability не переносит SDK mechanics.
+
+## B2B2B / INT015 — source admission без runtime equivalence, 13 декабря 2026
+
+B2B2B sourced154d6bc связывает same-live SourceRig/C012 geometry с neutral UPOSCHR1
+cache: полные identities/graph/rootBone/submeshes/authored N2/N4 проверены до copy.
+Original2fresh30nodes/2skins/652V/1830I/1680pairs,4sources и C010/C012 bits unchanged.
+Это завершённый source producer, не native basis conversion/normal-client pose/frame/draw
+и не новый SDK decoder или механизм. [Receipt](reports/2026-12-13-character-export.json).
+
+C015/PR31 mergedda9a6767: SAME public class142 reader/immutable Regions дают Texture.png
+UniqueTexture2D class28/pathID-4814103724627405627/1488B; Emission.png MissingContainer,
+closure=false. Отсутствие container не доказывает Unity LoadAsset null/default texel;
+color/sampler/mips/pixels/effective HumanClothes не прочитаны этим этапом.
+G016/PR30 merge2ce55a31 — native successful-allocation bookkeeping, не перенос SDK
+shader/lighting semantics. Worker+readyCI4/4 и root combined/original/HW audits PASS;
+exact merged-source CI pending. [Receipt INT15](reports/2026-12-13-integration-15.json).
+
+C016 отдельно исследует raw texture metadata и gated inline mip0 теми же public readers;
+unsupported actual profile — measured refusal. G017 — только native scalar Hermite;
+C011 raw mode0 не доказывает unweighted Unity semantics и не разрешает source adapter.
+Оба новых задания ожидают exact green publication SHA; root далее B2B2C CPU bridge.

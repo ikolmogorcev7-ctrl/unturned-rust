@@ -11,6 +11,16 @@
 кадра — время, в которое укладывается 99% измеренных межкадровых интервалов.
 Это не минимальный FPS и не измерение только времени работы GPU.
 
+## Текущая контрольная точка — 13 декабря 2026
+
+B2B2B exporter/source producer и C015/G016 приняты. Cache37304B, metadata1469B;
+root G016 material resident bytes HWunlit2256/Lambert2672, savedSW1232/1616.
+Это bounded source/cache data и successful requested VkDeviceMemory allocation bytes,
+не RSS/physical VRAM/driver overhead/полный GPU footprint или FPS. Import/build timings
+приведены в checkpoint ниже; normal-client CPU bridge B2B2C следующий, нового игрового
+performance run нет. [Exporter](reports/2026-12-13-character-export.json),
+[INT15](reports/2026-12-13-integration-15.json); exact INT015 source CI pending.
+
 ## Воспроизводимый технический замер
 
 ```powershell
@@ -295,3 +305,22 @@ counts10unlit/11Lambert, afterremove6/7; prospectiveold+candidate14/15. Failed c
 8captures/backend240324B<=452704B,24snapshot charges; independently replayed лишь
 4exported summaries/16digests. Build/test wall timings в receipt не FPS/benchmarks.
 Old-GPU1080p60FPS target остаётся непроверенным; Desktop terrain-grid-262d75e прежний.
+
+## B2B2B / INT015 — bytes и границы измерений, 13 декабря 2026
+
+B2B2B sourced154d6bc:1291ordinary/194no-default/fmt/Clippy25.79s/
+release139.02s wall PASS; original2fresh157.65s test/165.40s wall.
+INT015 sourceda9a6767/tree73001f62:1349ordinary/fmt/Clippy33.70s/release145s wall
+PASS; C015 fresh2reports5316B в58.95s test. Это продолжительность конкретных
+build/import checks, не game frame time, throughput benchmark или FPS comparison.
+Cache37304B/SHAaac272d1 сохраняет прежние wire/numeric/owned/string budgets;
+реальный RSS/allocator peak этим размером не ограничивается.
+
+G016 root HW14phases/0newcaptures/query/validation0 и9affected+legacy PASS;
+independent14saved=query/14lifecycle/14oldcount equalities подтверждают bookkeeping,
+30summaries/180usage проверены. Resident material HW2256B unlit/2672B Lambert,
+saved software1232/1616B; character/main/depth/readback исключены и не прибавлены
+в выдуманный total. Bytes отражают successful requested allocations, не physical
+residency/VRAM budget. Driver OOM/bind/map/device-loss/physical noncoherent branch
+и FPS здесь не доказаны. [Exporter](reports/2026-12-13-character-export.json),
+[INT15](reports/2026-12-13-integration-15.json). Desktop/old-GPU60FPS target прежние.
