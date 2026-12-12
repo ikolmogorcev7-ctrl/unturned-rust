@@ -129,7 +129,10 @@ pub(super) fn file_bytes(objects: &[(i32, i64, Vec<u8>)], externals: &[&str]) ->
         i32(&mut metadata, payload.len().try_into().unwrap());
         i32(
             &mut metadata,
-            classes.iter().position(|candidate| candidate == class).unwrap() as i32,
+            classes
+                .iter()
+                .position(|candidate| candidate == class)
+                .unwrap() as i32,
         );
     }
     i32(&mut metadata, 0); // script types
