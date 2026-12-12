@@ -262,3 +262,13 @@ memory/local D, не Git. Source/material/runtime appearance не смешива
 следующий C013 authored renderer material не отменяет HumanClothes sharedMaterial
 runtime override. GPU013 independent synthetic compute-to-indexed draw не доказывает
 original frame/pose/shader parity. [Receipt INT12](reports/2026-12-12-integration-12.json).
+
+## CHAR-RIG001B2B1: same-source pair — 12 декабря 2026
+
+Новая import-only пара SourceRig/C012 не добавляет SDK-механик или decoder.
+Sealed matrix layout proof остаётся прежним; SourceRig проецируется из C010,
+сохранённого тем же live C012 import. Два fresh reads подтвердили неизменность
+typed C010/C012 bytes, numeric bits в памяти и четырёх исходных hashes.
+Ни animation sample, ни original Renderer frame, effective HumanClothes state,
+native PreparedSkin или gameplay draw не выведены из prefab defaults.
+[Receipt B2B1](reports/2026-12-12-source-pair.json).

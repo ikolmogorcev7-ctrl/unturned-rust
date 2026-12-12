@@ -10,6 +10,20 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- CHAR-RIG001B2B1 принят: sourcef98ee465/treea0efa3f1, immutable SourceRig и
+  C012 geometry возвращаются одной парой из одного live C010 snapshot; sealed
+  layout proof/pins прежние.1122ordinary/1001unique/121reused/43ignored,
+  149no-default/fmt/Clippy43.61s/release2m14s PASS. Новый original opt-in151.23s:
+  два свежих paired reads,30nodes/2meshes/652V/1830I/1680authored pairs;
+  typed C010/C012 bytes и4source hashes unchanged. Metadata1941B/SHA4df4b84e,
+  без original numeric exports. Independent review без открытыхP1/P2; exact
+  pushCI48897967539 Windows/Ubuntu-software-Vulkan/MSRV1.88 SUCCESS.
+  Native conversion/cache/client/frame/evaluator ещё впереди; Desktop прежний.
+  [Receipt B2B1](reports/2026-12-12-source-pair.json).
+  C013/PR27head88bb4115 и G014/PR26head4ede1d5 готовы к интеграции: exact
+  workerCI4/4SUCCESS, read-only code review и independent saved evidence PASS.
+  Их combined code/root original/GPU checks ещё не выполнялись; новые задания
+  не отправлены до принятия интеграции, повторных назначений C013/G014 нет.
 - INT012 принят: CONTENT012/PR24head7c48c425→mergec0b41d5d и GPU013/PR25head9a3a53ca
   →merge4b9f3a1b; independent content/Vulkan/f64 reviews безP1/P2. Sourcec0b41d5d/
   treebb77cd06 equals testedcandidatea5449f9c;1122ordinary/1001unique/121reused,
@@ -1892,3 +1906,19 @@ HOLD short/long distinction, smoothing/gating/handedness и sphere obstruction;
 Rust implementation/testing этого пункта не выполнялись; правились только docs.
 Текущие CONTENT010/GPU011 и CHAR-RIG001B не переназначаются. git diff--check PASS,
 повторных Rust/build/GPU прогонов для плановой записи нет. Всё на D.
+
+## CHAR-RIG001B2B1: paired source rig/geometry — 12 декабря 2026
+
+`read_original_with_geometry` использует sealed layout proof и единственный
+live C012 import, проецируя SourceRig из сохранённого им C010. Shared getters
+private-field CharacterSourcePair сохраняют полный identity/palette/bind join;
+нового decoder, geometry clone, cache schema или engine dependency нет.
+Новый opt-in проверил две свежие пары и неизменность первой после второй,
+все source TRS/bind/attribute/index/influence bits и accepted typed canonical
+pretty+LF C010390961B/7450b1d5/C01241412B/e5fd9483. Source4hashes прежние.
+Sourcef98ee465/treea0efa3f1:1122ordinary/149no-default/fmt/Clippy/release PASS,
+original151.23s, exactCI48897967539 SUCCESS. Проверены только source admission
+и старые регрессии; cache/native PreparedSkin/client draw/animation ещё не
+подключены. GPU/gameplay/audio локально не повторялись без изменения этих путей.
+Следующий root этап — проверенная интеграция готовых C013/G014, затем отдельный
+bounded cache/normal-client bridge. [Receipt](reports/2026-12-12-source-pair.json).

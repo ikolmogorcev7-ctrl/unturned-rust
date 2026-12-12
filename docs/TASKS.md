@@ -6,6 +6,13 @@
 
 ## Проверенная база
 
+CHAR-RIG001B2B1 sourcef98ee465/treea0efa3f1 принят: fresh paired SourceRig/C012,
+1122ordinary/149no-default/fmt/Clippy/release/original151.23s PASS;
+exactCI48897967539 SUCCESS. [Receipt](reports/2026-12-12-source-pair.json).
+C013/PR27head88bb4115 и G014/PR26head4ede1d5 готовы, exact workerCI4/4SUCCESS,
+independent code/evidence reviews PASS. Root combined integration ещё не принята;
+новые worker assignments выдавать после неё, готовые C013/G014 не повторять.
+
 INT012 sourcec0b41d5d/treebb77cd06 equals testedcandidatea5449f9c. CONTENT012/PR24
 и GPU013/PR25 приняты после independent source/Vulkan/numeric review безP1/P2.
 1122ordinary/1001unique/121reused (55newunique/64invocations),fmt/Clippy40.00s/
@@ -202,7 +209,7 @@ actual requirements/known live counts проверяются до каждого
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |
 | CHAR-RIG-001B1 | №1 / проверено | SOURCE_RIG_V1, class43 full-layout proof, CONTENT010 | Source6e4b4dcc/tree330dd971,17new/969ordinary/865unique/104reused/149no-default/fmt/Clippy/release/62policy PASS;2fresh original imports104.50s/C010 unchanged; exactCI48739951305 SUCCESS, receipt reports/2026-12-11-source-rig.json. In-memory raw source, no new cache/item format. |
-| CHAR-RIG-001B2 | №1 / B2A native aggregate принят; source/native bridge далее | B1; B2A не требует C012/G013. Original admission требует C012 и проверенных identities/frame | B2A source109f2513/CI48797127375/10new tests PASS: native pose/все palettes одним целым с explicit caller frames; contracts/RIG_INSTANCE_V1.md. C012 geometry accepted; source/native/cache/frame adapter, evaluator and runtime draw отдельно. |
+| CHAR-RIG-001B2 | №1 / B2A native aggregate и B2B1 source pair приняты; native/cache bridge далее | B1/C012; original runtime требует explicit проверенных identities/frame | B2A source109f2513/CI48797127375/10new tests PASS; B2B1 sourcef98ee465/CI48897967539: SourceRig и geometry из одного live snapshot,2fresh repeat/accepted C010-C012 unchanged. Native conversion/cache/frame/clip/client draw отдельно. |
 | AUDIO-001 | №1 / локальные movement bindings подключены; полный звук впереди | Movement events, CONTENT-004, surface mapping | C4 ordinary footsteps/landing через original bank и physical surfaces. Unity DSP/attached3D/другие системы не закрыты. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004..007 | B1 bank и B2C4 source-filtered contacts/phase/ordinary footsteps/landing подключены. Далее полное coverage поверхностей/modes/remote и moving attached3D/Unity DSP; AUDIO-001B целиком не закрыт. |

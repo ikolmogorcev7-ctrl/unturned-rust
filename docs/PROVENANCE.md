@@ -350,3 +350,15 @@ memory/local D, не Git. Source/material/runtime appearance не смешива
 следующий C013 authored renderer material не отменяет HumanClothes sharedMaterial
 runtime override. GPU013 independent synthetic compute-to-indexed draw не доказывает
 original frame/pose/shader parity. [Receipt INT12](reports/2026-12-12-integration-12.json).
+
+## CHAR-RIG001B2B1: same-source pair — 12 декабря 2026
+
+Import-only CharacterSourcePair сохраняет SourceRig и существующий C012 payload
+из одного live source snapshot после прежнего sealed class43 proof/pins.
+Public pinned unity-rs-core reader и исходные Steam/SDK files неизменны;
+новых dependencies, decoder, cache format, Unity/CLR runtime или numeric original
+payload в Git нет. Root original repeat151.23s: C010/C012 accepted typed canonical
+bytes и source4hashes прежние. Metadata receipt1941B/SHA4df4b84e лежит только D;
+Git содержит его provenance/counts и ограничения, не исходные arrays.
+Source defaults не объявлены bind/idle/clip или effective runtime appearance.
+[Receipt B2B1](reports/2026-12-12-source-pair.json).
