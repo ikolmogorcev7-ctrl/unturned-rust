@@ -706,6 +706,26 @@ pub(super) fn audit_character_geometry(
     root: &Path,
     scratch: &Path,
 ) -> geometry::GeometryResult<geometry::CharacterGeometryImport> {
+    audit_geometry_with(root, scratch, |_, _, _| Ok(())).map(|(geometry, ())| geometry)
+}
+pub(super) fn audit_character_appearance(
+    root: &Path,
+    scratch: &Path,
+) -> appearance::AppearanceResult<appearance::SourceCharacterAppearance> {
+    let (geometry, capture) = audit_geometry_with(root, scratch, appearance::capture)?;
+    appearance::finish(geometry, capture)
+}
+/// Private SAME-FrozenSource extension point; the no-op C012 path preserves its
+/// original checks/reads/counters. C013 verifies sources again after its pass.
+fn audit_geometry_with<T>(
+    root: &Path,
+    scratch: &Path,
+    companion: impl FnOnce(
+        &BundleReader,
+        &geometry::CharacterGeometryImport,
+        &Path,
+    ) -> geometry::GeometryResult<T>,
+) -> geometry::GeometryResult<(geometry::CharacterGeometryImport, T)> {
     use geometry::GeometryError;
     let root = crate::source_io::plain_directory(root).map_err(GeometryError::Invalid)?;
     let scratch = crate::source_io::plain_directory(scratch).map_err(GeometryError::Invalid)?;
@@ -765,7 +785,9 @@ pub(super) fn audit_character_geometry(
         },
         keys,
     )?;
-    geometry::source::finish(legacy, geometry)
+    let geometry = geometry::source::finish(legacy, geometry)?;
+    let extra = companion(&source.bundle, &geometry, &root)?;
+    Ok((geometry, extra))
 }
 pub fn write_original_character_preflight(
     root: &Path,

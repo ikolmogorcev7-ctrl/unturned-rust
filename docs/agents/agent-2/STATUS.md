@@ -1,95 +1,101 @@
-# Agent 2 — CONTENT-012
+# Agent 2 — CONTENT-013
 
-Task: CONTENT-012
+Task: CONTENT-013
 Branch: codex/agent-2-content.
 Exact assigned clean ff-only base before edits:
-`5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25`.
-Implementation and tested Rust head:
-`d629416e3651d533478903429e8554d2ef7121b3e84aed4c1612c17547a1bf79`.
-Status: all required local/source checks PASS; NEW draft PR prepared for lead acceptance.
-Only own notes/metadata receipt follow tested Rust head. Final documentation head,
-PR/CI exact merge parents are recorded in NEW PR and own outputs/content-012-handoff.json.
-CONTENT011/PR23 verified merged f2323e9e; accepted INT011, not reused.
+`b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df`.
+Implementation: `549e778d085a25ca564766c5a3ebc626fd15b2f4e1bda96cbeb714b16d296c4d`.
+Tested Rust head: `c1f3553de33ef7a3521a2cce4e072656c2c18f8a28eae28b9d511a193f009acd`.
+Status: all required local/source checks PASS, NEW draft PR prepared for lead acceptance.
+After tested Rust head only own notes/metadata receipt. Exact final documentation head,
+PR/CI run/test-merge parents are recorded in NEW PR and own outputs/content-013-handoff.json.
+CONTENT012/PR24 verified accepted through INT012, not reused.
 
-Startup clean, no unfinished changes. git fetch origin; git merge --ff-only
-origin/codex/native-foundation; exact HEAD recorded above. EnvironmentProbe Agent2 PASS.
-Read current AGENTS/TASKS/assignment12/ARCHITECTURE/DEPENDENCIES/PROGRESS,
-SOURCE_RIG/NATIVE_RIG contracts, own prior STATUS/C009/C010/C011 notes/receipts/SDK note.
-Own worktree/runtime on D. No reset/rebase/force/self-merge, Steam/SDK writes,
-Unity/CLR/vendor/private-reader changes. No common cache/Cargo/lock/CI/engine/client/
-renderer/audio/curves/rootBone/raw/frozen/pin edits. before_decoder visibility-only hunk.
+Startup branch/worktree clean, no unfinished changes. Lead supplied shared refs/objects.
+NO fetch/prune/gc/reset/rebase/force/self-merge. git merge --ff-only exact assigned SHA
+and tools/dev.ps1 -Agent2 -EnvironmentProbe PASS; own runtime/cargo-home/target/temp/cache/outputs D.
+Read current AGENTS/TASKS/assignment13/DEPENDENCIES/PROGRESS/ARCHITECTURE and own STATUS.
+Steam/SDK readonly. No old geometry/preflight/curves/rootBone/pins/frozen-source/cache/
+rig_source, assets/lib.rs/bundle.rs/main, engine/client/renderer/audio/Cargo/lock/CI/common-doc edits.
+Scope: new appearance module/tests; thin character module export and private SAME-source
+orchestration extraction in import.rs; exact own STATUS/CONTENT-013/content013 paths.
 
-Implemented bundle::character::geometry::{audit_original_character_geometry,
-write_original_character_geometry}: private immutable owned SourceSkinnedMesh pair,
-source positions/normals/tangents/UNorm8-decoded f32 colors/full UV0, authored ordered
-submesh indices/raw facts, palette and exact N2/N4 weight bits/index components.
-Raw presence/dimensions/formats/stream/offset retained separately; absent differs
-from zero. N2 decoded tail must be exact +0bits/index0, then excluded from arrays,
-counts and new hash. No synthesize/normalize/clamp/reorder/conversion/defaults.
-New sum-domain f64±1e-4 validation does not redefine old raw/SkinAudit semantics.
+Callable immutable SourceCharacterAppearance via bundle::character::appearance::
+{audit_original_character_appearance,write_original_character_appearance}.
+Full renderer/Mesh/C010/graph/palette/owner reverse links + one material slot/submesh,
+non-batched exact profile checked BEFORE material target work. Source material aliases
+share one immutable saved payload; every slot/property/PPtr occurrence/order preserved.
+Only SAME private CharacterSource Regions; C012 no-op callback path unchanged counters/reports.
+New pass independently guards context/class/size/fullSHA before public renderer/material
+readers. Class28/48 stream object hash only; numeric Texture/Shader/Mesh reader callbacks forbidden.
+No preview material/texture fallback, defaults/first-winner/gamma/sampler/pixels/Unity/CLR/vendor patch.
 
-Gate and decoder read identical private FrozenSource Regions. Existing raw preflight
-and independent exact object SHA+size pins retained; generic before_decoder reused.
-Public pinned MIT unity-rs-core0.6.3 read_mesh_geometry; no new decoder/dependency.
-mesh.rs178891B SHA987db172af25fcfefdcbe6aee49e539e088993372552447a8b50a60a087c3922 verified.
-Unity2022.3.62f3/format22/LE/platform19/class43/typehashc18fd529f71dbfc0f9b3cdbfb98ea7cd;
-accepted239-node b6dd59db... layout provenance retained. Installed game version unverified.
+Fresh final original PASS129.95s at tested Rust head (Cargo6m48 includes earlier build-lock wait,
+not parser/performance time). TWO new prefix content-013-final-v1/v2.json,23626B each,
+SHA35d0936a9e3b02cdce2496b2094cd5b8587f3d0a53f10b0019036ce56103fa92.
+Full retained raw bits/options/order/status/associations repeated; all4sources unchanged.
+C008/C009/C010/C011/C012 direct typed canonical bytes unchanged, C01241412B/e5fd9483;
+no generic parse/reserialize of old floats. Old raw C011 keys/geometry/pins/counters preserved.
+Source first inventory discovered, then FROZE content013/observed-closure.json before final acceptance.
+Initial discovery two22507B/SHA8d037a99 reports PASS117.68s; later batch facts/provenance metadata
+added transparently, original frozen identities/properties/statuses/hashes NOT replaced.
+Final appearance FPb3e3ca663d88a2bc086bff074bb04b96d6ba547018b7324f43317ab2506315a3.
 
-Fresh final original PASS129.33s (compile1m37 separately), TWO imports at tested Rust head:
-outputs/content-012-final-v1.json and-v2.json,41412B each,
-SHAe5fd94838273f3811b6e0d4d1814d89a483ce02149e9de72b2705f99d9d99bf5.
-All payload bits/presence/order/submesh facts/N2-N4 arrays equal, no raw dump on failure.
-All four source/reference files unchanged before/after; exact hashes in receipt.
-652V/1830I/1680weights+1680indices; raw54764B, new callbacks2 +legacy Mesh reads2.
-New logical output77304B, retained62744B; attributes+indices moved49048B,
-authored prefix copy13440B, transient fixed4skin20864B/legacyUV05216B,
-resident47344B/source-u32-index7320B; owned source strings902B. Not RSS/allocator bounds.
-1815/renderer3516:464V1464I,N2/928pairs,43104retainedB,
-FP12fe2cd4a8a4f295e94c6a061853f0b284be8e7e2648dac01ed1217ff016a28e.
-1818/renderer3506:188V366I,N4/752pairs,19640retainedB,
-FPd7183d7bf1b8d04e1f3655eff07f7606d9a8e9fb5c4bae784bfbbe16d3aa43d2.
-Pair generationdc8294550dc5bfedc519f68276d9662fd5a428ed5a43c41ce524197c69cbe733.
-Legacy C008307170B/fb40732b...,C009352704B/d4d97200...,C010390961B/7450b1d5...,
-C011239365B/610ade2c... direct typed canonical bytes unchanged; full SHA in receipt.
-Old geometry1815:3faab383.../1818:ec752fb1... unchanged; C011 raw keys unchanged.
+Actual closure: renderer3516/3506 each slot0/submesh0 -> SAME resources.assets:2/class21,
+976B/SHA3a21398e4567715ce1d090bc123cfb7a21b43b74bcae6f9be8c09341f28fadb1.
+Material9texture-envs/0integers/16floats/3colors/2valid keywords/4Bopaque tail.
+6authored nulls;3Texture2D OBJECT identities:1149/148B,937/148B,818/144B.
+1Shader OBJECT identity1826/1243816B. Full hashes/context/joins in frozen metadata and receipt.
+Both original static_batch first/count/root file/path ACTUALLY0; unknown profile Unsupported.
+New hash1302202B (material976B),1Material/3Texture/1Shader/2renderer/20other unique objects.
+5typed calls=2renderer+2owner+1material;12refs=2slots+1shader+9texenv, noTextureReader/decode/resource-open.
+Alias_hits24 counts ALL identity-cache reuses, not only material/texture aliases.
+Saved numeric404B; retained strings2780B/logicalmetadata13820B, reference canonicalmetadata10094B/
+reference ownedstrings2342B; counters overlap and are NOT allocator/RSS measurement.
+Old geometry62744B coexistence recorded separately. No FPS/speedup/render-readiness claim.
 
-Fresh required checks, all via tools/dev.ps1 -Agent 2 -CargoArgs:
+Bounds: renderer64KiB/32materials/256bones/256blendweights/16KiBref unchanged;
+Material256KiB,aggregate2MiB,public string1KiB/64KiB aggregate/array512 transient.
+POST-reader texture-env32/material,refs64shared,nonfinite/U+FFFD checks before transfer/target hashing.
+UniqueMat8/Tex32/Shader8,Shader4MiB/TextureOBJECT16MiB,newhash64MiB;shared properties4096,
+strings256KiB,numeric1MiB,logicalmetadata/report2MiB inclLF. Alias counts separate.
+Source freeze/container/core decompression limits unchanged. No new .resS/source files opened.
+
+Exact fresh checks through tools/dev.ps1 -Agent 2 -CargoArgs:
 - @('fmt','--all','--','--check') PASS.
-- @('clippy','--workspace','--all-targets','--locked','--','-D','warnings') PASS7.98s.
-- @('test','--workspace','--locked') PASS1094ordinary/40ignored/0fail;
-  982unique/112reused;46new geometry tests. Old tests are regressions, not new source proof.
-- @('test','-p','native-assets','--no-default-features','--lib','--locked') PASS149/0fail13.61s.
-- @('build','--release','--workspace','--locked') PASS3m07s.
-- @('test','-p','native-assets','--lib','bundle::character::geometry','--locked')
-  targeted46/0fail/0ignored PASS0.75s:7fixture/8attributes/14influence/8join/9root tests.
-- @('test','-p','native-assets','--test','original_character_geometry','--locked','--','--ignored','--nocapture')
-  PASS129.33s. Explicit UNTURNED_ORIGINAL_ROOT plus four separate baseline variables
-  UNTURNED_C008/C009/C010/C011_BASELINE_REPORT=own outputs/content-008/009/010/011-final-v1.json;
-  UNTURNED_CHARACTER_GEOMETRY_PREFIX=content-012-final (create-new; future run needs NEW prefix).
-- tools/tests/check-ownership.Tests.ps1 PASS117cases; check-ownership.ps1 against assigned
-  base/HEAD and Task: CONTENT-012 PASS (final receipt scope rechecked after documentation commit).
-- git diff --check PASS; fresh independent bounded Node metadata/source-profile/legacy
-  fingerprint verifier PASS; receipt21412B. Full logs outputs/content-012-*.log, helper own cache.
+- @('clippy','--workspace','--all-targets','--locked','--','-D','warnings') PASS16.16s.
+- @('test','--workspace','--locked') PASS1167ordinary/1046unique/121reused/43ignored/0fail.
+  45newtests:5fixtures/13identity/12material/7joins/3appearanceFP/5profile-publication.
+  Existing tests are fresh regressions, not new C013 source proof.
+- @('test','-p','native-assets','--lib','bundle::character::appearance','--locked') targeted45PASS0.03s.
+- @('test','-p','native-assets','--no-default-features','--lib','--locked') PASS149/0fail12.38s.
+- @('build','--release','--workspace','--locked') final PASS2m34s; earlier2m36 checkpoint not substituted.
+- @('test','-p','native-assets','--test','original_character_appearance','--locked','--','--ignored','--nocapture')
+  PASS129.95s; source root explicit D:/SteamLibrary/steamapps/common/Unturned, five explicit
+  UNTURNED_C008/C009/C010/C011/C012_BASELINE_REPORT=own outputs/content-008/009/010/011/012-final-v1.json;
+  UNTURNED_CHARACTER_APPEARANCE_PREFIX=content-013-final (already exists, rerun needs NEW prefix).
+- tools/tests/check-ownership.Tests.ps1 PASS132cases; check-ownership exact assigned base/HEAD,
+  branch and Task: CONTENT-013 PASS18files before final receipt; final scope rechecked after docs commit.
+- git diff --check PASS; fresh independent bounded Node frozen-closure/report/legacy-hash verification
+  PASS, metadata-only content013/receipt.json20922B. Runtime helper cache/content-013-independent.cjs.
+Logs own outputs/content-013-{targeted-final,clippy-final,workspace,no-default,release-final,original-final,
+independent,ownership-tests,ownership-final,fmt-final}.log. No local GPU needed/run.
 
-Budgets before read/decode/retention:2Mesh/raw4MiB each8MiB aggregate; old limits
-50kV/150k decodedI/32submeshes/256binds/16channels/resident4MiB/8MiB numeric perMesh.
-Aggregate100kV/300kI/64submeshes/512bindrefs/400kpairs/16MiB numeric/64KiBstrings,
-1KiB perstring. Aliased source index ranges charged as separate output arrays BEFORE
-callback. Metadata borrowed view≤2MiB INCLUDING LF, outer32MiB unchanged, create-new.
-Versioned explicit LE full-payload hash; no decimal float/platform-layout hashing.
-Independent exact-source static review: no P1/P2. No local GPU test needed or run.
+Synthetic proof includes streaming64KiB Source spy, public parser512 vs post33 rejection/64total,
+65float support (no invented64-per-kind cap), signed zero/int extremes/HDR colors/duplicate names,
+missing/null/raw scoped PPtrs, bad SHA/class/span/version/context callback0, immutable aliases,
+second material semantic failure -> publication callback0/no partial file,271B independent LE golden,
+17appearance mutations/order/context/whole generation, batch guard4variants before owner/targets.
+Independent static review found batch-profile gap; fixed + tested before acceptance. New Clippy
+style findings corrected without waivers; no Source/Steam data incident.
 
-Earlier test-only issues, resolved before final checks: moved borrowed test value;
-Windows boundary test needed canonical source root; raw-array leak scan confused
-packed field-name string with object key. Probe143.00s was FAILED, not used as final PASS.
-Final repeat fresh prefix proved intended checks; test assertions were corrected, not weakened.
-
-Remaining boundaries: known exact source N2/N4 admitted; no PendingRawInfluences fallback.
-Unknown channels/layouts/packed/streamed/variable profiles explicit Unsupported.
-No B2 instance/frame/LOD/native renderer frame, reflection/UV policy, animation evaluator,
-normal/tangent deformation/material binding or original render parity. Legacy blockers
-retain their old meanings. No new cache, native DTO or runtime loader/publication.
-Dependency proposal: no new upstream reader/dependency needed. Lead B2 joins full
-Mesh/renderer identities+graph/payload generations with SourceRig, then supplies explicit
-native instance/frame/pose/LOD and conversion policy. Shared API/cache changes stay lead-owned.
-Full evidence/memory/commands in CONTENT-012.md + content-012-receipt.json.
+Mandatory limitations: AuthoredPrefabDefaultBeforeHumanClothes / RuntimeHumanClothesOverridePending.
+SavedPrefixOnly; public read_material skips DoubleSidedGI in alignment and returns4Bopaque tail;
+neither is fabricated into full state. TextureObjectIdentityOnly; encoded external payload/pixels/
+sampler/color-space NotRead/NotAdmitted. SDK witnesses cached SHA+git-ls-tree rechecked with
+GIT_NO_LAZY_FETCH=1; HumanClothes Awake/setCharacterMaterial replaces both renderer materials.
+No effective runtime clothing/defaults/shader programs/appearance/render parity/native frame claim.
+Dependency proposal: no new dependency/upstream patch required here. Future full appearance needs
+public reader exposure/evidence for skippedGI and Texture sampler/color-space plus actual HumanClothes
+runtime overrides; root owns shared native/cache/source/frame bridge. Do not copy private readers.
+Details/hashes/commands: CONTENT-013.md + content013/{observed-closure,receipt}.json.
