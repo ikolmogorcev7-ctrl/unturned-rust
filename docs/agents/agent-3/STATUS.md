@@ -1,3 +1,25 @@
+# Агент №3: GPU-016
+
+Task: GPU-016
+Owner: Agent3
+Status: implementation/checkpoint, GPU016 NOT RUN
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca
+
+Started clean exactbd6db117, supplied object present, ff-only sync succeeded.
+NO fetch/lazy-fetch/prune/gc/reset/rebase/force/model/settings/othercheckout edits.
+EnvironmentProbe PASS own Agent3 D. PR28 merged/INT014 verified; G015 not reused.
+Read root instructions/contracts/assignment. StrategyB material successful requested
+allocation bytes only; excludedRenderer/main/depth/readback/legacy/character.
+Owner fields+checkedtypedsummary, pureCPU gates and tiny zero-capture harness in
+progress; CPU/build/GPU/software NOT RUN. Report<=64KiB, no newPNG/calibration.
+No budget/allocator/device/shader/synchronization/render behavior change.
+
+## Предыдущий GPU-015 — принят PR28 / INT014
+
+Historical checkpoint below; active task GPU016.
+
 # Агент №3: GPU-015
 
 Task: GPU-015
