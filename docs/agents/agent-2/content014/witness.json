@@ -1,0 +1,479 @@
+{
+  "schema": "CONTENT014_SOURCE_WITNESS_V1",
+  "task": "CONTENT-014",
+  "assigned_base": "cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a",
+  "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "inventory": "inventory.json",
+  "evidence_kind": "SourceConditional; not executed Unity or effective runtime appearance",
+  "profile": {
+    "selection": "Player_Client/Third/Model_0,Model_1",
+    "provenance": "AuthoredControl",
+    "context": {
+      "dedicated": false,
+      "isMine": false,
+      "isRagdoll": false,
+      "isServer": false,
+      "isPvP": true,
+      "isVisual": false,
+      "canWearPro": false
+    },
+    "actual_references": "All seven shirt/pants/hat/backpack/vest/mask/glasses references confirmed absent",
+    "visual_references": "All seven absent; not inferred from numeric ID 0 or Assets.find",
+    "hand": false,
+    "skin": [
+      0.2,
+      0.3,
+      0.4,
+      1
+    ],
+    "face": 0,
+    "prerequisites": [
+      "Fresh successful Awake with selected non-null named Model_0/Model_1 renderers",
+      "Retain sharedMesh at Awake entry, ordered by explicit named slots, not child ordinal",
+      "No intervening setters/apply/external material or mesh/context changes",
+      "Normal completion of full apply is conditional on nonbody actions; no lifecycle-order claim",
+      "Usable Assets.coreMasterBundle; both face LoadAsset calls return normally before nine body writes; null returned references remain allowed, not assumed"
+    ]
+  },
+  "property_keys": [
+    "_SkinColor",
+    "_FlipShirt",
+    "_FaceAlbedoTexture",
+    "_FaceEmissionTexture",
+    "_ShirtAlbedoTexture",
+    "_ShirtEmissionTexture",
+    "_ShirtMetallicTexture",
+    "_PantsAlbedoTexture",
+    "_PantsEmissionTexture",
+    "_PantsMetallicTexture"
+  ],
+  "dirty_groups": [
+    "hair",
+    "beard",
+    "skinColor",
+    "face",
+    "shirt",
+    "pants",
+    "hat",
+    "backpack",
+    "vest",
+    "mask",
+    "glasses"
+  ],
+  "source_initialization": {
+    "isVisual": true,
+    "face": 255,
+    "hand": "Fresh C# false before external mutation; not captured prefab/runtime",
+    "usingHumanMeshes": true,
+    "usingHumanMaterials": true,
+    "post_awake_dirty": "All eleven true",
+    "shader_request": {
+      "key": "Standard/Clothes",
+      "line": 1653,
+      "guard": "static clothingShader == null",
+      "installed_identity": "Pending; fresh instance does not imply fresh static cache"
+    },
+    "awake_material": {
+      "line": 1665,
+      "operation": "new Material(clothingShader)",
+      "binding_line": 1681,
+      "scope": "Runtime materialClothing replaces selected body sharedMaterial; C013 authored Material21 is not this identity"
+    }
+  },
+  "setter_order": [
+    {
+      "operation": "context fields and explicit actual null references; confirm private visual references absent",
+      "anchor": "actual-setters",
+      "effect": "Asset setters mark corresponding dirty; vest additionally compares fallback presence"
+    },
+    {
+      "operation": "isVisual=false",
+      "anchor": "visual-setter",
+      "effect": "true->false, all eleven dirty true"
+    },
+    {
+      "operation": "hand=false",
+      "anchor": "hand-setter",
+      "effect": "fresh false->false no additional mutation; changed value would dirty all"
+    },
+    {
+      "operation": "skin=Color(0.2f,0.3f,0.4f,1.0f)",
+      "anchor": "skin-setter",
+      "effect": "skinColorDirty=true unconditionally"
+    },
+    {
+      "operation": "face=0",
+      "anchor": "face-setter",
+      "effect": "255->0; faceDirty=true"
+    },
+    {
+      "operation": "one full apply()",
+      "anchor": "apply-entry",
+      "effect": "All eleven dirty at entry; dedicated early return excluded by explicit context"
+    }
+  ],
+  "selection": {
+    "anchor": "selection",
+    "ignoreCosmeticPriority": false,
+    "real_references": "All seven null",
+    "vest_fallback": "NotEntered; vestReal null"
+  },
+  "body_writes": [
+    {
+      "order": 1,
+      "property": "_SkinColor",
+      "operation": "SetColor",
+      "line": 988,
+      "value": {
+        "status": "AuthoredControl",
+        "components": [
+          0.2,
+          0.3,
+          0.4,
+          1
+        ],
+        "csharp_type": "UnityEngine.Color/f32",
+        "bits": [
+          "3e4ccccd",
+          "3e99999a",
+          "3ecccccd",
+          "3f800000"
+        ]
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 2,
+      "property": "_FaceAlbedoTexture",
+      "operation": "SetTexture",
+      "line": 995,
+      "value": {
+        "status": "RequestedLookupResultPending",
+        "key": "Items/Faces/0/Texture.png"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 3,
+      "property": "_FaceEmissionTexture",
+      "operation": "SetTexture",
+      "line": 996,
+      "value": {
+        "status": "RequestedLookupResultPending",
+        "key": "Items/Faces/0/Emission.png"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 4,
+      "property": "_ShirtAlbedoTexture",
+      "operation": "SetTexture",
+      "line": 1026,
+      "value": {
+        "status": "AssignNull"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 5,
+      "property": "_ShirtEmissionTexture",
+      "operation": "SetTexture",
+      "line": 1027,
+      "value": {
+        "status": "AssignNull"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 6,
+      "property": "_ShirtMetallicTexture",
+      "operation": "SetTexture",
+      "line": 1028,
+      "value": {
+        "status": "AssignNull"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 7,
+      "property": "_PantsAlbedoTexture",
+      "operation": "SetTexture",
+      "line": 1060,
+      "value": {
+        "status": "AssignNull"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 8,
+      "property": "_PantsEmissionTexture",
+      "operation": "SetTexture",
+      "line": 1061,
+      "value": {
+        "status": "AssignNull"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    },
+    {
+      "order": 9,
+      "property": "_PantsMetallicTexture",
+      "operation": "SetTexture",
+      "line": 1062,
+      "value": {
+        "status": "AssignNull"
+      },
+      "target": "materialClothing runtime instance; immutable installed identity Pending"
+    }
+  ],
+  "flip_shirt": {
+    "status": "NotWritten",
+    "visible_shirt_line": 1009,
+    "bare_range": [
+      1024,
+      1029
+    ],
+    "default": "Unknown; not asserted zero"
+  },
+  "mesh_material_continuity": {
+    "anchor": "restore",
+    "fresh_using_flags": "true->true",
+    "setCharacterMeshes": "NotCalled during this bare apply",
+    "setCharacterMaterial": "NotCalled during this bare apply; Awake binding retained",
+    "restore_boundary": "false->true only: humanMeshes and materialClothing retained from source initialization; mesh/material flags independent"
+  },
+  "full_apply_tail": {
+    "anchor": "auxiliary",
+    "status": "NonBodyAuxiliaryPending",
+    "scope": "remote !isMine gear/hair/beard branches are not skipped by body-only witness",
+    "facts": [
+      "All selected gear null; newHair/newBeard remain true",
+      "Fresh hasHair/hasBeard false change to true; source C# hair/beard initial zero, not original runtime defaults",
+      "Hair and beard material colors and requested prefab resources are separate nonbody dependencies",
+      "Do not claim full apply executed, lookup success or instantiated objects"
+    ],
+    "reset": {
+      "line": 1515,
+      "operation": "markAllDirty(false)",
+      "groups": [
+        "hair",
+        "beard",
+        "skinColor",
+        "face",
+        "shirt",
+        "pants",
+        "hat",
+        "backpack",
+        "vest",
+        "mask",
+        "glasses"
+      ],
+      "condition": "Normal return reaches tail; not guaranteed after exception or dedicated early return"
+    }
+  },
+  "unresolved": [
+    "Requested face resource keys do not authenticate installed Texture2D identities or successful lookups",
+    "Runtime shader selection/static cached identity, shader defaults and null-texture texels unverified",
+    "Pinned StandardClothes.shader blob f073e09689dd8e186ad9ff2fe65ae0fdaf762735 unavailable at planning; not acquired",
+    "C013 SavedPrefixOnly / DoubleSidedGI unexposed / TextureObjectIdentityOnly / sampler-color-space unexposed remain",
+    "Runtime appearance, frame, pose, animation and nonbody Unity completion not proven",
+    "ItemBagAsset intermediate declaration outside eight-file slice; no universal inherited cosmetic-priority default"
+  ],
+  "anchors": [
+    {
+      "id": "visual-setter",
+      "file": "HumanClothes.cs",
+      "start": 86,
+      "end": 100,
+      "tokens": [
+        "_isVisual = true",
+        "markAllDirty(true)"
+      ]
+    },
+    {
+      "id": "hand-setter",
+      "file": "HumanClothes.cs",
+      "start": 118,
+      "end": 132,
+      "tokens": [
+        "_isLeftHanded",
+        "markAllDirty(true)"
+      ]
+    },
+    {
+      "id": "actual-setters",
+      "file": "HumanClothes.cs",
+      "start": 464,
+      "end": 543,
+      "tokens": [
+        "shirtDirty = true",
+        "shirtDirty |= (newShirtFallback != oldShirtFallback)"
+      ]
+    },
+    {
+      "id": "face-setter",
+      "file": "HumanClothes.cs",
+      "start": 684,
+      "end": 697,
+      "tokens": [
+        "_face = 255",
+        "faceDirty = true"
+      ]
+    },
+    {
+      "id": "skin-setter",
+      "file": "HumanClothes.cs",
+      "start": 731,
+      "end": 741,
+      "tokens": [
+        "_skinColor = value",
+        "skinColorDirty = true"
+      ]
+    },
+    {
+      "id": "dirty",
+      "file": "HumanClothes.cs",
+      "start": 757,
+      "end": 787,
+      "tokens": [
+        "usingHumanMeshes = true",
+        "usingHumanMaterials = true",
+        "void markAllDirty(bool isDirty)"
+      ]
+    },
+    {
+      "id": "apply-entry",
+      "file": "HumanClothes.cs",
+      "start": 919,
+      "end": 965,
+      "tokens": [
+        "void apply()",
+        "Dedicator.IsDedicatedServer",
+        "canWearPro"
+      ]
+    },
+    {
+      "id": "selection",
+      "file": "HumanClothes.cs",
+      "start": 967,
+      "end": 984,
+      "tokens": [
+        "ignoreCosmeticPriority",
+        "vestReal.fallbackShirt.Get<ItemShirtAsset>()"
+      ]
+    },
+    {
+      "id": "skin-face-writes",
+      "file": "HumanClothes.cs",
+      "start": 986,
+      "end": 997,
+      "tokens": [
+        "materialClothing.SetColor",
+        "Items/Faces/",
+        "faceAlbedoTexturePropertyID",
+        "faceEmissionTexturePropertyID"
+      ]
+    },
+    {
+      "id": "shirt-bare",
+      "file": "HumanClothes.cs",
+      "start": 999,
+      "end": 1029,
+      "tokens": [
+        "newUsingHumanMeshes = true",
+        "flipShirtPropertyID",
+        "shirtMetallicTexturePropertyID, null"
+      ]
+    },
+    {
+      "id": "restore",
+      "file": "HumanClothes.cs",
+      "start": 1031,
+      "end": 1047,
+      "tokens": [
+        "newUsingHumanMeshes != usingHumanMeshes",
+        "setCharacterMeshes(humanMeshes)",
+        "setCharacterMaterial(materialClothing)"
+      ]
+    },
+    {
+      "id": "pants-bare",
+      "file": "HumanClothes.cs",
+      "start": 1050,
+      "end": 1063,
+      "tokens": [
+        "pantsAlbedoTexturePropertyID, null",
+        "pantsMetallicTexturePropertyID, null"
+      ]
+    },
+    {
+      "id": "auxiliary-entry",
+      "file": "HumanClothes.cs",
+      "start": 1066,
+      "end": 1072,
+      "tokens": [
+        "if (!isMine)",
+        "newHair = true",
+        "newBeard = true"
+      ]
+    },
+    {
+      "id": "auxiliary",
+      "file": "HumanClothes.cs",
+      "start": 1428,
+      "end": 1515,
+      "tokens": [
+        "materialHair.color = color",
+        "Items/Hairs/",
+        "Items/Beards/",
+        "markAllDirty(false)"
+      ]
+    },
+    {
+      "id": "mesh-material-helpers",
+      "file": "HumanClothes.cs",
+      "start": 1575,
+      "end": 1621,
+      "tokens": [
+        "setCharacterMeshes(Mesh[] meshes)",
+        "sharedMesh =",
+        "sharedMaterial = material"
+      ]
+    },
+    {
+      "id": "awake",
+      "file": "HumanClothes.cs",
+      "start": 1623,
+      "end": 1685,
+      "tokens": [
+        "transform.Find(\"Model_0\")",
+        "transform.Find(\"Model_1\")",
+        "Shader.Find(\"Standard/Clothes\")",
+        "new Material(clothingShader)",
+        "markAllDirty(true)"
+      ]
+    },
+    {
+      "id": "property-declarations",
+      "file": "HumanClothes.cs",
+      "start": 1731,
+      "end": 1740,
+      "tokens": [
+        "_SkinColor",
+        "_FlipShirt",
+        "_FaceAlbedoTexture",
+        "_FaceEmissionTexture",
+        "_ShirtAlbedoTexture",
+        "_ShirtEmissionTexture",
+        "_ShirtMetallicTexture",
+        "_PantsAlbedoTexture",
+        "_PantsEmissionTexture",
+        "_PantsMetallicTexture"
+      ]
+    }
+  ],
+  "body_write_condition": {
+    "core_master_bundle": "Usable",
+    "face_lookup_returns": "BothNormalReturn; null result allowed",
+    "exception_prefix": "SkinWrittenBeforeFaceLookups; face/shirt/pants may not be reached"
+  }
+}
