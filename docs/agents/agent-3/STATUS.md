@@ -2,7 +2,7 @@
 
 Task: GPU-017
 Owner: Agent3
-Status: implementation/checkpoint, checks NOT RUN
+Status: ready for root review; new draft PR32, no self merge or Desktop promotion
 Branch: codex/agent-3-renderer
 Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
 Assigned/local base: dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624
@@ -13,11 +13,49 @@ EnvironmentProbe PASS own Agent3 D; PR30 verified closed/merged through INT015.
 GPU016 not repeated. Root published narrow engine exception: real native scalar
 Hermite module and thin lib export only; all other engine/renderer/source/cache
 paths closed. Contract NATIVE_SCALAR_HERMITE_V1 read before implementation.
-Native finite bounded immutable keys/f64 ordered arithmetic, exact authored knots,
-closed sample range, no sample allocation. Independent polynomial fixtures and
-real reserve/capacity/search probes in progress; CPU/build/CI NOT RUN.
-No GPU/original/FPS run required or claimed. C011 rawmode0 is not source proof;
-Unity weighted/wrap/step/quaternion/TRS/source adapter/runtime evaluator remain open.
+Source/test head: 1b9b321ce755f3ec8eac4013b105afd6d4159a146ae502b8e7d76e1d8531dd8f
+Earlier implementation head: c21ccb83d5a749ac4d52c12e2a6538265e01ad8f0b15b05d3a941a80f75ac1fd
+Draft: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/32
+Later delivery commits are notes only; exact final head/checks in PR32.
+
+One private immutable Vec/no curveClone/no intervalVec; finite fields abs<=1e6,
+count1..1024, full deterministic validation before reserve/copy, actual retained
+capacity<=16KiB before fill. Copy typed errors. Closed range/no clamp/wrap;
+exact authored knot/end/singleton bits incl-0. Written f64 dt/basis/dt*derivative/
+fixedsumassociation, one checked f32cast; no sample allocation/I/O/locks/pool.
+lib.rs exact one pub mod animation_curve line; all other engine/renderer/source/
+cache/main/Cargo/CI paths and prior notes untouched. Independent review no blockers.
+
+PASS:11new tests,1360ordinary workspace executions/52ignored, normal enginecheck,
+fmt, Clippy workspace/all-targets/locked/-Dwarnings, releaseworkspace,533policy
+cases/exact path scope/diff. FirstClippy unused caller-mutation assignment in a
+test fixed by reading changed caller input; no suppression/math/tolerance change.
+Source CI49009934950 SUCCESS4/4: Windows/Ubuntu/MSRV1.88/ownership; unchanged
+software graphics regressions included. No local graphics invocation required.
+
+Independent733polynomial value comparisons: fixedgate2e-6+2e-6*abs(expected),
+maxabs9.713349768958324e-8 asymmetricq0.5; worstgatefraction0.015015008293732
+asymmetricq0.9375. Maxima describe that sweep, not separate5e11overshoot controls.
+Exactcancellation7812.4921875bitsPASS (premature f32 staging8192). Fixedh1/256
+finite differences local4/globalend2 maxerror1.52587890625e-5 under1e-4/1e-3;
+C1 conditional/equalderivatives and explicit kink. Gates pinned before execution.
+Actual capacity1024/16384B/one reserve/1024copies; invalidlastkey across4fields
+and duplicate:1023validated then reserve/copy0. Actual1025-key overreserve rejected
+by unchanged16KiBcap beforecopy. Controlled reserve refusal attempt1/allocator0,
+not physical OOM.4094samebodysearch queries max11, retainedpointer/length/capacity/
+bits stable. Sourceinspection confirms no temporary sampling allocations;
+no globalallocator/RSS measurement. Detailedcommands/results in GPU-017.md/gpu017/.
+
+LF SHA256 kernel3393553dd77ad1723b8f6ae89acbd0e2c9fceb5f87b1008b1f10ae705d10960c;
+tests9a65af481ae6ca51d1dcc12737bb91eb8281ad2aee10360e141fd2deff72bfb0.
+Finalunitrawlog SHAbee85ad0dba5e837749482ae29968b5616c6e72943dd9ced36d1ed7dec5819e5.
+
+NOT RUN: localGPU/originaldecode/Unity/FPS (not needed), physical allocatorOOM,
+RSS/allocatoroverhead/globalheapinstrumentation. C011 rawmode0 is not unweighted
+source proof. Unity weighted/wrap/step/quaternion/TRS/sourceadapter/evaluator/
+rig/playback/original animation completion remain open; GPU005 stays open.
+Next root input: explicit verified source→native time/value/derivative and
+supported-semantics admission. Root B2B2C/client/cache/native-rig stays separate.
 
 ## Предыдущий GPU-016 — принят PR30 / INT015
 
