@@ -10,6 +10,12 @@
 - Рабочая копия текущего ПК:
   `D:\UnturnedRust\repo` (перенесена 9 декабря по требованию пользователя).
 - [Draft PR №1](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/1).
+- **INT016 принят.** В `codex/native-foundation` вошли GPU-017 (PR32, нативная кривая Эрмита)
+  и CONTENT-016 (PR33, чтение текстуры лица 0). Дерево результата `bbf5a09f` совпало с
+  проверенным кандидатом `945856f2`. Локально прошли 1388 запусков тестов и отдельная
+  проверка исходной текстуры. Итоговый CI прошёл 4/4 проверок. Следующий этап ведущего —
+  чтение позиционного кэша персонажа обычным клиентом на CPU (B2B2C).
+  [Отчёт INT016](reports/2026-12-13-integration-16.json).
 - INT015: CONTENT015/PR31→da9a6767 и GPU016/PR30→2ce55a31 приняты и merged;
   sourceda9a6767/tree73001f62 равен testedcandidateb437e484. Worker+ready CI4/4
   SUCCESS; exact merged-source PRCI48990310075 SUCCESS4/4.
@@ -29,10 +35,6 @@
   Review P2 harness write-path исправлен до original run, открытых P1/P2 нет.
   [Receipt B2B2B](reports/2026-12-13-character-export.json). Следующий root этап:
   B2B2C normal-client CPU bridge; native basis/pose/GPU draw ещё не подключены.
-- Задания CONTENT-016 и GPU-017 выданы от `dfa40aa8`. CI публикации прошёл
-  4/4 проверок в PR и 3/3 проверок Rust при push. Проверены 533 случая разграничения прав.
-  По PR33 (`a79096d4`) агенту №2 передан P2 по обязательному полю `m_MipsStripped`.
-  В PR32 (`dca5854f`) ревью нативной кривой не выявило P1/P2. Совместная интеграция ожидает исправления №2.
 - INT014 принят: source dc38f612/tree d8c55d92 равен tested candidate b5ad4a26.
   G015/PR28 headbd6db117→merge3894789f, C014/PR29 head48bb4928→mergedc38f612;
   independent code/source/replay reviews без открытых P1/P2. Worker/ready CI4/4
@@ -2053,6 +2055,8 @@ Desktop прежний, всё D.
 
 ## INT015: face0 identities и material bytes — 13 декабря 2026
 
+Состояние следующих заданий в этом разделе зафиксировано на момент первичного ревью. Итоги приведены в INT016.
+
 C015/PR31 head9c07dd9f→mergeda9a6767, G016/PR30 head651bc420→merge2ce55a31:
 приняты, закрыты, не переназначать. Actual source
 `da9a67679a931dc5623c367826140444f42c79309e6c97f4335b90d0c05d0106`,
@@ -2086,3 +2090,19 @@ HWunlit2256/Lambert2672, savedSW1232/1616. Successful requested allocation bytes
 SHA-256 `f8dac0eb357e6e45cdba07705ba13ccaf4b1eb5a1b7e8a187c1e3b0939d76fbd`.
 PR1 не объединён в main, Desktop прежний; original
 frame/pose/evaluator/effective clothing/normal-tangent/parity остаются открытыми.
+
+## INT016 — исходная текстура лица 0 и нативная кривая Эрмита, 13 декабря 2026
+
+Ведущий последовательно принял PR32 (`dca5854f` → `8ec15580`) и PR33
+(`f3787fcd` → `bbf5a09f`). P2 по `m_MipsStripped` закрыт. Восемь проверок
+отсутствующих обязательных полей завершились до динамического чтения, чтения Texture2D и декодирования.
+Дерево `fb53eb19` совпало с проверенным кандидатом. Прошли fmt, Clippy, release
+и 1388 запусков тестов (1242 уникальных имени, 146 повторов, 55 пропущено).
+[Итоговый CI, 4/4](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49036284564).
+
+Ведущий дважды прочитал исходную текстуру 16×16 RGBA32. Оба отчёта по 16 811 байт,
+метаданные (14 199 байт) и mip0 (1024 байта) побайтно совпали с результатами №2.
+Проверены байты текстуры и математика нативной кривой. Воспроизведение исходной
+анимации и внешний вид персонажа в кадре остаются отдельными этапами. Далее B2B2C —
+чтение позиционного кэша обычным клиентом до запуска Vulkan.
+[Отчёт INT016](reports/2026-12-13-integration-16.json).

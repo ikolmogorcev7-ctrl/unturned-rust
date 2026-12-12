@@ -1,6 +1,10 @@
 # Зависимости и восстановление рабочего окружения
 
-Контрольная точка: 13 декабря 2026, INT015 sourceda9a6767/tree73001f62
+INT016 принят 13 декабря 2026. CONTENT-016 даёт чтение исходной текстуры лица 0,
+GPU-017 — выборку значения нативной кривой Эрмита. Обе реализации входят в `bbf5a09f`.
+Итоговый CI прошёл 4/4 проверок. [Отчёт INT016](reports/2026-12-13-integration-16.json).
+
+Предыдущая контрольная точка: 13 декабря 2026, INT015 sourceda9a6767/tree73001f62
 равен testedcandidateb437e484. C015/PR31 и G016/PR30 приняты/closed/merged,
 worker+readyCI4/4SUCCESS;1349ordinary/fmt/Clippy/release/rootoriginal/HW/audits PASS.
 Exact merged-source PRCI48990310075 SUCCESS4/4; [receipt INT15](reports/2026-12-13-integration-15.json).
@@ -9,7 +13,7 @@ B2B2B same-live binary exporter/source producer sourced154d6bc/treed8a2a8bf пр
 [receipt](reports/2026-12-13-character-export.json). Root следующий B2B2C normal-client CPU bridge.
 CONTENT-016 и GPU-017 выданы от `dfa40aa8`. CI публикации прошёл 4/4 проверок PR
 (48995255165) и 3/3 проверок Rust при push (48995250765). Проверены 533 случая разграничения прав.
-Совместная интеграция ждёт исправления P2 по `m_MipsStripped` в PR33.
+Первичное ревью выявило P2 по `m_MipsStripped` в PR33. Исправление принято в INT016.
 Следующий этап ведущего описан в [локальном плане B2B2C](../../agents/agent-1/outputs/B2B2C-client-cpu-plan.md).
 
 Предыдущая точка: INT014 source dc38f612/tree d8c55d92,
@@ -116,11 +120,11 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 | Runtime surface cache | C1 exactscene/C2 4tiles/C4 collision+witness hashes; immutable settled-static-intact, dense lookup; normal client consumer | General runtime state evaluator/region activation/mutations/editor/holiday context | Владелец — ведущий; COLLISION_SURFACES; cache/surfaces/runtime.rs; client/audio/contacts.rs |
 | Material renderer | GPU007 PR13 exactdaa313cb; GPU008 PR14 exact773d53a1 принят: matching Unity2022.3.62f3 includes/source hashes + minimal DTO proposal | Installed program/pass/platform manifest, effective defaults/color/sampling, runtime lighting/golden; root contract иGPU005 production parity | MATERIAL_CONTRACT; agents/agent-3/GPU-008.md иgpu008/; renderer/{materials,lighting}.rs; cache/materials/resources.rs |
 | Source query phase | C3 helper; C4 game-loop wiring, real loading check, signed pre-contact Move velocity, ladder Tile | Fixed60 vs frame Update/Time.time; role/mode/remote и численная Unity CCT parity | engine/motion_audio/phase.rs; engine/player.rs; client/main.rs; AUDIO; audio-contacts receipt |
-| Character import | C009..C014 + C015 source-only face0 identities приняты; Texture unique, EmissionMissing/closurefalse, old sources unchanged | PR33 `a79096d4`, CI 49014743493 (4/4). P2 в `texture0/metadata.rs:160` передан №2. Для приёмки требуется проверить отказ при отсутствии обязательного `m_MipsStripped`. | assignments/CONTENT-016.md; contracts/FACE0_TEXTURE0_SOURCE_V1.md; reports/2026-12-13-integration-15.json |
+| Character import | C009..C015 приняты. C016 прочитал исходную текстуру лица 0 (16×16 RGBA32, пять mip-уровней) и проверил байты mip0. | Для Emission сохраняется MissingContainer, полнота набора ресурсов не подтверждена. Внешний вид в игре требует отдельной проверки. | contracts/FACE0_TEXTURE0_SOURCE_V1.md; reports/2026-12-13-integration-16.json |
 | Native rig math/source | CHAR-RIG001A/B1 kernel/source descriptor; B2A native instance; B2B1 same-live C010/C012 pair и B2B2B binary source producer приняты, authored N2/N4 сохранены | B2B2C native geometry association/basis conversion/normal-client bridge pending; renderer frame/default-vs-bind/clip evaluator/normal-tangent separate. Production engine/decoder edges не добавлены | rig_source.rs; engine/rig; contracts/SOURCE_RIG_V1.md; contracts/RIG_INSTANCE_V1.md; reports/2026-12-13-character-export.json |
 | Position-only character cache | B2B2A codec + B2B2B same-live exporter/atomic create-new приняты;37304B/SHAaac272d1, source4/C010C012 unchanged; normal no-default graph unchanged | B2B2C ordinary-client CPU consumer/native basis/frame/pose admission далее. Cache integrity не source/frame/appearance authority | contracts/POSITION_ONLY_CHARACTER_CACHE_V1.md; contracts/LIVE_POSITION_CACHE_EXPORT_V1.md; reports/2026-12-13-character-export.json |
 | BRDF/skin GPU calibration | G010..G015 calibration/native draw/composition и G016 successful-allocation bytes приняты; material/character категории раздельны,0new G016 captures | Original frame/pose/source-native bridge/variants/lighting/normals; physical VRAM/FPS/driverfault proof отсутствует | contracts/CHARACTER_MATERIAL_DRAW_V1.md; contracts/MATERIAL_ALLOCATION_BYTES_V1.md; reports/2026-12-13-integration-15.json |
-| Native scalar curve | PR32 `dca5854f`, CI 49010795270 (4/4). Ревью CPU-кривой Эрмита без P1/P2. | Совместная интеграция ожидается. Привязка исходных кривых Unity к нативной семантике остаётся отдельной задачей. | contracts/NATIVE_SCALAR_HERMITE_V1.md; assignments/GPU-017.md |
+| Native scalar curve | G017 принят через PR32 (`8ec15580`). Проверены скалярная интерполяция, ограничение памяти и двоичный поиск. | Привязка исходных кривых Unity к нативной семантике остаётся отдельной задачей. | contracts/NATIVE_SCALAR_HERMITE_V1.md; reports/2026-12-13-integration-16.json |
 | Terrain grid/visual fidelity | Source4m/65² height samples и native diagonal; canonical cache/preview/engine grid fix TERRAIN-QA001A | Cross-crate/original proof PASS:846ordinary,4225heights/1028edges/24576vertices; source262d75e exactCI4/4, release/startup/frozen/entry PASS. Custom shader filter/variant/golden и Unity interpolation ещё не подтверждены | TERRAIN.md; cache.rs Terrain; preview.rs; original_terrain_grid.rs; reports/2026-12-11-landscape-source.md; reports/2026-12-11-terrain-grid.json |
 
 C2 terrain companion: `native-terrain-surfaces` schema1, exact SceneBinding,

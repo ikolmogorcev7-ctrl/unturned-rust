@@ -6,6 +6,13 @@
 
 ## Проверенная база
 
+INT016 принят. Ведущий объединил GPU-017 (PR32) и CONTENT-016 (PR33).
+Дерево `bbf5a09f` совпало с локально проверенным кандидатом, итоговый CI прошёл 4/4.
+Следующий этап №1 — B2B2C, чтение кэша персонажа обычным клиентом на CPU.
+[Отчёт INT016](reports/2026-12-13-integration-16.json).
+
+При подготовке этих задач использовалась следующая база.
+
 INT015: C015/PR31→mergeda9a6767 и G016/PR30→merge2ce55a31 приняты и закрыты.
 Source da9a67679a931dc5623c367826140444f42c79309e6c97f4335b90d0c05d0106,
 tree73001f622d46e4cc817ab772b6280d421221488a5e8aa831b03120040937f8f5
@@ -17,7 +24,7 @@ B2B2B exporter sourced154d6bc/treed8a2a8bf принят:1291ordinary/194no-defau
 [Receipt B2B2B](reports/2026-12-13-character-export.json). Root далее B2B2C CPU bridge.
 CONTENT-016 и GPU-017 выданы от `dfa40aa8` после CI публикации
 (PR 48995255165 — 4/4, push 48995250765 — 3/3 Rust). Проверены 533 случая разграничения прав.
-Оба агента представили PR. Совместная интеграция ожидает исправления P2 в PR33 и повторной проверки.
+На первичном ревью PR33 выявлен P2 по `m_MipsStripped`. Исправление принято в INT016.
 
 Предыдущая контрольная точка:
 INT014 принят: source dc38f612/tree d8c55d92 equals tested candidate b5ad4a26.
@@ -253,8 +260,9 @@ SDK/Steam readonly; missing shader не подменять.
 | CONTENT-015 | №2 / принято, PR31 closed/merged, не повторять | INT014, FACE0_RESOURCE_IDENTITIES_V1 | Merge da9a6767; fresh2×5316B/SHA2f67159a, unique Texture28/path-4814103724627405627/1488B; EmissionMissing/closurefalse не runtime null. Source identities only; receipt integration-15. |
 | GPU-016 | №3 / принято, PR30 closed/merged, не повторять | INT014, MATERIAL_ALLOCATION_BYTES_V1 | Merge2ce55a31; successful material allocation bytes,14query/lifecycle/count equalities/backend, HW2256/2672B and savedSW1232/1616B. Zero new PNG; не physical VRAM/FPS/driverfault proof. |
 | INT-015 | №1 / merged и локально проверено; source CI48990310075 SUCCESS4/4 | C015,G016,B2B2B | Source da9a6767/tree73001f62 equals testedcandidateb437e484;1349ordinary/fmt/Clippy/release/rootoriginal/HW/independent audits PASS. reports/2026-12-13-integration-15.json. |
-| CONTENT-016 | №2 / PR33 `a79096d4`, CI 49014743493 (4/4), требуется исправление | INT015, FACE0_TEXTURE0_SOURCE_V1 | P2 передан №2. В `texture0/metadata.rs:160` парсер разрешает отсутствие обязательного `m_MipsStripped`. Повторно проверить отказ при отсутствии поля. [Задание](assignments/CONTENT-016.md). |
-| GPU-017 | №3 / PR32 `dca5854f`, CI 49010795270 (4/4), ревью без P1/P2 | INT015, NATIVE_SCALAR_HERMITE_V1 | Нативная скалярная кривая Эрмита, вычисление в f64 без выделения памяти при выборке. Ожидается совместная интеграция. [Задание](assignments/GPU-017.md). |
+| CONTENT-016 | №2 / принято, PR33 `f3787fcd` → `bbf5a09f` | INT015, FACE0_TEXTURE0_SOURCE_V1 | P2 по `m_MipsStripped` закрыт. Проверены восемь отказов на неполной схеме и два чтения исходной текстуры. [Задание](assignments/CONTENT-016.md). |
+| GPU-017 | №3 / принято, PR32 `dca5854f` → `8ec15580` | INT015, NATIVE_SCALAR_HERMITE_V1 | Нативная скалярная кривая Эрмита, 11 тестов. Ревью завершено без P1/P2. [Задание](assignments/GPU-017.md). |
+| INT-016 | №1 / принято и проверено | GPU-017, CONTENT-016 | Дерево `fb53eb19` совпало с проверенным кандидатом. 1388 тестовых запусков, исходная текстура, fmt, Clippy и release прошли. Итоговый CI 49036284564 прошёл 4/4. [Отчёт](reports/2026-12-13-integration-16.json). |
 | CHAR-RIG-001 | №1 / math001A и source001B1 проверены; runtime впереди | Принятый CONTENT010; runtime frame/pose для original proof | CPU kernel и immutable source descriptor+generation готовы; default prefab TRS не подменяет bind pose. Geometry/normal-tangent/clip/client отдельно. contracts/NATIVE_RIG_V1.md и SOURCE_RIG_V1.md. |
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |

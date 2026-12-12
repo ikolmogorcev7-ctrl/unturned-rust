@@ -148,10 +148,11 @@ SDK и соответствующего официального контент�
   приняты и merged через INT015: source da9a6767/tree73001f62 равен tested
   candidateb437e484; worker+ready CI4/4SUCCESS, exact merged-source PRCI48990310075 SUCCESS4/4.
   Не выдавать их повторно. Receipt docs/reports/2026-12-13-integration-15.json.
-  Следующие CONTENT-016 и GPU-017 подготовлены в отдельных contracts/assignments;
-  533policy cases PASS, publication CI и передача exact starting SHA ещё ожидаются.
-  До сообщения ведущего с exact green publication SHA workers не начинают;
-  затем только clean ff-only без fetch/lazy-fetch, новые PR вместо PR31/PR30.
+  INT016 принят. GPU-017 (PR32), затем CONTENT-016 (PR33) вошли в
+  `codex/native-foundation` на `bbf5a09f`. Итоговый CI 49036284564 прошёл 4/4.
+  Задания закрыты. Следующий этап ведущего — B2B2C на CPU.
+  Условия ниже относятся к выполненным заданиям от `dfa40aa8` (533 проверки прав).
+  [Отчёт INT016](docs/reports/2026-12-13-integration-16.json).
   №2/CONTENT016: только new face_resources/texture0.rs/texture0/** и строка
   pub mod texture0 в face_resources.rs; SAME public TypeTree/Texture readers,
   raw metadata + gated inline mip0, no old helper/body/character.rs edits.
