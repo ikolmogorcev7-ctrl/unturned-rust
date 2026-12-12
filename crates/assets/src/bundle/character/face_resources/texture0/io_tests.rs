@@ -22,6 +22,7 @@ fn collection(entries: &[chains::Entry<'_>]) -> AssetCollection {
 #[test]
 fn chain_refusals_precede_selected_texture_stage() {
     let keys = formatted();
+    let folded = keys[0].to_ascii_lowercase();
     let cases = [
         vec![],
         vec![chains::Entry::new(&keys[0], 0, 0)],
@@ -32,6 +33,10 @@ fn chain_refusals_precede_selected_texture_stage() {
         vec![
             chains::Entry::new(&keys[0], 0, 2),
             chains::Entry::new(&keys[0], 0, 2),
+        ],
+        vec![
+            chains::Entry::new(&keys[0], 0, 2),
+            chains::Entry::new(&folded, 0, 2),
         ],
         vec![chains::Entry {
             preload_index: 1,
@@ -62,6 +67,29 @@ fn chain_refusals_precede_selected_texture_stage() {
             .unwrap_err_text()
             .contains("identity")
     );
+}
+#[test]
+fn ambiguous_serialized_names_cannot_enter_reference_index_for_texture0() {
+    for names in [
+        ["a/shared.assets", "b/SHARED.ASSETS"],
+        ["b/SHARED.ASSETS", "a/shared.assets"],
+    ] {
+        let files = names.map(|name| unity_rs_core::loader::LoadedSerializedFile {
+            path: name.into(),
+            file: chains::file(&[(28, 2, vec![1, 2])], &[]),
+        });
+        let mut index_calls = 0;
+        if super::super::source::admit_names(
+            &files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(),
+        )
+        .is_ok()
+        {
+            index_calls += 1;
+            let mut c = AssetCollection::from_loaded_parts(files.into(), Vec::new());
+            c.rebuild_reference_index(Default::default()).unwrap();
+        }
+        assert_eq!(index_calls, 0);
+    }
 }
 trait ErrText {
     fn unwrap_err_text(self) -> String;

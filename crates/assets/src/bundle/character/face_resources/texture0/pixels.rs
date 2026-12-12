@@ -149,13 +149,13 @@ fn header(raw: &RawMetadata, file: &SerializedFile, oi: usize) -> Result<Header,
     {
         return Err("Texture0 requires declared Unity2022.3.62f3/22/LE/platform19".into());
     }
-    if let Some(stream) = &raw.stream {
-        if stream.offset != 0 || stream.size != 0 || !stream.path.is_empty() {
-            return Err(format!(
-                "ExternalPayloadNotAdmitted(path={:?},size={},offset={}); inline/nonempty stream conflict is also refused",
-                stream.path, stream.size, stream.offset
-            ));
-        }
+    if let Some(stream) = &raw.stream
+        && (stream.offset != 0 || stream.size != 0 || !stream.path.is_empty())
+    {
+        return Err(format!(
+            "ExternalPayloadNotAdmitted(path={:?},size={},offset={}); inline/nonempty stream conflict is also refused",
+            stream.path, stream.size, stream.offset
+        ));
     }
     if raw.has("m_StreamData") != raw.stream.is_some() {
         return Err("Stream descriptor presence is not established by raw metadata".into());
@@ -163,13 +163,13 @@ fn header(raw: &RawMetadata, file: &SerializedFile, oi: usize) -> Result<Header,
     if raw.has("m_PlatformBlob") != raw.platform_blob.is_some() {
         return Err("Platform blob presence is not established by raw metadata".into());
     }
-    if let Some(blob) = &raw.platform_blob {
-        if blob.size != 0 {
-            return Err(format!(
-                "PlatformBlobNotAdmitted(size={}); required0",
-                blob.size
-            ));
-        }
+    if let Some(blob) = &raw.platform_blob
+        && blob.size != 0
+    {
+        return Err(format!(
+            "PlatformBlobNotAdmitted(size={}); required0",
+            blob.size
+        ));
     }
     if !matches!(raw.image.kind.as_str(), "TypelessData" | "ByteArray") {
         return Err(format!(
@@ -305,7 +305,10 @@ fn crosscheck(
         ));
     }
     if texture.platform_blob_size != 0
-        || texture.platform_blob.as_ref().is_some_and(|r| r.len() != 0)
+        || texture
+            .platform_blob
+            .as_ref()
+            .is_some_and(|r| !r.is_empty())
     {
         return Err(format!(
             "Public platform blob not admitted: size={}",
@@ -410,10 +413,13 @@ fn attempt(
     before_texture();
     let texture = read_texture2d(collection, file, oi, limits()).map_err(|e| e.to_string())?;
     crosscheck(&texture, &h, raw, file.objects[oi].path_id)?;
-    if let Some(region) = raw_region {
-        if region != texture.data {
-            return Err("Public inline Region differs from exact same-source object-relative TypeValue range".into());
-        }
+    if let Some(region) = raw_region
+        && region != texture.data
+    {
+        return Err(
+            "Public inline Region differs from exact same-source object-relative TypeValue range"
+                .into(),
+        );
     }
     counters.public_inline_hash_calls += 1;
     let encoded_sha256 = hash_region(&texture.data, counters)?;

@@ -42,6 +42,7 @@ pub(super) struct StreamDescriptor {
 }
 #[derive(Debug, Serialize)]
 pub(super) struct RawMetadata {
+    pub(super) tree_evidence: TreeEvidence,
     pub(super) sampler_color_code_semantics: &'static str,
     pub(super) fields: Vec<FieldRecord>,
     pub(super) image: BlobEvidence,
@@ -49,6 +50,26 @@ pub(super) struct RawMetadata {
     pub(super) platform_blob: Option<BlobEvidence>,
     pub(super) target_platform: i32,
     pub(super) layout_sha256: String,
+}
+#[derive(Debug, Serialize)]
+pub(super) struct TreeEvidence {
+    nodes: usize,
+    maximum_source_level: u32,
+    raw_and_resolved_name_bytes: usize,
+    dynamic_reader_calls: usize,
+    full_value_dropped_before_return: bool,
+    retained_metadata_accounted_bytes: usize,
+    maximum_object_bytes: u64,
+    maximum_embedded_nodes: usize,
+    maximum_embedded_depth: usize,
+    maximum_embedded_name_bytes: usize,
+    maximum_depth: usize,
+    maximum_values: usize,
+    maximum_array_elements: usize,
+    maximum_string_bytes: usize,
+    maximum_typeless_bytes: usize,
+    maximum_byte_array_bytes: usize,
+    maximum_materialized_bytes: usize,
 }
 impl RawMetadata {
     pub(super) fn integer(&self, path: &str) -> Result<i64, String> {
@@ -326,8 +347,11 @@ fn read_bound(
             },
         )
         .map_err(|e| e.to_string())?;
-    let result = extract(tree, &plan, &value, &region, file.target_platform);
+    let mut result = extract(tree, &plan, &value, &region, file.target_platform);
     drop(value); // Full dynamic metadata/payload byte arrays never escape.
+    if let Ok(raw) = &mut result {
+        raw.tree_evidence.full_value_dropped_before_return = true;
+    }
     result
 }
 
@@ -343,10 +367,9 @@ fn node_at(tree: &TypeTree, path: &str) -> Result<Option<usize>, String> {
             .skip(parent + 1)
             .take_while(|(_, n)| n.level > level)
         {
-            if node.level == level + 1 && node.field_name == component {
-                if found.replace(i).is_some() {
-                    return Err(format!("Duplicate embedded texture path {path}"));
-                }
+            if node.level == level + 1 && node.field_name == component && found.replace(i).is_some()
+            {
+                return Err(format!("Duplicate embedded texture path {path}"));
             }
         }
         match found {
@@ -529,6 +552,30 @@ fn extract(
         .map(|v| blob(v, region))
         .transpose()?;
     let mut result = RawMetadata {
+        tree_evidence: TreeEvidence {
+            nodes: tree.nodes.len(),
+            maximum_source_level: tree.nodes.iter().map(|n| n.level).max().unwrap_or(0),
+            raw_and_resolved_name_bytes: tree.string_buffer.len()
+                + tree
+                    .nodes
+                    .iter()
+                    .map(|n| n.type_name.len() + n.field_name.len())
+                    .sum::<usize>(),
+            dynamic_reader_calls: 1,
+            full_value_dropped_before_return: false,
+            retained_metadata_accounted_bytes: used,
+            maximum_object_bytes: OBJECT,
+            maximum_embedded_nodes: 512,
+            maximum_embedded_depth: 32,
+            maximum_embedded_name_bytes: RETAINED,
+            maximum_depth: 32,
+            maximum_values: 4096,
+            maximum_array_elements: 4096,
+            maximum_string_bytes: 1024,
+            maximum_typeless_bytes: 16 * 1024,
+            maximum_byte_array_bytes: 16 * 1024,
+            maximum_materialized_bytes: 1024 * 1024,
+        },
         sampler_color_code_semantics: "Unknown native sampler/encoding interpretation; source integer codes and float32 bits only",
         fields,
         image,
