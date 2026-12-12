@@ -1,0 +1,30 @@
+{
+  "task": "GPU-014",
+  "source_head": "491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9",
+  "GPU_lock": "tools/dev.ps1 -Agent 3 -Gpu",
+  "validation_layer_path": "D:/UnturnedRust/session/work/validation/nightly-16a0af0",
+  "layer_API": "1.4.370",
+  "VK_LAYER_VALIDATE_SYNC": "1",
+  "VK_VALIDATION_VALIDATE_SYNC": "1",
+  "implicit_layer_isolation": "Process-only VK_IMPLICIT_LAYER_PATH own empty D and VK_LOADER_LAYERS_DISABLE=~implicit~; explicit Khronos enabled, callback unfiltered; no system edits",
+  "layer_files": [
+    {
+      "path": "D:/UnturnedRust/session/work/validation/nightly-16a0af0/VkLayer_khronos_validation.json",
+      "sha256": "a774bd5a5747bd9ebe2d531eae5b426ac6608459ab59e62bcc2b2747684af8fc"
+    },
+    {
+      "path": "D:/UnturnedRust/session/work/validation/nightly-16a0af0/VkLayer_khronos_validation.dll",
+      "sha256": "37e3b4db45ec4f4e191ca0c003ae2f068d8d1b75d7ee80d239a997452d047774"
+    }
+  ],
+  "source_log": {
+    "path": "D:/UnturnedRust/agents/agent-3/outputs/gpu014-hardware-v1.log",
+    "sha256": "be5ae362c40c8fb034bb4f2ab27b499a7c201a303f67b2fb54aba4c42273d983"
+  },
+  "not_run": [
+    "physical noncoherent memory",
+    "injected real device loss/unknown idle/driver OOM",
+    "original asset/frame/appearance",
+    "performance/FPS"
+  ]
+}
