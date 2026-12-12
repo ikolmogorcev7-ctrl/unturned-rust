@@ -3,6 +3,20 @@
 Task: CONTENT-016
 Branch: codex/agent-2-content.
 Assigned exact base: dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624.
+
+## Правка при приёмке PR33
+
+Проверяемый коммит Rust — `536c458101e53b49f05415d22a78c053a1859a889c8044e1b1f75a020f8d01a0`.
+Отсутствующее `m_MipsStripped` теперь обнаруживается при проверке схемы. Новый тест
+воспроизвёл прежнюю ошибку и проверил восемь обязательных полей. Во всех восьми случаях
+счётчики динамического чтения, чтения текстуры и декодирования равны нулю.
+Два свежих импорта оригинала подтвердили прежние хеши изображения и отчётов.
+Локально прошли 28 тестов модуля, 1377 запусков workspace, fmt, Clippy, release
+и 533 проверки правил владения. Итоговый SHA и CI — в [PR №33](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/33).
+Подробности и команды записаны в [CONTENT-016.md](CONTENT-016.md#pr33--обязательное-поле-m_mipsstripped).
+
+## Первоначальная передача PR33
+
 Tested Rust/original/usual-checks head: 2f5c18750c2326ad4387dc5cc6283b9d593699ca0ea1fd2b19f6955f1f99b9f1.
 Implementation checkpoint: 338642b780259d7a79c4a98b3d9f58ee22e5645c8d167d0811b17862fb5b17fa.
 Final documentation head/new draft PR exact SHA in PR body and own outputs/content016-handoff.json;

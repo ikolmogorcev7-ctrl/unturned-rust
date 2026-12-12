@@ -110,4 +110,41 @@ Git contains metadata/hashes/commands only. [Original metadata report](content01
 [exact original command/receipt](content016/original-receipt.json), [usual-check commands/results](content016/checks.json).
 The container_stats counters describe the inherited C015 pass; C016 selection separately rehashes the1488B target once before tree admission.
 Final documentation head/PR/CI recorded in NEW PR body and own outputs/content016-handoff.json.
+
+## PR33 — обязательное поле m_MipsStripped
+
+Проверенная ревизия Rust — `536c458101e53b49f05415d22a78c053a1859a889c8044e1b1f75a020f8d01a0`.
+На исходном head PR `a79096d49bc071bc65c436ab8de3a6d8cc9a3afe6f98f936e765f10f0e2255b5`
+новый тест с переименованным полем воспроизвёл дефект. Метаданные принимались, а ошибку выдавал
+следующий этап при обращении за пикселями. Теперь отсутствие точного пути `m_MipsStripped` даёт
+ошибку `Required texture embedded path m_MipsStripped missing` при проверке встроенной схемы.
+
+Тест `missing_required_header_field_stops_before_dynamic_texture_and_decode_calls` по очереди
+переименовывает восемь полей синтетического заголовка. В каждом случае он проверяет имя поля
+в ошибке и ноль вызовов динамического чтения, чтения Texture2D и декодера. С таблицей контракта
+также сверены имя, настройки текстуры, цветовые коды, данные изображения и условные поля.
+Если объявлен `m_StreamData`, обязательны все три вложенных поля.
+
+Свежий запуск `original_texture0_repeat` занял 87,35 с. Префикс собственных outputs —
+`content016-review-536c4581-r1`. Метаданные (14 199 байт), оба отчёта (по 16 811 байт)
+и RGBA (1024 байта) по SHA-256 совпали с результатами исходного PR.
+Оригинальные config/core прошли повторную проверку хешей после чтения.
+
+Команды выполнялись из рабочей копии агента №2. Для original-проверки заданы
+`UNTURNED_TEXTURE0_ORIGINAL=1`, `UNTURNED_TEXTURE0_INSTALLATION=D:\SteamLibrary\steamapps\common\Unturned`
+и `UNTURNED_TEXTURE0_PREFIX=content016-review-536c4581-r1`.
+
+| Аргументы Cargo для `tools/dev.ps1 -Agent 2` | Результат |
+| --- | --- |
+| `test -p native-assets --lib missing_required_header_field_stops --locked` | До исправления получен ожидаемый отказ теста. После исправления тест прошёл в составе модуля. |
+| `test -p native-assets --lib bundle::character::face_resources::texture0 --locked` | 28 прошли, 3 запускаются отдельно. |
+| `test -p native-assets --lib original_texture0_repeat --locked -- --ignored --nocapture` | Один тест прошёл. Включает чтение метаданных и два независимых чтения пикселей. |
+| `fmt --all -- --check` | PASS |
+| `clippy --workspace --all-targets --locked -- -D warnings` | PASS |
+| `test --workspace --locked` | 1377 успешных запусков, 55 пропущено, 37 итогов наборов. |
+| `build --release --workspace --locked` | PASS, 2 мин 23 с. |
+
+`tools/tests/check-ownership.Tests.ps1` — 533 случая прошли. Проверка полного diff от
+назначенной базы через `tools/check-ownership.ps1` разрешила все 14 путей PR.
+Итоговый SHA и ссылка на CI этой правки указаны в [PR №33](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/33).
 No old original replay/shader/mesh/animation/Unity/local GPU. No visual parity/runtime appearance/full port/FPS claim.
