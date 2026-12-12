@@ -1,3 +1,28 @@
+# Агент №3: GPU-017
+
+Task: GPU-017
+Owner: Agent3
+Status: implementation/checkpoint, checks NOT RUN
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624
+
+Clean exact651bc420, supplied object present, ff-only sync succeeded.
+No fetch/lazy-fetch/prune/gc/reset/rebase/force/model/settings/foreign checkout changes.
+EnvironmentProbe PASS own Agent3 D; PR30 verified closed/merged through INT015.
+GPU016 not repeated. Root published narrow engine exception: real native scalar
+Hermite module and thin lib export only; all other engine/renderer/source/cache
+paths closed. Contract NATIVE_SCALAR_HERMITE_V1 read before implementation.
+Native finite bounded immutable keys/f64 ordered arithmetic, exact authored knots,
+closed sample range, no sample allocation. Independent polynomial fixtures and
+real reserve/capacity/search probes in progress; CPU/build/CI NOT RUN.
+No GPU/original/FPS run required or claimed. C011 rawmode0 is not source proof;
+Unity weighted/wrap/step/quaternion/TRS/source adapter/runtime evaluator remain open.
+
+## Предыдущий GPU-016 — принят PR30 / INT015
+
+Historical checkpoint below; active task GPU017.
+
 # Агент №3: GPU-016
 
 Task: GPU-016
