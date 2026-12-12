@@ -1,0 +1,24 @@
+{
+  "task": "CONTENT-015",
+  "assigned_base": "f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca",
+  "tested_rust_head": "ab98347636a2635de02d0952bd3573d2304cef5d78eebf234c436709f3d5e1d9",
+  "source_scope": "Exactly Bundles/MasterBundle.dat and Bundles/core.masterbundle, readonly",
+  "command_env": {
+    "UNTURNED_FACE0_ORIGINAL": "1",
+    "UNTURNED_FACE0_INSTALLATION": "D:\\SteamLibrary\\steamapps\\common\\Unturned",
+    "UNTURNED_FACE0_PREFIX": "content015-original-ab98347636a2-r1"
+  },
+  "command": "tools/dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--lib','original_face0_metadata_repeat','--locked','--','--ignored','--nocapture')",
+  "elapsed_test_seconds": 60.01,
+  "report_bytes": 5316,
+  "report_sha256": "2f67159a46805a4d62d39a9c68fa444fe2c651928a5d8d57ab89f11e5c8a489f",
+  "repeat": "Two independent imports, byte-equal reports",
+  "source_fingerprints_before_after_equal": true,
+  "closure_complete": false,
+  "texture": "UniqueTexture2D, class28, pathID -4814103724627405627, 1488 original object bytes",
+  "emission": "MissingContainer in admitted core class142 set; not a claim about Unity LoadAsset/null texels",
+  "resource_entries_materialized_in_ram": 0,
+  "texture_mesh_animation_decoder_calls": 0,
+  "cap_increases": 0,
+  "result": "Reader/repeat succeeded; second source chain is absent, remains explicit MissingContainer"
+}
