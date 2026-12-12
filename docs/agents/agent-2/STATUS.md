@@ -1,36 +1,38 @@
-# Agent 2 — CONTENT-015
+# Agent 2 — CONTENT-016
 
-Task: CONTENT-015
+Task: CONTENT-016
 Branch: codex/agent-2-content.
-Assigned exact base: f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca.
-Tested Rust/original/usual-checks head: ab98347636a2635de02d0952bd3573d2304cef5d78eebf234c436709f3d5e1d9.
-Implementation checkpoint: 9066bc6395d6e3f7ae855f433f973176cf3fb98fa1b5f61d9e5a87ee1d872735.
-Final documentation head/new draft PR are recorded exactly in PR body and own outputs/content015-handoff.json;
-after tested Rust head only own notes/metadata, final ownership/diff/link checks repeated before push.
+Assigned exact base: dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624.
+Tested Rust/original/usual-checks head: 2f5c18750c2326ad4387dc5cc6283b9d593699ca0ea1fd2b19f6955f1f99b9f1.
+Implementation checkpoint: 338642b780259d7a79c4a98b3d9f58ee22e5645c8d167d0811b17862fb5b17fa.
+Final documentation head/new draft PR exact SHA in PR body and own outputs/content016-handoff.json;
+after tested Rust head only own notes/metadata, final ownership/diff/link/hash checks before push.
 
-Startup clean; previous exact head48bb4928e69985aa12f53db16eecedc175fa8f316b78a36a4709aec3a23fd3dd;
-exact object present; clean ff-only supplied SHA PASS. No fetch/lazy-fetch/prune/gc/reset/rebase/force/self-merge.
-Read current AGENTS/CONTRIBUTING/TASKS/PROGRESS/DEPENDENCIES/ARCHITECTURE/ownSTATUS/assignment15/fullFACE0contract.
-C014/PR29 independently verified accepted merge dc38f612; not reused. Only own worktree/runtime Agent2 D.
+Startup clean; previous exact head9c07dd9f72b5f3e3a8994828853c4b65f04c80194f84b5716d756d231d02de8c verified;
+supplied object available; clean ff-only exact SHA PASS. No fetch/lazy-fetch/prune/gc/reset/rebase/force/model/settings/other-checkout changes.
+Read current AGENTS/CONTRIBUTING/TASKS/PROGRESS/DEPENDENCIES/ARCHITECTURE/ownSTATUS, assignment16/fullcontract.
+C015/PR31 independently verified merged da9a6767, not reused. All Cargo tools/dev.ps1 -Agent2; mutable own Agent2 D only.
+SDK/Steam readonly; no shader acquisition/newdeps/helperbody/oldtests/Cargo/CI/cache/shared edits.
+Scope: new texture0.rs/texture0/**, parentface_resources.rs EXACTLY pub mod texture0; own STATUS/CONTENT-016/content016.
 
-Callable face_resources::{audit_original_face0_resources,write_original_face0_resources}, private audit construction,
-borrowed canonical report/getters, fixed2 request records, explicit raw duplicates/null/external/preload outcomes.
-Public immutable Regions bound to fingerprints/spool-range digests. Source sizes/aggregate caps before copy/parsing;
-duplicate portable ASCII-fold basenames rejected before index, public class142 maxrequested transient gate before calls.
-No oldloader index/privatedecoder/resource index/pixels/texture-reader/resS fetch. Streaming create-new atomic writer128KiB.
-Scope: new face_resources.rs/** + only pub mod face_resources incharacter.rs, ownnotes. Cargo/CI/oldimports/cache/shared unchanged.
-SDK c8f74c43e229e0510f246b17c0650c050ae0d203;3exact local blobs109917B verified in content015/sdk.md; no shader acquisition.
+Private callable metadata/pixelresults; pixelcall ALWAYS fresh config/core/open/inspect/bothchains/re-resolve/fullidentityhash/pins.
+SAME immutable collection/Regions; embedded TypeTree unique typed-width paths; full TypeValue dropped beforeTextureReader/decode.
+Measured actualRGBA32/code4 only:16x16,5mips,stripped0,imagecount1/dim2,inline1364Boffset108,emptyStream/blob0.
+Logical bool=u8!=0 withpresence/schema, notraworiginalbyte; rawFloat32bitsretain; native sampler/color semantics Unknown.
+Object16KiB/tree512/depth32/names32KiB/dynamic1MiB/retained32KiB; Textureexplicit8limits, input16KiB/output4MiB/working16MiB.
+External/conflict/unsupported/profile/budget gates beforedecoder, oftenbeforeTextureReader0/0. Publicmipregions validate wholechain.
+RGBA1024B/actualcapacity1024 retained bymove, returnedresult holds no181MiBcollection. EncodedcapacityUnavailableInPublicApi, notpeak/RSS.
 
-Fresh original opt-in TWO independent imports60.01s: reports5316B, SHA2f67159a46805a4d62d39a9c68fa444fe2c651928a5d8d57ab89f11e5c8a489f,
-byte-equal, original source hashes before/after equal. Texture UniqueTexture2D class28/path-4814103724627405627/1488B;
-Emission MissingContainer0matches, closure_complete=false. This missing chain remains explicit, not runtime null/default texels.
-Measured frozen181115235B/expandedDisk1440469139B/metadata2873437B/103554objects/1class142 reader, allcapsfitwithoutincrease.
-Class142hashed3073988B/targethashed1488B; requested envelope38475520B vs64MiB, not globalRSS. All source/decoder/hash use sameRegions.
+Final explicit original harness86.49s: metadata first (PixelNotAttempted), TWO freshpixelimports, source/header/encoded/RGBA/reportequal,
+firstpixelsunchangedaftersecond/drop, originalfullfingerprintsunchanged. Reports16811B SHA039d0aa61615ba6c5f72832b08c9c337072de6905a488754ad50628978c3dfab.
+Encoded1364B SHA97fb7e53fcaa76ee395c0717a27ab3cb90e8c0e634901d068c35dbae2643ea8f;
+RGBA1024B SHA0d30b33f8a0a9b732527b6b2517ddc85c2201bc2702d3e29e71a5e0299ea8907, only ownD .rgba8.
+EmissionMissing/closurefalse preserved; no synthesizedemission/runtimeNull/texel/appearance/native/cache/instance proof.
 
-PASS through tools/dev.ps1 -Agent2: initialproductioncheck, targeted42/1ignored(plus earlier40), optinoriginal1,
-fmtcheck, Clippyworkspace/all-targets/-Dwarnings38.30s, workspace1284ordinary invocations/49ignored/36suite results,
-releaseworkspace2m23s,345policy. 42newWindows ordinary cases; existing tests are regressions, not new originalproof.
-No extraC008..C014 original replay, Unity, texture/mesh/animation decode or localGPU. CI actual status in NEW PR/handoff.
-Exact commands, rawsource hashes/limits/capacities/receipts: CONTENT-015.md and content015/{sdk,original-report,original-receipt,checks}.
-Next: root may join C014 source-operation plan to this evidence; EmissionMissing/Unitylookupsemantics/shaderdefaults remain separate.
-Source-only report does not mint C013/rig_source/cache/runtime tokens or source/native instance generation. No newdependencies.
+PASS:27new ordinaryWindows/3optinignored; finaloriginalharness1; fmtcheck; Clippyworkspace/all-targets/-Dwarnings22.24s;
+workspace1376ordinaryinvocations/55ignored/37suite results; releaseworkspace2m25s;533policy.
+Initial testtemp-root canonicalization and compiler/lint diagnostics fixed; finalchecks clean, no core/privateparser patch.
+Independent read-only review noopenP1/P2. DXT5genericpubliccodec fixtures are NOT productionadmission (code4only).
+No C008-C015 originalharness replay, shader/mesh/animation/Unity/localGPU. CI actual status in NEW PR/handoff.
+Exact commands/limits/counters/hashes: CONTENT-016.md and content016/{original-report,original-receipt,checks}.json.
+Next: root decides source-operation/native/material integration; gamma/sampler/defaults/fullHumanClothes/frame/pose remain separate.
