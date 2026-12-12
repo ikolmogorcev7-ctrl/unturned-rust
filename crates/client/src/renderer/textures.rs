@@ -1,4 +1,5 @@
 //! One immutable texture array per resident preview scene. No per-frame uploads.
+use super::materials::{AllocationAccountingError, AllocationUsage};
 use super::{DeviceContext, Result};
 use ash::vk;
 use native_assets::cache::SceneCache;
@@ -276,6 +277,13 @@ fn build_mips<'a>(side: u32, layers: impl ExactSizeIterator<Item = &'a [u8]>) ->
     build_encoded_mips(side, &layers, TextureEncoding::SrgbColor)
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub(super) struct TextureAllocationUsage {
+    pub image: AllocationUsage,
+    pub retained_staging: AllocationUsage,
+}
+
 pub(super) struct Textures {
     device: ash::Device,
     pub layout: vk::DescriptorSetLayout,
@@ -283,10 +291,12 @@ pub(super) struct Textures {
     pool: vk::DescriptorPool,
     image: vk::Image,
     memory: vk::DeviceMemory,
+    image_allocation_bytes: u64,
     view: vk::ImageView,
     sampler: vk::Sampler,
     staging: vk::Buffer,
     staging_memory: vk::DeviceMemory,
+    staging_allocation_bytes: u64,
     commands: vk::CommandPool,
     pub stats: TextureStats,
     pub sampling_info: TextureSamplingStats,
@@ -297,6 +307,52 @@ pub(super) struct Textures {
 }
 
 impl Textures {
+    pub(super) fn allocation_usage(
+        &self,
+    ) -> std::result::Result<TextureAllocationUsage, AllocationAccountingError> {
+        Ok(TextureAllocationUsage {
+            image: AllocationUsage::from_live_parts(
+                self.memory != vk::DeviceMemory::null(),
+                self.image_allocation_bytes,
+            )?,
+            retained_staging: AllocationUsage::from_live_parts(
+                self.staging_memory != vk::DeviceMemory::null(),
+                self.staging_allocation_bytes,
+            )?,
+        })
+    }
+
+    /// Fresh requirements only; saved image/staging byte fields are not read.
+    #[cfg(test)]
+    pub(super) fn queried_allocation_usage(
+        &self,
+    ) -> std::result::Result<TextureAllocationUsage, AllocationAccountingError> {
+        let image = if self.memory == vk::DeviceMemory::null() {
+            AllocationUsage::default()
+        } else {
+            if self.image == vk::Image::null() {
+                return Err(AllocationAccountingError::AccountingInvariant);
+            }
+            // SAFETY: immutable requirements query on this device's live image.
+            let size = unsafe { self.device.get_image_memory_requirements(self.image) }.size;
+            AllocationUsage::from_live_parts(true, size)?
+        };
+        let retained_staging = if self.staging_memory == vk::DeviceMemory::null() {
+            AllocationUsage::default()
+        } else {
+            if self.staging == vk::Buffer::null() {
+                return Err(AllocationAccountingError::AccountingInvariant);
+            }
+            // SAFETY: immutable query on the still-live owned staging buffer.
+            let size = unsafe { self.device.get_buffer_memory_requirements(self.staging) }.size;
+            AllocationUsage::from_live_parts(true, size)?
+        };
+        Ok(TextureAllocationUsage {
+            image,
+            retained_staging,
+        })
+    }
+
     /// Actual non-null memory allocations, not image views/descriptors/layers.
     /// Every successful constructor has completed and freed staging; count it
     /// defensively if a partially initialized owner still retains that memory.
@@ -508,10 +564,12 @@ impl Textures {
             pool: vk::DescriptorPool::null(),
             image: vk::Image::null(),
             memory: vk::DeviceMemory::null(),
+            image_allocation_bytes: 0,
             view: vk::ImageView::null(),
             sampler: vk::Sampler::null(),
             staging: vk::Buffer::null(),
             staging_memory: vk::DeviceMemory::null(),
+            staging_allocation_bytes: 0,
             commands: vk::CommandPool::null(),
             stats: TextureStats {
                 side: width,
@@ -573,6 +631,7 @@ impl Textures {
                     )?),
                 None,
             )?;
+            r.image_allocation_bytes = req.size;
             d.bind_image_memory(r.image, r.memory, 0)?;
             r.staging = d.create_buffer(
                 &vk::BufferCreateInfo::default()
@@ -592,6 +651,7 @@ impl Textures {
                     )?),
                 None,
             )?;
+            r.staging_allocation_bytes = req.size;
             d.bind_buffer_memory(r.staging, r.staging_memory, 0)?;
             let mapped = d.map_memory(r.staging_memory, 0, size, vk::MemoryMapFlags::empty())?;
             ptr::copy_nonoverlapping(mips.bytes.as_ptr(), mapped.cast::<u8>(), mips.bytes.len());
@@ -690,6 +750,7 @@ impl Textures {
             r.staging = vk::Buffer::null();
             d.free_memory(r.staging_memory, None);
             r.staging_memory = vk::DeviceMemory::null();
+            r.staging_allocation_bytes = 0;
             d.destroy_command_pool(r.commands, None);
             r.commands = vk::CommandPool::null();
             r.view = d.create_image_view(
@@ -800,12 +861,16 @@ impl Drop for Textures {
             d.destroy_command_pool(self.commands, None);
             d.destroy_buffer(self.staging, None);
             d.free_memory(self.staging_memory, None);
+            self.staging_memory = vk::DeviceMemory::null();
+            self.staging_allocation_bytes = 0;
             d.destroy_descriptor_pool(self.pool, None);
             d.destroy_descriptor_set_layout(self.layout, None);
             d.destroy_sampler(self.sampler, None);
             d.destroy_image_view(self.view, None);
             d.destroy_image(self.image, None);
             d.free_memory(self.memory, None);
+            self.memory = vk::DeviceMemory::null();
+            self.image_allocation_bytes = 0;
         }
     }
 }

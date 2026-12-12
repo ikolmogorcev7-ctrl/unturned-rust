@@ -14,7 +14,106 @@ use native_assets::cache::materials::{
     semantics::*,
     vertices::{DirectionNormalization, VertexSpace},
 };
-use std::{mem, ptr};
+use std::{fmt, mem, ptr};
+
+/// Successful explicit memory-allocation count and requested allocation bytes.
+/// These are not logical payload, physical residency or driver overhead.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub(crate) struct AllocationUsage {
+    pub allocations: u32,
+    pub bytes: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum AllocationAccountingError {
+    AccountingInvariant,
+    AllocationCountOverflow,
+    AllocationBytesOverflow,
+}
+impl fmt::Display for AllocationAccountingError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::AccountingInvariant => {
+                "GPU016 allocation accounting requires null/zero or live/positive bytes"
+            }
+            Self::AllocationCountOverflow => "GPU016 memory allocation count overflow",
+            Self::AllocationBytesOverflow => "GPU016 memory allocation byte sum overflow",
+        })
+    }
+}
+impl std::error::Error for AllocationAccountingError {}
+
+impl AllocationUsage {
+    pub(crate) fn from_live_parts(
+        is_live: bool,
+        bytes: u64,
+    ) -> std::result::Result<Self, AllocationAccountingError> {
+        let usage = Self {
+            allocations: u32::from(is_live),
+            bytes,
+        };
+        usage.validate()?;
+        Ok(usage)
+    }
+    fn validate(self) -> std::result::Result<(), AllocationAccountingError> {
+        if (self.allocations == 0) != (self.bytes == 0) {
+            return Err(AllocationAccountingError::AccountingInvariant);
+        }
+        Ok(())
+    }
+    pub(crate) fn checked_add(
+        self,
+        other: Self,
+    ) -> std::result::Result<Self, AllocationAccountingError> {
+        self.validate()?;
+        other.validate()?;
+        Ok(Self {
+            allocations: self
+                .allocations
+                .checked_add(other.allocations)
+                .ok_or(AllocationAccountingError::AllocationCountOverflow)?,
+            bytes: self
+                .bytes
+                .checked_add(other.bytes)
+                .ok_or(AllocationAccountingError::AllocationBytesOverflow)?,
+        })
+    }
+}
+
+/// Material owners only. Renderer main/depth/readback/legacy texture and
+/// character allocations remain outside both resident and tracked categories.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(test, derive(serde::Serialize))]
+pub(crate) struct MaterialAllocationSummary {
+    pub geometry: AllocationUsage,
+    pub texture_images: AllocationUsage,
+    pub light_uniform: AllocationUsage,
+    pub retained_staging: AllocationUsage,
+    pub resident_material: AllocationUsage,
+    pub tracked_material: AllocationUsage,
+}
+impl MaterialAllocationSummary {
+    pub(crate) fn from_categories(
+        geometry: AllocationUsage,
+        texture_images: AllocationUsage,
+        light_uniform: AllocationUsage,
+        retained_staging: AllocationUsage,
+    ) -> std::result::Result<Self, AllocationAccountingError> {
+        let resident_material = geometry
+            .checked_add(texture_images)?
+            .checked_add(light_uniform)?;
+        let tracked_material = resident_material.checked_add(retained_staging)?;
+        Ok(Self {
+            geometry,
+            texture_images,
+            light_uniform,
+            retained_staging,
+            resident_material,
+            tracked_material,
+        })
+    }
+}
 
 #[cfg(test)]
 #[path = "lambert_tests.rs"]
@@ -660,6 +759,7 @@ pub(super) struct MaterialGpu {
     device: ash::Device,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    memory_allocation_bytes: u64,
     index_offset: u64,
     pub resources: Vec<Textures>,
     pub sampling_stats: Vec<super::textures::TextureSamplingStats>,
@@ -668,6 +768,72 @@ pub(super) struct MaterialGpu {
     pub stats: MaterialStats,
 }
 impl MaterialGpu {
+    pub(super) fn allocation_summary(
+        &self,
+    ) -> std::result::Result<MaterialAllocationSummary, AllocationAccountingError> {
+        let geometry = AllocationUsage::from_live_parts(
+            self.memory != vk::DeviceMemory::null(),
+            self.memory_allocation_bytes,
+        )?;
+        let mut texture_images = AllocationUsage::default();
+        let mut retained_staging = AllocationUsage::default();
+        for resource in &self.resources {
+            let usage = resource.allocation_usage()?;
+            texture_images = texture_images.checked_add(usage.image)?;
+            retained_staging = retained_staging.checked_add(usage.retained_staging)?;
+        }
+        let light_uniform = self
+            .lighting
+            .as_ref()
+            .map(LightGpu::allocation_usage)
+            .transpose()?
+            .unwrap_or_default();
+        MaterialAllocationSummary::from_categories(
+            geometry,
+            texture_images,
+            light_uniform,
+            retained_staging,
+        )
+    }
+
+    /// Independent test-only fresh requirements queries on the same live owned
+    /// resources. No saved allocation-size field contributes to these values.
+    #[cfg(test)]
+    pub(super) fn queried_allocation_summary(
+        &self,
+    ) -> std::result::Result<MaterialAllocationSummary, AllocationAccountingError> {
+        let geometry = if self.memory == vk::DeviceMemory::null() {
+            AllocationUsage::default()
+        } else {
+            if self.buffer == vk::Buffer::null() {
+                return Err(AllocationAccountingError::AccountingInvariant);
+            }
+            // SAFETY: this live buffer belongs to this device; requirements are
+            // queried without changing the resource or its allocation.
+            let size = unsafe { self.device.get_buffer_memory_requirements(self.buffer) }.size;
+            AllocationUsage::from_live_parts(true, size)?
+        };
+        let mut texture_images = AllocationUsage::default();
+        let mut retained_staging = AllocationUsage::default();
+        for resource in &self.resources {
+            let usage = resource.queried_allocation_usage()?;
+            texture_images = texture_images.checked_add(usage.image)?;
+            retained_staging = retained_staging.checked_add(usage.retained_staging)?;
+        }
+        let light_uniform = self
+            .lighting
+            .as_ref()
+            .map(LightGpu::queried_allocation_usage)
+            .transpose()?
+            .unwrap_or_default();
+        MaterialAllocationSummary::from_categories(
+            geometry,
+            texture_images,
+            light_uniform,
+            retained_staging,
+        )
+    }
+
     /// Checked actual live allocations: one shared geometry buffer, every
     /// owned texture image and optional light UBO. Texture constructors return
     /// only after freeing staging; the texture getter also counts any retained
@@ -734,6 +900,7 @@ impl MaterialGpu {
             device: ctx.device.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            memory_allocation_bytes: 0,
             index_offset: plan.stats.vertex_bytes,
             resources: Vec::with_capacity(plan.resources.len()),
             sampling_stats: Vec::with_capacity(plan.resources.len()),
@@ -790,6 +957,7 @@ impl MaterialGpu {
                     )?),
                 None,
             )?;
+            gpu.memory_allocation_bytes = req.size;
             d.bind_buffer_memory(gpu.buffer, gpu.memory, 0)?;
             let mapped = d.map_memory(gpu.memory, 0, size, vk::MemoryMapFlags::empty())?;
             ptr::copy_nonoverlapping(
@@ -879,6 +1047,8 @@ impl Drop for MaterialGpu {
             let _ = self.device.device_wait_idle();
             self.device.destroy_buffer(self.buffer, None);
             self.device.free_memory(self.memory, None);
+            self.memory = vk::DeviceMemory::null();
+            self.memory_allocation_bytes = 0;
         }
         // Textures have their own owners and are dropped before the device.
     }

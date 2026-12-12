@@ -1,3 +1,61 @@
+# Агент №3: GPU-016
+
+Task: GPU-016
+Owner: Agent3
+Status: ready for root review; new draft PR30, no self merge or Desktop promotion
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca
+
+Started clean exactbd6db117, supplied object present, ff-only sync succeeded.
+NO fetch/lazy-fetch/prune/gc/reset/rebase/force/model/settings/othercheckout edits.
+EnvironmentProbe PASS own Agent3 D. PR28 merged/INT014 verified; G015 not reused.
+Read root instructions/contracts/assignment. StrategyB material successful requested
+allocation bytes only; excludedRenderer/main/depth/readback/legacy/character.
+Source/test head: 6a60cedc980751d24747b23562e50545c1151de678f0a9552fbb7c4d62eb1ec9
+Draft: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/30
+Later delivery commit is notes/evidence only; exact final head is reported in PR30.
+Retain successful requested bytes immediately after four owner allocations;
+five actual free paths reset handle/size after free. Checked Copy typed summary
+has geometry/images/light/staging/resident/tracked, no heap allocation/Vulkan
+query/wait/lock/mutation. Excludes main/depth/readback/legacy texture/character.
+No old install/draw/count/recreate/failure body, budget or shader change.
+
+PASS: normal check, eight new CPU tests, workspace1258ordinary/50ignored, fmt,
+Clippy workspace/all-targets/locked/-Dwarnings, release workspace,345policy cases,
+exact assigned-path scope/diff. Independent full owner/wrapper audit noP1/P2.
+HW RTX5060Ti rawdriver2605318144(621.40.0.0)/physical1.4.357 and SWllvmpipe
+LLVM20.1.2/256bits/rawdriver104865800/physical1.4.318: request1.0/GRAPHICS/queue0/
+B8G8R8A8_SRGB. Both new tiny testPASS/14lifecycle saved=freshquery matches,
+zero captures/PNG; final errors0/warnings0/cleanup0, Khronos+syncvalidation.
+HW resident unlit2256B/3allocs; Lambert2672B/4. SW1232B/3;1616B/4.
+Staging0, all summaries/material uploads/residency unchanged through host refusal,
+retry/draw/resize/finish/remove/material-only. LegacyNone. Driver bytes retained,
+not relabeled logical payload/physical residency/VRAM/RSS/total GPU footprint.
+
+Independent audit/backend:30summary/180usage records,14query/14lifecycle/
+14oldcount matches PASS. Hardware receipt23559B SHAa8aee4e9d8dc9e07212a735c47bd7dfc8a235cb60046bc2247c83f3e458a3409;
+software raw23509B inclCRLF SHA733ec9af23d3ee95ecc72a35d3b25cbc34ffc878aab3099d6fd42a1f81bb7a5d;
+committed exact23507B JSONpayload SHA2b42789bf734f87e70c7d9c6042338260deedf91ece3aab91788843e6c74318e.
+Each<64KiB. Runtime software head:null preserved/externalbinding.
+Source CI48963013217 SUCCESS4/4; Ubuntu150596403216 actualmergecheckout
+88318e5f435698b4cca687cdb6df88121d6588e46088a8de989ce4e9eb4ab9b6.
+Full unchanged software imported suite18+legacy1 PASS. Local affected imported9+
+legacy1 PASS, frozen G014/G015 receipts untouched. Raw logs only ownD.
+Detailed exact commands/layer+shader hashes and receipts in GPU-016.md/gpu016/.
+
+NOT RUN: real material driver OOM/allocate/bind/map failure, device-loss/unknown
+idle, explicitly proven physical noncoherent execution, original appearance/
+frame/payload and FPS. Character BeforeAllocation is host refusal, not material
+driver rollback proof. Old ignored idle-error policy unchanged/not certified.
+Next root input: optional typed readonly allocation summary; no source/cache/
+client bridge needed from root to complete G016. GPU005 stays open.
+No budget/allocator/device/shader/synchronization/render behavior change.
+
+## Предыдущий GPU-015 — принят PR28 / INT014
+
+Historical checkpoint below; active task GPU016.
+
 # Агент №3: GPU-015
 
 Task: GPU-015

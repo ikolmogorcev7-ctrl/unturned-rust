@@ -40,6 +40,12 @@ mod material_fixtures;
 #[cfg(test)]
 #[path = "renderer/material_gpu_tests.rs"]
 mod material_gpu_tests;
+#[cfg(test)]
+#[path = "renderer/material_memory_gpu_tests.rs"]
+mod material_memory_gpu_tests;
+#[cfg(test)]
+#[path = "renderer/material_memory_tests.rs"]
+mod material_memory_tests;
 #[path = "renderer/material_pipeline.rs"]
 mod material_pipeline;
 #[cfg(test)]
@@ -65,6 +71,7 @@ use glam::{Mat4, Vec3};
 use gpu_timing::GpuTiming;
 pub use lighting::LightStats;
 use materials::MaterialGpu;
+pub(crate) use materials::{AllocationAccountingError, MaterialAllocationSummary};
 // Opt-in constructor input is consumed by the forthcoming root bridge.
 #[allow(unused_imports)]
 pub(crate) use character::{CharacterFrame, CharacterHandle, CharacterMeshInput, CharacterPlan};
@@ -480,6 +487,30 @@ impl Renderer {
         self.material
             .as_ref()
             .map_or_else(MaterialStats::default, |material| material.stats)
+    }
+
+    /// Successful requested allocations owned by MaterialGpu only; no GPU query.
+    #[allow(
+        dead_code,
+        reason = "Optional GPU016 observability entry point awaiting root consumer"
+    )]
+    pub(crate) fn material_allocation_summary(
+        &self,
+    ) -> std::result::Result<Option<MaterialAllocationSummary>, AllocationAccountingError> {
+        self.material
+            .as_ref()
+            .map(MaterialGpu::allocation_summary)
+            .transpose()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn material_allocation_requirements_for_test(
+        &self,
+    ) -> std::result::Result<Option<MaterialAllocationSummary>, AllocationAccountingError> {
+        self.material
+            .as_ref()
+            .map(MaterialGpu::queried_allocation_summary)
+            .transpose()
     }
 
     #[allow(dead_code)]
