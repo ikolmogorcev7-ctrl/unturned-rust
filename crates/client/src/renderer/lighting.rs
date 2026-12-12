@@ -1,5 +1,6 @@
 //! One immutable uniform allocation for a synthetic Lambert material scene.
 //! The renderer validates source readiness before constructing these resources.
+use super::materials::{AllocationAccountingError, AllocationUsage};
 use super::{DeviceContext, Result};
 use ash::vk;
 #[cfg(test)]
@@ -46,6 +47,7 @@ pub(super) struct LightGpu {
     device: ash::Device,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    memory_allocation_bytes: u64,
     pool: vk::DescriptorPool,
     pub layout: vk::DescriptorSetLayout,
     pub set: vk::DescriptorSet,
@@ -55,6 +57,31 @@ pub(super) struct LightGpu {
 }
 
 impl LightGpu {
+    pub(super) fn allocation_usage(
+        &self,
+    ) -> std::result::Result<AllocationUsage, AllocationAccountingError> {
+        AllocationUsage::from_live_parts(
+            self.memory != vk::DeviceMemory::null(),
+            self.memory_allocation_bytes,
+        )
+    }
+
+    /// Independent test-only requirements query, not the saved allocation size.
+    #[cfg(test)]
+    pub(super) fn queried_allocation_usage(
+        &self,
+    ) -> std::result::Result<AllocationUsage, AllocationAccountingError> {
+        if self.memory == vk::DeviceMemory::null() {
+            return Ok(AllocationUsage::default());
+        }
+        if self.buffer == vk::Buffer::null() {
+            return Err(AllocationAccountingError::AccountingInvariant);
+        }
+        // SAFETY: this live immutable UBO belongs to this device.
+        let size = unsafe { self.device.get_buffer_memory_requirements(self.buffer) }.size;
+        AllocationUsage::from_live_parts(true, size)
+    }
+
     /// One actual uniform-memory allocation at most, regardless of light count.
     pub(super) fn live_memory_allocation_count(&self) -> u32 {
         u32::from(self.memory != vk::DeviceMemory::null())
@@ -84,6 +111,7 @@ impl LightGpu {
             device: ctx.device.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            memory_allocation_bytes: 0,
             pool: vk::DescriptorPool::null(),
             layout: vk::DescriptorSetLayout::null(),
             set: vk::DescriptorSet::null(),
@@ -114,6 +142,7 @@ impl LightGpu {
                     )?),
                 None,
             )?;
+            light.memory_allocation_bytes = requirements.size;
             device.bind_buffer_memory(light.buffer, light.memory, 0)?;
             let mapped =
                 device.map_memory(light.memory, 0, LIGHT_BYTES, vk::MemoryMapFlags::empty())?;
@@ -179,6 +208,8 @@ impl Drop for LightGpu {
             self.device.destroy_descriptor_set_layout(self.layout, None);
             self.device.destroy_buffer(self.buffer, None);
             self.device.free_memory(self.memory, None);
+            self.memory = vk::DeviceMemory::null();
+            self.memory_allocation_bytes = 0;
         }
     }
 }
