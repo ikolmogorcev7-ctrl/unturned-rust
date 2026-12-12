@@ -42,6 +42,51 @@ fn field<'a>(value: &'a TypeValue, name: &str) -> &'a TypeValue {
 }
 
 #[test]
+fn missing_required_header_field_stops_before_dynamic_texture_and_decode_calls() {
+    for field in [
+        "m_MipsStripped",
+        "m_MipCount",
+        "m_Width",
+        "m_Height",
+        "m_CompleteImageSize",
+        "m_TextureFormat",
+        "m_ImageCount",
+        "m_TextureDimension",
+    ] {
+        let mut input = fixture(&Spec::default());
+        input.node_mut(field).name = "renamed header field".into();
+        let source = collection(input.file());
+        let file = &source.serialized_files()[0].file;
+        let dynamic_calls = Cell::new(0);
+        let texture_calls = Cell::new(0);
+        let decode_calls = Cell::new(0);
+        let result =
+            metadata::read_with_hook(file, 0, || dynamic_calls.set(dynamic_calls.get() + 1))
+                .and_then(|raw| {
+                    pixels::read_with_hooks(
+                        &source,
+                        file,
+                        0,
+                        &raw,
+                        || texture_calls.set(texture_calls.get() + 1),
+                        || decode_calls.set(decode_calls.get() + 1),
+                    )
+                });
+        assert_eq!(
+            result
+                .err()
+                .expect("required header field must be rejected"),
+            format!("Required texture embedded path {field} missing")
+        );
+        assert_eq!(
+            (dynamic_calls.get(), texture_calls.get(), decode_calls.get()),
+            (0, 0, 0),
+            "{field}"
+        );
+    }
+}
+
+#[test]
 fn embedded_class28_tree_and_public_texture_reader_share_the_same_payload_region() {
     let spec = Spec::default();
     let input = fixture(&spec);

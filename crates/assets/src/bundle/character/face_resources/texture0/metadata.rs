@@ -157,7 +157,7 @@ const SPECS: &[Spec] = &[
     Spec {
         path: "m_MipsStripped",
         kind: Kind::I32,
-        required: false,
+        required: true,
     },
     Spec {
         path: "m_TextureFormat",
