@@ -297,6 +297,15 @@ pub(super) struct Textures {
 }
 
 impl Textures {
+    /// Actual non-null memory allocations, not image views/descriptors/layers.
+    /// Every successful constructor has completed and freed staging; count it
+    /// defensively if a partially initialized owner still retains that memory.
+    pub(super) fn live_memory_allocation_count(&self) -> u32 {
+        // Two boolean terms are each at most one, so this sum cannot overflow.
+        u32::from(self.memory != vk::DeviceMemory::null())
+            + u32::from(self.staging_memory != vk::DeviceMemory::null())
+    }
+
     pub fn new(ctx: &DeviceContext, scene: Option<&SceneCache>) -> Result<Self> {
         Self::new_with_encoding(ctx, scene, TextureEncoding::SrgbColor)
     }

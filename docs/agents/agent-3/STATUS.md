@@ -1,3 +1,78 @@
+# Агент №3: GPU-015
+
+Task: GPU-015
+Owner: Agent3
+Status: ready for root review; new draft PR28, no self merge or Desktop promotion
+Branch: codex/agent-3-renderer
+Checkout: D:\UnturnedRust\worktrees\agent-3-renderer\unturned-rust
+Assigned/local base: cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a
+Frozen production/test source: 3e7a2ae6dc3636cf126d01c8070c4bd293055184b3a114c801f5e23c083eec05
+Pre-GPU independent-helper/hardware head: 28a5d5078d4dcdc845a2350e5349261518f959f77fba5071ba991685d5165c86
+Draft: https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/28
+Later delivery head is notes only; exact final head/checks are on PR28.
+
+Clean4ede1d5 ff-only synced to exact supplied commit; no fetch/lazy-fetch/prune/gc/
+reset/rebase/force, no model/settings/other checkout edits. PR26 verified merged,
+GPU014 accepted INT013, not repeated. EnvironmentProbe PASS own Agent3 D.
+
+New install_material_character/draw_material_with_character explicit typed profile,
+one shared install/draw path. OldV1 material rejection including diagnostic retained;
+draw_material stays material-only. Plan/Handle/Frame ABI/backend/shaders/frozenG014
+tests/notes unchanged. Actual owner allocation getters count geometry/every image/
+optional light plusRenderer; check full remaining allowance before each character/
+depth/readback allocation even with nocharacter. No new resource/upload/submit path.
+
+PASS: normalcheck22.09s,6CPU/1GPUignored,workspace1201ordinary/48ignored,fmt,
+Clippy workspace/alltargets/locked-Dwarnings4.13s,releaseworkspace36.57s,
+257policycases/path/diff. Initial metadata type+Clippyloop fixes beforeGPU.
+Independent source reviews noP1/P2. Frozen criteria beforeGPU:8capture requests
+total/both templates/no retries,<=40snapshots668B,PNG<=4096/image,bound452704B<4MiB;
+RGB<=2,alpha255,clear[162,203,230,255] exact,center>=3px.
+
+HW RTX5060Ti/driver raw2605318144(621.40.0.0)/Vulkan1.4.357 and SWllvmpipe
+LLVM20.1.2/256bits/rawdriver104865800/Vulkan1.4.318 request1.0/GRAPHICS/queue0/
+B8G8R8A8_SRGB. Both:8captures/24snapshots/240324B evidence
+(221184RGBA+24*668+3108PNG),zeroerrors/warnings/cleanupDeviceLoss,syncON.
+NativeCPU4/5vertex meshes +3worldresources for unlit-v2/Lambert:depth/interleave/
+A/B/A-repeat/V1/reverse/foreign/stale/removed/invalidlast/camera/fault-notconsumed/
+failedreplacement→retry/128noncapture→96repeat/finish/remove/drop PASS.
+8affected imported/G014 +1legacy capture PASS; no redundant localoldcompute replay.
+
+Independentaudit/backend:8PNGCRC/decode/SHA/4323x3pixels/1296RGB/432alpha/
+288clear comparisons PASS; maxRGB HW0/SW1 (unlitA[47,27].B,188→187) underfixed2.
+A-repeat fullbytes/hashes exact; center>=3px, actualpatchmin1.8959229110793578px.
+4retainedsummaries/16guarddigests reconstructed; all24live snapshots checked by
+producer. Old-install whole-run aggregates/world-before-after raw not exported,
+not claimed as independently reconstructed. Current newset uploads/submits/
+completions2→4, position216→432B/draws4→8, generation2→3,indexuploads2/48B stable.
+
+Actual livecounts:Renderer2+material4unlit/5Lambert+character4=10/11,removed6/7,
+prospectiveold+candidate14/15. Character668logical/allocated672HW/668SW.
+Failedallocation4:8bufferobjects/1336logical,7backed allocations/1192HW/1184SW,
+prospective8allocs/1344HW/1336SW. Same4/32MiBsteady and8/64MiBpeak caps.
+Material logical unlitV240/I72/tex40B;LambertV384/I72/tex40/light288B, geometry1/
+texture3/light1 uploads retained. Actualmaterial driverallocation bytes unavailable,
+not relabeled payload/RSS. Driver internals/metadata excluded.
+
+CI48928145558 source3e7a2ae SUCCESS4/4:Windows/Linux/MSRV1.88/ownership.
+Ubuntu job150483687157 actualmerge16d814541fffd5036677f4e65aa51bdb4621d12a5eadcf934011849d8af5246f;
+runtimehead:null preserved/externalbinding. Full softwarePNG audit PASS.
+Unchanged existing CI imported suite17ignored +legacy1 PASS. Source28a hardware
+crates identical3e; later notes-only head checked via PR. Six SPV/threeWGSL hashes
+in hardware/software receipts match priorG014 manifest; all closed sources intact.
+
+Exactcommands/log hashes/heads/budgets/PASS/NOTRUN in GPU-015.md,gpu015/COMMANDS.md,
+checks.json,workflow-binding.json,receipts/audits/manifests. FullPNGhex/rawlogs/full
+receipts only ownD; Git compactmetadata+hash/path. Physicalnoncoherent, realdriver
+OOM/device-loss/unknown-idle injection NOTRUN; controlledhostfault/CPUpolicy not
+driverfailureproof. Source/currentinstance/basis joins, originalframe/pose/effective
+HumanClothes/material/normals/tangents/animation/FPS/clientpublication remain root
+work; GPU005 stays open.
+
+## Предыдущий GPU-014 — принят PR26 / INT013
+
+Historical checkpoint below; active task GPU015.
+
 # Агент №3: GPU-014
 
 Task: GPU-014

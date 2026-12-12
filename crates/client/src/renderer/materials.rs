@@ -668,6 +668,25 @@ pub(super) struct MaterialGpu {
     pub stats: MaterialStats,
 }
 impl MaterialGpu {
+    /// Checked actual live allocations: one shared geometry buffer, every
+    /// owned texture image and optional light UBO. Texture constructors return
+    /// only after freeing staging; the texture getter also counts any retained
+    /// staging defensively. No Vulkan call, allocation or mutable handle escapes.
+    pub(super) fn live_memory_allocation_count(&self) -> Result<u32> {
+        let mut count = u32::from(self.memory != vk::DeviceMemory::null());
+        for resource in &self.resources {
+            count = count
+                .checked_add(resource.live_memory_allocation_count())
+                .ok_or("GPU015 material memory allocation count overflow")?;
+        }
+        if let Some(light) = &self.lighting {
+            count = count
+                .checked_add(light.live_memory_allocation_count())
+                .ok_or("GPU015 material memory allocation count overflow")?;
+        }
+        Ok(count)
+    }
+
     pub fn new(ctx: &DeviceContext, plan: Plan<'_>) -> Result<Self> {
         // Preflight every device/group before ANY image or packed buffer allocation.
         // SAFETY: immutable physical-device queries on a live instance.
