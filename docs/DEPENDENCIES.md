@@ -5,8 +5,8 @@ candidate b5ad4a26 tree-equal; C014/PR29 и G015/PR28 приняты.1242ordinar
 1104unique/138reused/48ignored/fmt/Clippy/release/rootHW/8affected+legacy и
 independent root/SW PNG+guards PASS; exact sourceCI48954490259 SUCCESS4/4.
 [Receipt INT14](reports/2026-12-12-integration-14.json). Новые assignments C015
-face0 source identities и G016 material allocation bytes опубликованы,345policy
-cases PASS; dispatch после exact CI. Root exporter/client bridge далее.
+face0 source identities и G016 material allocation bytes переданы чатам,345policy
+cases PASS; exact assignmentCI48960339187 SUCCESS4/4. Root exporter/client bridge далее.
 Предыдущая B2B2A source937f0bdd/treec5c0cef4,
 41new/1230ordinary/190no-default/fmt/Clippy/release PASS; exactCI48940403209 SUCCESS.
 Neutral position cache/model/codec доступны default-features=false; existing

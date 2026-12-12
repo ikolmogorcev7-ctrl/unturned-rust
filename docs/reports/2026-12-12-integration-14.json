@@ -280,7 +280,20 @@
     "content": "CONTENT-015: exactly2 face0 source Texture2D identity chains, same public readers, bounded immutable serialized Regions, duplicate portable filename preflight",
     "renderer": "GPU-016 strategy B: retain successful material allocation bytes/read-only checked categories/tiny lifecycle, zero new PNG",
     "lead": "CHAR-RIG001B2B2B live-pair exporter, then B2B2C early normal-client one-shot CPU bridge",
-    "assignment_dispatch": "After exact published assignment/policy CI, existing chats only; no model/settings/worker checkout changes"
+    "assignment_dispatch": "CONTENT-015 and GPU-016 sent once to existing chats; both new turns active verified",
+    "root_live_export_plan": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\B2B2B-live-export-plan.md",
+      "bytes": 16359,
+      "sha256": "cb15cff717fc60cedde131e2515244f2787c56435d6b24b4583c0fd8d540aa6d",
+      "status": "Read-only actual API mapping/preflight/allocation/publication plan reviewed; exporter implementation NOT STARTED",
+      "key_findings": [
+        "Public shared getters suffice, no new proof constructor",
+        "Three character sources plus fourth layout source",
+        "Resolved C010 rootBone, C012 authored influences",
+        "Raw source index count differs from flattened submesh count",
+        "C01232submeshes vs cache8 requires early cap"
+      ]
+    }
   },
   "preservation": {
     "main_and_PR1": "UNMERGED, draft",
@@ -289,5 +302,35 @@
     "existing_cache_schemas_Cargo_dependencies": "Unchanged",
     "position_cache": "Accepted UPOSCHR1 binary/model/codec preserved; historical JSON drafts superseded",
     "mutable_files": "D only"
+  },
+  "assignment_publication_and_dispatch": {
+    "base": "f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca",
+    "PR_CI": 48960339187,
+    "PR_jobs": [
+      150587839357,
+      150587920600,
+      150587920601,
+      150587920614
+    ],
+    "PR_status": "4/4 SUCCESS",
+    "push_CI": 48960335907,
+    "push_status": "3 Rust jobs SUCCESS, ownership skipped",
+    "policy_cases": 345,
+    "content": {
+      "thread": "01a25e0f-4bd0-7ac2-920a-20c2cb19b329",
+      "turn": "01a269be-7220-72c2-b03c-8bc2925ace59",
+      "cursor": "ae5cdc32-d5fd-4445-ba48-da414dafd032:9",
+      "task": "CONTENT-015",
+      "status": "active verified"
+    },
+    "renderer": {
+      "thread": "01a25e0f-d9e5-7b73-b9cb-97cc367c85f5",
+      "turn": "01a269be-73fe-7992-9dec-23e4af97642d",
+      "cursor": "2cb3b384-c2e3-4e41-8bee-95039292cfcc:8",
+      "task": "GPU-016",
+      "status": "active verified"
+    },
+    "model_settings": "Existing gpt-6.1-sol/ultra preserved; no overrides",
+    "checkouts": "Root did not mutate worker files/branches; workers authorized clean ff-only exactbase"
   }
 }

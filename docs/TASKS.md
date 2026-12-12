@@ -11,7 +11,7 @@ G015/PR28→merge3894789f; C014/PR29→mergedc38f612; worker+ready CI4/4SUCCESS,
 exact sourceCI48954490259 SUCCESS4/4.1242ordinary/1104unique/138reused/48ignored,
 fmt/Clippy/release/root hardware/8affected+legacy/independent replay PASS.
 [Receipt INT14](reports/2026-12-12-integration-14.json). Следующие CONTENT015
-и GPU016 опубликованы в отдельных assignments/contracts; dispatch только после
+и GPU016 опубликованы в отдельных assignments/contracts; dispatch выполнен после
 exact assignment/policy CI.345scope cases PASS. Root B2B2B exporter, затем B2B2C.
 
 CHAR-RIG001B2B2A source937f0bdd/treec5c0cef4 принят: neutral canonical binary
@@ -236,8 +236,8 @@ MATERIAL_ALLOCATION_BYTES_V1.md. SDK/Steam readonly; missing shader не под�
 | CONTENT-014 | №2 / принято, не повторять | INT013 | PR29 head48bb4928→mergedc38f612; source-only9writes/6null/2facekeys/11dirtygroups/28applysites, independent2RAM source reports4097B/5dd288b3. Runtime appearance отдельно. |
 | GPU-015 | №3 / принято, не повторять | INT013, CHARACTER_MATERIAL_DRAW_V1 | PR28 headbd6db117→merge3894789f;6CPU×2targets, shared material+character pass and complete allocation counts, root hardware/independentPNG+guards/CI PASS. OldV1/frozen evidence unchanged. |
 | INT-014 | №1 / принято и проверено | C014,G015,B2B2A | Sourcedc38f612/treed8c55d92 equals testedcandidateb5ad4a26;1242ordinary/fmt/Clippy/release/rootHW/8affected+legacy/independent audits PASS; exactCI48954490259 SUCCESS4/4. Receipt integration-14. |
-| CONTENT-015 | №2 / опубликовано, dispatch после CI | INT014, FACE0_RESOURCE_IDENTITIES_V1 | Two fixed face0 requests→sourceTexture2D identity chains; same public readers/bounded transient/duplicate+null+external outcomes; no pixels/runtime. assignments/CONTENT-015.md. |
-| GPU-016 | №3 / опубликовано, dispatch после CI | INT014, MATERIAL_ALLOCATION_BYTES_V1 | Retain successful material allocation sizes, readonly checked category summary and tiny lifecycle/direct requirements probe; no new PNG/shader/ABI/engine. assignments/GPU-016.md. |
+| CONTENT-015 | №2 / назначено и выполняется | INT014, FACE0_RESOURCE_IDENTITIES_V1 | Two fixed face0 requests→sourceTexture2D identity chains; same public readers/bounded transient/duplicate+null+external outcomes; no pixels/runtime. assignments/CONTENT-015.md. |
+| GPU-016 | №3 / назначено и выполняется | INT014, MATERIAL_ALLOCATION_BYTES_V1 | Retain successful material allocation sizes, readonly checked category summary and tiny lifecycle/direct requirements probe; no new PNG/shader/ABI/engine. assignments/GPU-016.md. |
 | CHAR-RIG-001 | №1 / math001A и source001B1 проверены; runtime впереди | Принятый CONTENT010; runtime frame/pose для original proof | CPU kernel и immutable source descriptor+generation готовы; default prefab TRS не подменяет bind pose. Geometry/normal-tangent/clip/client отдельно. contracts/NATIVE_RIG_V1.md и SOURCE_RIG_V1.md. |
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |
@@ -661,3 +661,14 @@ contract и проверяемые references либо точные блокер
 Production WGSL/pipeline/main/Cargo/shared DTO не менять. Если PR docs-only,
 пропуск code CI описать честно; не объявлять неисполненные тесты PASS.
 Это prerequisite GPU-005, не его закрытие. Task: GPU-008.
+
+INT014 assignment/policy f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca
+прошёл exactPRCI48960339187 fourjobs SUCCESS и pushCI48960335907 Rust3SUCCESS
+(ownership skipped);345local scope cases PASS. C015/G016 переданы один раз в
+existing чаты №2/№3, оба новых turns active подтверждены. Модель/настройки и
+чужие checkouts ведущий не менял. Root независимо подготовил actual B2B2B
+export mapping/preflight/capacity/publication plan (own D B2B2B-live-export-plan.md,
+16359B/SHA cb15cff7): public getters достаточны; четвёртый source — C010 layout;
+resolved C010 rootBone и C012 authored N2/N4; raw source count отдельно от
+flattened submeshes. Реализация exporter ещё не начата. Binary UPOSCHR1 frozen;
+сначала exporter с полными joins BEFOREcopy, потом used normal-client CPU bridge.

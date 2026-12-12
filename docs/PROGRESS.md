@@ -21,7 +21,7 @@
   world before/after и old-install totals — producer assertions. C014 source-only
   9writes/6null/2requestedfacekeys/11dirtygroups не доказывают runtime appearance.
   [Receipt INT14](reports/2026-12-12-integration-14.json). C015 face0 source identities
-  и G016 successful material allocation bytes опубликованы для следующего dispatch;
+  и G016 successful material allocation bytes переданы existing чатам №2/№3;
   345ownership cases PASS. Root следующий B2B2B live-pair exporter, затем B2B2C.
 - CHAR-RIG001B2B2A принят: source937f0bdd/treec5c0cef4, отдельный immutable
   position-only cache/model/codec без engine/Unity decoder в normal dependencies.
@@ -1993,3 +1993,14 @@ Physicalnoncoherent/realdriverfaults/originalframe/pose/evaluator/effectivecloth
 normal-tangent/parity open. B2B2A binarycache сохранён; exporter/client далее.
 Receipt reports/2026-12-12-integration-14.json. Следующие C015/G016 contracts/scopes
 опубликованы,345policyPASS; dispatch после exactCI. Root продолжает B2B2B.
+
+INT014 assignment/policy f6d29398357fc6740da7d2fb87afcd9d959f7c8906968a43fc72b07bfdaaa7ca
+прошёл exactPRCI48960339187 fourjobs SUCCESS и pushCI48960335907 Rust3SUCCESS
+(ownership skipped);345local scope cases PASS. C015/G016 переданы один раз в
+existing чаты №2/№3, оба новых turns active подтверждены. Модель/настройки и
+чужие checkouts ведущий не менял. Root независимо подготовил actual B2B2B
+export mapping/preflight/capacity/publication plan (own D B2B2B-live-export-plan.md,
+16359B/SHA cb15cff7): public getters достаточны; четвёртый source — C010 layout;
+resolved C010 rootBone и C012 authored N2/N4; raw source count отдельно от
+flattened submeshes. Реализация exporter ещё не начата. Binary UPOSCHR1 frozen;
+сначала exporter с полными joins BEFOREcopy, потом used normal-client CPU bridge.
