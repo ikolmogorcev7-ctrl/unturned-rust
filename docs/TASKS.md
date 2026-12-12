@@ -15,8 +15,9 @@ audit PASS. [Receipt INT15](reports/2026-12-13-integration-15.json).
 B2B2B exporter sourced154d6bc/treed8a2a8bf принят:1291ordinary/194no-default,
 2fresh original/C010C012/source4 unchanged, exactPRCI48984271836 SUCCESS4/4.
 [Receipt B2B2B](reports/2026-12-13-character-export.json). Root далее B2B2C CPU bridge.
-Следующие C016/G017 contracts/assignments/scopes подготовлены,533policy PASS;
-publication CI/exact base pending, НЕ dispatched. Старт только после сообщения ведущего.
+CONTENT-016 и GPU-017 выданы от `dfa40aa8` после CI публикации
+(PR 48995255165 — 4/4, push 48995250765 — 3/3 Rust). Проверены 533 случая разграничения прав.
+Оба агента представили PR. Совместная интеграция ожидает исправления P2 в PR33 и повторной проверки.
 
 Предыдущая контрольная точка:
 INT014 принят: source dc38f612/tree d8c55d92 equals tested candidate b5ad4a26.
@@ -166,13 +167,13 @@ STATUS.md фиксирует bootstrap; дальнейший exact base/head х�
 
 ### Владение файлами
 
-Подготовленные разрешения относятся только к CONTENT016/GPU017; publication CI
-и exact starting SHA ожидаются, задания ещё НЕ переданы. Широкая роль scope не расширяет.
+При выдаче CONTENT-016/GPU-017 от `dfa40aa8` действовали следующие границы.
 
 №2/CONTENT016: NEW face_resources/texture0.rs и texture0/**; в parent face_resources.rs
 только pub mod texture0. Own STATUS/CONTENT-016/content016. SAME immutable collection /
 raw C015 chain gates / public TypeTree+Texture readers; raw metadata и bounded inline mip0.
-Actual storage/format ещё измерить: unsupported => explicit gate, no substitute/pixel success.
+В PR33 для исходного объекта отчёт №2 показывает inline RGBA32, 16×16, пять mip-уровней.
+Для неподдерживаемого профиля предусмотрен явный отказ.
 EmissionMissing/closurefalse не Unity null/default texel. Old source/config/tests/receipts,
 character.rs/source_io/frozen_source/cache/CLI/Cargo/CI/engine/renderer закрыты.
 №3/GPU017: только NEW crates/engine/src/animation_curve.rs и animation_curve/**;
@@ -252,8 +253,8 @@ SDK/Steam readonly; missing shader не подменять.
 | CONTENT-015 | №2 / принято, PR31 closed/merged, не повторять | INT014, FACE0_RESOURCE_IDENTITIES_V1 | Merge da9a6767; fresh2×5316B/SHA2f67159a, unique Texture28/path-4814103724627405627/1488B; EmissionMissing/closurefalse не runtime null. Source identities only; receipt integration-15. |
 | GPU-016 | №3 / принято, PR30 closed/merged, не повторять | INT014, MATERIAL_ALLOCATION_BYTES_V1 | Merge2ce55a31; successful material allocation bytes,14query/lifecycle/count equalities/backend, HW2256/2672B and savedSW1232/1616B. Zero new PNG; не physical VRAM/FPS/driverfault proof. |
 | INT-015 | №1 / merged и локально проверено; source CI48990310075 SUCCESS4/4 | C015,G016,B2B2B | Source da9a6767/tree73001f62 equals testedcandidateb437e484;1349ordinary/fmt/Clippy/release/rootoriginal/HW/independent audits PASS. reports/2026-12-13-integration-15.json. |
-| CONTENT-016 | №2 / подготовлено, НЕ dispatched; publication CI/base pending | INT015, FACE0_TEXTURE0_SOURCE_V1 | Fresh raw metadata + gated inline basepixels SAME public readers/Regions. Unsupported actual profile не accepted pixels; only texture0 module + thin parent export. assignments/CONTENT-016.md. |
-| GPU-017 | №3 / подготовлено, НЕ dispatched; publication CI/base pending | INT015, NATIVE_SCALAR_HERMITE_V1 | Native finite unweighted scalar Hermite, immutable bounded keys/f64 kernel/no sampling allocation. Exact animation_curve module/lib thin-export engine exception; no source/renderer work. assignments/GPU-017.md. |
+| CONTENT-016 | №2 / PR33 `a79096d4`, CI 49014743493 (4/4), требуется исправление | INT015, FACE0_TEXTURE0_SOURCE_V1 | P2 передан №2. В `texture0/metadata.rs:160` парсер разрешает отсутствие обязательного `m_MipsStripped`. Повторно проверить отказ при отсутствии поля. [Задание](assignments/CONTENT-016.md). |
+| GPU-017 | №3 / PR32 `dca5854f`, CI 49010795270 (4/4), ревью без P1/P2 | INT015, NATIVE_SCALAR_HERMITE_V1 | Нативная скалярная кривая Эрмита, вычисление в f64 без выделения памяти при выборке. Ожидается совместная интеграция. [Задание](assignments/GPU-017.md). |
 | CHAR-RIG-001 | №1 / math001A и source001B1 проверены; runtime впереди | Принятый CONTENT010; runtime frame/pose для original proof | CPU kernel и immutable source descriptor+generation готовы; default prefab TRS не подменяет bind pose. Geometry/normal-tangent/clip/client отдельно. contracts/NATIVE_RIG_V1.md и SOURCE_RIG_V1.md. |
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |
@@ -261,7 +262,7 @@ SDK/Steam readonly; missing shader не подменять.
 | CHAR-RIG-001B2 | №1 / B2A/B2B1/B2B2A/B2B2B приняты; B2B2C следующий | B1/C012; original runtime требует explicit проверенных identities/frame | Same-live SourceRig/C012→bounded binary exporter/source producer готов; native basis/frame/pose/client draw/clip отдельно. |
 | CHAR-RIG-001B2B2A | №1 / pure codec проверен | B2B1,C012,POSITION_ONLY_CHARACTER_CACHE_V1 | Source937f0bdd/CI48940403209; immutable neutral binary cache/model/codec,41new/1230ordinary/190no-default PASS. Fullshape5742034B<8MiB, shared budgets, no source proof from cache. Exporter/file publication позднее закрыты B2B2B ниже; client/native/GPU ещё нет. |
 | CHAR-RIG-001B2B2B | №1 / принято и проверено | B2B1,B2B2A,LIVE_POSITION_CACHE_EXPORT_V1 | Sourced154d6bc/treed8a2a8bf;49newunique/1291ordinary/194no-default/fmt/Clippy/release/original2fresh/CI4/4 PASS. Cache37304B/SHAaac272d1, metadata1469B/e6971188;4sources/C010C012 unchanged. reports/2026-12-13-character-export.json. |
-| CHAR-RIG-001B2B2C | №1 / следующий | B2B2B, explicit native basis/instance/frame/pose admission | Normal-client CPU bridge из position cache; не выводить runtime readiness из hash/declared source/default TRS. Worker C016/G017 не меняют bridge. |
+| CHAR-RIG-001B2B2C | №1 / следующий этап CPU | B2B2B, explicit native basis/instance/frame/pose admission | Чтение позиционного кэша обычным клиентом до запуска Vulkan. [Локальный план B2B2C](../../agents/agent-1/outputs/B2B2C-client-cpu-plan.md). |
 | AUDIO-001 | №1 / локальные movement bindings подключены; полный звук впереди | Movement events, CONTENT-004, surface mapping | C4 ordinary footsteps/landing через original bank и physical surfaces. Unity DSP/attached3D/другие системы не закрыты. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004..007 | B1 bank и B2C4 source-filtered contacts/phase/ordinary footsteps/landing подключены. Далее полное coverage поверхностей/modes/remote и moving attached3D/Unity DSP; AUDIO-001B целиком не закрыт. |

@@ -318,8 +318,39 @@
     "content": "CONTENT-016 actual face0 source TypeTree/Texture metadata and gated inline mip0; no original default/emission inference",
     "renderer": "GPU-017 native finite scalar Hermite, exact engine/lib thin export exception; no Unity weighted/wrap/quaternion/source evaluator",
     "policy_cases": 533,
-    "publication_status": "Contracts/assignments/scopes published in following metadata commit; dispatch only after exact CI",
-    "lead": "B2B2C normal-client CPU bridge; B2B2B binary exporter accepted"
+    "publication_status": "Задания CONTENT-016 и GPU-017 выданы от проверенной базы.",
+    "publication": {
+      "base": "dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624",
+      "pr_run": 48995255165,
+      "pr_status": "4/4 SUCCESS",
+      "push_run": 48995250765,
+      "push_status": "3/3 Rust SUCCESS"
+    },
+    "worker_reviews_after_dispatch": [
+      {
+        "task": "CONTENT-016",
+        "pr": 33,
+        "head": "a79096d49bc071bc65c436ab8de3a6d8cc9a3afe6f98f936e765f10f0e2255b5",
+        "pr_run": 49014743493,
+        "pr_status": "4/4 SUCCESS",
+        "review": "P2 передан агенту №2. В crates/assets/src/bundle/character/face_resources/texture0/metadata.rs:160 обязательное поле m_MipsStripped объявлено необязательным."
+      },
+      {
+        "task": "GPU-017",
+        "pr": 32,
+        "head": "dca5854f9972668699850f2027d4be79d4bc79be738d6a45e6b993a4d515c0a0",
+        "pr_run": 49010795270,
+        "pr_status": "4/4 SUCCESS",
+        "review": "Ревью нативной CPU-кривой завершено без замечаний P1/P2."
+      }
+    ],
+    "integration_status": "Совместная интеграция ожидает исправления №2 и повторной проверки.",
+    "lead": "B2B2C normal-client CPU bridge; B2B2B binary exporter accepted",
+    "lead_plan": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\B2B2C-client-cpu-plan.md",
+      "bytes": 16348,
+      "sha256": "f8dac0eb357e6e45cdba07705ba13ccaf4b1eb5a1b7e8a187c1e3b0939d76fbd"
+    }
   },
   "preserved": {
     "root_exporter": "d154d6bc4602df6094305469465558c98600a036e3d88c1a82168ca4906bd540",

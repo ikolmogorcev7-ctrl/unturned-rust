@@ -29,11 +29,10 @@
   Review P2 harness write-path исправлен до original run, открытых P1/P2 нет.
   [Receipt B2B2B](reports/2026-12-13-character-export.json). Следующий root этап:
   B2B2C normal-client CPU bridge; native basis/pose/GPU draw ещё не подключены.
-- C016 metadata/gated inline mip0 и G017 native scalar Hermite contracts/assignments/
-  exact scopes подготовлены,533policy PASS. Publication CI/exact starting SHA pending,
-  задания ещё не переданы. G017 имеет только animation_curve module/lib thin-export
-  engine exception; другие engine/renderer paths закрыты. PR1 не объединён в main;
-  Desktop прежний, всё D.
+- Задания CONTENT-016 и GPU-017 выданы от `dfa40aa8`. CI публикации прошёл
+  4/4 проверок в PR и 3/3 проверок Rust при push. Проверены 533 случая разграничения прав.
+  По PR33 (`a79096d4`) агенту №2 передан P2 по обязательному полю `m_MipsStripped`.
+  В PR32 (`dca5854f`) ревью нативной кривой не выявило P1/P2. Совместная интеграция ожидает исправления №2.
 - INT014 принят: source dc38f612/tree d8c55d92 равен tested candidate b5ad4a26.
   G015/PR28 headbd6db117→merge3894789f, C014/PR29 head48bb4928→mergedc38f612;
   independent code/source/replay reviews без открытых P1/P2. Worker/ready CI4/4
@@ -2070,8 +2069,20 @@ identity, не Unity null/default emission/pixels/runtime appearance. G016 rootH
 HWunlit2256/Lambert2672, savedSW1232/1616. Successful requested allocation bytes
 не physical VRAM/residency/FPS/driver-fault proof. [Receipt INT15](reports/2026-12-13-integration-15.json).
 
-Следующие C016 rawmetadata/gatedinlinepixels и G017 native scalar Hermite подготовлены,
-533policy PASS; publication CI/exact base pending, НЕ dispatched. G017 only new
-animation_curve/lib thin-export engine exception; no source/Unity evaluator/renderer work.
-Root следующий B2B2C normal-client CPU bridge. PR1 не объединён в main, Desktop прежний; original
+База выдачи заданий №2 и №3 — `dfa40aa8`. Проверки публикации прошли
+в [PR (4/4)](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48995255165)
+и [push (3/3 Rust)](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48995250765).
+Отдельно проверены 533 случая разграничения прав.
+
+После выдачи агенты представили две реализации. У CONTENT-016, PR33 `a79096d4`,
+[CI 4/4](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49014743493).
+Ревью подтвердило P2 в `texture0/metadata.rs:160`: поле `m_MipsStripped`
+помечено необязательным. Исправление передано №2. У GPU-017, PR32 `dca5854f`,
+[CI 4/4](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49010795270).
+Ревью CPU-кривой завершено без P1/P2. Совместная интеграция ожидает исправления №2 и повторной проверки.
+
+Следующий этап ведущего — чтение позиционного кэша персонажа обычным клиентом на CPU.
+[Локальный план B2B2C](../../agents/agent-1/outputs/B2B2C-client-cpu-plan.md), 16 348 байт,
+SHA-256 `f8dac0eb357e6e45cdba07705ba13ccaf4b1eb5a1b7e8a187c1e3b0939d76fbd`.
+PR1 не объединён в main, Desktop прежний; original
 frame/pose/evaluator/effective clothing/normal-tangent/parity остаются открытыми.
