@@ -5,6 +5,7 @@ use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
+pub mod animation_curve;
 pub mod collision;
 pub mod ladder;
 pub mod motion_audio;

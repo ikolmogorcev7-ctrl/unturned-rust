@@ -83,6 +83,13 @@ by `0.016`, and their separation must exceed `3.4`. C0 samples at both knot
 sides also match the independent polynomials and lie within `0.016` of -2.
 Near first/last endpoints and adjacent-to-knot f32 queries are checked directly
 against the polynomial with the standard value gate.
+Global first/last derivative controls use the same h=1/256: t³ at -2 gives
+forward `12-6h+h²`, and at 4 gives backward `48-12h+h²`. Each estimate must
+match this independent finite-difference expression within `1e-3` and the
+appropriate endpoint derivative within `0.048`. The larger estimate gate
+reserves f32 rounding near value 64 divided by h; the derivative gate also
+covers the explicit maximum truncation term 12h. These two endpoint checks
+have their own printed maximum and do not alter the value comparison gate.
 
 ## Validation and executable resource probes
 
