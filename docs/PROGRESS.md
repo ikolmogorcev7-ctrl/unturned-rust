@@ -27,7 +27,10 @@
   Desktop/entrypoint/audio publication прежняя. [Receipt INT13](reports/2026-12-12-integration-13.json).
   Следующие C014 source-only HumanClothes witness и G015 additive material-profile
   composition;257policy cases PASS, independent assignment review безP1/P2.
-  Starting exact assignment/policy SHA передаётся существующим чатам №2/№3 после CI.
+  Assignment/policycf3ce660 exact pushCI48924466957 и PRCI48924472709 SUCCESS;
+  257local policy cases PASS. C014/G015 переданы существующим чатам №2/№3 от
+  exactcf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a,
+  оба новых turn подтверждены active; model/settings/чужие checkouts не менялись.
 - CHAR-RIG001B2B1 принят: sourcef98ee465/treea0efa3f1, immutable SourceRig и
   C012 geometry возвращаются одной парой из одного live C010 snapshot; sealed
   layout proof/pins прежние.1122ordinary/1001unique/121reused/43ignored,

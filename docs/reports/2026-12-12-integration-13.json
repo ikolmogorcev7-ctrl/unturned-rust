@@ -323,9 +323,49 @@
     "renderer": "GPU015 additive explicit material profile, preserve V1 legacy rejections/frozen evidence and Plan/Handle/Frame ABI",
     "root": "B2 distinct bounded neutral cache + import producer + normal-client one-shot native CPU bridge, then original diagnostic draw",
     "assignment_review": "Independent no P1/P2",
-    "assignments_dispatched": false
+    "assignments_dispatched": true
   },
   "dependency_versions_unchanged": true,
   "runtime_publication_unchanged": true,
-  "worker_checkouts_not_modified_by_root": true
+  "worker_checkouts_not_modified_by_root": true,
+  "dispatch": {
+    "base": "cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a",
+    "local_policy_cases": 257,
+    "push_ci": {
+      "run": 48924466957,
+      "conclusion": "SUCCESS3Rust/ownershipskip",
+      "jobs": [
+        150471452916,
+        150471453171,
+        150471453259,
+        150471454369
+      ]
+    },
+    "pr_ci": {
+      "run": 48924472709,
+      "conclusion": "SUCCESS4/4",
+      "jobs": [
+        150471470272,
+        150471589033,
+        150471589065,
+        150471589101
+      ]
+    },
+    "content": {
+      "task": "CONTENT-014",
+      "thread": "01a25e0f-4bd0-7ac2-920a-20c2cb19b329",
+      "turn": "01a26852-e09f-7081-9fef-2f087ac91780",
+      "observed_status": "active",
+      "model_and_thinking_preserved": true
+    },
+    "renderer": {
+      "task": "GPU-015",
+      "thread": "01a25e0f-d9e5-7b73-b9cb-97cc367c85f5",
+      "turn": "01a26852-e294-73e3-8880-03fe946a6018",
+      "observed_status": "active",
+      "model_and_thinking_preserved": true
+    },
+    "new_user_threads_created": 0,
+    "root_changed_worker_checkouts": false
+  }
 }

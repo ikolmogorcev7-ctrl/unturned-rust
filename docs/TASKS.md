@@ -14,8 +14,9 @@ CI4/4SUCCESS; exact sourceCI48919323608 Windows/Ubuntu-software-Vulkan/MSRV1.88
 SUCCESS, push ownership skipped. Independent source/Vulkan/oracle reviews безP1/P2.
 [Receipt INT13](reports/2026-12-12-integration-13.json). Следующие C014 source-only
 HumanClothes body-input witness и G015 additive material+character composition;
-exact start commit ведущий передаёт после публикации assignments/policy и их CI.
-257local policy cases PASS. Root B2 cache/native/client bridge продолжается отдельно.
+Exact start commitcf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a
+передан existing чатам №2/№3; C014/G015 active. Assignment pushCI48924466957 и
+PRCI48924472709 SUCCESS,257local cases PASS. Root B2 cache/native/client отдельно.
 
 CHAR-RIG001B2B1 sourcef98ee465/treea0efa3f1 принят: fresh paired SourceRig/C012,
 1122ordinary/149no-default/fmt/Clippy/release/original151.23s PASS;

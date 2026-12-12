@@ -5,6 +5,8 @@ tested candidate1a0c8d5b; C013/PR27 и G014/PR26 приняты,1189ordinary/fmt
 release/original/rootHW/7affected+1legacy/independent audits PASS;
 exactCI48919323608 SUCCESS. Следующие C014 source-only HumanClothes witness и
 G015 additive material+character composition; root cache/native/client отдельно.
+Assignment/policycf3ce660 CI48924466957(push)/48924472709(PR) SUCCESS,
+257local cases PASS. C014/G015 уже переданы существующим чатам №2/№3; не дублировать.
 Предыдущий B2B1 sourcef98ee465/treea0efa3f1,
 1122ordinary/149no-default/fmt/Clippy/release/fresh pair repeat PASS,
 exactCI48897967539 SUCCESS. Paired source admission готов, native/cache/client
