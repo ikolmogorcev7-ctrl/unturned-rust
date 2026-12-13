@@ -23,6 +23,7 @@ use std::{
 };
 
 mod deformation;
+mod occlusion;
 mod placement;
 mod uv;
 
