@@ -531,7 +531,7 @@ fn large_world_z_scale_and_translation_reject_rounded_eye_target_coincidence() {
     let world_z = 1_000_001_000_000.0_f64;
     let rounded_target = world_z as f32;
     assert_eq!(world_z - f64::from(rounded_target), 21_056.0);
-    let independently_rounded_eye = (f64::from(rounded_target) + 21_077.1561) as f32;
+    let independently_rounded_eye = (f64::from(rounded_target) + 21_077.156_1) as f32;
     assert_eq!(
         independently_rounded_eye.to_bits(),
         rounded_target.to_bits()
