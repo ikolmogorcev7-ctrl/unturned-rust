@@ -4,6 +4,7 @@ pub mod audio_inventory;
 #[cfg(feature = "import-bundles")]
 pub mod bundle;
 pub mod cache;
+pub mod character_surface;
 pub mod character_uv;
 pub mod dependency_graph;
 pub mod import_map;
