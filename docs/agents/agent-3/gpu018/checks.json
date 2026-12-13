@@ -5,9 +5,9 @@
   "prior_clean_head": "dca5854f9972668699850f2027d4be79d4bc79be738d6a45e6b993a4d515c0a0",
   "criteria_commit": "bb272a2261ed21357f69fa6460c673c85a5da3c5d1884c409cdb85bd66f2c61f",
   "first_capture_source": "4c3b98279a6be4b810f28fca5e1ee01fedf09b0e448fe53b489085535dbb4bcd",
-  "verified_source_head": "181fc7da44ecf01997bdd07f15603f79cdd6e7d12f7e3055eccf42ae9b190dc7",
+  "verified_source_head": "b59d931fb6d6de81ebbfa614a59266a0b91e179e79f5312d9263c5fe3053457f",
   "delivery_head_location": "PR head (documentation-only commits follow the tested source)",
-  "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu018",
+  "local_outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/readmission",
   "environment_probe": "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
   "gpu_env": {
     "VK_IMPLICIT_LAYER_PATH": "D:/UnturnedRust/agents/agent-3/outputs/vulkan-no-implicit",
@@ -42,7 +42,7 @@
     "whitespace": "git diff --check 4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8 HEAD"
   },
   "cpu": {
-    "passed": 14,
+    "passed": 15,
     "ignored_vulkan": 1,
     "feasible_depth": 299.8125,
     "returned_distance": 150.024993896484,
@@ -55,12 +55,12 @@
   "gpu_test": "camera::character_framing::gpu_tests::captures_two_meshes",
   "gpu_runs": [
     {
-      "run": "hardware-final",
+      "run": "hardware",
       "result": "1 passed",
       "device": "NVIDIA GeForce RTX 5060 Ti",
       "driver_raw": 2605318144,
       "format": "B8G8R8A8_SRGB",
-      "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/hardware-final/gpu018-24800-1797124428375971900/two-meshes-attempt-1.png",
+      "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/readmission/hardware/gpu018-qUghg4/two-meshes-attempt-1.png",
       "bytes": 738,
       "sha256": "a39dca8005f4df5a4245ccbd702ffe1efc7806f3150ea976c2af8f2fda1327e8",
       "eye": [
@@ -90,7 +90,8 @@
       ],
       "validation_after_drop": {
         "errors": 0,
-        "warnings": 0
+        "warnings": 0,
+        "character_cleanup_losses": 0
       },
       "controls": [
         {
@@ -192,12 +193,12 @@
       ]
     },
     {
-      "run": "software-final",
+      "run": "software",
       "result": "1 passed",
       "device": "SwiftShader Device (Subzero)",
       "driver_raw": 20971520,
       "format": "B8G8R8A8_SRGB",
-      "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/software-final/gpu018-14296-1797124429373005400/two-meshes-attempt-1.png",
+      "png": "D:/UnturnedRust/agents/agent-3/outputs/gpu018/readmission/software/gpu018-f5u0Lr/two-meshes-attempt-1.png",
       "bytes": 738,
       "sha256": "a39dca8005f4df5a4245ccbd702ffe1efc7806f3150ea976c2af8f2fda1327e8",
       "eye": [
@@ -227,7 +228,8 @@
       ],
       "validation_after_drop": {
         "errors": 0,
-        "warnings": 0
+        "warnings": 0,
+        "character_cleanup_losses": 0
       },
       "controls": [
         {
@@ -342,15 +344,23 @@
   "source_git_blobs": {
     "crates/client/src/camera.rs": "11d0a4fb9c9e43c03cd91df060f5bc7d7b357997f277b904ee6bd3945d3ee5be",
     "crates/client/src/camera/character_framing.rs": "8447ca6171435af1b9f7dcd6a69cad033fc5b6ae451dc1bdd192abdc9c317cc9",
-    "crates/client/src/camera/character_framing/gpu_tests.rs": "4187c648a84224733b66195985ae1d35b7e9fcd28087c74957b69b672090593f",
+    "crates/client/src/camera/character_framing/gpu_tests.rs": "5fe4fc62f4e400168e7862131d7c62fe01968293113bab840fc11aa40ded7a1f",
     "crates/client/src/camera/character_framing/tests.rs": "a7ed92febc65cf58440a70d4a788b26ac4af7b945460e82be090920ec6bb77cf"
   },
   "local_results": {
+    "output_root_checks": {
+      "active_roots_tested": 2,
+      "default_and_nested_unique_paths": "PASS",
+      "sibling_parent_traversal_relative_path": "refused",
+      "windows_junction_to_agent3_temp": "refused before capture; target remained empty",
+      "junction_expected_exit": 101,
+      "junction_log": "junction.log"
+    },
     "release_workspace_locked": "PASS",
     "fmt": "PASS",
     "clippy_all_targets": "PASS, -D warnings",
     "workspace": {
-      "passed": 1402,
+      "passed": 1403,
       "failed": 0,
       "ignored": 56,
       "result_groups": 37
