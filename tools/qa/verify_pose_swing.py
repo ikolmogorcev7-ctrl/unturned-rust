@@ -1,4 +1,4 @@
-"""Verify a synthetic pose against an independently supplied axis and angle.
+"""Check one or two local rotations against independently supplied axes and angles.
 
 python -B tools/qa/verify_pose_swing.py fixture.json report.json frame.png --angle 60 --ordinal 0
 
@@ -22,11 +22,28 @@ from b2b2d_png_oracle import ensure, read_bounded, require_vector
 from world_verify import project
 
 
-def posed_mesh(fixture, ordinal, angle, axis="z"):
-    ensure(axis in ("x", "y", "z"), "unexpected rotation axis")
+def rotate(point, pivot, angle, axis):
+    ensure(axis in ("x", "y", "z") and math.isfinite(angle), "invalid reference rotation")
+    x, y, z = point
+    px, py, pz = pivot
+    dx, dy, dz = x - px, y - py, z - pz
+    c, s = math.cos(math.radians(angle)), math.sin(math.radians(angle))
+    if axis == "x":
+        return x, py + c*dy - s*dz, pz + s*dy + c*dz
+    if axis == "y":
+        return px + c*dx + s*dz, y, pz - s*dx + c*dz
+    return px + c*dx - s*dy, py + s*dx + c*dy, z
+
+
+def posed_mesh(fixture, ordinal, angle, axis="z", *, child=None):
     ensure(fixture["root"] == 0 and fixture["node"] == 1, "unexpected fixture nodes")
-    px, py, pz = require_vector(fixture["pivot"], 3)
-    ensure((px, py, pz) == (0, 1, 0), "unexpected fixture pivot")
+    pivot = tuple(require_vector(fixture["pivot"], 3))
+    ensure(pivot == (0, 1, 0), "unexpected fixture pivot")
+    if child is None:
+        ensure("child" not in fixture and "child_pivot" not in fixture, "missing child expectation")
+    else:
+        child_pivot = tuple(require_vector(fixture["child_pivot"], 3))
+        ensure(fixture["child"] == 2 and child_pivot == (0.5, 1, 0), "unexpected child pivot")
     meshes = fixture["geometry"]
     ensure([mesh["ordinal"] for mesh in meshes] == [0, 1], "unordered fixture meshes")
     mesh = meshes[ordinal]
@@ -40,22 +57,17 @@ def posed_mesh(fixture, ordinal, angle, axis="z"):
     ensure(all(len(set(face)) == 3 and len({moving[i] for i in face}) == 1 for face in faces),
            "invalid triangle or mixed rigid parts")
 
-    theta = math.radians(angle)
-    c, s = math.cos(theta), math.sin(theta)
     local = []
     for point, rotates in zip(points, moving):
-        x, y, z = require_vector(point, 3)
+        native = tuple(require_vector(point, 3))
         if rotates:
-            # Right-handed rotation about the authored native pivot, before
-            # perspective projection. Depth changes on both transverse axes.
-            dx, dy, dz = x - px, y - py, z - pz
-            if axis == "x":
-                y, z = py + c*dy - s*dz, pz + s*dy + c*dz
-            elif axis == "y":
-                x, z = px + c*dx + s*dz, pz - s*dx + c*dz
-            else:
-                x, y = px + c*dx - s*dy, py + s*dx + c*dy
-        local.append((x, y, z))
+            # At rest the two joint bases differ only by a translation.
+            # Rotate around the child's rest pivot in parent space, then
+            # carry that result (including the pivot offset) with the parent.
+            if child is not None:
+                native = rotate(native, child_pivot, *child)
+            native = rotate(native, pivot, angle, axis)
+        local.append(native)
     return local, faces, moving
 
 
@@ -126,7 +138,14 @@ def compare(points, faces, moving, extent, pixels):
                 max_edge_distance_px=worst, edge_margin_pixels=1)
 
 
-def verify(fixture, report, data, angle, ordinal, axis="z"):
+def check_track(track, node, angle, axis):
+    ensure(track["node"] == node and track["axis"] == axis, "node or axis mismatch")
+    actual = track["angle_degrees"]
+    ensure(type(actual) in (float, int) and math.isfinite(angle) and math.isfinite(actual)
+           and abs(actual - angle) <= 1e-4, "angle mismatch")
+
+
+def verify(fixture, report, data, angle, ordinal, axis="z", *, child=None):
     world = report["character_world"]
     ensure(re.fullmatch(r"[a-f0-9]{64}", fixture["generation"]) and
            world["cache_generation"] == fixture["generation"], "generation mismatch")
@@ -135,22 +154,31 @@ def verify(fixture, report, data, angle, ordinal, axis="z"):
     ensure(require_vector(world["tint"], 4) == oracle.TINT and world["yaw_radians"] == 0,
            "unexpected tint or yaw")
     sample = world["pose_sample"]
-    actual = sample["angle_degrees"]
-    ensure(type(actual) in (float, int) and math.isfinite(angle) and math.isfinite(actual)
-           and abs(actual - angle) <= 1e-4, "angle mismatch")
-    ensure(sample["node"] == fixture["node"] and sample["axis"] == axis, "node or axis mismatch")
+    if child is None:
+        ensure("tracks" not in sample, "unexpected pair")
+        check_track(sample, fixture["node"], angle, axis)
+    else:
+        tracks = sample["tracks"]
+        ensure(isinstance(tracks, list) and len(tracks) == 2 and
+               all(isinstance(t, dict) and type(t.get("node")) is int for t in tracks),
+               "expected two tracks")
+        parent, descendant = sorted(tracks, key=lambda t: t["node"])
+        check_track(parent, 1, angle, axis)
+        check_track(descendant, 2, *child)
     ensure(sample["evaluated_skins"] == 2, "expected both ordered skins to be evaluated")
     extent = tuple(world["extent"])
     oracle.check_extent(extent)
     ensure(extent[0] <= 1024 and extent[1] <= 768, "extent outside preview limits")
-    local, faces, moving = posed_mesh(fixture, ordinal, angle, axis)
+    local, faces, moving = posed_mesh(fixture, ordinal, angle, axis, child=child)
     ensure(world["vertices"] == len(local), "vertex count mismatch")
     points = project(extent, world["observer_eye"], world["observer_target"], world["feet"], 0, local)
     pixels = read_pixels(data, extent, world["png"])
     result = compare(points, faces, moving, extent, pixels)
     ensure(result["observed_tint_pixels"] == world["png"]["tint_candidates"], "tint count mismatch")
-    return dict(ordinal=ordinal, axis=axis, angle_degrees=angle, vertices=len(local), triangles=len(faces),
-                png_sha256=world["png"]["sha256"], **result)
+    if child is not None:
+        result.update(child_angle_degrees=child[0], child_axis=child[1])
+    return dict(ordinal=ordinal, axis=axis, angle_degrees=angle, vertices=len(local),
+                triangles=len(faces), png_sha256=world["png"]["sha256"], **result)
 
 
 def main():
@@ -161,11 +189,16 @@ def main():
     parser.add_argument("--axis", choices=("x", "y", "z"), default="z")
     parser.add_argument("--angle", type=float, required=True)
     parser.add_argument("--ordinal", type=int, choices=(0, 1), required=True)
+    parser.add_argument("--child-axis", choices=("x", "y", "z"))
+    parser.add_argument("--child-angle", type=float)
     args = parser.parse_args()
+    if (args.child_axis is None) != (args.child_angle is None):
+        parser.error("--child-axis and --child-angle must be given together")
+    child = None if args.child_axis is None else (args.child_angle, args.child_axis)
     return verify(json.loads(read_bounded(args.fixture, 65536)),
                   json.loads(read_bounded(args.report, 1048576)),
                   read_bounded(args.png, oracle.MAX_PNG), args.angle,
-                  args.ordinal, args.axis)
+                  args.ordinal, args.axis, child=child)
 
 
 if __name__ == "__main__":

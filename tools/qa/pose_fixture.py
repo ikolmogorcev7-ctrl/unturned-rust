@@ -1,8 +1,9 @@
 """Author a two-mesh UPOSCHR1 pivot test. Omit the .bin path for a dry run.
 
 JSON describes the native rest geometry. For each true moving flag, rotate the
-corresponding point around pivot in native space. The encoded source origin
-is intentionally distant and is not part of this root-relative calculation.
+corresponding point around pivot in native space. With --linked, first rotate
+it about child_pivot, then rotate the result about pivot. Both pivots are
+rest points relative to the root, excluding the distant source origin.
 """
 import argparse
 import hashlib
@@ -10,8 +11,10 @@ import json
 from pathlib import Path
 from struct import pack
 
-ROOT, NODE = 0, 1
+ROOT, NODE, CHILD = 0, 1, 2
 PIVOT = (0, 1, 0)
+_CHILD_OFFSET = (0.5, 0, 0)
+CHILD_PIVOT = tuple(a + b for a, b in zip(PIVOT, _CHILD_OFFSET))
 _SOURCE_ORIGIN = (8192, 1024, -4096)
 _NAME = b"pose-fixture.assets"
 _DOMAIN = b"unturned.position-only-character-cache/v1\0" + pack("<I", 1)
@@ -46,15 +49,16 @@ def _identity(pid, cls):
     return _string(_NAME) + pack("<qiQ", pid, cls, 64) + bytes([pid]) * 32
 
 
-def _skin(ordinal, points, indices, moving):
+def _skin(ordinal, points, indices, moving, linked):
     data = bytearray(_identity(30 + ordinal, 137) + _identity(40 + ordinal, 43))
-    bones = (ROOT, NODE) if ordinal == 0 else (NODE, ROOT)
+    joint, pivot = (CHILD, CHILD_PIVOT) if linked else (NODE, PIVOT)
+    bones = (ROOT, joint) if ordinal == 0 else (joint, ROOT)
     # Distinct renderer nodes, shared root-relative frame for both meshes.
     data += pack("<6I", ordinal, ROOT, 2, *bones, 2)
     for bone in bones:
         # Inverse of the bone's rest transform relative to the root.
-        dy = -PIVOT[1] if bone == NODE else 0
-        data += pack("<16f", 1, 0, 0, 0, 0, 1, 0, dy, 0, 0, 1, 0, 0, 0, 0, 1)
+        x, y, z = pivot if bone == joint else (0, 0, 0)
+        data += pack("<16f", 1, 0, 0, -x, 0, 1, 0, -y, 0, 0, 1, -z, 0, 0, 0, 1)
 
     n, count = len(points), len(indices)
     data += pack("<I", n)
@@ -63,7 +67,7 @@ def _skin(ordinal, points, indices, moving):
     data += pack("<BI", 2, 2 * n) + pack("<2f", 1, 0) * n
     data += pack("<I", 2 * n)
     for dynamic in moving:
-        slot = bones.index(NODE if dynamic else ROOT)
+        slot = bones.index(joint if dynamic else ROOT)
         data += pack("<2I", slot, 1 - slot)
     data += pack("<2I", count, count)
     for i in range(0, count, 3):
@@ -78,21 +82,24 @@ def geometry():
     return tuple(_geometry(i, pair) for i, pair in enumerate(_OUTLINES))
 
 
-def fixture_bytes():
+def fixture_bytes(linked=False):
     """Build the complete envelope in memory. Bytes 16..48 contain the generation."""
     data = bytearray(b"\x01" * 4)
     for tag in (1, 2, 3):
         data += bytes([tag]) * 32
     data += pack("<I", 1) + _string(b"fixtures/" + _NAME)
     data += pack("<Q", 4096) + b"\x04" * 32
-    data += pack("<I", 2)
-    for node, parent, xyz in ((ROOT, 0xffffffff, _SOURCE_ORIGIN), (NODE, ROOT, PIVOT)):
+    nodes = [(ROOT, 0xffffffff, _SOURCE_ORIGIN), (NODE, ROOT, PIVOT)]
+    if linked:
+        nodes.append((CHILD, NODE, _CHILD_OFFSET))
+    data += pack("<I", len(nodes))
+    for node, parent, xyz in nodes:
         data += _identity(10 + node, 4) + _identity(20 + node, 1)
         data += pack("<I3f4f3f", parent, *xyz, 0, 0, 0, 1, 1, 1, 1)
     meshes = geometry()
     data += pack("<I", len(meshes))
     for mesh in meshes:
-        data += _skin(**mesh)
+        data += _skin(linked=linked, **mesh)
     digest = hashlib.sha256(_DOMAIN + data).digest()
     return pack("<8sII32s", b"UPOSCHR1", 1, len(data), digest) + bytes(data)
 
@@ -100,12 +107,17 @@ def fixture_bytes():
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("filename", nargs="?", type=Path, help="New .bin output path")
-    target = parser.parse_args().filename
-    blob = fixture_bytes()
+    parser.add_argument("--linked", action="store_true", help="Bind indicators to a second pivot")
+    args = parser.parse_args()
+    target = args.filename
+    blob = fixture_bytes(linked=args.linked)
     if target is not None:
         if target.suffix.lower() != ".bin" or ":" in target.name:
             parser.error("Choose a new .bin filename")
         with target.open("xb") as stream:
             stream.write(blob)
-    print(json.dumps(dict(generation=blob[16:48].hex(), root=ROOT, node=NODE,
-                          pivot=PIVOT, geometry=geometry())))
+    report = dict(generation=blob[16:48].hex(), root=ROOT, node=NODE,
+                  pivot=PIVOT, geometry=geometry())
+    if args.linked:
+        report.update(child=CHILD, child_pivot=CHILD_PIVOT)
+    print(json.dumps(report))

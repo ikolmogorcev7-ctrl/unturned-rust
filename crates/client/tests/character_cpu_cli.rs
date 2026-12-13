@@ -525,6 +525,12 @@ fn swing_requires_world_and_rejects_bad_tracks_before_window_creation() {
         "1,y,0,9",
         "2,x,45,0",
         "1,z,-60,30001",
+        "1,z,45,2/",
+        "/1,z,45,2",
+        "1,z,45,2/2,x,45,0",
+        "1,z,45,2/2,x,NaN,3",
+        "1,z,45,2/1,x,-45,3",
+        "1,z,45,2/2,x,45,3/0,y,-45,1",
     ] {
         failure(
             client(dir.path())
@@ -538,6 +544,8 @@ fn swing_requires_world_and_rejects_bad_tracks_before_window_creation() {
     for (value, message) in [
         ("3,x,90,4", "non-root"),
         ("4,z,-90,4", "outside the skeleton"),
+        ("1,x,45,4/3,z,90,8", "non-root"),
+        ("1,x,45,4/4,z,90,8", "outside the skeleton"),
     ] {
         let err = failure(
             client(dir.path())

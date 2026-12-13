@@ -80,11 +80,11 @@ struct Args {
     /// Explicit unparented node whose local origin marks the feet.
     #[arg(long, requires = "character_world_cache", value_parser = clap::value_parser!(u16).range(0..=255))]
     character_world_root: Option<u16>,
-    /// Diagnostic native local-axis swing on a non-root node, measured in 60 Hz ticks.
+    /// Swing one or two distinct non-root nodes in local space. Separate tracks with / (60 Hz ticks).
     #[arg(
         long,
         requires = "character_world_cache",
-        value_name = "NODE,AXIS,DEGREES,PEAK_TICKS"
+        value_name = "NODE,AXIS,DEGREES,PEAK_TICKS[/TRACK]"
     )]
     character_pose_swing: Option<character_cpu::SwingSpec>,
     /// Fixed world-space observer, independent of the player's normal eye.

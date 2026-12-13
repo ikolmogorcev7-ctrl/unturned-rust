@@ -1,3 +1,5 @@
+mod linked;
+
 use super::{fixtures::fixture, *};
 use native_assets::cache::character::CacheInput;
 
