@@ -1,10 +1,12 @@
-//! Native scalar curves resolved once to a particular skeleton. No file I/O.
+//! Native scalar and quaternion curves resolved once to a particular skeleton. No file I/O.
 //! Sampling uses fixed simulation ticks and never mutates a rig or skin.
+mod rotation;
 use crate::{
     animation_curve::{CurveError, ScalarHermiteCurve},
     rig::{Affine, RigError, Skeleton},
 };
 use glam::Quat;
+pub use rotation::{RotationKey, RotationTrack};
 use serde::{Deserialize, Serialize};
 use std::{fmt, sync::Arc};
 
@@ -47,6 +49,10 @@ pub enum ClipError {
     Duplicate { node: usize, channel: Channel },
     KeyRange { track: usize },
     OpenLoop { track: usize },
+    RotationKeys(usize),
+    RotationConflict(usize),
+    OpenRotation(usize),
+    DegenerateRotation(usize),
     DifferentSkeleton,
     Fraction,
     Curve(CurveError),
@@ -64,11 +70,22 @@ impl std::error::Error for ClipError {}
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct JointDelta {
     values: [f32; 6],
+    xyzw: Option<[f32; 4]>,
 }
 
 impl JointDelta {
     pub fn value(self, channel: Channel) -> f32 {
         self.values[channel as usize]
+    }
+
+    /// Only present for a native XYZW channel. Scalar rotations still use
+    /// value(Rx/Ry/Rz), with no implicit conversion between representations.
+    pub fn xyzw(self) -> Option<[f32; 4]> {
+        self.xyzw
+    }
+
+    fn has_rotation(self) -> bool {
+        self.xyzw.is_some() || self.values[..3] != [0.; 3]
     }
 
     /// The caller supplies the same native rest TRS with and without its scale.
@@ -82,8 +99,8 @@ impl JointDelta {
         if self == Self::default() {
             return Ok(rest);
         }
-        let [x, y, z, tx, ty, tz] = self.values;
-        let local = if [x, y, z] == [0.; 3] {
+        let [_, _, _, tx, ty, tz] = self.values;
+        let local = if !self.has_rotation() {
             rest
         } else {
             // Column vectors: local X, then Y, then Z, before the rest rotation.
@@ -94,6 +111,9 @@ impl JointDelta {
     }
 
     fn rotation(self) -> Quat {
+        if let Some(q) = self.xyzw {
+            return Quat::from_array(q);
+        }
         let [x, y, z, ..] = self.values;
         Quat::from_rotation_z(z.to_radians())
             * Quat::from_rotation_y(y.to_radians())
@@ -124,7 +144,7 @@ impl JointDelta {
             let (a, b) = (self.values[i + 3], other.values[i + 3]);
             a + (b - a) * weight
         });
-        let local = if self.values[..3] == [0.; 3] && other.values[..3] == [0.; 3] {
+        let local = if !self.has_rotation() && !other.has_rotation() {
             rest
         } else {
             let rotation = self
@@ -157,7 +177,9 @@ pub struct BoundClip {
     duration_ticks: u32,
     playback: Playback,
     tracks: Vec<Track>,
-    // Consecutive tracks on one joint share a slot. No graph lookup per sample.
+    rotations: Vec<RotationTrack>,
+    nodes: Vec<usize>,
+    // Scalar slots followed by rotation slots. No graph lookup per sample.
     slots: [u8; MAX_TRACKS],
     joints: Vec<JointDelta>,
 }
@@ -176,12 +198,26 @@ impl BoundClip {
         skeleton: Arc<Skeleton>,
         duration_ticks: u32,
         playback: Playback,
+        tracks: Vec<Track>,
+    ) -> Result<Self, ClipError> {
+        Self::bind_with_rotations(skeleton, duration_ticks, playback, tracks, Vec::new())
+    }
+
+    /// Each rotation counts once against both the track and key budgets.
+    pub fn bind_with_rotations(
+        skeleton: Arc<Skeleton>,
+        duration_ticks: u32,
+        playback: Playback,
         mut tracks: Vec<Track>,
+        mut rotations: Vec<RotationTrack>,
     ) -> Result<Self, ClipError> {
         if !(1..=MAX_DURATION).contains(&duration_ticks) {
             return Err(ClipError::Duration);
         }
-        if !(1..=MAX_TRACKS).contains(&tracks.len()) || tracks.capacity() > MAX_TRACKS {
+        if !(1..=MAX_TRACKS).contains(&(tracks.len() + rotations.len()))
+            || tracks.capacity() > MAX_TRACKS
+            || rotations.capacity() > MAX_TRACKS
+        {
             return Err(ClipError::TrackCount);
         }
         let mut total = 0;
@@ -205,18 +241,51 @@ impl BoundClip {
             }
         }
         tracks.sort_unstable_by_key(|t| (t.node, t.channel));
-        let mut slots = [0; MAX_TRACKS];
-        let mut count = 1;
-        for (i, pair) in tracks.windows(2).enumerate() {
-            if pair[0].node != pair[1].node {
-                count += 1;
-            } else if pair[0].channel == pair[1].channel {
+        for pair in tracks.windows(2) {
+            if pair[0].node == pair[1].node && pair[0].channel == pair[1].channel {
                 return Err(ClipError::Duplicate {
-                    node: pair[0].node,
-                    channel: pair[0].channel,
+                    node: pair[1].node,
+                    channel: pair[1].channel,
                 });
             }
-            slots[i + 1] = (count - 1) as u8;
+        }
+        rotations.sort_unstable_by_key(|r| r.node);
+        for (i, rotation) in rotations.iter().enumerate() {
+            if rotation.node >= skeleton.node_count() {
+                return Err(ClipError::Node(rotation.node));
+            }
+            if (i > 0 && rotation.node == rotations[i - 1].node)
+                || tracks.iter().any(|t| {
+                    t.node == rotation.node
+                        && matches!(t.channel, Channel::Rx | Channel::Ry | Channel::Rz)
+                })
+            {
+                return Err(ClipError::RotationConflict(rotation.node));
+            }
+            rotation.validate(duration_ticks, playback)?;
+            total += rotation.keys.len();
+            if total > MAX_KEYS {
+                return Err(ClipError::KeyBudget);
+            }
+        }
+        let mut nodes = Vec::new();
+        nodes
+            .try_reserve_exact(tracks.len() + rotations.len())
+            .map_err(|_| ClipError::Allocation)?;
+        if nodes.capacity() > MAX_TRACKS {
+            return Err(ClipError::Allocation);
+        }
+        let ordered = tracks
+            .iter()
+            .map(|t| t.node)
+            .chain(rotations.iter().map(|r| r.node));
+        nodes.extend(ordered.clone());
+        nodes.sort_unstable();
+        nodes.dedup();
+        let count = nodes.len();
+        let mut slots = [0; MAX_TRACKS];
+        for (slot, node) in slots.iter_mut().zip(ordered) {
+            *slot = nodes.partition_point(|&n| n < node) as u8;
         }
         let mut joints = Vec::new();
         joints
@@ -231,15 +300,22 @@ impl BoundClip {
             duration_ticks,
             playback,
             tracks,
+            rotations,
+            nodes,
             slots,
             joints,
         })
     }
 
     pub fn nodes(&self) -> impl Iterator<Item = usize> + '_ {
-        self.tracks
-            .chunk_by(|a, b| a.node == b.node)
-            .map(|t| t[0].node)
+        self.nodes.iter().copied()
+    }
+
+    pub fn rotations(&self) -> impl Iterator<Item = (usize, &RotationTrack)> {
+        self.rotations
+            .iter()
+            .enumerate()
+            .map(|(i, r)| (usize::from(self.slots[self.tracks.len() + i]), r))
     }
 
     /// The slot associates this channel with a joint in the sampled output.
@@ -267,6 +343,8 @@ impl BoundClip {
     pub fn buffer_bytes(&self) -> usize {
         self.joints.capacity() * std::mem::size_of::<JointDelta>()
             + self.tracks.capacity() * std::mem::size_of::<Track>()
+            + self.rotations.capacity() * std::mem::size_of::<RotationTrack>()
+            + self.nodes.capacity() * std::mem::size_of::<usize>()
     }
 
     /// The scratch values are borrowed only after every channel succeeds.
@@ -319,6 +397,10 @@ impl BoundClip {
                 });
             }
             self.joints[usize::from(self.slots[i])].values[t.channel as usize] = value;
+        }
+        for (i, rotation) in self.rotations.iter().enumerate() {
+            let slot = usize::from(self.slots[self.tracks.len() + i]);
+            self.joints[slot].xyzw = Some(rotation.sample(time_ticks)?);
         }
         Ok(Sample {
             time_ticks,

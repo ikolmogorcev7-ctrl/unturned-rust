@@ -1,4 +1,5 @@
 //! Adapter for authored native curves. JSON and cache identities stop here.
+mod rotation;
 mod walk;
 use super::{
     Affine, Candidate, NativeRigDefinition, PositionOnlyCharacterCache, Result, native,
@@ -62,6 +63,8 @@ struct Input<'a> {
     #[serde(deserialize_with = "enum_name")]
     playback: Playback,
     tracks: Vec<Record<InputTrack>>,
+    #[serde(default, deserialize_with = "rotation::read")]
+    rotations: Option<Vec<Record<rotation::Input>>>,
 }
 
 #[derive(Deserialize)]
@@ -85,13 +88,15 @@ fn bind(
     // the input file or any wire arrays on the presentation path.
     let Record(input): Record<Input<'_>> =
         serde_json::from_slice(bytes).map_err(|e| format!("Invalid joint clip: {e}"))?;
-    if input.schema != 1 {
-        return Err("Unsupported joint clip schema".into());
-    }
+    let rotations = match (input.schema, input.rotations) {
+        (1, None) => Vec::new(),
+        (2, Some(tracks)) if !tracks.is_empty() => tracks,
+        _ => return Err("Unsupported joint clip schema or rotation list".into()),
+    };
     if crate::character_cpu::parse_generation(input.generation)? != *cache.generation() {
         return Err("Joint clip generation mismatch".into());
     }
-    if !(1..=MAX_TRACKS).contains(&input.tracks.len()) {
+    if !(1..=MAX_TRACKS).contains(&(input.tracks.len() + rotations.len())) {
         return Err("Expected 1..64 joint clip tracks".into());
     }
     let mut total = 0;
@@ -140,11 +145,19 @@ fn bind(
             curve,
         });
     }
-    BoundClip::bind(
+    let rotations = rotation::prepare(
+        rotations,
+        cache,
+        input.duration_ticks,
+        input.playback,
+        total,
+    )?;
+    BoundClip::bind_with_rotations(
         definition.skeleton.clone(),
         input.duration_ticks,
         input.playback,
         tracks,
+        rotations,
     )
     .map_err(|e| e.to_string())
 }
@@ -326,7 +339,7 @@ impl ClipPlayer {
 
     pub(super) fn report(&self) -> Value {
         let mut keys = 0;
-        let tracks: Vec<_> = self
+        let mut tracks: Vec<_> = self
             .clip
             .bindings()
             .map(|(slot, track)| {
@@ -338,6 +351,12 @@ impl ClipPlayer {
                 })
             })
             .collect();
+        tracks.extend(self.clip.rotations().map(|(slot, r)| {
+            json!({
+                "node":r.node, "channel":"xyzw", "value":self.targets[slot].published.xyzw(),
+                "keys":r.keys.len()
+            })
+        }));
         let mut report = json!({
             "duration_ticks": self.clip.duration_ticks(), "playback": self.clip.playback(),
             "time_ticks": self.clock.time_ticks, "completed_ticks": self.clock.ticks,
@@ -347,7 +366,7 @@ impl ClipPlayer {
             "boxed_state_bytes": std::mem::size_of::<Self>(),
             "target_capacity_bytes": self.targets.capacity() * std::mem::size_of::<Target>(),
             "binding_buffer_bytes": self.clip.buffer_bytes(),
-            "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>(),
+            "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&self.clip),
         });
         if let Some(walk) = &self.walk {
             // The input channels cannot describe a blended quaternion. Label
@@ -377,7 +396,7 @@ impl ClipPlayer {
                 "bound_nodes": walk.clip.joint_count(),
                 "boxed_state_bytes": std::mem::size_of::<Walk>(),
                 "binding_buffer_bytes": walk.clip.buffer_bytes(),
-                "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>(),
+                "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&walk.clip),
             });
         }
         report

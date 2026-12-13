@@ -218,6 +218,7 @@ fn blend_short_arc_preserves_parent_offsets_signed_scales_and_exact_endpoints() 
     let unit = Affine::from_trs(translation, orientation, [1.; 3]).unwrap();
     let make = |angle, y| JointDelta {
         values: [0., 0., angle, 0., y, 0.],
+        xyzw: None,
     };
     let (a, b) = (make(170., 1.), make(-170., 5.));
     let mix = |weight| a.blend_local(b, weight, rest, unit, scale);
