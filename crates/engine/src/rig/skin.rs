@@ -99,12 +99,7 @@ impl PreparedSkin {
         palette: &SkinPalette,
         output: &mut SkinOutput,
     ) -> Result<(), RigError> {
-        self.check(palette, output)?;
-        for (vertex, value) in output.scratch.iter_mut().enumerate() {
-            *value = self
-                .position(palette, vertex)
-                .ok_or(RigError::VertexFailure(vertex))?;
-        }
+        self.stage(palette, output, None)?;
         output.publish();
         Ok(())
     }
@@ -114,10 +109,38 @@ impl PreparedSkin {
         output: &mut SkinOutput,
         pool: &rayon::ThreadPool,
     ) -> Result<(), RigError> {
+        self.stage(palette, output, Some(pool))?;
+        output.publish();
+        Ok(())
+    }
+
+    // Only scratch is writable until the complete update is ready to publish.
+    pub(super) fn stage(
+        &self,
+        palette: &SkinPalette,
+        output: &mut SkinOutput,
+        pool: Option<&rayon::ThreadPool>,
+    ) -> Result<(), RigError> {
         self.check(palette, output)?;
+        if let Some(pool) = pool {
+            return self.fill_parallel(palette, &mut output.scratch, pool);
+        }
+        for (vertex, value) in output.scratch.iter_mut().enumerate() {
+            *value = self
+                .position(palette, vertex)
+                .ok_or(RigError::VertexFailure(vertex))?;
+        }
+        Ok(())
+    }
+
+    fn fill_parallel(
+        &self,
+        palette: &SkinPalette,
+        scratch: &mut [[f32; 3]],
+        pool: &rayon::ThreadPool,
+    ) -> Result<(), RigError> {
         let first_failure = pool.install(|| {
-            output
-                .scratch
+            scratch
                 .par_chunks_mut(128)
                 .enumerate()
                 .filter_map(|(chunk, values)| {
@@ -135,7 +158,6 @@ impl PreparedSkin {
         if let Some(vertex) = first_failure {
             return Err(RigError::VertexFailure(vertex));
         }
-        output.publish();
         Ok(())
     }
 }
@@ -163,7 +185,7 @@ impl SkinOutput {
         }
         Ok(&self.positions)
     }
-    fn publish(&mut self) {
+    pub(super) fn publish(&mut self) {
         std::mem::swap(&mut self.positions, &mut self.scratch);
         self.evaluated = true;
     }

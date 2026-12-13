@@ -281,17 +281,9 @@ struct Candidate {
 
 impl Candidate {
     fn new(definition: &NativeRigDefinition<'_>, budget: &mut Budget) -> Result<Self> {
-        let mut instance = native(
+        let instance = native(
             RigInstance::new(definition.skeleton.clone(), &definition.bindings),
             "Character instance",
-        )?;
-        native(
-            instance.update(
-                &definition.locals,
-                Affine::IDENTITY,
-                &definition.selected_worlds[..definition.bindings.len()],
-            ),
-            "Character instance update",
         )?;
         let mut outputs = budget.reserve(definition.meshes.len())?;
         for mesh in &definition.meshes {
@@ -304,14 +296,21 @@ impl Candidate {
     }
 
     fn deform(&mut self, definition: &NativeRigDefinition<'_>) -> Result<()> {
-        let frame = native(self.instance.frame(), "Character instance frame")?;
-        for (i, (mesh, output)) in definition.meshes.iter().zip(&mut self.outputs).enumerate() {
-            let renderer = native(frame.renderer(i), "Character renderer frame")?;
-            mesh.prepared
-                .deform_serial(renderer.palette(), output)
-                .map_err(|error| format!("Character deformation skin {i}: {error}"))?;
-        }
-        Ok(())
+        let meshes: &[&PreparedSkin] = match definition.meshes.as_slice() {
+            [one] => &[&one.prepared],
+            [one, two] => &[&one.prepared, &two.prepared],
+            _ => return Err("Unexpected character skin count".into()),
+        };
+        self.instance
+            .update_skinned(
+                &definition.locals,
+                Affine::IDENTITY,
+                &definition.selected_worlds[..meshes.len()],
+                meshes,
+                &mut self.outputs,
+                None,
+            )
+            .map_err(|error| format!("Character {error}"))
     }
 }
 

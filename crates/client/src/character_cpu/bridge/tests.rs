@@ -171,7 +171,7 @@ fn identity_fixture() -> CacheInput {
 }
 
 #[test]
-fn second_deformation_overflow_drops_even_a_successfully_deformed_first_skin() {
+fn last_vertex_failure_publishes_neither_the_first_skin_nor_the_rig() {
     let mut data = identity_fixture();
     data.skins[1].bind_rows_bits[0][0] = 1e35_f32.to_bits();
     data.skins[1].positions_bits[2][0] = 1e5_f32.to_bits();
@@ -186,7 +186,14 @@ fn second_deformation_overflow_drops_even_a_successfully_deformed_first_skin() {
         error.contains("deformation skin 1") && error.contains("VertexFailure(2)"),
         "{error}"
     );
-    assert_eq!(candidate.outputs[0].positions().unwrap().len(), 3);
+    assert_eq!(
+        candidate.instance.frame().unwrap_err(),
+        RigError::NotEvaluated
+    );
+    assert_eq!(
+        candidate.outputs[0].positions().unwrap_err(),
+        RigError::NotEvaluated
+    );
     assert_eq!(
         candidate.outputs[1].positions().unwrap_err(),
         RigError::NotEvaluated
@@ -332,4 +339,57 @@ fn world_preview_rejects_forests_scaled_roots_and_a_bad_unselected_skin() {
             .unwrap_err()
             .contains("deformation skin 1")
     );
+}
+
+#[test]
+fn repeated_root_relative_samples_leave_rest_data_and_indices_intact() {
+    let mut data = identity_fixture();
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].translation_bits = [16384_f32, 0., -2048.].map(f32::to_bits);
+    let cache = checked(data.clone());
+    let mut budget = Budget::default();
+    let mut def =
+        NativeRigDefinition::new(&cache, &[3, 3], Origin::PlayerRoot(3), &mut budget).unwrap();
+    let mut candidate = Candidate::new(&def, &mut budget).unwrap();
+    let indices = def
+        .meshes
+        .iter()
+        .map(|m| m.triangles.as_ptr())
+        .collect::<Vec<_>>();
+    let mut samples = Vec::new();
+    let rest = def.locals[1];
+    let moved = Affine::from_trs([0., 4., 0.], [0., 0., 0., 1.], [1.; 3]).unwrap();
+    for (i, sample) in [rest, moved, moved, rest].into_iter().enumerate() {
+        def.locals[1] = sample;
+        candidate.deform(&def).unwrap();
+        let frame = candidate.instance.frame().unwrap();
+        assert_eq!(frame.revision(), i as u64 + 1);
+        for (slot, mesh) in def.meshes.iter().enumerate() {
+            assert_eq!(frame.renderer(slot).unwrap().world(), Affine::IDENTITY);
+            assert_eq!(mesh.triangles.as_ptr(), indices[slot]);
+            assert_eq!(mesh.triangles, [2, 1, 0, 2, 1, 0]);
+        }
+        let positions: Vec<_> = candidate
+            .outputs
+            .iter()
+            .map(|output| {
+                output
+                    .positions()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.map(f32::to_bits))
+                    .collect::<Vec<_>>()
+            })
+            .collect();
+        samples.push(positions);
+    }
+    // Both first vertices have 1/4 weight on node 1. Its +4 Y contributes +1.
+    for (before, after) in samples[0].iter().zip(&samples[1]) {
+        let mut expected = before[0].map(f32::from_bits);
+        expected[1] += 1.;
+        assert_eq!(after[0], expected.map(f32::to_bits));
+    }
+    assert_eq!(samples[1], samples[2]);
+    assert_eq!(samples[0], samples[3]);
+    assert!(cache.data() == &data);
 }

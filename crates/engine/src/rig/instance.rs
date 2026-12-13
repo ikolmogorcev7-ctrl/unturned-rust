@@ -1,8 +1,34 @@
 //! Atomic native pose and renderer-palette publication. Source admission is separate.
-use super::{Affine, Pose, RigError, Skeleton, SkinBinding, SkinPalette, buffer};
+use super::{
+    Affine, Pose, PreparedSkin, RigError, Skeleton, SkinBinding, SkinOutput, SkinPalette, buffer,
+};
 use std::sync::Arc;
 
 pub const MAX_INSTANCE_RENDERERS: usize = 16;
+
+/// Distinguish a pose/palette failure from a vertex failure in an ordered mesh.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SkinUpdateError {
+    Rig(RigError),
+    Skin { index: usize, error: RigError },
+}
+
+impl std::fmt::Display for SkinUpdateError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Rig(error) => write!(f, "instance update: {error}"),
+            Self::Skin { index, error } => write!(f, "deformation skin {index}: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for SkinUpdateError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Rig(error) | Self::Skin { error, .. } => Some(error),
+        }
+    }
+}
 
 #[derive(Debug)]
 struct State {
@@ -79,6 +105,58 @@ impl RigInstance {
         instance_world: Affine,
         renderer_worlds: &[Affine],
     ) -> Result<(), RigError> {
+        let next = self.stage(local, instance_world, renderer_worlds)?;
+        self.publish(next);
+        Ok(())
+    }
+
+    /// Update the rig and all ordered position buffers as one transaction.
+    ///
+    /// Supply one mesh and one output per renderer, in binding order. A caller
+    /// that shares bindings across meshes must maintain their geometry identity.
+    /// On error, the previous frame, revision and all visible outputs survive.
+    /// Pass an existing pool for chunked vertex work or None for serial execution.
+    /// As with update(), locals are absolute for this sample, never deltas.
+    pub fn update_skinned(
+        &mut self,
+        local: &[Affine],
+        instance_world: Affine,
+        renderer_worlds: &[Affine],
+        meshes: &[&PreparedSkin],
+        outputs: &mut [SkinOutput],
+        pool: Option<&rayon::ThreadPool>,
+    ) -> Result<(), SkinUpdateError> {
+        if meshes.len() != self.renderer_count() || outputs.len() != meshes.len() {
+            return Err(SkinUpdateError::Rig(RigError::CountMismatch));
+        }
+        let next = self
+            .stage(local, instance_world, renderer_worlds)
+            .map_err(SkinUpdateError::Rig)?;
+        for (index, ((mesh, output), palette)) in meshes
+            .iter()
+            .zip(outputs.iter_mut())
+            .zip(&self.pending.palettes)
+            .enumerate()
+        {
+            mesh.stage(palette, output, pool)
+                .map_err(|error| SkinUpdateError::Skin { index, error })?;
+        }
+
+        // All fallible work is complete. These swaps hold exclusive borrows
+        // of both the rig and every output and invoke no user code.
+        for output in outputs {
+            output.publish();
+        }
+        self.publish(next);
+        Ok(())
+    }
+
+    fn stage(
+        &mut self,
+        local: &[Affine],
+        instance_world: Affine,
+        renderer_worlds: &[Affine],
+    ) -> Result<u64, RigError> {
         if local.len() != self.node_count() || renderer_worlds.len() != self.renderer_count() {
             return Err(RigError::CountMismatch);
         }
@@ -93,9 +171,12 @@ impl RigInstance {
         self.pending
             .renderer_worlds
             .copy_from_slice(renderer_worlds);
+        Ok(next_revision)
+    }
+
+    fn publish(&mut self, next_revision: u64) {
         std::mem::swap(&mut self.published, &mut self.pending);
         self.revision = next_revision;
-        Ok(())
     }
 
     /// Borrowing this view prevents mutation/replacement of the instance while it

@@ -114,3 +114,83 @@ fn exhausted_instance_revision_rejects_before_mutating_either_state() {
         pending_before
     );
 }
+
+fn point(binding: Arc<SkinBinding>) -> PreparedSkin {
+    let weights = super::super::Influences {
+        indices: [0; 4],
+        weights: [1., 0., 0., 0.],
+    };
+    PreparedSkin::new(binding, &[[1., 2., 3.]], &[weights]).unwrap()
+}
+
+#[test]
+fn skinned_updates_reuse_both_buffers_and_reject_mismatched_targets() {
+    let mut rig = instance();
+    let binding = rig.published.palettes[0].binding.clone();
+    let mesh = point(binding.clone());
+    let other = point(
+        SkinBinding::new(binding.skeleton.clone(), 0, &[1, 0], &[Affine::IDENTITY; 2]).unwrap(),
+    );
+    let mut outputs = [SkinOutput::new(&mesh).unwrap()];
+    let mut foreign = [SkinOutput::new(&other).unwrap()];
+    let buffers = storage(&rig);
+    let mut addresses = [std::ptr::null(); 2];
+    let world = [Affine::IDENTITY];
+    for i in 0..96 {
+        let local = Affine::from_trs([i as f32, 0., 0.], [0., 0., 0., 1.], [1.; 3]).unwrap();
+        rig.update_skinned(
+            &[Affine::IDENTITY, local],
+            world[0],
+            &world,
+            &[&mesh],
+            &mut outputs,
+            None,
+        )
+        .unwrap();
+        let visible = outputs[0].positions().unwrap();
+        assert_eq!(visible[0], [1. + i as f32, 2., 3.]);
+        if i < 2 {
+            addresses[i] = visible.as_ptr();
+        }
+        assert_eq!(visible.as_ptr(), addresses[i % 2]);
+        assert_eq!(storage(&rig), buffers);
+    }
+    assert_ne!(addresses[0], addresses[1]);
+
+    let before = published_bits(&rig);
+    let mut update = |meshes: &[&PreparedSkin], targets: &mut [SkinOutput]| {
+        rig.update_skinned(&[world[0]; 2], world[0], &world, meshes, targets, None)
+    };
+    let count = SkinUpdateError::Rig(RigError::CountMismatch);
+    assert_eq!(update(&[], &mut outputs), Err(count.clone()));
+    assert_eq!(update(&[&mesh], &mut []), Err(count));
+    let wrong = SkinUpdateError::Skin {
+        index: 0,
+        error: RigError::DifferentBinding,
+    };
+    assert_eq!(update(&[&other], &mut outputs), Err(wrong.clone()));
+    assert_eq!(update(&[&mesh], &mut foreign), Err(wrong));
+    assert_eq!(published_bits(&rig), before);
+    assert_eq!(rig.frame().unwrap().revision(), 96);
+    assert_eq!(foreign[0].positions().unwrap_err(), RigError::NotEvaluated);
+    assert_eq!(outputs[0].positions().unwrap(), &[[96., 2., 3.]]);
+
+    rig.revision = u64::MAX;
+    let err = rig.update_skinned(
+        &[world[0]; 2],
+        world[0],
+        &world,
+        &[&mesh],
+        &mut outputs,
+        None,
+    );
+    assert_eq!(
+        err,
+        Err(SkinUpdateError::Rig(RigError::Limit(
+            "rig instance revisions"
+        )))
+    );
+    assert_eq!(rig.frame().unwrap().revision(), u64::MAX);
+    assert_eq!(published_bits(&rig), before);
+    assert_eq!(outputs[0].positions().unwrap(), &[[96., 2., 3.]]);
+}
