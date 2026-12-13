@@ -171,6 +171,8 @@ pub fn camera_overlaps_solids(
 }
 
 #[cfg(test)]
+pub(crate) mod character_framing;
+#[cfg(test)]
 mod tests {
     use super::*;
 
