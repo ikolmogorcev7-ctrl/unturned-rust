@@ -27,6 +27,7 @@ mod joint_clip;
 mod lod_pose;
 mod occlusion;
 mod placement;
+mod pose_blend;
 mod shoulder;
 mod uv;
 
