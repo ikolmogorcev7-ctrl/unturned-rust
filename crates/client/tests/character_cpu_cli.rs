@@ -463,6 +463,17 @@ fn world_rejects_bad_inputs_before_window_creation_and_preserves_destinations() 
     let key = write_cache(dir.path(), fixtures::fixture());
     let run = |args: [&str; 14]| failure(client(dir.path()).args(args).output().unwrap(), 1);
     assert!(run(world_args(&key)).contains("sole parentless"));
+    for (flag, size) in [("--width", "1025"), ("--height", "769")] {
+        let err = failure(
+            client(dir.path())
+                .args(world_args(&key))
+                .args([flag, size])
+                .output()
+                .unwrap(),
+            1,
+        );
+        assert!(err.contains("extent is out of bounds"), "{err}");
+    }
     let mut data = fixtures::fixture();
     data.nodes[2].parent = Some(3);
     data.nodes[3].scale_bits = [1_f32.to_bits(); 3];
@@ -474,6 +485,7 @@ fn world_rejects_bad_inputs_before_window_creation_and_preserves_destinations() 
         (7, "0", "sole parentless"),
         (11, "../out.png", "simple PNG"),
         (11, "world.png", "already exists"),
+        (9, "-4,2,14,0,1,10", "already exists"),
         (13, "60001", "60000"),
     ] {
         let mut args = world_args(&single);

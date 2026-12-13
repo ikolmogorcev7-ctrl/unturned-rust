@@ -185,9 +185,12 @@ def main():
         parser.add_argument("--" + flag, type=float, nargs=3, metavar=("X", "Y", "Z"))
     parser.add_argument("--yaw", type=float, help="player yaw in radians")
     args = parser.parse_args()
+    inputs = (args.png, args.eye, args.target, args.feet, args.yaw)
     if args.self_test:
+        if any(v is not None for v in inputs):
+            parser.error("--self-test cannot be combined with capture verification")
         return self_test()
-    if any(v is None for v in (args.png, args.eye, args.target, args.feet, args.yaw)):
+    if any(v is None for v in inputs):
         parser.error("supply --png, --eye, --target, --feet, --yaw")
     return verify(args.png, args.eye, args.target, args.feet, args.yaw)
 

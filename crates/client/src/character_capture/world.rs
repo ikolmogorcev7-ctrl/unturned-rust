@@ -64,6 +64,14 @@ pub(crate) struct Preview {
 }
 
 impl Preview {
+    pub(crate) fn check_window(window: &winit::window::Window) -> Result<()> {
+        if window.is_minimized() == Some(true) {
+            return Err("Cannot present a minimized world preview".into());
+        }
+        let size = window.inner_size();
+        check_extent([size.width, size.height])
+    }
+
     pub(crate) fn prepare(args: &Args) -> Result<Option<Self>> {
         let Some(path) = &args.character_world_cache else {
             return Ok(None);

@@ -84,6 +84,7 @@ struct Args {
     #[arg(
         long,
         requires = "character_world_cache",
+        allow_hyphen_values = true,
         value_name = "X,Y,Z,TX,TY,TZ"
     )]
     character_observer: Option<Observer>,
@@ -925,7 +926,9 @@ impl App {
         self.update_title(now, false);
         let window = self.window.as_ref().unwrap();
         let size = window.inner_size();
-        if size.width == 0 || size.height == 0 || window.is_minimized() == Some(true) {
+        if self.preview.is_some() {
+            Preview::check_window(window)?;
+        } else if size.width == 0 || size.height == 0 || window.is_minimized() == Some(true) {
             self.fps_counter.reset_measurement();
             return Ok(());
         }
@@ -1048,6 +1051,12 @@ impl ApplicationHandler for App {
                 return;
             }
         };
+        if self.preview.is_some()
+            && let Err(error) = Preview::check_window(&window)
+        {
+            self.fail(event_loop, error);
+            return;
+        }
         match Renderer::new(
             &window,
             self.args.validation,
@@ -1175,6 +1184,8 @@ impl ApplicationHandler for App {
             if size.width != 0 && size.height != 0 && window.is_minimized() != Some(true) {
                 event_loop.set_control_flow(ControlFlow::Poll);
                 window.request_redraw();
+            } else if self.preview.is_some() {
+                self.fail(event_loop, "World preview needs a visible, nonempty window");
             } else {
                 self.fps_counter.reset_measurement();
                 event_loop.set_control_flow(ControlFlow::Wait);
