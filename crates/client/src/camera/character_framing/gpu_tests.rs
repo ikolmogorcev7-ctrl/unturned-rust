@@ -24,6 +24,7 @@ use std::{
 
 mod deformation;
 mod joint_clip;
+mod lod_pose;
 mod occlusion;
 mod placement;
 mod shoulder;
