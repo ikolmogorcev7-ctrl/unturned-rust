@@ -50,7 +50,6 @@ pub(super) fn idle_before_cleanup(result: std::result::Result<(), ash::vk::Resul
 // Drop cannot return an error. Preserve device loss first observed during teardown.
 static CLEANUP_DEVICE_LOSSES: std::sync::atomic::AtomicUsize =
     std::sync::atomic::AtomicUsize::new(0);
-#[cfg(test)]
 pub(super) fn cleanup_device_losses() -> usize {
     CLEANUP_DEVICE_LOSSES.load(std::sync::atomic::Ordering::Relaxed)
 }

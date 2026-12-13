@@ -2,7 +2,7 @@
 mod fixtures;
 
 use native_assets::cache::character::{CacheInput, PositionOnlyCharacterCache, write_to};
-use serde_json::Value;
+use serde_json::{Value, json};
 use std::{
     fmt::Write as _,
     fs::{self, File},
@@ -20,6 +20,7 @@ fn client(directory: &Path) -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_native-client"));
     command
         .current_dir(directory)
+        .env("UNTURNED_AGENT_OUTPUTS", directory)
         .env("VK_DRIVER_FILES", &driver)
         .env("VK_ICD_FILENAMES", &driver);
     command
@@ -202,7 +203,7 @@ fn overflow_at_final_vertex_of_second_skin_publishes_no_partial_report() {
     ]
     .map(f32::to_bits);
     skin.positions_bits[2][0] = 1e5_f32.to_bits();
-    write_cache(dir.path(), input);
+    let key = write_cache(dir.path(), input);
     let error = failure(
         client(dir.path())
             .args([CACHE, FILE, FRAMES, "2,2"])
@@ -210,10 +211,20 @@ fn overflow_at_final_vertex_of_second_skin_publishes_no_partial_report() {
             .unwrap(),
         1,
     );
-    assert!(
-        error.contains("deformation skin 1") && error.contains("VertexFailure(2)"),
-        "{error}"
+    let capture_error = failure(
+        client(dir.path())
+            .args(capture_args(&key))
+            .output()
+            .unwrap(),
+        1,
     );
+    for message in [error, capture_error] {
+        assert!(
+            message.contains("deformation skin 1") && message.contains("VertexFailure(2)"),
+            "{message}"
+        );
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
 
 #[test]
@@ -266,4 +277,131 @@ fn character_cache_conflicts_directly_with_each_existing_runtime_option() {
     for name in ["capture.png", "report.json", "save.json"] {
         assert!(!dir.path().join(name).exists());
     }
+}
+
+fn capture_args(key: &str) -> [&str; 10] {
+    [
+        "--character-capture-cache",
+        FILE,
+        FRAMES,
+        "2,3",
+        KEY,
+        key,
+        "--character-skin-ordinal",
+        "0",
+        "--character-png",
+        "frame.png",
+    ]
+}
+
+#[test]
+fn capture_requires_full_selection_and_excludes_other_modes() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    for missing in (0..10).step_by(2) {
+        let mut args = capture_args(&key).to_vec();
+        args.drain(missing..missing + 2);
+        failure(client(dir.path()).args(args).output().unwrap(), 2);
+    }
+    for extra in [
+        &[CACHE, FILE][..],
+        &["--scene", "x"],
+        &["--audio-self-test"],
+        &["--capture", "generic.png"],
+        &["--report", "log.json"],
+        &["--headless"],
+        &["--frames", "1"],
+        &["--save", "save.json"],
+    ] {
+        failure(
+            client(dir.path())
+                .args(capture_args(&key))
+                .args(extra)
+                .output()
+                .unwrap(),
+            2,
+        );
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn capture_rejects_bad_key_ordinal_or_output_before_vulkan() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    fs::write(dir.path().join("existing.png"), b"keep").unwrap();
+    let other = "0".repeat(64);
+    for (index, value, expected) in [
+        (5, other.as_str(), "generation mismatch"),
+        (7, "2", "ordinal"),
+        (9, "existing.png", "already exists"),
+        (9, "../escape.png", "simple PNG"),
+    ] {
+        let mut args = capture_args(&key);
+        args[index] = value;
+        let error = failure(
+            client(dir.path())
+                .args(args)
+                .arg("--validation")
+                .output()
+                .unwrap(),
+            1,
+        );
+        assert!(error.contains(expected), "{error}");
+    }
+    assert_eq!(fs::read(dir.path().join("existing.png")).unwrap(), b"keep");
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+}
+
+#[test]
+#[ignore = "requires a window, Vulkan validation and the GPU lock"]
+fn capture_second_mesh_through_the_normal_client() {
+    let root = std::env::var_os("UNTURNED_AGENT_OUTPUTS").unwrap();
+    let dir = tempfile::tempdir_in(root).unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    let mut args = capture_args(&key);
+    args[7] = "1";
+    let output = Command::new(env!("CARGO_BIN_EXE_native-client"))
+        .current_dir(dir.path())
+        .env("UNTURNED_AGENT_OUTPUTS", dir.path())
+        .args(args)
+        .arg("--validation")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(report["cache_generation"], key);
+    assert_eq!(report["frame_nodes"], json!([2, 3]));
+    assert_eq!(report["selected_skin_ordinal"], 1);
+    assert_eq!(report["plan_mesh_slot"], 0);
+    assert_eq!(report["renderer_identity"]["path_id"], "31");
+    assert_eq!(report["mesh_identity"]["path_id"], "41");
+    assert_eq!(report["frame_node"], 3);
+    // Independent source-space equations from the bridge fixture give native
+    // world corners (41,2.5,-3.5), (27.5,-6.5,3.5), (5,-7.25,-0.5).
+    // Choosing the first mesh instead would center on (24.5,-4.25,-0.25).
+    for (axis, expected) in [23.0, -2.375, 0.0].into_iter().enumerate() {
+        let actual = report["target"][axis].as_f64().unwrap();
+        assert!((actual - expected).abs() < 1e-4);
+    }
+    let stats = &report["character_stats"];
+    let draws = stats["completed_draws"].as_u64().unwrap();
+    let attempts = report["draw_attempts"].as_u64().unwrap();
+    assert!((1..=3).contains(&attempts) && (1..=attempts).contains(&draws));
+    for count in ["submitted_draws", "submitted_frames", "completed_frames"] {
+        assert_eq!(stats[count], draws);
+    }
+    assert_eq!(
+        report["validation_after_drop"],
+        json!({
+            "enabled": true, "errors": 0, "warnings": 0, "character_cleanup_losses": 0
+        })
+    );
+    let png = fs::read(dir.path().join("frame.png")).unwrap();
+    assert_eq!(report["png"]["sha256"], native_assets::source::sha256(&png));
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
 }

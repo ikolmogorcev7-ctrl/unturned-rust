@@ -1,5 +1,6 @@
 //! One-shot CPU diagnostic using an already exported native character cache.
 mod bridge;
+pub(crate) use bridge::CaptureMesh;
 #[cfg(test)]
 mod tests;
 
@@ -176,4 +177,15 @@ pub(crate) fn run(
         native,
     };
     write_report(&report, output).map_err(|e| format!("Writing character CPU report: {e}"))
+}
+
+/// Evaluate the complete pinned cache before handing one mesh to a capture caller.
+pub(crate) fn prepare_capture(
+    path: &Path,
+    frames: FrameNodes,
+    expected_generation: [u8; 32],
+    skin_ordinal: usize,
+) -> Result<CaptureMesh, String> {
+    let cache = load(path, Some(expected_generation))?;
+    bridge::select_for_capture(&cache, &frames.nodes[..frames.len], skin_ordinal)
 }

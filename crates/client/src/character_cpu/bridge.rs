@@ -7,7 +7,10 @@ mod memory;
 mod tests;
 
 use memory::{Budget, Memory, Shape};
-use native_assets::cache::character::{NodeInput, PositionOnlyCharacterCache, SkinInput};
+use native_assets::{
+    cache::character::{MAX_STRING, NodeInput, PositionOnlyCharacterCache, SkinInput},
+    rig_source::ObjectIdentity,
+};
 use native_engine::rig::{
     Affine, Influences, Pose, PreparedSkin, RigError, RigInstance, Skeleton, SkinBinding,
     SkinOutput,
@@ -43,6 +46,34 @@ struct SkinReport {
     frame_node: u16,
     renderer_node: u32,
     root_bone_node: u32,
+}
+
+/// Owns one successfully deformed mesh and its matching frame. Positions and
+/// triangle winding are already native. SkinOutput retains its engine scratch.
+#[derive(Debug)]
+pub(crate) struct CaptureMesh {
+    output: SkinOutput,
+    triangles: Vec<u32>,
+    pub(crate) generation: [u8; 32],
+    pub(crate) skin_ordinal: usize,
+    pub(crate) skin_count: usize,
+    pub(crate) frame_nodes: [u16; 2],
+    pub(crate) renderer_node: u32,
+    pub(crate) root_bone_node: u32,
+    pub(crate) renderer_identity: ObjectIdentity,
+    pub(crate) mesh_identity: ObjectIdentity,
+    pub(crate) world: Affine,
+    pub(crate) revision: u64,
+}
+
+impl CaptureMesh {
+    pub(crate) fn positions(&self) -> Result<&[[f32; 3]]> {
+        native(self.output.positions(), "Character capture positions")
+    }
+
+    pub(crate) fn take_indices(&mut self) -> Vec<u32> {
+        std::mem::take(&mut self.triangles)
+    }
 }
 
 fn native<T>(result: std::result::Result<T, RigError>, stage: &str) -> Result<T> {
@@ -261,10 +292,16 @@ impl Candidate {
     }
 }
 
-pub(super) fn evaluate(
-    cache: &PositionOnlyCharacterCache,
+struct Evaluated<'a> {
+    definition: NativeRigDefinition<'a>,
+    candidate: Candidate,
+    report: NativeReport,
+}
+
+fn evaluate_all<'a>(
+    cache: &'a PositionOnlyCharacterCache,
     frame_nodes: &[u16],
-) -> Result<NativeReport> {
+) -> Result<Evaluated<'a>> {
     let shape = preflight(cache, frame_nodes)?;
     let mut budget = Budget::default();
     let definition = NativeRigDefinition::new(cache, frame_nodes, &mut budget)?;
@@ -294,7 +331,7 @@ pub(super) fn evaluate(
             root_bone_node: source.root_bone_node,
         });
     }
-    Ok(NativeReport {
+    let report = NativeReport {
         node_count: definition.skeleton.node_count(),
         skin_count: skins.len(),
         skins,
@@ -303,5 +340,79 @@ pub(super) fn evaluate(
         local_instance_revision: native(candidate.instance.frame(), "Character instance frame")?
             .revision(),
         memory: shape.finish(budget)?,
+    };
+    Ok(Evaluated {
+        definition,
+        candidate,
+        report,
+    })
+}
+
+pub(super) fn evaluate(
+    cache: &PositionOnlyCharacterCache,
+    frame_nodes: &[u16],
+) -> Result<NativeReport> {
+    Ok(evaluate_all(cache, frame_nodes)?.report)
+}
+
+// Two copied filenames are the only new allocations in the selected mesh's
+// identity metadata. Each has its own cache-string capacity limit.
+fn capture_identity(source: &ObjectIdentity) -> Result<ObjectIdentity> {
+    let mut serialized_file = String::new();
+    serialized_file
+        .try_reserve_exact(source.serialized_file.len())
+        .map_err(|_| "Character capture identity reservation failed")?;
+    if serialized_file.capacity() > MAX_STRING {
+        return Err("Character capture identity exceeds metadata budget".into());
+    }
+    serialized_file.push_str(&source.serialized_file);
+    Ok(ObjectIdentity {
+        serialized_file,
+        path_id: source.path_id,
+        class_id: source.class_id,
+        object_bytes: source.object_bytes,
+        object_sha256: source.object_sha256,
+    })
+}
+
+pub(super) fn select_for_capture(
+    cache: &PositionOnlyCharacterCache,
+    frame_nodes: &[u16],
+    skin_ordinal: usize,
+) -> Result<CaptureMesh> {
+    let source = cache
+        .data()
+        .skins
+        .get(skin_ordinal)
+        .ok_or("Selected character skin ordinal is outside cache")?;
+    let mut evaluated = evaluate_all(cache, frame_nodes)?;
+    let frame = native(
+        evaluated.candidate.instance.frame(),
+        "Character capture frame",
+    )?;
+    let world = native(frame.renderer(skin_ordinal), "Character capture renderer")?.world();
+    Ok(CaptureMesh {
+        generation: *cache.generation(),
+        skin_ordinal,
+        skin_count: evaluated.report.skin_count,
+        frame_nodes: {
+            let mut selected = [0; 2];
+            selected[..frame_nodes.len()].copy_from_slice(frame_nodes);
+            selected
+        },
+        renderer_node: source.renderer_node,
+        root_bone_node: source.root_bone_node,
+        renderer_identity: capture_identity(&source.renderer)?,
+        mesh_identity: capture_identity(&source.mesh)?,
+        world,
+        revision: frame.revision(),
+        // The entire ordered pair and its reservation totals have succeeded.
+        // Move only the selected storage out; the other mesh drops with the candidate.
+        output: evaluated.candidate.outputs.swap_remove(skin_ordinal),
+        triangles: evaluated
+            .definition
+            .meshes
+            .swap_remove(skin_ordinal)
+            .triangles,
     })
 }

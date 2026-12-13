@@ -189,6 +189,54 @@ fn second_deformation_overflow_drops_even_a_successfully_deformed_first_skin() {
         RigError::NotEvaluated
     );
     assert_eq!(evaluate(&cache, &FRAMES).unwrap_err(), error);
+    // Selecting the first mesh must still wait for the failing last deformation.
+    assert_eq!(select_for_capture(&cache, &FRAMES, 0).unwrap_err(), error);
+}
+
+#[test]
+fn capture_loads_the_exact_generation_and_pairs_selected_topology_pose_and_identity() {
+    let mut input = fixture();
+    input.skins[1].triangle_indices = vec![0, 1, 2, 0, 1, 2];
+    let cache = checked(input);
+    let file = tempfile::NamedTempFile::new().unwrap();
+    native_assets::cache::character::write_to(&cache, file.as_file()).unwrap();
+
+    let frames = "2,3".parse().unwrap();
+    let generation = *cache.generation();
+    let capture =
+        |key, ordinal| crate::character_cpu::prepare_capture(file.path(), frames, key, ordinal);
+    let mut wrong = generation;
+    wrong[31] ^= 1;
+    assert!(capture(wrong, 0).is_err());
+    assert!(capture(generation, 2).unwrap_err().contains("ordinal"));
+
+    for (i, expected) in [[34., 4.5, 1.5], [3.25, 0.5, -9.75]]
+        .into_iter()
+        .enumerate()
+    {
+        let mut result = capture(generation, i).unwrap();
+        let source = &cache.data().skins[i];
+        assert_eq!(result.generation, generation);
+        assert_eq!(
+            (result.skin_ordinal, result.skin_count, result.revision),
+            (i, 2, 1)
+        );
+        assert_eq!(result.frame_nodes, [2, 3]);
+        assert_eq!(result.renderer_node, source.renderer_node);
+        assert_eq!(result.root_bone_node, source.root_bone_node);
+        assert_eq!(result.renderer_identity, source.renderer);
+        assert_eq!(result.mesh_identity, source.mesh);
+        assert_eq!(
+            result.take_indices(),
+            [[2, 1, 0, 2, 1, 0], [0, 2, 1, 0, 2, 1]][i]
+        );
+        let point = result.positions().unwrap()[0];
+        close(point, expected);
+        close(
+            result.world.transform_point(point).unwrap(),
+            [41., 2.5, -3.5],
+        );
+    }
 }
 
 #[test]

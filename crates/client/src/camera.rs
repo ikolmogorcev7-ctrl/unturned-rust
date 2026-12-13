@@ -170,7 +170,6 @@ pub fn camera_overlaps_solids(
     }) || triangles.is_some_and(|scene| scene.first_overlap_box(center, [HALF_SIZE; 3]).is_some())
 }
 
-#[cfg(test)]
 pub(crate) mod character_framing;
 #[cfg(test)]
 mod tests {

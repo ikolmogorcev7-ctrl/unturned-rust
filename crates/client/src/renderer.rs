@@ -67,15 +67,16 @@ mod texture_probe;
 mod textures;
 use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
+// The imported_gpu test includes renderer.rs without either capture client.
+#[cfg_attr(test, allow(unused_imports))]
+pub(crate) use character::CharacterMeshInput;
+pub(crate) use character::{CharacterFrame, CharacterHandle, CharacterPlan};
 use glam::{Mat4, Vec3};
 use gpu_timing::GpuTiming;
 pub use lighting::LightStats;
 use materials::MaterialGpu;
-pub(crate) use materials::{AllocationAccountingError, MaterialAllocationSummary};
-// Opt-in constructor input is consumed by the forthcoming root bridge.
-#[allow(unused_imports)]
-pub(crate) use character::{CharacterFrame, CharacterHandle, CharacterMeshInput, CharacterPlan};
 pub use materials::MaterialStats;
+pub(crate) use materials::{AllocationAccountingError, MaterialAllocationSummary};
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use std::{
     error::Error,
@@ -149,7 +150,6 @@ fn check_allocation_allowance(live: u32, additional: u32, max: u32) -> Result<u3
     Ok(total)
 }
 static VALIDATION_ERRORS: AtomicUsize = AtomicUsize::new(0);
-#[cfg(test)]
 static VALIDATION_WARNINGS: AtomicUsize = AtomicUsize::new(0);
 
 unsafe extern "system" fn debug_callback(
@@ -161,7 +161,6 @@ unsafe extern "system" fn debug_callback(
     if severity.contains(vk::DebugUtilsMessageSeverityFlagsEXT::ERROR) {
         VALIDATION_ERRORS.fetch_add(1, Ordering::Relaxed);
     }
-    #[cfg(test)]
     if severity.contains(vk::DebugUtilsMessageSeverityFlagsEXT::WARNING) {
         VALIDATION_WARNINGS.fetch_add(1, Ordering::Relaxed);
     }
@@ -721,7 +720,6 @@ impl Renderer {
     }
 
     /// Optional native CPU draw consumer; source admission belongs to the caller.
-    #[allow(dead_code)]
     pub(crate) fn install_character(
         &mut self,
         plan: std::sync::Arc<CharacterPlan>,
@@ -848,7 +846,6 @@ impl Renderer {
     }
 
     /// Completes preceding work on the existing frame fence, without device idle.
-    #[allow(dead_code)]
     pub(crate) fn finish_character(&mut self) -> Result<()> {
         if self.character_submission_failed.get() {
             return Err("Character submission failed; Renderer shutdown required".into());
@@ -869,7 +866,6 @@ impl Renderer {
         self.character.take();
         Ok(())
     }
-    #[allow(dead_code)]
     pub(crate) fn character_stats(&self) -> character::CharacterStats {
         self.character
             .as_ref()
@@ -879,7 +875,6 @@ impl Renderer {
     pub(crate) fn character_installations(&self) -> u64 {
         self.character_installations
     }
-    #[allow(dead_code)]
     pub(crate) fn draw_with_character(
         &mut self,
         geometry: Option<&SceneGeometry>,
@@ -976,14 +971,17 @@ impl Renderer {
             "max_push_constants":p.limits.max_push_constants_size,"validation_errors":Self::validation_errors(),"validation_warnings":Self::validation_warnings(),
             "compute_required":false,"ordinary_renderer_device":true})
     }
-    #[cfg(test)]
     pub(crate) fn validation_warnings() -> usize {
         VALIDATION_WARNINGS.load(Ordering::Relaxed)
     }
 
+    pub(crate) fn character_cleanup_losses() -> usize {
+        character::cleanup_device_losses()
+    }
+
     #[cfg(test)]
     pub(crate) fn character_cleanup_losses_for_test() -> usize {
-        character::cleanup_device_losses()
+        Self::character_cleanup_losses()
     }
 
     pub fn device_name(&self) -> &str {

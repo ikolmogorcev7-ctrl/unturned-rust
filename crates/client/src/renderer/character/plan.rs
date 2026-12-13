@@ -147,10 +147,6 @@ pub(crate) struct CharacterPlan {
     bytes: CharacterPlanBytes,
 }
 impl CharacterPlan {
-    #[allow(
-        dead_code,
-        reason = "Optional GPU014 entry point awaiting root consumer"
-    )]
     pub(crate) fn new(
         content_generation: [u8; 32],
         inputs: &[CharacterMeshInput<'_>],
@@ -315,10 +311,6 @@ impl CharacterHandle {
     pub(crate) fn matches_installation(&self, other: &Self) -> bool {
         Arc::ptr_eq(&self.resource, &other.resource) && Arc::ptr_eq(&self.plan, &other.plan)
     }
-    #[allow(
-        dead_code,
-        reason = "Optional GPU014 entry point awaiting root consumer"
-    )]
     pub(crate) fn frame<'a>(
         &'a self,
         instance_revision: u64,
