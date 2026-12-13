@@ -18,15 +18,15 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-021"
+        "CONTENT-022"
       ],
       "allowed_prefixes": [
         "crates/assets/src/lib.rs",
-        "crates/assets/src/uv_producer.rs",
-        "crates/assets/src/uv_producer/tests.rs",
+        "crates/assets/src/character_surface.rs",
+        "crates/assets/src/character_surface/tests.rs",
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-021.md",
-        "docs/agents/agent-2/content021/checks.json"
+        "docs/agents/agent-2/CONTENT-022.md",
+        "docs/agents/agent-2/content022/checks.json"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -51,7 +51,9 @@
         "crates/assets/src/character_uv.rs",
         "docs/agents/agent-2/CONTENT-019.md",
         "crates/assets/src/uv_stream.rs",
-        "docs/agents/agent-2/CONTENT-020.md"
+        "docs/agents/agent-2/CONTENT-020.md",
+        "crates/assets/src/uv_producer.rs",
+        "docs/agents/agent-2/CONTENT-021.md"
       ],
       "denied_prefixes": [
         "crates/assets/src/cache/",
@@ -66,7 +68,9 @@
         "crates/assets/src/character_uv/",
         "docs/agents/agent-2/content019/",
         "crates/assets/src/uv_stream/",
-        "docs/agents/agent-2/content020/"
+        "docs/agents/agent-2/content020/",
+        "crates/assets/src/uv_producer/",
+        "docs/agents/agent-2/content021/"
       ]
     },
     {
@@ -74,15 +78,15 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-022"
+        "GPU-023"
       ],
       "allowed_prefixes": [
         "crates/client/src/camera/character_framing/gpu_tests.rs",
-        "crates/client/src/camera/character_framing/gpu_tests/occlusion.rs",
-        "crates/client/src/camera/character_framing/gpu_tests/occlusion/reference.rs",
+        "crates/client/src/camera/character_framing/gpu_tests/shoulder.rs",
+        "crates/client/src/camera/character_framing/gpu_tests/shoulder/reference.rs",
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-022.md",
-        "docs/agents/agent-3/gpu022/checks.json"
+        "docs/agents/agent-3/GPU-023.md",
+        "docs/agents/agent-3/gpu023/checks.json"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
@@ -128,7 +132,9 @@
         "crates/client/src/camera/character_framing/gpu_tests/uv.rs",
         "docs/agents/agent-3/GPU-020.md",
         "crates/client/src/camera/character_framing/gpu_tests/deformation.rs",
-        "docs/agents/agent-3/GPU-021.md"
+        "docs/agents/agent-3/GPU-021.md",
+        "crates/client/src/camera/character_framing/gpu_tests/occlusion.rs",
+        "docs/agents/agent-3/GPU-022.md"
       ],
       "denied_prefixes": [
         "docs/agents/agent-3/gpu012/",
@@ -146,7 +152,9 @@
         "crates/client/src/camera/character_framing/gpu_tests/uv/",
         "docs/agents/agent-3/gpu020/",
         "crates/client/src/camera/character_framing/gpu_tests/deformation/",
-        "docs/agents/agent-3/gpu021/"
+        "docs/agents/agent-3/gpu021/",
+        "crates/client/src/camera/character_framing/gpu_tests/occlusion/",
+        "docs/agents/agent-3/gpu022/"
       ]
     }
   ]

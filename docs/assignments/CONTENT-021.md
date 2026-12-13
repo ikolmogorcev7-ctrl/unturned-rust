@@ -2,6 +2,8 @@
 
 Task: CONTENT-021
 
+Завершено и принято через [INT021](../reports/2026-12-13-integration-21.json), PR №42. Повторно не запускать.
+
 Агент №2, ветка `codex/agent-2-content`. Работай после сообщения с полным проверенным SHA. В своей копии сверь ветку, чистоту, AGENTS, CONTRIBUTING, TASKS, STATUS, PROGRESS, политику и `tools/dev.ps1 -Agent 2 -EnvironmentProbe`. Только fast-forward к переданному коммиту. При расхождении сообщи ведущему.
 
 ## Результат
