@@ -1,0 +1,87 @@
+{
+  "task": "CONTENT-022",
+  "assigned_base": "e7d1a292ea78e3b9735ccc21b301daed437e3cb9072998210b910f8c1fc9b466",
+  "tested_code_head": "f7c7c52f52950421449fb8ca07677d5584d8a71da901f5f4b113ae797000f660",
+  "environment": "Windows x64, own Agent2 D runtime through tools/dev.ps1 -Agent 2",
+  "evidence_prefix": "content022-f7c7c52f-r1",
+  "cargo": [
+    {
+      "args": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "character_surface"
+      ],
+      "result": "PASS",
+      "passed": 11,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 225
+    },
+    {
+      "args": [
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "test",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "passed": 1520,
+      "failed": 0,
+      "ignored": 62,
+      "suites": 39,
+      "character_surface_tests": 11
+    },
+    {
+      "args": [
+        "build",
+        "--release",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "cargo_reported_time": "3m 06s"
+    }
+  ],
+  "local_ownership": {
+    "command": "tools/tests/check-ownership.Tests.ps1",
+    "passed": 846
+  },
+  "golden": {
+    "input_hex": "0200000001000000111d47ff5a3617ff",
+    "digest_sha256": "90d06386acaca791bbf2fdd73e3f806ab794672ee46a8764d9a87976f260c251",
+    "method": "SHA-256 through .NET, width and height u32 LE followed by RGBA8 bytes"
+  },
+  "synthetic_aggregate_budget": {
+    "accepted_bytes": 33554432,
+    "rejected_bytes": 33554436
+  },
+  "not_run": [
+    "Original asset imports",
+    "GPU diagnostic"
+  ],
+  "final_ci": "Exact final head and run recorded in draft PR and own runtime handoff"
+}
