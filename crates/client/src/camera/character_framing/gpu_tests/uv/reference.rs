@@ -216,7 +216,8 @@ pub(super) const PATCH_RADIUS: u32 = 1;
 const MIN_EDGE_PX: f64 = 2.5;
 const MIN_TEXEL_MARGIN: f64 = 0.125;
 const CLEAR_RGBA: [u8; 4] = [162, 203, 230, 255];
-const SITES: [(&str, [u32; 2], [Option<Texel>; 2]); 7] = [
+type ControlSite = (&'static str, [u32; 2], [Option<Texel>; 2]);
+const SITES: [ControlSite; 7] = [
     ("clear", [2, 2], [None; 2]),
     ("perspective A", [78, 67], [Some([2, 1]); 2]),
     ("perspective and orientation", [67, 64], [Some([1, 1]); 2]),
