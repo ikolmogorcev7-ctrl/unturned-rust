@@ -1,5 +1,6 @@
 //! One-shot CPU diagnostic using an already exported native character cache.
 mod bridge;
+mod uv_input;
 pub(crate) use bridge::{CaptureMesh, SwingSpec};
 #[cfg(test)]
 mod tests;
@@ -161,6 +162,8 @@ struct DiagnosticReport {
     declared_rig_content: String,
     declared_graph: String,
     declared_geometry: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    uv_pair: Option<uv_input::UvReport>,
     #[serde(flatten)]
     native: bridge::NativeReport,
 }
@@ -185,9 +188,13 @@ pub(crate) fn run(
     path: &Path,
     frames: FrameNodes,
     expected: Option<[u8; 32]>,
+    uv_path: Option<&Path>,
     output: impl Write,
 ) -> Result<(), String> {
     let cache = load(path, expected)?;
+    let uv_pair = uv_path
+        .map(|path| uv_input::inspect(path, &cache, expected.ok_or("Missing UV generation")?))
+        .transpose()?;
     let native = bridge::evaluate(&cache, &frames.nodes[..frames.len])?;
     let provenance = &cache.data().provenance;
     let report = DiagnosticReport {
@@ -201,6 +208,7 @@ pub(crate) fn run(
         declared_rig_content: hex(&provenance.rig_content),
         declared_graph: hex(&provenance.graph),
         declared_geometry: hex(&provenance.geometry),
+        uv_pair,
         native,
     };
     write_report(&report, output).map_err(|e| format!("Writing character CPU report: {e}"))

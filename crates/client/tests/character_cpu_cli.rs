@@ -689,3 +689,98 @@ fn joint_clip_walk_requires_idle_and_two_loops_of_the_same_generation() {
         assert!(err.contains(message), "{err}");
     }
 }
+
+const UV: &str = "--character-uv";
+const UV_FILE: &str = "two skins.uv";
+
+fn uv_pair_bytes(input: CacheInput) -> Vec<u8> {
+    use native_assets::{
+        character_uv::{CharacterUvView, SkinUvInput},
+        uv_stream,
+    };
+
+    let cache = PositionOnlyCharacterCache::try_new(input).unwrap();
+    let coordinates = [
+        [[0., 0.], [1., 0.], [0., 1.]],
+        [[0.5, 1.], [1., 0.5], [-0.25, 0.]],
+    ];
+    let inputs: Vec<_> = cache
+        .data()
+        .skins
+        .iter()
+        .enumerate()
+        .map(|(ordinal, skin)| SkinUvInput {
+            ordinal,
+            renderer: &skin.renderer,
+            mesh: &skin.mesh,
+            uv: &coordinates[ordinal],
+        })
+        .collect();
+    let view = CharacterUvView::validate(&cache, *cache.generation(), &inputs).unwrap();
+    uv_stream::encode(&view).unwrap()
+}
+
+#[test]
+fn uv_pair_is_optional_and_reports_only_admitted_coordinate_bytes() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    fs::write(dir.path().join(UV_FILE), uv_pair_bytes(fixtures::fixture())).unwrap();
+    for with_uv in [false, true] {
+        let mut command = client(dir.path());
+        command.args([CACHE, FILE, FRAMES, "2,2", KEY, &key]);
+        if with_uv {
+            command.args([UV, UV_FILE]);
+        }
+        let output = command.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        if with_uv {
+            assert_eq!(report["uv_pair"]["vertex_counts"], json!([3, 3]));
+            assert_eq!(report["uv_pair"]["logical_bytes"], 48);
+        } else {
+            assert!(report.get("uv_pair").is_none());
+        }
+    }
+}
+
+#[test]
+fn uv_pair_requires_pinned_generation_and_frame_nodes() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    for companion in [[FRAMES, "2,2"], [KEY, key.as_str()]] {
+        failure(
+            client(dir.path())
+                .args([CACHE, FILE, UV, UV_FILE])
+                .args(companion)
+                .output()
+                .unwrap(),
+            2,
+        );
+    }
+}
+
+#[test]
+fn uv_pair_rejects_another_cache_and_corrupted_second_skin_without_a_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    let mut other = fixtures::fixture();
+    other.provenance.geometry[0] ^= 1;
+    let mut corrupted = uv_pair_bytes(fixtures::fixture());
+    // Change the final coordinate just before the 32-byte digest.
+    let last_coordinate = corrupted.len() - 33;
+    corrupted[last_coordinate] ^= 1;
+    for bytes in [uv_pair_bytes(other), corrupted] {
+        fs::write(dir.path().join(UV_FILE), bytes).unwrap();
+        failure(
+            client(dir.path())
+                .args([CACHE, FILE, FRAMES, "2,2", KEY, &key, UV, UV_FILE])
+                .output()
+                .unwrap(),
+            1,
+        );
+    }
+}

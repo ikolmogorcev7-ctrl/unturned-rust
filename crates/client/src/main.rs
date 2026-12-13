@@ -69,6 +69,9 @@ struct Args {
     /// Validate a position-only character cache and deform its meshes on the CPU.
     #[arg(long, value_name = "PATH", conflicts_with = "validation")]
     character_cpu_cache: Option<PathBuf>,
+    /// Check a UVPAIR01 stream against a pinned CPU cache before deformation.
+    #[arg(long, value_name = "PATH", requires_all = ["character_cpu_cache", "character_expected_generation"])]
+    character_uv: Option<PathBuf>,
     /// Draw a single CPU-deformed mesh from a pinned cache, without a world.
     #[arg(long, value_name = "PATH")]
     character_capture_cache: Option<PathBuf>,
@@ -1261,6 +1264,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             path,
             frames,
             args.character_expected_generation,
+            args.character_uv.as_deref(),
             std::io::stdout().lock(),
         )?;
         return Ok(());
