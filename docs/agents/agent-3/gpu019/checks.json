@@ -536,6 +536,61 @@
     "Game launch, original game geometry and appearance, animation, FPS",
     "Lead integration verification"
   ],
+  "process_deadline_followup": {
+    "verified_source": "385cb659906538b64cd400fa495602982d6fdbf81a41e44ca976b3f6300c87c1",
+    "source_blob_placement": "5c2fb067563d363786f6d370f55a5407eb38d6ad5411dfe64e974c62309dca2d",
+    "timeout_seconds": 120,
+    "timeout_regression_ms": 300,
+    "simulated_stall_seconds": 60,
+    "targeted_cpu": {
+      "passed": 5,
+      "failed": 0,
+      "ignored": 1
+    },
+    "failure_diagnostic": "GPU019 worker failed with nonzero status and deliberate GPU019 worker failure in child log",
+    "timeout_diagnostic": "GPU019 worker timed out after stopping and reaping the test child",
+    "run_labels": [
+      "hardware-watchdog",
+      "software-watchdog"
+    ],
+    "gpu_runs": [
+      {
+        "backend": "hardware",
+        "receipt": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu019\\hardware-watchdog\\gpu018-MZ0KyX\\gpu018-UbNCBc\\placement-receipt.json",
+        "worker_log": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu019\\hardware-watchdog\\gpu018-MZ0KyX\\worker-stdout.log",
+        "parent_log": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu019\\hardware-watchdog.log",
+        "exact_parent_and_child_passed": 1,
+        "png_and_raw_rgba_hashes_match_initial_run": true,
+        "validation_after_drop": {
+          "character_cleanup_losses": 0,
+          "errors": 0,
+          "warnings": 0
+        }
+      },
+      {
+        "backend": "software",
+        "receipt": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu019\\software-watchdog\\gpu018-cDj9Mt\\gpu018-kKaLSR\\placement-receipt.json",
+        "worker_log": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu019\\software-watchdog\\gpu018-cDj9Mt\\worker-stdout.log",
+        "parent_log": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu019\\software-watchdog.log",
+        "exact_parent_and_child_passed": 1,
+        "png_and_raw_rgba_hashes_match_initial_run": true,
+        "validation_after_drop": {
+          "character_cleanup_losses": 0,
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    ],
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "release": "PASS",
+    "workspace": {
+      "groups": 38,
+      "passed": 1435,
+      "failed": 0,
+      "ignored": 58
+    }
+  },
   "source_git_blobs": {
     "crates/client/src/camera/character_framing/gpu_tests.rs": "42e7bcc6892953ba29ba65a581dd04b8d6b4860017ec7449d23cbedeaa7c5050",
     "crates/client/src/camera/character_framing/gpu_tests/placement.rs": "03a3418711d222d1609703d1a97d0263b8cd6996f5384d42da8ef32c304b1868",
