@@ -1,0 +1,139 @@
+//! Build one local transform from sampled channels before updating the skeleton.
+use super::Channel;
+use crate::rig::{Affine, RigError};
+use glam::Quat;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct JointDelta {
+    pub(super) values: [f32; 6],
+    pub(super) xyzw: Option<[f32; 4]>,
+    pub(super) factor: [f32; 3],
+}
+
+impl Default for JointDelta {
+    fn default() -> Self {
+        Self {
+            values: [0.; 6],
+            xyzw: None,
+            factor: [1.; 3],
+        }
+    }
+}
+
+impl JointDelta {
+    pub fn scale_factor(self) -> [f32; 3] {
+        self.factor
+    }
+
+    pub fn translation(self) -> [f32; 3] {
+        let [_, _, _, x, y, z] = self.values;
+        [x, y, z]
+    }
+
+    pub fn value(self, channel: Channel) -> f32 {
+        self.values[channel as usize]
+    }
+
+    /// Only present for a native XYZW channel. Scalar rotations still use
+    /// value(Rx/Ry/Rz), with no implicit conversion between representations.
+    pub fn xyzw(self) -> Option<[f32; 4]> {
+        self.xyzw
+    }
+
+    fn has_rotation(self) -> bool {
+        self.xyzw.is_some_and(|q| q[..3] != [0.; 3]) || self.values[..3] != [0.; 3]
+    }
+
+    /// The caller supplies the same native rest TRS with and without its scale.
+    /// Keep the original matrix bits at rest, including signed zeros.
+    pub fn local(
+        self,
+        rest: Affine,
+        unscaled: Affine,
+        scale: [f32; 3],
+    ) -> Result<Affine, RigError> {
+        if self == Self::default() {
+            return Ok(rest);
+        }
+        let [_, _, _, tx, ty, tz] = self.values;
+        let local = if !self.has_rotation() && self.factor == [1.; 3] {
+            rest
+        } else {
+            // Column vectors: local X, then Y, then Z, before the rest rotation.
+            let rotation = self.rotation();
+            let scale = std::array::from_fn(|i| scale[i] * self.factor[i]);
+            unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
+        };
+        Self::translate(local, [tx, ty, tz])
+    }
+
+    fn rotation(self) -> Quat {
+        if let Some(q) = self.xyzw {
+            return Quat::from_array(q);
+        }
+        let [x, y, z, ..] = self.values;
+        Quat::from_rotation_z(z.to_radians())
+            * Quat::from_rotation_y(y.to_radians())
+            * Quat::from_rotation_x(x.to_radians())
+    }
+
+    /// Interpolate offsets in parent space and rotate along the shortest arc.
+    /// Always apply signed rest scale last. Mixing full matrices can collapse
+    /// the axes of a joint halfway through a half turn.
+    pub fn blend_local(
+        self,
+        other: Self,
+        weight: f32,
+        rest: Affine,
+        unscaled: Affine,
+        scale: [f32; 3],
+    ) -> Result<Affine, RigError> {
+        if !(0.0..=1.0).contains(&weight) {
+            return Err(RigError::Invalid("clip blend weight"));
+        }
+        if weight == 0. || self == other {
+            return self.local(rest, unscaled, scale);
+        }
+        if weight == 1. {
+            return other.local(rest, unscaled, scale);
+        }
+        let offset = std::array::from_fn(|i| {
+            let (a, b) = (self.values[i + 3], other.values[i + 3]);
+            a + (b - a) * weight
+        });
+        let factor = if self.factor == other.factor {
+            self.factor
+        } else {
+            // Convex weights avoid cancellation near a tiny positive endpoint.
+            let w = f64::from(weight);
+            std::array::from_fn(|i| {
+                ((1. - w) * f64::from(self.factor[i]) + w * f64::from(other.factor[i])) as f32
+            })
+        };
+        let local = if !self.has_rotation() && !other.has_rotation() && factor == [1.; 3] {
+            rest
+        } else {
+            let scale = std::array::from_fn(|i| scale[i] * factor[i]);
+            let rotation = self
+                .rotation()
+                .normalize()
+                .slerp(other.rotation().normalize(), weight)
+                .normalize();
+            unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
+        };
+        Self::translate(local, offset)
+    }
+
+    fn translate(local: Affine, [tx, ty, tz]: [f32; 3]) -> Result<Affine, RigError> {
+        if [tx, ty, tz] == [0.; 3] {
+            return Ok(local);
+        }
+        let mut cols = local.to_cols();
+        for (component, offset) in cols[12..15].iter_mut().zip([tx, ty, tz]) {
+            if offset != 0. {
+                *component += offset;
+            }
+        }
+        Affine::from_cols(cols)
+    }
+}

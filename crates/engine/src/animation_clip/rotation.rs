@@ -68,13 +68,12 @@ impl RotationTrack {
             vector(b.value)
         } else {
             let a = &self.keys[i - 1];
-            let dt = f64::from(b.time_ticks) - f64::from(a.time_ticks);
-            let u = (f64::from(time) - f64::from(a.time_ticks)) / dt;
-            let v = 1. - u;
-            vector(a.value) * ((1. + 2. * u) * v * v)
-                + vector(a.outgoing) * (dt * u * v * v)
-                + vector(b.value) * ((1. + 2. * v) * u * u)
-                - vector(b.incoming) * (dt * u * u * v)
+            let [start, outgoing, end, incoming] =
+                super::hermite_basis(a.time_ticks, b.time_ticks, time);
+            vector(a.value) * start
+                + vector(a.outgoing) * outgoing
+                + vector(b.value) * end
+                + vector(b.incoming) * incoming
         };
         // A near-zero vector has no reliable orientation. In particular,
         // opposite keys with zero slopes cancel halfway in preserve mode.

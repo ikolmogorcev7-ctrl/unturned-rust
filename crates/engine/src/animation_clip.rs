@@ -1,14 +1,17 @@
-//! Native scalar and quaternion curves resolved once to a particular skeleton. No file I/O.
+//! Native scalar, XYZ and quaternion curves resolved once to a particular skeleton. No file I/O.
 //! Sampling uses fixed simulation ticks and never mutates a rig or skin.
+mod delta;
 mod rotation;
+mod vector;
 use crate::{
     animation_curve::{CurveError, ScalarHermiteCurve},
-    rig::{Affine, RigError, Skeleton},
+    rig::Skeleton,
 };
-use glam::Quat;
+pub use delta::JointDelta;
 pub use rotation::{RotationKey, RotationTrack};
 use serde::{Deserialize, Serialize};
 use std::{fmt, sync::Arc};
+pub use vector::{VectorKey, VectorKind, VectorTrack};
 
 pub const MAX_TRACKS: usize = 64;
 pub const MAX_KEYS: usize = 2048;
@@ -53,6 +56,10 @@ pub enum ClipError {
     RotationConflict(usize),
     OpenRotation(usize),
     DegenerateRotation(usize),
+    VectorKeys(usize, VectorKind),
+    OpenVector(usize, VectorKind),
+    VectorConflict(usize, VectorKind),
+    VectorRange(usize, VectorKind),
     DifferentSkeleton,
     Fraction,
     Curve(CurveError),
@@ -67,108 +74,18 @@ impl fmt::Display for ClipError {
 }
 impl std::error::Error for ClipError {}
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct JointDelta {
-    values: [f32; 6],
-    xyzw: Option<[f32; 4]>,
-}
-
-impl JointDelta {
-    pub fn value(self, channel: Channel) -> f32 {
-        self.values[channel as usize]
-    }
-
-    /// Only present for a native XYZW channel. Scalar rotations still use
-    /// value(Rx/Ry/Rz), with no implicit conversion between representations.
-    pub fn xyzw(self) -> Option<[f32; 4]> {
-        self.xyzw
-    }
-
-    fn has_rotation(self) -> bool {
-        self.xyzw.is_some_and(|q| q[..3] != [0.; 3]) || self.values[..3] != [0.; 3]
-    }
-
-    /// The caller supplies the same native rest TRS with and without its scale.
-    /// Keep the original matrix bits at rest, including signed zeros.
-    pub fn local(
-        self,
-        rest: Affine,
-        unscaled: Affine,
-        scale: [f32; 3],
-    ) -> Result<Affine, RigError> {
-        if self == Self::default() {
-            return Ok(rest);
-        }
-        let [_, _, _, tx, ty, tz] = self.values;
-        let local = if !self.has_rotation() {
-            rest
-        } else {
-            // Column vectors: local X, then Y, then Z, before the rest rotation.
-            let rotation = self.rotation();
-            unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
-        };
-        Self::translate(local, [tx, ty, tz])
-    }
-
-    fn rotation(self) -> Quat {
-        if let Some(q) = self.xyzw {
-            return Quat::from_array(q);
-        }
-        let [x, y, z, ..] = self.values;
-        Quat::from_rotation_z(z.to_radians())
-            * Quat::from_rotation_y(y.to_radians())
-            * Quat::from_rotation_x(x.to_radians())
-    }
-
-    /// Interpolate offsets in parent space and rotate along the shortest arc.
-    /// Always apply signed rest scale last. Mixing full matrices can collapse
-    /// the axes of a joint halfway through a half turn.
-    pub fn blend_local(
-        self,
-        other: Self,
-        weight: f32,
-        rest: Affine,
-        unscaled: Affine,
-        scale: [f32; 3],
-    ) -> Result<Affine, RigError> {
-        if !(0.0..=1.0).contains(&weight) {
-            return Err(RigError::Invalid("clip blend weight"));
-        }
-        if weight == 0. || self == other {
-            return self.local(rest, unscaled, scale);
-        }
-        if weight == 1. {
-            return other.local(rest, unscaled, scale);
-        }
-        let offset = std::array::from_fn(|i| {
-            let (a, b) = (self.values[i + 3], other.values[i + 3]);
-            a + (b - a) * weight
-        });
-        let local = if !self.has_rotation() && !other.has_rotation() {
-            rest
-        } else {
-            let rotation = self
-                .rotation()
-                .normalize()
-                .slerp(other.rotation().normalize(), weight)
-                .normalize();
-            unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
-        };
-        Self::translate(local, offset)
-    }
-
-    fn translate(local: Affine, [tx, ty, tz]: [f32; 3]) -> Result<Affine, RigError> {
-        if [tx, ty, tz] == [0.; 3] {
-            return Ok(local);
-        }
-        let mut cols = local.to_cols();
-        for (component, offset) in cols[12..15].iter_mut().zip([tx, ty, tz]) {
-            if offset != 0. {
-                *component += offset;
-            }
-        }
-        Affine::from_cols(cols)
-    }
+// The same cubic basis is used for grouped XYZ and XYZW tracks.
+// Slopes are per tick, so their weights include the interval duration.
+fn hermite_basis(a: f32, b: f32, time: f32) -> [f64; 4] {
+    let dt = f64::from(b) - f64::from(a);
+    let u = (f64::from(time) - f64::from(a)) / dt;
+    let v = 1. - u;
+    [
+        (1. + 2. * u) * v * v,
+        dt * u * v * v,
+        (1. + 2. * v) * u * u,
+        -dt * u * u * v,
+    ]
 }
 
 #[derive(Debug)]
@@ -178,8 +95,9 @@ pub struct BoundClip {
     playback: Playback,
     tracks: Vec<Track>,
     rotations: Vec<RotationTrack>,
+    vectors: Vec<VectorTrack>,
     nodes: Vec<usize>,
-    // Scalar slots followed by rotation slots. No graph lookup per sample.
+    // Slot order matches scalars, rotations, then vectors. No graph lookup per sample.
     slots: [u8; MAX_TRACKS],
     joints: Vec<JointDelta>,
 }
@@ -208,15 +126,36 @@ impl BoundClip {
         skeleton: Arc<Skeleton>,
         duration_ticks: u32,
         playback: Playback,
+        tracks: Vec<Track>,
+        rotations: Vec<RotationTrack>,
+    ) -> Result<Self, ClipError> {
+        Self::bind_trs(
+            skeleton,
+            duration_ticks,
+            playback,
+            tracks,
+            rotations,
+            Vec::new(),
+        )
+    }
+
+    /// Bind all translation, rotation and scale channels as a single transaction.
+    pub fn bind_trs(
+        skeleton: Arc<Skeleton>,
+        duration_ticks: u32,
+        playback: Playback,
         mut tracks: Vec<Track>,
         mut rotations: Vec<RotationTrack>,
+        mut vectors: Vec<VectorTrack>,
     ) -> Result<Self, ClipError> {
         if !(1..=MAX_DURATION).contains(&duration_ticks) {
             return Err(ClipError::Duration);
         }
-        if !(1..=MAX_TRACKS).contains(&(tracks.len() + rotations.len()))
+        let track_count = tracks.len() + rotations.len() + vectors.len();
+        if !(1..=MAX_TRACKS).contains(&track_count)
             || tracks.capacity() > MAX_TRACKS
             || rotations.capacity() > MAX_TRACKS
+            || vectors.capacity() > MAX_TRACKS
         {
             return Err(ClipError::TrackCount);
         }
@@ -270,9 +209,23 @@ impl BoundClip {
                 return Err(ClipError::KeyBudget);
             }
         }
+        vectors.sort_unstable_by_key(|t| (t.node, t.kind));
+        for (i, vector) in vectors.iter().enumerate() {
+            if vector.node >= skeleton.node_count() {
+                return Err(ClipError::Node(vector.node));
+            }
+            if vector.conflicts(&tracks, vectors[..i].last()) {
+                return Err(ClipError::VectorConflict(vector.node, vector.kind));
+            }
+            vector.validate(duration_ticks, playback)?;
+            total += vector.keys.capacity();
+            if total > MAX_KEYS {
+                return Err(ClipError::KeyBudget);
+            }
+        }
         let mut nodes = Vec::new();
         nodes
-            .try_reserve_exact(tracks.len() + rotations.len())
+            .try_reserve_exact(track_count)
             .map_err(|_| ClipError::Allocation)?;
         if nodes.capacity() > MAX_TRACKS {
             return Err(ClipError::Allocation);
@@ -280,7 +233,8 @@ impl BoundClip {
         let ordered = tracks
             .iter()
             .map(|t| t.node)
-            .chain(rotations.iter().map(|r| r.node));
+            .chain(rotations.iter().map(|r| r.node))
+            .chain(vectors.iter().map(|v| v.node));
         nodes.extend(ordered.clone());
         nodes.sort_unstable();
         nodes.dedup();
@@ -303,6 +257,7 @@ impl BoundClip {
             playback,
             tracks,
             rotations,
+            vectors,
             nodes,
             slots,
             joints,
@@ -311,6 +266,14 @@ impl BoundClip {
 
     pub fn nodes(&self) -> impl Iterator<Item = usize> + '_ {
         self.nodes.iter().copied()
+    }
+
+    pub fn vectors(&self) -> impl Iterator<Item = (usize, &VectorTrack)> {
+        let start = self.tracks.len() + self.rotations.len();
+        self.vectors
+            .iter()
+            .enumerate()
+            .map(move |(i, v)| (usize::from(self.slots[start + i]), v))
     }
 
     pub fn rotations(&self) -> impl Iterator<Item = (usize, &RotationTrack)> {
@@ -346,12 +309,13 @@ impl BoundClip {
         self.joints.capacity() * std::mem::size_of::<JointDelta>()
             + self.tracks.capacity() * std::mem::size_of::<Track>()
             + self.rotations.capacity() * std::mem::size_of::<RotationTrack>()
+            + self.vectors.capacity() * std::mem::size_of::<VectorTrack>()
             + self.nodes.capacity() * std::mem::size_of::<usize>()
     }
 
     /// The scratch values are borrowed only after every channel succeeds.
     /// Every bound component is overwritten on every attempt. Unbound components
-    /// start at zero and are never touched.
+    /// start at their neutral value and are never touched.
     pub fn sample(
         &mut self,
         skeleton: &Arc<Skeleton>,
@@ -403,6 +367,15 @@ impl BoundClip {
         for (i, rotation) in self.rotations.iter().enumerate() {
             let slot = usize::from(self.slots[self.tracks.len() + i]);
             self.joints[slot].xyzw = Some(rotation.sample(time_ticks)?);
+        }
+        let start = self.tracks.len() + self.rotations.len();
+        for (i, vector) in self.vectors.iter().enumerate() {
+            let joint = &mut self.joints[usize::from(self.slots[start + i])];
+            let value = vector.sample(time_ticks)?;
+            match vector.kind {
+                VectorKind::Translation => joint.values[3..].copy_from_slice(&value),
+                VectorKind::Scale => joint.factor = value,
+            }
         }
         Ok(Sample {
             time_ticks,
