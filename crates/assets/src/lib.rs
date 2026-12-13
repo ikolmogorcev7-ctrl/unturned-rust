@@ -22,5 +22,6 @@ pub mod surface_witness;
 pub mod terrain_effective;
 pub mod terrain_surfaces;
 pub mod tutorial;
+pub mod uv_producer;
 pub mod uv_stream;
 pub mod workshop;
