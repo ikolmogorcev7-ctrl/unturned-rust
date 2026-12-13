@@ -21,9 +21,12 @@
   проверенным кандидатом `945856f2`. Локально прошли 1388 запусков тестов и отдельная
   проверка исходной текстуры. Итоговый CI прошёл 4/4 проверок.
   [Отчёт INT016](reports/2026-12-13-integration-16.json).
-- От проверенной публикации `4d926a74` задания выданы в существующие чаты №2 и №3.
-  Ведущий проверяет [CONTENT-017, draft PR34](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/34)
-  и [GPU-018, draft PR35](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/35).
+- **INT017 передан с открытой аппаратной проверкой.** Результаты агентов №2 и №3
+  собраны в локальном кандидате `codex/int017-candidate` на `38430838`.
+  Проверка ведущего остановилась на `ERROR_INCOMPATIBLE_DRIVER` при инициализации Vulkan.
+  Ближайший шаг — сверить окружение с успешным аппаратным запуском агента №3
+  и повторить целевой тест в окружении ведущего.
+  [Передача новому ведущему](reports/2026-12-13-lead-handoff.md).
 - INT015: CONTENT015/PR31→da9a6767 и GPU016/PR30→2ce55a31 приняты и merged;
   sourceda9a6767/tree73001f62 равен testedcandidateb437e484. Worker+ready CI4/4
   SUCCESS; exact merged-source PRCI48990310075 SUCCESS4/4.

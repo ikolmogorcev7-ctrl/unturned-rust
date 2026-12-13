@@ -11,7 +11,17 @@ B2B2C принят на `f1e48df3`. Обычному клиенту для CPU-�
 
 Для [CONTENT-017](contracts/THIRD_BODY_LOD_SOURCE_V1.md) нужен локальный pinned blob SDK и установленный Node.js.
 Для [GPU-018](contracts/CHARACTER_CAPTURE_FRAMING_V1.md) достаточно принятого native renderer и Vulkan для синтетической проверки.
-Оба задания выданы от проверенной публикации `4d926a74`. Draft PR34/35 находятся на проверке ведущего. [Назначения](TASKS.md#назначения-после-int016).
+Локальная приёмка INT017 приостановлена на `ERROR_INCOMPATIBLE_DRIVER` при создании Vulkan
+в окружении ведущего. Аппаратный и программный запуски агента №3 прошли.
+Для повторной проверки сравнить фактические параметры загрузчика, файлов драйвера Vulkan
+и слоёв в обоих окружениях. Запускать через `tools/dev.ps1 -Agent 1 -Gpu`.
+[Порядок завершения INT017](TASKS.md#очередь-ведущего-после-передачи).
+
+Для восстановления использовать существующий кэш позиций B2B2B в `D:\UnturnedRust\agents\agent-1\cache`.
+Локальные журналы ведущего лежат в `D:\UnturnedRust\agents\agent-1\outputs`, SDK расположен
+в `D:\UnturnedRust\session\work\u3-sdk` и используется для чтения. Проверенная
+пользовательская сборка находится в `D:\UnturnedRust\releases\terrain-grid-262d75e`.
+[Точные пути, хеши и журналы](reports/2026-12-13-lead-handoff.md).
 
 Предыдущая контрольная точка: 13 декабря 2026, INT015 sourceda9a6767/tree73001f62
 равен testedcandidateb437e484. C015/PR31 и G016/PR30 приняты/closed/merged,

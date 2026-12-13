@@ -13,8 +13,24 @@
 
 Задания переданы в существующие чаты от `4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8`
 после 758 локальных проверок прав и [CI публикации, 4/4](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49045778800).
-Ведущий проверяет [CONTENT-017, draft PR34](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/34)
-и [GPU-018, draft PR35](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/35). [Политика прав](../tools/agent-scopes.json).
+Агенты завершили работу. Оба PR остаются открытыми черновиками. Ведущий повторил
+27 тестов и сверку исходного SDK для CONTENT-017. Для GPU-018 ведущий проверил
+исправления и отчёты аппаратного и программного запусков агента №3.
+Совместный кандидат `38430838` сохранён в локальной ветке `codex/int017-candidate`.
+[CONTENT-017 · PR №34](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/34) ·
+[GPU-018 · PR №35](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/35) ·
+[Политика прав](../tools/agent-scopes.json).
+
+## Очередь ведущего после передачи
+
+1. Сверить параметры загрузчика Vulkan, драйвера и слоёв в запусках ведущего и агента №3.
+   Повторить `camera::character_framing::gpu_tests::captures_two_meshes` на аппаратном Vulkan.
+2. После успешного аппаратного прогона проверить форматирование, Clippy, workspace-тесты и
+   release-сборку с обоими PR на актуальной базе. Принимать INT017 после сверки итогового
+   дерева и CI.
+3. После приёмки INT017 завершить B2B2D — первый статический диагностический кадр
+   одного явно выбранного меша. Черновики и исходные материалы описаны в передаче.
+   [Точка передачи](reports/2026-12-13-lead-handoff.md).
 
 ## Проверенная база
 
