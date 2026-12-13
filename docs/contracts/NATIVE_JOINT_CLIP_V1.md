@@ -143,3 +143,34 @@ Targeted tests use `animation_clip::` in native-engine and `character_cpu::bridg
 In a schema 2 rotation the `node` field may also be an object with exactly `joint` and `parent` records. Both carry `transform` and `owner`. Each identity contains `serialized_file` (string), `path_id` (signed 64-bit integer), `class_id` (signed 32-bit integer), `object_bytes` (unsigned 64-bit integer), and `object_sha256` (64 lowercase hexadecimal digits). Preserve integer precision when generating JSON. Identities must refer to the current cache. Any stale field or a different immediate parent rejects the whole clip. There is no name fallback. The root is reserved for placement. A duplicate rotation is rejected even if one entry uses an index and the other its matching record.
 
 The client resolves identity records together at load through `joint_targets::bind`. The engine gets only validated node ordinals and native keys. Scalar channels continue to use numeric indices. Storage retained by quaternion key vectors counts towards the combined key budget, including spare capacity. At a neutral rotation of either sign the original local basis is reused. Pair blending still chooses the shortest arc separately at each sample. A relative angle crossing 180 degrees during a fade may switch branches and needs a continuity policy for that kind of authored motion.
+
+## Native displacement and scale groups (schema 3)
+
+Schema 3 keeps `tracks` mandatory, permits an optional `rotations` array and requires at least one entry in `vectors`. Explicit null lists are invalid. Schemas 1 and 2 reject `vectors`, including an empty array. All file and aggregate limits remain the same. A grouped record counts as one key regardless of component count. The client resolves both group lists together against the pinned generation, including the immediate parent when an identity is supplied.
+
+```json
+{
+  "schema": 3,
+  "generation": "0d84c0ba3c8034208b653d7bcc0695c34421ecf0d47a6a30679c61987f829e44",
+  "duration_ticks": 8,
+  "playback": "loop",
+  "tracks": [],
+  "vectors": [
+    {"node": 1, "kind": "translation", "keys": [
+      [0, [0,0,0], [0,0,0], [0,0.02,0]],
+      [8, [0,0,0], [0,-0.02,0], [0,0,0]]
+    ]},
+    {"node": 1, "kind": "scale", "keys": [
+      [0, [1,1,1], [0,0,0], [0,0,0]],
+      [4, [1,1.05,1], [0,0,0], [0,0,0]],
+      [8, [1,1,1], [0,0,0], [0,0,0]]
+    ]}
+  ]
+}
+```
+
+Replace the example generation with the pinned generation of your own rig. Each key supplies a tick, XYZ value, incoming derivative and outgoing derivative per tick. The engine evaluates the three coordinates together in f64. Translation adds an offset in the parent frame. It conflicts with any scalar translation on that node in the same clip. Scale multiplies the signed rest axes before the local rotation and rest orientation. A node can have one group of each kind. Groups use the same ordinal or full joint and parent syntax as rotations. The root stays reserved for placement.
+
+Scale factors must be positive at every key and every sample the client evaluates. The engine does not certify unsampled times between keys. Overshoot beyond the component bound, zero after narrowing to f32, or a singular resulting transform aborts the pose. Both meshes, the revision and the reported sample retain the last successful state. A later valid sample may proceed. During a fade a missing offset is zero and a missing multiplier is one. Positive multipliers blend linearly before signed rest scale is applied. These rules describe native clips and synthetic verification only.
+
+Targeted filters are `animation_clip::vector::` in native-engine and `character_cpu::bridge::tests::vector::` in native-client.
