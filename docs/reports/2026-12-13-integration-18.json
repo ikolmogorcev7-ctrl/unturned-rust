@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "INT018",
+  "target_branch": "codex/native-foundation",
+  "base": "4a20921b84f527958d45858450031116f759d325c4fed3f02afea4e74b9900b7",
+  "source_commit": "03332c5cff3d8f33ccb8e503732065c8518acd8f481f1897b5acaf2d0216494e",
+  "source_tree": "771e31c3c8a03480634f93a70004c02c636562b2eff2d66b56b577c0ac26df98",
+  "tested_candidate": "6b8fe82d5d8c186bb087b67aaa0544f55c3ea528e7d15ae29bb6a7fec50ab2c8",
+  "tested_tree_equal": true,
+  "merges": [
+    {
+      "pr": 36,
+      "task": "CONTENT-018",
+      "head": "5f7f0601e8a7f8f4bdc21b8d727efe4fa7c8d13d24f4db029e2ac008547c6733",
+      "merge": "40c263544670b0a1d2f17450be07f2acdbf1805238d9711c7425e4a3f86c9421",
+      "worker_ci": 49074297024,
+      "ready_ci": 49074881998,
+      "merged_pr_ci": 49075609382,
+      "checks": "4/4 SUCCESS each",
+      "ownership_files": 5
+    },
+    {
+      "pr": 37,
+      "task": "GPU-019",
+      "head": "271a9b55ada925108ba93e4b042dc58736cb47ddce48b39cf2ace47ff63d1ae2",
+      "merge": "03332c5cff3d8f33ccb8e503732065c8518acd8f481f1897b5acaf2d0216494e",
+      "worker_ci": 49075208982,
+      "ready_ci": 49075622200,
+      "checks": "4/4 SUCCESS each",
+      "ownership_files": 6
+    }
+  ],
+  "local": {
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "release": true,
+    "workspace_passed": 1435,
+    "unique_names": 1289,
+    "ignored": 58,
+    "failed": 0,
+    "ownership_cases": 764
+  },
+  "content": {
+    "pinned_git_inputs": 7,
+    "tests": 35,
+    "replays_equal_to_git": 2,
+    "bytes": 12097,
+    "sha256": "e4726f6daee58f8df18b96c1cfd8673a789972a2ee3c8d6ab2ed0e46c2243f69",
+    "additional_manual_cross_checks": "Pair full_identity_palette_joins_equal=true. C008 skin_record_count and C012 first submesh source vertex_count equal 464 and 188 respectively. Pinned bytes protect these secondary fields, verifyLinks alone does not enforce them.",
+    "limit": "Structural correspondence of two ordered records only. No direct source identifier equivalence or runtime LOD decision."
+  },
+  "renderer": {
+    "test": "camera::character_framing::gpu_tests::placement::captures_character_placement_in_world",
+    "sync_requested": true,
+    "initial_review": "e01d4d8 had a window deadline only. 385cb65 added a 120 second external child timeout with failure and timeout tests. Only reports changed between this fix and the accepted head.",
+    "runs": [
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          160,
+          120
+        ],
+        "frames": [
+          "A",
+          "B",
+          "C",
+          "return-A"
+        ],
+        "measured_pixels": [
+          63,
+          63,
+          63,
+          63
+        ],
+        "max_rgb_error": 0,
+        "png_sha256": [
+          "9b476558b8998f395a0e62aba982fe00e3b81f8754cd5d2fabbd003c5067e90a",
+          "6fb132cf2965c8de95db6971641232874100c71cf701743e857b0f5fdfc81e17",
+          "e87959395f3b8e34a0073866eb6cfaf985fb500966ed760aeebe52bf28f7f733",
+          "9b476558b8998f395a0e62aba982fe00e3b81f8754cd5d2fabbd003c5067e90a"
+        ],
+        "return_A": {
+          "checked_patches_equal": true,
+          "decoded_rgba_equal": true,
+          "encoded_png_equal": true
+        },
+        "index_uploads": 1,
+        "position_uploads": 4,
+        "allocation_bytes": 316,
+        "completed_draws": 4,
+        "validation_after_drop": {
+          "character_cleanup_losses": 0,
+          "errors": 0,
+          "warnings": 0
+        }
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "extent": [
+          160,
+          120
+        ],
+        "frames": [
+          "A",
+          "B",
+          "C",
+          "return-A"
+        ],
+        "measured_pixels": [
+          63,
+          63,
+          63,
+          63
+        ],
+        "max_rgb_error": 0,
+        "png_sha256": [
+          "53373ee6b1aa48919f9b22d47e5b1ba0e2eaccdbd790c6c1dcd0cb70c809f7e5",
+          "ba9f895cfd99e9d2db25e534166b7913e532a45ada748c72aa12cd1b0026034a",
+          "d98206c253e8b1a0c89dbd019a1bb6514c2fd4349ea5ad83da583e5a1f4c40cc",
+          "53373ee6b1aa48919f9b22d47e5b1ba0e2eaccdbd790c6c1dcd0cb70c809f7e5"
+        ],
+        "return_A": {
+          "checked_patches_equal": true,
+          "decoded_rgba_equal": true,
+          "encoded_png_equal": true
+        },
+        "index_uploads": 1,
+        "position_uploads": 4,
+        "allocation_bytes": 304,
+        "completed_draws": 4,
+        "validation_after_drop": {
+          "character_cleanup_losses": 0,
+          "errors": 0,
+          "warnings": 0
+        }
+      }
+    ],
+    "limit": "Authored geometry and synthetic occlusion only."
+  },
+  "next": "B2B2E optional world-space preview",
+  "status": "ACCEPTED",
+  "source_ci": [
+    {
+      "event": "pull_request",
+      "run": 49076152134,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49076152134",
+      "status": "4/4 SUCCESS"
+    },
+    {
+      "event": "push",
+      "run": 49076147694,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49076147694",
+      "status": "3/3 SUCCESS, PR ownership skipped"
+    }
+  ]
+}
