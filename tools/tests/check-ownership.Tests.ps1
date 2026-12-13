@@ -2,8 +2,8 @@ $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot '../check-ownership.ps1')
 $policy = Get-Content (Join-Path $PSScriptRoot '../agent-scopes.json') -Raw | ConvertFrom-Json
 $checks = 0
-$contentTask = 'Task: CONTENT-022'
-$rendererTask = 'Task: GPU-023'
+$contentTask = 'Task: CONTENT-023'
+$rendererTask = 'Task: GPU-024'
 function Expect-Scope {
     param([string]$Branch, [string]$Body, [string[]]$Paths, [bool]$Pass)
     $accepted = $true
@@ -68,7 +68,7 @@ Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-010' @('docs/agents/agent-3/STA
 Expect-Scope 'codex/agent-2-content' $contentTask @('crates/assets/src/bundle/character/raw_mesh.rs') $false
 Expect-Scope 'codex/agent-2-content' $contentTask @('crates/assets/src/bundle/character/import.rs','crates/assets/tests/original_character_appearance.rs') $false
 Expect-Scope 'codex/agent-3-renderer' $rendererTask @('crates/client/src/renderer/probe_support.rs','crates/client/src/renderer/skin_probe_gpu/vulkan.rs') $false
-Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-024' @('docs/agents/agent-3/STATUS.md') $false
+Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-025' @('docs/agents/agent-3/STATUS.md') $false
 Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-010' @('docs/agents/agent-2/STATUS.md') $false
 Expect-Scope 'codex/agent-3-renderer' 'Task: GPU-011' @('docs/agents/agent-3/STATUS.md') $false
 Expect-Scope 'codex/agent-2-content' $contentTask @('crates/assets/src/bundle/character/root_bone/source.rs') $false
@@ -298,7 +298,7 @@ Expect-Scope 'codex/agent-3-renderer' $rendererTask @('crates/engine/src/rig.rs'
 Expect-Scope 'codex/agent-3-renderer' $rendererTask @('tools/agent-scopes.json') $false
 
 # Task/branch rejection uses otherwise permitted paths to avoid hiding its cause.
-Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-023' @('docs/agents/agent-2/STATUS.md') $false
+Expect-Scope 'codex/agent-2-content' 'Task: CONTENT-024' @('docs/agents/agent-2/STATUS.md') $false
 Expect-Scope 'codex/agent-2-content' 'Task: content-016' @('docs/agents/agent-2/STATUS.md') $false
 Expect-Scope 'codex/agent-2-content' $rendererTask @('docs/agents/agent-2/STATUS.md') $false
 Expect-Scope 'codex/agent-2-content' '' @('docs/agents/agent-2/STATUS.md') $false
@@ -625,10 +625,10 @@ Expect-Scope 'codex/agent-3-renderer' $contentTask @('docs/agents/agent-3/STATUS
 
 
 # Keep each retired ID and the frozen prior deliverables closed.
-foreach ($id in 16,17,18,19,20,21) {
+foreach ($id in 16,17,18,19,20,21,22) {
     Expect-Scope 'codex/agent-2-content' ("Task: CONTENT-0$id") @('docs/agents/agent-2/STATUS.md') $false
 }
-foreach ($id in 17,18,19,20,21,22) {
+foreach ($id in 17,18,19,20,21,22,23) {
     Expect-Scope 'codex/agent-3-renderer' ("Task: GPU-0$id") @('docs/agents/agent-3/STATUS.md') $false
 }
 Expect-Scope 'codex/agent-3-renderer' $rendererTask @('crates/client/src/character_capture.rs') $false
@@ -639,8 +639,8 @@ Expect-Scope 'codex/agent-2-content' $contentTask @('docs/reports/2026-12-13-cha
 # Run the same boundary cases for every exact grant. The lists are pinned below.
 $activeRoles = @($policy.roles | Where-Object { $_.name -ne 'lead' })
 $workers = @(
-    @{ Role='content'; Task=$contentTask; Branch='codex/agent-2-content'; Other='codex/agent-3-renderer'; OtherTask=$rendererTask; Retired='Task: CONTENT-021'; Future='Task: CONTENT-023' },
-    @{ Role='renderer'; Task=$rendererTask; Branch='codex/agent-3-renderer'; Other='codex/agent-2-content'; OtherTask=$contentTask; Retired='Task: GPU-022'; Future='Task: GPU-024' }
+    @{ Role='content'; Task=$contentTask; Branch='codex/agent-2-content'; Other='codex/agent-3-renderer'; OtherTask=$rendererTask; Retired='Task: CONTENT-022'; Future='Task: CONTENT-024' },
+    @{ Role='renderer'; Task=$rendererTask; Branch='codex/agent-3-renderer'; Other='codex/agent-2-content'; OtherTask=$contentTask; Retired='Task: GPU-023'; Future='Task: GPU-025' }
 )
 $shared = @(
     'crates/client/src/main.rs', 'crates/client/src/character_cpu.rs', 'crates/client/src/character_cpu/bridge.rs',
@@ -652,6 +652,8 @@ $shared = @(
     'crates/engine/src/animation_clip.rs', 'crates/engine/src/animation_clip/tests.rs',
     'crates/client/src/character_cpu/bridge/clip.rs', 'crates/client/src/character_cpu/bridge/tests/clip.rs',
     'docs/contracts/NATIVE_JOINT_CLIP_V1.md', 'tools/qa/verify_joint_clip.py',
+    'docs/assignments/CONTENT-022.md', 'docs/assignments/GPU-023.md',
+    'docs/reports/2026-12-13-integration-22.json',
     '.github/workflows/ci.yml', 'Cargo.lock', 'docs/TASKS.md', 'AGENTS.md',
     'docs/contracts/CHARACTER_CAPTURE_FRAMING_V1.md', 'docs/contracts/THIRD_BODY_LOD_SOURCE_V1.md'
 )
@@ -689,12 +691,12 @@ foreach ($worker in $workers) {
 }
 
 # Keep exact role lists independent of runtime expectations.
-Expect-PolicyList 'content' 'active_tasks' @('CONTENT-022')
-Expect-PolicyList 'content' 'allowed_prefixes' @('crates/assets/src/lib.rs','crates/assets/src/character_surface.rs','crates/assets/src/character_surface/tests.rs','docs/agents/agent-2/STATUS.md','docs/agents/agent-2/CONTENT-022.md','docs/agents/agent-2/content022/checks.json')
-Expect-PolicyList 'content' 'denied_paths' @('crates/assets/src/cache.rs','crates/assets/src/main.rs','crates/assets/src/audio_inventory.rs','crates/assets/src/bundle/audio_audit.rs','crates/assets/src/surface_import/effective.rs','docs/agents/agent-2/CONTENT-014.md','crates/assets/src/bundle/character.rs','crates/assets/src/bundle/character/face_resources/source.rs','crates/assets/src/bundle/character/face_resources/config.rs','crates/assets/src/bundle/character/face_resources/fixtures.rs','crates/assets/src/bundle/character/face_resources/tests.rs','crates/assets/src/bundle/character/face_resources/io_tests.rs','crates/assets/src/bundle/character/face_resources/source_tests.rs','docs/agents/agent-2/CONTENT-015.md','crates/assets/src/bundle/character/face_resources.rs','crates/assets/src/bundle/character/face_resources/texture0.rs','docs/agents/agent-2/CONTENT-016.md','docs/agents/agent-2/CONTENT-017.md','docs/agents/agent-2/CONTENT-018.md','crates/assets/src/character_uv.rs','docs/agents/agent-2/CONTENT-019.md','crates/assets/src/uv_stream.rs','docs/agents/agent-2/CONTENT-020.md','crates/assets/src/uv_producer.rs','docs/agents/agent-2/CONTENT-021.md')
-Expect-PolicyList 'content' 'denied_prefixes' @('crates/assets/src/cache/','crates/assets/src/audio_inventory/','crates/assets/src/bundle/audio_audit/','docs/agents/agent-2/content014/','docs/agents/agent-2/content015/','crates/assets/src/bundle/character/face_resources/texture0/','docs/agents/agent-2/content016/','docs/agents/agent-2/content017/','docs/agents/agent-2/content018/','crates/assets/src/character_uv/','docs/agents/agent-2/content019/','crates/assets/src/uv_stream/','docs/agents/agent-2/content020/','crates/assets/src/uv_producer/','docs/agents/agent-2/content021/')
-Expect-PolicyList 'renderer' 'active_tasks' @('GPU-023')
-Expect-PolicyList 'renderer' 'allowed_prefixes' @('crates/client/src/camera/character_framing/gpu_tests.rs','crates/client/src/camera/character_framing/gpu_tests/shoulder.rs','crates/client/src/camera/character_framing/gpu_tests/shoulder/reference.rs','docs/agents/agent-3/STATUS.md','docs/agents/agent-3/GPU-023.md','docs/agents/agent-3/gpu023/checks.json')
-Expect-PolicyList 'renderer' 'denied_paths' @('crates/client/src/renderer/skin_probe.wgsl','crates/client/src/renderer/skin_probe_gpu/codec.rs','crates/client/src/renderer/skin_probe_gpu/oracle.rs','crates/client/src/renderer/skin_probe_gpu/fixtures.rs','crates/client/src/renderer/brdf_probe_contract.rs','crates/client/src/renderer/brdf_reference.rs','crates/client/src/renderer/brdf_shared.wgsl','crates/client/src/renderer/brdf_probe.wgsl','crates/client/src/renderer/brdf_raster.wgsl','docs/agents/agent-3/GPU-012.md','crates/client/src/renderer/skin_draw.wgsl','crates/client/src/renderer/skin_draw_gpu.rs','crates/client/src/renderer/skin_probe_gpu.rs','docs/agents/agent-3/GPU-013.md','crates/client/build.rs','crates/client/src/renderer/character.rs','crates/client/src/renderer/backend/character.rs','crates/client/src/renderer/character.wgsl','crates/client/src/renderer/character_tests.rs','crates/client/src/renderer/character_gpu_tests.rs','docs/agents/agent-3/GPU-014.md','crates/client/src/renderer/character_material_tests.rs','crates/client/src/renderer/character_material_gpu_tests.rs','docs/agents/agent-3/GPU-015.md','crates/client/src/renderer.rs','crates/client/src/renderer/materials.rs','crates/client/src/renderer/textures.rs','crates/client/src/renderer/lighting.rs','crates/client/src/renderer/material_memory_tests.rs','crates/client/src/renderer/material_memory_gpu_tests.rs','docs/agents/agent-3/GPU-016.md','crates/engine/src/lib.rs','crates/engine/src/animation_curve.rs','docs/agents/agent-3/GPU-017.md','crates/client/src/camera.rs','crates/client/src/camera/character_framing.rs','crates/client/src/camera/character_framing/tests.rs','docs/agents/agent-3/GPU-018.md','crates/client/src/camera/character_framing/gpu_tests/placement.rs','docs/agents/agent-3/GPU-019.md','crates/client/src/camera/character_framing/gpu_tests/uv.rs','docs/agents/agent-3/GPU-020.md','crates/client/src/camera/character_framing/gpu_tests/deformation.rs','docs/agents/agent-3/GPU-021.md','crates/client/src/camera/character_framing/gpu_tests/occlusion.rs','docs/agents/agent-3/GPU-022.md')
-Expect-PolicyList 'renderer' 'denied_prefixes' @('docs/agents/agent-3/gpu012/','crates/client/src/renderer/skin_draw_gpu/','docs/agents/agent-3/gpu013/','crates/client/src/renderer/character/','docs/agents/agent-3/gpu014/','docs/agents/agent-3/gpu015/','docs/agents/agent-3/gpu016/','crates/engine/src/animation_curve/','docs/agents/agent-3/gpu017/','docs/agents/agent-3/gpu018/','crates/client/src/camera/character_framing/gpu_tests/placement/','docs/agents/agent-3/gpu019/','crates/client/src/camera/character_framing/gpu_tests/uv/','docs/agents/agent-3/gpu020/','crates/client/src/camera/character_framing/gpu_tests/deformation/','docs/agents/agent-3/gpu021/','crates/client/src/camera/character_framing/gpu_tests/occlusion/','docs/agents/agent-3/gpu022/')
+Expect-PolicyList 'content' 'active_tasks' @('CONTENT-023')
+Expect-PolicyList 'content' 'allowed_prefixes' @('crates/assets/src/lib.rs','crates/assets/src/animation_targets.rs','crates/assets/src/animation_targets/tests.rs','docs/agents/agent-2/STATUS.md','docs/agents/agent-2/CONTENT-023.md','docs/agents/agent-2/content023/checks.json')
+Expect-PolicyList 'content' 'denied_paths' @('crates/assets/src/cache.rs','crates/assets/src/main.rs','crates/assets/src/audio_inventory.rs','crates/assets/src/bundle/audio_audit.rs','crates/assets/src/surface_import/effective.rs','docs/agents/agent-2/CONTENT-014.md','crates/assets/src/bundle/character.rs','crates/assets/src/bundle/character/face_resources/source.rs','crates/assets/src/bundle/character/face_resources/config.rs','crates/assets/src/bundle/character/face_resources/fixtures.rs','crates/assets/src/bundle/character/face_resources/tests.rs','crates/assets/src/bundle/character/face_resources/io_tests.rs','crates/assets/src/bundle/character/face_resources/source_tests.rs','docs/agents/agent-2/CONTENT-015.md','crates/assets/src/bundle/character/face_resources.rs','crates/assets/src/bundle/character/face_resources/texture0.rs','docs/agents/agent-2/CONTENT-016.md','docs/agents/agent-2/CONTENT-017.md','docs/agents/agent-2/CONTENT-018.md','crates/assets/src/character_uv.rs','docs/agents/agent-2/CONTENT-019.md','crates/assets/src/uv_stream.rs','docs/agents/agent-2/CONTENT-020.md','crates/assets/src/uv_producer.rs','docs/agents/agent-2/CONTENT-021.md','crates/assets/src/character_surface.rs','docs/agents/agent-2/CONTENT-022.md')
+Expect-PolicyList 'content' 'denied_prefixes' @('crates/assets/src/cache/','crates/assets/src/audio_inventory/','crates/assets/src/bundle/audio_audit/','docs/agents/agent-2/content014/','docs/agents/agent-2/content015/','crates/assets/src/bundle/character/face_resources/texture0/','docs/agents/agent-2/content016/','docs/agents/agent-2/content017/','docs/agents/agent-2/content018/','crates/assets/src/character_uv/','docs/agents/agent-2/content019/','crates/assets/src/uv_stream/','docs/agents/agent-2/content020/','crates/assets/src/uv_producer/','docs/agents/agent-2/content021/','crates/assets/src/character_surface/','docs/agents/agent-2/content022/')
+Expect-PolicyList 'renderer' 'active_tasks' @('GPU-024')
+Expect-PolicyList 'renderer' 'allowed_prefixes' @('crates/client/src/camera/character_framing/gpu_tests.rs','crates/client/src/camera/character_framing/gpu_tests/joint_clip.rs','crates/client/src/camera/character_framing/gpu_tests/joint_clip/reference.rs','docs/agents/agent-3/STATUS.md','docs/agents/agent-3/GPU-024.md','docs/agents/agent-3/gpu024/checks.json')
+Expect-PolicyList 'renderer' 'denied_paths' @('crates/client/src/renderer/skin_probe.wgsl','crates/client/src/renderer/skin_probe_gpu/codec.rs','crates/client/src/renderer/skin_probe_gpu/oracle.rs','crates/client/src/renderer/skin_probe_gpu/fixtures.rs','crates/client/src/renderer/brdf_probe_contract.rs','crates/client/src/renderer/brdf_reference.rs','crates/client/src/renderer/brdf_shared.wgsl','crates/client/src/renderer/brdf_probe.wgsl','crates/client/src/renderer/brdf_raster.wgsl','docs/agents/agent-3/GPU-012.md','crates/client/src/renderer/skin_draw.wgsl','crates/client/src/renderer/skin_draw_gpu.rs','crates/client/src/renderer/skin_probe_gpu.rs','docs/agents/agent-3/GPU-013.md','crates/client/build.rs','crates/client/src/renderer/character.rs','crates/client/src/renderer/backend/character.rs','crates/client/src/renderer/character.wgsl','crates/client/src/renderer/character_tests.rs','crates/client/src/renderer/character_gpu_tests.rs','docs/agents/agent-3/GPU-014.md','crates/client/src/renderer/character_material_tests.rs','crates/client/src/renderer/character_material_gpu_tests.rs','docs/agents/agent-3/GPU-015.md','crates/client/src/renderer.rs','crates/client/src/renderer/materials.rs','crates/client/src/renderer/textures.rs','crates/client/src/renderer/lighting.rs','crates/client/src/renderer/material_memory_tests.rs','crates/client/src/renderer/material_memory_gpu_tests.rs','docs/agents/agent-3/GPU-016.md','crates/engine/src/lib.rs','crates/engine/src/animation_curve.rs','docs/agents/agent-3/GPU-017.md','crates/client/src/camera.rs','crates/client/src/camera/character_framing.rs','crates/client/src/camera/character_framing/tests.rs','docs/agents/agent-3/GPU-018.md','crates/client/src/camera/character_framing/gpu_tests/placement.rs','docs/agents/agent-3/GPU-019.md','crates/client/src/camera/character_framing/gpu_tests/uv.rs','docs/agents/agent-3/GPU-020.md','crates/client/src/camera/character_framing/gpu_tests/deformation.rs','docs/agents/agent-3/GPU-021.md','crates/client/src/camera/character_framing/gpu_tests/occlusion.rs','docs/agents/agent-3/GPU-022.md','crates/client/src/camera/character_framing/gpu_tests/shoulder.rs','docs/agents/agent-3/GPU-023.md')
+Expect-PolicyList 'renderer' 'denied_prefixes' @('docs/agents/agent-3/gpu012/','crates/client/src/renderer/skin_draw_gpu/','docs/agents/agent-3/gpu013/','crates/client/src/renderer/character/','docs/agents/agent-3/gpu014/','docs/agents/agent-3/gpu015/','docs/agents/agent-3/gpu016/','crates/engine/src/animation_curve/','docs/agents/agent-3/gpu017/','docs/agents/agent-3/gpu018/','crates/client/src/camera/character_framing/gpu_tests/placement/','docs/agents/agent-3/gpu019/','crates/client/src/camera/character_framing/gpu_tests/uv/','docs/agents/agent-3/gpu020/','crates/client/src/camera/character_framing/gpu_tests/deformation/','docs/agents/agent-3/gpu021/','crates/client/src/camera/character_framing/gpu_tests/occlusion/','docs/agents/agent-3/gpu022/','crates/client/src/camera/character_framing/gpu_tests/shoulder/','docs/agents/agent-3/gpu023/')
 Write-Output "Ownership policy tests PASS: $checks cases"
