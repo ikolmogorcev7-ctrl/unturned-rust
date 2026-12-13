@@ -120,17 +120,7 @@ impl Track {
         if source.parent.is_none() {
             return Err("Swing must target a non-root node".into());
         }
-        // Reflect the authored basis once. The extra rotation is in native local
-        // axes between R and S, even for signed, nonuniform scale.
-        let translation_rotation = native(
-            Affine::from_trs(
-                source.translation_bits.map(f32::from_bits),
-                source.rotation_bits.map(f32::from_bits),
-                [1.; 3],
-            )
-            .and_then(Affine::reflect_z),
-            "Swing rest orientation",
-        )?;
+        let translation_rotation = super::unscaled_local(source)?;
         let key = |time, value| ScalarHermiteKey {
             time,
             value,

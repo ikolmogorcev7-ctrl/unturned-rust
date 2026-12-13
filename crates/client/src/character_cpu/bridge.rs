@@ -1,5 +1,6 @@
 //! CPU evaluation of an admitted character cache. The definition and
 //! both candidate outputs stay private until all ordered skins have succeeded.
+pub(super) mod clip;
 #[cfg(test)]
 mod fixtures;
 mod memory;
@@ -72,6 +73,7 @@ pub(crate) struct CaptureMesh {
 enum MeshOutput {
     Fixed { output: SkinOutput, revision: u64 },
     Moving(Box<Swing>),
+    Clip(Box<clip::ClipPlayer>),
 }
 
 impl CaptureMesh {
@@ -79,6 +81,7 @@ impl CaptureMesh {
         let output = match &self.output {
             MeshOutput::Fixed { output, .. } => output,
             MeshOutput::Moving(swing) => &swing.candidate.outputs[self.skin_ordinal],
+            MeshOutput::Clip(player) => &player.candidate.outputs[self.skin_ordinal],
         };
         native(output.positions(), "Character capture positions")
     }
@@ -86,6 +89,9 @@ impl CaptureMesh {
     pub(crate) fn revision(&self) -> Result<u64> {
         match &self.output {
             MeshOutput::Fixed { revision, .. } => Ok(*revision),
+            MeshOutput::Clip(player) => {
+                Ok(native(player.candidate.instance.frame(), "World pose frame")?.revision())
+            }
             MeshOutput::Moving(swing) => {
                 Ok(native(swing.candidate.instance.frame(), "World pose frame")?.revision())
             }
@@ -93,16 +99,26 @@ impl CaptureMesh {
     }
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
-        if let MeshOutput::Moving(swing) = &mut self.output {
-            swing.sample(ticks, alpha)?;
+        match &mut self.output {
+            MeshOutput::Fixed { .. } => Ok(()),
+            MeshOutput::Moving(swing) => swing.sample(ticks, alpha),
+            MeshOutput::Clip(player) => player.sample(ticks, alpha),
         }
-        Ok(())
+    }
+
+    pub(crate) fn pose_policy(&self) -> &'static str {
+        match self.output {
+            MeshOutput::Fixed { .. } => "SerializedDescendants",
+            MeshOutput::Moving(_) => "DiagnosticLocalSwing",
+            MeshOutput::Clip(_) => "NativeJointClip",
+        }
     }
 
     pub(crate) fn pose_sample(&self) -> Option<serde_json::Value> {
         match &self.output {
             MeshOutput::Fixed { .. } => None,
             MeshOutput::Moving(swing) => Some(swing.report()),
+            MeshOutput::Clip(player) => Some(player.report()),
         }
     }
 
@@ -128,6 +144,20 @@ fn local(node: &NodeInput) -> Result<Affine> {
         )
         .and_then(Affine::reflect_z),
         "Character local transform",
+    )
+}
+
+// Reflect the local translation and orientation once. Authored signed scale
+// is applied after inserting native rotation deltas, without decomposing a matrix.
+fn unscaled_local(node: &NodeInput) -> Result<Affine> {
+    native(
+        Affine::from_trs(
+            node.translation_bits.map(f32::from_bits),
+            node.rotation_bits.map(f32::from_bits),
+            [1.; 3],
+        )
+        .and_then(Affine::reflect_z),
+        "Character rest orientation",
     )
 }
 
@@ -429,6 +459,11 @@ fn capture_identity(source: &ObjectIdentity) -> Result<ObjectIdentity> {
     })
 }
 
+enum Motion<'a> {
+    Swing(SwingSpec),
+    Clip(&'a [u8]),
+}
+
 pub(super) fn select_for_capture(
     cache: &PositionOnlyCharacterCache,
     frame_nodes: &[u16],
@@ -443,11 +478,29 @@ pub(super) fn select_for_world(
     skin_ordinal: usize,
     swing: Option<SwingSpec>,
 ) -> Result<CaptureMesh> {
+    select_world_motion(cache, root, skin_ordinal, swing.map(Motion::Swing))
+}
+
+pub(super) fn select_for_clip(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+    bytes: &[u8],
+) -> Result<CaptureMesh> {
+    select_world_motion(cache, root, skin_ordinal, Some(Motion::Clip(bytes)))
+}
+
+fn select_world_motion(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+    motion: Option<Motion<'_>>,
+) -> Result<CaptureMesh> {
     let frames = [root; 2];
     let nodes = frames
         .get(..cache.data().skins.len())
         .ok_or("Too many character skins")?;
-    select_mesh(cache, nodes, skin_ordinal, Origin::PlayerRoot(root), swing)
+    select_mesh(cache, nodes, skin_ordinal, Origin::PlayerRoot(root), motion)
 }
 
 fn select_mesh(
@@ -455,7 +508,7 @@ fn select_mesh(
     frame_nodes: &[u16],
     skin_ordinal: usize,
     origin: Origin,
-    swing: Option<SwingSpec>,
+    motion: Option<Motion<'_>>,
 ) -> Result<CaptureMesh> {
     let source = cache
         .data()
@@ -472,16 +525,24 @@ fn select_mesh(
     // Topology belongs to the installed plan. Even the moving path needs
     // neither the input cache nor the CPU index arrays after installation.
     let triangles = std::mem::take(&mut evaluated.definition.meshes[skin_ordinal].triangles);
-    let output = if let Some(spec) = swing {
+    let output = if let Some(motion) = motion {
         for mesh in &mut evaluated.definition.meshes {
             mesh.triangles = Vec::new();
         }
-        MeshOutput::Moving(Box::new(Swing::new(
-            spec,
-            cache,
-            evaluated.definition,
-            evaluated.candidate,
-        )?))
+        match motion {
+            Motion::Swing(spec) => MeshOutput::Moving(Box::new(Swing::new(
+                spec,
+                cache,
+                evaluated.definition,
+                evaluated.candidate,
+            )?)),
+            Motion::Clip(bytes) => MeshOutput::Clip(Box::new(clip::ClipPlayer::new(
+                bytes,
+                cache,
+                evaluated.definition,
+                evaluated.candidate,
+            )?)),
+        }
     } else {
         MeshOutput::Fixed {
             output: evaluated.candidate.outputs.swap_remove(skin_ordinal),

@@ -1,3 +1,4 @@
+mod clip;
 mod linked;
 
 use super::{fixtures::fixture, *};

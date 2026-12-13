@@ -67,52 +67,79 @@ pub(crate) fn parse_generation(value: &str) -> Result<[u8; 32], &'static str> {
     Ok(generation)
 }
 
-fn read_cache(
+fn read_bounded(
     mut reader: impl Read,
     len: u64,
-    expected: Option<[u8; 32]>,
-) -> Result<PositionOnlyCharacterCache, String> {
-    if !(HEADER_BYTES..=character::MAX_FILE_BYTES as u64).contains(&len) {
-        return Err("Character cache file length outside supported bounds".into());
+    min: u64,
+    max: usize,
+    kind: &str,
+) -> Result<Vec<u8>, String> {
+    if !(min..=max as u64).contains(&len) {
+        return Err(format!(
+            "Character {kind} file length outside supported bounds"
+        ));
     }
-    let len = usize::try_from(len).map_err(|_| "Character cache length is not representable")?;
+    let len = usize::try_from(len)
+        .map_err(|_| format!("Character {kind} length is not representable"))?;
     let mut bytes = Vec::new();
     bytes
         .try_reserve_exact(len)
-        .map_err(|_| "Unable to reserve cache input")?;
-    if bytes.capacity() > character::MAX_FILE_BYTES {
-        return Err("Character cache input capacity exceeds the file budget".into());
+        .map_err(|_| format!("Unable to reserve {kind} input"))?;
+    if bytes.capacity() > max {
+        return Err(format!(
+            "Character {kind} input capacity exceeds the file budget"
+        ));
     }
     bytes.resize(len, 0);
     reader
         .read_exact(&mut bytes)
-        .map_err(|e| format!("Reading character cache: {e}"))?;
+        .map_err(|e| format!("Reading character {kind}: {e}"))?;
     match reader.read_exact(&mut [0]) {
         Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => {}
-        Err(e) => return Err(format!("Checking character cache length: {e}")),
-        Ok(()) => return Err("Character cache grew during read".into()),
+        Err(e) => return Err(format!("Checking character {kind} length: {e}")),
+        Ok(()) => return Err(format!("Character {kind} grew during read")),
     }
+    Ok(bytes)
+}
+
+fn read_cache(
+    reader: impl Read,
+    len: u64,
+    expected: Option<[u8; 32]>,
+) -> Result<PositionOnlyCharacterCache, String> {
+    let bytes = read_bounded(
+        reader,
+        len,
+        HEADER_BYTES,
+        character::MAX_FILE_BYTES,
+        "cache",
+    )?;
     character::from_bytes(&bytes, expected)
 }
 
-fn load(path: &Path, expected: Option<[u8; 32]>) -> Result<PositionOnlyCharacterCache, String> {
+fn open_regular(path: &Path, kind: &str) -> Result<(File, u64), String> {
     // Reject ordinary special paths (including FIFOs) before a blocking open;
     // use the actual opened handle for the type and length used by the reader.
     if !path
         .metadata()
-        .map_err(|e| format!("Inspecting character cache: {e}"))?
+        .map_err(|e| format!("Inspecting character {kind}: {e}"))?
         .is_file()
     {
-        return Err("Character cache must be a regular file".into());
+        return Err(format!("Character {kind} must be a regular file"));
     }
-    let file = File::open(path).map_err(|e| format!("Opening character cache: {e}"))?;
+    let file = File::open(path).map_err(|e| format!("Opening character {kind}: {e}"))?;
     let metadata = file
         .metadata()
-        .map_err(|e| format!("Inspecting open character cache: {e}"))?;
+        .map_err(|e| format!("Inspecting open character {kind}: {e}"))?;
     if !metadata.is_file() {
-        return Err("Character cache must be a regular file".into());
+        return Err(format!("Character {kind} must be a regular file"));
     }
-    read_cache(file, metadata.len(), expected)
+    Ok((file, metadata.len()))
+}
+
+fn load(path: &Path, expected: Option<[u8; 32]>) -> Result<PositionOnlyCharacterCache, String> {
+    let (file, len) = open_regular(path, "cache")?;
+    read_cache(file, len, expected)
 }
 
 pub(crate) fn hex(key: &[u8; 32]) -> String {
@@ -196,7 +223,16 @@ pub(crate) fn prepare_world(
     expected_generation: [u8; 32],
     skin_ordinal: usize,
     swing: Option<SwingSpec>,
+    clip: Option<&Path>,
 ) -> Result<CaptureMesh, String> {
     let cache = load(path, Some(expected_generation))?;
+    if let Some(path) = clip {
+        if swing.is_some() {
+            return Err("Cannot combine joint clip and swing".into());
+        }
+        let (file, len) = open_regular(path, "clip")?;
+        let bytes = read_bounded(file, len, 1, bridge::clip::MAX_BYTES, "clip")?;
+        return bridge::select_for_clip(&cache, root, skin_ordinal, &bytes);
+    }
     bridge::select_for_world(&cache, root, skin_ordinal, swing)
 }

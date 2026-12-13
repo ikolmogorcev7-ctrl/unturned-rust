@@ -87,6 +87,14 @@ struct Args {
         value_name = "NODE,AXIS,DEGREES,PEAK_TICKS[/TRACK]"
     )]
     character_pose_swing: Option<character_cpu::SwingSpec>,
+    /// Native joint curves in a bounded JSON file for the selected world cache.
+    #[arg(
+        long,
+        value_name = "PATH",
+        requires = "character_world_cache",
+        conflicts_with = "character_pose_swing"
+    )]
+    character_pose_clip: Option<PathBuf>,
     /// Fixed world-space observer, independent of the player's normal eye.
     #[arg(
         long,

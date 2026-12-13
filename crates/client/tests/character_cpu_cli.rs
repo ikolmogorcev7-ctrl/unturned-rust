@@ -559,3 +559,93 @@ fn swing_requires_world_and_rejects_bad_tracks_before_window_creation() {
     }
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
 }
+
+#[test]
+fn joint_clip_is_bounded_generation_locked_and_validated_before_the_window() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let mut data = fixtures::fixture();
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].scale_bits = [1_f32.to_bits(); 3];
+    let key = write_cache(dir.path(), data);
+    let flag = "--character-pose-clip";
+    let name = "joint.json";
+    let path = dir.path().join(name);
+    let run = |arg: &str| {
+        client(dir.path())
+            .args(world_args(&key))
+            .args([flag, arg])
+            .output()
+            .unwrap()
+    };
+    failure(client(dir.path()).args([flag, name]).output().unwrap(), 2);
+    failure(
+        client(dir.path())
+            .args(world_args(&key))
+            .args([flag, name, "--character-pose-swing", "1,z,45,5"])
+            .output()
+            .unwrap(),
+        2,
+    );
+    assert!(failure(run("."), 1).contains("regular file"));
+    assert!(failure(run(name), 1).contains("Inspecting character clip"));
+    for length in [0, 65537] {
+        fs::write(&path, vec![b' '; length]).unwrap();
+        assert!(failure(run(name), 1).contains("clip file length"));
+    }
+
+    let track = json!({"node":1,"channel":"tx","keys":[[0,0,0,0],[4,2,0,0],[8,0,0,0]]});
+    let valid =
+        json!({"schema":1,"generation":key,"duration_ticks":8,"playback":"loop","tracks":[track]});
+    let mut cases = vec![(json!([1, key, 8, "loop", [track]]), "Invalid joint clip")];
+    for (field, value, reason) in [
+        ("schema", json!(2), "schema"),
+        ("generation", json!("0".repeat(64)), "generation mismatch"),
+        ("generation", json!("00"), "hexadecimal"),
+        ("duration_ticks", json!(0), "Duration"),
+        ("tracks", json!([]), "tracks"),
+        ("tracks", json!([track, track]), "Duplicate"),
+        ("tracks", json!(vec![track.clone(); 65]), "tracks"),
+        ("playback", json!("repeat"), "Invalid joint clip"),
+        ("playback", json!({"loop":null}), "Invalid joint clip"),
+        (
+            "tracks",
+            json!([[1, "tx", [[0, 0, 0, 0], [8, 0, 0, 0]]]]),
+            "Invalid joint clip",
+        ),
+        ("unknown", json!(0), "Invalid joint clip"),
+    ] {
+        let mut bad = valid.clone();
+        bad[field] = value;
+        cases.push((bad, reason));
+    }
+    for (field, value, reason) in [
+        ("node", json!(3), "root"),
+        ("node", json!(4), "outside skeleton"),
+        ("channel", json!("w"), "Invalid joint clip"),
+        ("channel", json!({"tx":null}), "Invalid joint clip"),
+        ("keys", json!([[0, 0, 0, 0]]), "key budget"),
+        (
+            "keys",
+            json!([[0, 0, 0, 0], [8, 0, 0, 0], [8, 0, 0, 0]]),
+            "increasing",
+        ),
+        ("keys", json!([[0, 0, 0, 0], [8, 1, 0, 0]]), "OpenLoop"),
+        ("keys", json!([[0, 0, 0, 0], [9, 0, 0, 0]]), "KeyRange"),
+        (
+            "keys",
+            json!([[0, 0, 0], [8, 0, 0, 0]]),
+            "Invalid joint clip",
+        ),
+    ] {
+        let mut bad = valid.clone();
+        bad["tracks"][0][field] = value;
+        cases.push((bad, reason));
+    }
+    for (bad, reason) in cases {
+        fs::write(&path, serde_json::to_vec(&bad).unwrap()).unwrap();
+        let err = failure(run(name), 1);
+        assert!(err.contains(reason), "{reason}: {err}");
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+}

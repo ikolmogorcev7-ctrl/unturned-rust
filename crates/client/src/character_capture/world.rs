@@ -88,6 +88,7 @@ impl Preview {
                 .ok_or("Missing generation")?,
             args.character_skin_ordinal.ok_or("Missing skin ordinal")?,
             args.character_pose_swing,
+            args.character_pose_clip.as_deref(),
         )?;
         let observer = args.character_observer.ok_or("Missing observer")?;
         let output = StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?;
@@ -177,7 +178,7 @@ impl Preview {
         let png = image::inspect_world(&self.output.staged, extent)?;
         let mut report = json!({
             "schema": 1, "frame_policy": "SoleUnitRootAtPresentationFeet",
-            "pose_policy": "SerializedDescendants", "cache_generation": character_cpu::hex(&self.mesh.generation),
+            "pose_policy": self.mesh.pose_policy(), "cache_generation": character_cpu::hex(&self.mesh.generation),
             "root": self.mesh.frame_nodes[0], "selected_skin_ordinal": self.mesh.skin_ordinal,
             "vertices": self.mesh.positions()?.len(), "tint": TINT,
             "feet": feet.to_array(), "yaw_radians": yaw, "extent": extent,
@@ -188,7 +189,6 @@ impl Preview {
         if let Some(mut sample) = self.mesh.pose_sample() {
             // No further samples are taken after the last successful presentation.
             sample["local_instance_revision"] = json!(self.mesh.revision()?);
-            report["pose_policy"] = json!("DiagnosticLocalSwing");
             report["pose_sample"] = sample;
         }
         self.output.publish()?;
