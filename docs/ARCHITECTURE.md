@@ -336,6 +336,8 @@ barrier; без CPU substitution. Private codec/raster oracle, frozen inputs/cri
 Production shader/cache, original runtime frame/pose, clip evaluator и деформация
 normal/tangent остаются отдельными этапами; новые dependency versions не добавлены.
 
+[SKINNED_UPDATE_V1](contracts/SKINNED_UPDATE_V1.md) добавляет операцию `RigInstance::update_skinned`. Скелет, палитры и все переданные выходы позиций изменяются совместно. Выбранные вызывающим узлы берутся из текущей позы. Клиент передаёт индексы явно. При повторном обновлении он может использовать те же буферы. Обычный `update` сохраняет прежнюю границу ответственности B2A.
+
 CHAR-RIG001B2A добавляет engine::rig::RigInstance: mutable pose и ordered palettes
 публикуются общим swap после полного успеха. Input locals/instance placement/каждый
 renderer frame явно передаёт вызывающий; source frame/clip не выводятся из defaults.

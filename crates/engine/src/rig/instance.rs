@@ -6,6 +6,15 @@ use std::sync::Arc;
 
 pub const MAX_INSTANCE_RENDERERS: usize = 16;
 
+/// One explicit reference frame per renderer, in binding order.
+/// Nodes are sampled from the pending pose, including its instance transform.
+/// A caller must establish that a node frame is appropriate for its renderer.
+#[derive(Clone, Copy, Debug)]
+pub enum RendererFrames<'a> {
+    Worlds(&'a [Affine]),
+    Nodes(&'a [usize]),
+}
+
 /// Distinguish a pose/palette failure from a vertex failure in an ordered mesh.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum SkinUpdateError {
@@ -105,7 +114,11 @@ impl RigInstance {
         instance_world: Affine,
         renderer_worlds: &[Affine],
     ) -> Result<(), RigError> {
-        let next = self.stage(local, instance_world, renderer_worlds)?;
+        let next = self.stage(
+            local,
+            instance_world,
+            RendererFrames::Worlds(renderer_worlds),
+        )?;
         self.publish(next);
         Ok(())
     }
@@ -121,7 +134,7 @@ impl RigInstance {
         &mut self,
         local: &[Affine],
         instance_world: Affine,
-        renderer_worlds: &[Affine],
+        frames: RendererFrames<'_>,
         meshes: &[&PreparedSkin],
         outputs: &mut [SkinOutput],
         pool: Option<&rayon::ThreadPool>,
@@ -130,7 +143,7 @@ impl RigInstance {
             return Err(SkinUpdateError::Rig(RigError::CountMismatch));
         }
         let next = self
-            .stage(local, instance_world, renderer_worlds)
+            .stage(local, instance_world, frames)
             .map_err(SkinUpdateError::Rig)?;
         for (index, ((mesh, output), palette)) in meshes
             .iter()
@@ -155,9 +168,13 @@ impl RigInstance {
         &mut self,
         local: &[Affine],
         instance_world: Affine,
-        renderer_worlds: &[Affine],
+        frames: RendererFrames<'_>,
     ) -> Result<u64, RigError> {
-        if local.len() != self.node_count() || renderer_worlds.len() != self.renderer_count() {
+        let frame_count = match frames {
+            RendererFrames::Worlds(matrices) => matrices.len(),
+            RendererFrames::Nodes(indices) => indices.len(),
+        };
+        if local.len() != self.node_count() || frame_count != self.renderer_count() {
             return Err(RigError::CountMismatch);
         }
         let next_revision = self
@@ -165,12 +182,14 @@ impl RigInstance {
             .checked_add(1)
             .ok_or(RigError::Limit("rig instance revisions"))?;
         self.pending.pose.evaluate(local, instance_world)?;
-        for (palette, &renderer_world) in self.pending.palettes.iter_mut().zip(renderer_worlds) {
-            palette.update_with_renderer(&self.pending.pose, renderer_world)?;
+        for (i, palette) in self.pending.palettes.iter_mut().enumerate() {
+            let world = match frames {
+                RendererFrames::Worlds(matrices) => matrices[i],
+                RendererFrames::Nodes(indices) => self.pending.pose.world(indices[i])?,
+            };
+            palette.update_with_renderer(&self.pending.pose, world)?;
+            self.pending.renderer_worlds[i] = world;
         }
-        self.pending
-            .renderer_worlds
-            .copy_from_slice(renderer_worlds);
         Ok(next_revision)
     }
 

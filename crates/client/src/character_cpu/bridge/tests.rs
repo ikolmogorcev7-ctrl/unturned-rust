@@ -257,7 +257,7 @@ fn pose_or_palette_overflow_returns_only_a_stage_error() {
         n.scale_bits = [1e6_f32.to_bits(); 3];
     }
     let error = evaluate(&checked(data), &FRAMES).unwrap_err();
-    assert!(error.contains("sampling pose"), "{error}");
+    assert!(error.contains("instance update"), "{error}");
     let mut data = identity_fixture();
     data.nodes[1].scale_bits[0] = 1e6_f32.to_bits();
     data.skins[1].bind_rows_bits[0][0] = 1e35_f32.to_bits();
@@ -392,4 +392,32 @@ fn repeated_root_relative_samples_leave_rest_data_and_indices_intact() {
     assert_eq!(samples[1], samples[2]);
     assert_eq!(samples[0], samples[3]);
     assert!(cache.data() == &data);
+}
+
+#[test]
+fn moving_selected_node_and_parent_are_resampled_with_the_vertices() {
+    let cache = checked(identity_fixture());
+    let mut budget = Budget::default();
+    let mut def =
+        NativeRigDefinition::new(&cache, &[1, 0], Origin::Serialized, &mut budget).unwrap();
+    let mut candidate = Candidate::new(&def, &mut budget).unwrap();
+    for shift in [0., 4., -8., 0.] {
+        let translation = |y| Affine::from_trs([0., y, 0.], [0., 0., 0., 1.], [1.; 3]).unwrap();
+        def.locals[3] = translation(2. * shift);
+        def.locals[1] = translation(shift);
+        candidate.deform(&def).unwrap();
+        let frame = candidate.instance.frame().unwrap();
+        for (index, relative) in [-0.75, 0.25].into_iter().enumerate() {
+            let world = frame.renderer(index).unwrap().world();
+            assert_eq!(
+                world,
+                translation(if index == 0 { 3. * shift } else { 2. * shift })
+            );
+            // First vertex uses 25% of node 1. Its frame can follow node 1 or node 0.
+            let local = candidate.outputs[index].positions().unwrap()[0];
+            let y = f32::from_bits(cache.data().skins[index].positions_bits[0][1]);
+            assert_eq!(local[1], y + relative * shift);
+            assert_eq!(world.transform_point(local).unwrap()[1], y + 2.25 * shift);
+        }
+    }
 }

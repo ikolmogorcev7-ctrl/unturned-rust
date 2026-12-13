@@ -7,7 +7,8 @@ mod skin;
 
 pub use affine::Affine;
 pub use instance::{
-    MAX_INSTANCE_RENDERERS, RigFrame, RigInstance, RigRendererFrame, SkinUpdateError,
+    MAX_INSTANCE_RENDERERS, RendererFrames, RigFrame, RigInstance, RigRendererFrame,
+    SkinUpdateError,
 };
 pub use skin::{Influences, PreparedSkin, SkinOutput};
 use std::{fmt, sync::Arc};

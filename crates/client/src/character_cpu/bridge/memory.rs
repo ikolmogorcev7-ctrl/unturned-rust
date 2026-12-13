@@ -168,7 +168,7 @@ impl Shape {
                 bytes(add(self.nodes, self.palettes)?, 4 * matrix)?,
                 bytes(self.skins, 2 * matrix)?,
             )?,
-            temporary_sampling_pose_logical_bytes: bytes(self.nodes, 2 * matrix)?,
+            temporary_sampling_pose_logical_bytes: 0, // Reuse the pending rig pose.
             definition_locals_logical_bytes: local,
             immutable_binding_affines_logical_bytes: binds,
             skeleton_topology_logical_bytes: bytes(self.nodes, parent + pointer)?,
@@ -177,7 +177,7 @@ impl Shape {
             temporary_parents_logical_bytes: parents,
             temporary_palette_nodes_largest_skin_bytes: bytes(self.largest_palette, pointer)?,
             temporary_binds_largest_skin_bytes: bytes(self.largest_palette, matrix)?,
-            selected_frames_stack_bytes: size_of::<[Affine; 2]>(),
+            selected_frames_stack_bytes: size_of::<[usize; 2]>(),
         })
     }
 }
@@ -209,7 +209,8 @@ mod tests {
         };
         let memory = shape.logical().unwrap();
         assert_eq!(memory.instance_matrices_logical_bytes, 196_864);
-        assert_eq!(memory.temporary_sampling_pose_logical_bytes, 32_768);
+        assert_eq!(memory.temporary_sampling_pose_logical_bytes, 0);
+        assert_eq!(memory.selected_frames_stack_bytes, 2 * size_of::<usize>());
         assert_eq!(memory.prepared_skin_logical_bytes, 3_600_000);
         assert_eq!(memory.output_and_scratch_logical_bytes, 2_400_000);
         assert_eq!(memory.reflected_triangle_logical_bytes, 1_200_000);

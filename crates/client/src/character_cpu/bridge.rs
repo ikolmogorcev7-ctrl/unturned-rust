@@ -12,7 +12,7 @@ use native_assets::{
     rig_source::ObjectIdentity,
 };
 use native_engine::rig::{
-    Affine, Influences, Pose, PreparedSkin, RigError, RigInstance, Skeleton, SkinBinding,
+    Affine, Influences, PreparedSkin, RendererFrames, RigError, RigInstance, Skeleton, SkinBinding,
     SkinOutput,
 };
 use serde::Serialize;
@@ -195,7 +195,7 @@ struct NativeRigDefinition<'a> {
     locals: Vec<Affine>,
     bindings: Vec<Arc<SkinBinding>>,
     meshes: Vec<NativeMesh>,
-    selected_worlds: [Affine; 2],
+    frame_nodes: [usize; 2],
 }
 
 impl<'a> NativeRigDefinition<'a> {
@@ -248,16 +248,11 @@ impl<'a> NativeRigDefinition<'a> {
                 "Character skin binding",
             )?);
         }
-        let mut selected_worlds = [Affine::IDENTITY; 2];
-        {
-            let mut pose = native(Pose::new(skeleton.clone()), "Character sampling pose")?;
-            native(
-                pose.evaluate(&locals, Affine::IDENTITY),
-                "Character sampling pose",
-            )?;
-            for (matrix, &node) in selected_worlds.iter_mut().zip(frames) {
-                *matrix = native(pose.world(usize::from(node)), "Character selected frame")?;
-            }
+        // A selected node or any ancestor can move with each new sample.
+        // Resolve its world matrix in the same pass as the matching palette.
+        let mut frame_nodes = [0; 2];
+        for (slot, &node) in frame_nodes.iter_mut().zip(frames) {
+            *slot = usize::from(node);
         }
         let mut meshes = budget.reserve(data.skins.len())?;
         for (source, binding) in data.skins.iter().zip(&bindings) {
@@ -269,7 +264,7 @@ impl<'a> NativeRigDefinition<'a> {
             locals,
             bindings,
             meshes,
-            selected_worlds,
+            frame_nodes,
         })
     }
 }
@@ -305,7 +300,7 @@ impl Candidate {
             .update_skinned(
                 &definition.locals,
                 Affine::IDENTITY,
-                &definition.selected_worlds[..meshes.len()],
+                RendererFrames::Nodes(&definition.frame_nodes[..meshes.len()]),
                 meshes,
                 &mut self.outputs,
                 None,

@@ -141,7 +141,7 @@ fn skinned_updates_reuse_both_buffers_and_reject_mismatched_targets() {
         rig.update_skinned(
             &[Affine::IDENTITY, local],
             world[0],
-            &world,
+            RendererFrames::Worlds(&world),
             &[&mesh],
             &mut outputs,
             None,
@@ -159,7 +159,14 @@ fn skinned_updates_reuse_both_buffers_and_reject_mismatched_targets() {
 
     let before = published_bits(&rig);
     let mut update = |meshes: &[&PreparedSkin], targets: &mut [SkinOutput]| {
-        rig.update_skinned(&[world[0]; 2], world[0], &world, meshes, targets, None)
+        rig.update_skinned(
+            &[world[0]; 2],
+            world[0],
+            RendererFrames::Worlds(&world),
+            meshes,
+            targets,
+            None,
+        )
     };
     let count = SkinUpdateError::Rig(RigError::CountMismatch);
     assert_eq!(update(&[], &mut outputs), Err(count.clone()));
@@ -175,11 +182,26 @@ fn skinned_updates_reuse_both_buffers_and_reject_mismatched_targets() {
     assert_eq!(foreign[0].positions().unwrap_err(), RigError::NotEvaluated);
     assert_eq!(outputs[0].positions().unwrap(), &[[96., 2., 3.]]);
 
+    let bad_node = rig.update_skinned(
+        &[world[0]; 2],
+        world[0],
+        RendererFrames::Nodes(&[2]),
+        &[&mesh],
+        &mut outputs,
+        None,
+    );
+    assert_eq!(
+        bad_node,
+        Err(SkinUpdateError::Rig(RigError::IndexOutOfBounds))
+    );
+    assert_eq!(published_bits(&rig), before);
+    assert_eq!(outputs[0].positions().unwrap(), &[[96., 2., 3.]]);
+
     rig.revision = u64::MAX;
     let err = rig.update_skinned(
         &[world[0]; 2],
         world[0],
-        &world,
+        RendererFrames::Worlds(&world),
         &[&mesh],
         &mut outputs,
         None,

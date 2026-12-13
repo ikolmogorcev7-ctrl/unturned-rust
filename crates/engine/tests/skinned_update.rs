@@ -1,7 +1,7 @@
 //! Synthetic, exact binary32 controls for publishing a pose and both meshes together.
 use native_engine::rig::{
-    Affine, Influences, PreparedSkin, RigError, RigInstance, Skeleton, SkinBinding, SkinOutput,
-    SkinUpdateError,
+    Affine, Influences, PreparedSkin, RendererFrames, RigError, RigInstance, Skeleton, SkinBinding,
+    SkinOutput, SkinUpdateError,
 };
 use rayon::{ThreadPool, ThreadPoolBuilder};
 
@@ -58,10 +58,10 @@ impl Pair {
         self.rig.update_skinned(
             &[translate(1., 2., -1.), child],
             translate(4. + offset, 2., 4.),
-            &[
+            RendererFrames::Worlds(&[
                 translate(5. + offset, 4., 3.),
                 translate(4. + offset, 6., 0.),
-            ],
+            ]),
             &self.skins.each_ref(),
             &mut self.outputs,
             pool,
