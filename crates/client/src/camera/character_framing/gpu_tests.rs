@@ -22,6 +22,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod deformation;
 mod placement;
 mod uv;
 
