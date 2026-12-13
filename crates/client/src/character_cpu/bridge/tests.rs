@@ -56,7 +56,7 @@ fn ordered_bind_and_noncommuting_ancestor_transform_match_independent_local_and_
         }
         let mesh = &definition.meshes[i];
         assert_eq!(mesh.triangles, [2, 1, 0, 2, 1, 0]);
-        let source = &definition.cache.data().skins[i];
+        let source = &cache.data().skins[i];
         let ranges: Vec<_> = source
             .submeshes
             .iter()
@@ -228,7 +228,11 @@ fn capture_loads_the_exact_generation_and_pairs_selected_topology_pose_and_ident
         let source = &cache.data().skins[i];
         assert_eq!(result.generation, generation);
         assert_eq!(
-            (result.skin_ordinal, result.skin_count, result.revision),
+            (
+                result.skin_ordinal,
+                result.skin_count,
+                result.revision().unwrap()
+            ),
             (i, 2, 1)
         );
         assert_eq!(result.frame_nodes, [2, 3]);
@@ -299,7 +303,7 @@ fn world_mesh_is_relative_to_the_sole_root_before_f32_composition() {
     }
     let cache = checked(data);
     for ordinal in 0..2 {
-        let mesh = select_for_world(&cache, 3, ordinal).unwrap();
+        let mesh = select_for_world(&cache, 3, ordinal, None).unwrap();
         assert_eq!(mesh.world.to_cols(), Affine::IDENTITY.to_cols());
         assert_eq!(mesh.frame_nodes, [3, 3]);
         for (src, dst) in cache.data().skins[ordinal]
@@ -311,23 +315,23 @@ fn world_mesh_is_relative_to_the_sole_root_before_f32_composition() {
             assert_eq!(*dst, [x + 0.015625, y + 0.25, -z - 0.5]);
         }
     }
-    assert!(select_for_world(&cache, 0, 0).is_err());
-    assert!(select_for_world(&cache, 4, 0).is_err());
-    assert!(select_for_world(&cache, 3, 2).is_err());
+    assert!(select_for_world(&cache, 0, 0, None).is_err());
+    assert!(select_for_world(&cache, 4, 0, None).is_err());
+    assert!(select_for_world(&cache, 3, 2, None).is_err());
 }
 
 #[test]
 fn world_preview_rejects_forests_scaled_roots_and_a_bad_unselected_skin() {
     let mut data = identity_fixture();
     assert!(
-        select_for_world(&checked(data.clone()), 3, 0)
+        select_for_world(&checked(data.clone()), 3, 0, None)
             .unwrap_err()
             .contains("sole")
     );
     data.nodes[2].parent = Some(3);
     data.nodes[3].scale_bits[1] = 2_f32.to_bits();
     assert!(
-        select_for_world(&checked(data.clone()), 3, 0)
+        select_for_world(&checked(data.clone()), 3, 0, None)
             .unwrap_err()
             .contains("unit-scale")
     );
@@ -335,7 +339,7 @@ fn world_preview_rejects_forests_scaled_roots_and_a_bad_unselected_skin() {
     data.skins[1].bind_rows_bits[0][0] = 1e35_f32.to_bits();
     data.skins[1].positions_bits[2][0] = 1e5_f32.to_bits();
     assert!(
-        select_for_world(&checked(data), 3, 0)
+        select_for_world(&checked(data), 3, 0, None)
             .unwrap_err()
             .contains("deformation skin 1")
     );
@@ -420,4 +424,118 @@ fn moving_selected_node_and_parent_are_resampled_with_the_vertices() {
             assert_eq!(world.transform_point(local).unwrap()[1], y + 2.25 * shift);
         }
     }
+}
+
+fn world_fixture() -> CacheInput {
+    let mut data = identity_fixture();
+    data.nodes[2].parent = Some(3);
+    data
+}
+
+fn moving(data: CacheInput, ordinal: usize, swing: &str) -> CaptureMesh {
+    select_for_world(&checked(data), 3, ordinal, Some(swing.parse().unwrap())).unwrap()
+}
+
+#[test]
+fn world_swing_samples_camera_time_without_accumulating_transforms_or_retries() {
+    for slot in 0..2 {
+        let mut mesh = moving(world_fixture(), slot, "1,z,90,4");
+        let rest = mesh.positions().unwrap().to_vec();
+        let indices = mesh.take_indices();
+        assert_eq!(indices.len(), 6);
+        mesh.sample_pose(0, 0.875).unwrap();
+        assert_eq!(mesh.revision().unwrap(), 1);
+        assert_eq!(mesh.positions().unwrap(), rest);
+        // Previous completed tick is 1. At alpha=0.5 the normalized time is 3/8.
+        mesh.sample_pose(2, 0.5).unwrap();
+        assert_eq!(mesh.pose_sample().unwrap()["angle_degrees"], 28.4765625);
+        let partial = mesh.positions().unwrap().to_vec();
+        mesh.sample_pose(2, 0.5).unwrap();
+        assert_eq!(mesh.revision().unwrap(), 2);
+        assert_eq!(mesh.pose_sample().unwrap()["reused_samples"], 2);
+        assert_eq!(mesh.positions().unwrap(), partial);
+
+        // Skip a sample, reach the peak. The first point on each mesh is
+        // 1/4 on the rotating joint. Its native [1,2,-3] becomes [-2,1,-3].
+        mesh.sample_pose(4, 1.).unwrap();
+        assert_eq!(mesh.revision().unwrap(), 3);
+        close(mesh.positions().unwrap()[0], [0.25, 1.75, -3.]);
+        mesh.sample_pose(5, 0.).unwrap();
+        assert_eq!(mesh.revision().unwrap(), 3);
+        mesh.sample_pose(8, 1.).unwrap();
+        assert_eq!(mesh.revision().unwrap(), 4);
+        assert_eq!(mesh.positions().unwrap(), rest);
+        mesh.sample_pose(u64::MAX - 3, 1.).unwrap();
+        close(mesh.positions().unwrap()[0], [0.25, 1.75, -3.]);
+        assert!(mesh.take_indices().is_empty());
+        assert_eq!(mesh.world, Affine::IDENTITY);
+        let MeshOutput::Moving(swing) = &mesh.output else {
+            panic!("missing runtime")
+        };
+        assert_eq!(swing.candidate.outputs.len(), 2);
+        for output in &swing.candidate.outputs {
+            close(output.positions().unwrap()[0], [0.25, 1.75, -3.]);
+        }
+    }
+}
+
+#[test]
+fn native_rotation_precedes_signed_scale_and_preserves_authored_orientation_and_pivot() {
+    let mut data = world_fixture();
+    data.nodes[1].scale_bits = [-2_f32, 3., 1.].map(f32::to_bits);
+    data.nodes[1].translation_bits = [4_f32, 2., 1.].map(f32::to_bits);
+    // Source half-turn about X preserves X and negates Y,Z.
+    data.nodes[1].rotation_bits = [1_f32, 0., 0., 0.].map(f32::to_bits);
+    data.skins[0].weight_bits[0..2].copy_from_slice(&[1_f32.to_bits(), 0]);
+    let mut mesh = moving(data, 0, "1,z,-90,1");
+    let rest = mesh.positions().unwrap().to_vec();
+    close(rest[0], [2., -4., 2.]);
+    mesh.sample_pose(1, 1.).unwrap();
+    // S*p = [-2,6,-3], Rz(-90) = [6,2,-3], Rx(180) then T.
+    close(mesh.positions().unwrap()[0], [10., 0., 2.]);
+    mesh.sample_pose(2, 1.).unwrap();
+    assert_eq!(mesh.positions().unwrap(), rest);
+}
+
+#[test]
+fn pose_error_in_unselected_last_vertex_preserves_visible_pose_time_and_retry() {
+    let mut data = world_fixture();
+    // Each component fits at rest. The second row after a 45 degree turn
+    // combines both components, overflowing only on the last vertex of slot 1.
+    let other = &mut data.skins[1];
+    other.bind_rows_bits[0][0] = 1e33_f32.to_bits();
+    other.bind_rows_bits[0][4] = 1e33_f32.to_bits();
+    other.positions_bits[2] = [2.6e5_f32, 0., 0.].map(f32::to_bits);
+    other.weight_bits[8..].copy_from_slice(&[1_f32.to_bits(), 0, 0, 0]);
+    let mut mesh = moving(data, 0, "1,z,90,2");
+    let before = mesh.positions().unwrap().to_vec();
+    let report = mesh.pose_sample();
+    for _ in 0..2 {
+        let err = mesh.sample_pose(1, 1.).unwrap_err();
+        assert!(
+            err.contains("deformation skin 1") && err.contains("VertexFailure(2)"),
+            "{err}"
+        );
+        assert_eq!(mesh.revision().unwrap(), 1);
+        assert_eq!(mesh.positions().unwrap(), before);
+        assert_eq!(mesh.pose_sample(), report);
+    }
+    mesh.sample_pose(2, 1.).unwrap();
+    assert_eq!(mesh.revision().unwrap(), 2);
+    close(mesh.positions().unwrap()[0], [0.25, 1.75, -3.]);
+    for alpha in [f32::NAN, -0.5, 1.1] {
+        assert!(mesh.sample_pose(3, alpha).is_err());
+    }
+    assert_eq!(mesh.revision().unwrap(), 2);
+    assert_eq!(mesh.pose_sample().unwrap()["completed_ticks"], 2);
+}
+
+#[test]
+fn static_world_retains_a_single_output_and_no_swing_metadata() {
+    let mut mesh = select_for_world(&checked(world_fixture()), 3, 1, None).unwrap();
+    let ptr = mesh.positions().unwrap().as_ptr();
+    mesh.sample_pose(400, 0.25).unwrap();
+    assert_eq!(mesh.positions().unwrap().as_ptr(), ptr);
+    assert_eq!(mesh.revision().unwrap(), 1);
+    assert!(mesh.pose_sample().is_none());
 }

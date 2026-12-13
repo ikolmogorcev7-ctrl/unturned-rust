@@ -1,8 +1,11 @@
-//! One-shot CPU evaluation of an admitted character cache. The definition and
+//! CPU evaluation of an admitted character cache. The definition and
 //! both candidate outputs stay private until all ordered skins have succeeded.
 #[cfg(test)]
 mod fixtures;
 mod memory;
+mod swing;
+use swing::Swing;
+pub(crate) use swing::SwingSpec;
 #[cfg(test)]
 mod tests;
 
@@ -52,7 +55,7 @@ struct SkinReport {
 /// triangle winding are already native. SkinOutput retains its engine scratch.
 #[derive(Debug)]
 pub(crate) struct CaptureMesh {
-    output: SkinOutput,
+    output: MeshOutput,
     triangles: Vec<u32>,
     pub(crate) generation: [u8; 32],
     pub(crate) skin_ordinal: usize,
@@ -63,12 +66,44 @@ pub(crate) struct CaptureMesh {
     pub(crate) renderer_identity: ObjectIdentity,
     pub(crate) mesh_identity: ObjectIdentity,
     pub(crate) world: Affine,
-    pub(crate) revision: u64,
+}
+
+#[derive(Debug)]
+enum MeshOutput {
+    Fixed { output: SkinOutput, revision: u64 },
+    Moving(Box<Swing>),
 }
 
 impl CaptureMesh {
     pub(crate) fn positions(&self) -> Result<&[[f32; 3]]> {
-        native(self.output.positions(), "Character capture positions")
+        let output = match &self.output {
+            MeshOutput::Fixed { output, .. } => output,
+            MeshOutput::Moving(swing) => &swing.candidate.outputs[self.skin_ordinal],
+        };
+        native(output.positions(), "Character capture positions")
+    }
+
+    pub(crate) fn revision(&self) -> Result<u64> {
+        match &self.output {
+            MeshOutput::Fixed { revision, .. } => Ok(*revision),
+            MeshOutput::Moving(swing) => {
+                Ok(native(swing.candidate.instance.frame(), "World pose frame")?.revision())
+            }
+        }
+    }
+
+    pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
+        if let MeshOutput::Moving(swing) = &mut self.output {
+            swing.sample(ticks, alpha)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn pose_sample(&self) -> Option<serde_json::Value> {
+        match &self.output {
+            MeshOutput::Fixed { .. } => None,
+            MeshOutput::Moving(swing) => Some(swing.report()),
+        }
     }
 
     pub(crate) fn take_indices(&mut self) -> Vec<u32> {
@@ -146,6 +181,7 @@ fn influence(weights: &[u32], slots: &[u32]) -> Result<Influences> {
     Ok(result)
 }
 
+#[derive(Debug)]
 struct NativeMesh {
     prepared: PreparedSkin,
     triangles: Vec<u32>,
@@ -189,8 +225,8 @@ enum Origin {
     PlayerRoot(u16),
 }
 
-struct NativeRigDefinition<'a> {
-    cache: &'a PositionOnlyCharacterCache,
+#[derive(Debug)]
+struct NativeRigDefinition {
     skeleton: Arc<Skeleton>,
     locals: Vec<Affine>,
     bindings: Vec<Arc<SkinBinding>>,
@@ -198,9 +234,9 @@ struct NativeRigDefinition<'a> {
     frame_nodes: [usize; 2],
 }
 
-impl<'a> NativeRigDefinition<'a> {
+impl NativeRigDefinition {
     fn new(
-        cache: &'a PositionOnlyCharacterCache,
+        cache: &PositionOnlyCharacterCache,
         frames: &[u16],
         origin: Origin,
         budget: &mut Budget,
@@ -259,7 +295,6 @@ impl<'a> NativeRigDefinition<'a> {
             meshes.push(NativeMesh::new(source, binding.clone(), budget)?);
         }
         Ok(Self {
-            cache,
             skeleton,
             locals,
             bindings,
@@ -269,13 +304,14 @@ impl<'a> NativeRigDefinition<'a> {
     }
 }
 
+#[derive(Debug)]
 struct Candidate {
     instance: RigInstance,
     outputs: Vec<SkinOutput>,
 }
 
 impl Candidate {
-    fn new(definition: &NativeRigDefinition<'_>, budget: &mut Budget) -> Result<Self> {
+    fn new(definition: &NativeRigDefinition, budget: &mut Budget) -> Result<Self> {
         let instance = native(
             RigInstance::new(definition.skeleton.clone(), &definition.bindings),
             "Character instance",
@@ -290,7 +326,7 @@ impl Candidate {
         Ok(Self { instance, outputs })
     }
 
-    fn deform(&mut self, definition: &NativeRigDefinition<'_>) -> Result<()> {
+    fn deform(&mut self, definition: &NativeRigDefinition) -> Result<()> {
         let meshes: &[&PreparedSkin] = match definition.meshes.as_slice() {
             [one] => &[&one.prepared],
             [one, two] => &[&one.prepared, &two.prepared],
@@ -309,17 +345,17 @@ impl Candidate {
     }
 }
 
-struct Evaluated<'a> {
-    definition: NativeRigDefinition<'a>,
+struct Evaluated {
+    definition: NativeRigDefinition,
     candidate: Candidate,
     report: NativeReport,
 }
 
-fn evaluate_all<'a>(
-    cache: &'a PositionOnlyCharacterCache,
+fn evaluate_all(
+    cache: &PositionOnlyCharacterCache,
     frame_nodes: &[u16],
     origin: Origin,
-) -> Result<Evaluated<'a>> {
+) -> Result<Evaluated> {
     let shape = preflight(cache, frame_nodes)?;
     let mut budget = Budget::default();
     let definition = NativeRigDefinition::new(cache, frame_nodes, origin, &mut budget)?;
@@ -327,7 +363,7 @@ fn evaluate_all<'a>(
     candidate.deform(&definition)?;
     // No output, reference to the candidate or callback escapes on an error.
     let mut skins = budget.reserve(definition.meshes.len())?;
-    for (i, source) in definition.cache.data().skins.iter().enumerate() {
+    for (i, source) in cache.data().skins.iter().enumerate() {
         let vertices = definition.meshes[i].prepared.vertex_count();
         skins.push(SkinReport {
             ordinal: i,
@@ -398,19 +434,20 @@ pub(super) fn select_for_capture(
     frame_nodes: &[u16],
     skin_ordinal: usize,
 ) -> Result<CaptureMesh> {
-    select_mesh(cache, frame_nodes, skin_ordinal, Origin::Serialized)
+    select_mesh(cache, frame_nodes, skin_ordinal, Origin::Serialized, None)
 }
 
 pub(super) fn select_for_world(
     cache: &PositionOnlyCharacterCache,
     root: u16,
     skin_ordinal: usize,
+    swing: Option<SwingSpec>,
 ) -> Result<CaptureMesh> {
     let frames = [root; 2];
     let nodes = frames
         .get(..cache.data().skins.len())
         .ok_or("Too many character skins")?;
-    select_mesh(cache, nodes, skin_ordinal, Origin::PlayerRoot(root))
+    select_mesh(cache, nodes, skin_ordinal, Origin::PlayerRoot(root), swing)
 }
 
 fn select_mesh(
@@ -418,6 +455,7 @@ fn select_mesh(
     frame_nodes: &[u16],
     skin_ordinal: usize,
     origin: Origin,
+    swing: Option<SwingSpec>,
 ) -> Result<CaptureMesh> {
     let source = cache
         .data()
@@ -430,6 +468,26 @@ fn select_mesh(
         "Character capture frame",
     )?;
     let world = native(frame.renderer(skin_ordinal), "Character capture renderer")?.world();
+    let revision = frame.revision();
+    // Topology belongs to the installed plan. Even the moving path needs
+    // neither the input cache nor the CPU index arrays after installation.
+    let triangles = std::mem::take(&mut evaluated.definition.meshes[skin_ordinal].triangles);
+    let output = if let Some(spec) = swing {
+        for mesh in &mut evaluated.definition.meshes {
+            mesh.triangles = Vec::new();
+        }
+        MeshOutput::Moving(Box::new(Swing::new(
+            spec,
+            cache,
+            evaluated.definition,
+            evaluated.candidate,
+        )?))
+    } else {
+        MeshOutput::Fixed {
+            output: evaluated.candidate.outputs.swap_remove(skin_ordinal),
+            revision,
+        }
+    };
     Ok(CaptureMesh {
         generation: *cache.generation(),
         skin_ordinal,
@@ -444,14 +502,7 @@ fn select_mesh(
         renderer_identity: capture_identity(&source.renderer)?,
         mesh_identity: capture_identity(&source.mesh)?,
         world,
-        revision: frame.revision(),
-        // The entire ordered pair and its reservation totals have succeeded.
-        // Move only the selected storage out; the other mesh drops with the candidate.
-        output: evaluated.candidate.outputs.swap_remove(skin_ordinal),
-        triangles: evaluated
-            .definition
-            .meshes
-            .swap_remove(skin_ordinal)
-            .triangles,
+        output,
+        triangles,
     })
 }

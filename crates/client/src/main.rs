@@ -80,6 +80,13 @@ struct Args {
     /// Explicit unparented node whose local origin marks the feet.
     #[arg(long, requires = "character_world_cache", value_parser = clap::value_parser!(u16).range(0..=255))]
     character_world_root: Option<u16>,
+    /// Diagnostic native local-axis swing on a non-root node, measured in 60 Hz ticks.
+    #[arg(
+        long,
+        requires = "character_world_cache",
+        value_name = "NODE,AXIS,DEGREES,PEAK_TICKS"
+    )]
+    character_pose_swing: Option<character_cpu::SwingSpec>,
     /// Fixed world-space observer, independent of the player's normal eye.
     #[arg(
         long,
@@ -493,15 +500,18 @@ struct App {
 }
 
 impl App {
-    fn presentation_feet(&self) -> Vec3 {
+    fn presentation_alpha(&self) -> f64 {
         // Scripted GPU probes deliberately use one whole tick per frame. Real
         // presentation interpolates the last two completed 60Hz physics states.
-        let alpha = if self.args.player_smoke && !self.args.realtime_player_smoke {
+        if self.args.player_smoke && !self.args.realtime_player_smoke {
             1.
         } else {
-            self.accumulator.as_secs_f64() * 60.
-        };
-        self.camera_motion.sample(alpha)
+            (self.accumulator.as_secs_f64() * 60.).clamp(0., 1.)
+        }
+    }
+
+    fn presentation_feet(&self) -> Vec3 {
+        self.camera_motion.sample(self.presentation_alpha())
     }
 
     fn camera_sample(&self, feet: Vec3) -> (Vec3, bool) {
@@ -899,7 +909,8 @@ impl App {
         };
         self.camera_height
             .update(self.player.eye_height(), camera_dt);
-        let feet = self.presentation_feet();
+        let alpha = self.presentation_alpha();
+        let feet = self.camera_motion.sample(alpha);
         let (eye, clamped) = self.camera_sample(feet);
         self.audio_listener = eye.to_array();
         self.camera_ceiling_clamps += u64::from(clamped);
@@ -945,6 +956,7 @@ impl App {
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         self.geometry.update(&self.world)?;
         let outcome = if let Some(preview) = &mut self.preview {
+            preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
             r.draw(&self.geometry, eye, eye + forward, capture)?

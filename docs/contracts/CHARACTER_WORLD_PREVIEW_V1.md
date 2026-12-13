@@ -1,13 +1,13 @@
 # CHARACTER_WORLD_PREVIEW_V1
 
-B2B2E adds an opt-in, finite scene diagnostic to native-client. It draws one CPU-deformed mesh with the existing scene and depth pass. Standard gameplay, capture, CPU diagnostic and one-shot framing remain separate. The fixed observer does not follow the player. There is no gameplay camera, stance pose, animation, automatic LOD or character material selection here.
+B2B2E adds an opt-in, finite scene diagnostic to native-client. It draws one CPU-deformed mesh with the existing scene and depth pass. Standard gameplay, capture, CPU diagnostic and one-shot framing remain separate. The fixed observer does not follow the player. The default pose stays static. An optional local-axis diagnostic is described below. There is no gameplay camera, stance pose, clip playback, automatic LOD or material selection here.
 
 ## Placement
 
 The input is an existing admitted UPOSCHR1 plus a required generation, ordinal and caller-selected root. Only one parentless node with exactly unit scale is accepted. A root is an explicit test anchor. This check by itself cannot establish foot contact, the authored forward axis or the intended gameplay parent.
 
 1. Validate all original transforms and both skins. For this path alone replace the sole root translation and rotation by identity **before** f32 evaluation of descendants. Since every node belongs to that root, this factors out the same rigid transform from all palettes. It avoids subtracting two distant rounded positions. The immutable input, skin weights, bind transforms, winding conversion and generation remain unchanged.
-2. Select that root for every ordered mesh. A failure even on the last unselected mesh prevents publication. Deform once with the serialized descendants. Install one plan, keep its handle across swapchain changes. Indices upload once. CHARACTER_DRAW_V1 still uploads local positions on every submission. The revision is local metadata and cannot justify skipping an upload.
+2. Select that root for every ordered mesh. A failure even on the last unselected mesh prevents publication. By default deform once with the serialized descendants. Install one plan, keep its handle across swapchain changes. Indices upload once. CHARACTER_DRAW_V1 still uploads local positions on every submission. The revision is local metadata and cannot justify skipping an upload.
 3. Draw with column vectors and `T(presentation_feet) * Ry(-yaw)`. Native forward is −Z at zero yaw and +X at positive π/2. Pitch and eye height do not rotate or offset the mesh. The visual origin uses the exact same fixed-step interpolation sample as the eye query. One-tick scripted checks use the latest completed state. There is no correction from a bounding box.
 4. The explicit view uses `--character-observer=X,Y,Z,TX,TY,TZ`, a fixed eye and target in native coordinates. Each component is finite and bounded by 100000 in magnitude. Coincident and near-vertical views fail. In JSON, `player.camera_position` remains the controller eye, and `character_world.observer_eye` and `observer_target` give the rendered view. Top-level camera interpolation describes the controller sample.
 
@@ -37,3 +37,42 @@ if ($LASTEXITCODE) { throw 'Silhouette verification failed' }
 ```
 
 The unobstructed view assumes the authored demo spawn and 20 scripted ticks of forward speed 7 at 60 Hz. The independent f64 checker uses the original synthetic local points and expected feet, with a two-pixel uncertainty near projected triangle edges. It checks all definite interior and exterior pixels, bounding box, distributed controls and opaque tint. `--self-test` separately rejects a frozen marker, doubled motion and translation, a retained root transform, wrong yaw sign and one extraneous tint pixel. Depth reversal with a foreground object is checked separately by GPU-019.
+
+## Optional pose update in the world loop
+
+Use `--character-pose-swing NODE,AXIS,DEGREES,PEAK_TICKS` only with the bounded world preview. This is a geometric test. It makes no claim about a game's authored rig semantics, gait, clip playback, bone mapping or choice of material. Without this option the one-shot behavior and JSON stay unchanged.
+
+- Pick an existing non-root node at index 0 through 255. The local axis is lowercase `x`, `y` or `z`. A signed peak angle must be finite, at most 180 degrees in magnitude and nonzero after conversion to a half angle in radians. A half period takes 1 through 30000 simulation ticks.
+- The controller and pose use the same presentation fraction. For zero completed ticks use the rest pose. Otherwise sample at `ticks - 1 + alpha`, with alpha equal to 1 in the deterministic probe. Reduce the integer tick modulo twice the half period before adding the fraction. No time accumulates from redraw attempts or GPU presentation count. A real-time retry can legitimately see a later simulation time.
+- The three native [Hermite keys](NATIVE_SCALAR_HERMITE_V1.md) are 0, the requested angle and 0, with zero slopes at normalized times 0, 1 and 2. Reflect the original translation and rotation into native space once. Apply `T · R · Rdelta · S` from the saved input on each changed angle. Use the original local matrix exactly at zero. Only the observer placement handles the root.
+- [SKINNED_UPDATE_V1](SKINNED_UPDATE_V1.md) evaluates all ordered meshes before the selected positions become visible. A failed deformation restores the changed local transform, leaves sampling metadata and committed CPU data intact and terminates the diagnostic without publishing a PNG. A failure during GPU submission still aborts the run. There is no transactional rollback of GPU submissions.
+- Reuse the CPU revision on a repeated angle. Draw with the existing installation and upload positions for each submission, including after a swapchain rebuild. The selected indices move to the plan at startup. Other CPU indices are discarded. The cache is released, while prepared geometry, the instance, ordered outputs and their scratch storage survive only in the opt-in moving path. This path adds one fixed state allocation and three engine-owned keys. No per-sample vertex array, pose, thread pool or report object is created on success.
+- Only a successful final capture adds `character_world.pose_sample` and sets `pose_policy` to `DiagnosticLocalSwing`. The sample lists the node, track, completed ticks, fraction, final angle, number of evaluated skins, reused samples, local rig revision, boxed state size and logical key bytes. The local revision starts at 1 for the validated rest pose. It is independent of the number of GPU uploads. These byte counts exclude referenced storage and allocator overhead.
+
+### Reproduce a half cycle with authored geometry
+
+Use the Python and validation layer paths set above. The first scripted tick moves forward, then the feet stay fixed for these 12 ticks. The stationary and rotating pieces share no vertices. No game installation or installed cache is needed.
+
+```powershell
+$root = 'D:\UnturnedRust\agents\agent-1'
+$name = 'swing-' + [guid]::NewGuid().ToString('N')
+$file = "$root\outputs\$name.bin"
+$meta = "$root\outputs\$name-fixture.json"
+& $py -B tools/qa/pose_fixture.py $file | Set-Content -Encoding utf8 $meta
+if ($LASTEXITCODE) { throw 'Fixture failed' }
+$key = (Get-Content -Raw $meta | ConvertFrom-Json).generation
+$run = @('run','--locked','--release','-p','native-client','--bin','native-client','--',
+  '--validation','--frames','12','--player-smoke','--smoke-move-ticks','1','--recreate-at-frame','6',
+  '--character-world-cache',$file,'--character-expected-generation',$key,
+  '--character-skin-ordinal','0','--character-world-root','0',
+  '--character-observer=0,1.3,14,0,1.3,10','--character-pose-swing','1,z,60,12',
+  '--character-png',"$name.png")
+$env:VK_LAYER_VALIDATE_SYNC = '1'
+$env:VK_VALIDATION_VALIDATE_SYNC = '1'
+& ./tools/dev.ps1 -Agent 1 -Jobs 5 -Gpu -VulkanLayerPath $layer -CargoArgs $run > "$root\outputs\$name.json"
+if ($LASTEXITCODE) { throw 'Pose preview failed' }
+& $py -B tools/qa/verify_pose_swing.py $meta "$root\outputs\$name.json" "$root\outputs\$name.png" --angle 60 --ordinal 0
+if ($LASTEXITCODE) { throw 'Pose projection failed' }
+```
+
+With new filenames for each run, 6, 12 and 24 scripted ticks give angles of 30, 60 and 0 degrees. Use a recreate index smaller than the selected run length. The verifier derives the target geometry from the independently supplied angle, native fixture points and logged camera and foot placement. It accepts differences within one pixel of an outer edge and requires visible controls on each piece. It assumes zero yaw, unique tint, no occlusion and this synthetic fixture. To test the placement itself, compare the logged coordinates against an independent control.

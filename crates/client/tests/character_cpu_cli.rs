@@ -496,3 +496,58 @@ fn world_rejects_bad_inputs_before_window_creation_and_preserves_destinations() 
     assert_eq!(fs::read(dir.path().join("world.png")).unwrap(), b"keep");
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
 }
+
+#[test]
+fn swing_requires_world_and_rejects_bad_tracks_before_window_creation() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut data = fixtures::fixture();
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].scale_bits = [1_f32.to_bits(); 3];
+    let key = write_cache(dir.path(), data);
+    let flag = "--character-pose-swing";
+    failure(
+        client(dir.path())
+            .args([flag, "1,z,30,8"])
+            .output()
+            .unwrap(),
+        2,
+    );
+    for value in [
+        "",
+        "1,y,90",
+        "1,x,30,1,1",
+        "256,x,30,5",
+        "1,w,45,2",
+        "1,x,NaN,3",
+        "1,y,5e-44,3",
+        "1,x,-inf,3",
+        "1,z,181,4",
+        "1,y,0,9",
+        "2,x,45,0",
+        "1,z,-60,30001",
+    ] {
+        failure(
+            client(dir.path())
+                .args(world_args(&key))
+                .args([flag, value])
+                .output()
+                .unwrap(),
+            2,
+        );
+    }
+    for (value, message) in [
+        ("3,x,90,4", "non-root"),
+        ("4,z,-90,4", "outside the skeleton"),
+    ] {
+        let err = failure(
+            client(dir.path())
+                .args(world_args(&key))
+                .args([flag, value])
+                .output()
+                .unwrap(),
+            1,
+        );
+        assert!(err.contains(message), "{err}");
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}

@@ -1,6 +1,6 @@
 //! One-shot CPU diagnostic using an already exported native character cache.
 mod bridge;
-pub(crate) use bridge::CaptureMesh;
+pub(crate) use bridge::{CaptureMesh, SwingSpec};
 #[cfg(test)]
 mod tests;
 
@@ -195,7 +195,8 @@ pub(crate) fn prepare_world(
     root: u16,
     expected_generation: [u8; 32],
     skin_ordinal: usize,
+    swing: Option<SwingSpec>,
 ) -> Result<CaptureMesh, String> {
     let cache = load(path, Some(expected_generation))?;
-    bridge::select_for_world(&cache, root, skin_ordinal)
+    bridge::select_for_world(&cache, root, skin_ordinal, swing)
 }

@@ -79,7 +79,7 @@ pub(crate) fn run(mut mesh: CaptureMesh, destination: &Path, validation: bool) -
         "mesh_identity": identity(&mesh.mesh_identity),
         "frame_policy": "CallerSelectedDiagnosticNodeFrame",
         "pose_policy": "SerializedDefaultsBeforeRuntime",
-        "local_instance_revision": mesh.revision,
+        "local_instance_revision": mesh.revision()?,
         "vertices": vertices, "triangle_indices": index_count,
         "requested_extent": REQUESTED, "extent": rendered.extent,
         "eye": rendered.eye, "target": rendered.target, "tint": TINT, "clear": CLEAR,

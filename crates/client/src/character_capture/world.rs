@@ -87,6 +87,7 @@ impl Preview {
             args.character_expected_generation
                 .ok_or("Missing generation")?,
             args.character_skin_ordinal.ok_or("Missing skin ordinal")?,
+            args.character_pose_swing,
         )?;
         let observer = args.character_observer.ok_or("Missing observer")?;
         let output = StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?;
@@ -108,6 +109,10 @@ impl Preview {
         Ok(())
     }
 
+    pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
+        Ok(self.mesh.sample_pose(ticks, alpha)?)
+    }
+
     pub(crate) fn draw(
         &mut self,
         renderer: &mut Renderer,
@@ -125,7 +130,7 @@ impl Preview {
         let handle = self.handle.as_ref().ok_or("Missing world mesh")?;
         let positions = [self.mesh.positions()?];
         let worlds = [placement(feet, yaw)?];
-        let frame = handle.frame(self.mesh.revision, &positions, &worlds)?;
+        let frame = handle.frame(self.mesh.revision()?, &positions, &worlds)?;
         let capture = (presented + 1 == self.limit).then_some(self.output.staged.as_path());
         let outcome = renderer.draw_with_character(
             Some(geometry),
@@ -170,7 +175,7 @@ impl Preview {
         }
         let (feet, yaw, extent) = self.last.ok_or("Missing final world frame")?;
         let png = image::inspect_world(&self.output.staged, extent)?;
-        let report = json!({
+        let mut report = json!({
             "schema": 1, "frame_policy": "SoleUnitRootAtPresentationFeet",
             "pose_policy": "SerializedDescendants", "cache_generation": character_cpu::hex(&self.mesh.generation),
             "root": self.mesh.frame_nodes[0], "selected_skin_ordinal": self.mesh.skin_ordinal,
@@ -180,6 +185,12 @@ impl Preview {
             "draw_attempts": self.attempts, "character_stats": stats, "png": png,
             "validation_warnings": warnings, "character_cleanup_losses": losses
         });
+        if let Some(mut sample) = self.mesh.pose_sample() {
+            // No further samples are taken after the last successful presentation.
+            sample["local_instance_revision"] = json!(self.mesh.revision()?);
+            report["pose_policy"] = json!("DiagnosticLocalSwing");
+            report["pose_sample"] = sample;
+        }
         self.output.publish()?;
         Ok(report)
     }

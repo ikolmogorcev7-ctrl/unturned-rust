@@ -84,7 +84,7 @@ impl App<'_> {
         let positions = [self.mesh.positions()?];
         let worlds = [self.mesh.world];
         let (eye, target) = frame_character(extent, &positions, &worlds)?;
-        let frame = handle.frame(self.mesh.revision, &positions, &worlds)?;
+        let frame = handle.frame(self.mesh.revision()?, &positions, &worlds)?;
         self.attempts += 1;
         let outcome = renderer.draw_with_character(None, eye, target, Some(self.png), &frame)?;
         if outcome.presented {
