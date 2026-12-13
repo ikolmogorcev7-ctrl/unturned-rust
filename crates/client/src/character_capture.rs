@@ -1,6 +1,8 @@
 //! One-shot capture of one CPU-deformed mesh. All inputs are in native space.
 mod artifact;
 mod image;
+#[cfg(test)]
+mod surface_input;
 mod window;
 pub(crate) mod world;
 
