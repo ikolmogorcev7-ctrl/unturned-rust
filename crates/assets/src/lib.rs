@@ -9,6 +9,7 @@ pub mod character_surface;
 pub mod character_uv;
 pub mod dependency_graph;
 pub mod import_map;
+pub mod joint_targets;
 #[cfg(feature = "import-bundles")]
 pub mod material_audit;
 #[cfg(feature = "import-bundles")]
