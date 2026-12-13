@@ -1,4 +1,4 @@
-"""Verify one unobstructed synthetic pose against an independently supplied angle.
+"""Verify a synthetic pose against an independently supplied axis and angle.
 
 python -B tools/qa/verify_pose_swing.py fixture.json report.json frame.png --angle 60 --ordinal 0
 
@@ -22,7 +22,8 @@ from b2b2d_png_oracle import ensure, read_bounded, require_vector
 from world_verify import project
 
 
-def posed_mesh(fixture, ordinal, angle):
+def posed_mesh(fixture, ordinal, angle, axis="z"):
+    ensure(axis in ("x", "y", "z"), "unexpected rotation axis")
     ensure(fixture["root"] == 0 and fixture["node"] == 1, "unexpected fixture nodes")
     px, py, pz = require_vector(fixture["pivot"], 3)
     ensure((px, py, pz) == (0, 1, 0), "unexpected fixture pivot")
@@ -45,8 +46,15 @@ def posed_mesh(fixture, ordinal, angle):
     for point, rotates in zip(points, moving):
         x, y, z = require_vector(point, 3)
         if rotates:
-            dx, dy = x - px, y - py
-            x, y = px + c*dx - s*dy, py + s*dx + c*dy
+            # Right-handed rotation about the authored native pivot, before
+            # perspective projection. Depth changes on both transverse axes.
+            dx, dy, dz = x - px, y - py, z - pz
+            if axis == "x":
+                y, z = py + c*dy - s*dz, pz + s*dy + c*dz
+            elif axis == "y":
+                x, z = px + c*dx + s*dz, pz - s*dx + c*dz
+            else:
+                x, y = px + c*dx - s*dy, py + s*dx + c*dy
         local.append((x, y, z))
     return local, faces, moving
 
@@ -118,7 +126,7 @@ def compare(points, faces, moving, extent, pixels):
                 max_edge_distance_px=worst, edge_margin_pixels=1)
 
 
-def verify(fixture, report, data, angle, ordinal):
+def verify(fixture, report, data, angle, ordinal, axis="z"):
     world = report["character_world"]
     ensure(re.fullmatch(r"[a-f0-9]{64}", fixture["generation"]) and
            world["cache_generation"] == fixture["generation"], "generation mismatch")
@@ -130,18 +138,18 @@ def verify(fixture, report, data, angle, ordinal):
     actual = sample["angle_degrees"]
     ensure(type(actual) in (float, int) and math.isfinite(angle) and math.isfinite(actual)
            and abs(actual - angle) <= 1e-4, "angle mismatch")
-    ensure(sample["node"] == fixture["node"] and sample["axis"] == "z", "node or axis mismatch")
+    ensure(sample["node"] == fixture["node"] and sample["axis"] == axis, "node or axis mismatch")
     ensure(sample["evaluated_skins"] == 2, "expected both ordered skins to be evaluated")
     extent = tuple(world["extent"])
     oracle.check_extent(extent)
     ensure(extent[0] <= 1024 and extent[1] <= 768, "extent outside preview limits")
-    local, faces, moving = posed_mesh(fixture, ordinal, angle)
+    local, faces, moving = posed_mesh(fixture, ordinal, angle, axis)
     ensure(world["vertices"] == len(local), "vertex count mismatch")
     points = project(extent, world["observer_eye"], world["observer_target"], world["feet"], 0, local)
     pixels = read_pixels(data, extent, world["png"])
     result = compare(points, faces, moving, extent, pixels)
     ensure(result["observed_tint_pixels"] == world["png"]["tint_candidates"], "tint count mismatch")
-    return dict(ordinal=ordinal, angle_degrees=angle, vertices=len(local), triangles=len(faces),
+    return dict(ordinal=ordinal, axis=axis, angle_degrees=angle, vertices=len(local), triangles=len(faces),
                 png_sha256=world["png"]["sha256"], **result)
 
 
@@ -150,12 +158,14 @@ def main():
     parser.add_argument("fixture")
     parser.add_argument("report")
     parser.add_argument("png")
+    parser.add_argument("--axis", choices=("x", "y", "z"), default="z")
     parser.add_argument("--angle", type=float, required=True)
     parser.add_argument("--ordinal", type=int, choices=(0, 1), required=True)
     args = parser.parse_args()
     return verify(json.loads(read_bounded(args.fixture, 65536)),
                   json.loads(read_bounded(args.report, 1048576)),
-                  read_bounded(args.png, oracle.MAX_PNG), args.angle, args.ordinal)
+                  read_bounded(args.png, oracle.MAX_PNG), args.angle,
+                  args.ordinal, args.axis)
 
 
 if __name__ == "__main__":

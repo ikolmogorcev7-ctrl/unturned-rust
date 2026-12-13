@@ -76,3 +76,9 @@ if ($LASTEXITCODE) { throw 'Pose projection failed' }
 ```
 
 With new filenames for each run, 6, 12 and 24 scripted ticks give angles of 30, 60 and 0 degrees. Use a recreate index smaller than the selected run length. The verifier derives the target geometry from the independently supplied angle, native fixture points and logged camera and foot placement. It accepts differences within one pixel of an outer edge and requires visible controls on each piece. It assumes zero yaw, unique tint, no occlusion and this synthetic fixture. To test the placement itself, compare the logged coordinates against an independent control.
+
+### Checking rotation in depth
+
+For a nonzero depth change, select ordinal 1 and replace the swing argument in the 12-tick example with `1,x,55,12`. Pass `--axis x --angle 55 --ordinal 1` to the verifier. Repeat with negative 55 degrees and with the Y axis, changing the client and verifier arguments together. Use a fresh output name each time. The verifier defaults to Z so existing calls keep the same meaning.
+
+The verifier takes the expected axis and angle from the test, checks the reported sample, rotates the moving points about the native pivot and projects the resulting depths. A positive quarter turn maps +Y to +Z about X, +Z to +X about Y and +X to +Y about Z. Only use poses with visible controls on both parts and nondegenerate projected faces. A silhouette alone cannot establish depth ordering between overlapping faces of the same tint.
