@@ -22,6 +22,8 @@ use std::{
     time::{Duration, Instant},
 };
 
+mod placement;
+
 const EXTENT: [u32; 2] = [160, 120];
 const MAX_ATTEMPTS: usize = 3;
 const MAX_PNG_BYTES: u64 = 256 * 1024;
