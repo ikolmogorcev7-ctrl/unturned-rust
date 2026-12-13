@@ -21,6 +21,7 @@ pub mod source;
 mod source_io;
 #[cfg(feature = "import-bundles")]
 pub mod surface_import;
+pub mod surface_payload;
 #[cfg(feature = "import-bundles")]
 pub mod surface_witness;
 pub mod terrain_effective;
