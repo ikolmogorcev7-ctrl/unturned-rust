@@ -1,0 +1,153 @@
+{
+  "task": "GPU-028",
+  "base": "d6500721254cfca3adac4c8ba7c976796aab1f201fcbc3f1f8f599a4fdcf3b95",
+  "initial_clean_head": "739e73d9495355591dec24c7f1eac4c71b379be56f23ba61e4eb1f0949c621e0",
+  "verified_source": "352cc6a445eaee1e03e2066c64a0ae68622f4e68eb0df822e849c940b1e40dfe",
+  "delivery_head_location": "draft PR metadata and local delivery receipt",
+  "base_ci": {
+    "pull_request": {
+      "run_id": 49172567511,
+      "success": 4
+    },
+    "push": {
+      "run_id": 49172563640,
+      "success": 3
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "fast_forward": "git merge --ff-only d6500721254cfca3adac4c8ba7c976796aab1f201fcbc3f1f8f599a4fdcf3b95",
+    "targeted": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_input::','--','--nocapture')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    "workspace": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--workspace','--locked')",
+    "release": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('build','--release','--workspace','--locked')",
+    "ownership_cases": "./tools/tests/check-ownership.Tests.ps1",
+    "scope": "./tools/check-ownership.ps1 -BaseRef d6500721254cfca3adac4c8ba7c976796aab1f201fcbc3f1f8f599a4fdcf3b95 -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-028'",
+    "whitespace": "git diff --check d6500721254cfca3adac4c8ba7c976796aab1f201fcbc3f1f8f599a4fdcf3b95 HEAD"
+  },
+  "source_git_blobs": [
+    {
+      "path": "crates/client/src/character_capture.rs",
+      "git_blob": "4fefad2d7fb12cca52aa36e85d221f68d41aa2ae057bff3df736db027d68c277"
+    },
+    {
+      "path": "crates/client/src/character_capture/surface_input.rs",
+      "git_blob": "de255bbfad84fed2681b5b710d00a485deac8a0961e8a3c609760730c461298a"
+    },
+    {
+      "path": "crates/client/src/character_capture/surface_input/tests.rs",
+      "git_blob": "2b39590ed0c62932c753d50a078fd50f6e1153d59883e44f06a10641ba29a14a"
+    }
+  ],
+  "fixture": {
+    "vertices": [
+      4,
+      4
+    ],
+    "uv0_layout": "in vertex order, two native-endian f32 components per vertex",
+    "image_layout": "opaque sRGB RGBA8, tightly packed top-first rows",
+    "image_keys": {
+      "method": "Independent .NET SHA-256 of width u32 LE, height u32 LE, and exact top-first RGBA8",
+      "level_0": "fa9ef930d79ffd75855d2fbd4a51b2ef2fb35d8fc1cd036ee7fa8733c0dd396c",
+      "level_1": "a792250795d3914d9d428fb19a197fc781a91c6c00973d9a9c846842810b469d",
+      "old_level_0": "be3845896d3ea00bd96f52e2c30adf15c5248339261a6a0db206367219f847e1"
+    }
+  },
+  "measurements": {
+    "levels": [
+      {
+        "dimensions": [
+          3,
+          2
+        ],
+        "ordinal": 0,
+        "payload_bytes": 56,
+        "pixel_bytes": 24,
+        "post_drop_reads": 4,
+        "reservations": 1,
+        "reserved_bytes": 56,
+        "uv0_bytes": 32
+      },
+      {
+        "dimensions": [
+          2,
+          3
+        ],
+        "ordinal": 1,
+        "payload_bytes": 56,
+        "pixel_bytes": 24,
+        "post_drop_reads": 4,
+        "reservations": 1,
+        "reserved_bytes": 56,
+        "uv0_bytes": 32
+      }
+    ],
+    "rejected": [
+      {
+        "cross_level_and_count": 7,
+        "reservations": 0
+      },
+      {
+        "image_key_mismatches": 3,
+        "reservations": 0
+      },
+      {
+        "identity_field_mutations": 10,
+        "reservations": 0
+      }
+    ],
+    "cases_rejected_before_reserve": 20
+  },
+  "local": {
+    "targeted": {
+      "passed": 4,
+      "failed": 0,
+      "ignored": 0
+    },
+    "ownership_suite": {
+      "passed": 941
+    },
+    "gpu_lock": "not requested",
+    "outputs": "D:/UnturnedRust/agents/agent-3/outputs/gpu028",
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "workspace": {
+      "groups": 39,
+      "passed": 1608,
+      "failed": 0,
+      "ignored": 69
+    },
+    "release": "PASS",
+    "logs": [
+      {
+        "name": "fmt.log",
+        "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      },
+      {
+        "name": "clippy.log",
+        "sha256": "2238ea76dc7b6a44eabf02dc16d4d9bb0a2934c53441790b29507a0d40e1b782"
+      },
+      {
+        "name": "workspace.log",
+        "sha256": "2cc842cc3ed2b927b7fcf024dba889fade86ccb7c7dd1bc8425d31626e08659d"
+      },
+      {
+        "name": "release.log",
+        "sha256": "d9657ead5aeebb890fa6857b6341346dea07dd7c08b3090cbbb262d34ae51448"
+      },
+      {
+        "name": "targeted.log",
+        "sha256": "1169682247ee4423bffda971dd8a5f776a3e870e51a8853c1a749c5a38a5a5c3"
+      },
+      {
+        "name": "ownership-cases.log",
+        "sha256": "25aec34ad5e01f45ff892280888f97b05f47f381039412700b62d0a678fc90c0"
+      }
+    ]
+  },
+  "not_run": [
+    "Vulkan, GPU verification or windows locally; assignment is CPU-only",
+    "file loading, production installation or sampling, original assets"
+  ]
+}
