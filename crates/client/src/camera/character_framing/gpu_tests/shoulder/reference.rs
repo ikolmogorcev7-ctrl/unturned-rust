@@ -240,13 +240,14 @@ impl Camera {
         let ray = self.ray(pixel);
         let depths: [Option<f64>; 2] = std::array::from_fn(|mesh| {
             INDICES[mesh]
-                .chunks_exact(3)
-                .filter_map(|indices| {
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .filter_map(|&indices| {
                     intersect(
                         self.eye,
                         ray,
-                        [indices[0], indices[1], indices[2]]
-                            .map(|index| scene[mesh][index as usize]),
+                        indices.map(|index| scene[mesh][index as usize]),
                     )
                 })
                 .min_by(f64::total_cmp)
