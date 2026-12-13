@@ -2,6 +2,7 @@
 mod artifact;
 mod image;
 mod window;
+pub(crate) mod world;
 
 use crate::character_cpu::CaptureMesh;
 use crate::renderer::{CharacterMeshInput, CharacterPlan, Renderer};
@@ -34,10 +35,9 @@ fn identity(object: &ObjectIdentity) -> Value {
     })
 }
 
-pub(crate) fn run(mut mesh: CaptureMesh, destination: &Path, validation: bool) -> Result<Value> {
+fn build_plan(mesh: &mut CaptureMesh) -> Result<(Arc<CharacterPlan>, usize)> {
     let indices = mesh.take_indices();
     let index_count = indices.len();
-    let frame_nodes = &mesh.frame_nodes[..mesh.skin_count];
     let vertices = mesh.positions()?.len();
     let plan = Arc::new(CharacterPlan::new(
         mesh.generation,
@@ -47,7 +47,13 @@ pub(crate) fn run(mut mesh: CaptureMesh, destination: &Path, validation: bool) -
             tint: TINT,
         }],
     )?);
-    drop(indices); // CharacterPlan owns its copy for the entire draw.
+    Ok((plan, index_count))
+}
+
+pub(crate) fn run(mut mesh: CaptureMesh, destination: &Path, validation: bool) -> Result<Value> {
+    let (plan, index_count) = build_plan(&mut mesh)?;
+    let vertices = mesh.positions()?.len();
+    let frame_nodes = &mesh.frame_nodes[..mesh.skin_count];
     let output = artifact::StagedPng::new(destination)?;
     // The window and Renderer are both destroyed before teardown counters are read.
     let rendered = window::render(&mesh, plan, &output.staged, validation)?;

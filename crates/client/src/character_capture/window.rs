@@ -44,7 +44,7 @@ struct App<'a> {
     result: Option<Result<Rendered>>,
 }
 
-fn check_extent(extent: [u32; 2]) -> Result<()> {
+pub(super) fn check_extent(extent: [u32; 2]) -> Result<()> {
     if extent.contains(&0) || extent[0] > MAX_EXTENT[0] || extent[1] > MAX_EXTENT[1] {
         return Err(format!("Character capture extent is out of bounds: {extent:?}").into());
     }

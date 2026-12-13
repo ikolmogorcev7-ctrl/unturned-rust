@@ -1,0 +1,215 @@
+//! Fixed observer for bounded world-space diagnostics. The controller, eye
+//! queries and audio listener keep using the normal first-person simulation.
+use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
+use crate::{
+    Args, SceneGeometry,
+    character_cpu::{self, CaptureMesh},
+    renderer::{CharacterHandle, DrawOutcome, Renderer},
+};
+use glam::{Quat, Vec3};
+use native_engine::rig::Affine;
+use serde_json::{Value, json};
+use std::str::FromStr;
+
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Observer {
+    eye: Vec3,
+    target: Vec3,
+}
+
+impl FromStr for Observer {
+    type Err = &'static str;
+
+    fn from_str(raw: &str) -> std::result::Result<Self, Self::Err> {
+        const INVALID: &str = "Expected six finite observer coordinates in -100000..100000";
+        let mut tokens = raw.split(',');
+        let mut values = [0_f32; 6];
+        for value in &mut values {
+            *value = tokens.next().ok_or(INVALID)?.parse().map_err(|_| INVALID)?;
+            if !value.is_finite() || value.abs() > 100_000.0 {
+                return Err(INVALID);
+            }
+        }
+        if tokens.next().is_some() {
+            return Err(INVALID);
+        }
+        let [x, y, z, tx, ty, tz] = values;
+        let eye = Vec3::new(x, y, z);
+        let target = Vec3::new(tx, ty, tz);
+        let direction = (target - eye).normalize_or_zero();
+        if direction.cross(Vec3::Y).length_squared() < 1e-6 {
+            return Err("Observer needs a nonvertical viewing direction");
+        }
+        Ok(Self { eye, target })
+    }
+}
+
+fn placement(feet: Vec3, yaw: f32) -> Result<Affine> {
+    // At positive yaw, the controller turns its forward -Z toward +X.
+    Ok(Affine::from_trs(
+        feet.to_array(),
+        Quat::from_rotation_y(-yaw).to_array(),
+        [1.; 3],
+    )?)
+}
+
+pub(crate) struct Preview {
+    mesh: CaptureMesh,
+    observer: Observer,
+    output: StagedPng,
+    handle: Option<CharacterHandle>,
+    attempts: u64,
+    limit: u64,
+    last: Option<(Vec3, f32, [u32; 2])>,
+}
+
+impl Preview {
+    pub(crate) fn prepare(args: &Args) -> Result<Option<Self>> {
+        let Some(path) = &args.character_world_cache else {
+            return Ok(None);
+        };
+        let limit = args.frames.ok_or("Missing frame count")?;
+        if limit > 60_000 {
+            return Err("World preview is limited to 60000 presented frames".into());
+        }
+        check_extent([args.width, args.height])?;
+        let mesh = character_cpu::prepare_world(
+            path,
+            args.character_world_root.ok_or("Missing world root")?,
+            args.character_expected_generation
+                .ok_or("Missing generation")?,
+            args.character_skin_ordinal.ok_or("Missing skin ordinal")?,
+        )?;
+        let observer = args.character_observer.ok_or("Missing observer")?;
+        let output = StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?;
+        Ok(Some(Self {
+            mesh,
+            observer,
+            output,
+            handle: None,
+            attempts: 0,
+            limit,
+            last: None,
+        }))
+    }
+
+    pub(crate) fn install(&mut self, renderer: &mut Renderer) -> Result<()> {
+        check_extent(renderer.dimensions())?;
+        let (plan, _) = build_plan(&mut self.mesh)?;
+        self.handle = Some(renderer.install_character(plan)?);
+        Ok(())
+    }
+
+    pub(crate) fn draw(
+        &mut self,
+        renderer: &mut Renderer,
+        geometry: &SceneGeometry,
+        feet: Vec3,
+        yaw: f32,
+        presented: u64,
+    ) -> Result<DrawOutcome> {
+        let extent = renderer.dimensions();
+        check_extent(extent)?;
+        if self.attempts - presented >= 8 {
+            return Err("Too many missed world preview presentations".into());
+        }
+        self.attempts += 1;
+        let handle = self.handle.as_ref().ok_or("Missing world mesh")?;
+        let positions = [self.mesh.positions()?];
+        let worlds = [placement(feet, yaw)?];
+        let frame = handle.frame(self.mesh.revision, &positions, &worlds)?;
+        let capture = (presented + 1 == self.limit).then_some(self.output.staged.as_path());
+        let outcome = renderer.draw_with_character(
+            Some(geometry),
+            self.observer.eye,
+            self.observer.target,
+            capture,
+            &frame,
+        )?;
+        if outcome.presented && capture.is_some() {
+            self.last = Some((feet, yaw, extent));
+        }
+        Ok(outcome)
+    }
+
+    pub(crate) fn complete(&self, renderer: &mut Renderer) -> Result<Value> {
+        renderer.finish_character()?;
+        let stats = renderer.character_stats();
+        if renderer.character_installations() != 1
+            || stats.mesh_count != 1
+            || stats.index_uploads != 1
+            || stats.completed_frames < self.limit
+            || stats.completed_frames > self.attempts
+            || stats.submitted_frames != stats.completed_frames
+            || stats.submitted_draws != stats.completed_frames
+            || stats.completed_draws != stats.completed_frames
+            || stats.position_frame_uploads != stats.completed_frames
+        {
+            return Err("Unexpected world mesh upload or completion counters".into());
+        }
+        Ok(serde_json::to_value(stats)?)
+    }
+
+    pub(crate) fn publish(self, stats: Value) -> Result<Value> {
+        let errors = Renderer::validation_errors();
+        let warnings = Renderer::validation_warnings();
+        let losses = Renderer::character_cleanup_losses();
+        if errors != 0 || warnings != 0 || losses != 0 {
+            return Err(format!(
+                "World preview teardown errors={errors} warnings={warnings} losses={losses}"
+            )
+            .into());
+        }
+        let (feet, yaw, extent) = self.last.ok_or("Missing final world frame")?;
+        let png = image::inspect_world(&self.output.staged, extent)?;
+        let report = json!({
+            "schema": 1, "frame_policy": "SoleUnitRootAtPresentationFeet",
+            "pose_policy": "SerializedDescendants", "cache_generation": character_cpu::hex(&self.mesh.generation),
+            "root": self.mesh.frame_nodes[0], "selected_skin_ordinal": self.mesh.skin_ordinal,
+            "vertices": self.mesh.positions()?.len(), "tint": TINT,
+            "feet": feet.to_array(), "yaw_radians": yaw, "extent": extent,
+            "observer_eye": self.observer.eye.to_array(), "observer_target": self.observer.target.to_array(),
+            "draw_attempts": self.attempts, "character_stats": stats, "png": png,
+            "validation_warnings": warnings, "character_cleanup_losses": losses
+        });
+        self.output.publish()?;
+        Ok(report)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn positive_yaw_turns_forward_toward_positive_x_around_the_feet() {
+        let feet = Vec3::new(4., -2., 11.);
+        let world = placement(feet, std::f32::consts::FRAC_PI_2).unwrap();
+        for (local, expected) in [
+            ([0.; 3], feet),
+            ([0., 0., -1.], feet + Vec3::X),
+            ([2., 3., 0.], feet + Vec3::new(0., 3., 2.)),
+        ] {
+            let actual = Vec3::from_array(world.transform_point(local).unwrap());
+            assert!(actual.distance(expected) < 1e-5);
+        }
+        assert!(placement(feet, f32::NAN).is_err());
+    }
+
+    #[test]
+    fn observer_requires_bounded_coordinates_and_a_well_defined_right_axis() {
+        for raw in [
+            "0,1,2,3,4",
+            "0,1,2,3,4,5,6",
+            "NaN,0,0,1,2,3",
+            "0,0,0,inf,1,2",
+            "0,0,0,0,0,0",
+            "0,1,0,0,2,0",
+            "0,0,0,1,100000,0",
+            "100001,0,0,1,1,1",
+        ] {
+            assert!(raw.parse::<Observer>().is_err(), "{raw}");
+        }
+        assert!("-4,2,14,0,1,10".parse::<Observer>().is_ok());
+    }
+}

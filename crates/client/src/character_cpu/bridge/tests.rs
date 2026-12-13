@@ -35,7 +35,8 @@ fn ordered_bind_and_noncommuting_ancestor_transform_match_independent_local_and_
     let generation = *cache.generation();
     preflight(&cache, &FRAMES).unwrap();
     let mut budget = Budget::default();
-    let definition = NativeRigDefinition::new(&cache, &FRAMES, &mut budget).unwrap();
+    let definition =
+        NativeRigDefinition::new(&cache, &FRAMES, Origin::Serialized, &mut budget).unwrap();
     let mut candidate = Candidate::new(&definition, &mut budget).unwrap();
     candidate.deform(&definition).unwrap();
     let frame = candidate.instance.frame().unwrap();
@@ -75,7 +76,8 @@ fn each_skin_deforms_in_its_own_caller_selected_frame() {
     let frames = [2, 3];
     preflight(&cache, &frames).unwrap();
     let mut budget = Budget::default();
-    let definition = NativeRigDefinition::new(&cache, &frames, &mut budget).unwrap();
+    let definition =
+        NativeRigDefinition::new(&cache, &frames, Origin::Serialized, &mut budget).unwrap();
     let mut candidate = Candidate::new(&definition, &mut budget).unwrap();
     candidate.deform(&definition).unwrap();
     let frame = candidate.instance.frame().unwrap();
@@ -176,7 +178,8 @@ fn second_deformation_overflow_drops_even_a_successfully_deformed_first_skin() {
     let cache = checked(data);
     preflight(&cache, &FRAMES).unwrap();
     let mut budget = Budget::default();
-    let definition = NativeRigDefinition::new(&cache, &FRAMES, &mut budget).unwrap();
+    let definition =
+        NativeRigDefinition::new(&cache, &FRAMES, Origin::Serialized, &mut budget).unwrap();
     let mut candidate = Candidate::new(&definition, &mut budget).unwrap();
     let error = candidate.deform(&definition).unwrap_err();
     assert!(
@@ -276,4 +279,57 @@ fn independent_calls_have_local_revision_one_and_deterministic_metadata() {
     let result = evaluate(&checked(one), &[2]).unwrap();
     assert_eq!(result.skin_count, 1);
     assert_eq!(result.skins[0].padding_pairs, 6);
+}
+
+#[test]
+fn world_mesh_is_relative_to_the_sole_root_before_f32_composition() {
+    let mut data = identity_fixture();
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].translation_bits = [1e6_f32, -1e6, 1e6].map(f32::to_bits);
+    data.nodes[3].rotation_bits = [0_f32, 1., 0., 0.].map(f32::to_bits);
+    for node in &mut data.nodes[..2] {
+        node.translation_bits = [0.015625_f32, 0.25, 0.5].map(f32::to_bits);
+    }
+    let cache = checked(data);
+    for ordinal in 0..2 {
+        let mesh = select_for_world(&cache, 3, ordinal).unwrap();
+        assert_eq!(mesh.world.to_cols(), Affine::IDENTITY.to_cols());
+        assert_eq!(mesh.frame_nodes, [3, 3]);
+        for (src, dst) in cache.data().skins[ordinal]
+            .positions_bits
+            .iter()
+            .zip(mesh.positions().unwrap())
+        {
+            let [x, y, z] = src.map(f32::from_bits);
+            assert_eq!(*dst, [x + 0.015625, y + 0.25, -z - 0.5]);
+        }
+    }
+    assert!(select_for_world(&cache, 0, 0).is_err());
+    assert!(select_for_world(&cache, 4, 0).is_err());
+    assert!(select_for_world(&cache, 3, 2).is_err());
+}
+
+#[test]
+fn world_preview_rejects_forests_scaled_roots_and_a_bad_unselected_skin() {
+    let mut data = identity_fixture();
+    assert!(
+        select_for_world(&checked(data.clone()), 3, 0)
+            .unwrap_err()
+            .contains("sole")
+    );
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].scale_bits[1] = 2_f32.to_bits();
+    assert!(
+        select_for_world(&checked(data.clone()), 3, 0)
+            .unwrap_err()
+            .contains("unit-scale")
+    );
+    data.nodes[3].scale_bits[1] = 1_f32.to_bits();
+    data.skins[1].bind_rows_bits[0][0] = 1e35_f32.to_bits();
+    data.skins[1].positions_bits[2][0] = 1e5_f32.to_bits();
+    assert!(
+        select_for_world(&checked(data), 3, 0)
+            .unwrap_err()
+            .contains("deformation skin 1")
+    );
 }

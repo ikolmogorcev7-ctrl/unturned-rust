@@ -27,10 +27,7 @@ fn matches_rgb(pixel: &[u8; 4], color: &[u8; 3]) -> bool {
         .all(|(&a, &b)| a.abs_diff(b) <= 2)
 }
 
-/// Validate the locally produced transport and count the two known opaque
-/// colors. Independent geometric coverage is checked against the source cache
-/// by the acceptance oracle, without deriving expected points from these pixels.
-pub(super) fn inspect(path: &Path, extent: [u32; 2]) -> Result<Value> {
+fn decode(path: &Path, extent: [u32; 2]) -> Result<(Vec<u8>, Vec<u8>)> {
     let mut input = File::open(path)?;
     let len = input.metadata()?.len();
     if len == 0 || len > MAX_ENCODED {
@@ -67,6 +64,29 @@ pub(super) fn inspect(path: &Path, extent: [u32; 2]) -> Result<Value> {
         return Err("Incomplete character PNG".into());
     }
     reader.finish()?;
+    Ok((bytes, rgba))
+}
+
+// A world can legitimately hide or clip the whole mesh. Report color
+// candidates, leaving visibility to an independent, scene-specific oracle.
+pub(super) fn inspect_world(path: &Path, extent: [u32; 2]) -> Result<Value> {
+    let (bytes, rgba) = decode(path, extent)?;
+    let tint = [srgb(TINT[0]), srgb(TINT[1]), srgb(TINT[2])];
+    let candidates = rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .filter(|p| matches_rgb(p, &tint))
+        .count();
+    Ok(json!({"bytes": bytes.len(), "sha256": sha256(&bytes), "tint_candidates": candidates}))
+}
+
+/// Validate the locally produced transport and count the two known opaque
+/// colors. Independent geometric coverage is checked against the source cache
+/// by the acceptance oracle, without deriving expected points from these pixels.
+pub(super) fn inspect(path: &Path, extent: [u32; 2]) -> Result<Value> {
+    let (bytes, rgba) = decode(path, extent)?;
+    let raw_bytes = rgba.len();
     let tint = [srgb(TINT[0]), srgb(TINT[1]), srgb(TINT[2])];
     let clear = [srgb(CLEAR[0]), srgb(CLEAR[1]), srgb(CLEAR[2])];
     let mut tint_pixels = 0usize;
@@ -98,7 +118,7 @@ pub(super) fn inspect(path: &Path, extent: [u32; 2]) -> Result<Value> {
         return Err("Insufficient character coverage or non-background frame border".into());
     }
     Ok(json!({
-        "bytes": len, "sha256": sha256(&bytes),
+        "bytes": bytes.len(), "sha256": sha256(&bytes),
         "tint_pixels": tint_pixels, "background_pixels": clear_pixels,
         "tint_bbox_inclusive": [minimum[0], minimum[1], maximum[0], maximum[1]],
         "rgb_tolerance_u8": 2, "alpha_u8": 255

@@ -115,7 +115,7 @@ fn load(path: &Path, expected: Option<[u8; 32]>) -> Result<PositionOnlyCharacter
     read_cache(file, metadata.len(), expected)
 }
 
-fn hex(key: &[u8; 32]) -> String {
+pub(crate) fn hex(key: &[u8; 32]) -> String {
     const DIGITS: &[u8; 16] = b"0123456789abcdef";
     let mut text = String::with_capacity(64);
     for &byte in key {
@@ -188,4 +188,14 @@ pub(crate) fn prepare_capture(
 ) -> Result<CaptureMesh, String> {
     let cache = load(path, Some(expected_generation))?;
     bridge::select_for_capture(&cache, &frames.nodes[..frames.len], skin_ordinal)
+}
+
+pub(crate) fn prepare_world(
+    path: &Path,
+    root: u16,
+    expected_generation: [u8; 32],
+    skin_ordinal: usize,
+) -> Result<CaptureMesh, String> {
+    let cache = load(path, Some(expected_generation))?;
+    bridge::select_for_world(&cache, root, skin_ordinal)
 }

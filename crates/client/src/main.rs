@@ -9,6 +9,7 @@ mod scene;
 mod stance_controls;
 
 use camera::{CameraHeight, CameraMotion, camera_overlaps_solids, eye_position};
+use character_capture::world::{Observer, Preview};
 use clap::Parser;
 use fps_counter::FpsCounter;
 use glam::Vec3;
@@ -48,6 +49,11 @@ use winit::{
 #[command(
     version,
     about = "Native Rust/Vulkan survival development prototype (U3 SDK based)",
+    group = clap::ArgGroup::new("character_source")
+        .args(["character_cpu_cache", "character_capture_cache", "character_world_cache"]),
+    group = clap::ArgGroup::new("character_draw")
+        .args(["character_capture_cache", "character_world_cache"])
+        .requires_all(["character_expected_generation", "character_skin_ordinal", "character_png"]),
     group = clap::ArgGroup::new("character_input")
         .args(["character_cpu_cache", "character_capture_cache"])
         .requires("character_frame_nodes")
@@ -64,21 +70,34 @@ struct Args {
     #[arg(long, value_name = "PATH", conflicts_with = "validation")]
     character_cpu_cache: Option<PathBuf>,
     /// Draw a single CPU-deformed mesh from a pinned cache, without a world.
-    #[arg(long, value_name = "PATH", requires_all = [
-        "character_expected_generation", "character_skin_ordinal", "character_png"
-    ])]
+    #[arg(long, value_name = "PATH")]
     character_capture_cache: Option<PathBuf>,
+    /// Draw a root-relative mesh at the player and capture the final world frame.
+    #[arg(long, value_name = "PATH", requires_all = ["frames", "character_world_root", "character_observer"],
+        conflicts_with_all = ["headless", "audio_bank", "audio_bank_test", "audio_self_test",
+            "capture", "report", "load", "save"])]
+    character_world_cache: Option<PathBuf>,
+    /// Explicit unparented node whose local origin marks the feet.
+    #[arg(long, requires = "character_world_cache", value_parser = clap::value_parser!(u16).range(0..=255))]
+    character_world_root: Option<u16>,
+    /// Fixed world-space observer, independent of the player's normal eye.
+    #[arg(
+        long,
+        requires = "character_world_cache",
+        value_name = "X,Y,Z,TX,TY,TZ"
+    )]
+    character_observer: Option<Observer>,
     /// Zero-based index in this cache, independent of any runtime LOD policy.
-    #[arg(long, requires = "character_capture_cache")]
+    #[arg(long, requires = "character_draw")]
     character_skin_ordinal: Option<usize>,
     /// New PNG filename relative to UNTURNED_AGENT_OUTPUTS.
-    #[arg(long, value_name = "NAME.png", requires = "character_capture_cache")]
+    #[arg(long, value_name = "NAME.png", requires = "character_draw")]
     character_png: Option<PathBuf>,
     /// Explicit diagnostic frame node for each mesh, in cache order.
     #[arg(long, value_name = "N[,N]", requires = "character_input")]
     character_frame_nodes: Option<character_cpu::FrameNodes>,
     /// Require the cache's canonical SHA-256 generation (64 lowercase hex digits).
-    #[arg(long, value_name = "HEX64", requires = "character_input", value_parser = character_cpu::parse_generation)]
+    #[arg(long, value_name = "HEX64", requires = "character_source", value_parser = character_cpu::parse_generation)]
     character_expected_generation: Option<[u8; 32]>,
     /// Load a separately imported native movement PCM bank.
     #[arg(long, requires = "scene", conflicts_with_all = ["audio_self_test", "audio_bank_test", "headless"])]
@@ -145,10 +164,10 @@ struct Args {
     #[arg(long, conflicts_with = "headless")]
     uncapped: bool,
     /// Requested framebuffer width in physical pixels.
-    #[arg(long, default_value_t = 1280, value_parser = clap::value_parser!(u32).range(64..=8192))]
+    #[arg(long, default_value_t = 1280, default_value_if("character_world_cache", clap::builder::ArgPredicate::IsPresent, "512"), value_parser = clap::value_parser!(u32).range(64..=8192))]
     width: u32,
     /// Requested framebuffer height in physical pixels.
-    #[arg(long, default_value_t = 720, value_parser = clap::value_parser!(u32).range(64..=8192))]
+    #[arg(long, default_value_t = 720, default_value_if("character_world_cache", clap::builder::ArgPredicate::IsPresent, "384"), value_parser = clap::value_parser!(u32).range(64..=8192))]
     height: u32,
     /// Write a machine-readable run report to this file.
     #[arg(long)]
@@ -195,6 +214,8 @@ struct Report {
     simulation_hz: u32,
     monitor_refresh_hz: Option<f64>,
     camera_interpolation_enabled: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    character_world: Option<serde_json::Value>,
 }
 
 #[derive(serde::Serialize)]
@@ -315,6 +336,7 @@ struct RunOutcome<'a> {
     gpu_frame_times_ms: &'a [f64],
     player: Option<PlayerReport>,
     scene: Option<&'a SceneCache>,
+    character_world: Option<serde_json::Value>,
 }
 
 fn duration_summary(samples: &[f64]) -> (Option<f64>, Option<f64>) {
@@ -341,6 +363,7 @@ fn finish(
         gpu_frame_times_ms,
         player,
         scene,
+        character_world,
     } = outcome;
     // Inter-present intervals start at frame 2. For longer runs, measure only
     // frames after the first 30 warmup presentations.
@@ -361,7 +384,8 @@ fn finish(
         gpu: gpu.as_ref().map(|info| info.name.clone()),
         validation_enabled: args.validation && !args.headless,
         validation_errors: Renderer::validation_errors(),
-        capture: args.capture.clone(),
+        capture: args.capture.clone().or_else(|| args.character_png.clone()),
+        character_world,
         present_mode: gpu.as_ref().map(|info| info.present_mode.clone()),
         average_fps: mean.filter(|value| *value > 0.).map(|value| 1000. / value),
         p99_frame_ms,
@@ -410,6 +434,7 @@ struct App {
     world: World,
     simulator: Simulator,
     renderer: Option<Renderer>,
+    preview: Option<Preview>,
     window: Option<Window>,
     keys: HashSet<KeyCode>,
     player: Player,
@@ -467,7 +492,7 @@ struct App {
 }
 
 impl App {
-    fn camera_sample(&self) -> (Vec3, bool) {
+    fn presentation_feet(&self) -> Vec3 {
         // Scripted GPU probes deliberately use one whole tick per frame. Real
         // presentation interpolates the last two completed 60Hz physics states.
         let alpha = if self.args.player_smoke && !self.args.realtime_player_smoke {
@@ -475,15 +500,19 @@ impl App {
         } else {
             self.accumulator.as_secs_f64() * 60.
         };
+        self.camera_motion.sample(alpha)
+    }
+
+    fn camera_sample(&self, feet: Vec3) -> (Vec3, bool) {
         eye_position(
-            self.camera_motion.sample(alpha),
+            feet,
             self.camera_height.height(),
             &self.world.obstacles,
             self.triangle_scene.as_ref(),
         )
     }
     fn eye(&self) -> Vec3 {
-        self.camera_sample().0
+        self.camera_sample(self.presentation_feet()).0
     }
     fn player_report(&self) -> PlayerReport {
         PlayerReport {
@@ -869,17 +898,11 @@ impl App {
         };
         self.camera_height
             .update(self.player.eye_height(), camera_dt);
-        let (eye, clamped) = self.camera_sample();
+        let feet = self.presentation_feet();
+        let (eye, clamped) = self.camera_sample(feet);
         self.audio_listener = eye.to_array();
         self.camera_ceiling_clamps += u64::from(clamped);
-        // Use the same interpolated feet as the presentation query. A fixed
-        // stance transition may span several render frames on a fast monitor.
-        let alpha = if self.args.player_smoke && !self.args.realtime_player_smoke {
-            1.
-        } else {
-            self.accumulator.as_secs_f64() * 60.
-        };
-        let eye_height = eye.y - self.camera_motion.sample(alpha).y;
+        let eye_height = eye.y - feet.y;
         self.minimum_camera_height = self.minimum_camera_height.min(eye_height);
         if clamped {
             self.camera_height.limit(eye_height);
@@ -918,7 +941,11 @@ impl App {
         }
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         self.geometry.update(&self.world)?;
-        let outcome = r.draw(&self.geometry, eye, eye + forward, capture)?;
+        let outcome = if let Some(preview) = &mut self.preview {
+            preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
+        } else {
+            r.draw(&self.geometry, eye, eye + forward, capture)?
+        };
         // Timestamp results come from an already-completed submission at the
         // existing fence wait. No extra GPU wait is introduced for profiling.
         if let Some(milliseconds) = r.take_gpu_frame_time_ms()
@@ -1024,12 +1051,18 @@ impl ApplicationHandler for App {
         match Renderer::new(
             &window,
             self.args.validation,
-            self.args.capture.is_some(),
+            self.args.capture.is_some() || self.preview.is_some(),
             self.args.uncapped,
             self.imported_scene.as_ref(),
             self.args.gpu_timing,
         ) {
-            Ok(r) => {
+            Ok(mut r) => {
+                if let Some(preview) = &mut self.preview
+                    && let Err(error) = preview.install(&mut r)
+                {
+                    self.fail(event_loop, error);
+                    return;
+                }
                 self.gpu = Some(GpuInfo::from_renderer(&r, &window));
                 self.renderer = Some(r);
                 self.window = Some(window);
@@ -1205,6 +1238,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         println!("{json}");
         return Ok(());
     }
+    let preview = Preview::prepare(&args)?;
     let scene_bytes = args
         .scene
         .as_deref()
@@ -1368,6 +1402,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         world,
         simulator,
         renderer: None,
+        preview,
         window: None,
         keys: HashSet::new(),
         player,
@@ -1424,8 +1459,6 @@ fn run() -> Result<(), Box<dyn Error>> {
         ladders,
     };
     event_loop.run_app(&mut app)?;
-    // Drop Vulkan while the native window still exists; include shutdown validation in the report.
-    app.renderer.take();
     if let Some(error) = app.error.take() {
         return Err(error.into());
     }
@@ -1435,6 +1468,17 @@ fn run() -> Result<(), Box<dyn Error>> {
     if app.args.capture.is_some() && !app.captured {
         return Err("Window closed before a Vulkan frame could be captured".into());
     }
+    let preview = app.preview.take();
+    let stats = preview
+        .as_ref()
+        .map(|world| world.complete(app.renderer.as_mut().ok_or("Missing preview renderer")?))
+        .transpose()?;
+    // Drain and destroy Vulkan before validating and publishing the final PNG.
+    app.renderer.take();
+    let character_world = preview
+        .zip(stats)
+        .map(|(world, stats)| world.publish(stats))
+        .transpose()?;
     let player_report = app.player_report();
     finish(
         &app.args,
@@ -1447,6 +1491,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             gpu_frame_times_ms: &app.gpu_frame_times_ms,
             player: Some(player_report),
             scene: app.imported_scene.as_ref(),
+            character_world,
         },
     )
 }

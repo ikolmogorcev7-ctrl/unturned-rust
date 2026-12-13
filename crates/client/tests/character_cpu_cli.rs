@@ -405,3 +405,82 @@ fn capture_second_mesh_through_the_normal_client() {
     assert_eq!(report["png"]["sha256"], native_assets::source::sha256(&png));
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
 }
+
+fn world_args(key: &str) -> [&str; 14] {
+    [
+        "--character-world-cache",
+        FILE,
+        KEY,
+        key,
+        "--character-skin-ordinal",
+        "0",
+        "--character-world-root",
+        "3",
+        "--character-observer",
+        "3,2,14,0,1,10",
+        "--character-png",
+        "world.png",
+        "--frames",
+        "5",
+    ]
+}
+
+#[test]
+fn world_requires_explicit_root_generation_observer_and_final_output() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    for missing in (0..14).step_by(2) {
+        let mut args = world_args(&key).to_vec();
+        args.drain(missing..missing + 2);
+        failure(client(dir.path()).args(args).output().unwrap(), 2);
+    }
+    for conflict in [
+        &["--headless"][..],
+        &["--capture", "conflict.png"],
+        &["--report", "conflict.json"],
+        &[CACHE, FILE, FRAMES, "3,3"],
+        &[FRAMES, "3,3"],
+        &["--character-capture-cache", FILE],
+        &["--save", "save.json"],
+        &["--load", "load.json"],
+        &["--audio-self-test"],
+    ] {
+        failure(
+            client(dir.path())
+                .args(world_args(&key))
+                .args(conflict)
+                .output()
+                .unwrap(),
+            2,
+        );
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+}
+
+#[test]
+fn world_rejects_bad_inputs_before_window_creation_and_preserves_destinations() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    let run = |args: [&str; 14]| failure(client(dir.path()).args(args).output().unwrap(), 1);
+    assert!(run(world_args(&key)).contains("sole parentless"));
+    let mut data = fixtures::fixture();
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].scale_bits = [1_f32.to_bits(); 3];
+    let single = write_cache(dir.path(), data);
+    assert!(run(world_args(&key)).contains("generation mismatch"));
+    fs::write(dir.path().join("world.png"), b"keep").unwrap();
+    for (index, bad, expected) in [
+        (5, "2", "ordinal"),
+        (7, "0", "sole parentless"),
+        (11, "../out.png", "simple PNG"),
+        (11, "world.png", "already exists"),
+        (13, "60001", "60000"),
+    ] {
+        let mut args = world_args(&single);
+        args[index] = bad;
+        let error = run(args);
+        assert!(error.contains(expected), "{error}");
+    }
+    assert_eq!(fs::read(dir.path().join("world.png")).unwrap(), b"keep");
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
+}

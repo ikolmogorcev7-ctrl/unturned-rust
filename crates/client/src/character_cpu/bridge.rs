@@ -183,6 +183,12 @@ impl NativeMesh {
     }
 }
 
+#[derive(Clone, Copy)]
+enum Origin {
+    Serialized,
+    PlayerRoot(u16),
+}
+
 struct NativeRigDefinition<'a> {
     cache: &'a PositionOnlyCharacterCache,
     skeleton: Arc<Skeleton>,
@@ -196,6 +202,7 @@ impl<'a> NativeRigDefinition<'a> {
     fn new(
         cache: &'a PositionOnlyCharacterCache,
         frames: &[u16],
+        origin: Origin,
         budget: &mut Budget,
     ) -> Result<Self> {
         let data = cache.data();
@@ -204,6 +211,22 @@ impl<'a> NativeRigDefinition<'a> {
         for node in &data.nodes {
             parents.push(node.parent.map(ordinal).transpose()?);
             locals.push(local(node)?);
+        }
+        if let Origin::PlayerRoot(root) = origin {
+            let i = usize::from(root);
+            let mut roots = parents
+                .iter()
+                .enumerate()
+                .filter(|(_, parent)| parent.is_none());
+            if roots.next().map(|(index, _)| index) != Some(i) || roots.next().is_some() {
+                return Err("World preview requires the sole parentless root as anchor".into());
+            }
+            if data.nodes[i].scale_bits != [1.0_f32.to_bits(); 3] {
+                return Err("World preview requires a unit-scale root".into());
+            }
+            // All palettes share this root. Factor it out before concatenating
+            // any f32 translations so a distant origin cannot erase local detail.
+            locals[i] = Affine::IDENTITY;
         }
         let skeleton = native(Skeleton::new(&parents), "Character skeleton")?;
         drop(parents);
@@ -301,10 +324,11 @@ struct Evaluated<'a> {
 fn evaluate_all<'a>(
     cache: &'a PositionOnlyCharacterCache,
     frame_nodes: &[u16],
+    origin: Origin,
 ) -> Result<Evaluated<'a>> {
     let shape = preflight(cache, frame_nodes)?;
     let mut budget = Budget::default();
-    let definition = NativeRigDefinition::new(cache, frame_nodes, &mut budget)?;
+    let definition = NativeRigDefinition::new(cache, frame_nodes, origin, &mut budget)?;
     let mut candidate = Candidate::new(&definition, &mut budget)?;
     candidate.deform(&definition)?;
     // No output, reference to the candidate or callback escapes on an error.
@@ -352,7 +376,7 @@ pub(super) fn evaluate(
     cache: &PositionOnlyCharacterCache,
     frame_nodes: &[u16],
 ) -> Result<NativeReport> {
-    Ok(evaluate_all(cache, frame_nodes)?.report)
+    Ok(evaluate_all(cache, frame_nodes, Origin::Serialized)?.report)
 }
 
 // Two copied filenames are the only new allocations in the selected mesh's
@@ -380,12 +404,33 @@ pub(super) fn select_for_capture(
     frame_nodes: &[u16],
     skin_ordinal: usize,
 ) -> Result<CaptureMesh> {
+    select_mesh(cache, frame_nodes, skin_ordinal, Origin::Serialized)
+}
+
+pub(super) fn select_for_world(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+) -> Result<CaptureMesh> {
+    let frames = [root; 2];
+    let nodes = frames
+        .get(..cache.data().skins.len())
+        .ok_or("Too many character skins")?;
+    select_mesh(cache, nodes, skin_ordinal, Origin::PlayerRoot(root))
+}
+
+fn select_mesh(
+    cache: &PositionOnlyCharacterCache,
+    frame_nodes: &[u16],
+    skin_ordinal: usize,
+    origin: Origin,
+) -> Result<CaptureMesh> {
     let source = cache
         .data()
         .skins
         .get(skin_ordinal)
         .ok_or("Selected character skin ordinal is outside cache")?;
-    let mut evaluated = evaluate_all(cache, frame_nodes)?;
+    let mut evaluated = evaluate_all(cache, frame_nodes, origin)?;
     let frame = native(
         evaluated.candidate.instance.frame(),
         "Character capture frame",
