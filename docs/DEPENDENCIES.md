@@ -4,6 +4,10 @@ INT016 принят 13 декабря 2026. CONTENT-016 даёт чтение и
 GPU-017 — выборку значения нативной кривой Эрмита. Обе реализации входят в `bbf5a09f`.
 Итоговый CI прошёл 4/4 проверок. [Отчёт INT016](reports/2026-12-13-integration-16.json).
 
+Для [CONTENT-017](contracts/THIRD_BODY_LOD_SOURCE_V1.md) нужен локальный pinned blob SDK и установленный Node.js.
+Для [GPU-018](contracts/CHARACTER_CAPTURE_FRAMING_V1.md) достаточно принятого native renderer и Vulkan для синтетической проверки.
+Оба задания независимы от текущего B2B2C ведущего. База исполнения — SHA публикации прав после CI. [Назначения](TASKS.md#назначения-после-int016).
+
 Предыдущая контрольная точка: 13 декабря 2026, INT015 sourceda9a6767/tree73001f62
 равен testedcandidateb437e484. C015/PR31 и G016/PR30 приняты/closed/merged,
 worker+readyCI4/4SUCCESS;1349ordinary/fmt/Clippy/release/rootoriginal/HW/audits PASS.
