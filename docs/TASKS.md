@@ -11,16 +11,20 @@
 | [№2 · CONTENT-017](assignments/CONTENT-017.md) | Проверяемая связь исходных уровней детализации Third с двумя renderer и Mesh в зафиксированном prefab. | Исходный SDK. Выбор LOD запущенной игрой остаётся открытым. [Контракт](contracts/THIRD_BODY_LOD_SOURCE_V1.md). |
 | [№3 · GPU-018](assignments/GPU-018.md) | Расчёт eye/target по CPU-позициям выбранных мешей, подтверждённый синтетическим Vulkan-кадром. | Выбор меша и кадр с оригинальными данными принадлежат ведущему. [Контракт](contracts/CHARACTER_CAPTURE_FRAMING_V1.md). |
 
-Работы независимы от реализации B2B2C, которую продолжает №1. Публикация содержит
-точные права для обеих веток. Ведущий сообщит SHA базы после CI и отдельно
-зафиксирует выдачу в существующие чаты. [Политика прав](../tools/agent-scopes.json).
+Задания переданы в существующие чаты от `4d926a74638d44443a3dbe289b30f03d29294bf82009470e032f5f69ba41fdb8`
+после 758 локальных проверок прав и [CI публикации, 4/4](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49045778800).
+Ведущий проверяет [CONTENT-017, draft PR34](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/34)
+и [GPU-018, draft PR35](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/35). [Политика прав](../tools/agent-scopes.json).
 
 ## Проверенная база
 
 INT016 принят. Ведущий объединил GPU-017 (PR32) и CONTENT-016 (PR33).
 Дерево `bbf5a09f` совпало с локально проверенным кандидатом, итоговый CI прошёл 4/4.
-Следующий этап №1 — B2B2C, чтение кэша персонажа обычным клиентом на CPU.
 [Отчёт INT016](reports/2026-12-13-integration-16.json).
+
+B2B2C принят на `f1e48df3`. Два запуска обычного клиента обработали оба меша кэша, по 464 и 188 позиций.
+Следующий этап №1 — вывести один явно выбранный меш в статическом диагностическом кадре.
+[Отчёт B2B2C](reports/2026-12-13-character-cpu.json) · [Локальный план первого кадра](../../agents/agent-1/outputs/b2b2c-next-original-frame-plan.md).
 
 При подготовке этих задач использовалась следующая база.
 
@@ -278,10 +282,10 @@ SDK/Steam readonly; missing shader не подменять.
 | CHAR-RIG-001A | №1 / проверено | NATIVE_RIG_V1, independent math/source reviews | Sourceb325375d/treed5f20d68,908ordinary/811unique/97reused,22new unique/149no-default/fmt/Clippy/release2m39s/52policy PASS. Original metadata-only field-order proof48.33s; exactCI48715685793 4/4SUCCESS. SoA128chunks/1,2,4,8workers bit equality; positions only, никакой original animation claim. Receipt reports/2026-12-11-native-rig.json. |
 | CHAR-RIG-001B | №1 / source admission B1 проверен; runtime B2 следующий | Принятый CONTENT010, runtime frame/pose evidence,001A; C011 keys для evaluator далее | Source descriptor/generation не является runtime loader или original deformation. Authored binds сохранять; не менять принятые immutable C012 geometry/G013 draw paths. |
 | CHAR-RIG-001B1 | №1 / проверено | SOURCE_RIG_V1, class43 full-layout proof, CONTENT010 | Source6e4b4dcc/tree330dd971,17new/969ordinary/865unique/104reused/149no-default/fmt/Clippy/release/62policy PASS;2fresh original imports104.50s/C010 unchanged; exactCI48739951305 SUCCESS, receipt reports/2026-12-11-source-rig.json. In-memory raw source, no new cache/item format. |
-| CHAR-RIG-001B2 | №1 / B2A/B2B1/B2B2A/B2B2B приняты; B2B2C следующий | B1/C012; original runtime требует explicit проверенных identities/frame | Same-live SourceRig/C012→bounded binary exporter/source producer готов; native basis/frame/pose/client draw/clip отдельно. |
+| CHAR-RIG-001B2 | №1 / B2A…B2B2C приняты | B1/C012, позиционный кэш | Экспорт и диагностика CPU готовы. Далее статический кадр выбранного меша. |
 | CHAR-RIG-001B2B2A | №1 / pure codec проверен | B2B1,C012,POSITION_ONLY_CHARACTER_CACHE_V1 | Source937f0bdd/CI48940403209; immutable neutral binary cache/model/codec,41new/1230ordinary/190no-default PASS. Fullshape5742034B<8MiB, shared budgets, no source proof from cache. Exporter/file publication позднее закрыты B2B2B ниже; client/native/GPU ещё нет. |
 | CHAR-RIG-001B2B2B | №1 / принято и проверено | B2B1,B2B2A,LIVE_POSITION_CACHE_EXPORT_V1 | Sourced154d6bc/treed8a2a8bf;49newunique/1291ordinary/194no-default/fmt/Clippy/release/original2fresh/CI4/4 PASS. Cache37304B/SHAaac272d1, metadata1469B/e6971188;4sources/C010C012 unchanged. reports/2026-12-13-character-export.json. |
-| CHAR-RIG-001B2B2C | №1 / следующий этап CPU | B2B2B, explicit native basis/instance/frame/pose admission | Чтение позиционного кэша обычным клиентом до запуска Vulkan. [Локальный план B2B2C](../../agents/agent-1/outputs/B2B2C-client-cpu-plan.md). |
+| CHAR-RIG-001B2B2C | №1 / принято, `f1e48df3` | B2B2B, сохранённая поза, явные узлы систем координат | Чтение UPOSCHR1, деформация всех мешей на CPU и ограниченный JSON. [Отчёт](reports/2026-12-13-character-cpu.json). |
 | AUDIO-001 | №1 / локальные movement bindings подключены; полный звук впереди | Movement events, CONTENT-004, surface mapping | C4 ordinary footsteps/landing через original bank и physical surfaces. Unity DSP/attached3D/другие системы не закрыты. В проверенной movement jump branch отдельный audio call не найден, cue не выдумывается. |
 | AUDIO-001A | №1 / проверено | INT-003, SDK audit | Source54e247b,CI48513361224 Windows/Linux-Vulkan/MSRV PASS.415ordinary invocations/fmt/Clippy/release/native48k stereo callback PASS. Source bindings/3D — AUDIO-001B. Receipt: reports/2026-12-10-audio-fps.json. |
 | AUDIO-001B | №1 / в работе | AUDIO-001A, CONTENT-004..007 | B1 bank и B2C4 source-filtered contacts/phase/ordinary footsteps/landing подключены. Далее полное coverage поверхностей/modes/remote и moving attached3D/Unity DSP; AUDIO-001B целиком не закрыт. |

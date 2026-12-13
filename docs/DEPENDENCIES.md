@@ -4,9 +4,14 @@ INT016 принят 13 декабря 2026. CONTENT-016 даёт чтение и
 GPU-017 — выборку значения нативной кривой Эрмита. Обе реализации входят в `bbf5a09f`.
 Итоговый CI прошёл 4/4 проверок. [Отчёт INT016](reports/2026-12-13-integration-16.json).
 
+B2B2C принят на `f1e48df3`. Обычному клиенту для CPU-диагностики нужны готовый UPOSCHR1 и
+один явный узел системы координат на меш. Отдельная release-сборка native-client завершилась успешно,
+дерево обычных зависимостей обходится без Unity-декодера и lzma. Следующий результат ведущего —
+статический кадр одного выбранного меша. [Контракт](contracts/CHARACTER_CPU_DIAGNOSTIC_V1.md) · [Отчёт](reports/2026-12-13-character-cpu.json).
+
 Для [CONTENT-017](contracts/THIRD_BODY_LOD_SOURCE_V1.md) нужен локальный pinned blob SDK и установленный Node.js.
 Для [GPU-018](contracts/CHARACTER_CAPTURE_FRAMING_V1.md) достаточно принятого native renderer и Vulkan для синтетической проверки.
-Оба задания независимы от текущего B2B2C ведущего. База исполнения — SHA публикации прав после CI. [Назначения](TASKS.md#назначения-после-int016).
+Оба задания выданы от проверенной публикации `4d926a74`. Draft PR34/35 находятся на проверке ведущего. [Назначения](TASKS.md#назначения-после-int016).
 
 Предыдущая контрольная точка: 13 декабря 2026, INT015 sourceda9a6767/tree73001f62
 равен testedcandidateb437e484. C015/PR31 и G016/PR30 приняты/closed/merged,
@@ -18,7 +23,7 @@ B2B2B same-live binary exporter/source producer sourced154d6bc/treed8a2a8bf пр
 CONTENT-016 и GPU-017 выданы от `dfa40aa8`. CI публикации прошёл 4/4 проверок PR
 (48995255165) и 3/3 проверок Rust при push (48995250765). Проверены 533 случая разграничения прав.
 Первичное ревью выявило P2 по `m_MipsStripped` в PR33. Исправление принято в INT016.
-Следующий этап ведущего описан в [локальном плане B2B2C](../../agents/agent-1/outputs/B2B2C-client-cpu-plan.md).
+Первоначальный объём CPU-этапа описан в [локальном плане B2B2C](../../agents/agent-1/outputs/B2B2C-client-cpu-plan.md).
 
 Предыдущая точка: INT014 source dc38f612/tree d8c55d92,
 candidate b5ad4a26 tree-equal; C014/PR29 и G015/PR28 приняты.1242ordinary/

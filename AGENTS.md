@@ -150,8 +150,10 @@ SDK и соответствующего официального контент�
   Не выдавать их повторно. Receipt docs/reports/2026-12-13-integration-15.json.
   INT016 принят. GPU-017 (PR32), затем CONTENT-016 (PR33) вошли в
   `codex/native-foundation` на `bbf5a09f`. Итоговый CI 49036284564 прошёл 4/4.
-  Задания закрыты. Следующий этап ведущего — B2B2C на CPU.
-  Следующие назначения готовятся к выдаче от SHA публикации после его CI.
+  Эти задания закрыты. B2B2C ведущего принят на `f1e48df3`: обычный клиент дважды
+  прочитал готовый кэш и последовательно вычислил позиции обоих мешей. Далее первый
+  статический диагностический кадр одного явно выбранного меша. [Отчёт B2B2C](docs/reports/2026-12-13-character-cpu.json).
+  Следующие задания выданы от `4d926a74` после CI, ведущий проверяет draft PR34/35.
   №2 — [CONTENT-017](docs/assignments/CONTENT-017.md), исходная таблица LODGroup тела Third.
   №3 — [GPU-018](docs/assignments/GPU-018.md), диагностическая камера по CPU-позициям и синтетический Vulkan-кадр.
   Точные файлы перечислены в [политике прав](tools/agent-scopes.json). В существующем
@@ -177,7 +179,7 @@ SDK и соответствующего официального контент�
   NATIVE_SCALAR_HERMITE_V1; точные paths — assignments и tools/agent-scopes.json.
   SDK/Steam readonly; missing pinned shader не подменять другой версией.
   №1 завершил B2B2B same-live binary exporter/source producer (source d154d6bc,
-  exact CI PASS); следующим делает B2B2C normal-client CPU bridge отдельно.
+  exact CI PASS). Бинарный кэш этого этапа использован в принятой CPU-диагностике.
   Receipt docs/reports/2026-12-13-character-export.json;
   original frame/pose/evaluator/effective clothing/parity пока не доказаны.
   AUDIO-001B2C4 и published terrain-grid-262d75e прежние; source/cooked surface
