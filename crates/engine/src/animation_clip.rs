@@ -85,7 +85,7 @@ impl JointDelta {
     }
 
     fn has_rotation(self) -> bool {
-        self.xyzw.is_some() || self.values[..3] != [0.; 3]
+        self.xyzw.is_some_and(|q| q[..3] != [0.; 3]) || self.values[..3] != [0.; 3]
     }
 
     /// The caller supplies the same native rest TRS with and without its scale.
@@ -263,7 +263,9 @@ impl BoundClip {
                 return Err(ClipError::RotationConflict(rotation.node));
             }
             rotation.validate(duration_ticks, playback)?;
-            total += rotation.keys.len();
+            // The caller supplies owned buffers. Account for retained spare
+            // capacity too, even for short tracks from non-JSON producers.
+            total += rotation.keys.capacity();
             if total > MAX_KEYS {
                 return Err(ClipError::KeyBudget);
             }

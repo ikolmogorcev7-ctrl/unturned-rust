@@ -174,3 +174,83 @@ fn schema_requires_named_rotation_inputs_and_rejects_old_schema_extensions() {
     legacy["rotations"] = Value::Null;
     bad(&legacy);
 }
+
+fn reference(cache: &PositionOnlyCharacterCache, index: usize) -> Value {
+    let object = |id: &ObjectIdentity| {
+        json!({
+            "serialized_file":id.serialized_file, "path_id":id.path_id, "class_id":id.class_id,
+            "object_bytes":id.object_bytes, "object_sha256":crate::character_cpu::hex(&id.object_sha256)
+        })
+    };
+    let node = &cache.data().nodes[index];
+    json!({"transform":object(&node.transform),"owner":object(&node.owner)})
+}
+
+#[test]
+fn pinned_parent_and_joint_match_indices_and_ignore_palette_order() {
+    for reversed in [false, true] {
+        let mut data = world_fixture();
+        if reversed {
+            for skin in &mut data.skins {
+                skin.palette_nodes.reverse();
+                skin.bind_rows_bits.reverse();
+                for slot in &mut skin.palette_slots {
+                    *slot = 1 - *slot;
+                }
+            }
+        }
+        let cache = checked(data);
+        let mut input = clip(&cache, rotation("shortest_arc", &[I, HALF, I]));
+        let make = |obj: &Value| {
+            select_for_clip(&cache, 3, 0, &serde_json::to_vec(obj).unwrap(), None).unwrap()
+        };
+        let other = rotation("preserve", &[I, [0., S, 0., S], I]);
+        input["rotations"].as_array_mut().unwrap().insert(0, other);
+        input["rotations"][0]["node"] = json!(1);
+        let mut indexed = make(&input);
+        input["rotations"][1]["node"] =
+            json!({"joint":reference(&cache,0),"parent":reference(&cache,3)});
+        let mut named = make(&input);
+        for tick in [1, 4, 6, 8] {
+            indexed.sample_pose(tick, 1.).unwrap();
+            named.sample_pose(tick, 1.).unwrap();
+            assert_eq!(indexed.positions().unwrap(), named.positions().unwrap());
+            assert_eq!(indexed.pose_sample().unwrap(), named.pose_sample().unwrap());
+        }
+    }
+}
+
+#[test]
+fn inconsistent_or_colliding_identity_never_falls_back_to_an_index() {
+    let cache = checked(world_fixture());
+    let mut input = clip(&cache, rotation("preserve", &[I, I]));
+    let target = json!({"joint":reference(&cache,0),"parent":reference(&cache,3)});
+    input["rotations"][0]["node"] = target;
+    let reject = |obj: &Value| {
+        assert!(select_for_clip(&cache, 3, 0, &serde_json::to_vec(obj).unwrap(), None).is_err())
+    };
+    for side in ["joint", "parent"] {
+        for object in ["owner", "transform"] {
+            for (field, wrong) in [
+                ("serialized_file", json!("other.assets")),
+                ("path_id", json!(999)),
+                ("class_id", json!(123)),
+                ("object_bytes", json!(0)),
+                ("object_sha256", json!("0".repeat(64))),
+                ("object_sha256", json!("wrong")),
+            ] {
+                let mut bad = input.clone();
+                bad["rotations"][0]["node"][side][object][field] = wrong;
+                reject(&bad);
+            }
+        }
+    }
+    let mut duplicate = input.clone();
+    duplicate["rotations"]
+        .as_array_mut()
+        .unwrap()
+        .push(rotation("shortest_arc", &[I, I]));
+    reject(&duplicate);
+    input["rotations"][0]["node"]["parent"] = reference(&cache, 1);
+    reject(&input);
+}

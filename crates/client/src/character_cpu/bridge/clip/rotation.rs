@@ -18,7 +18,7 @@ type InputKey = (f32, [f32; 4], [f32; 4], [f32; 4]);
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Input {
-    node: u8,
+    pub(super) node: super::identity::Node,
     #[serde(deserialize_with = "enum_name")]
     sign_mode: SignMode,
     keys: Vec<InputKey>,
@@ -33,6 +33,7 @@ pub(super) fn read<'de, D: Deserializer<'de>>(
 
 pub(super) fn prepare(
     inputs: Vec<Record<Input>>,
+    nodes: &[u8; super::MAX_TRACKS],
     cache: &PositionOnlyCharacterCache,
     duration: u32,
     playback: Playback,
@@ -48,7 +49,7 @@ pub(super) fn prepare(
         .map_err(|_| "Cannot reserve rotations")?;
     let mut buffer = Vec::new();
     for (i, Record(input)) in inputs.into_iter().enumerate() {
-        let node = usize::from(input.node);
+        let node = usize::from(nodes[i]);
         if cache
             .data()
             .nodes

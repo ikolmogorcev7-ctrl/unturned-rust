@@ -1,4 +1,5 @@
 //! Adapter for authored native curves. JSON and cache identities stop here.
+mod identity;
 mod rotation;
 mod walk;
 use super::{
@@ -93,12 +94,14 @@ fn bind(
         (2, Some(tracks)) if !tracks.is_empty() => tracks,
         _ => return Err("Unsupported joint clip schema or rotation list".into()),
     };
-    if crate::character_cpu::parse_generation(input.generation)? != *cache.generation() {
+    let generation = crate::character_cpu::parse_generation(input.generation)?;
+    if generation != *cache.generation() {
         return Err("Joint clip generation mismatch".into());
     }
     if !(1..=MAX_TRACKS).contains(&(input.tracks.len() + rotations.len())) {
         return Err("Expected 1..64 joint clip tracks".into());
     }
+    let nodes = identity::resolve(cache, generation, &rotations)?;
     let mut total = 0;
     for (i, Record(t)) in input.tracks.iter().enumerate() {
         let node = cache
@@ -147,6 +150,7 @@ fn bind(
     }
     let rotations = rotation::prepare(
         rotations,
+        &nodes,
         cache,
         input.duration_ticks,
         input.playback,

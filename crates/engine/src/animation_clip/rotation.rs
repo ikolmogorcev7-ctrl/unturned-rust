@@ -176,3 +176,50 @@ mod tests {
         );
     }
 }
+
+#[cfg(test)]
+mod retention {
+    use super::*;
+    use crate::{
+        animation_clip::{BoundClip, JointDelta},
+        rig::{Affine, Skeleton},
+    };
+
+    #[test]
+    fn short_tracks_cannot_hide_oversized_storage() {
+        let rig = Skeleton::new(&[None, Some(0), Some(1)]).unwrap();
+        let tracks = (0..3)
+            .map(|node| {
+                let mut keys = Vec::with_capacity(1024);
+                for time_ticks in [0., 1.] {
+                    keys.push(RotationKey {
+                        time_ticks,
+                        value: [0., 0., 0., 1.],
+                        incoming: [0.; 4],
+                        outgoing: [0.; 4],
+                    });
+                }
+                RotationTrack { node, keys }
+            })
+            .collect();
+        assert_eq!(
+            BoundClip::bind_with_rotations(rig, 1, Playback::Loop, vec![], tracks).unwrap_err(),
+            ClipError::KeyBudget
+        );
+    }
+
+    #[test]
+    fn either_identity_sign_retains_authored_rest_bits() {
+        let mut cols = Affine::IDENTITY.to_cols();
+        cols[1] = -0.;
+        let rest = Affine::from_cols(cols).unwrap();
+        for sign in [-1., 1.] {
+            let delta = JointDelta {
+                xyzw: Some([0., 0., 0., sign]),
+                ..JointDelta::default()
+            };
+            let local = delta.local(rest, Affine::IDENTITY, [1.; 3]).unwrap();
+            assert_eq!(local.to_cols().map(f32::to_bits), cols.map(f32::to_bits));
+        }
+    }
+}
