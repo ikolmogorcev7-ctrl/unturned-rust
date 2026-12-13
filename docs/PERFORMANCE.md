@@ -13,13 +13,9 @@
 
 ## Текущая контрольная точка — 13 декабря 2026
 
-B2B2B exporter/source producer и C015/G016 приняты. Cache37304B, metadata1469B;
-root G016 material resident bytes HWunlit2256/Lambert2672, savedSW1232/1616.
-Это bounded source/cache data и successful requested VkDeviceMemory allocation bytes,
-не RSS/physical VRAM/driver overhead/полный GPU footprint или FPS. Import/build timings
-приведены в checkpoint ниже; normal-client CPU bridge B2B2C следующий, нового игрового
-performance run нет. [Exporter](reports/2026-12-13-character-export.json),
-[INT15](reports/2026-12-13-integration-15.json); exact INT015 source CI pending.
+[B2B2D](reports/2026-12-13-character-frame.json) выполнил один индексированный вызов для 464 позиций и 1464 индексов. За один захват записано 5568 байт позиций и 5856 байт индексов. Два буфера модели с защитными областями заняли по счётчику выделений 11 680 байт суммарно на обоих устройствах. Клиент освободил исходный вектор индексов сразу после создания плана. Временное чтение PNG и ожидание завершения GPU ограничены диагностическим режимом. Общий объём видеопамяти, время игрового кадра и целевые 60 FPS на старом GPU не измерялись.
+
+Предыдущие измерения — [экспорт](reports/2026-12-13-character-export.json) и [INT015](reports/2026-12-13-integration-15.json).
 
 ## Воспроизводимый технический замер
 

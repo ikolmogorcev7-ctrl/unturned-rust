@@ -5,10 +5,7 @@
 официального U3 SDK. Это инвентаризация исходников и границ первого рабочего
 среза, а не утверждение о полном изучении или переносе SDK.
 
-Текущий checkpoint — 13 декабря 2026: B2B2B same-live binary exporter и C015/G016
-приняты; [exporter](reports/2026-12-13-character-export.json),
-[INT15](reports/2026-12-13-integration-15.json). C016 metadata/gated pixels и G017
-native scalar kernel подготовлены, ещё не dispatched; source/runtime evaluator/parity не закрыты.
+На 13 декабря 2026 приняты [INT016](reports/2026-12-13-integration-16.json), [INT017](reports/2026-12-13-integration-17.json) и [статический кадр B2B2D](reports/2026-12-13-character-frame.json). Таблица SDK подтверждает две строки LODGroup у Third. Номер для кадра указан явно в порядке UPOSCHR1. Соответствие идентификаторов разных источников и выбор уровня во время игры требуют отдельных доказательств.
 
 ## Метод и измеренный объём
 

@@ -14,6 +14,7 @@ Rust-лаунчер и реальные рабочие потоки, без Unit
 | `engine/src/player.rs`, `player/motion.rs` | Персонаж, капсульные столкновения, contact slide, ступени/лестницы | Принимает команды движения; не читает клавиатуру и не управляет камерой ОС |
 | `engine/src/stance.rs`, `client/src/stance_controls.rs`, `camera.rs` | Параметры режимов, локальный запрос и визуальный переход | Фактический collider и clearance принадлежат engine; локальные переключатели и сглаживание не меняют физику |
 | `crates/client/src/main.rs` | Окно, ввод, игровой цикл, соединение контроллера с камерой | Переводит ввод в команды движка; не заменяет тестируемую физику |
+| `client/src/character_cpu`, `character_capture`, `camera/character_framing` | Расчёт всех записей UPOSCHR1, передача одной пары геометрии и матрицы в Vulkan, проверка и публикация PNG | До создания мира. Один снимок рига, индексы принадлежат плану, позиции заимствуются на время вызова. [Контракт](contracts/CHARACTER_STATIC_CAPTURE_V1.md) |
 | `crates/client/src/renderer.rs` | Vulkan и владение GPU-ресурсами | Отрисовывает состояние; не определяет правила игровых механик |
 | `client/src/renderer/{materials,material_pipeline}.rs` | Исполняемый validated MaterialScene→GPU synthetic opaque-unlit template | Общий immutable DTO; явные encoding/sampling/state, бюджеты до upload, static resources переживают recreate. Source adapter/Standard lighting отдельно |
 | `crates/launcher` | Выбор/запуск клиента, диагностика, возврат кода завершения | Отдельный процесс; не содержит симуляцию и рендерер |

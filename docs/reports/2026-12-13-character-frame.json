@@ -1,0 +1,238 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "CHAR-RIG001B2B2D",
+  "status": "ACCEPTED",
+  "target_branch": "codex/native-foundation",
+  "source_commit": "951a5abe9312ff9749113a00c759bcb6753633be177b5e88395c7804abf34c4e",
+  "source_tree": "0effdff8c26bcfe23782294d74de72ceb170b5588a41b3473e78bf640c73d35b",
+  "source_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/951a5abe9312ff9749113a00c759bcb6753633be177b5e88395c7804abf34c4e",
+  "integration": "2026-12-13-integration-17.json",
+  "contract": "docs/contracts/CHARACTER_STATIC_CAPTURE_V1.md",
+  "source_ci": [
+    {
+      "event": "pull_request",
+      "run": 49073169865,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49073169865",
+      "status": "4/4 SUCCESS",
+      "jobs": [
+        150951163853,
+        150951254655,
+        150951254665,
+        150951254712
+      ]
+    },
+    {
+      "event": "push",
+      "run": 49073165314,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49073165314",
+      "status": "3/3 Rust SUCCESS, ownership on PR only",
+      "jobs": [
+        150951151832,
+        150951151899,
+        150951151968
+      ]
+    }
+  ],
+  "local": {
+    "wrapper": "tools/dev.ps1 -Agent 1, -Gpu for Vulkan",
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "workspace_release": true,
+    "standalone_client_release": true,
+    "normal_dependency_tree_without_unity_or_lzma": true,
+    "tests_passed": 1430,
+    "unique_names": 1284,
+    "ignored": 57,
+    "additional_local_suites": {
+      "gpu_passed": 1,
+      "imported_gpu_passed": 18
+    },
+    "separately_run_ignored": [
+      "capture_second_mesh_through_the_normal_client",
+      "camera::character_framing::gpu_tests::captures_two_meshes"
+    ],
+    "cpu_regression": "B2B2C byte-equal after CRLF to LF for the final newline from PowerShell",
+    "existing_png_refused": true,
+    "existing_png_sha256_unchanged": true,
+    "existing_png_stdout_bytes": 0,
+    "ownership_cases": 764
+  },
+  "input": {
+    "uposchr1_bytes": 37304,
+    "sha256": "aac272d1c4bc62186a4f5e8eaee85837503dcb07835d1fbabd17773fcfb81145",
+    "reopened_steam": false,
+    "cache_generation": "434c9f2be676f405c4076322235afb85b6888af95b5e47551569183bd74f8239",
+    "frame_nodes": [
+      0,
+      0
+    ],
+    "skin_count": 2,
+    "selected_skin_ordinal": 0,
+    "renderer_node": 3,
+    "root_bone_node": 9,
+    "renderer_identity": {
+      "class_id": 137,
+      "object_bytes": 392,
+      "object_sha256": "2c3228168a1cd934ff6fa3c30b044e3b8b3355259b5c046cc6129752a8be5bb6",
+      "path_id": "3516",
+      "serialized_file": "resources.assets"
+    },
+    "mesh_identity": {
+      "class_id": 43,
+      "object_bytes": 36360,
+      "object_sha256": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4",
+      "path_id": "1815",
+      "serialized_file": "resources.assets"
+    },
+    "vertices": 464,
+    "triangle_indices": 1464,
+    "frame_policy": "CallerSelectedDiagnosticNodeFrame",
+    "pose_policy": "SerializedDefaultsBeforeRuntime",
+    "local_instance_revision": 1,
+    "plan_mesh_slot": 0
+  },
+  "oracle": {
+    "path": "tools/qa/b2b2d_png_oracle.py",
+    "mesh_math": "tools/qa/b2b2d_oracle_mesh.py",
+    "python": "3.12.16",
+    "pillow": "13.0.0",
+    "independent_source_math": "binary64 affine hierarchy, skinning, native basis, projection, edge distances",
+    "self_test": "5120 rectangle pixels, three mutations rejected",
+    "negative_metadata_rejected": [
+      "hash",
+      "warning",
+      "draw count",
+      "tint count",
+      "ordinal",
+      "eye"
+    ],
+    "extent": [
+      512,
+      384
+    ],
+    "triangles": 488,
+    "expected_pixels": 51716,
+    "inside": 39433,
+    "outside": 142104,
+    "uncertain": 15071,
+    "edge_margin_px": 2,
+    "grid_interior_controls": 157,
+    "confident_mismatches": 0,
+    "visual_inspection": "Одноцветный силуэт в форме T, руки разведены, голова и корпус видны целиком. Контур не касается края кадра."
+  },
+  "validation_layer": "VK_LAYER_KHRONOS_validation",
+  "sync_validation_requested": true,
+  "hardware_png_and_json_repeats_byte_equal": true,
+  "hardware": {
+    "device": "NVIDIA GeForce RTX 5060 Ti",
+    "runs_at_source_head": 2,
+    "attempts_each": 1,
+    "metadata_sha256": "e8ef336de496239885063fe434b9a59877e4e8ecbb705b2b0d40e5b880c712e6",
+    "png": {
+      "alpha_u8": 255,
+      "background_pixels": 144890,
+      "bytes": 1790,
+      "rgb_tolerance_u8": 2,
+      "sha256": "7cd061122a68bf3f2cfb4ecead67543c14e6162331eb45fe95ed768361fb8dfa",
+      "tint_bbox_inclusive": [
+        71,
+        29,
+        440,
+        353
+      ],
+      "tint_pixels": 51718
+    },
+    "extra_edge_pixels": 2,
+    "missing_edge_pixels": 0,
+    "validation_after_drop": {
+      "character_cleanup_losses": 0,
+      "enabled": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "gpu_counters": {
+      "allocation_bytes": 11680,
+      "buffer_count": 2,
+      "coherent_buffers": 2,
+      "completed_draws": 1,
+      "completed_frames": 1,
+      "guard_bytes": 256,
+      "index_payload_bytes": 5856,
+      "index_upload_bytes": 5856,
+      "index_uploads": 1,
+      "initial_host_write_bytes": 23104,
+      "logical_bytes": 11680,
+      "mesh_count": 1,
+      "noncoherent_buffers": 0,
+      "pipeline_build_transient_spirv_bytes": 1384,
+      "pipeline_generation": 1,
+      "position_buffer_uploads": 1,
+      "position_frame_uploads": 1,
+      "position_payload_bytes": 5568,
+      "position_upload_bytes": 5568,
+      "retained_cpu_index_bytes": 5856,
+      "retained_cpu_mesh_metadata_bytes": 48,
+      "submitted_draws": 1,
+      "submitted_frames": 1,
+      "transient_geometry_heap_packing_bytes": 0
+    }
+  },
+  "software": {
+    "device": "SwiftShader Device (Subzero)",
+    "runs_at_source_head": 1,
+    "attempts_each": 1,
+    "metadata_sha256": "51d9580db8a78d25016a7de77e76421c11ace8b21f93807cb999e5c6b254e62c",
+    "png": {
+      "alpha_u8": 255,
+      "background_pixels": 144880,
+      "bytes": 1789,
+      "rgb_tolerance_u8": 2,
+      "sha256": "202c5f4069382e7d6fed86786c0a242ac7351964018f2d577a835100e3983ba8",
+      "tint_bbox_inclusive": [
+        71,
+        29,
+        440,
+        353
+      ],
+      "tint_pixels": 51728
+    },
+    "extra_edge_pixels": 12,
+    "missing_edge_pixels": 0,
+    "validation_after_drop": {
+      "character_cleanup_losses": 0,
+      "enabled": true,
+      "errors": 0,
+      "warnings": 0
+    },
+    "gpu_counters": {
+      "allocation_bytes": 11680,
+      "buffer_count": 2,
+      "coherent_buffers": 2,
+      "completed_draws": 1,
+      "completed_frames": 1,
+      "guard_bytes": 256,
+      "index_payload_bytes": 5856,
+      "index_upload_bytes": 5856,
+      "index_uploads": 1,
+      "initial_host_write_bytes": 23104,
+      "logical_bytes": 11680,
+      "mesh_count": 1,
+      "noncoherent_buffers": 0,
+      "pipeline_build_transient_spirv_bytes": 1384,
+      "pipeline_generation": 1,
+      "position_buffer_uploads": 1,
+      "position_frame_uploads": 1,
+      "position_payload_bytes": 5568,
+      "position_upload_bytes": 5568,
+      "retained_cpu_index_bytes": 5856,
+      "retained_cpu_mesh_metadata_bytes": 48,
+      "submitted_draws": 1,
+      "submitted_frames": 1,
+      "transient_geometry_heap_packing_bytes": 0
+    }
+  },
+  "software_origin": "Local Edge 159.0.4402.55, manifest and DLL SHA-256 checked against docs/agents/agent-3/gpu018/checks.json, isolated Agent1 runtime.",
+  "limits": "Статический меш с диагностической окраской. Не проверены фактический LOD игры, поза во время игры, материалы, размещение в мире, анимация и FPS. Числа выделений ограничены буферами модели.",
+  "next": "Проверить систему координат и привязку к игроку. CONTENT-018 и GPU-019 проверяют метаданные и размещение на синтетической сцене."
+}
