@@ -1,4 +1,5 @@
 //! Shared, GPU-independent import and native preview-cache contracts.
+pub mod animation_targets;
 #[cfg(feature = "import-bundles")]
 pub mod audio_inventory;
 #[cfg(feature = "import-bundles")]
