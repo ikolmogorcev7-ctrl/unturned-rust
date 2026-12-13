@@ -166,9 +166,11 @@ SDK и соответствующего официального контент�
   Переход между двумя клипами проверен на `fdaed283` в отдельной сцене.
   INT024 принят на `09ad2216`, CI 49153028422 прошёл 4/4. [Отчёт](docs/reports/2026-12-14-integration-24.json).
   CONTENT-024 (PR49) и GPU-025 (PR48) закрыты. Повторно их не выдавать.
+  INT025 принят на `b1e8ef52`, CI 49163975336 прошёл 4/4. [Отчёт](docs/reports/2026-12-14-integration-25.json).
+  CONTENT-025 (PR51) и GPU-026 (PR50) закрыты. Повторно их не выдавать.
   Новые назначения запускает ведущий после CI сообщением с полным SHA.
-  №2 — [CONTENT-025](docs/assignments/CONTENT-025.md), в lib.rs только строка `pub mod joint_targets;`.
-  №3 — [GPU-026](docs/assignments/GPU-026.md), в camera/character_framing/gpu_tests.rs только `mod pose_blend;`.
+  №2 — [CONTENT-026](docs/assignments/CONTENT-026.md), в lib.rs только строка `pub mod vector_keys;`.
+  №3 — [GPU-027](docs/assignments/GPU-027.md), в camera/character_framing/gpu_tests.rs только `mod rotation_skin;`.
   Ранее принятые модули, тесты, шейдеры и рабочий Renderer закрыты. Точные пути заданы в tools/agent-scopes.json.
 
   Условия ниже относятся к выполненным заданиям от `dfa40aa8` (533 проверки прав).
@@ -217,7 +219,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-025` либо `Task: GPU-026`. CI проверяет владельца путей,
+  `Task: CONTENT-026` либо `Task: GPU-027`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный

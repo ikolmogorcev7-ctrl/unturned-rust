@@ -106,3 +106,40 @@ foreach ($tick in 1,8,15,20,30) {
   if ($LASTEXITCODE) { throw 'Reference check failed' }
 }
 ```
+
+## Native XYZW rotation tracks (schema 2)
+
+The existing clip options accept either version. Schema 1 retains its strict scalar-only format. Schema 2 requires both a `tracks` list (possibly empty) and a nonempty `rotations` list. All other top-level fields, cache checks, root restriction, interpolation clock and file cap stay the same. Replace the illustrative generation below with the pinned generation of your own rig.
+
+```json
+{
+  "schema": 2,
+  "generation": "0d84c0ba3c8034208b653d7bcc0695c34421ecf0d47a6a30679c61987f829e44",
+  "duration_ticks": 8,
+  "playback": "loop",
+  "tracks": [],
+  "rotations": [{
+    "node": 1,
+    "sign_mode": "shortest_arc",
+    "keys": [
+      [0, [0,0,0,1], [0,0,0,0], [0,0,0,0]],
+      [4, [0,0,1,0], [0,0,0,0], [0,0,0,0]],
+      [8, [0,0,0,-1], [0,0,0,0], [0,0,0,0]]
+    ]
+  }]
+}
+```
+
+Each key is a tick followed by XYZW value, incoming derivative and outgoing derivative, both in units per tick. The rotation is a local delta applied after signed rest scale and before rest rotation. An XYZW track can share a node with scalar translation. Duplicate rotations and simultaneous Euler channels on that same node in the same clip are rejected. The two formats may be blended across different clips. One quaternion consumes one track and a whole timestamped XYZW record consumes one key. The combined limits remain 64 tracks, 2,048 keys, 2–1,024 keys per curve.
+
+Before binding, the client validates through native-assets. `shortest_arc` aligns adjacent hemispheres and flips both derivatives with their value. At exact orthogonality the input sign is kept. `preserve` leaves authored signs unchanged. A loop compares endpoint orientations up to sign and preserves its last incoming arc. Maximum deviation of the squared key norm from one is 0.0001. The endpoint absolute cosine must be at least 1−10⁻⁸. Adjacent hemisphere selection alone does not constrain the path between keys when derivatives are large.
+
+The engine resolves slots at binding. Each sample searches one interval for all four components, evaluates cubic Hermite in f64 and normalizes the result. A nonfinite vector, component above 1,000,000 in magnitude or norm below 10⁻⁸ aborts the sample. The previous published transforms, vertices and sample report stay intact. The optional report uses `channel: xyzw` for the normalized four-component input. Pair reports use idle inputs and walk time/weight as before. The scheme specifies native data only. It makes no claim of matching external animation formats, pose layers, model coordinates or default clothing.
+
+Targeted tests use `animation_clip::` in native-engine and `character_cpu::bridge::tests::rotation::` in native-client. They cover full turns, different formats on either side of a transition, fractional ticks, the key budget, signed scale, and recovery after cancellation at the midpoint.
+
+### Exact joint targets
+
+In a schema 2 rotation the `node` field may also be an object with exactly `joint` and `parent` records. Both carry `transform` and `owner`. Each identity contains `serialized_file` (string), `path_id` (signed 64-bit integer), `class_id` (signed 32-bit integer), `object_bytes` (unsigned 64-bit integer), and `object_sha256` (64 lowercase hexadecimal digits). Preserve integer precision when generating JSON. Identities must refer to the current cache. Any stale field or a different immediate parent rejects the whole clip. There is no name fallback. The root is reserved for placement. A duplicate rotation is rejected even if one entry uses an index and the other its matching record.
+
+The client resolves identity records together at load through `joint_targets::bind`. The engine gets only validated node ordinals and native keys. Scalar channels continue to use numeric indices. Storage retained by quaternion key vectors counts towards the combined key budget, including spare capacity. At a neutral rotation of either sign the original local basis is reused. Pair blending still chooses the shortest arc separately at each sample. A relative angle crossing 180 degrees during a fade may switch branches and needs a continuity policy for that kind of authored motion.

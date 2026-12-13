@@ -1,0 +1,75 @@
+{
+  "schema": 1,
+  "task": "INT025",
+  "date": "2026-12-14",
+  "assigned_base": "5c53570ee7c4f66682c62aa5e06a24c3c625c00f679e6b71966a22b7d257dd93",
+  "source_commit": "b1e8ef52a8a6eb2eeb103005ce78e060f06bbc43775d8920361520774eb3c7e3",
+  "source_runs": [
+    49163975336,
+    49163970661
+  ],
+  "tree": "9fa0cfd3790ed0d1d7f73d3646c09d87a31fa54003bd6d44a155a9d5a5e4bd91",
+  "candidate": "cecbea914aa96860e3adea499a6df59a96ec506e28fcd16f4d613a57daf5b6a1",
+  "integrations": [
+    {
+      "pr": 51,
+      "task": "CONTENT-025",
+      "base": "5c53570ee7c4f66682c62aa5e06a24c3c625c00f679e6b71966a22b7d257dd93",
+      "head": "dd3724ec63df2b1d962b8a03ae5d111072cafea81bd509cbe5147a752cb39bac",
+      "merge": "0cb6ae715d815ef5371400b3f0941e19e110246b4e1979491ae0c4c01f7355a4",
+      "tree": "f4418c72a7078b47fbcd23b15c540e033bba6372e82f00712ad79b325eafc52b",
+      "worker_ci": 49159170003,
+      "ready_ci": 49161156977,
+      "runs": [
+        49161858703,
+        49161854234
+      ]
+    },
+    {
+      "pr": 50,
+      "task": "GPU-026",
+      "base": "0cb6ae715d815ef5371400b3f0941e19e110246b4e1979491ae0c4c01f7355a4",
+      "head": "d49a2536f3c5302ddcf6823e5ca8a80e00306a176b464589cae4c270e67e8cce",
+      "merge": "84ba38b773c1eb326e06fb6dabfa63de489d79178cf93a197905ce76868e8a47",
+      "tree": "ba8445c56b8532d2a9e2afcafd65cab61140080366c4a1908936705e7aac6d89",
+      "worker_ci": 49158224891,
+      "ready_ci": 49162484729,
+      "runs": [
+        49163092213,
+        49163088285
+      ]
+    }
+  ],
+  "run_order": [
+    "pull_request",
+    "push"
+  ],
+  "rotation_commit": "f761431a7907d42f5a7ae27631e60c104beb4ef39bfe017fd3f35fc63814f5c9",
+  "rotation_tree": "059c8dbbf33b883bd5828c1f70f6a4b3e7753b99116ce16f0af4c8dcebe0b1eb",
+  "integrated_candidate": "2b8ccc0be8eeb3bf68cb67800f00942a209fc9bc6617b5294acf3eb05fd624e4",
+  "integrated_tree": "9f63d50c086b94433ca63c612b2798c67cf80f0508d3b1d8f0d2d76af866fb89",
+  "tested_source": "2b3246357afe751d296554d75aa001834ba52a4f8d60a56f0132d17838854c0a",
+  "tested_tree": "9fa0cfd3790ed0d1d7f73d3646c09d87a31fa54003bd6d44a155a9d5a5e4bd91",
+  "local": {
+    "joint_targets": 6,
+    "pose_blend": 2,
+    "scope_files_per_worker": 6,
+    "engine_clip": 12,
+    "bridge": 36,
+    "clip_cli": 2,
+    "scoped_clippy": "success",
+    "native_client_release": "success",
+    "filters": [
+      "native-assets --no-default-features --lib joint_targets::",
+      "native-client --bin native-client camera::character_framing::gpu_tests::pose_blend::",
+      "native-engine --lib animation_clip::",
+      "native-client --bin native-client character_cpu::bridge::tests::",
+      "native-client --test character_cpu_cli joint_clip"
+    ]
+  },
+  "limits": [
+    "CPU only. No desktop deployment, no change to gameplay camera.",
+    "Native authored XYZW data only. No source runtime pose or clothing verified.",
+    "Transition weights use shortest arcs per sample. No general continuity guarantee when two inputs cross a relative half turn."
+  ]
+}
