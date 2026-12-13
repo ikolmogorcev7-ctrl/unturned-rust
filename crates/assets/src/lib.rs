@@ -28,4 +28,5 @@ pub mod terrain_surfaces;
 pub mod tutorial;
 pub mod uv_producer;
 pub mod uv_stream;
+pub mod vector_keys;
 pub mod workshop;
