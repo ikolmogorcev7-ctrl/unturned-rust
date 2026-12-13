@@ -23,6 +23,7 @@ use std::{
 };
 
 mod placement;
+mod uv;
 
 const EXTENT: [u32; 2] = [160, 120];
 const MAX_ATTEMPTS: usize = 3;
