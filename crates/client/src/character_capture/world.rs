@@ -111,12 +111,19 @@ impl Preview {
         Ok(())
     }
 
-    pub(crate) fn record_motion(&mut self, player: &native_engine::player::Player, wish: [f32; 2]) {
+    pub(crate) fn record_motion(
+        &mut self,
+        player: &native_engine::player::Player,
+        previous: [f32; 3],
+        wish: [f32; 2],
+    ) {
         use native_engine::stance::PlayerStance;
         let moving = player.grounded
             && !player.is_climbing()
             && player.stance() == PlayerStance::Stand
-            && wish.iter().any(|v| v.abs() > 0.1);
+            && wish.iter().any(|v| v.abs() > 0.1)
+            && ((player.position[0] - previous[0]).abs() > 1e-5
+                || (player.position[2] - previous[2]).abs() > 1e-5);
         self.mesh.record_motion(moving);
     }
 

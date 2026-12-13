@@ -158,13 +158,14 @@ struct Target {
     walk_slot: Option<usize>,
     published: JointDelta,
     pending: Affine,
+    dirty: bool,
 }
 
 #[derive(Debug, Default)]
 struct Clock {
     ticks: u64,
     alpha: f32,
-    time_ticks: f32,
+    time_ticks: Option<f32>,
     walk_time: Option<f32>,
     walk_weight: f32,
 }
@@ -214,6 +215,7 @@ impl ClipPlayer {
                 scale: source.scale_bits.map(f32::from_bits),
                 published: JointDelta::default(),
                 pending: rest,
+                dirty: false,
             })
         };
         // Idle slots form a stable prefix. Append walk-only joints and resolve
@@ -256,19 +258,30 @@ impl ClipPlayer {
     }
 
     pub(super) fn sample(&mut self, ticks: u64, alpha: f32) -> Result<()> {
-        let sample = self
-            .clip
-            .sample(&self.definition.skeleton, ticks, alpha)
-            .map_err(|e| e.to_string())?;
+        if !(0.0..=1.0).contains(&alpha) {
+            return Err("Invalid clip sample fraction".into());
+        }
         let (weight, second) = match &mut self.walk {
             Some(walk) => walk.sample(&self.definition.skeleton, alpha)?,
             None => (0., None),
         };
+        // At the endpoints an unused clip must not waste work or reject
+        // the entire pose because of an overshoot outside its visible phase.
+        let idle = if weight == 1. {
+            None
+        } else {
+            Some(
+                self.clip
+                    .sample(&self.definition.skeleton, ticks, alpha)
+                    .map_err(|e| e.to_string())?,
+            )
+        };
+        let joints = idle.as_ref().map_or(&[][..], |sample| sample.joints);
         let mut changed = false;
         for (index, target) in self.targets.iter_mut().enumerate() {
-            let delta = sample.joints.get(index).copied().unwrap_or_default();
+            let delta = joints.get(index).copied().unwrap_or_default();
             if weight == 0. && self.clock.walk_weight == 0. && target.published == delta {
-                target.pending = self.definition.locals[target.node];
+                target.dirty = false;
                 continue;
             }
             let other = target
@@ -279,13 +292,14 @@ impl ClipPlayer {
                 delta.blend_local(other, weight, target.rest, target.unscaled, target.scale),
                 "Clip transform",
             )?;
-            changed |= self.definition.locals[target.node] != target.pending;
+            target.dirty = self.definition.locals[target.node] != target.pending;
+            changed |= target.dirty;
         }
         if changed {
             // All joint matrices are ready. Neither the clock nor any output
             // becomes visible unless every skin completes the same update.
             let mut swap = |definition: &mut NativeRigDefinition| {
-                for target in &mut self.targets {
+                for target in self.targets.iter_mut().filter(|t| t.dirty) {
                     std::mem::swap(&mut target.pending, &mut definition.locals[target.node]);
                 }
             };
@@ -297,13 +311,13 @@ impl ClipPlayer {
         } else {
             self.reused += 1;
         }
-        for (target, &delta) in self.targets.iter_mut().zip(sample.joints) {
+        for (target, &delta) in self.targets.iter_mut().zip(joints) {
             target.published = delta;
         }
         self.clock = Clock {
             ticks,
             alpha,
-            time_ticks: sample.time_ticks,
+            time_ticks: idle.map(|s| s.time_ticks),
             walk_time: second.map(|s| s.time_ticks),
             walk_weight: weight,
         };
@@ -338,8 +352,18 @@ impl ClipPlayer {
         if let Some(walk) = &self.walk {
             // The input channels cannot describe a blended quaternion. Label
             // them explicitly, and publish only the last committed sample.
-            report["idle_tracks"] = report["tracks"].take();
-            report.as_object_mut().unwrap().remove("tracks");
+            let inputs = report["tracks"].take();
+            if let Some(fields) = report.as_object_mut() {
+                fields.remove("tracks");
+                fields.insert(
+                    "idle_tracks".to_owned(),
+                    if self.clock.time_ticks.is_some() {
+                        inputs
+                    } else {
+                        Value::Null
+                    },
+                );
+            }
             let keys: usize = walk
                 .clip
                 .bindings()

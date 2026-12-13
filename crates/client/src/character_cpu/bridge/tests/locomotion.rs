@@ -104,7 +104,7 @@ fn walk_only_and_idle_only_joints_keep_their_own_slots() {
     }
     mesh.sample_pose(15, 1.).unwrap();
     close(mesh.positions().unwrap()[0], [1., 5., -3.]);
-    assert_eq!(mesh.pose_sample().unwrap()["idle_tracks"][0]["node"], 1);
+    assert!(mesh.pose_sample().unwrap()["idle_tracks"].is_null());
 }
 
 #[test]
@@ -134,4 +134,31 @@ fn failed_walk_sample_does_not_publish_any_part_of_a_pose() {
     }
     mesh.sample_pose(8, 1.).unwrap();
     assert_eq!(mesh.revision().unwrap(), revision + 1);
+}
+
+#[test]
+fn fully_faded_idle_cannot_reject_walk_or_publish_stale_idle_metadata() {
+    let cache = checked(world_fixture());
+    let idle = bytes(
+        &cache,
+        &[json!({"node":1,"channel":"ty","keys":[[0,0,0,1000000],[8,0,-1000000,0]]})],
+    );
+    let walk = bytes(&cache, &[step(0, "tx", 4.)]);
+    let mut mesh = select_for_clip(&cache, 3, 0, &idle, Some(&walk)).unwrap();
+    for _ in 0..20 {
+        mesh.record_motion(true);
+    }
+    mesh.sample_pose(20, 1.).unwrap();
+    close(mesh.positions().unwrap()[1], [3., 0.5, 0.]);
+    let snapshot = mesh.pose_sample().unwrap();
+    assert!(snapshot["time_ticks"].is_null() && snapshot["idle_tracks"].is_null());
+    assert_eq!(snapshot["walk"]["time_ticks"], 4.);
+    assert!(mesh.sample_pose(20, f32::NAN).is_err());
+    mesh.record_motion(false);
+    assert!(
+        mesh.sample_pose(21, 1.)
+            .unwrap_err()
+            .contains("SampleRange")
+    );
+    assert_eq!(mesh.pose_sample().unwrap(), snapshot);
 }
