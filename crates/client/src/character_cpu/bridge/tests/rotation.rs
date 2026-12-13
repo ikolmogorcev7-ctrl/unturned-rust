@@ -175,7 +175,7 @@ fn schema_requires_named_rotation_inputs_and_rejects_old_schema_extensions() {
     bad(&legacy);
 }
 
-fn reference(cache: &PositionOnlyCharacterCache, index: usize) -> Value {
+pub(super) fn reference(cache: &PositionOnlyCharacterCache, index: usize) -> Value {
     let object = |id: &ObjectIdentity| {
         json!({
             "serialized_file":id.serialized_file, "path_id":id.path_id, "class_id":id.class_id,

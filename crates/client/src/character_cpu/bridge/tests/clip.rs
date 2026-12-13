@@ -20,7 +20,7 @@ fn peak(node: u8, channel: &str, value: i32) -> Value {
 }
 
 // Include the working locals and the published worlds and vertices of both skins.
-fn bits(mesh: &CaptureMesh) -> Vec<u32> {
+pub(super) fn bits(mesh: &CaptureMesh) -> Vec<u32> {
     let MeshOutput::Clip(player) = &mesh.output else {
         panic!("missing clip player")
     };

@@ -2,6 +2,7 @@ mod clip;
 mod linked;
 mod locomotion;
 mod rotation;
+mod vector;
 
 use super::{fixtures::fixture, *};
 use native_assets::cache::character::CacheInput;

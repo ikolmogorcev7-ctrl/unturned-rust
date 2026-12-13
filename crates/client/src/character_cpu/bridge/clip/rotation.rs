@@ -3,7 +3,7 @@
 use super::{BoundClip, MAX_KEYS, Playback, PositionOnlyCharacterCache, Record, Result, enum_name};
 use native_assets::rotation_keys as asset;
 use native_engine::animation_clip::{RotationKey, RotationTrack};
-use serde::{Deserialize, Deserializer};
+use serde::Deserialize;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -24,16 +24,9 @@ pub(super) struct Input {
     keys: Vec<InputKey>,
 }
 
-// Distinguish an absent field in schema 1 from an explicit null.
-pub(super) fn read<'de, D: Deserializer<'de>>(
-    d: D,
-) -> std::result::Result<Option<Vec<Record<Input>>>, D::Error> {
-    Vec::deserialize(d).map(Some)
-}
-
 pub(super) fn prepare(
     inputs: Vec<Record<Input>>,
-    nodes: &[u8; super::MAX_TRACKS],
+    nodes: &[u8],
     cache: &PositionOnlyCharacterCache,
     duration: u32,
     playback: Playback,

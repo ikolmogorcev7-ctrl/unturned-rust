@@ -1,6 +1,6 @@
-//! Schema 2 may pin a rotation to exact object identities instead of a
+//! A grouped track may pin its joint to exact object identities instead of a
 //! cache ordinal. All lookups finish before any curves are sampled.
-use super::{PositionOnlyCharacterCache, Record, Result, rotation::Input};
+use super::{PositionOnlyCharacterCache, Record, Result, VectorKind, rotation, vector};
 use native_assets::{
     animation_targets::NodeIdentity,
     joint_targets::{self, JointGroup, JointGroupKind},
@@ -67,21 +67,35 @@ pub(super) enum Node {
 pub(super) fn resolve(
     cache: &PositionOnlyCharacterCache,
     generation: [u8; 32],
-    inputs: &[Record<Input>],
+    rotations: &[Record<rotation::Input>],
+    vectors: &[Record<vector::Input>],
 ) -> Result<[u8; super::MAX_TRACKS]> {
     let mut resolved = [0; super::MAX_TRACKS];
     let mut indices = [0; super::MAX_TRACKS];
     let mut groups = Vec::new();
-    if inputs.len() > resolved.len() {
-        return Err("Too many rotation targets".into());
+    let count = rotations.len() + vectors.len();
+    let rotations = rotations
+        .iter()
+        .map(|Record(r)| (&r.node, JointGroupKind::RotationXyzw));
+    let vectors = vectors.iter().map(|Record(v)| {
+        (
+            &v.node,
+            match v.kind {
+                VectorKind::Translation => JointGroupKind::TranslationXyz,
+                VectorKind::Scale => JointGroupKind::ScaleXyz,
+            },
+        )
+    });
+    if count > resolved.len() {
+        return Err("Too many joint targets".into());
     }
-    for (i, Record(input)) in inputs.iter().enumerate() {
-        match &input.node {
+    for (i, (node, kind)) in rotations.chain(vectors).enumerate() {
+        match node {
             Node::Index(n) => resolved[i] = *n,
             Node::Identity(target) => {
                 if groups.is_empty() {
                     groups
-                        .try_reserve_exact(inputs.len())
+                        .try_reserve_exact(count)
                         .map_err(|_| "Cannot reserve identity targets")?;
                 }
                 indices[groups.len()] = i;
@@ -89,7 +103,7 @@ pub(super) fn resolve(
                 groups.push(JointGroup {
                     node: target.joint.0.identity(),
                     parent: Some(target.parent.0.identity()),
-                    kind: JointGroupKind::RotationXyzw,
+                    kind,
                 });
             }
         }
@@ -97,7 +111,7 @@ pub(super) fn resolve(
     if !groups.is_empty() {
         let bound = joint_targets::bind(cache, generation, &groups).map_err(|e| e.to_string())?;
         for (i, &original) in indices[..bound.group_count()].iter().enumerate() {
-            resolved[original] = bound.get(i).ok_or("Missing resolved rotation")?.node;
+            resolved[original] = bound.get(i).ok_or("Missing resolved joint")?.node;
         }
     }
     // Mixed index/identity duplicates are checked by BoundClip after resolution.

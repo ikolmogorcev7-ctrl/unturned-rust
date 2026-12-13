@@ -1,13 +1,16 @@
 //! Adapter for authored native curves. JSON and cache identities stop here.
 mod identity;
 mod rotation;
+mod vector;
 mod walk;
 use super::{
     Affine, Candidate, NativeRigDefinition, PositionOnlyCharacterCache, Result, native,
     unscaled_local,
 };
 use native_engine::{
-    animation_clip::{BoundClip, Channel, JointDelta, MAX_KEYS, MAX_TRACKS, Playback, Track},
+    animation_clip::{
+        BoundClip, Channel, JointDelta, MAX_KEYS, MAX_TRACKS, Playback, Track, VectorKind,
+    },
     animation_curve::{ScalarHermiteCurve, ScalarHermiteKey},
 };
 use serde::{
@@ -64,8 +67,17 @@ struct Input<'a> {
     #[serde(deserialize_with = "enum_name")]
     playback: Playback,
     tracks: Vec<Record<InputTrack>>,
-    #[serde(default, deserialize_with = "rotation::read")]
+    #[serde(default, deserialize_with = "group_list")]
     rotations: Option<Vec<Record<rotation::Input>>>,
+    #[serde(default, deserialize_with = "group_list")]
+    vectors: Option<Vec<Record<vector::Input>>>,
+}
+
+// Missing and null have different meanings. Reject explicit null for every version.
+fn group_list<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    d: D,
+) -> std::result::Result<Option<Vec<Record<T>>>, D::Error> {
+    Vec::deserialize(d).map(Some)
 }
 
 #[derive(Deserialize)]
@@ -89,19 +101,21 @@ fn bind(
     // the input file or any wire arrays on the presentation path.
     let Record(input): Record<Input<'_>> =
         serde_json::from_slice(bytes).map_err(|e| format!("Invalid joint clip: {e}"))?;
-    let rotations = match (input.schema, input.rotations) {
-        (1, None) => Vec::new(),
-        (2, Some(tracks)) if !tracks.is_empty() => tracks,
-        _ => return Err("Unsupported joint clip schema or rotation list".into()),
+    let (rotations, vectors) = match (input.schema, input.rotations, input.vectors) {
+        (1, None, None) => (Vec::new(), Vec::new()),
+        (2, Some(r), None) if !r.is_empty() => (r, Vec::new()),
+        (3, r, Some(v)) if !v.is_empty() => (r.unwrap_or_default(), v),
+        _ => return Err("Unsupported joint clip schema or channel list".into()),
     };
     let generation = crate::character_cpu::parse_generation(input.generation)?;
     if generation != *cache.generation() {
         return Err("Joint clip generation mismatch".into());
     }
-    if !(1..=MAX_TRACKS).contains(&(input.tracks.len() + rotations.len())) {
+    if !(1..=MAX_TRACKS).contains(&(input.tracks.len() + rotations.len() + vectors.len())) {
         return Err("Expected 1..64 joint clip tracks".into());
     }
-    let nodes = identity::resolve(cache, generation, &rotations)?;
+    let nodes = identity::resolve(cache, generation, &rotations, &vectors)?;
+    let (rotation_nodes, vector_nodes) = nodes.split_at(rotations.len());
     let mut total = 0;
     for (i, Record(t)) in input.tracks.iter().enumerate() {
         let node = cache
@@ -150,18 +164,28 @@ fn bind(
     }
     let rotations = rotation::prepare(
         rotations,
-        &nodes,
+        rotation_nodes,
         cache,
         input.duration_ticks,
         input.playback,
         total,
     )?;
-    BoundClip::bind_with_rotations(
+    total += rotations.iter().map(|r| r.keys.len()).sum::<usize>();
+    let vectors = vector::prepare(
+        vectors,
+        vector_nodes,
+        cache,
+        input.duration_ticks,
+        input.playback,
+        total,
+    )?;
+    BoundClip::bind_trs(
         definition.skeleton.clone(),
         input.duration_ticks,
         input.playback,
         tracks,
         rotations,
+        vectors,
     )
     .map_err(|e| e.to_string())
 }
@@ -361,6 +385,14 @@ impl ClipPlayer {
                 "keys":r.keys.len()
             })
         }));
+        tracks.extend(self.clip.vectors().map(|(slot, v)| {
+            let delta = self.targets[slot].published;
+            let value = match v.kind {
+                VectorKind::Translation => delta.translation(),
+                VectorKind::Scale => delta.scale_factor(),
+            };
+            json!({"node":v.node, "channel":v.kind, "value":value, "keys":v.keys.len()})
+        }));
         let mut report = json!({
             "duration_ticks": self.clip.duration_ticks(), "playback": self.clip.playback(),
             "time_ticks": self.clock.time_ticks, "completed_ticks": self.clock.ticks,
@@ -370,7 +402,7 @@ impl ClipPlayer {
             "boxed_state_bytes": std::mem::size_of::<Self>(),
             "target_capacity_bytes": self.targets.capacity() * std::mem::size_of::<Target>(),
             "binding_buffer_bytes": self.clip.buffer_bytes(),
-            "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&self.clip),
+            "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&self.clip) + vector::key_bytes(&self.clip),
         });
         if let Some(walk) = &self.walk {
             // The input channels cannot describe a blended quaternion. Label
@@ -400,7 +432,7 @@ impl ClipPlayer {
                 "bound_nodes": walk.clip.joint_count(),
                 "boxed_state_bytes": std::mem::size_of::<Walk>(),
                 "binding_buffer_bytes": walk.clip.buffer_bytes(),
-                "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&walk.clip),
+                "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&walk.clip) + vector::key_bytes(&walk.clip),
             });
         }
         report
