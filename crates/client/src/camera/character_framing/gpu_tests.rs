@@ -15,11 +15,11 @@ use native_engine::rig::Affine;
 use serde_json::{Value, json};
 use std::{
     fs::{self, OpenOptions},
-    io::{Cursor, Write},
+    io::{self, Cursor, Write},
     path::{Component, Path, PathBuf},
     sync::Arc,
     thread,
-    time::{Duration, Instant, SystemTime, UNIX_EPOCH},
+    time::{Duration, Instant},
 };
 
 const EXTENT: [u32; 2] = [160, 120];
@@ -233,27 +233,100 @@ fn pump(events: &mut winit::event_loop::EventLoop<()>, window: &mut TestWindow) 
     events.pump_app_events(Some(Duration::ZERO), window);
 }
 
+fn capture_directory(root: &Path, requested: Option<&Path>) -> io::Result<PathBuf> {
+    let canonical_root = root.canonicalize()?;
+    let requested = requested.unwrap_or(root);
+    let outside = || {
+        io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            "GPU018_OUTPUT_DIR must stay within the active output root",
+        )
+    };
+    let suffix = requested
+        .strip_prefix(root)
+        .or_else(|_| requested.strip_prefix(&canonical_root))
+        .map_err(|_| outside())?;
+    if !root.is_absolute()
+        || !suffix
+            .components()
+            .all(|c| matches!(c, Component::Normal(_)))
+    {
+        return Err(outside());
+    }
+
+    // Validate each existing directory (including junctions) before creating
+    // its next child. New nested run directories are supported on the first run.
+    let mut base = canonical_root.clone();
+    for name in suffix.iter() {
+        let next = base.join(name);
+        if !next.starts_with(&canonical_root) {
+            return Err(outside());
+        }
+        match fs::create_dir(&next) {
+            Ok(()) => {}
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+        base = next.canonicalize()?;
+        if !base.starts_with(&canonical_root) {
+            return Err(outside());
+        }
+    }
+    Ok(tempfile::Builder::new()
+        .prefix("gpu018-")
+        .tempdir_in(base)?
+        .keep())
+}
+
 fn output_directory() -> PathBuf {
-    let base = std::env::var_os("GPU018_OUTPUT_DIR").map_or_else(std::env::temp_dir, PathBuf::from);
-    assert!(base.is_absolute());
-    assert!(!base.components().any(|c| matches!(c, Component::ParentDir)));
-    #[cfg(target_os = "windows")]
-    assert!(
-        base.join("gpu018")
-            .to_string_lossy()
-            .replace('/', "\\")
-            .to_ascii_lowercase()
-            .starts_with("d:\\unturnedrust\\agents\\agent-3\\"),
-        "GPU018 output must stay in own Agent3 D runtime"
-    );
-    fs::create_dir_all(&base).unwrap();
-    let nonce = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_nanos();
-    let directory = base.join(format!("gpu018-{}-{nonce}", std::process::id()));
-    fs::create_dir(&directory).unwrap();
-    directory
+    let root = std::env::var_os("UNTURNED_AGENT_OUTPUTS").map(PathBuf::from);
+    #[cfg(windows)]
+    let root = root.expect("run the GPU018 capture through tools/dev.ps1 -Gpu");
+    #[cfg(not(windows))]
+    let root = root.unwrap_or_else(std::env::temp_dir);
+    let requested = std::env::var_os("GPU018_OUTPUT_DIR").map(PathBuf::from);
+    capture_directory(&root, requested.as_deref()).expect("resolve GPU018 capture directory")
+}
+
+#[test]
+fn capture_directories_belong_to_the_active_wrapper_root() {
+    let sandbox = tempfile::tempdir().unwrap();
+    let first = sandbox.path().join("outputs");
+    let second = sandbox.path().join("outputs-other");
+    for root in [&first, &second] {
+        fs::create_dir(root).unwrap();
+        let default = capture_directory(root, None).unwrap();
+        assert_eq!(default.parent().unwrap(), root.canonicalize().unwrap());
+        let nested = root.join("run").join("hardware");
+        let a = capture_directory(root, Some(&nested)).unwrap();
+        let b = capture_directory(root, Some(&nested)).unwrap();
+        assert_eq!(a.parent().unwrap(), nested.canonicalize().unwrap());
+        assert_ne!(a, b);
+    }
+    for path in [
+        second.join("refused"),
+        first.join("unused/../refused"),
+        PathBuf::from("relative"),
+    ] {
+        assert_eq!(
+            capture_directory(&first, Some(&path)).unwrap_err().kind(),
+            io::ErrorKind::PermissionDenied
+        );
+    }
+    assert!(!second.join("refused").exists());
+    assert!(!first.join("unused").exists());
+    #[cfg(unix)]
+    {
+        let link = first.join("linked");
+        std::os::unix::fs::symlink(&second, &link).unwrap();
+        assert_eq!(
+            capture_directory(&first, Some(&link.join("refused")))
+                .unwrap_err()
+                .kind(),
+            io::ErrorKind::PermissionDenied
+        );
+        assert!(!second.join("refused").exists());
+    }
 }
 
 fn verify_png(path: &Path, extent: [u32; 2], patches: &[Patch]) -> Value {
@@ -336,6 +409,7 @@ fn captures_two_meshes() {
     }
     assert_eq!(Renderer::validation_errors(), 0);
     assert_eq!(Renderer::validation_warnings(), 0);
+    assert_eq!(Renderer::character_cleanup_losses_for_test(), 0);
     let directory = output_directory();
     let models = models();
     check_authored_world(&models);
@@ -440,6 +514,11 @@ fn captures_two_meshes() {
     drop(renderer);
     let validation_errors = Renderer::validation_errors();
     let validation_warnings = Renderer::validation_warnings();
+    let cleanup_losses = Renderer::character_cleanup_losses_for_test();
+    assert_eq!(
+        cleanup_losses, 0,
+        "GPU018 device loss during character cleanup"
+    );
     assert_eq!(
         validation_errors, 0,
         "GPU018 validation through context destruction"
@@ -451,7 +530,7 @@ fn captures_two_meshes() {
     let report = json!({"task":"GPU-018","backend":"existing Renderer Vulkan graphics/present/readback",
         "device":device,"run_label":std::env::var("GPU018_BACKEND").ok(),"output_directory":directory,
         "capture":capture,"attempts":attempts,"maximum_attempts":MAX_ATTEMPTS,"character_stats":stats,
-        "validation_after_drop":{"errors":validation_errors,"warnings":validation_warnings},
+        "validation_after_drop":{"errors":validation_errors,"warnings":validation_warnings,"character_cleanup_losses":cleanup_losses},
         "required_validation_layer":"VK_LAYER_KHRONOS_validation","sync_validation_external_settings":{"VK_LAYER_VALIDATE_SYNC":"1","VK_VALIDATION_VALIDATE_SYNC":"1"},
         "proof_boundary":"synthetic two-mesh native diagnostic framing only; no original frame/pose/material/camera/FPS parity"});
     let bytes = serde_json::to_vec_pretty(&report).unwrap();
