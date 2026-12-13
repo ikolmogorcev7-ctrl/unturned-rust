@@ -26,8 +26,7 @@ fn bits(mesh: &CaptureMesh) -> Vec<u32> {
     };
     let frame = player.candidate.instance.frame().unwrap();
     let mut bits = Vec::new();
-    for node in 0..2 {
-        let local = player.definition.locals[node];
+    for (node, &local) in player.definition.locals[..2].iter().enumerate() {
         let world = frame.pose().world(node).unwrap();
         for matrix in [local, world] {
             bits.extend(matrix.to_cols().map(f32::to_bits));
