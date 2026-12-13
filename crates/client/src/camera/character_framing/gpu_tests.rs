@@ -25,6 +25,7 @@ use std::{
 mod deformation;
 mod occlusion;
 mod placement;
+mod shoulder;
 mod uv;
 
 const EXTENT: [u32; 2] = [160, 120];
