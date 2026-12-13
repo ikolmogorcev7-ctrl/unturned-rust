@@ -15,6 +15,7 @@ pub mod material_audit;
 pub mod preview;
 pub mod registry;
 pub mod rig_source;
+pub mod rotation_keys;
 pub mod source;
 mod source_io;
 #[cfg(feature = "import-bundles")]
