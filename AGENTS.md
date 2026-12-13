@@ -153,10 +153,12 @@ SDK и соответствующего официального контент�
   Эти задания закрыты. B2B2C ведущего принят на `f1e48df3`: обычный клиент дважды
   прочитал готовый кэш и последовательно вычислил позиции обоих мешей. Статический кадр одного выбранного меша принят на `951a5abe`. [Отчёт B2B2D](docs/reports/2026-12-13-character-frame.json). [Отчёт B2B2C](docs/reports/2026-12-13-character-cpu.json).
   INT017 принят на `29179bf5` (PR35, затем PR34, CI 49072210538 прошёл 4/4). CONTENT-017 и GPU-018 закрыты. [Отчёт](docs/reports/2026-12-13-integration-17.json).
-  Новые задания выдаёт ведущий после CI публикации.
-  №2 — [CONTENT-018](docs/assignments/CONTENT-018.md), сверка семи отчётов Git.
-  №3 — [GPU-019](docs/assignments/GPU-019.md), синтетическая проверка размещения при движении камеры.
-  В существующем camera/character_framing/gpu_tests.rs допустимо только добавление `mod placement;` и пустой строки. Ведущий проверяет точный diff. Код старых тестов и production renderer закрыт.
+  INT018 принят на `03332c5c`. [Результаты](docs/reports/2026-12-13-integration-18.json).
+  INT019 объединён на `1f214a58`, PR38 и PR39 закрыты. Не повторять задания CONTENT-019 и GPU-020.
+  Новые назначения запускает ведущий после CI сообщением с полным SHA.
+  №2 — [CONTENT-020](docs/assignments/CONTENT-020.md), в lib.rs только строка `pub mod uv_stream;`.
+  №3 — [GPU-021](docs/assignments/GPU-021.md), в camera/character_framing/gpu_tests.rs только `mod deformation;`.
+  Прежние модули, тесты, shader и рабочий Renderer закрыты. Остальные разрешённые пути заданы в tools/agent-scopes.json.
 
   Условия ниже относятся к выполненным заданиям от `dfa40aa8` (533 проверки прав).
   [Отчёт INT016](docs/reports/2026-12-13-integration-16.json).
@@ -202,7 +204,7 @@ SDK и соответствующего официального контент�
   координирует №1. Обычные commit в своей ветке допустимы. Никаких force-push,
   reset чужих правок, rebase опубликованной истории или самостоятельного merge.
 - PR открывать draft в `codex/native-foundation`, с отдельной строкой
-  `Task: CONTENT-018` либо `Task: GPU-019`. CI проверяет владельца путей,
+  `Task: CONTENT-020` либо `Task: GPU-021`. CI проверяет владельца путей,
   Windows/Linux, MSRV1.88 и Vulkan на Linux. Не менять проверки ради зелёного.
   Права branch protection этим правилом не настраиваются автоматически.
 - №1 проверяет конкретные head/base, зависимости и весь интегрированный
