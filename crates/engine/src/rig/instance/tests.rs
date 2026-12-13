@@ -194,6 +194,7 @@ fn skinned_updates_reuse_both_buffers_and_reject_mismatched_targets() {
         bad_node,
         Err(SkinUpdateError::Rig(RigError::IndexOutOfBounds))
     );
+    assert_eq!(rig.frame().unwrap().revision(), 96);
     assert_eq!(published_bits(&rig), before);
     assert_eq!(outputs[0].positions().unwrap(), &[[96., 2., 3.]]);
 
