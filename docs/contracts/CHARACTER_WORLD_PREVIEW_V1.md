@@ -1,6 +1,6 @@
 # CHARACTER_WORLD_PREVIEW_V1
 
-B2B2E adds an opt-in, finite scene diagnostic to native-client. It draws one CPU-deformed mesh with the existing scene and depth pass. Standard gameplay, capture, CPU diagnostic and one-shot framing remain separate. The fixed observer does not follow the player. The default pose stays static. Choose either the optional local-axis diagnostic below or a [native joint clip](NATIVE_JOINT_CLIP_V1.md) using `--character-pose-clip PATH`. There is no gameplay camera, automatic stance or clip selection, automatic LOD or material selection here.
+B2B2E adds an opt-in, finite scene diagnostic to native-client. It draws one CPU-deformed mesh with the existing scene and depth pass. Standard gameplay, capture, CPU diagnostic and one-shot framing remain separate. The fixed observer does not follow the player. The default pose stays static. Choose either the optional local-axis diagnostic below or a [native joint clip](NATIVE_JOINT_CLIP_V1.md) using `--character-pose-clip PATH`. An optional [idle and walk pair](NATIVE_JOINT_CLIP_V1.md#optional-idle-and-walk-pair) follows grounded movement. This preview has no gameplay camera, automatic LOD or material selection.
 
 ## Placement
 

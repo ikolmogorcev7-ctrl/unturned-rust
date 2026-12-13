@@ -71,3 +71,38 @@ if ($LASTEXITCODE) { throw 'Projection failed' }
 ```
 
 The independent checker converts Hermite spans to cubic Bézier controls in double precision. It applies the child's X and Z rotations around its own pivot, then parent Y rotation and translation X, and projects the resulting vertices. It tests a visible, unobstructed fixture with zero yaw. A difference must be within one pixel of an outer edge. This is a geometric check of four authored channels. Source clip interpretation, quaternion tracks, blending, root motion, skin materials and a gameplay camera are outside this contract.
+
+## Optional idle and walk pair
+
+The world preview accepts a second loop with `--character-walk-clip PATH`. Supply the idle loop through `--character-pose-clip PATH`. Both files use the format above, each with its own limits and the same required cache generation. Both must loop. Before the window opens the client binds them to the same skeleton, keeping the idle slots first and appending any walk-only joints. At most 128 targets are reserved. Absent channels use zero deltas from rest.
+
+The opt-in preview selects a moving pose for an upright, grounded player with nonzero input and horizontal displacement, excluding climbing. All other states use idle as a preview fallback. No distinct jump, sprint or crouch clip is selected. Each simulation step moves the walk weight by 1/15 toward the selected endpoint. Presentation interpolates the last two weights with the same fraction as the feet. Reversal keeps the current weight and phase. A fresh walk starts at phase zero. Idle follows the simulation clock. A fully faded loop is skipped, including its curve validation at that sample. Translation offsets mix in parent space, rotations follow the shortest quaternion arc before signed rest scale, and a single hierarchy update deforms the meshes together.
+
+The [reference duration](https://github.com/SmartlyDressedGames/U3-SDK/blob/c8f74c43e229e0510f246b17c0650c050ae0d203/Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs#L145-L153) is 0.25 seconds. The selection, clocks and interruptible linear envelope are native design choices. SDK state names and timing do not establish matching poses. `NativeLocomotion` reports the idle inputs separately under `idle_tracks`, a second clock and weight under `walk`, and null clocks for inactive loops. `NativeJointClip` keeps its previous fields.
+
+### Reproduce a transition on an authored rig
+
+Run in the existing Agent 1 environment, with the validation directory in `$layer` and Python with Pillow in `$py`. The two loops have independent durations of 120 and 40 ticks. The foot controllers give a precise vertical contact reference. Their authored horizontal speed differs from the scripted sprint, so these checks cannot certify world-space foot locking. This is a fixed observer experiment.
+
+```powershell
+$root = 'D:\UnturnedRust\agents\agent-1\outputs'
+$name = 'walk-' + [guid]::NewGuid().ToString('N')
+$file = "$root\$name"
+$key = & $py -B tools/qa/verify_walker.py generate $file
+if ($LASTEXITCODE) { throw 'Fixture failed' }
+$env:VK_LAYER_VALIDATE_SYNC = '1'
+$env:VK_VALIDATION_VALIDATE_SYNC = '1'
+foreach ($tick in 1,8,15,20,30) {
+  $run = @('run','--locked','--release','-p','native-client','--bin','native-client','--',
+    '--validation','--frames',"$tick",'--width','860','--height','360',
+    '--player-smoke','--smoke-move-ticks','15','--character-world-cache',"$file.bin",
+    '--character-expected-generation',$key,'--character-skin-ordinal','0','--character-world-root','0',
+    '--character-observer=2.1,1.35,10.55,0,0.96,9.0','--character-pose-clip',"$file.idle.json",
+    '--character-walk-clip',"$file.walk.json",'--character-png',"$name-$tick.png")
+  if ($tick -ge 15) { $run += @('--recreate-at-frame','8') }
+  & ./tools/dev.ps1 -Agent 1 -Jobs 3 -Gpu -VulkanLayerPath $layer -CargoArgs $run > "$file-$tick.json"
+  if ($LASTEXITCODE) { throw 'Preview failed' }
+  & $py -B tools/qa/verify_walker.py check "$file-$tick.json" "$file-$tick.png" $tick
+  if ($LASTEXITCODE) { throw 'Reference check failed' }
+}
+```
