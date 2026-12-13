@@ -28,6 +28,7 @@ mod lod_pose;
 mod occlusion;
 mod placement;
 mod pose_blend;
+mod rotation_skin;
 mod shoulder;
 mod uv;
 
