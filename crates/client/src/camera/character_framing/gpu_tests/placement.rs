@@ -15,9 +15,10 @@ use native_engine::rig::Affine;
 use reference::{CHARACTER_TINT, Control, EXTENT, LOCAL, PHASES, WORLD};
 use serde_json::{Value, json};
 use std::{
-    fs::{self, OpenOptions},
-    io::{Cursor, Write},
+    fs::{self, File, OpenOptions},
+    io::{self, Cursor, Read, Write},
     path::{Path, PathBuf},
+    process::{Child, Command, ExitStatus, Stdio},
     sync::Arc,
     thread,
     time::{Duration, Instant},
@@ -28,6 +29,8 @@ const WORLD_COLOR: [f32; 3] = [0.125, 0.25, 0.75];
 const MAX_ATTEMPTS: usize = 3;
 const MAX_PNG_BYTES: u64 = 256 * 1024;
 const MAX_REPORT_BYTES: usize = 64 * 1024;
+const WORKER_ENV: &str = "GPU019_PLACEMENT_WORKER";
+const CAPTURE_TIMEOUT: Duration = Duration::from_secs(120);
 
 fn world_geometry() -> SceneGeometry {
     // SceneGeometry validates the canonical terrain triangle order. This 2x2
@@ -164,6 +167,107 @@ fn check_image(
 #[test]
 #[ignore = "requires a Vulkan window, Khronos/sync validation and tools/dev.ps1 -Gpu"]
 fn captures_character_placement_in_world() {
+    match std::env::var(WORKER_ENV).as_deref() {
+        Ok("capture") => capture_in_worker(),
+        Ok("fail") => panic!("deliberate GPU019 worker failure"),
+        Ok("stall") => thread::sleep(Duration::from_secs(60)),
+        Err(std::env::VarError::NotPresent) => {
+            let directory = output_dir();
+            let (stdout, stderr) = run_worker(&directory, "capture", CAPTURE_TIMEOUT)
+                .unwrap_or_else(|error| panic!("{error}"));
+            println!("{stdout}");
+            assert!(stdout.contains("test result: ok. 1 passed;"));
+            assert_eq!(stdout.matches("GPU019_RECEIPT=").count(), 1);
+            assert!(
+                !stderr.contains("Vulkan ERROR") && !stderr.contains("Vulkan WARNING"),
+                "{stderr}"
+            );
+        }
+        _ => panic!("invalid {WORKER_ENV} value"),
+    }
+}
+
+fn wait_for_worker(child: &mut Child, timeout: Duration) -> io::Result<ExitStatus> {
+    let deadline = Instant::now() + timeout;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Ok(status),
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(25)),
+            result => {
+                let error = result.err().unwrap_or_else(|| {
+                    io::Error::new(io::ErrorKind::TimedOut, "GPU019 worker timed out")
+                });
+                // This handle belongs to the single test child. Reap it before
+                // returning so the wrapper can release the shared GPU lock.
+                if let Err(kill_error) = child.kill()
+                    && child.try_wait()?.is_none()
+                {
+                    return Err(io::Error::other(format!(
+                        "{error}; could not stop worker: {kill_error}"
+                    )));
+                }
+                child.wait()?;
+                return Err(error);
+            }
+        }
+    }
+}
+
+fn run_worker(directory: &Path, mode: &str, timeout: Duration) -> Result<(String, String), String> {
+    let stdout_path = directory.join("worker-stdout.log");
+    let stderr_path = directory.join("worker-stderr.log");
+    let module = module_path!().split_once("::").unwrap().1;
+    let test = format!("{module}::captures_character_placement_in_world");
+    let mut child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--ignored",
+            "--exact",
+            &test,
+            "--nocapture",
+            "--test-threads=1",
+        ])
+        .env(WORKER_ENV, mode)
+        .env("GPU019_OUTPUT_DIR", directory)
+        .stdin(Stdio::null())
+        .stdout(File::create(&stdout_path).unwrap())
+        .stderr(File::create(&stderr_path).unwrap())
+        .spawn()
+        .map_err(|error| format!("start GPU019 worker: {error}"))?;
+    let status = wait_for_worker(&mut child, timeout);
+    let logs = |path| {
+        let mut bytes = Vec::new();
+        File::open(path)
+            .and_then(|file| file.take(64 * 1024).read_to_end(&mut bytes))
+            .unwrap_or_default();
+        String::from_utf8_lossy(&bytes).into_owned()
+    };
+    let stdout = logs(&stdout_path);
+    let stderr = logs(&stderr_path);
+    match status {
+        Ok(status) if status.success() => Ok((stdout, stderr)),
+        Ok(status) => Err(format!(
+            "GPU019 worker failed with {status}\nstdout:\n{stdout}\nstderr:\n{stderr}"
+        )),
+        Err(error) => Err(format!("{error}\nstdout:\n{stdout}\nstderr:\n{stderr}")),
+    }
+}
+
+#[test]
+fn worker_failure_and_timeout_are_reported() {
+    let failure = tempfile::tempdir().unwrap();
+    let error = run_worker(failure.path(), "fail", Duration::from_secs(10)).unwrap_err();
+    assert!(error.contains("GPU019 worker failed"), "{error}");
+    assert!(
+        error.contains("deliberate GPU019 worker failure"),
+        "{error}"
+    );
+
+    let stall = tempfile::tempdir().unwrap();
+    let error = run_worker(stall.path(), "stall", Duration::from_millis(300)).unwrap_err();
+    assert!(error.contains("GPU019 worker timed out"), "{error}");
+}
+
+fn capture_in_worker() {
     for name in ["VK_LAYER_VALIDATE_SYNC", "VK_VALIDATION_VALIDATE_SYNC"] {
         assert_eq!(std::env::var(name).as_deref(), Ok("1"), "set {name}=1");
     }
