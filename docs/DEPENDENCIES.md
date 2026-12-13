@@ -11,11 +11,7 @@ B2B2C принят на `f1e48df3`. Обычному клиенту для CPU-�
 
 Для [CONTENT-017](contracts/THIRD_BODY_LOD_SOURCE_V1.md) нужен локальный pinned blob SDK и установленный Node.js.
 Для [GPU-018](contracts/CHARACTER_CAPTURE_FRAMING_V1.md) достаточно принятого native renderer и Vulkan для синтетической проверки.
-Локальная приёмка INT017 приостановлена на `ERROR_INCOMPATIBLE_DRIVER` при создании Vulkan
-в окружении ведущего. Аппаратный и программный запуски агента №3 прошли.
-Для повторной проверки сравнить фактические параметры загрузчика, файлов драйвера Vulkan
-и слоёв в обоих окружениях. Запускать через `tools/dev.ps1 -Agent 1 -Gpu`.
-[Порядок завершения INT017](TASKS.md#очередь-ведущего-после-передачи).
+[INT017 принят](reports/2026-12-13-integration-17.json). При аппаратном запуске через `tools/dev.ps1 -Agent 1 -Gpu` убрать переменные `VK_DRIVER_FILES`, `VK_ICD_FILENAMES` и `VK_ADD_DRIVER_FILES` из окружения процесса. При пустых строках PowerShell 7.7 оставлял переменные заданными и загрузчик не нашёл драйверов. Системные параметры и файлы драйвера менять не требуется.
 
 Для восстановления использовать существующий кэш позиций B2B2B в `D:\UnturnedRust\agents\agent-1\cache`.
 Локальные журналы ведущего лежат в `D:\UnturnedRust\agents\agent-1\outputs`, SDK расположен

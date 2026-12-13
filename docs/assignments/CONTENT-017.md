@@ -1,5 +1,8 @@
 # CONTENT-017 — Уровни детализации тела Third в исходном prefab
 
+**Завершено.** PR №34 принят в [INT017](../reports/2026-12-13-integration-17.json). Не выдавать повторно.
+
+
 Task: CONTENT-017
 
 Исполнитель — агент №2 в существующем чате и checkout ветки `codex/agent-2-content`. INT016 принят через `bbf5a09feeb8a7e8b98cb00c5fb5c2044e6b07b53e58d9d9f804f14288be3ddf`. Рабочую базу этого назначения (полный SHA публикации контракта и прав) сообщает ведущий после CI. Сначала сверить AGENTS, CONTRIBUTING, TASKS, PROGRESS, свой STATUS, clean checkout, ветку и точный SHA. Запустить `tools/dev.ps1 -Agent 2 -EnvironmentProbe`, затем только clean ff-only на уже доступный SHA. При расхождении сообщить ведущему; без fetch/lazy-fetch, reset, rebase или force. [Отчёт INT016](../reports/2026-12-13-integration-16.json).
