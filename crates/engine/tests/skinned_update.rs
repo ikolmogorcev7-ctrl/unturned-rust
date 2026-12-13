@@ -71,14 +71,14 @@ impl Pair {
     fn snapshot(&self) -> (u64, Vec<u32>) {
         let frame = self.rig.frame().unwrap();
         let mut bits = Vec::new();
-        for i in 0..2 {
+        for (i, output) in self.outputs.iter().enumerate() {
             bits.extend(frame.pose().world(i).unwrap().to_cols().map(f32::to_bits));
             let slot = frame.renderer(i).unwrap();
             bits.extend(slot.world().to_cols().map(f32::to_bits));
             for matrix in slot.palette().matrices().unwrap() {
                 bits.extend(matrix.to_cols().map(f32::to_bits));
             }
-            for point in self.outputs[i].positions().unwrap() {
+            for point in output.positions().unwrap() {
                 bits.extend(point.map(f32::to_bits));
             }
         }
