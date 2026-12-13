@@ -155,10 +155,9 @@ SDK и соответствующего официального контент�
   INT017 принят на `29179bf5` (PR35, затем PR34, CI 49072210538 прошёл 4/4). CONTENT-017 и GPU-018 закрыты. [Отчёт](docs/reports/2026-12-13-integration-17.json).
   INT018 принят на `03332c5c`. [Результаты](docs/reports/2026-12-13-integration-18.json).
   INT019 объединён на `1f214a58`, PR38 и PR39 закрыты. Не повторять задания CONTENT-019 и GPU-020.
+  INT020 принят на `82eecfeb`, CI 49086559141 прошёл 4/4. [Отчёт](docs/reports/2026-12-13-integration-20.json).
+  CONTENT-020 (PR40) и GPU-021 (PR41) закрыты. Повторно их не выдавать.
   Новые назначения запускает ведущий после CI сообщением с полным SHA.
-  №2 — [CONTENT-020](docs/assignments/CONTENT-020.md), в lib.rs только строка `pub mod uv_stream;`.
-  №3 — [GPU-021](docs/assignments/GPU-021.md), в camera/character_framing/gpu_tests.rs только `mod deformation;`.
-  Прежние модули, тесты, shader и рабочий Renderer закрыты. Остальные разрешённые пути заданы в tools/agent-scopes.json.
 
   Условия ниже относятся к выполненным заданиям от `dfa40aa8` (533 проверки прав).
   [Отчёт INT016](docs/reports/2026-12-13-integration-16.json).
