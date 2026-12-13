@@ -1,0 +1,85 @@
+{
+  "task": "CONTENT-025",
+  "assigned_base": "5c53570ee7c4f66682c62aa5e06a24c3c625c00f679e6b71966a22b7d257dd93",
+  "tested_code_head": "c30bc0bc433d1a0a9fa9f2706e6765f774725d8cd1a4c9bd8cfcc0344897b3fe",
+  "environment": "Windows x64, own Agent2 D runtime through tools/dev.ps1 -Agent 2",
+  "evidence_prefix": "content025-c30bc0bc-r1",
+  "cargo": [
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "joint_targets"
+      ],
+      "result": "PASS",
+      "passed": 6,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 259
+    },
+    {
+      "args": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "test",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "passed": 1568,
+      "failed": 0,
+      "ignored": 69,
+      "suites": 39,
+      "joint_targets_tests": 6
+    },
+    {
+      "args": [
+        "build",
+        "--release",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "cargo_reported_time": "2m 28s"
+    }
+  ],
+  "local_ownership": {
+    "command": "tools/tests/check-ownership.Tests.ps1",
+    "passed": 900
+  },
+  "bounds": {
+    "max_groups": 64,
+    "temporary_track_descriptors": 64,
+    "binder_channel_mask_bytes": 256,
+    "max_transform_comparisons": 16384,
+    "heap_allocations_in_binding": 0
+  },
+  "not_run": [
+    "Original asset imports",
+    "GPU diagnostic"
+  ],
+  "final_ci": "Exact final head and run recorded in draft PR and own runtime handoff"
+}
