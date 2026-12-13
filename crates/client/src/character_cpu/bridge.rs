@@ -98,6 +98,12 @@ impl CaptureMesh {
         }
     }
 
+    pub(crate) fn record_motion(&mut self, moving: bool) {
+        if let MeshOutput::Clip(player) = &mut self.output {
+            player.record_motion(moving);
+        }
+    }
+
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         match &mut self.output {
             MeshOutput::Fixed { .. } => Ok(()),
@@ -107,9 +113,10 @@ impl CaptureMesh {
     }
 
     pub(crate) fn pose_policy(&self) -> &'static str {
-        match self.output {
+        match &self.output {
             MeshOutput::Fixed { .. } => "SerializedDescendants",
             MeshOutput::Moving(_) => "DiagnosticLocalSwing",
+            MeshOutput::Clip(player) if player.is_paired() => "NativeLocomotion",
             MeshOutput::Clip(_) => "NativeJointClip",
         }
     }
@@ -461,7 +468,7 @@ fn capture_identity(source: &ObjectIdentity) -> Result<ObjectIdentity> {
 
 enum Motion<'a> {
     Swing(SwingSpec),
-    Clip(&'a [u8]),
+    Clip(&'a [u8], Option<&'a [u8]>),
 }
 
 pub(super) fn select_for_capture(
@@ -486,8 +493,9 @@ pub(super) fn select_for_clip(
     root: u16,
     skin_ordinal: usize,
     bytes: &[u8],
+    walk: Option<&[u8]>,
 ) -> Result<CaptureMesh> {
-    select_world_motion(cache, root, skin_ordinal, Some(Motion::Clip(bytes)))
+    select_world_motion(cache, root, skin_ordinal, Some(Motion::Clip(bytes, walk)))
 }
 
 fn select_world_motion(
@@ -536,8 +544,9 @@ fn select_mesh(
                 evaluated.definition,
                 evaluated.candidate,
             )?)),
-            Motion::Clip(bytes) => MeshOutput::Clip(Box::new(clip::ClipPlayer::new(
+            Motion::Clip(bytes, walk) => MeshOutput::Clip(Box::new(clip::ClipPlayer::new(
                 bytes,
+                walk,
                 cache,
                 evaluated.definition,
                 evaluated.candidate,

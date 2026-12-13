@@ -649,3 +649,43 @@ fn joint_clip_is_bounded_generation_locked_and_validated_before_the_window() {
     }
     assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 2);
 }
+
+#[test]
+fn joint_clip_walk_requires_idle_and_two_loops_of_the_same_generation() {
+    use serde_json::json;
+    let dir = tempfile::tempdir().unwrap();
+    let mut data = fixtures::fixture();
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].scale_bits = [1_f32.to_bits(); 3];
+    let key = write_cache(dir.path(), data);
+    let walk = "--character-walk-clip";
+    let idle = "--character-pose-clip";
+    failure(
+        client(dir.path())
+            .args(world_args(&key))
+            .args([walk, "walk.json"])
+            .output()
+            .unwrap(),
+        2,
+    );
+    let valid = json!({"schema":1,"generation":key,"duration_ticks":8,"playback":"loop",
+        "tracks":[{"node":1,"channel":"ty","keys":[[0,0,0,0],[8,0,0,0]]}]});
+    fs::write(dir.path().join("idle.json"), valid.to_string()).unwrap();
+    for (field, value, message) in [
+        ("generation", json!("0".repeat(64)), "generation mismatch"),
+        ("playback", json!("once"), "must both loop"),
+    ] {
+        let mut bad = valid.clone();
+        bad[field] = value;
+        fs::write(dir.path().join("walk.json"), bad.to_string()).unwrap();
+        let err = failure(
+            client(dir.path())
+                .args(world_args(&key))
+                .args([idle, "idle.json", walk, "walk.json"])
+                .output()
+                .unwrap(),
+            1,
+        );
+        assert!(err.contains(message), "{err}");
+    }
+}

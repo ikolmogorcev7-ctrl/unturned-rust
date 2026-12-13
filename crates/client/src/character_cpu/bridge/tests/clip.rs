@@ -12,7 +12,7 @@ fn player(
         "duration_ticks": 8, "playback": playback, "tracks": tracks
     }))
     .unwrap();
-    select_for_clip(cache, 3, ordinal, &bytes).unwrap()
+    select_for_clip(cache, 3, ordinal, &bytes, None).unwrap()
 }
 
 fn peak(node: u8, channel: &str, value: i32) -> Value {

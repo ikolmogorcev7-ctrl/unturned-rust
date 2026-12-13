@@ -89,6 +89,7 @@ impl Preview {
             args.character_skin_ordinal.ok_or("Missing skin ordinal")?,
             args.character_pose_swing,
             args.character_pose_clip.as_deref(),
+            args.character_walk_clip.as_deref(),
         )?;
         let observer = args.character_observer.ok_or("Missing observer")?;
         let output = StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?;
@@ -108,6 +109,15 @@ impl Preview {
         let (plan, _) = build_plan(&mut self.mesh)?;
         self.handle = Some(renderer.install_character(plan)?);
         Ok(())
+    }
+
+    pub(crate) fn record_motion(&mut self, player: &native_engine::player::Player, wish: [f32; 2]) {
+        use native_engine::stance::PlayerStance;
+        let moving = player.grounded
+            && !player.is_climbing()
+            && player.stance() == PlayerStance::Stand
+            && wish.iter().any(|v| v.abs() > 0.1);
+        self.mesh.record_motion(moving);
     }
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {

@@ -95,6 +95,9 @@ struct Args {
         conflicts_with = "character_pose_swing"
     )]
     character_pose_clip: Option<PathBuf>,
+    /// Optional paired walk loop for the idle clip in the world preview.
+    #[arg(long, value_name = "PATH", requires = "character_pose_clip")]
+    character_walk_clip: Option<PathBuf>,
     /// Fixed world-space observer, independent of the player's normal eye.
     #[arg(
         long,
@@ -863,6 +866,9 @@ impl App {
             .is_err()
         {
             self.motion_sound_errors = self.motion_sound_errors.saturating_add(1);
+        }
+        if let Some(preview) = &mut self.preview {
+            preview.record_motion(&self.player, input.wish_direction);
         }
         self.player_ticks += 1;
         self.camera_motion.record_tick(self.player.position);

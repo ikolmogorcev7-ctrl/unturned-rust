@@ -207,3 +207,38 @@ fn rounding_does_not_wrap_the_last_fractional_step_early() {
     assert!(sample.joints[0].value(Ty) > 0.);
     assert_eq!(clip.sample(&skeleton, tick, 1.).unwrap().time_ticks, 0.);
 }
+
+#[test]
+fn blend_short_arc_preserves_parent_offsets_signed_scales_and_exact_endpoints() {
+    use super::{Affine, JointDelta};
+    let translation = [4., 1., 0.];
+    let orientation = [0., 0., 1., 0.];
+    let scale = [-2., 3., 1.];
+    let rest = Affine::from_trs(translation, orientation, scale).unwrap();
+    let unit = Affine::from_trs(translation, orientation, [1.; 3]).unwrap();
+    let make = |angle, y| JointDelta {
+        values: [0., 0., angle, 0., y, 0.],
+    };
+    let (a, b) = (make(170., 1.), make(-170., 5.));
+    let mix = |weight| a.blend_local(b, weight, rest, unit, scale);
+    // The short arc goes through 180 degrees. The rest half turn cancels it.
+    let cols = mix(0.5).unwrap().to_cols();
+    for (got, expected) in cols.into_iter().zip([
+        -2., 0., 0., 0., 0., 3., 0., 0., 0., 0., 1., 0., 4., 4., 0., 1.,
+    ]) {
+        assert!((got - expected).abs() < 1e-5);
+    }
+    for (weight, endpoint) in [(0., a), (1., b)] {
+        assert_eq!(
+            mix(weight).unwrap().to_cols().map(f32::to_bits),
+            endpoint
+                .local(rest, unit, scale)
+                .unwrap()
+                .to_cols()
+                .map(f32::to_bits)
+        );
+    }
+    for bad in [f32::NAN, -0.01, 1.1, f32::INFINITY] {
+        assert!(mix(bad).is_err());
+    }
+}

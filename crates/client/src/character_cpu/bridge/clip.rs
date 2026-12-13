@@ -1,4 +1,5 @@
 //! Adapter for authored native curves. JSON and cache identities stop here.
+mod walk;
 use super::{
     Affine, Candidate, NativeRigDefinition, PositionOnlyCharacterCache, Result, native,
     unscaled_local,
@@ -16,6 +17,7 @@ use serde::{
 };
 use serde_json::{Value, json};
 use std::marker::PhantomData;
+use walk::Walk;
 
 pub(in crate::character_cpu) const MAX_BYTES: usize = 64 * 1024;
 
@@ -153,6 +155,7 @@ struct Target {
     rest: Affine,
     unscaled: Affine,
     scale: [f32; 3],
+    walk_slot: Option<usize>,
     published: JointDelta,
     pending: Affine,
 }
@@ -162,6 +165,8 @@ struct Clock {
     ticks: u64,
     alpha: f32,
     time_ticks: f32,
+    walk_time: Option<f32>,
+    walk_weight: f32,
 }
 
 #[derive(Debug)]
@@ -169,6 +174,7 @@ pub(super) struct ClipPlayer {
     pub(super) definition: NativeRigDefinition,
     pub(super) candidate: Candidate,
     clip: BoundClip,
+    walk: Option<Box<Walk>>,
     targets: Vec<Target>,
     clock: Clock,
     reused: u64,
@@ -177,34 +183,58 @@ pub(super) struct ClipPlayer {
 impl ClipPlayer {
     pub(super) fn new(
         bytes: &[u8],
+        walk_bytes: Option<&[u8]>,
         cache: &PositionOnlyCharacterCache,
         definition: NativeRigDefinition,
         candidate: Candidate,
     ) -> Result<Self> {
         let clip = bind(bytes, cache, &definition)?;
+        let walk = walk_bytes
+            .map(|input| {
+                let second = bind(input, cache, &definition)?;
+                Walk::new(&clip, second).map(Box::new)
+            })
+            .transpose()?;
         let mut targets = Vec::new();
+        let limit = clip.joint_count() + walk.as_ref().map_or(0, |w| w.clip.joint_count());
         targets
-            .try_reserve_exact(clip.joint_count())
+            .try_reserve_exact(limit)
             .map_err(|_| "Cannot reserve joint targets")?;
-        if targets.capacity() > MAX_TRACKS {
+        if targets.capacity() > limit {
             return Err("Clip target capacity exceeds budget".into());
         }
-        for node in clip.nodes() {
+        let target = |node: usize, walk_slot| -> Result<Target> {
             let source = &cache.data().nodes[node];
             let rest = definition.locals[node];
-            targets.push(Target {
+            Ok(Target {
+                walk_slot,
                 node,
                 rest,
                 unscaled: unscaled_local(source)?,
                 scale: source.scale_bits.map(f32::from_bits),
                 published: JointDelta::default(),
                 pending: rest,
-            });
+            })
+        };
+        // Idle slots form a stable prefix. Append walk-only joints and resolve
+        // the secondary slots once. Missing joints get the rest transform.
+        for node in clip.nodes() {
+            targets.push(target(node, None)?);
+        }
+        if let Some(walk) = &walk {
+            for (slot, node) in walk.clip.nodes().enumerate() {
+                if let Some(existing) = targets.iter_mut().find(|t| t.node == node) {
+                    existing.walk_slot = Some(slot);
+                } else {
+                    targets.push(target(node, Some(slot))?);
+                }
+            }
         }
         let mut player = Self {
             definition,
             candidate,
             clip,
+            walk,
             targets,
             clock: Clock::default(),
             reused: 0,
@@ -215,29 +245,48 @@ impl ClipPlayer {
         Ok(player)
     }
 
+    pub(super) fn is_paired(&self) -> bool {
+        self.walk.is_some()
+    }
+
+    pub(super) fn record_motion(&mut self, moving: bool) {
+        if let Some(walk) = &mut self.walk {
+            walk.record(moving);
+        }
+    }
+
     pub(super) fn sample(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         let sample = self
             .clip
             .sample(&self.definition.skeleton, ticks, alpha)
             .map_err(|e| e.to_string())?;
+        let (weight, second) = match &mut self.walk {
+            Some(walk) => walk.sample(&self.definition.skeleton, alpha)?,
+            None => (0., None),
+        };
         let mut changed = false;
-        for (target, &delta) in self.targets.iter_mut().zip(sample.joints) {
-            if target.published != delta {
-                target.pending = native(
-                    delta.local(target.rest, target.unscaled, target.scale),
-                    "Clip transform",
-                )?;
-                changed = true;
+        for (index, target) in self.targets.iter_mut().enumerate() {
+            let delta = sample.joints.get(index).copied().unwrap_or_default();
+            if weight == 0. && self.clock.walk_weight == 0. && target.published == delta {
+                target.pending = self.definition.locals[target.node];
+                continue;
             }
+            let other = target
+                .walk_slot
+                .and_then(|slot| second.as_ref().map(|s| s.joints[slot]))
+                .unwrap_or_default();
+            target.pending = native(
+                delta.blend_local(other, weight, target.rest, target.unscaled, target.scale),
+                "Clip transform",
+            )?;
+            changed |= self.definition.locals[target.node] != target.pending;
         }
         if changed {
-            // Cache only modified locals. Rebuild the whole hierarchy even
-            // when an unchanged child inherits motion from its parent.
+            // All joint matrices are ready. Neither the clock nor any output
+            // becomes visible unless every skin completes the same update.
             let mut swap = |definition: &mut NativeRigDefinition| {
-                for (target, &delta) in self.targets.iter_mut().zip(sample.joints) {
-                    if target.published != delta {
-                        std::mem::swap(&mut target.pending, &mut definition.locals[target.node]);
-                    }
+                for target in &mut self.targets {
+                    std::mem::swap(&mut target.pending, &mut definition.locals[target.node]);
                 }
             };
             swap(&mut self.definition);
@@ -245,16 +294,18 @@ impl ClipPlayer {
                 swap(&mut self.definition);
                 return Err(e);
             }
-            for (target, &delta) in self.targets.iter_mut().zip(sample.joints) {
-                target.published = delta;
-            }
         } else {
             self.reused += 1;
+        }
+        for (target, &delta) in self.targets.iter_mut().zip(sample.joints) {
+            target.published = delta;
         }
         self.clock = Clock {
             ticks,
             alpha,
             time_ticks: sample.time_ticks,
+            walk_time: second.map(|s| s.time_ticks),
+            walk_weight: weight,
         };
         Ok(())
     }
@@ -273,7 +324,7 @@ impl ClipPlayer {
                 })
             })
             .collect();
-        json!({
+        let mut report = json!({
             "duration_ticks": self.clip.duration_ticks(), "playback": self.clip.playback(),
             "time_ticks": self.clock.time_ticks, "completed_ticks": self.clock.ticks,
             "alpha": self.clock.alpha, "reused_samples": self.reused,
@@ -283,6 +334,28 @@ impl ClipPlayer {
             "target_capacity_bytes": self.targets.capacity() * std::mem::size_of::<Target>(),
             "binding_buffer_bytes": self.clip.buffer_bytes(),
             "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>(),
-        })
+        });
+        if let Some(walk) = &self.walk {
+            // The input channels cannot describe a blended quaternion. Label
+            // them explicitly, and publish only the last committed sample.
+            report["idle_tracks"] = report["tracks"].take();
+            report.as_object_mut().unwrap().remove("tracks");
+            let keys: usize = walk
+                .clip
+                .bindings()
+                .map(|(_, t)| t.curve.keys().len())
+                .sum();
+            report["walk"] = json!({
+                "time_ticks": self.clock.walk_time,
+                "weight": self.clock.walk_weight,
+                "duration_ticks": walk.clip.duration_ticks(),
+                "fade_ticks": walk::FADE_STEPS,
+                "bound_nodes": walk.clip.joint_count(),
+                "boxed_state_bytes": std::mem::size_of::<Walk>(),
+                "binding_buffer_bytes": walk.clip.buffer_bytes(),
+                "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>(),
+            });
+        }
+        report
     }
 }

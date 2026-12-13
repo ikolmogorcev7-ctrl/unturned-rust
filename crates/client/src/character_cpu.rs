@@ -224,15 +224,23 @@ pub(crate) fn prepare_world(
     skin_ordinal: usize,
     swing: Option<SwingSpec>,
     clip: Option<&Path>,
+    walk: Option<&Path>,
 ) -> Result<CaptureMesh, String> {
     let cache = load(path, Some(expected_generation))?;
     if let Some(path) = clip {
         if swing.is_some() {
             return Err("Cannot combine joint clip and swing".into());
         }
-        let (file, len) = open_regular(path, "clip")?;
-        let bytes = read_bounded(file, len, 1, bridge::clip::MAX_BYTES, "clip")?;
-        return bridge::select_for_clip(&cache, root, skin_ordinal, &bytes);
+        let read_clip = |path: &Path| {
+            let (file, len) = open_regular(path, "clip")?;
+            read_bounded(file, len, 1, bridge::clip::MAX_BYTES, "clip")
+        };
+        let bytes = read_clip(path)?;
+        let second = walk.map(read_clip).transpose()?;
+        return bridge::select_for_clip(&cache, root, skin_ordinal, &bytes, second.as_deref());
+    }
+    if walk.is_some() {
+        return Err("Walk clip requires an idle clip".into());
     }
     bridge::select_for_world(&cache, root, skin_ordinal, swing)
 }

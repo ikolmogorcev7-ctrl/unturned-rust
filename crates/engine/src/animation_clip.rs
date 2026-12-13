@@ -87,11 +87,57 @@ impl JointDelta {
             rest
         } else {
             // Column vectors: local X, then Y, then Z, before the rest rotation.
-            let rotation = Quat::from_rotation_z(z.to_radians())
-                * Quat::from_rotation_y(y.to_radians())
-                * Quat::from_rotation_x(x.to_radians());
+            let rotation = self.rotation();
             unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
         };
+        Self::translate(local, [tx, ty, tz])
+    }
+
+    fn rotation(self) -> Quat {
+        let [x, y, z, ..] = self.values;
+        Quat::from_rotation_z(z.to_radians())
+            * Quat::from_rotation_y(y.to_radians())
+            * Quat::from_rotation_x(x.to_radians())
+    }
+
+    /// Interpolate offsets in parent space and rotate along the shortest arc.
+    /// Always apply signed rest scale last. Mixing full matrices can collapse
+    /// the axes of a joint halfway through a half turn.
+    pub fn blend_local(
+        self,
+        other: Self,
+        weight: f32,
+        rest: Affine,
+        unscaled: Affine,
+        scale: [f32; 3],
+    ) -> Result<Affine, RigError> {
+        if !(0.0..=1.0).contains(&weight) {
+            return Err(RigError::Invalid("clip blend weight"));
+        }
+        if weight == 0. || self == other {
+            return self.local(rest, unscaled, scale);
+        }
+        if weight == 1. {
+            return other.local(rest, unscaled, scale);
+        }
+        let offset = std::array::from_fn(|i| {
+            let (a, b) = (self.values[i + 3], other.values[i + 3]);
+            a + (b - a) * weight
+        });
+        let local = if self.values[..3] == [0.; 3] && other.values[..3] == [0.; 3] {
+            rest
+        } else {
+            let rotation = self
+                .rotation()
+                .normalize()
+                .slerp(other.rotation().normalize(), weight)
+                .normalize();
+            unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
+        };
+        Self::translate(local, offset)
+    }
+
+    fn translate(local: Affine, [tx, ty, tz]: [f32; 3]) -> Result<Affine, RigError> {
         if [tx, ty, tz] == [0.; 3] {
             return Ok(local);
         }
