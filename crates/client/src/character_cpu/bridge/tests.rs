@@ -1,0 +1,231 @@
+use super::{fixtures::fixture, *};
+use native_assets::cache::character::CacheInput;
+
+const FRAMES: [u16; 2] = [2, 2];
+
+fn checked(input: CacheInput) -> PositionOnlyCharacterCache {
+    PositionOnlyCharacterCache::try_new(input).unwrap()
+}
+
+fn close(actual: [f32; 3], expected: [f64; 3]) {
+    for (a, b) in actual.into_iter().zip(expected) {
+        assert!(
+            (f64::from(a) - b).abs() < 5e-5,
+            "{actual:?} != {expected:?}"
+        );
+    }
+}
+
+// Scalar f64 equations for the fixture in SOURCE coordinates. This oracle
+// neither decodes matrices nor calls the native hierarchy/palette operations.
+fn source_world([x, y, z]: [f32; 3], weight_bone_one: f64) -> [f64; 3] {
+    let [x, y, z] = [x, y, z].map(f64::from);
+    let root = |[x, y, z]: [f64; 3]| [2. + 4. * z, 1. + 3. * y, -3. + 2. * x];
+    let bind_zero = [x + 2. * z + 1., 2. * y - 1., y + z + 3.];
+    let bind_one = [x, y + 2., z - 1.];
+    let left = root([bind_zero[0] - 1., bind_zero[1] + 2., bind_zero[2] + 1.]);
+    let right = root([bind_one[0] + 1., bind_one[2] - 3., 2. * bind_one[1] + 2.]);
+    std::array::from_fn(|i| left[i] * weight_bone_one + right[i] * (1. - weight_bone_one))
+}
+
+#[test]
+fn ordered_bind_and_noncommuting_ancestor_transform_match_independent_local_and_placement() {
+    let input = fixture();
+    let cache = checked(input.clone());
+    let generation = *cache.generation();
+    preflight(&cache, &FRAMES).unwrap();
+    let mut budget = Budget::default();
+    let definition = NativeRigDefinition::new(&cache, &FRAMES, &mut budget).unwrap();
+    let mut candidate = Candidate::new(&definition, &mut budget).unwrap();
+    candidate.deform(&definition).unwrap();
+    let frame = candidate.instance.frame().unwrap();
+    for (i, source) in input.skins.iter().enumerate() {
+        let output = candidate.outputs[i].positions().unwrap();
+        let active = if i == 0 { [0.25, 0., 0.5] } else { [0.25; 3] };
+        for (j, point) in output.iter().enumerate() {
+            let [x, y, z] = source_world(source.positions_bits[j].map(f32::from_bits), active[j]);
+            close(*point, [x - 7., y + 2., -(z - 5.)]);
+            let placed = frame
+                .renderer(i)
+                .unwrap()
+                .world()
+                .transform_point(*point)
+                .unwrap();
+            close(placed, [x, y, -z]);
+        }
+        let mesh = &definition.meshes[i];
+        assert_eq!(mesh.triangles, [2, 1, 0, 2, 1, 0]);
+        let source = &definition.cache.data().skins[i];
+        let ranges: Vec<_> = source
+            .submeshes
+            .iter()
+            .map(|s| {
+                &mesh.triangles[s.output_start as usize..(s.output_start + s.output_count) as usize]
+            })
+            .collect();
+        assert_eq!(ranges, [&[2, 1, 0][..], &[][..], &[2, 1, 0][..]]);
+    }
+    assert!(input == *cache.data());
+    assert_eq!(&generation, cache.generation());
+}
+
+#[test]
+fn each_skin_deforms_in_its_own_caller_selected_frame() {
+    let cache = checked(fixture());
+    let frames = [2, 3];
+    preflight(&cache, &frames).unwrap();
+    let mut budget = Budget::default();
+    let definition = NativeRigDefinition::new(&cache, &frames, &mut budget).unwrap();
+    let mut candidate = Candidate::new(&definition, &mut budget).unwrap();
+    candidate.deform(&definition).unwrap();
+    let frame = candidate.instance.frame().unwrap();
+
+    // Both meshes' first vertex has the same source-space world result:
+    // 0.25 * [38,16,11] + 0.75 * [42,-2,1] = [41,2.5,3.5].
+    // Frame 2 translates by [7,-2,5]. Frame 3 maps source [x,y,z]
+    // to [2+4z,1+3y,-3+2x]. Invert each by hand, then reflect z.
+    let expected_local = [[34., 4.5, 1.5], [3.25, 0.5, -9.75]];
+    for (i, expected) in expected_local.into_iter().enumerate() {
+        let local = candidate.outputs[i].positions().unwrap()[0];
+        close(local, expected);
+        let placed = frame
+            .renderer(i)
+            .unwrap()
+            .world()
+            .transform_point(local)
+            .unwrap();
+        close(placed, [41., 2.5, -3.5]);
+    }
+}
+
+#[test]
+fn padding_and_authored_signed_zero_and_duplicates_preserve_exact_bits() {
+    let negative = (-0.0_f32).to_bits();
+    let weights = [negative, 1_f32.to_bits()];
+    let padded = influence(&weights, &[1, 0]).unwrap();
+    assert_eq!(padded.indices, [1, 0, 0, 0]);
+    assert_eq!(
+        padded.weights.map(f32::to_bits),
+        [negative, 1_f32.to_bits(), 0, 0]
+    );
+    let weights = [0.125_f32, 0.125, 0.75, -0.].map(f32::to_bits);
+    let four = influence(&weights, &[0, 0, 1, 1]).unwrap();
+    assert_eq!(four.indices, [0, 0, 1, 1]);
+    assert_eq!(four.weights.map(f32::to_bits), weights);
+    assert!(influence(&[1_f32.to_bits(), 0], &[0, u32::MAX]).is_err());
+}
+
+#[test]
+fn cache_rejects_bad_graph_zero_slot_weights_and_ranges_before_native_entry() {
+    for mutate in [
+        (|d: &mut CacheInput| d.skins[0].palette_nodes[0] = 4) as fn(&mut CacheInput),
+        |d| d.nodes[3].parent = Some(0),
+        |d| d.skins[0].weight_bits[0] = f32::NAN.to_bits(),
+        |d| d.skins[0].palette_slots[3] = 2,
+        |d| d.skins[0].submeshes[1].output_start = 0,
+    ] {
+        let mut input = fixture();
+        mutate(&mut input);
+        assert!(PositionOnlyCharacterCache::try_new(input).is_err());
+    }
+}
+
+#[test]
+fn frame_selection_and_native_singularities_fail_borrowed_preflight() {
+    let cache = checked(fixture());
+    for invalid in [&[][..], &[2], &[0, 4], &[0, 0, 0]] {
+        assert!(preflight(&cache, invalid).is_err());
+    }
+    let mut input = fixture();
+    input.nodes[3].scale_bits[1] = 0;
+    assert!(
+        preflight(&checked(input), &FRAMES)
+            .unwrap_err()
+            .contains("local transform")
+    );
+    let mut input = fixture();
+    input.skins[1].bind_rows_bits[1][0] = 0;
+    assert!(
+        preflight(&checked(input), &FRAMES)
+            .unwrap_err()
+            .contains("bind transform")
+    );
+}
+
+fn identity_fixture() -> CacheInput {
+    let mut data = fixture();
+    for node in &mut data.nodes {
+        node.rotation_bits = [0, 0, 0, 1_f32.to_bits()];
+        node.scale_bits = [1_f32.to_bits(); 3];
+        node.translation_bits = [0; 3];
+    }
+    let identity = [
+        1_f32, 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ];
+    for mesh in &mut data.skins {
+        mesh.bind_rows_bits.fill(identity.map(f32::to_bits));
+    }
+    data
+}
+
+#[test]
+fn second_deformation_overflow_drops_even_a_successfully_deformed_first_skin() {
+    let mut data = identity_fixture();
+    data.skins[1].bind_rows_bits[0][0] = 1e35_f32.to_bits();
+    data.skins[1].positions_bits[2][0] = 1e5_f32.to_bits();
+    let cache = checked(data);
+    preflight(&cache, &FRAMES).unwrap();
+    let mut budget = Budget::default();
+    let definition = NativeRigDefinition::new(&cache, &FRAMES, &mut budget).unwrap();
+    let mut candidate = Candidate::new(&definition, &mut budget).unwrap();
+    let error = candidate.deform(&definition).unwrap_err();
+    assert!(
+        error.contains("deformation skin 1") && error.contains("VertexFailure(2)"),
+        "{error}"
+    );
+    assert_eq!(candidate.outputs[0].positions().unwrap().len(), 3);
+    assert_eq!(
+        candidate.outputs[1].positions().unwrap_err(),
+        RigError::NotEvaluated
+    );
+    assert_eq!(evaluate(&cache, &FRAMES).unwrap_err(), error);
+}
+
+#[test]
+fn pose_or_palette_overflow_returns_only_a_stage_error() {
+    let mut data = identity_fixture();
+    data.nodes[0].parent = Some(1);
+    for n in &mut data.nodes {
+        n.scale_bits = [1e6_f32.to_bits(); 3];
+    }
+    let error = evaluate(&checked(data), &FRAMES).unwrap_err();
+    assert!(error.contains("sampling pose"), "{error}");
+    let mut data = identity_fixture();
+    data.nodes[1].scale_bits[0] = 1e6_f32.to_bits();
+    data.skins[1].bind_rows_bits[0][0] = 1e35_f32.to_bits();
+    let error = evaluate(&checked(data), &FRAMES).unwrap_err();
+    assert!(error.contains("instance update"), "{error}");
+}
+
+#[test]
+fn independent_calls_have_local_revision_one_and_deterministic_metadata() {
+    let cache = checked(fixture());
+    let run = |frames| {
+        let result = evaluate(&cache, frames).unwrap();
+        assert_eq!(result.local_instance_revision, 1);
+        assert!(result.memory.bridge_cumulative_requested_bytes > 0);
+        assert!(
+            result.memory.bridge_cumulative_capacity_bytes
+                >= result.memory.bridge_cumulative_requested_bytes
+        );
+        serde_json::to_value(result).unwrap()
+    };
+    let first = run(&FRAMES);
+    assert_eq!(first, run(&FRAMES));
+    assert_ne!(first, run(&[3, 0]));
+    let mut one = fixture();
+    one.skins.truncate(1);
+    let result = evaluate(&checked(one), &[2]).unwrap();
+    assert_eq!(result.skin_count, 1);
+    assert_eq!(result.skins[0].padding_pairs, 6);
+}

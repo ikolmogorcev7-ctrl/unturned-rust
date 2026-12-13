@@ -1,0 +1,269 @@
+#[path = "../src/character_cpu/bridge/fixtures.rs"]
+mod fixtures;
+
+use native_assets::cache::character::{CacheInput, PositionOnlyCharacterCache, write_to};
+use serde_json::Value;
+use std::{
+    fmt::Write as _,
+    fs::{self, File},
+    path::Path,
+    process::{Command, Output},
+};
+
+const CACHE: &str = "--character-cpu-cache";
+const FRAMES: &str = "--character-frame-nodes";
+const KEY: &str = "--character-expected-generation";
+const FILE: &str = "character cache.bin";
+
+fn client(directory: &Path) -> Command {
+    let driver = directory.join("absent-vulkan-driver.json");
+    let mut command = Command::new(env!("CARGO_BIN_EXE_native-client"));
+    command
+        .current_dir(directory)
+        .env("VK_DRIVER_FILES", &driver)
+        .env("VK_ICD_FILENAMES", &driver);
+    command
+}
+
+fn write_cache(directory: &Path, input: CacheInput) -> String {
+    let cache = PositionOnlyCharacterCache::try_new(input).unwrap();
+    write_to(&cache, File::create(directory.join(FILE)).unwrap()).unwrap();
+    let mut key = String::new();
+    for byte in cache.generation() {
+        write!(&mut key, "{byte:02x}").unwrap();
+    }
+    key
+}
+
+fn failure(output: Output, code: i32) -> String {
+    let error = String::from_utf8_lossy(&output.stderr);
+    assert_eq!(output.status.code(), Some(code), "{error}");
+    assert!(
+        output.stdout.is_empty(),
+        "unexpected stdout: {:?}",
+        output.stdout
+    );
+    assert!(!error.is_empty());
+    error.into_owned()
+}
+
+#[test]
+fn both_skins_publish_one_bounded_cpu_report_with_optional_expected_generation() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    for check_key in [false, true] {
+        let mut command = client(dir.path());
+        command.args([CACHE, FILE, FRAMES, "2,2"]);
+        if check_key {
+            command.args([KEY, &key]);
+        }
+        let output = command.output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        assert!(output.stdout.len() <= 8192);
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        assert_eq!(report["schema"], 1);
+        assert_eq!(report["mode"], "character_cpu");
+        assert_eq!(report["cache_generation"], key);
+        assert_eq!(report["evidence"]["cache_validated"], true);
+        assert_eq!(report["evidence"]["expected_key_matched"], check_key);
+        assert_eq!(report["frame_policy"], "CallerSelectedDiagnosticNodeFrame");
+        assert_eq!(report["pose_policy"], "SerializedDefaultsBeforeRuntime");
+        assert_eq!(report["local_instance_revision"], 1);
+        assert_eq!(report["node_count"], 4);
+        assert_eq!(report["skin_count"], 2);
+        let skins = report["skins"].as_array().unwrap();
+        assert_eq!(skins.len(), 2);
+        for (i, skin) in skins.iter().enumerate() {
+            assert_eq!(skin["ordinal"], i);
+            assert_eq!(skin["vertices"], 3);
+            assert_eq!(skin["output_positions"], 3);
+            assert_eq!(skin["triangle_indices"], 6);
+            assert_eq!(skin["source_index_count"], 3);
+            assert_eq!(skin["submeshes"], 3);
+            assert_eq!(skin["palette_entries"], 2);
+            assert_eq!(skin["frame_node"], 2);
+            assert_eq!(skin["renderer_node"], i);
+            assert_eq!(skin["root_bone_node"], 3);
+            assert_eq!(skin["influence_dimension"], [2, 4][i]);
+            assert_eq!(skin["authored_pairs"], [6, 12][i]);
+            assert_eq!(skin["padding_pairs"], [6, 0][i]);
+        }
+        assert_eq!(report["memory"]["prepared_skin_logical_bytes"], 216);
+        assert_eq!(report["memory"]["output_and_scratch_logical_bytes"], 144);
+    }
+}
+
+#[test]
+fn frame_nodes_follow_the_supplied_skin_order_for_one_or_two_skins() {
+    let dir = tempfile::tempdir().unwrap();
+    for (count, frames, expected) in [(2, "3,2", &[3, 2][..]), (1, "1", &[1][..])] {
+        let mut input = fixtures::fixture();
+        input.skins.truncate(count);
+        write_cache(dir.path(), input);
+        let output = client(dir.path())
+            .args([CACHE, FILE, FRAMES, frames])
+            .output()
+            .unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+        let skins = report["skins"].as_array().unwrap();
+        assert_eq!(skins.len(), count);
+        for (skin, &node) in skins.iter().zip(expected) {
+            assert_eq!(skin["frame_node"], node);
+            assert_eq!(skin["output_positions"], 3);
+        }
+    }
+}
+
+#[test]
+fn malformed_options_and_missing_companion_flags_are_cli_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), fixtures::fixture());
+    for args in [vec![CACHE, FILE], vec![FRAMES, "2,2"], vec![KEY, &key]] {
+        failure(client(dir.path()).args(args).output().unwrap(), 2);
+    }
+    for frames in ["", "2,", ",2", "02,2", "2,2,2", "256", "+2", "2, 2", "２"] {
+        failure(
+            client(dir.path())
+                .args([CACHE, FILE, FRAMES, frames])
+                .output()
+                .unwrap(),
+            2,
+        );
+    }
+    for bad_key in [
+        key[..63].to_owned(),
+        "0".repeat(65),
+        "A".repeat(64),
+        "z".repeat(64),
+    ] {
+        failure(
+            client(dir.path())
+                .args([CACHE, FILE, FRAMES, "2,2", KEY, &bad_key])
+                .output()
+                .unwrap(),
+            2,
+        );
+    }
+}
+
+#[test]
+fn cache_and_frame_admission_failures_publish_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |file, frames| {
+        client(dir.path())
+            .args([CACHE, file, FRAMES, frames])
+            .output()
+            .unwrap()
+    };
+    failure(run(FILE, "2,2"), 1);
+    failure(run(".", "2,2"), 1);
+    let key = write_cache(dir.path(), fixtures::fixture());
+    for frames in ["2", "2,4"] {
+        let error = failure(run(FILE, frames), 1);
+        assert!(error.contains("frame node"), "{error}");
+    }
+    let mut wrong = key.clone();
+    wrong.replace_range(..1, if key.starts_with('0') { "1" } else { "0" });
+    let error = failure(
+        client(dir.path())
+            .args([CACHE, FILE, FRAMES, "2,2", KEY, &wrong])
+            .output()
+            .unwrap(),
+        1,
+    );
+    assert!(error.contains("expected generation mismatch"), "{error}");
+    let path = dir.path().join(FILE);
+    let mut bytes = fs::read(&path).unwrap();
+    *bytes.last_mut().unwrap() ^= 1;
+    fs::write(&path, bytes).unwrap();
+    let error = failure(run(FILE, "2,2"), 1);
+    assert!(error.contains("checksum mismatch"), "{error}");
+}
+
+#[test]
+fn overflow_at_final_vertex_of_second_skin_publishes_no_partial_report() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut input = fixtures::fixture();
+    // Sample the frame itself for this palette slot. Its world transform cancels,
+    // leaving a finite bind which overflows only at the last authored point.
+    let skin = &mut input.skins[1];
+    skin.palette_nodes[0] = 2;
+    skin.bind_rows_bits[0] = [
+        1e35_f32, 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+    ]
+    .map(f32::to_bits);
+    skin.positions_bits[2][0] = 1e5_f32.to_bits();
+    write_cache(dir.path(), input);
+    let error = failure(
+        client(dir.path())
+            .args([CACHE, FILE, FRAMES, "2,2"])
+            .output()
+            .unwrap(),
+        1,
+    );
+    assert!(
+        error.contains("deformation skin 1") && error.contains("VertexFailure(2)"),
+        "{error}"
+    );
+}
+
+#[test]
+fn character_cache_conflicts_directly_with_each_existing_runtime_option() {
+    let dir = tempfile::tempdir().unwrap();
+    write_cache(dir.path(), fixtures::fixture());
+    let options: &[&[&str]] = &[
+        &["--audio-bank", "bank"],
+        &["--collision-surfaces", "collision"],
+        &["--effective-surfaces", "effective"],
+        &["--terrain-surfaces", "terrain"],
+        &["--audio-bank-test", "bank"],
+        &["--audio-test-surface", "Tile"],
+        &["--audio-surface", "Tile"],
+        &["--audio-self-test"],
+        &["--scene", "scene"],
+        &["--headless"],
+        &["--ticks", "120"],
+        &["--workers", "2"],
+        &["--frames", "1"],
+        &["--player-smoke"],
+        &["--realtime-player-smoke"],
+        &["--smoke-move-ticks", "1"],
+        &["--stance-smoke", "crouch"],
+        &["--recreate-at-frame", "1"],
+        &["--validation"],
+        &["--gpu-timing"],
+        &["--capture", "capture.png"],
+        &["--uncapped"],
+        &["--width", "1280"],
+        &["--height", "720"],
+        &["--report", "report.json"],
+        &["--load", "world.json"],
+        &["--save", "save.json"],
+    ];
+    for option in options {
+        let output = client(dir.path())
+            .args([CACHE, FILE, FRAMES, "2,2"])
+            .args(*option)
+            .output()
+            .unwrap();
+        let error = failure(output, 2);
+        assert!(
+            error.contains("cannot be used with")
+                && error.contains(CACHE)
+                && error.contains(option[0]),
+            "{option:?}: {error}"
+        );
+    }
+    for name in ["capture.png", "report.json", "save.json"] {
+        assert!(!dir.path().join(name).exists());
+    }
+}

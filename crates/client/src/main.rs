@@ -1,5 +1,6 @@
 mod audio;
 mod camera;
+mod character_cpu;
 mod fps_counter;
 mod locomotion_probe;
 mod renderer;
@@ -48,6 +49,22 @@ use winit::{
     about = "Native Rust/Vulkan survival development prototype (U3 SDK based)"
 )]
 struct Args {
+    /// Validate a position-only character cache and deform its meshes on the CPU.
+    #[arg(long, value_name = "PATH", requires = "character_frame_nodes", conflicts_with_all = [
+        "audio_bank", "collision_surfaces", "effective_surfaces", "terrain_surfaces",
+        "audio_bank_test", "audio_test_surface", "audio_surface", "audio_self_test",
+        "scene", "headless", "ticks", "workers", "frames", "player_smoke",
+        "realtime_player_smoke", "smoke_move_ticks", "stance_smoke", "recreate_at_frame",
+        "validation", "gpu_timing", "capture", "uncapped", "width", "height",
+        "report", "load", "save"
+    ])]
+    character_cpu_cache: Option<PathBuf>,
+    /// Explicit diagnostic frame node for each mesh, in cache order.
+    #[arg(long, value_name = "N[,N]", requires = "character_cpu_cache")]
+    character_frame_nodes: Option<character_cpu::FrameNodes>,
+    /// Require the cache's canonical SHA-256 generation (64 lowercase hex digits).
+    #[arg(long, value_name = "HEX64", requires = "character_cpu_cache", value_parser = character_cpu::parse_generation)]
+    character_expected_generation: Option<[u8; 32]>,
     /// Load a separately imported native movement PCM bank.
     #[arg(long, requires = "scene", conflicts_with_all = ["audio_self_test", "audio_bank_test", "headless"])]
     audio_bank: Option<PathBuf>,
@@ -1120,6 +1137,18 @@ impl ApplicationHandler for App {
 
 fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
+    if let Some(path) = &args.character_cpu_cache {
+        let frames = args
+            .character_frame_nodes
+            .ok_or("Missing character frame nodes")?;
+        character_cpu::run(
+            path,
+            frames,
+            args.character_expected_generation,
+            std::io::stdout().lock(),
+        )?;
+        return Ok(());
+    }
     if let Some(bank) = &args.audio_bank_test {
         let report =
             audio::original_test(bank, args.audio_test_surface.as_deref().unwrap_or("Tile"))

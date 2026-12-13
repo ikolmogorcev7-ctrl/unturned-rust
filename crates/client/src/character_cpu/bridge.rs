@@ -1,0 +1,307 @@
+//! One-shot CPU evaluation of an admitted character cache. The definition and
+//! both candidate outputs stay private until all ordered skins have succeeded.
+#[cfg(test)]
+mod fixtures;
+mod memory;
+#[cfg(test)]
+mod tests;
+
+use memory::{Budget, Memory, Shape};
+use native_assets::cache::character::{NodeInput, PositionOnlyCharacterCache, SkinInput};
+use native_engine::rig::{
+    Affine, Influences, Pose, PreparedSkin, RigError, RigInstance, Skeleton, SkinBinding,
+    SkinOutput,
+};
+use serde::Serialize;
+use std::sync::Arc;
+
+type Result<T> = std::result::Result<T, String>;
+
+#[derive(Debug, Serialize)]
+pub(super) struct NativeReport {
+    node_count: usize,
+    skin_count: usize,
+    skins: Vec<SkinReport>,
+    frame_policy: &'static str,
+    pose_policy: &'static str,
+    local_instance_revision: u64,
+    memory: Memory,
+}
+
+#[derive(Debug, Serialize)]
+struct SkinReport {
+    ordinal: usize,
+    vertices: usize,
+    triangle_indices: usize,
+    source_index_count: u32,
+    submeshes: usize,
+    palette_entries: usize,
+    influence_dimension: u8,
+    authored_pairs: usize,
+    padding_pairs: usize,
+    output_positions: usize,
+    frame_node: u16,
+    renderer_node: u32,
+    root_bone_node: u32,
+}
+
+fn native<T>(result: std::result::Result<T, RigError>, stage: &str) -> Result<T> {
+    result.map_err(|error| format!("{stage}: {error}"))
+}
+
+fn ordinal(value: u32) -> Result<usize> {
+    usize::try_from(value).map_err(|_| "Character node ordinal overflow".into())
+}
+
+fn local(node: &NodeInput) -> Result<Affine> {
+    native(
+        Affine::from_trs(
+            node.translation_bits.map(f32::from_bits),
+            node.rotation_bits.map(f32::from_bits),
+            node.scale_bits.map(f32::from_bits),
+        )
+        .and_then(Affine::reflect_z),
+        "Character local transform",
+    )
+}
+
+fn bind(rows: [u32; 16]) -> Result<Affine> {
+    native(
+        Affine::from_rows(rows.map(f32::from_bits)).and_then(Affine::reflect_z),
+        "Character bind transform",
+    )
+}
+
+fn slot(value: u32) -> Result<u16> {
+    u16::try_from(value).map_err(|_| "Character palette slot overflow".into())
+}
+
+fn preflight(cache: &PositionOnlyCharacterCache, frames: &[u16]) -> Result<Memory> {
+    let data = cache.data();
+    if frames.len() != data.skins.len()
+        || frames.iter().any(|&v| usize::from(v) >= data.nodes.len())
+    {
+        return Err("Supply one valid frame node per ordered character skin".into());
+    }
+    // The immutable cache has already checked source semantics, including zero
+    // weight slots, all graph references, topology and the per-skin shape caps.
+    let shape = Shape::checked(data)?;
+    for node in &data.nodes {
+        node.parent.map(ordinal).transpose()?;
+        local(node)?;
+    }
+    for skin in &data.skins {
+        ordinal(skin.renderer_node)?;
+        for (&node, &rows) in skin.palette_nodes.iter().zip(&skin.bind_rows_bits) {
+            ordinal(node)?;
+            bind(rows)?;
+        }
+        for &value in &skin.palette_slots {
+            slot(value)?;
+        }
+    }
+    Ok(shape)
+}
+
+fn influence(weights: &[u32], slots: &[u32]) -> Result<Influences> {
+    let mut result = Influences {
+        indices: [0; 4],
+        weights: [0.0; 4],
+    };
+    for (i, (&bits, &value)) in weights.iter().zip(slots).enumerate() {
+        result.indices[i] = slot(value)?;
+        result.weights[i] = f32::from_bits(bits);
+    }
+    Ok(result)
+}
+
+struct NativeMesh {
+    prepared: PreparedSkin,
+    triangles: Vec<u32>,
+}
+
+impl NativeMesh {
+    fn new(source: &SkinInput, binding: Arc<SkinBinding>, budget: &mut Budget) -> Result<Self> {
+        let mut triangles = budget.reserve(source.triangle_indices.len())?;
+        for &[a, b, c] in source.triangle_indices.as_chunks::<3>().0 {
+            triangles.extend_from_slice(&[a, c, b]);
+        }
+        let count = source.positions_bits.len();
+        let mut positions = budget.reserve(count)?;
+        for bits in &source.positions_bits {
+            let [x, y, z] = bits.map(f32::from_bits);
+            positions.push([x, y, -z]);
+        }
+        let dimension = usize::from(source.influence_dimension);
+        let mut influences = budget.reserve(count)?;
+        for (weights, slots) in source
+            .weight_bits
+            .chunks_exact(dimension)
+            .zip(source.palette_slots.chunks_exact(dimension))
+        {
+            influences.push(influence(weights, slots)?);
+        }
+        let prepared = native(
+            PreparedSkin::new(binding, &positions, &influences),
+            "Character mesh preparation",
+        )?;
+        Ok(Self {
+            prepared,
+            triangles,
+        })
+    }
+}
+
+struct NativeRigDefinition<'a> {
+    cache: &'a PositionOnlyCharacterCache,
+    skeleton: Arc<Skeleton>,
+    locals: Vec<Affine>,
+    bindings: Vec<Arc<SkinBinding>>,
+    meshes: Vec<NativeMesh>,
+    selected_worlds: [Affine; 2],
+}
+
+impl<'a> NativeRigDefinition<'a> {
+    fn new(
+        cache: &'a PositionOnlyCharacterCache,
+        frames: &[u16],
+        budget: &mut Budget,
+    ) -> Result<Self> {
+        let data = cache.data();
+        let mut parents = budget.reserve(data.nodes.len())?;
+        let mut locals = budget.reserve(data.nodes.len())?;
+        for node in &data.nodes {
+            parents.push(node.parent.map(ordinal).transpose()?);
+            locals.push(local(node)?);
+        }
+        let skeleton = native(Skeleton::new(&parents), "Character skeleton")?;
+        drop(parents);
+        let mut bindings = budget.reserve(data.skins.len())?;
+        for source in &data.skins {
+            let mut nodes = budget.reserve(source.palette_nodes.len())?;
+            let mut binds = budget.reserve(source.bind_rows_bits.len())?;
+            for (&node, &rows) in source.palette_nodes.iter().zip(&source.bind_rows_bits) {
+                nodes.push(ordinal(node)?);
+                binds.push(bind(rows)?);
+            }
+            bindings.push(native(
+                SkinBinding::new(
+                    skeleton.clone(),
+                    ordinal(source.renderer_node)?,
+                    &nodes,
+                    &binds,
+                ),
+                "Character skin binding",
+            )?);
+        }
+        let mut selected_worlds = [Affine::IDENTITY; 2];
+        {
+            let mut pose = native(Pose::new(skeleton.clone()), "Character sampling pose")?;
+            native(
+                pose.evaluate(&locals, Affine::IDENTITY),
+                "Character sampling pose",
+            )?;
+            for (matrix, &node) in selected_worlds.iter_mut().zip(frames) {
+                *matrix = native(pose.world(usize::from(node)), "Character selected frame")?;
+            }
+        }
+        let mut meshes = budget.reserve(data.skins.len())?;
+        for (source, binding) in data.skins.iter().zip(&bindings) {
+            meshes.push(NativeMesh::new(source, binding.clone(), budget)?);
+        }
+        Ok(Self {
+            cache,
+            skeleton,
+            locals,
+            bindings,
+            meshes,
+            selected_worlds,
+        })
+    }
+}
+
+struct Candidate {
+    instance: RigInstance,
+    outputs: Vec<SkinOutput>,
+}
+
+impl Candidate {
+    fn new(definition: &NativeRigDefinition<'_>, budget: &mut Budget) -> Result<Self> {
+        let mut instance = native(
+            RigInstance::new(definition.skeleton.clone(), &definition.bindings),
+            "Character instance",
+        )?;
+        native(
+            instance.update(
+                &definition.locals,
+                Affine::IDENTITY,
+                &definition.selected_worlds[..definition.bindings.len()],
+            ),
+            "Character instance update",
+        )?;
+        let mut outputs = budget.reserve(definition.meshes.len())?;
+        for mesh in &definition.meshes {
+            outputs.push(native(
+                SkinOutput::new(&mesh.prepared),
+                "Character skin output",
+            )?);
+        }
+        Ok(Self { instance, outputs })
+    }
+
+    fn deform(&mut self, definition: &NativeRigDefinition<'_>) -> Result<()> {
+        let frame = native(self.instance.frame(), "Character instance frame")?;
+        for (i, (mesh, output)) in definition.meshes.iter().zip(&mut self.outputs).enumerate() {
+            let renderer = native(frame.renderer(i), "Character renderer frame")?;
+            mesh.prepared
+                .deform_serial(renderer.palette(), output)
+                .map_err(|error| format!("Character deformation skin {i}: {error}"))?;
+        }
+        Ok(())
+    }
+}
+
+pub(super) fn evaluate(
+    cache: &PositionOnlyCharacterCache,
+    frame_nodes: &[u16],
+) -> Result<NativeReport> {
+    let shape = preflight(cache, frame_nodes)?;
+    let mut budget = Budget::default();
+    let definition = NativeRigDefinition::new(cache, frame_nodes, &mut budget)?;
+    let mut candidate = Candidate::new(&definition, &mut budget)?;
+    candidate.deform(&definition)?;
+    // No output, reference to the candidate or callback escapes on an error.
+    let mut skins = budget.reserve(definition.meshes.len())?;
+    for (i, source) in definition.cache.data().skins.iter().enumerate() {
+        let vertices = definition.meshes[i].prepared.vertex_count();
+        skins.push(SkinReport {
+            ordinal: i,
+            vertices,
+            triangle_indices: definition.meshes[i].triangles.len(),
+            source_index_count: source.source_index_count,
+            submeshes: source.submeshes.len(),
+            palette_entries: source.palette_nodes.len(),
+            influence_dimension: source.influence_dimension,
+            authored_pairs: source.weight_bits.len(),
+            padding_pairs: vertices * (4 - usize::from(source.influence_dimension)),
+            output_positions: native(
+                candidate.outputs[i].positions(),
+                "Character deformed positions",
+            )?
+            .len(),
+            frame_node: frame_nodes[i],
+            renderer_node: source.renderer_node,
+            root_bone_node: source.root_bone_node,
+        });
+    }
+    Ok(NativeReport {
+        node_count: definition.skeleton.node_count(),
+        skin_count: skins.len(),
+        skins,
+        frame_policy: "CallerSelectedDiagnosticNodeFrame",
+        pose_policy: "SerializedDefaultsBeforeRuntime",
+        local_instance_revision: native(candidate.instance.frame(), "Character instance frame")?
+            .revision(),
+        memory: shape.finish(budget)?,
+    })
+}
