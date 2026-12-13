@@ -24,3 +24,53 @@ impl StanceProbe {
         (30..move_ticks).contains(&tick)
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Args, KeyCode};
+    use clap::Parser;
+
+    #[test]
+    fn smoke_never_accepts_live_stance_or_camera_keys() {
+        let mut args = Args::try_parse_from(["client", "--frames", "180"]).unwrap();
+        let keys = [
+            KeyCode::KeyX,
+            KeyCode::KeyZ,
+            KeyCode::KeyO,
+            KeyCode::Space,
+            KeyCode::ArrowLeft,
+            KeyCode::ArrowUp,
+        ];
+        assert!(keys.iter().all(|&key| args.accepts_key(key)));
+        assert_eq!(args.scripted_stance(40, 90), None);
+        args.player_smoke = true;
+        for realtime in [false, true] {
+            args.realtime_player_smoke = realtime;
+            assert!(keys.iter().all(|&key| !args.accepts_key(key)));
+            assert!(args.accepts_key(KeyCode::F3) && args.accepts_key(KeyCode::Escape));
+            assert_eq!(args.scripted_stance(40, 90), Some(PlayerStance::Stand));
+        }
+    }
+
+    #[test]
+    fn explicit_stance_probes_still_drive_scripted_movement() {
+        for (name, expected) in [
+            ("crouch", PlayerStance::Crouch),
+            ("prone", PlayerStance::Prone),
+        ] {
+            let args = Args::try_parse_from([
+                "client",
+                "--frames",
+                "180",
+                "--player-smoke",
+                "--stance-smoke",
+                name,
+            ])
+            .unwrap();
+            assert_eq!(args.scripted_stance(29, 90), Some(PlayerStance::Stand));
+            assert_eq!(args.scripted_stance(30, 90), Some(expected));
+            assert_eq!(args.scripted_stance(120, 90), Some(PlayerStance::Stand));
+        }
+    }
+}

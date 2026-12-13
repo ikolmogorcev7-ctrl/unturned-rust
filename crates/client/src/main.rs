@@ -151,7 +151,7 @@ struct Args {
     /// Exit automatically after this many presented frames (GPU smoke check).
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
     frames: Option<u64>,
-    /// Exercise walking, sprinting and one jump with one fixed player tick per frame.
+    /// Script walking, sprinting and a jump. Ignore live movement and camera input.
     #[arg(long, requires = "frames", conflicts_with = "headless")]
     player_smoke: bool,
     /// Internal probe: scripted input with the real fixed-step clock and interpolated presentation.
@@ -627,8 +627,9 @@ impl App {
         } else {
             self.player_ticks < move_ticks
         };
-        let desired = if let Some(probe) = self.args.stance_smoke {
-            probe.desired(self.player_ticks, move_ticks)
+        let desired = if let Some(stance) = self.args.scripted_stance(self.player_ticks, move_ticks)
+        {
+            stance
         } else {
             self.stance_controls.sample(
                 self.player.stance(),
@@ -1028,6 +1029,12 @@ impl App {
                 title.push_str("FPS -- | frame -- ms | ");
             }
         }
+        if self.args.player_smoke {
+            title.push_str(SCRIPTED_TITLE);
+            window.set_title(&title);
+            self.last_title = now;
+            return;
+        }
         let _ = write!(
             title,
             "Native Survival | F3: FPS | WASD, Shift, Space, X crouch, Z prone | {} | X {:.1} Y {:.1} Z {:.1} | {} {}",
@@ -1052,6 +1059,21 @@ impl App {
         self.last_title = now;
     }
 }
+const SCRIPTED_TITLE: &str = "Native Survival | Automated test | Esc to stop";
+
+impl Args {
+    fn scripted_stance(&self, tick: u64, move_ticks: u64) -> Option<PlayerStance> {
+        self.player_smoke.then(|| {
+            self.stance_smoke
+                .map_or(PlayerStance::Stand, |probe| probe.desired(tick, move_ticks))
+        })
+    }
+
+    fn accepts_key(&self, key: KeyCode) -> bool {
+        !self.player_smoke || matches!(key, KeyCode::F3 | KeyCode::Escape)
+    }
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
@@ -1059,7 +1081,12 @@ impl ApplicationHandler for App {
         }
         let window = match event_loop.create_window(
             Window::default_attributes()
-                .with_title("Native Survival | Click: mouse look | WASD: move | Shift: sprint | Space: jump | Esc: quit")
+                .with_active(!self.args.player_smoke)
+                .with_title(if self.args.player_smoke {
+                    SCRIPTED_TITLE
+                } else {
+                    "Native Survival | Click: mouse look | WASD: move | Shift: sprint | Space: jump | Esc: quit"
+                })
                 .with_inner_size(winit::dpi::PhysicalSize::new(
                     self.args.width,
                     self.args.height,
@@ -1117,13 +1144,16 @@ impl ApplicationHandler for App {
                 state: ElementState::Pressed,
                 button: MouseButton::Left,
                 ..
-            } => self.capture_mouse(true),
+            } if !self.args.player_smoke => self.capture_mouse(true),
             WindowEvent::KeyboardInput {
                 event,
                 is_synthetic,
                 ..
             } => {
                 if let PhysicalKey::Code(key) = event.physical_key {
+                    if !self.args.accepts_key(key) {
+                        return;
+                    }
                     let pressed = event.state == ElementState::Pressed;
                     if key == KeyCode::F3 {
                         if self
@@ -1188,7 +1218,8 @@ impl ApplicationHandler for App {
         _device_id: DeviceId,
         event: DeviceEvent,
     ) {
-        if self.mouse_captured
+        if !self.args.player_smoke
+            && self.mouse_captured
             && let DeviceEvent::MouseMotion { delta } = event
         {
             self.yaw += delta.0 as f32 * 0.002;

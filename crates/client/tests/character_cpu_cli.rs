@@ -628,7 +628,7 @@ fn joint_clip_is_bounded_generation_locked_and_validated_before_the_window() {
         (
             "keys",
             json!([[0, 0, 0, 0], [8, 0, 0, 0], [8, 0, 0, 0]]),
-            "increasing",
+            "time must strictly increase",
         ),
         ("keys", json!([[0, 0, 0, 0], [8, 1, 0, 0]]), "OpenLoop"),
         ("keys", json!([[0, 0, 0, 0], [9, 0, 0, 0]]), "KeyRange"),

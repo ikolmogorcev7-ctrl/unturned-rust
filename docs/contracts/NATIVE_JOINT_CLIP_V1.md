@@ -37,6 +37,10 @@ The engine samples all curves before exposing any new deltas. The client compose
 
 The final report uses `character_world.pose_policy = NativeJointClip`. Its `pose_sample` includes the shared clock, channel values in canonical node/channel order, number of keys, node count, revision, reuses, skin count and component byte counts. The existing single and dual swing reports keep their previous shapes. Timing, allocator overhead, the complete skeleton and the GPU resources are outside the reported component sizes.
 
+## Scripted input
+
+With `--player-smoke`, the window requests no initial focus and identifies the automated test in its title. The client ignores live movement, stance, camera keys and mouse capture even if the window gains focus. Escape, F3 and window close remain available. Both simulation clocks select standing unless `--stance-smoke` requests a scripted change. An interactive launch retains live input.
+
 ## Reproduce the four-channel check
 
 From the repository on Windows, set `$py` to Python 3 with Pillow and `$layer` to the Khronos validation manifest directory. Use a fresh name per capture. The generator and checker use only the linked two-polygon fixture. Neither reads external game files.
