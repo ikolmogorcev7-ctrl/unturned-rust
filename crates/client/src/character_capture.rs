@@ -4,6 +4,8 @@ mod gesture_clock;
 mod gesture_mask;
 mod ground_motion;
 mod image;
+#[cfg(test)]
+mod look_pose;
 mod surface;
 #[cfg(test)]
 mod surface_gpu_tests;
