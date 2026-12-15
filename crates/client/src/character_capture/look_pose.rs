@@ -4,6 +4,7 @@
 use glam::{Quat, Vec3};
 use native_engine::PlayerStance;
 
+pub(super) mod active;
 #[cfg(test)]
 mod tests;
 
