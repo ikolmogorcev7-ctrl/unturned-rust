@@ -1,0 +1,312 @@
+{
+  "task": "GPU-031",
+  "base": "9e839240b4d6d064d40e38e3f4f2b4143ea4ef98a4a35906d1a09746ae57330c",
+  "initial_clean_head": "549d0a0f5edcdbe88b748010f319532ff394dcc13677d94a980697f089d0d3c8",
+  "renderer_commit": "4a9f238ba6c7e8f1acdd3c00f21371a9628da49fc38789eb5c90c7b812e71b22",
+  "verified_source": "8c314064107e661a02e938bdbfcc30004b36efe8144cfe449fc3aff2f8f64773",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "gpu_env_before_each_device_run": [
+      "foreach($name in 'VK_DRIVER_FILES','VK_ICD_FILENAMES','VK_ADD_DRIVER_FILES'){Remove-Item -LiteralPath \"Env:$name\" -ErrorAction SilentlyContinue}",
+      "$env:VK_IMPLICIT_LAYER_PATH='D:/UnturnedRust/agents/agent-3/outputs/vulkan-no-implicit'",
+      "$env:VK_LOADER_LAYERS_DISABLE='~implicit~'",
+      "$env:VK_LAYER_VALIDATE_SYNC='1';$env:VK_VALIDATION_VALIDATE_SYNC='1'"
+    ],
+    "check": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('check','--locked','-p','native-client','--bin','native-client')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--','-D','warnings')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::lit::','--','character_capture::surface_light::','renderer::character_tests::','renderer::character_material_tests::','character_capture::surface_gpu_tests::reference::')",
+    "rtx": "$env:GPU031_BACKEND='rtx'\ntools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::lit::','--','--ignored','--test-threads=1')",
+    "rtx29": "$env:GPU029_BACKEND='rtx'\ntools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::replaces_surface_in_one_renderer','--','--ignored','--exact','--test-threads=1')",
+    "swiftshader": "$env:GPU031_BACKEND='swiftshader'\ntools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -VulkanIcdPath D:/UnturnedRust/agents/agent-3/outputs/gpu018/swiftshader-edge-159.0.4402.55/vk_swiftshader_icd.json -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::lit::','--','--ignored','--test-threads=1')",
+    "swiftshader29": "$env:GPU029_BACKEND='swiftshader'\ntools/dev.ps1 -Agent 3 -Jobs 2 -Gpu -VulkanLayerPath D:/UnturnedRust/session/work/validation/nightly-16a0af0 -VulkanIcdPath D:/UnturnedRust/agents/agent-3/outputs/gpu018/swiftshader-edge-159.0.4402.55/vk_swiftshader_icd.json -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::surface_gpu_tests::replaces_surface_in_one_renderer','--','--ignored','--exact','--test-threads=1')",
+    "ownership": "tools/check-ownership.ps1 -BaseRef 9e839240b4d6d064d40e38e3f4f2b4143ea4ef98a4a35906d1a09746ae57330c -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-031'",
+    "whitespace": "git diff --check 9e839240b4d6d064d40e38e3f4f2b4143ea4ef98a4a35906d1a09746ae57330c HEAD"
+  },
+  "validation_layer": {
+    "name": "VK_LAYER_KHRONOS_validation",
+    "dll_sha256": "37e3b4db45ec4f4e191ca0c003ae2f068d8d1b75d7ee80d239a997452d047774"
+  },
+  "software_icd": {
+    "manifest_sha256": "32d83ff113fef532a9f97e0d2831f8656628ab1c99e9060f0332b1532839afd9",
+    "dll_sha256": "90970779e4dd88c248218fbc54549c142d3a2115ddca6207beda1b198d8da53f"
+  },
+  "local": {
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "non_test_check": "PASS",
+    "focused_cpu_passed": 27,
+    "failed": 0,
+    "ignored": 1,
+    "ignored_reason": "Separate GPU-031 run on each backend",
+    "gpu_lock": "tools/dev.ps1 -Gpu, sequential RTX then SwiftShader for each test",
+    "child_timeout_seconds": 90,
+    "worker_results": "Each exact filter passed one test, supervisor verified logs, receipt and PNG contents."
+  },
+  "criteria": {
+    "source": "GPU-030.md, gpu030/checks.json, analytic linear gains and sRGB bytes",
+    "wgsl_utf8_lf_sha256": "482d84afe685c60c65f7e554c4619f675315950ccf4da0c3d13e6419b678ba95",
+    "extent": [240, 160],
+    "fov_y_degrees": 65,
+    "patch_centers": [
+      [120, 80],
+      [20, 80]
+    ],
+    "patch_size": [3, 3],
+    "min_foreground_barycentric_above": 0.1,
+    "background_min_barycentric_below": -0.1,
+    "expected_background": [162, 203, 230],
+    "max_abs_rgb_allowed": 1,
+    "alpha": 255,
+    "controls_per_backend": 234,
+    "abs_squared_length_error_max": 9.5367431640625e-7,
+    "ambient_inclusive": [0, 1],
+    "push_bytes": 80
+  },
+  "lit_installation_per_backend": {
+    "installs": 1,
+    "submitted_and_completed": 12,
+    "pipeline_generation_after_recreate": 2,
+    "recreate_rgba_identical": true,
+    "texture_uploads": 1,
+    "texture_upload_bytes": 4,
+    "index_uploads": 1,
+    "index_upload_bytes": 12,
+    "uv_uploads": 1,
+    "uv_upload_bytes": 24,
+    "position_uploads": 12,
+    "position_upload_bytes": 432,
+    "logical_buffer_bytes": 456,
+    "guard_bytes": 384,
+    "buffer_count": 3,
+    "character_allocations": 4,
+    "missing_texture_allocation_attempts": 0,
+    "missing_light": "No capture or change to guarded snapshot, live allocations, installation count or frame counters. Next valid draw passed.",
+    "unlit_control": "One additional installation and draw after the lit sequence"
+  },
+  "results": [
+    {
+      "task": "GPU-031",
+      "backend": "rtx",
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "driver_raw": 2605318144,
+      "format": "B8G8R8A8_SRGB",
+      "validation_after_drop": {
+        "errors": 0,
+        "losses": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "206a6893c5932d82e8989cdb514b47b43a2d577a87b6bea48faf208400c86d71",
+      "captures": 13,
+      "max_rgb_error": 1,
+      "geometry_allocation_bytes": 476,
+      "texture_allocation_bytes": 512
+    },
+    {
+      "task": "GPU-031",
+      "backend": "swiftshader",
+      "device": "SwiftShader Device (Subzero)",
+      "driver_raw": 20971520,
+      "format": "B8G8R8A8_SRGB",
+      "validation_after_drop": {
+        "errors": 0,
+        "losses": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "a68a2ab8296e121779186c60d465ae1a7f5536ac5bf181804230e284abc821c6",
+      "captures": 13,
+      "max_rgb_error": 0,
+      "geometry_allocation_bytes": 456,
+      "texture_allocation_bytes": 16
+    },
+    {
+      "task": "GPU-029",
+      "backend": "rtx",
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "driver_raw": 2605318144,
+      "format": "B8G8R8A8_SRGB",
+      "validation_after_drop": {
+        "errors": 0,
+        "losses": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "43817176514bf10f1d259507da8b906f57f12a4cabde969bb5363dea2d275690",
+      "captures": 8,
+      "max_rgb_error": 0
+    },
+    {
+      "task": "GPU-029",
+      "backend": "swiftshader",
+      "device": "SwiftShader Device (Subzero)",
+      "driver_raw": 20971520,
+      "format": "B8G8R8A8_SRGB",
+      "validation_after_drop": {
+        "errors": 0,
+        "losses": 0,
+        "warnings": 0
+      },
+      "receipt_sha256": "3a649893aaa6b6da02f619c5e8b8f33e13d03b1c19966fbddf77274a9191f5da",
+      "captures": 8,
+      "max_rgb_error": 0
+    }
+  ],
+  "phases": [
+    {
+      "phase": "front",
+      "expected_rgb": [186, 104, 7],
+      "rtx_center": [186, 104, 7, 255],
+      "swiftshader_center": [186, 104, 7, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "90aee6f2ec747ea39e953e1682b46a08225ec6e0f67b6afc8176ce775c2c618f",
+      "swiftshader_rgba_sha256": "90aee6f2ec747ea39e953e1682b46a08225ec6e0f67b6afc8176ce775c2c618f"
+    },
+    {
+      "phase": "yaw-positive",
+      "expected_rgb": [141, 77, 4],
+      "rtx_center": [141, 77, 4, 255],
+      "swiftshader_center": [141, 77, 4, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "fd760b9d9e0c4a6373ae5796b9e888e379100ee038643fef496b224d25cea018",
+      "swiftshader_rgba_sha256": "fd760b9d9e0c4a6373ae5796b9e888e379100ee038643fef496b224d25cea018"
+    },
+    {
+      "phase": "yaw-negative",
+      "expected_rgb": [200, 112, 8],
+      "rtx_center": [200, 112, 8, 255],
+      "swiftshader_center": [200, 112, 8, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "da3504f143d1e61b27d0ed813292161da943b8d39529fd8e08e4cd22694e6d0d",
+      "swiftshader_rgba_sha256": "da3504f143d1e61b27d0ed813292161da943b8d39529fd8e08e4cd22694e6d0d"
+    },
+    {
+      "phase": "slope",
+      "expected_rgb": [200, 112, 8],
+      "rtx_center": [200, 112, 8, 255],
+      "swiftshader_center": [200, 112, 8, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "575807d219ef5d8b8d2d68331fa34f5ed4189e2dca07c045117b79458f686f5e",
+      "swiftshader_rgba_sha256": "16f56d5698e4596fb492e543d56274a523719916266f4cc29610ecd002fb6992"
+    },
+    {
+      "phase": "bent",
+      "expected_rgb": [170, 95, 6],
+      "rtx_center": [171, 95, 6, 255],
+      "swiftshader_center": [170, 95, 6, 255],
+      "rtx_max_rgb_error": 1,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "1bbea81231f33cb74571341a445b631c58dfcf6977aa1117482b93423dcf3d57",
+      "swiftshader_rgba_sha256": "58191219ef2de93f0c1a3272b3d075942869908b6f34626048b488b6539c9c09"
+    },
+    {
+      "phase": "below",
+      "expected_rgb": [186, 104, 7],
+      "rtx_center": [186, 104, 7, 255],
+      "swiftshader_center": [186, 104, 7, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "7c975d534aad03b2d358afd36e86a5b122cecd359cd4b49498934914a10d010a",
+      "swiftshader_rgba_sha256": "badb54f38bfc10ce437e645cc64fcea0e10840abd8af8f67289862935312a9e9"
+    },
+    {
+      "phase": "reverse-eye",
+      "expected_rgb": [106, 57, 2],
+      "rtx_center": [106, 57, 2, 255],
+      "swiftshader_center": [106, 57, 2, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "acbd5a5e347027f8eaa5d64645bbdf1d600698a3b3f549afcd4bba927d3ea7e9",
+      "swiftshader_rgba_sha256": "acbd5a5e347027f8eaa5d64645bbdf1d600698a3b3f549afcd4bba927d3ea7e9"
+    },
+    {
+      "phase": "dark",
+      "expected_rgb": [0, 0, 0],
+      "rtx_center": [0, 0, 0, 255],
+      "swiftshader_center": [0, 0, 0, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "5a2b30a42bbf64aeeb720c203fb6922cc4b2aa0d271323ac37a26cbacdb9b54b",
+      "swiftshader_rgba_sha256": "5a2b30a42bbf64aeeb720c203fb6922cc4b2aa0d271323ac37a26cbacdb9b54b"
+    },
+    {
+      "phase": "shade",
+      "expected_rgb": [106, 57, 2],
+      "rtx_center": [106, 57, 2, 255],
+      "swiftshader_center": [106, 57, 2, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "acbd5a5e347027f8eaa5d64645bbdf1d600698a3b3f549afcd4bba927d3ea7e9",
+      "swiftshader_rgba_sha256": "acbd5a5e347027f8eaa5d64645bbdf1d600698a3b3f549afcd4bba927d3ea7e9"
+    },
+    {
+      "phase": "ambient-only",
+      "expected_rgb": [200, 112, 8],
+      "rtx_center": [200, 112, 8, 255],
+      "swiftshader_center": [200, 112, 8, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "9689787e696e34b86fb8ebade7c90b60eb1514071c4c901da2e6b4a72ab9aa89",
+      "swiftshader_rgba_sha256": "9689787e696e34b86fb8ebade7c90b60eb1514071c4c901da2e6b4a72ab9aa89"
+    },
+    {
+      "phase": "grazing",
+      "expected_rgb": [106, 57, 2],
+      "rtx_center": [106, 57, 2, 255],
+      "swiftshader_center": [106, 57, 2, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "acbd5a5e347027f8eaa5d64645bbdf1d600698a3b3f549afcd4bba927d3ea7e9",
+      "swiftshader_rgba_sha256": "acbd5a5e347027f8eaa5d64645bbdf1d600698a3b3f549afcd4bba927d3ea7e9"
+    },
+    {
+      "phase": "recreated",
+      "expected_rgb": [186, 104, 7],
+      "rtx_center": [186, 104, 7, 255],
+      "swiftshader_center": [186, 104, 7, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "90aee6f2ec747ea39e953e1682b46a08225ec6e0f67b6afc8176ce775c2c618f",
+      "swiftshader_rgba_sha256": "90aee6f2ec747ea39e953e1682b46a08225ec6e0f67b6afc8176ce775c2c618f"
+    },
+    {
+      "phase": "unlit",
+      "expected_rgb": [200, 112, 8],
+      "rtx_center": [200, 112, 8, 255],
+      "swiftshader_center": [200, 112, 8, 255],
+      "rtx_max_rgb_error": 0,
+      "swiftshader_max_rgb_error": 0,
+      "rtx_rgba_sha256": "9689787e696e34b86fb8ebade7c90b60eb1514071c4c901da2e6b4a72ab9aa89",
+      "swiftshader_rgba_sha256": "9689787e696e34b86fb8ebade7c90b60eb1514071c4c901da2e6b4a72ab9aa89"
+    }
+  ],
+  "cross_backend_observation": {
+    "matching_full_rgba_digests": 10,
+    "differing_coverage_pixels": {
+      "slope": [
+        [129, 76],
+        [96, 101]
+      ],
+      "bent": [
+        [96, 101]
+      ],
+      "below": [
+        [96, 101]
+      ]
+    },
+    "edge_distance_px_below": 0.02,
+    "bent_common_foreground_red": {
+      "pixels": 1449,
+      "rtx": 171,
+      "swiftshader": 170
+    },
+    "method": "Decoded PNG comparison via System.Drawing.Bitmap.GetPixel, analytic projected pixel-center to edge distance. Cross-device full-frame equality is outside the patch criterion."
+  },
+  "not_run": [
+    "Local workspace suite and release per assignment. GitHub handles general CI.",
+    "External client mode selection, game assets, SDK runtime lighting, cast shadows, performance and parity."
+  ]
+}
