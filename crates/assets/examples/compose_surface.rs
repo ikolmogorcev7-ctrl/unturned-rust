@@ -1,4 +1,4 @@
-//! Prepare an authored one-mesh preview outside the frame loop.
+//! Prepare an authored surface outside the frame loop.
 //! The caller supplies all paths and trusted keys. Cache source names are data only.
 
 use clap::Parser;
@@ -25,11 +25,14 @@ mod tests;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Parser)]
-#[command(about = "Compose one opaque SURFRG01 texture for an authored walker preview")]
+#[command(about = "Compose an opaque SURFRG01 surface for an authored preview")]
 struct Args {
-    /// UPOSCHR1 positions.bin for exactly one mesh.
+    /// UPOSCHR1 positions.bin for one mesh, or two with --shared-atlas.
     #[arg(long)]
     positions: PathBuf,
+    /// Confirm that both meshes use the same atlas. Requires exactly two meshes.
+    #[arg(long)]
+    shared_atlas: bool,
     /// Expected position generation, 64 lowercase hex digits.
     #[arg(long, value_parser = parse_key)]
     generation: [u8; 32],
@@ -128,8 +131,10 @@ impl Input {
     }
 }
 
-// Mirror the surface_layers source budget before reading any raw pixels.
-fn image_bytes(width: u32, height: u32, layers: usize) -> Result<usize> {
+// The raw source budget includes each layer once. SURFRG01 stores one full
+// copy per mesh even when both inputs borrow the same composed pixels.
+fn image_bytes(width: u32, height: u32, layers: usize, shared_atlas: bool) -> Result<usize> {
+    const LIMIT: usize = 32 * 1024 * 1024;
     if layers > 4 || width == 0 || height == 0 {
         return Err("Expected nonzero dimensions and at most four layers".into());
     }
@@ -137,8 +142,11 @@ fn image_bytes(width: u32, height: u32, layers: usize) -> Result<usize> {
         .checked_mul(usize::try_from(height)?)
         .and_then(|n| n.checked_mul(4))
         .ok_or("RGBA8 size overflow")?;
-    if bytes > (32 * 1024 * 1024) / (layers + 1) {
+    if bytes > LIMIT / (layers + 1) {
         return Err("Combined RGBA8 inputs exceed 32 MiB".into());
+    }
+    if shared_atlas && bytes > LIMIT / 2 {
+        return Err("Combined atlas records exceed 32 MiB".into());
     }
     Ok(bytes)
 }
@@ -207,27 +215,45 @@ fn output_directory(root: &Path, name: &str) -> Result<PathBuf> {
 }
 
 fn run(args: &Args, outputs: &Path) -> Result<Report> {
-    let len = image_bytes(args.width, args.height, args.layers.len())?;
+    let len = image_bytes(
+        args.width,
+        args.height,
+        args.layers.len(),
+        args.shared_atlas,
+    )?;
     let positions = Input::open(&args.positions, 48..=character::MAX_FILE_BYTES)?;
     let cache = character::from_bytes(&positions.read()?, Some(args.generation))?;
-    let [skin] = cache.data().skins.as_slice() else {
-        return Err("Expected a single walker mesh, pairs are unsupported".into());
-    };
-    // UV_PAIR_STREAM_V1: one record with at most 50,000 validated positions.
-    let uv_len = 44 + 8 + 8 * skin.positions_bits.len() + 32;
+    let skins = &cache.data().skins;
+    match (args.shared_atlas, skins.len()) {
+        (false, 1) | (true, 2) => {}
+        (true, _) => return Err("--shared-atlas requires exactly two meshes".into()),
+        (false, _) => return Err("Mesh pairs are unsupported without --shared-atlas".into()),
+    }
+    // UV_PAIR_STREAM_V1: header, trailer, and one length-delimited record per mesh.
+    let uv_len = skins
+        .iter()
+        .try_fold(44_usize + 32, |size, skin| {
+            size.checked_add(8)?
+                .checked_add(skin.positions_bits.len().checked_mul(8)?)
+        })
+        .ok_or("UV file size overflow")?;
     let uv = Input::open(&args.uv, uv_len..=uv_len)?.read()?;
     if surface_payload::uv_sha256(&uv) != args.uv_sha256 {
         return Err("UV file SHA-256 mismatch".into());
     }
     let decoded = uv_stream::decode(&uv, &cache, args.generation)?;
     let texture = compose(args, len)?;
-    let inputs = [TextureInput {
-        ordinal: 0,
-        renderer: &skin.renderer,
-        mesh: &skin.mesh,
-        image: texture.image(),
-        expected_sha256: texture.sha256(),
-    }];
+    let inputs: Vec<_> = skins
+        .iter()
+        .enumerate()
+        .map(|(ordinal, skin)| TextureInput {
+            ordinal,
+            renderer: &skin.renderer,
+            mesh: &skin.mesh,
+            image: texture.image(),
+            expected_sha256: texture.sha256(),
+        })
+        .collect();
     let surface = CharacterSurface::validate(&decoded, args.generation, &inputs)?;
     let encoded = surface_encoder::encode(&surface, &uv, &cache)?;
     let report = Report {
