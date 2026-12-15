@@ -10,7 +10,7 @@ use serde::Serialize;
 use std::{
     fs::File,
     io::{self, Cursor, Read, Write},
-    path::Path,
+    path::{Path, PathBuf},
     str::FromStr,
 };
 
@@ -228,24 +228,52 @@ pub(crate) fn prepare_capture(
     bridge::select_for_capture(&cache, &frames.nodes[..frames.len], skin_ordinal)
 }
 
+/// Hash and decode the same bounded input. Explicit legacy clips use their
+/// internal generation only. Descriptor clips also pin the exact file bytes.
+pub(crate) fn read_input(
+    path: &Path,
+    kind: &str,
+    limit: usize,
+    expected: Option<[u8; 32]>,
+) -> Result<Vec<u8>, String> {
+    let (file, len) = open_regular(path, kind)?;
+    let bytes = read_bounded(file, len, 1, limit, kind)?;
+    if expected.is_some_and(|key| native_assets::source::sha256(&bytes) != hex(&key)) {
+        return Err(format!("Character {kind} SHA-256 mismatch"));
+    }
+    Ok(bytes)
+}
+
+pub(crate) struct ClipFile {
+    pub path: PathBuf,
+    pub sha256: Option<[u8; 32]>,
+}
+
+impl ClipFile {
+    fn read(&self, role: &str) -> Result<Vec<u8>, String> {
+        read_input(
+            &self.path,
+            if self.sha256.is_some() { role } else { "clip" },
+            bridge::clip::MAX_BYTES,
+            self.sha256,
+        )
+    }
+}
+
 pub(crate) fn prepare_world(
     cache: &PositionOnlyCharacterCache,
     root: u16,
     skin_ordinal: usize,
     swing: Option<SwingSpec>,
-    clip: Option<&Path>,
-    walk: Option<&Path>,
+    clip: Option<&ClipFile>,
+    walk: Option<&ClipFile>,
 ) -> Result<CaptureMesh, String> {
-    if let Some(path) = clip {
+    if let Some(idle) = clip {
         if swing.is_some() {
             return Err("Cannot combine joint clip and swing".into());
         }
-        let read_clip = |path: &Path| {
-            let (file, len) = open_regular(path, "clip")?;
-            read_bounded(file, len, 1, bridge::clip::MAX_BYTES, "clip")
-        };
-        let bytes = read_clip(path)?;
-        let second = walk.map(read_clip).transpose()?;
+        let bytes = idle.read("idle")?;
+        let second = walk.map(|file| file.read("walk")).transpose()?;
         return bridge::select_for_clip(cache, root, skin_ordinal, &bytes, second.as_deref());
     }
     if walk.is_some() {

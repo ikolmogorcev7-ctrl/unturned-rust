@@ -52,8 +52,25 @@ use winit::{
     group = clap::ArgGroup::new("character_source")
         .args(["character_cpu_cache", "character_capture_cache", "character_world_cache"]),
     group = clap::ArgGroup::new("character_draw")
+        .args(["character_capture_cache", "character_world_cache", "character_preview"])
+        .requires("character_png"),
+    group = clap::ArgGroup::new("preview_pair")
+        .args(["character_preview", "character_preview_sha256"])
+        .multiple(true)
+        .conflicts_with_all([
+            "character_source", "character_world_root", "character_skin_ordinal",
+            "character_expected_generation", "character_frame_nodes", "character_uv",
+            "character_colour", "character_colour_sha256", "character_image_sha256",
+            "character_pose_clip", "character_walk_clip", "character_pose_swing",
+        ]),
+    group = clap::ArgGroup::new("explicit_mesh")
         .args(["character_capture_cache", "character_world_cache"])
-        .requires_all(["character_expected_generation", "character_skin_ordinal", "character_png"]),
+        .requires_all(["character_expected_generation", "character_skin_ordinal"]),
+    group = clap::ArgGroup::new("character_world")
+        .args(["character_world_cache", "character_preview"])
+        .requires_all(["frames", "character_observer"])
+        .conflicts_with_all(["headless", "audio_bank", "audio_bank_test", "audio_self_test",
+            "capture", "report", "load", "save"]),
     group = clap::ArgGroup::new("character_input")
         .args(["character_cpu_cache", "character_capture_cache"])
         .requires("character_frame_nodes")
@@ -85,10 +102,14 @@ struct Args {
     #[arg(long, value_name = "PATH")]
     character_capture_cache: Option<PathBuf>,
     /// Draw a root-relative mesh at the player and capture the final world frame.
-    #[arg(long, value_name = "PATH", requires_all = ["frames", "character_world_root", "character_observer"],
-        conflicts_with_all = ["headless", "audio_bank", "audio_bank_test", "audio_self_test",
-            "capture", "report", "load", "save"])]
+    #[arg(long, value_name = "PATH", requires = "character_world_root")]
     character_world_cache: Option<PathBuf>,
+    /// Read a pinned selection of mesh, surface and optional clips beside a preview JSON file.
+    #[arg(long, value_name = "PATH", requires = "character_preview_sha256")]
+    character_preview: Option<PathBuf>,
+    /// Trusted digest of the complete preview JSON file.
+    #[arg(long, value_name = "HEX64", requires = "character_preview", value_parser = character_cpu::parse_generation)]
+    character_preview_sha256: Option<[u8; 32]>,
     /// Explicit unparented node whose local origin marks the feet.
     #[arg(long, requires = "character_world_cache", value_parser = clap::value_parser!(u16).range(0..=255))]
     character_world_root: Option<u16>,
@@ -113,13 +134,13 @@ struct Args {
     /// Fixed world-space observer, independent of the player's normal eye.
     #[arg(
         long,
-        requires = "character_world_cache",
+        requires = "character_world",
         allow_hyphen_values = true,
         value_name = "X,Y,Z,TX,TY,TZ"
     )]
     character_observer: Option<Observer>,
     /// Zero-based index in this cache, independent of any runtime LOD policy.
-    #[arg(long, requires = "character_draw")]
+    #[arg(long, requires = "explicit_mesh")]
     character_skin_ordinal: Option<usize>,
     /// New PNG filename relative to UNTURNED_AGENT_OUTPUTS.
     #[arg(long, value_name = "NAME.png", requires = "character_draw")]
@@ -195,10 +216,12 @@ struct Args {
     #[arg(long, conflicts_with = "headless")]
     uncapped: bool,
     /// Requested framebuffer width in physical pixels.
-    #[arg(long, default_value_t = 1280, default_value_if("character_world_cache", clap::builder::ArgPredicate::IsPresent, "512"), value_parser = clap::value_parser!(u32).range(64..=8192))]
+    #[arg(long, default_value_t = 1280, default_value_if("character_world_cache", clap::builder::ArgPredicate::IsPresent, "512"),
+        default_value_if("character_preview", clap::builder::ArgPredicate::IsPresent, "512"), value_parser = clap::value_parser!(u32).range(64..=8192))]
     width: u32,
     /// Requested framebuffer height in physical pixels.
-    #[arg(long, default_value_t = 720, default_value_if("character_world_cache", clap::builder::ArgPredicate::IsPresent, "384"), value_parser = clap::value_parser!(u32).range(64..=8192))]
+    #[arg(long, default_value_t = 720, default_value_if("character_world_cache", clap::builder::ArgPredicate::IsPresent, "384"),
+        default_value_if("character_preview", clap::builder::ArgPredicate::IsPresent, "384"), value_parser = clap::value_parser!(u32).range(64..=8192))]
     height: u32,
     /// Write a machine-readable run report to this file.
     #[arg(long)]

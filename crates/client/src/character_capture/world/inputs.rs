@@ -1,0 +1,243 @@
+//! Select one complete set of inputs before allocating a world or Vulkan resources.
+//! A descriptor contains keys only. No path or runtime option comes from JSON.
+use crate::{
+    Args,
+    character_capture::surface::SurfaceFiles,
+    character_cpu::{ClipFile, parse_generation, read_input},
+};
+use serde::{Deserialize, Deserializer, de::Error};
+use std::path::{Path, PathBuf};
+
+const MAX_DESCRIPTOR_BYTES: usize = 4096;
+
+pub(super) struct Inputs {
+    pub preview_sha256: Option<[u8; 32]>,
+    pub positions: PathBuf,
+    pub generation: [u8; 32],
+    pub root: u16,
+    pub ordinal: usize,
+    pub surface: Option<SurfaceFiles>,
+    pub idle: Option<ClipFile>,
+    pub walk: Option<ClipFile>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Descriptor {
+    schema: u8,
+    #[serde(deserialize_with = "digest")]
+    generation: [u8; 32],
+    root: u8,
+    skin_ordinal: u8,
+    #[serde(deserialize_with = "digest")]
+    colour_sha256: [u8; 32],
+    #[serde(deserialize_with = "digest")]
+    image_sha256: [u8; 32],
+    #[serde(default, deserialize_with = "optional_digest")]
+    idle_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    walk_sha256: Option<[u8; 32]>,
+}
+
+fn digest<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
+    parse_generation(<&str>::deserialize(d)?).map_err(D::Error::custom)
+}
+
+// Omission selects a static mesh or a single clip. Explicit null is invalid.
+fn optional_digest<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[u8; 32]>, D::Error> {
+    digest(d).map(Some)
+}
+
+impl Descriptor {
+    fn parse(bytes: &[u8]) -> Result<Self, String> {
+        // Serde also accepts positional arrays for structs. Require named keys.
+        if bytes.trim_ascii_start().first() != Some(&b'{') {
+            return Err("Expected a character preview JSON object".into());
+        }
+        let value: Self =
+            serde_json::from_slice(bytes).map_err(|error| format!("Character preview: {error}"))?;
+        if value.schema != 1 || value.skin_ordinal > 1 {
+            return Err("Unsupported character preview schema or skin ordinal".into());
+        }
+        if value.walk_sha256.is_some() && value.idle_sha256.is_none() {
+            return Err("Character preview walk requires an idle clip".into());
+        }
+        Ok(value)
+    }
+
+    fn inputs(self, dir: &Path, hash: [u8; 32]) -> Inputs {
+        let clip = |name, key| ClipFile {
+            path: dir.join(name),
+            sha256: Some(key),
+        };
+        Inputs {
+            preview_sha256: Some(hash),
+            positions: dir.join("positions.bin"),
+            generation: self.generation,
+            root: self.root.into(),
+            ordinal: self.skin_ordinal.into(),
+            surface: Some(SurfaceFiles {
+                uv: dir.join("mesh.uv"),
+                colour: dir.join("colour.rgba"),
+                file_key: self.colour_sha256,
+                image_key: self.image_sha256,
+            }),
+            idle: self.idle_sha256.map(|key| clip("idle.json", key)),
+            walk: self.walk_sha256.map(|key| clip("walk.json", key)),
+        }
+    }
+}
+
+impl Inputs {
+    pub(super) fn resolve(args: &Args) -> Result<Self, String> {
+        if let Some(path) = &args.character_preview {
+            let hash = args
+                .character_preview_sha256
+                .ok_or("Missing preview SHA-256")?;
+            let dir = path.parent().ok_or("Missing preview directory")?;
+            let bytes = read_input(path, "preview", MAX_DESCRIPTOR_BYTES, Some(hash))?;
+            return Ok(Descriptor::parse(&bytes)?.inputs(dir, hash));
+        }
+        let surface = if let Some(uv) = &args.character_uv {
+            Some(SurfaceFiles {
+                uv: uv.clone(),
+                colour: args
+                    .character_colour
+                    .clone()
+                    .ok_or("World UV requires --character-colour")?,
+                file_key: args
+                    .character_colour_sha256
+                    .ok_or("Missing colour SHA-256")?,
+                image_key: args
+                    .character_image_sha256
+                    .ok_or("Missing selected image SHA-256")?,
+            })
+        } else {
+            None
+        };
+        let clip = |path| ClipFile { path, sha256: None };
+        Ok(Self {
+            preview_sha256: None,
+            positions: args
+                .character_world_cache
+                .clone()
+                .ok_or("Missing position cache")?,
+            generation: args
+                .character_expected_generation
+                .ok_or("Missing generation")?,
+            root: args.character_world_root.ok_or("Missing world root")?,
+            ordinal: args.character_skin_ordinal.ok_or("Missing skin ordinal")?,
+            surface,
+            idle: args.character_pose_clip.clone().map(clip),
+            walk: args.character_walk_clip.clone().map(clip),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use clap::Parser;
+    use serde_json::json;
+
+    const KEY: &str = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    fn descriptor() -> serde_json::Value {
+        json!({
+            "schema": 1, "generation": KEY, "skin_ordinal": 1, "root": 19,
+            "colour_sha256": "1".repeat(64), "image_sha256": "2".repeat(64)
+        })
+    }
+
+    #[test]
+    fn only_named_bounded_selections_are_accepted() {
+        let parse = |s: &str| Descriptor::parse(s.as_bytes()).is_ok();
+        for (field, value) in [
+            ("schema", json!(2)),
+            ("root", json!(256)),
+            ("skin_ordinal", json!(2)),
+            ("generation", json!(KEY.to_ascii_uppercase())),
+            ("colour_sha256", json!("01")),
+            ("image_sha256", json!(null)),
+            ("idle_sha256", json!(null)),
+            ("walk_sha256", json!(KEY)),
+            ("positions", json!("../other.bin")),
+        ] {
+            let mut input = descriptor();
+            input[field] = value;
+            assert!(!parse(&input.to_string()), "{field}");
+        }
+        let record = descriptor().to_string();
+        assert!(!parse(&record.replacen('{', "{\"root\":4,", 1)));
+        assert!(!parse(&format!("{record} {{}}")));
+        assert!(!parse(
+            &json!([1, KEY, 0, 0, KEY, KEY, KEY, KEY]).to_string()
+        ));
+        let mut missing = descriptor();
+        missing.as_object_mut().unwrap().remove("image_sha256");
+        assert!(!parse(&missing.to_string()));
+    }
+
+    #[test]
+    fn descriptor_uses_only_declared_motion_and_fixed_siblings() {
+        let dir = Path::new("one directory");
+        let mut input = descriptor();
+        for count in 0..=2 {
+            if count > 0 {
+                input[if count == 1 {
+                    "idle_sha256"
+                } else {
+                    "walk_sha256"
+                }] = json!(KEY);
+            }
+            let bytes = serde_json::to_vec(&input).unwrap();
+            let files = Descriptor::parse(&bytes).unwrap().inputs(dir, [3; 32]);
+            assert_eq!((files.root, files.ordinal), (19, 1));
+            assert_eq!(files.positions, dir.join("positions.bin"));
+            let surface = files.surface.unwrap();
+            assert_eq!(surface.uv, dir.join("mesh.uv"));
+            assert_eq!(surface.colour, dir.join("colour.rgba"));
+            assert_eq!(surface.file_key, [0x11; 32]);
+            assert_eq!(surface.image_key, [0x22; 32]);
+            for (file, present, name) in [
+                (files.idle, count >= 1, "idle.json"),
+                (files.walk, count == 2, "walk.json"),
+            ] {
+                assert_eq!(file.is_some(), present);
+                if let Some(file) = file {
+                    assert_eq!(file.path, dir.join(name));
+                    assert_eq!(file.sha256, Some(parse_generation(KEY).unwrap()));
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn descriptor_budget_and_preview_defaults_are_checked_before_companions() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("preview.json");
+        let mut bytes = serde_json::to_vec(&descriptor()).unwrap();
+        bytes.resize(MAX_DESCRIPTOR_BYTES, b' ');
+        let hash = native_assets::source::sha256(&bytes);
+        let args = Args::try_parse_from([
+            "native-client",
+            "--character-preview",
+            path.to_str().unwrap(),
+            "--character-preview-sha256",
+            &hash,
+            "--frames",
+            "1",
+            "--character-observer",
+            "1,2,3,0,1,0",
+            "--character-png",
+            "test.png",
+        ])
+        .unwrap();
+        assert_eq!((args.width, args.height), (512, 384));
+        std::fs::write(&path, &bytes).unwrap();
+        assert_eq!(Inputs::resolve(&args).unwrap().ordinal, 1);
+        bytes.push(b' ');
+        std::fs::write(&path, bytes).unwrap();
+        assert!(Inputs::resolve(&args).err().unwrap().contains("length"));
+    }
+}

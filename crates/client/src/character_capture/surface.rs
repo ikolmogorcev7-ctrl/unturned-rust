@@ -5,13 +5,19 @@ use super::{
     surface_input::{PreparedSurface, SelectedMesh},
 };
 use crate::{
-    Args,
     character_cpu::{hex, uv_input},
     renderer::{CharacterHandle, CharacterPlan, CharacterSurfaceInput, Renderer},
 };
 use native_assets::cache::character::PositionOnlyCharacterCache;
 use serde_json::{Value, json};
-use std::sync::Arc;
+use std::{path::PathBuf, sync::Arc};
+
+pub(super) struct SurfaceFiles {
+    pub uv: PathBuf,
+    pub colour: PathBuf,
+    pub file_key: [u8; 32],
+    pub image_key: [u8; 32],
+}
 
 pub(super) struct PreviewSurface {
     upload: Option<PreparedSurface>,
@@ -20,23 +26,10 @@ pub(super) struct PreviewSurface {
 
 impl PreviewSurface {
     pub(super) fn prepare(
-        args: &Args,
+        files: &SurfaceFiles,
         cache: &PositionOnlyCharacterCache,
         mesh: &CaptureMesh,
-    ) -> Result<Option<Self>> {
-        let Some(uv) = args.character_uv.as_deref() else {
-            return Ok(None);
-        };
-        let colour = args
-            .character_colour
-            .as_deref()
-            .ok_or("World UV requires --character-colour")?;
-        let file_key = args
-            .character_colour_sha256
-            .ok_or("Missing colour SHA-256")?;
-        let image_key = args
-            .character_image_sha256
-            .ok_or("Missing selected image SHA-256")?;
+    ) -> Result<Self> {
         let selected = SelectedMesh {
             generation: mesh.generation,
             skin_count: mesh.skin_count,
@@ -45,23 +38,25 @@ impl PreviewSurface {
             mesh_identity: &mesh.mesh_identity,
             vertex_count: mesh.positions()?.len(),
         };
-        let upload = uv_input::with_surface(cache, uv, colour, file_key, |surface| {
-            PreparedSurface::prepare(surface, selected, image_key).map_err(|e| e.to_string())
-        })?;
+        let upload =
+            uv_input::with_surface(cache, &files.uv, &files.colour, files.file_key, |surface| {
+                PreparedSurface::prepare(surface, selected, files.image_key)
+                    .map_err(|e| e.to_string())
+            })?;
         let view = upload.view();
         let memory = upload.memory();
         let report = json!({
             "skin_ordinal":view.skin_ordinal,
-            "colour_sha256":hex(&file_key), "image_sha256":hex(view.image_key),
+            "colour_sha256":hex(&files.file_key), "image_sha256":hex(view.image_key),
             "width":view.image.width, "height":view.image.height,
             "uv_bytes":memory.uv0_bytes,"pixel_bytes":memory.pixel_bytes,
             "upload_payload_bytes":memory.payload_bytes, "upload_reserved_bytes":memory.reserved_bytes,
             "sampling":"nearest_clamp_srgb"
         });
-        Ok(Some(Self {
+        Ok(Self {
             upload: Some(upload),
             report,
-        }))
+        })
     }
 
     pub(super) fn install(

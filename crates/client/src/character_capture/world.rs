@@ -1,5 +1,6 @@
 //! Fixed observer for bounded world-space diagnostics. The controller, eye
 //! queries and audio listener keep using the normal first-person simulation.
+mod inputs;
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
 use crate::{
     Args, SceneGeometry,
@@ -55,6 +56,7 @@ fn placement(feet: Vec3, yaw: f32) -> Result<Affine> {
 
 pub(crate) struct Preview {
     mesh: CaptureMesh,
+    preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
     output: StagedPng,
@@ -74,31 +76,34 @@ impl Preview {
     }
 
     pub(crate) fn prepare(args: &Args) -> Result<Option<Self>> {
-        let Some(path) = &args.character_world_cache else {
+        if args.character_world_cache.is_none() && args.character_preview.is_none() {
             return Ok(None);
-        };
+        }
         let limit = args.frames.ok_or("Missing frame count")?;
         if limit > 60_000 {
             return Err("World preview is limited to 60000 presented frames".into());
         }
         check_extent([args.width, args.height])?;
-        let generation = args
-            .character_expected_generation
-            .ok_or("Missing generation")?;
-        let cache = character_cpu::load(path, Some(generation))?;
+        let inputs = inputs::Inputs::resolve(args)?;
+        let cache = character_cpu::load(&inputs.positions, Some(inputs.generation))?;
         let mesh = character_cpu::prepare_world(
             &cache,
-            args.character_world_root.ok_or("Missing world root")?,
-            args.character_skin_ordinal.ok_or("Missing skin ordinal")?,
+            inputs.root,
+            inputs.ordinal,
             args.character_pose_swing,
-            args.character_pose_clip.as_deref(),
-            args.character_walk_clip.as_deref(),
+            inputs.idle.as_ref(),
+            inputs.walk.as_ref(),
         )?;
-        let surface = super::surface::PreviewSurface::prepare(args, &cache, &mesh)?;
+        let surface = inputs
+            .surface
+            .as_ref()
+            .map(|files| super::surface::PreviewSurface::prepare(files, &cache, &mesh))
+            .transpose()?;
         let observer = args.character_observer.ok_or("Missing observer")?;
         let output = StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?;
         Ok(Some(Self {
             mesh,
+            preview_sha256: inputs.preview_sha256,
             surface,
             observer,
             output,
@@ -213,6 +218,9 @@ impl Preview {
             "draw_attempts": self.attempts, "character_stats": stats, "png": png,
             "validation_warnings": warnings, "character_cleanup_losses": losses
         });
+        if let Some(key) = self.preview_sha256 {
+            report["preview_sha256"] = json!(character_cpu::hex(&key));
+        }
         if let Some(surface) = self.surface {
             report
                 .as_object_mut()

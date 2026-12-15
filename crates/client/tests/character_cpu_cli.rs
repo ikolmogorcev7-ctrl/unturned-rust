@@ -825,16 +825,11 @@ fn uv_pair_world_requires_complete_colour_options() {
     assert!(!dir.path().join("world.png").exists());
 }
 
-#[test]
-fn uv_pair_world_checks_file_uv_selected_key_and_unselected_image_before_window() {
+fn world_colour_pair(uv: &[u8]) -> (Vec<u8>, [String; 2]) {
     use native_assets::{source::sha256, surface_payload::uv_sha256};
-    let dir = tempfile::tempdir().unwrap();
-    let key = write_cache(dir.path(), world_surface_input());
-    let uv = uv_pair_bytes(world_surface_input());
-    fs::write(dir.path().join(UV_FILE), &uv).unwrap();
     let mut file = b"SURFRG01".to_vec();
     file.extend_from_slice(&uv[8..40]);
-    file.extend_from_slice(&uv_sha256(&uv));
+    file.extend_from_slice(&uv_sha256(uv));
     file.extend_from_slice(&2u32.to_le_bytes());
     let image = |red| [1, 0, 0, 0, 1, 0, 0, 0, red, 20, 30, 255];
     for ordinal in 0..2u8 {
@@ -844,6 +839,17 @@ fn uv_pair_world_checks_file_uv_selected_key_and_unselected_image_before_window(
         file.extend_from_slice(&uv_sha256(&data));
         file.extend_from_slice(&data[8..]);
     }
+    (file, [sha256(&image(0)), sha256(&image(1))])
+}
+
+#[test]
+fn uv_pair_world_checks_file_uv_selected_key_and_unselected_image_before_window() {
+    use native_assets::source::sha256;
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), world_surface_input());
+    let uv = uv_pair_bytes(world_surface_input());
+    fs::write(dir.path().join(UV_FILE), &uv).unwrap();
+    let (mut file, [first, second]) = world_colour_pair(&uv);
     let check = |file: &[u8], digest: &str, selected: &str, expected: &str| {
         fs::write(dir.path().join("colours.bin"), file).unwrap();
         let err = failure(
@@ -866,12 +872,11 @@ fn uv_pair_world_checks_file_uv_selected_key_and_unselected_image_before_window(
         assert!(err.contains(expected), "{err}");
         assert!(!dir.path().join("world.png").exists());
     };
-    let first = sha256(&image(0));
     check(&file, &key, &first, "colour file SHA-256 mismatch");
     check(
         &file,
         &sha256(&file),
-        &sha256(&image(1)),
+        &second,
         "selected surface image key differs",
     );
     file[40] ^= 1;
@@ -885,4 +890,133 @@ fn uv_pair_world_checks_file_uv_selected_key_and_unselected_image_before_window(
         &first,
         "image SHA-256 mismatch for skin 1",
     );
+}
+
+const PREVIEW_FILE: &str = "model/preview.json";
+
+fn preview_args(key: &str) -> [&str; 10] {
+    [
+        "--character-preview",
+        PREVIEW_FILE,
+        "--character-preview-sha256",
+        key,
+        "--character-observer",
+        "3,2,14,0,1,10",
+        "--character-png",
+        "world.png",
+        "--frames",
+        "5",
+    ]
+}
+
+#[test]
+fn preview_descriptor_requires_a_pinned_exclusive_world_selection() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = "0".repeat(64);
+    let args = preview_args(&key);
+    // A standalone digest must never be reported for a manual preview.
+    failure(
+        client(dir.path())
+            .args(world_args(&key))
+            .args(["--character-preview-sha256", &key])
+            .output()
+            .unwrap(),
+        2,
+    );
+    for missing in (0..args.len()).step_by(2) {
+        let mut partial = args.to_vec();
+        partial.drain(missing..missing + 2);
+        failure(client(dir.path()).args(partial).output().unwrap(), 2);
+    }
+    for conflict in [
+        &["--character-world-cache", FILE][..],
+        &["--character-world-root", "3"],
+        &["--character-skin-ordinal", "0"],
+        &[KEY, &key],
+        &[UV, UV_FILE],
+        &[FRAMES, "3,3"],
+        &["--character-colour", "colour.rgba"],
+        &["--character-colour-sha256", &key],
+        &["--character-image-sha256", &key],
+        &["--character-walk-clip", "walk.json"],
+        &["--character-pose-clip", "idle.json"],
+        &["--character-pose-swing", "1,z,30,8"],
+        &[CACHE, FILE, FRAMES, "3,3"],
+        &["--character-capture-cache", FILE, FRAMES, "3,3"],
+        &["--headless"],
+        &["--capture", "conflict.png"],
+        &["--report", "conflict.json"],
+    ] {
+        failure(
+            client(dir.path())
+                .args(args)
+                .args(conflict)
+                .output()
+                .unwrap(),
+            2,
+        );
+    }
+    assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 0);
+}
+
+#[test]
+fn preview_descriptor_pins_each_companion_before_opening_a_window() {
+    use native_assets::source::sha256;
+    let dir = tempfile::tempdir().unwrap();
+    let model = dir.path().join("model");
+    fs::create_dir(&model).unwrap();
+    let key = write_cache(&model, world_surface_input());
+    fs::rename(model.join(FILE), model.join("positions.bin")).unwrap();
+    let uv = uv_pair_bytes(world_surface_input());
+    let (colour, [first, second]) = world_colour_pair(&uv);
+    fs::write(model.join("mesh.uv"), uv).unwrap();
+    fs::write(model.join("colour.rgba"), &colour).unwrap();
+    let clip = |channel: &str| {
+        json!({"schema":1,"generation":key,"duration_ticks":8,"playback":"loop",
+            "tracks":[{"node":1,"channel":channel,"keys":[[0,0,0,0],[8,0,0,0]]}]})
+        .to_string()
+    };
+    let idle = clip("ty");
+    let walk = clip("tx");
+    fs::write(model.join("idle.json"), &idle).unwrap();
+    fs::write(model.join("walk.json"), &walk).unwrap();
+    let descriptor = json!({
+        "schema": 1, "generation": key, "root": 3, "skin_ordinal": 0,
+        "colour_sha256": sha256(&colour), "image_sha256": first,
+        "idle_sha256": sha256(idle.as_bytes()), "walk_sha256": sha256(walk.as_bytes())
+    });
+    let check = |data: &Value, expected: &str, reason: &str| {
+        fs::write(dir.path().join(PREVIEW_FILE), data.to_string()).unwrap();
+        let err = failure(
+            client(dir.path())
+                .args(preview_args(expected))
+                .output()
+                .unwrap(),
+            1,
+        );
+        assert!(err.contains(reason), "{reason}: {err}");
+        assert_eq!(fs::read_dir(dir.path()).unwrap().count(), 1);
+    };
+    check(&descriptor, &key, "preview SHA-256 mismatch");
+
+    // Re-pin the descriptor so each failure has to come from a companion check.
+    for (field, wrong, reason) in [
+        ("generation", "0".repeat(64), "generation mismatch"),
+        (
+            "idle_sha256",
+            sha256(walk.as_bytes()),
+            "idle SHA-256 mismatch",
+        ),
+        (
+            "walk_sha256",
+            sha256(idle.as_bytes()),
+            "walk SHA-256 mismatch",
+        ),
+        ("colour_sha256", key, "colour file SHA-256 mismatch"),
+        ("image_sha256", second, "selected surface image key differs"),
+    ] {
+        let mut bad = descriptor.clone();
+        bad[field] = Value::String(wrong);
+        check(&bad, &sha256(bad.to_string().as_bytes()), reason);
+    }
 }
