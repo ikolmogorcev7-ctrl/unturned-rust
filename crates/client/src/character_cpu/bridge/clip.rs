@@ -1,4 +1,5 @@
 //! Adapter for authored native curves. JSON and cache identities stop here.
+pub(super) mod ground;
 mod identity;
 mod rotation;
 mod vector;
@@ -202,6 +203,48 @@ struct Target {
     dirty: bool,
 }
 
+fn new_target(
+    cache: &PositionOnlyCharacterCache,
+    definition: &NativeRigDefinition,
+    node: usize,
+) -> Result<Target> {
+    let source = &cache.data().nodes[node];
+    let rest = definition.locals[node];
+    Ok(Target {
+        movement_slots: [None; 2],
+        node,
+        rest,
+        unscaled: unscaled_local(source)?,
+        scale: source.scale_bits.map(f32::from_bits),
+        published: JointDelta::default(),
+        pending: rest,
+        dirty: false,
+    })
+}
+
+fn commit_pose(
+    targets: &mut [Target],
+    definition: &mut NativeRigDefinition,
+    candidate: &mut Candidate,
+) -> Result<bool> {
+    if !targets.iter().any(|target| target.dirty) {
+        return Ok(false);
+    }
+    // All joint matrices are ready. Neither the clock nor any output
+    // becomes visible unless every skin completes the same update.
+    let mut swap = |definition: &mut NativeRigDefinition| {
+        for target in targets.iter_mut().filter(|t| t.dirty) {
+            std::mem::swap(&mut target.pending, &mut definition.locals[target.node]);
+        }
+    };
+    swap(definition);
+    if let Err(e) = candidate.deform(definition) {
+        swap(definition);
+        return Err(e);
+    }
+    Ok(true)
+}
+
 #[derive(Debug, Default)]
 struct Clock {
     ticks: u64,
@@ -255,20 +298,7 @@ impl ClipPlayer {
         if targets.capacity() > limit {
             return Err("Clip target capacity exceeds budget".into());
         }
-        let target = |node: usize| -> Result<Target> {
-            let source = &cache.data().nodes[node];
-            let rest = definition.locals[node];
-            Ok(Target {
-                movement_slots: [None; 2],
-                node,
-                rest,
-                unscaled: unscaled_local(source)?,
-                scale: source.scale_bits.map(f32::from_bits),
-                published: JointDelta::default(),
-                pending: rest,
-                dirty: false,
-            })
-        };
+        let target = |node| new_target(cache, &definition, node);
         // Preserve the idle prefix and bind each gait once. A missing joint
         // contributes its rest transform, even if only one gait uses it.
         for node in clip.nodes() {
@@ -348,7 +378,6 @@ impl ClipPlayer {
             )
         };
         let joints = idle.as_ref().map_or(&[][..], |sample| sample.joints);
-        let mut changed = false;
         for (index, target) in self.targets.iter_mut().enumerate() {
             let delta = joints.get(index).copied().unwrap_or_default();
             if weight == 0. && self.clock.movement_weight == 0. && target.published == delta {
@@ -361,22 +390,8 @@ impl ClipPlayer {
                 "Clip transform",
             )?;
             target.dirty = self.definition.locals[target.node] != target.pending;
-            changed |= target.dirty;
         }
-        if changed {
-            // All joint matrices are ready. Neither the clock nor any output
-            // becomes visible unless every skin completes the same update.
-            let mut swap = |definition: &mut NativeRigDefinition| {
-                for target in self.targets.iter_mut().filter(|t| t.dirty) {
-                    std::mem::swap(&mut target.pending, &mut definition.locals[target.node]);
-                }
-            };
-            swap(&mut self.definition);
-            if let Err(e) = self.candidate.deform(&self.definition) {
-                swap(&mut self.definition);
-                return Err(e);
-            }
-        } else {
+        if !commit_pose(&mut self.targets, &mut self.definition, &mut self.candidate)? {
             self.reused += 1;
         }
         for (target, &delta) in self.targets.iter_mut().zip(joints) {

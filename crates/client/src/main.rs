@@ -228,6 +228,9 @@ struct Args {
     /// Internal traversal probe; default scripted forward motion lasts 90 ticks.
     #[arg(long, hide = true, requires = "player_smoke", value_parser = clap::value_parser!(u64).range(1..=60000))]
     smoke_move_ticks: Option<u64>,
+    /// Script normal walking instead of holding sprint in a character preview.
+    #[arg(long, hide = true, requires_all = ["player_smoke", "character_preview"])]
+    smoke_walk: bool,
     /// Internal probe: lower at tick 30, attempt standing at 120..150 and after traversal.
     #[arg(long, hide = true, requires = "player_smoke")]
     stance_smoke: Option<StanceProbe>,
@@ -722,7 +725,7 @@ impl App {
                 } else {
                     [0.; 2]
                 },
-                sprint: true,
+                sprint: !self.args.smoke_walk,
                 jump: self.args.stance_smoke.is_none() && self.player_ticks == 30,
             }
         } else {
@@ -939,7 +942,7 @@ impl App {
                     preview.record_step_motion(&sound_sample, timing);
                 }
             } else {
-                preview.record_motion(&self.player, previous, input.wish_direction);
+                preview.record_motion(&self.player, previous, input.wish_direction, &sound_sample);
             }
         }
         self.player_ticks += 1;

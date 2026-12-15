@@ -1,0 +1,147 @@
+//! Native-time stance cycles. Bind once and sample only visible contributions.
+use super::{
+    BoundClip, Candidate, JointDelta, NativeRigDefinition, Playback, PositionOnlyCharacterCache,
+    Result, Target, bind, commit_pose, native, new_target,
+};
+use native_engine::animation_clip::Sample;
+use serde_json::{Value, json};
+
+const COUNT: usize = 7;
+#[derive(Debug, Default)]
+struct Last {
+    times: [Option<f32>; COUNT],
+    weights: [f32; COUNT],
+    ticks: u64,
+    alpha: f32,
+    reused: u64,
+}
+
+#[derive(Debug)]
+pub(in crate::character_cpu::bridge) struct Player {
+    pub(in crate::character_cpu::bridge) candidate: Candidate,
+    definition: NativeRigDefinition,
+    clips: Vec<BoundClip>,
+    targets: Vec<Target>,
+    // At most 64 joint slots in a single clip. None means rest in that clip.
+    slots: Vec<[Option<u8>; COUNT]>,
+    last: Last,
+}
+
+impl Player {
+    pub(in crate::character_cpu::bridge) fn new(
+        bytes: &[Vec<u8>; COUNT],
+        cache: &PositionOnlyCharacterCache,
+        definition: NativeRigDefinition,
+        candidate: Candidate,
+    ) -> Result<Self> {
+        let mut clips = Vec::with_capacity(COUNT);
+        let mut slots = Vec::with_capacity(cache.data().nodes.len());
+        let mut targets: Vec<Target> = Vec::with_capacity(cache.data().nodes.len());
+        for (index, bytes) in bytes.iter().enumerate() {
+            let clip =
+                bind(bytes, cache, &definition).map_err(|e| format!("Ground clip {index}: {e}"))?;
+            if clip.playback() != Playback::Loop {
+                return Err(format!("Ground clip {index} must loop"));
+            }
+            for (slot, node) in clip.nodes().enumerate() {
+                let target = match targets.iter().position(|t| t.node == node) {
+                    Some(t) => t,
+                    None => {
+                        targets.push(new_target(cache, &definition, node)?);
+                        slots.push([None; COUNT]);
+                        targets.len() - 1
+                    }
+                };
+                slots[target][index] =
+                    Some(u8::try_from(slot).map_err(|_| "Ground joint slot overflow")?);
+            }
+            clips.push(clip);
+        }
+        let mut player = Self {
+            clips,
+            slots,
+            targets,
+            candidate,
+            definition,
+            last: Last::default(),
+        };
+        player.sample(0, 0., [1., 0., 0., 0., 0., 0., 0.])?;
+        player.last.reused = 0;
+        Ok(player)
+    }
+
+    pub(in crate::character_cpu::bridge) fn sample(
+        &mut self,
+        ticks: u64,
+        alpha: f32,
+        weights: [f32; COUNT],
+    ) -> Result<()> {
+        // GroundBlend apportions exactly 2^24 parts. Reject malformed input
+        // before any player or published pose can change.
+        if !(0.0..=1.0).contains(&alpha)
+            || weights.iter().any(|w| !(0.0..=1.0).contains(w))
+            || weights.iter().copied().sum::<f32>() != 1.
+        {
+            return Err("Invalid ground pose weights or fraction".into());
+        }
+        let mut last = Last {
+            weights,
+            ticks,
+            alpha,
+            reused: self.last.reused,
+            ..Last::default()
+        };
+        let mut active: [Option<(usize, f32, Sample<'_>)>; COUNT] = std::array::from_fn(|_| None);
+        let mut sum = 0.;
+        let mut count = 0;
+        for (i, (clip, weight)) in self.clips.iter_mut().zip(weights).enumerate() {
+            if weight == 0. {
+                continue;
+            }
+            let pose = clip
+                .sample(&self.definition.skeleton, ticks, alpha)
+                .map_err(|e| format!("Ground clip {i}: {e}"))?;
+            last.times[i] = Some(pose.time_ticks);
+            sum += weight;
+            active[count] = Some((i, weight / sum, pose));
+            count += 1;
+        }
+        // Fold in stable channel order, using a normalized fraction of the
+        // running sum. No matrix interpolation or per-frame heap allocation.
+        for (t, slots) in self.targets.iter_mut().zip(&self.slots) {
+            let mut delta = JointDelta::default();
+            for (i, ratio, pose) in active[..count].iter().flatten() {
+                let next = slots[*i]
+                    .map(|s| pose.joints[usize::from(s)])
+                    .unwrap_or_default();
+                delta = if *ratio == 1. {
+                    next
+                } else {
+                    native(delta.blend(next, *ratio), "Ground blend")?
+                };
+            }
+            t.pending = native(
+                delta.blend_local(JointDelta::default(), 0., t.rest, t.unscaled, t.scale),
+                "Ground local",
+            )?;
+            t.dirty = self.definition.locals[t.node] != t.pending;
+        }
+        if !commit_pose(&mut self.targets, &mut self.definition, &mut self.candidate)? {
+            last.reused += 1;
+        }
+        self.last = last;
+        Ok(())
+    }
+
+    pub(in crate::character_cpu::bridge) fn report(&self) -> Value {
+        json!({
+            "completed_ticks":self.last.ticks,"alpha":self.last.alpha,"time_ticks":self.last.times,
+            "weights":self.last.weights,"phase_source":"native_ticks",
+            "duration_ticks":self.clips.iter().map(BoundClip::duration_ticks).collect::<Vec<_>>(),
+            "binding_buffer_bytes":self.clips.iter().map(BoundClip::buffer_bytes).collect::<Vec<_>>(),
+            "target_capacity_bytes":self.targets.capacity()*size_of::<Target>()+self.slots.capacity()*size_of::<[Option<u8>;COUNT]>(),
+            "bound_nodes":self.targets.len(),"evaluated_skins":self.candidate.outputs.len(),
+            "reused_samples":self.last.reused
+        })
+    }
+}

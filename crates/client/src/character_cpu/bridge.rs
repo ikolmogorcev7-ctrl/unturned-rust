@@ -74,6 +74,7 @@ enum MeshOutput {
     Fixed { output: SkinOutput, revision: u64 },
     Moving(Box<Swing>),
     Clip(Box<clip::ClipPlayer>),
+    Ground(Box<clip::ground::Player>),
 }
 
 impl CaptureMesh {
@@ -82,6 +83,7 @@ impl CaptureMesh {
             MeshOutput::Fixed { output, .. } => output,
             MeshOutput::Moving(swing) => &swing.candidate.outputs[self.skin_ordinal],
             MeshOutput::Clip(player) => &player.candidate.outputs[self.skin_ordinal],
+            MeshOutput::Ground(player) => &player.candidate.outputs[self.skin_ordinal],
         };
         native(output.positions(), "Character capture positions")
     }
@@ -91,6 +93,9 @@ impl CaptureMesh {
             MeshOutput::Fixed { revision, .. } => Ok(*revision),
             MeshOutput::Clip(player) => {
                 Ok(native(player.candidate.instance.frame(), "World pose frame")?.revision())
+            }
+            MeshOutput::Ground(player) => {
+                Ok(native(player.candidate.instance.frame(), "World ground frame")?.revision())
             }
             MeshOutput::Moving(swing) => {
                 Ok(native(swing.candidate.instance.frame(), "World pose frame")?.revision())
@@ -120,7 +125,20 @@ impl CaptureMesh {
             MeshOutput::Fixed { .. } => Ok(()),
             MeshOutput::Moving(swing) => swing.sample(ticks, alpha),
             MeshOutput::Clip(player) => player.sample(ticks, alpha),
+            MeshOutput::Ground(_) => Err("Ground preview requires stance weights".into()),
         }
+    }
+
+    pub(crate) fn sample_ground(
+        &mut self,
+        ticks: u64,
+        alpha: f32,
+        weights: [f32; 7],
+    ) -> Result<()> {
+        let MeshOutput::Ground(player) = &mut self.output else {
+            return Err("Missing ground clip set".into());
+        };
+        player.sample(ticks, alpha, weights)
     }
 
     pub(crate) fn pose_policy(&self) -> &'static str {
@@ -129,6 +147,7 @@ impl CaptureMesh {
             MeshOutput::Moving(_) => "DiagnosticLocalSwing",
             MeshOutput::Clip(player) if player.is_paired() => "NativeLocomotion",
             MeshOutput::Clip(_) => "NativeJointClip",
+            MeshOutput::Ground(_) => "NativeGroundMotion",
         }
     }
 
@@ -137,6 +156,7 @@ impl CaptureMesh {
             MeshOutput::Fixed { .. } => None,
             MeshOutput::Moving(swing) => Some(swing.report()),
             MeshOutput::Clip(player) => Some(player.report()),
+            MeshOutput::Ground(player) => Some(player.report()),
         }
     }
 
@@ -479,6 +499,7 @@ fn capture_identity(source: &ObjectIdentity) -> Result<ObjectIdentity> {
 
 enum Motion<'a> {
     Swing(SwingSpec),
+    Ground(&'a [Vec<u8>; 7]),
     Clip(&'a [u8], Option<&'a [u8]>, Option<&'a [u8]>),
 }
 
@@ -530,6 +551,15 @@ pub(super) fn select_for_locomotion(
     )
 }
 
+pub(super) fn select_for_ground(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+    clips: &[Vec<u8>; 7],
+) -> Result<CaptureMesh> {
+    select_world_motion(cache, root, skin_ordinal, Some(Motion::Ground(clips)))
+}
+
 fn select_world_motion(
     cache: &PositionOnlyCharacterCache,
     root: u16,
@@ -570,6 +600,12 @@ fn select_mesh(
             mesh.triangles = Vec::new();
         }
         match motion {
+            Motion::Ground(clips) => MeshOutput::Ground(Box::new(clip::ground::Player::new(
+                clips,
+                cache,
+                evaluated.definition,
+                evaluated.candidate,
+            )?)),
             Motion::Swing(spec) => MeshOutput::Moving(Box::new(Swing::new(
                 spec,
                 cache,

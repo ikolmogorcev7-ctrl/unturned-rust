@@ -260,6 +260,33 @@ impl ClipFile {
     }
 }
 
+pub(crate) fn prepare_ground(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+    clips: &[ClipFile; 7],
+) -> Result<CaptureMesh, String> {
+    let [
+        idle,
+        walk,
+        run,
+        crouch_idle,
+        crouch_move,
+        prone_idle,
+        prone_move,
+    ] = clips;
+    let bytes = [
+        idle.read("idle")?,
+        walk.read("walk")?,
+        run.read("run")?,
+        crouch_idle.read("crouch idle")?,
+        crouch_move.read("crouch move")?,
+        prone_idle.read("prone idle")?,
+        prone_move.read("prone move")?,
+    ];
+    bridge::select_for_ground(cache, root, skin_ordinal, &bytes)
+}
+
 pub(crate) fn prepare_world(
     cache: &PositionOnlyCharacterCache,
     root: u16,

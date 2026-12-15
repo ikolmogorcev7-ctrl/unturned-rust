@@ -1,6 +1,7 @@
 //! Fixed observer for live previews and bounded world-space captures. The controller, eye
 //! queries and audio listener keep using the normal first-person simulation.
 mod inputs;
+use super::ground_motion::{GroundBlend, GroundMotion};
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
 use crate::{
     Args, SceneGeometry,
@@ -61,6 +62,7 @@ struct Capture {
 
 pub(crate) struct Preview {
     mesh: CaptureMesh,
+    ground: Option<GroundBlend>,
     preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
@@ -96,15 +98,23 @@ impl Preview {
             return Err("Step sync requires a preview with idle and walk loops".into());
         }
         let cache = character_cpu::load(&inputs.positions, Some(inputs.generation))?;
-        let mesh = character_cpu::prepare_world(
-            &cache,
-            inputs.root,
-            inputs.ordinal,
-            args.character_pose_swing,
-            inputs.idle.as_ref(),
-            inputs.walk.as_ref(),
-            inputs.run.as_ref(),
-        )?;
+        let ground = inputs
+            .ground
+            .as_ref()
+            .map(|_| GroundBlend::new(GroundMotion::IdleStand));
+        let mesh = if let Some(clips) = &inputs.ground {
+            character_cpu::prepare_ground(&cache, inputs.root, inputs.ordinal, clips)?
+        } else {
+            character_cpu::prepare_world(
+                &cache,
+                inputs.root,
+                inputs.ordinal,
+                args.character_pose_swing,
+                inputs.idle.as_ref(),
+                inputs.walk.as_ref(),
+                inputs.run.as_ref(),
+            )?
+        };
         let surface = inputs
             .surface
             .as_ref()
@@ -121,6 +131,7 @@ impl Preview {
         };
         Ok(Some(Self {
             mesh,
+            ground,
             preview_sha256: inputs.preview_sha256,
             surface,
             observer,
@@ -149,7 +160,12 @@ impl Preview {
         player: &native_engine::player::Player,
         previous: [f32; 3],
         wish: [f32; 2],
+        sample: &native_engine::motion_audio::MotionSoundSample,
     ) {
+        if let Some(blend) = &mut self.ground {
+            blend.record(sample);
+            return;
+        }
         use native_engine::stance::PlayerStance;
         let moving = player.grounded
             && !player.is_climbing()
@@ -176,7 +192,13 @@ impl Preview {
     }
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
-        Ok(self.mesh.sample_pose(ticks, alpha)?)
+        if let Some(blend) = &self.ground {
+            let weights = blend.sample(alpha).ok_or("Invalid ground pose fraction")?;
+            self.mesh.sample_ground(ticks, alpha, weights)?;
+        } else {
+            self.mesh.sample_pose(ticks, alpha)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn draw(
@@ -297,6 +319,9 @@ impl Preview {
         if let Some(mut sample) = self.mesh.pose_sample() {
             // Captures stop at the final presentation. Live mode reports the latest sample.
             sample["local_instance_revision"] = json!(self.mesh.revision()?);
+            if self.ground.is_some() {
+                sample["clip_names"] = json!(GroundMotion::ALL.map(GroundMotion::clip_name));
+            }
             report["pose_sample"] = sample;
         }
         if let Some(capture) = self.capture {

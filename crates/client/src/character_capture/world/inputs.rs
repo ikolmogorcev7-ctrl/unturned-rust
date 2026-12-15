@@ -20,6 +20,8 @@ pub(super) struct Inputs {
     pub idle: Option<ClipFile>,
     pub walk: Option<ClipFile>,
     pub run: Option<ClipFile>,
+    /// Full native-time set in GroundMotion::ALL order, exclusive with the above.
+    pub ground: Option<[ClipFile; 7]>,
 }
 
 #[derive(Deserialize)]
@@ -40,6 +42,14 @@ struct Descriptor {
     walk_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
     run_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    crouch_idle_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    crouch_move_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    prone_idle_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    prone_move_sha256: Option<[u8; 32]>,
 }
 
 fn digest<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
@@ -68,13 +78,57 @@ impl Descriptor {
         if value.run_sha256.is_some() && value.walk_sha256.is_none() {
             return Err("Character preview run requires idle and walk clips".into());
         }
+        let keys = value.clip_keys();
+        if keys[3..].iter().any(Option::is_some) && keys.iter().any(Option::is_none) {
+            return Err("Character preview crouch and prone require all seven ground clips".into());
+        }
         Ok(value)
+    }
+
+    fn clip_keys(&self) -> [Option<[u8; 32]>; 7] {
+        [
+            self.idle_sha256,
+            self.walk_sha256,
+            self.run_sha256,
+            self.crouch_idle_sha256,
+            self.crouch_move_sha256,
+            self.prone_idle_sha256,
+            self.prone_move_sha256,
+        ]
     }
 
     fn inputs(self, dir: &Path, hash: [u8; 32]) -> Inputs {
         let clip = |name, key| ClipFile {
             path: dir.join(name),
             sha256: Some(key),
+        };
+        let (idle, walk, run, ground) = match self.clip_keys() {
+            [
+                Some(idle),
+                Some(walk),
+                Some(run),
+                Some(crouch_idle),
+                Some(crouch_move),
+                Some(prone_idle),
+                Some(prone_move),
+            ] => {
+                let files = [
+                    clip("idle.json", idle),
+                    clip("walk.json", walk),
+                    clip("run.json", run),
+                    clip("crouch_idle.json", crouch_idle),
+                    clip("crouch_move.json", crouch_move),
+                    clip("prone_idle.json", prone_idle),
+                    clip("prone_move.json", prone_move),
+                ];
+                (None, None, None, Some(files))
+            }
+            _ => (
+                self.idle_sha256.map(|key| clip("idle.json", key)),
+                self.walk_sha256.map(|key| clip("walk.json", key)),
+                self.run_sha256.map(|key| clip("run.json", key)),
+                None,
+            ),
         };
         Inputs {
             preview_sha256: Some(hash),
@@ -88,9 +142,10 @@ impl Descriptor {
                 file_key: self.colour_sha256,
                 image_key: self.image_sha256,
             }),
-            idle: self.idle_sha256.map(|key| clip("idle.json", key)),
-            walk: self.walk_sha256.map(|key| clip("walk.json", key)),
-            run: self.run_sha256.map(|key| clip("run.json", key)),
+            idle,
+            walk,
+            run,
+            ground,
         }
     }
 }
@@ -103,11 +158,16 @@ impl Inputs {
                 .ok_or("Missing preview SHA-256")?;
             let dir = path.parent().ok_or("Missing preview directory")?;
             let bytes = read_input(path, "preview", MAX_DESCRIPTOR_BYTES, Some(hash))?;
-            let descriptor = Descriptor::parse(&bytes)?;
-            if descriptor.run_sha256.is_some() && !args.character_step_sync {
+            let inputs = Descriptor::parse(&bytes)?.inputs(dir, hash);
+            if inputs.ground.is_some() && args.character_step_sync {
+                return Err(
+                    "Seven ground clips use native timing and reject --character-step-sync".into(),
+                );
+            }
+            if inputs.run.is_some() && !args.character_step_sync {
                 return Err("Character preview run requires --character-step-sync".into());
             }
-            return Ok(descriptor.inputs(dir, hash));
+            return Ok(inputs);
         }
         let surface = if let Some(uv) = &args.character_uv {
             Some(SurfaceFiles {
@@ -142,6 +202,7 @@ impl Inputs {
             idle: args.character_pose_clip.clone().map(clip),
             walk: args.character_walk_clip.clone().map(clip),
             run: None,
+            ground: None,
         })
     }
 }
@@ -202,6 +263,7 @@ mod tests {
             }
             let bytes = serde_json::to_vec(&input).unwrap();
             let files = Descriptor::parse(&bytes).unwrap().inputs(dir, [3; 32]);
+            assert!(files.ground.is_none());
             assert_eq!((files.root, files.ordinal), (19, 1));
             assert_eq!(files.positions, dir.join("positions.bin"));
             let surface = files.surface.unwrap();
@@ -240,18 +302,12 @@ mod tests {
         }
     }
 
-    #[test]
-    fn run_selection_requires_step_sync_and_pins_the_run_file() {
-        let dir = tempfile::tempdir().unwrap();
-        let path = dir.path().join("preview.json");
-        let mut input = descriptor();
-        input["idle_sha256"] = json!(KEY);
-        input["walk_sha256"] = json!("3".repeat(64));
-        input["run_sha256"] = json!("4".repeat(64));
-        let bytes = serde_json::to_vec(&input).unwrap();
+    fn live_args(dir: &Path, input: &serde_json::Value) -> Args {
+        let path = dir.join("preview.json");
+        let bytes = serde_json::to_vec(input).unwrap();
         let hash = native_assets::source::sha256(&bytes);
         std::fs::write(&path, bytes).unwrap();
-        let mut args = Args::try_parse_from([
+        Args::try_parse_from([
             "native-client",
             "--character-live",
             "--character-preview",
@@ -261,7 +317,17 @@ mod tests {
             "--character-observer",
             "1,2,3,0,1,0",
         ])
-        .unwrap();
+        .unwrap()
+    }
+
+    #[test]
+    fn run_selection_requires_step_sync_and_pins_the_run_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut input = descriptor();
+        input["idle_sha256"] = json!(KEY);
+        input["walk_sha256"] = json!("3".repeat(64));
+        input["run_sha256"] = json!("4".repeat(64));
+        let mut args = live_args(dir.path(), &input);
         assert!(
             Inputs::resolve(&args)
                 .err()
@@ -274,6 +340,70 @@ mod tests {
         let run = inputs.run.unwrap();
         assert_eq!(run.path, dir.path().join("run.json"));
         assert_eq!(run.sha256, Some([0x44; 32]));
+    }
+
+    const GROUND_NAMES: [&str; 7] = [
+        "idle",
+        "walk",
+        "run",
+        "crouch_idle",
+        "crouch_move",
+        "prone_idle",
+        "prone_move",
+    ];
+
+    fn with_clips(mask: u8) -> serde_json::Value {
+        let mut input = descriptor();
+        for (i, name) in GROUND_NAMES.iter().enumerate() {
+            if mask & (1 << i) != 0 {
+                input[format!("{name}_sha256")] = json!(format!("{:02x}", i + 1).repeat(32));
+            }
+        }
+        input
+    }
+
+    #[test]
+    fn only_legacy_prefixes_or_the_complete_ground_set_are_valid() {
+        for mask in 0..=127 {
+            let bytes = serde_json::to_vec(&with_clips(mask)).unwrap();
+            assert_eq!(
+                Descriptor::parse(&bytes).is_ok(),
+                matches!(mask, 0 | 1 | 3 | 7 | 127),
+                "clip selection {mask:07b}"
+            );
+        }
+        for name in &GROUND_NAMES[3..] {
+            for invalid in [json!(null), json!("ff"), json!(KEY.to_ascii_uppercase())] {
+                let mut input = with_clips(127);
+                input[format!("{name}_sha256")] = invalid;
+                assert!(Descriptor::parse(&serde_json::to_vec(&input).unwrap()).is_err());
+            }
+        }
+    }
+
+    #[test]
+    fn seven_clips_pin_all_siblings_in_motion_order_and_use_native_timing() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut args = live_args(dir.path(), &with_clips(127));
+        let files = Inputs::resolve(&args).unwrap();
+        assert!(files.idle.is_none() && files.walk.is_none() && files.run.is_none());
+        for (i, (file, name)) in files
+            .ground
+            .unwrap()
+            .into_iter()
+            .zip(GROUND_NAMES)
+            .enumerate()
+        {
+            assert_eq!(file.path, dir.path().join(format!("{name}.json")));
+            assert_eq!(file.sha256, Some([i as u8 + 1; 32]));
+        }
+        args.character_step_sync = true;
+        assert!(
+            Inputs::resolve(&args)
+                .err()
+                .unwrap()
+                .contains("--character-step-sync")
+        );
     }
 
     #[test]
