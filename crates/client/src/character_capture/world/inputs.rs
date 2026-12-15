@@ -213,6 +213,48 @@ mod tests {
     }
 
     #[test]
+    fn live_view_is_exclusive_with_readback_and_has_an_optional_limit() {
+        let options = [
+            "native-client",
+            "--character-live",
+            "--character-preview",
+            "preview.json",
+            "--character-preview-sha256",
+            KEY,
+            "--character-observer",
+            "1,2,3,0,1,0",
+        ];
+        let parse = |extra: &[&str]| Args::try_parse_from(options.iter().chain(extra));
+        let live = parse(&[]).unwrap();
+        assert!(live.character_live && live.character_png.is_none() && live.frames.is_none());
+        let limited = parse(&["--frames", "3", "--width", "3440", "--height", "1440"]).unwrap();
+        assert_eq!(
+            (limited.frames, limited.width, limited.height),
+            (Some(3), 3440, 1440)
+        );
+        for forbidden in [
+            &["--character-png", "test.png"][..],
+            &["--capture", "test.png"],
+            &["--headless"],
+            &["--report", "report.json"],
+            &["--character-world-root", "0"],
+            &["--character-world-cache", "positions.bin"],
+            &["--character-cpu-cache", "positions.bin"],
+        ] {
+            assert!(parse(forbidden).is_err(), "{forbidden:?}");
+        }
+        for skip in [2, 4, 6] {
+            let mut partial = options.to_vec();
+            partial.drain(skip..skip + 2);
+            assert!(Args::try_parse_from(partial).is_err());
+        }
+        assert!(Args::try_parse_from(["native-client", "--character-live"]).is_err());
+        assert!(Args::try_parse_from(["native-client", "--character-live", "--headless"]).is_err());
+        let ordinary = Args::try_parse_from(["native-client", "--frames", "12"]).unwrap();
+        assert!(!ordinary.character_live && ordinary.character_preview.is_none());
+    }
+
+    #[test]
     fn descriptor_budget_and_preview_defaults_are_checked_before_companions() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("preview.json");

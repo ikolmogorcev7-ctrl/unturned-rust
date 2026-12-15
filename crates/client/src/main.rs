@@ -53,7 +53,12 @@ use winit::{
         .args(["character_cpu_cache", "character_capture_cache", "character_world_cache"]),
     group = clap::ArgGroup::new("character_draw")
         .args(["character_capture_cache", "character_world_cache", "character_preview"])
-        .requires("character_png"),
+        .requires("character_output"),
+    group = clap::ArgGroup::new("character_output")
+        .args(["character_png", "character_live"]),
+    group = clap::ArgGroup::new("frame_limit_or_live")
+        .args(["frames", "character_live"])
+        .multiple(true),
     group = clap::ArgGroup::new("preview_pair")
         .args(["character_preview", "character_preview_sha256"])
         .multiple(true)
@@ -68,7 +73,7 @@ use winit::{
         .requires_all(["character_expected_generation", "character_skin_ordinal"]),
     group = clap::ArgGroup::new("character_world")
         .args(["character_world_cache", "character_preview"])
-        .requires_all(["frames", "character_observer"])
+        .requires_all(["frame_limit_or_live", "character_observer"])
         .conflicts_with_all(["headless", "audio_bank", "audio_bank_test", "audio_self_test",
             "capture", "report", "load", "save"]),
     group = clap::ArgGroup::new("character_input")
@@ -107,6 +112,13 @@ struct Args {
     /// Read a pinned selection of mesh, surface and optional clips beside a preview JSON file.
     #[arg(long, value_name = "PATH", requires = "character_preview_sha256")]
     character_preview: Option<PathBuf>,
+    /// Keep a pinned preview open for interactive input, without GPU readback or a PNG.
+    #[arg(
+        long,
+        requires = "character_preview",
+        conflicts_with = "character_source"
+    )]
+    character_live: bool,
     /// Trusted digest of the complete preview JSON file.
     #[arg(long, value_name = "HEX64", requires = "character_preview", value_parser = character_cpu::parse_generation)]
     character_preview_sha256: Option<[u8; 32]>,
@@ -987,7 +999,7 @@ impl App {
         self.update_title(now, false);
         let window = self.window.as_ref().unwrap();
         let size = window.inner_size();
-        if self.preview.is_some() {
+        if self.args.character_png.is_some() {
             Preview::check_window(window)?;
         } else if size.width == 0 || size.height == 0 || window.is_minimized() == Some(true) {
             self.fps_counter.reset_measurement();
@@ -1139,7 +1151,7 @@ impl ApplicationHandler for App {
                 return;
             }
         };
-        if self.preview.is_some()
+        if self.args.character_png.is_some()
             && let Err(error) = Preview::check_window(&window)
         {
             self.fail(event_loop, error);
@@ -1148,7 +1160,7 @@ impl ApplicationHandler for App {
         match Renderer::new(
             &window,
             self.args.validation,
-            self.args.capture.is_some() || self.preview.is_some(),
+            self.args.capture.is_some() || self.args.character_png.is_some(),
             self.args.uncapped,
             self.imported_scene.as_ref(),
             self.args.gpu_timing,
@@ -1276,7 +1288,7 @@ impl ApplicationHandler for App {
             if size.width != 0 && size.height != 0 && window.is_minimized() != Some(true) {
                 event_loop.set_control_flow(ControlFlow::Poll);
                 window.request_redraw();
-            } else if self.preview.is_some() {
+            } else if self.args.character_png.is_some() {
                 self.fail(event_loop, "World preview needs a visible, nonempty window");
             } else {
                 self.fps_counter.reset_measurement();
@@ -1575,9 +1587,14 @@ fn run() -> Result<(), Box<dyn Error>> {
     let preview = app.preview.take();
     let stats = preview
         .as_ref()
-        .map(|world| world.complete(app.renderer.as_mut().ok_or("Missing preview renderer")?))
+        .map(|world| {
+            world.complete(
+                app.renderer.as_mut().ok_or("Missing preview renderer")?,
+                app.frames,
+            )
+        })
         .transpose()?;
-    // Drain and destroy Vulkan before validating and publishing the final PNG.
+    // Drain and destroy Vulkan before publishing the report and any requested PNG.
     app.renderer.take();
     let character_world = preview
         .zip(stats)

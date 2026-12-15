@@ -1,4 +1,4 @@
-//! Fixed observer for bounded world-space diagnostics. The controller, eye
+//! Fixed observer for live previews and bounded world-space captures. The controller, eye
 //! queries and audio listener keep using the normal first-person simulation.
 mod inputs;
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
@@ -54,15 +54,19 @@ fn placement(feet: Vec3, yaw: f32) -> Result<Affine> {
     )?)
 }
 
+struct Capture {
+    file: StagedPng,
+    limit: u64,
+}
+
 pub(crate) struct Preview {
     mesh: CaptureMesh,
     preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
-    output: StagedPng,
+    capture: Option<Capture>,
     handle: Option<CharacterHandle>,
     attempts: u64,
-    limit: u64,
     last: Option<(Vec3, f32, [u32; 2])>,
 }
 
@@ -79,11 +83,13 @@ impl Preview {
         if args.character_world_cache.is_none() && args.character_preview.is_none() {
             return Ok(None);
         }
-        let limit = args.frames.ok_or("Missing frame count")?;
-        if limit > 60_000 {
-            return Err("World preview is limited to 60000 presented frames".into());
+        if !args.character_live {
+            let limit = args.frames.ok_or("Missing frame count")?;
+            if limit > 60_000 {
+                return Err("World preview is limited to 60000 presented frames".into());
+            }
+            check_extent([args.width, args.height])?;
         }
-        check_extent([args.width, args.height])?;
         let inputs = inputs::Inputs::resolve(args)?;
         let cache = character_cpu::load(&inputs.positions, Some(inputs.generation))?;
         let mesh = character_cpu::prepare_world(
@@ -100,22 +106,30 @@ impl Preview {
             .map(|files| super::surface::PreviewSurface::prepare(files, &cache, &mesh))
             .transpose()?;
         let observer = args.character_observer.ok_or("Missing observer")?;
-        let output = StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?;
+        let capture = if args.character_live {
+            None
+        } else {
+            Some(Capture {
+                file: StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?,
+                limit: args.frames.ok_or("Missing frame count")?,
+            })
+        };
         Ok(Some(Self {
             mesh,
             preview_sha256: inputs.preview_sha256,
             surface,
             observer,
-            output,
+            capture,
             handle: None,
             attempts: 0,
-            limit,
             last: None,
         }))
     }
 
     pub(crate) fn install(&mut self, renderer: &mut Renderer) -> Result<()> {
-        check_extent(renderer.dimensions())?;
+        if self.capture.is_some() {
+            check_extent(renderer.dimensions())?;
+        }
         let (plan, _) = build_plan(&mut self.mesh)?;
         self.handle = Some(match &mut self.surface {
             Some(surface) => surface.install(renderer, plan)?,
@@ -153,16 +167,22 @@ impl Preview {
         presented: u64,
     ) -> Result<DrawOutcome> {
         let extent = renderer.dimensions();
-        check_extent(extent)?;
-        if self.attempts - presented >= 8 {
-            return Err("Too many missed world preview presentations".into());
+        if self.capture.is_some() {
+            check_extent(extent)?;
+            if self.attempts - presented >= 8 {
+                return Err("Too many missed world preview presentations".into());
+            }
         }
         self.attempts += 1;
         let handle = self.handle.as_ref().ok_or("Missing world mesh")?;
         let positions = [self.mesh.positions()?];
         let worlds = [placement(feet, yaw)?];
         let frame = handle.frame(self.mesh.revision()?, &positions, &worlds)?;
-        let capture = (presented + 1 == self.limit).then_some(self.output.staged.as_path());
+        let capture = self
+            .capture
+            .as_ref()
+            .filter(|sink| presented + 1 == sink.limit)
+            .map(|sink| sink.file.staged.as_path());
         let outcome = renderer.draw_with_character(
             Some(geometry),
             self.observer.eye,
@@ -170,13 +190,13 @@ impl Preview {
             capture,
             &frame,
         )?;
-        if outcome.presented && capture.is_some() {
+        if outcome.presented && (capture.is_some() || self.capture.is_none()) {
             self.last = Some((feet, yaw, extent));
         }
         Ok(outcome)
     }
 
-    pub(crate) fn complete(&self, renderer: &mut Renderer) -> Result<Value> {
+    pub(crate) fn complete(&self, renderer: &mut Renderer, presented: u64) -> Result<Value> {
         renderer.finish_character()?;
         let stats = renderer.character_stats();
         if renderer.character_installations() != 1
@@ -184,7 +204,7 @@ impl Preview {
             || stats.index_uploads != 1
             || stats.uv_uploads != u64::from(self.surface.is_some())
             || stats.texture_uploads != u64::from(self.surface.is_some())
-            || stats.completed_frames < self.limit
+            || stats.completed_frames < presented
             || stats.completed_frames > self.attempts
             || stats.submitted_frames != stats.completed_frames
             || stats.submitted_draws != stats.completed_frames
@@ -206,8 +226,12 @@ impl Preview {
             )
             .into());
         }
+        if self.capture.is_none() && self.last.is_none() {
+            return Ok(
+                json!({"schema":1,"live":true,"draw_attempts":self.attempts,"character_stats":stats}),
+            );
+        }
         let (feet, yaw, extent) = self.last.ok_or("Missing final world frame")?;
-        let png = image::inspect_world(&self.output.staged, extent)?;
         let mut report = json!({
             "schema": 1, "frame_policy": "SoleUnitRootAtPresentationFeet",
             "pose_policy": self.mesh.pose_policy(), "cache_generation": character_cpu::hex(&self.mesh.generation),
@@ -215,9 +239,20 @@ impl Preview {
             "vertices": self.mesh.positions()?.len(), "tint": TINT,
             "feet": feet.to_array(), "yaw_radians": yaw, "extent": extent,
             "observer_eye": self.observer.eye.to_array(), "observer_target": self.observer.target.to_array(),
-            "draw_attempts": self.attempts, "character_stats": stats, "png": png,
+            "draw_attempts": self.attempts, "character_stats": stats,
             "validation_warnings": warnings, "character_cleanup_losses": losses
         });
+        if let Some(capture) = &self.capture {
+            let mut png = image::inspect_world(&capture.file.staged, extent)?;
+            if self.surface.is_some() {
+                png.as_object_mut()
+                    .expect("PNG report object")
+                    .remove("tint_candidates");
+            }
+            report["png"] = png;
+        } else {
+            report["live"] = json!(true);
+        }
         if let Some(key) = self.preview_sha256 {
             report["preview_sha256"] = json!(character_cpu::hex(&key));
         }
@@ -226,18 +261,16 @@ impl Preview {
                 .as_object_mut()
                 .expect("world report object")
                 .remove("tint");
-            report["png"]
-                .as_object_mut()
-                .expect("PNG report object")
-                .remove("tint_candidates");
             report["surface"] = surface.report;
         }
         if let Some(mut sample) = self.mesh.pose_sample() {
-            // No further samples are taken after the last successful presentation.
+            // Captures stop at the final presentation. Live mode reports the latest sample.
             sample["local_instance_revision"] = json!(self.mesh.revision()?);
             report["pose_sample"] = sample;
         }
-        self.output.publish()?;
+        if let Some(capture) = self.capture {
+            capture.file.publish()?;
+        }
         Ok(report)
     }
 }
