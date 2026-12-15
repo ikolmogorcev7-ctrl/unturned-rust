@@ -64,6 +64,7 @@ pub(crate) struct Preview {
     preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
+    light: Option<super::SurfaceLight>,
     capture: Option<Capture>,
     handle: Option<CharacterHandle>,
     attempts: u64,
@@ -123,6 +124,7 @@ impl Preview {
             preview_sha256: inputs.preview_sha256,
             surface,
             observer,
+            light: args.character_light,
             capture,
             handle: None,
             attempts: 0,
@@ -134,7 +136,7 @@ impl Preview {
         if self.capture.is_some() {
             check_extent(renderer.dimensions())?;
         }
-        let (plan, _) = build_plan(&mut self.mesh)?;
+        let (plan, _) = build_plan(&mut self.mesh, self.light.is_some())?;
         self.handle = Some(match &mut self.surface {
             Some(surface) => surface.install(renderer, plan)?,
             None => renderer.install_character(plan)?,
@@ -197,6 +199,10 @@ impl Preview {
         let positions = [self.mesh.positions()?];
         let worlds = [placement(feet, yaw)?];
         let frame = handle.frame(self.mesh.revision()?, &positions, &worlds)?;
+        let frame = match self.light {
+            Some(light) => frame.with_surface_light(light.for_yaw(yaw)?)?,
+            None => frame,
+        };
         let capture = self
             .capture
             .as_ref()
@@ -281,6 +287,12 @@ impl Preview {
                 .expect("world report object")
                 .remove("tint");
             report["surface"] = surface.report;
+            if let Some(light) = self.light {
+                report["surface"]["light"] = json!({
+                    "world_direction_ambient": light.for_yaw(0.)?,
+                    "model_direction_ambient": light.for_yaw(yaw)?,
+                });
+            }
         }
         if let Some(mut sample) = self.mesh.pose_sample() {
             // Captures stop at the final presentation. Live mode reports the latest sample.

@@ -310,7 +310,13 @@ mod tests {
             .chain(["--frames", "1", "--character-png", "a.png"])
             .chain(audio);
         assert!(Args::try_parse_from(png).is_err());
+        assert!(parse(&["--character-light=2,3,-4,0.3"]).is_ok());
+        for invalid in ["1,1,1", "1,1,1,0,1", "NaN,1,1,0", "0,0,0,0.5", "1,0,0,2"] {
+            assert!(parse(&["--character-light", invalid]).is_err());
+        }
+        assert!(Args::try_parse_from(["native-client", "--character-light=2,3,4,0.3"]).is_err());
         let live = parse(&[]).unwrap();
+        assert!(live.character_light.is_none());
         assert!(live.character_live && live.character_png.is_none() && live.frames.is_none());
         let limited = parse(&["--frames", "3", "--width", "3440", "--height", "1440"]).unwrap();
         assert_eq!(

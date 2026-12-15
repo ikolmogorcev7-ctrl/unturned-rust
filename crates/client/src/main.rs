@@ -126,6 +126,14 @@ struct Args {
         conflicts_with = "character_source"
     )]
     character_step_sync: bool,
+    /// Optional world direction toward the light and ambient intensity of a textured preview.
+    #[arg(
+        long,
+        value_name = "X,Y,Z,AMBIENT",
+        requires = "character_preview",
+        conflicts_with = "character_source"
+    )]
+    character_light: Option<character_capture::SurfaceLight>,
     /// Trusted digest of the complete preview JSON file.
     #[arg(long, value_name = "HEX64", requires = "character_preview", value_parser = character_cpu::parse_generation)]
     character_preview_sha256: Option<[u8; 32]>,

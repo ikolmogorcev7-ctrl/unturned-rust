@@ -159,7 +159,6 @@ pub(crate) struct CharacterPlan {
 }
 impl CharacterPlan {
     /// Opt in before sharing the plan. Installation must supply a texture.
-    #[allow(dead_code, reason = "GPU-031 awaits client surface selection")]
     pub(crate) fn new_lit_surface(
         content_generation: [u8; 32],
         inputs: &[CharacterMeshInput<'_>],
@@ -374,7 +373,6 @@ pub(crate) struct CharacterFrame<'a> {
 }
 impl CharacterFrame<'_> {
     /// Model-space direction toward the source and ambient for this draw only.
-    #[allow(dead_code, reason = "GPU-031 awaits client yaw and light input")]
     pub(crate) fn with_surface_light(mut self, light: [f32; 4]) -> Result<Self, CharacterError> {
         self.surface_light = Some(light);
         self.validate_surface_light()?;

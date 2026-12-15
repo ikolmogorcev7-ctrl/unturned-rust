@@ -5,8 +5,8 @@ mod surface;
 #[cfg(test)]
 mod surface_gpu_tests;
 mod surface_input;
-#[cfg(test)]
 mod surface_light;
+pub(crate) use surface_light::SurfaceLight;
 mod window;
 pub(crate) mod world;
 
@@ -41,11 +41,16 @@ fn identity(object: &ObjectIdentity) -> Value {
     })
 }
 
-fn build_plan(mesh: &mut CaptureMesh) -> Result<(Arc<CharacterPlan>, usize)> {
+fn build_plan(mesh: &mut CaptureMesh, lit: bool) -> Result<(Arc<CharacterPlan>, usize)> {
     let indices = mesh.take_indices();
     let index_count = indices.len();
     let vertices = mesh.positions()?.len();
-    let plan = Arc::new(CharacterPlan::new(
+    let create = if lit {
+        CharacterPlan::new_lit_surface
+    } else {
+        CharacterPlan::new
+    };
+    let plan = Arc::new(create(
         mesh.generation,
         &[CharacterMeshInput {
             vertex_count: vertices,
@@ -57,7 +62,7 @@ fn build_plan(mesh: &mut CaptureMesh) -> Result<(Arc<CharacterPlan>, usize)> {
 }
 
 pub(crate) fn run(mut mesh: CaptureMesh, destination: &Path, validation: bool) -> Result<Value> {
-    let (plan, index_count) = build_plan(&mut mesh)?;
+    let (plan, index_count) = build_plan(&mut mesh, false)?;
     let vertices = mesh.positions()?.len();
     let frame_nodes = &mesh.frame_nodes[..mesh.skin_count];
     let output = artifact::StagedPng::new(destination)?;

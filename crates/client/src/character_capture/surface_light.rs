@@ -2,9 +2,27 @@
 use glam::{DVec3, Vec3};
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct SurfaceLight {
+pub(crate) struct SurfaceLight {
     toward_world: Vec3,
     ambient: f32,
+}
+
+impl std::str::FromStr for SurfaceLight {
+    type Err = &'static str;
+
+    fn from_str(raw: &str) -> Result<Self, Self::Err> {
+        const INVALID: &str = "Expected light direction X,Y,Z and ambient in [0,1]";
+        let mut tokens = raw.split(',');
+        let mut values = [0_f32; 4];
+        for value in &mut values {
+            *value = tokens.next().ok_or(INVALID)?.parse().map_err(|_| INVALID)?;
+        }
+        if tokens.next().is_some() {
+            return Err(INVALID);
+        }
+        let [x, y, z, ambient] = values;
+        Self::new([x, y, z], ambient)
+    }
 }
 
 impl SurfaceLight {
