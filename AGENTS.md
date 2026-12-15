@@ -174,10 +174,12 @@ SDK и соответствующего официального контент�
   CONTENT-027 (PR54) и GPU-028 (PR55) закрыты. Повторно их не выдавать.
   INT028 принят на `1b1ffe48`, CI 49485077884 прошёл 4/4. [Отчёт](docs/reports/2026-12-15-integration-28.json).
   CONTENT-028 (PR56) и GPU-029 (PR57) закрыты. Повторно их не выдавать.
+  INT029 принят на `092ae820`. [Отчёт](docs/reports/2026-12-15-integration-29.json).
+  CONTENT-029 (PR59) и GPU-030 (PR58) закрыты. Повторно их не выдавать.
   Новые назначения запускает ведущий после CI сообщением с полным SHA.
-  №2 — [CONTENT-029](docs/assignments/CONTENT-029.md), в lib.rs только строка `pub mod surface_layers;`.
-  №3 — [GPU-030](docs/assignments/GPU-030.md), в character_capture.rs только регистрация `#[cfg(test)] mod surface_light;`.
-  Ранее принятые модули, тесты, шейдеры и рабочий Renderer закрыты. Точные пути заданы в tools/agent-scopes.json.
+  №2 — [CONTENT-030](docs/assignments/CONTENT-030.md), только пример compose_surface и его тесты.
+  №3 — [GPU-031](docs/assignments/GPU-031.md), реализация освещения в renderer/character/{plan,pipeline,gpu}.rs и дочерний тест освещения. Проверки GPU-029 сохраняются.
+  В остальном прежние модули, тесты и шейдеры закрыты. Точные пути заданы в tools/agent-scopes.json.
 
   Условия ниже относятся к выполненным заданиям от `dfa40aa8` (533 проверки прав).
   [Отчёт INT016](docs/reports/2026-12-13-integration-16.json).
