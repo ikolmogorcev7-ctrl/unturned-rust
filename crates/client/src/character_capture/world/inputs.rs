@@ -225,6 +225,27 @@ mod tests {
             "1,2,3,0,1,0",
         ];
         let parse = |extra: &[&str]| Args::try_parse_from(options.iter().chain(extra));
+        let audio = [
+            "--character-step-sync",
+            "--scene",
+            "scene.bin",
+            "--audio-bank",
+            "bank",
+            "--audio-surface",
+            "Tile",
+        ];
+        assert!(parse(&audio).is_ok());
+        assert!(Args::try_parse_from(["native-client", "--character-step-sync"]).is_err());
+        assert!(
+            Args::try_parse_from(["native-client", "--character-step-sync", "--headless"]).is_err()
+        );
+        let png = options
+            .iter()
+            .copied()
+            .filter(|x| *x != "--character-live")
+            .chain(["--frames", "1", "--character-png", "a.png"])
+            .chain(audio);
+        assert!(Args::try_parse_from(png).is_err());
         let live = parse(&[]).unwrap();
         assert!(live.character_live && live.character_png.is_none() && live.frames.is_none());
         let limited = parse(&["--frames", "3", "--width", "3440", "--height", "1440"]).unwrap();

@@ -106,6 +106,17 @@ impl fmt::Display for MotionSoundError {
 }
 impl Error for MotionSoundError {}
 
+/// Result of one successfully advanced timer. A request still counts if no
+/// bank is loaded or the audio output could not schedule the selected clip.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum FootstepTiming {
+    /// Seconds left until the strict deadline. The check fires after this time.
+    Waiting(f64),
+    /// The clock restarted without a step, e.g. while idle or on landing.
+    Restarted,
+    Requested,
+}
+
 /// Per-character observer. Rendering frequency does not advance this state.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MotionSoundTracker {
@@ -134,8 +145,17 @@ impl MotionSoundTracker {
     pub fn advance(
         &mut self,
         sample: MotionSoundSample,
-        mut sink: impl FnMut(MotionSoundEvent) -> bool,
+        sink: impl FnMut(MotionSoundEvent) -> bool,
     ) -> Result<(), MotionSoundError> {
+        self.advance_with_timing(sample, sink).map(|_| ())
+    }
+
+    /// The same observer and sink as advance(), plus the timing of this tick.
+    pub fn advance_with_timing(
+        &mut self,
+        sample: MotionSoundSample,
+        mut sink: impl FnMut(MotionSoundEvent) -> bool,
+    ) -> Result<FootstepTiming, MotionSoundError> {
         self.validate(&sample)?;
         self.last_sample = sample.now;
 
@@ -153,13 +173,16 @@ impl MotionSoundTracker {
             if sink(event(MotionSoundKind::Land, &sample)) {
                 self.stats.logically_handled = self.stats.logically_handled.saturating_add(1);
                 self.last_footstep = sample.now;
+                // The reset leaves zero elapsed time for the strict check.
+                return Ok(FootstepTiming::Restarted);
             }
         }
 
         // Source arithmetic is f32. An extremely small valid speed can produce
         // an infinite period, which correctly never becomes due at finite time.
         let period = f64::from(2.1_f32 / sample.nominal_speed);
-        if sample.now - self.last_footstep > period {
+        let elapsed = sample.now - self.last_footstep;
+        if elapsed > period {
             // In the source the clock advances before moving/ground/prone and
             // resource availability checks. Do not retry every tick while idle.
             self.last_footstep = sample.now;
@@ -181,9 +204,11 @@ impl MotionSoundTracker {
                 if sink(event(kind, &sample)) {
                     self.stats.logically_handled = self.stats.logically_handled.saturating_add(1);
                 }
+                return Ok(FootstepTiming::Requested);
             }
+            return Ok(FootstepTiming::Restarted);
         }
-        Ok(())
+        Ok(FootstepTiming::Waiting(period - elapsed))
     }
 
     pub fn stats(&self) -> MotionSoundStats {

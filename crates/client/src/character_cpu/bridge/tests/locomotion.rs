@@ -162,3 +162,112 @@ fn fully_faded_idle_cannot_reject_walk_or_publish_stale_idle_metadata() {
     );
     assert_eq!(mesh.pose_sample().unwrap(), snapshot);
 }
+
+#[test]
+fn walk_contacts_follow_unresolved_sound_requests_through_pace_changes_and_idle() {
+    use native_engine::{
+        FIXED_DT, PlayerStance,
+        motion_audio::{MotionMode, MotionSoundKind, MotionSoundSample, MotionSoundTracker},
+    };
+
+    // Change pace six ticks into the third step without resetting the tracker.
+    for (run_first, contacts) in [(false, [28, 56, 74, 92]), (true, [18, 36, 64, 92])] {
+        let mut mesh = pair();
+        let mut tracker = MotionSoundTracker::new(0.).unwrap();
+        for tick in 1..=contacts[3] + 32 {
+            let moving = tick <= contacts[3];
+            let sprinting = moving && (run_first != (tick > contacts[1] + 6));
+            let sample = MotionSoundSample {
+                now: tick as f64 * f64::from(FIXED_DT),
+                nominal_speed: if sprinting { 7. } else { 4.5 },
+                requested_moving: moving,
+                stance: PlayerStance::Stand,
+                sprinting,
+                mode: MotionMode::Ground,
+                grounded: true,
+                landing_impact: None,
+                is_resimulating: false,
+                sneaky_mastery: 0.,
+                position: [0.; 3],
+            };
+            let mut footstep = false;
+            let timing = tracker
+                .advance_with_timing(sample, |request| {
+                    footstep |= matches!(
+                        request.kind,
+                        MotionSoundKind::FootstepWalk | MotionSoundKind::FootstepRun
+                    );
+                    false
+                })
+                .unwrap();
+            mesh.record_step_motion(moving, timing);
+
+            let contact = contacts.iter().position(|&t| t == tick);
+            assert_eq!(footstep, contact.is_some(), "tick {tick}");
+            if let Some(index) = contact {
+                let phase = [4., 0., 4., 0.][index];
+                mesh.sample_pose(tick, 0.5).unwrap();
+                assert_ne!(mesh.pose_sample().unwrap()["walk"]["time_ticks"], phase);
+                mesh.sample_pose(tick, 1.).unwrap();
+                let report = mesh.pose_sample().unwrap();
+                assert_eq!(report["walk"]["time_ticks"], phase, "tick {tick}");
+                let revision = mesh.revision().unwrap();
+                mesh.sample_pose(tick, 1.).unwrap();
+                assert_eq!(mesh.pose_sample().unwrap()["walk"], report["walk"]);
+                assert_eq!(mesh.revision().unwrap(), revision);
+            } else {
+                mesh.sample_pose(tick, 1.).unwrap();
+            }
+        }
+        // The idle interval includes a due check with no sound or new contact.
+        assert_eq!(tracker.stats().due_checks, 5);
+        assert_eq!(tracker.stats().footstep_requests, 4);
+        assert_eq!(tracker.stats().logically_handled, 0);
+        let idle = mesh.pose_sample().unwrap();
+        assert_eq!(idle["walk"]["weight"], 0.);
+        assert!(idle["walk"]["time_ticks"].is_null());
+    }
+}
+
+#[test]
+fn silent_deadline_during_a_stop_leaves_a_full_swing_on_restart() {
+    use native_engine::{
+        FIXED_DT, PlayerStance,
+        motion_audio::{MotionMode, MotionSoundSample, MotionSoundTracker},
+    };
+
+    for resumed_at in [28, 56] {
+        let mut mesh = pair();
+        let mut tracker = MotionSoundTracker::new(0.).unwrap();
+        let mut requests = Vec::new();
+        for tick in 1..=resumed_at + 28 {
+            let moving = tick < 28 || tick > resumed_at;
+            let sample = MotionSoundSample {
+                now: tick as f64 * f64::from(FIXED_DT),
+                nominal_speed: 4.5,
+                requested_moving: moving,
+                stance: PlayerStance::Stand,
+                sprinting: false,
+                mode: MotionMode::Ground,
+                grounded: true,
+                landing_impact: None,
+                is_resimulating: false,
+                sneaky_mastery: 0.,
+                position: [0.; 3],
+            };
+            let timing = tracker
+                .advance_with_timing(sample, |_| {
+                    requests.push(tick);
+                    true
+                })
+                .unwrap();
+            mesh.record_step_motion(moving, timing);
+            mesh.sample_pose(tick, 1.).unwrap();
+            if tick == resumed_at + 14 {
+                assert_eq!(mesh.pose_sample().unwrap()["walk"]["time_ticks"], 6.);
+            }
+        }
+        assert_eq!(requests, [resumed_at + 28]);
+        assert_eq!(mesh.pose_sample().unwrap()["walk"]["time_ticks"], 0.);
+    }
+}

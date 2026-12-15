@@ -298,6 +298,16 @@ impl ClipPlayer {
         }
     }
 
+    pub(super) fn record_step_motion(
+        &mut self,
+        moving: bool,
+        timing: native_engine::motion_audio::FootstepTiming,
+    ) {
+        if let Some(walk) = &mut self.walk {
+            walk.record_step(moving, timing);
+        }
+    }
+
     pub(super) fn sample(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         if !(0.0..=1.0).contains(&alpha) {
             return Err("Invalid clip sample fraction".into());
@@ -434,6 +444,9 @@ impl ClipPlayer {
                 "binding_buffer_bytes": walk.clip.buffer_bytes(),
                 "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&walk.clip) + vector::key_bytes(&walk.clip),
             });
+            if walk.step_sync() {
+                report["walk"]["phase_source"] = json!("footstep_requests");
+            }
         }
         report
     }

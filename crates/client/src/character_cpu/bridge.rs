@@ -104,6 +104,16 @@ impl CaptureMesh {
         }
     }
 
+    pub(crate) fn record_step_motion(
+        &mut self,
+        moving: bool,
+        timing: native_engine::motion_audio::FootstepTiming,
+    ) {
+        if let MeshOutput::Clip(player) = &mut self.output {
+            player.record_step_motion(moving, timing);
+        }
+    }
+
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         match &mut self.output {
             MeshOutput::Fixed { .. } => Ok(()),

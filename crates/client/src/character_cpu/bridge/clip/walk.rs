@@ -1,5 +1,6 @@
 //! Optional two-loop preview. Advance only when the simulation advances.
 //! A render retry or a second view of a tick must not advance the transition.
+mod steps;
 use super::{BoundClip, Playback, Result};
 use native_engine::{animation_clip::Sample, rig::Skeleton};
 use std::sync::Arc;
@@ -14,6 +15,7 @@ pub(super) struct Walk {
     previous: u8,
     current: u8,
     elapsed: u64,
+    steps: Option<steps::Steps>,
 }
 
 impl Walk {
@@ -26,6 +28,7 @@ impl Walk {
             previous: 0,
             current: 0,
             elapsed: 0,
+            steps: None,
         })
     }
 
@@ -44,6 +47,21 @@ impl Walk {
         };
     }
 
+    pub fn record_step(
+        &mut self,
+        moving: bool,
+        timing: native_engine::motion_audio::FootstepTiming,
+    ) {
+        self.record(moving);
+        self.steps
+            .get_or_insert_with(Default::default)
+            .record(moving, timing);
+    }
+
+    pub fn step_sync(&self) -> bool {
+        self.steps.is_some()
+    }
+
     pub fn sample(
         &mut self,
         skeleton: &Arc<Skeleton>,
@@ -54,9 +72,13 @@ impl Walk {
         if weight == 0. {
             return Ok((weight, None));
         }
+        let (ticks, fraction) = match &self.steps {
+            Some(steps) => steps.sample(self.clip.duration_ticks(), alpha),
+            None => (self.elapsed, alpha),
+        };
         let sample = self
             .clip
-            .sample(skeleton, self.elapsed, alpha)
+            .sample(skeleton, ticks, fraction)
             .map_err(|e| format!("Walk clip: {e}"))?;
         Ok((weight, Some(sample)))
     }

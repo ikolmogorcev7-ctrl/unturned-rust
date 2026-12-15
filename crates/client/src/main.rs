@@ -74,7 +74,7 @@ use winit::{
     group = clap::ArgGroup::new("character_world")
         .args(["character_world_cache", "character_preview"])
         .requires_all(["frame_limit_or_live", "character_observer"])
-        .conflicts_with_all(["headless", "audio_bank", "audio_bank_test", "audio_self_test",
+        .conflicts_with_all(["headless", "audio_bank_test", "audio_self_test",
             "capture", "report", "load", "save"]),
     group = clap::ArgGroup::new("character_input")
         .args(["character_cpu_cache", "character_capture_cache"])
@@ -119,6 +119,13 @@ struct Args {
         conflicts_with = "character_source"
     )]
     character_live: bool,
+    /// Align two authored contacts (cycle start and midpoint) with step sound requests.
+    #[arg(
+        long,
+        requires = "character_preview",
+        conflicts_with = "character_source"
+    )]
+    character_step_sync: bool,
     /// Trusted digest of the complete preview JSON file.
     #[arg(long, value_name = "HEX64", requires = "character_preview", value_parser = character_cpu::parse_generation)]
     character_preview_sha256: Option<[u8; 32]>,
@@ -155,7 +162,12 @@ struct Args {
     #[arg(long, requires = "explicit_mesh")]
     character_skin_ordinal: Option<usize>,
     /// New PNG filename relative to UNTURNED_AGENT_OUTPUTS.
-    #[arg(long, value_name = "NAME.png", requires = "character_draw")]
+    #[arg(
+        long,
+        value_name = "NAME.png",
+        requires = "character_draw",
+        conflicts_with = "audio_bank"
+    )]
     character_png: Option<PathBuf>,
     /// Explicit diagnostic frame node for each mesh, in cache order.
     #[arg(long, value_name = "N[,N]", requires = "character_input")]
@@ -903,19 +915,24 @@ impl App {
         // and ceiling constraints. No additional collision query per audio tick.
         let listener = self.audio_listener;
         let playback = &mut self.playback;
-        if self
+        let timing = self
             .motion_sound
-            .advance(sound_sample, |request| {
+            .advance_with_timing(sound_sample, |request| {
                 playback
                     .as_mut()
                     .is_some_and(|audio| audio.handle(request, surface, listener))
-            })
-            .is_err()
-        {
+            });
+        if timing.is_err() {
             self.motion_sound_errors = self.motion_sound_errors.saturating_add(1);
         }
         if let Some(preview) = &mut self.preview {
-            preview.record_motion(&self.player, previous, input.wish_direction);
+            if self.args.character_step_sync {
+                if let Ok(timing) = timing {
+                    preview.record_step_motion(&sound_sample, timing);
+                }
+            } else {
+                preview.record_motion(&self.player, previous, input.wish_direction);
+            }
         }
         self.player_ticks += 1;
         self.camera_motion.record_tick(self.player.position);

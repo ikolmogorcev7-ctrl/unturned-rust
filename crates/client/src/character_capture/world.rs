@@ -91,6 +91,9 @@ impl Preview {
             check_extent([args.width, args.height])?;
         }
         let inputs = inputs::Inputs::resolve(args)?;
+        if args.character_step_sync && inputs.walk.is_none() {
+            return Err("Step sync requires a preview with idle and walk loops".into());
+        }
         let cache = character_cpu::load(&inputs.positions, Some(inputs.generation))?;
         let mesh = character_cpu::prepare_world(
             &cache,
@@ -152,6 +155,20 @@ impl Preview {
             && ((player.position[0] - previous[0]).abs() > 1e-5
                 || (player.position[2] - previous[2]).abs() > 1e-5);
         self.mesh.record_motion(moving);
+    }
+
+    pub(crate) fn record_step_motion(
+        &mut self,
+        sample: &native_engine::motion_audio::MotionSoundSample,
+        timing: native_engine::motion_audio::FootstepTiming,
+    ) {
+        // Follow the same ground and intent gates as the audio clock. In particular,
+        // a blocked forward input can still schedule a step in this mode.
+        let moving = sample.mode == native_engine::motion_audio::MotionMode::Ground
+            && sample.stance == native_engine::stance::PlayerStance::Stand
+            && sample.grounded
+            && sample.requested_moving;
+        self.mesh.record_step_motion(moving, timing);
     }
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
