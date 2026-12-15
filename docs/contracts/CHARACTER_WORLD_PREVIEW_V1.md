@@ -209,3 +209,16 @@ For a finite scripted run add `--player-smoke --view-smoke --frames 64 --smoke-m
 ## Optional face layer
 
 For the offline composition example above, a 128×128 base accepts `--face face.raw` with 16×16 straight-alpha RGBA8 sRGB pixels. Use `--face-bottom-up` for face input stored bottom row first. The base and clothing always start at the top. The face is placed at (96, 0) in the top-left convention before up to three clothing layers. Without a face the original limit of four clothing layers applies. This also works with `--shared-atlas` and two skins. See [checked inputs and examples](../agents/agent-2/CONTENT-032.md).
+
+## Local ground measurement
+
+For an opt-in CPU check, set `UNTURNED_GROUND_PREVIEW` to the full descriptor path and `UNTURNED_GROUND_SHA256` to its expected digest. Set `UNTURNED_SOLES_JSON` to one pair of nonempty arrays of distinct vertex indices per skin in cache order. Each pair lists the left and right sole samples. For example, `[[[0,1],[2,3]]]` describes one mesh with two points per foot. Choose unique physical samples on the lower sole, excluding duplicated seams. Recheck indices whenever the mesh changes.
+
+```powershell
+& ./tools/dev.ps1 -Agent 1 -Jobs 3 -CargoArgs @(
+    'test','--locked','-p','native-client','--bin','native-client','--',
+    'character_capture::world::contact_probe::measure_native_ground',
+    '--ignored','--exact','--nocapture')
+```
+
+[Measured cycles](../reports/2026-12-16-ground-contact.json) use the ordinary clip loader and CPU deformation at integer ticks through the seam. The lowest point of the whole mesh is recorded separately from downward sole crossings. A change of sign can also occur during swing. The test only measures local geometry and sets no sound events or height corrections. It is excluded from production builds.
