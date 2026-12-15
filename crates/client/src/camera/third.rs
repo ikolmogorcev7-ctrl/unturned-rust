@@ -39,9 +39,12 @@ const REACH: f32 = 2.;
 const MIN_PIVOT: f32 = 0.395;
 // Avoid placing the near plane inside the animated head or torso.
 const MIN_DISTANCE: f32 = 0.62;
+// Require 3 cm of extra room to restore the body after an automatic fallback.
+const RESUME_DISTANCE: f32 = 0.65;
 
 pub(crate) struct Follow {
     third: bool,
+    auto_first: bool,
     selected: f32,
     side: f32,
     height: f32,
@@ -59,6 +62,7 @@ impl Follow {
         let side = if start == Start::Left { -1. } else { 1. };
         Self {
             third: start != Start::First,
+            auto_first: false,
             selected: side,
             side,
             height: height(PlayerStance::Stand),
@@ -130,7 +134,9 @@ impl Follow {
         );
         // Pull in immediately. Ease out only along a newly checked clear path.
         self.distance = free.min(self.distance + (REACH - self.distance) * (8. * dt).min(1.));
-        if self.distance < MIN_DISTANCE {
+        self.auto_first =
+            self.distance < MIN_DISTANCE || (self.auto_first && self.distance < RESUME_DISTANCE);
+        if self.auto_first {
             return first(true, self.side);
         }
         let eye = origin + direction * self.distance;
@@ -145,6 +151,8 @@ impl Follow {
     }
 }
 
+#[cfg(test)]
+mod regressions;
 #[cfg(test)]
 mod tests {
     use super::*;
