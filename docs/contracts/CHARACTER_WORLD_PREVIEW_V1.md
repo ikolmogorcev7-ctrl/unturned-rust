@@ -223,6 +223,12 @@ For an opt-in CPU check, set `UNTURNED_GROUND_PREVIEW` to the full descriptor pa
 
 [Measured cycles](../reports/2026-12-16-ground-contact.json) use the ordinary clip loader and CPU deformation at integer ticks through the seam. The lowest point of the whole mesh is recorded separately from downward sole crossings. A change of sign can also occur during swing. The test only measures local geometry and sets no sound events or height corrections. It is excluded from production builds.
 
+### Sound requests and cycle phase
+
+With the same three environment variables, replace the exact test name above with `character_capture::world::contact_probe::cadence::measure_native_cadence` for the supplied set of seven cycles. The test expects periods of 58 ticks for walk, crouch movement and crawl, and 38 for run. It uses the client's fixed-tick sound tracker, stance blend and sampled CPU geometry. Each case runs for 600 ticks at full weight and again for 60 ticks from idle with a pause on ticks 21 through 40. The simulated audio sink counts requests without playing sound.
+
+[Results](../reports/2026-12-16-ground-cadence.json) record the request times, cycle phases, direction of travel at downward crossings and re-entry weights. Each signed offset measures a request relative to the closest rearward crossing interval's final tick in the repeating steady cycle. Positive values mean the request comes later. The probe leaves this field empty for interrupted motion or missing crossings. Neither a sound marker nor a body height correction follows from these measurements.
+
 ## Optional one-shot gesture pair
 
 A seven-cycle descriptor can additionally pin all of `wave_sha256`, `salute_sha256` and `gesture_roots`. Each hash selects its fixed sibling `wave.json` or `salute.json`. Both clips use once playback, the same generation and the existing per-file limits. The three distinct root indices are ordered left shoulder, right shoulder, skull. Supply them for the selected rig. The hierarchy must be a single tree and branches must not overlap or include the player root. Content preparation is responsible for matching indices to their anatomical roles.
