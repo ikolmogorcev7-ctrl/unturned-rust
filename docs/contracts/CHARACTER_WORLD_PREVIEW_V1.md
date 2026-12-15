@@ -222,3 +222,11 @@ For an opt-in CPU check, set `UNTURNED_GROUND_PREVIEW` to the full descriptor pa
 ```
 
 [Measured cycles](../reports/2026-12-16-ground-contact.json) use the ordinary clip loader and CPU deformation at integer ticks through the seam. The lowest point of the whole mesh is recorded separately from downward sole crossings. A change of sign can also occur during swing. The test only measures local geometry and sets no sound events or height corrections. It is excluded from production builds.
+
+## Optional one-shot gesture pair
+
+A seven-cycle descriptor can additionally pin all of `wave_sha256`, `salute_sha256` and `gesture_roots`. Each hash selects its fixed sibling `wave.json` or `salute.json`. Both clips use once playback, the same generation and the existing per-file limits. The three distinct root indices are ordered left shoulder, right shoulder, skull. Supply them for the selected rig. The hierarchy must be a single tree and branches must not overlap or include the player root. Content preparation is responsible for matching indices to their anatomical roles.
+
+G starts a wave on the three subtrees. J starts a salute on the right subtree. K stops the active gesture. These are native preview keys. A new gesture replaces the previous one at a simulation boundary. The last key is included exactly once in simulation time. Samples past that time return to the current ground pose. Each selected joint with tracks replaces its whole local delta. A joint without a gesture track keeps the ground contribution. Selected animated joints must also be present in the union of the seven base clips. No second skinning pass is required. The report adds `pose_sample.gesture` with slot 0 or 1 and relative clip time while active.
+
+For a finite player script, `--gesture-smoke wave`, `salute` or `replace` starts the corresponding clip or replaces a wave with a salute at tick 30. The optional ignored test `character_capture::world::gestures::probe::compare_with_uninterrupted_gait` uses the ground preview path and key variables above. It requires the complete pair with a wave longer than 30 ticks and compares both walks and runs across replacement. See [measurements and limitations](../reports/2026-12-16-integration-34.json), including the visible snap at interruption.
