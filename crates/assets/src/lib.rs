@@ -19,6 +19,7 @@ pub mod rig_source;
 pub mod rotation_keys;
 pub mod source;
 mod source_io;
+pub mod surface_encoder;
 #[cfg(feature = "import-bundles")]
 pub mod surface_import;
 pub mod surface_payload;
