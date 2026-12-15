@@ -22,6 +22,7 @@ mod source_io;
 pub mod surface_encoder;
 #[cfg(feature = "import-bundles")]
 pub mod surface_import;
+pub mod surface_layers;
 pub mod surface_payload;
 #[cfg(feature = "import-bundles")]
 pub mod surface_witness;
