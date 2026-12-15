@@ -1,0 +1,161 @@
+{
+  "task": "CONTENT-028",
+  "assigned_base": "35b01fc8067c48cebeab9e30909fcfb71be6530a0cb1d57703aaf9733aaea77f",
+  "tested_code_head": "e77589e03d6e9bd062b4334104bb401c9e61d1fabb7dfd97023ed76c4f20a08c",
+  "environment": "Windows x64, own Agent2 D runtime through tools/dev.ps1 -Agent 2",
+  "evidence_prefix": "content028-e77589e0-r1",
+  "cargo": [
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "surface_encoder::"
+      ],
+      "result": "PASS",
+      "passed": 4,
+      "failed": 0,
+      "ignored": 1,
+      "filtered_out": 281
+    },
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "surface_encoder::",
+        "--",
+        "--include-ignored"
+      ],
+      "result": "PASS",
+      "passed": 5,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 281
+    },
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "surface_payload::",
+        "--",
+        "--include-ignored"
+      ],
+      "result": "PASS",
+      "passed": 8,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 278
+    },
+    {
+      "args": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "test",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "passed": 1626,
+      "failed": 0,
+      "ignored": 71,
+      "suites": 39,
+      "surface_encoder_tests": 4,
+      "surface_payload_tests": 7
+    },
+    {
+      "args": [
+        "build",
+        "--release",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "cargo_reported_time": "4m 57s"
+    }
+  ],
+  "fixtures": {
+    "generator": "tools/qa/surface_fixture.py",
+    "python": "3.13.14",
+    "qa_variable": "UNTURNED_SURFACE_QA_FIXTURES",
+    "output_prefix": "content028-fixtures-7ad590ae",
+    "records": [
+      {
+        "rig": "pair",
+        "generation": "dbd5528d91eb5c78430d75ffcf08960cffc8b8070e8d913474cb1b5e7b4aa9df",
+        "uv_sha256": "a79c129a218722675589c0b731e5354285dbe56213ecbb785b7662c817e72789",
+        "colour_sha256": "7842bab7285b15f5fa11f045138113e91159a8576fb54b564b3a1a08c085ed2f",
+        "image_sha256": [
+          "c9920044dd088d8e09fde86446062ff6dcf2b6c16c326669e7e12c5341b4c57f",
+          "b7a9872ae85229b4a849873ad69430a31458abab3ea54405c1c6ddb2b63ce75e"
+        ],
+        "position_bytes": 1930,
+        "uv_bytes": 228,
+        "colour_bytes": 420,
+        "byte_comparison_and_keys": "PASS",
+        "decode_after_encode": "PASS"
+      },
+      {
+        "rig": "walker",
+        "generation": "bfd2c6d7d6d77b980a92a78ba6b697a6b1824165ed3f5c2e480aae75cbba0cef",
+        "uv_sha256": "5346374400626ecef6ed577840f02772a113dd8d6a8a01e14b6233ceebb96fd4",
+        "colour_sha256": "734ce93107f46858fbd430f54bfd3a389af3e8e225f13a789ab73def4d6e2abb",
+        "image_sha256": [
+          "c9920044dd088d8e09fde86446062ff6dcf2b6c16c326669e7e12c5341b4c57f"
+        ],
+        "position_bytes": 41836,
+        "uv_bytes": 6100,
+        "colour_bytes": 248,
+        "byte_comparison_and_keys": "PASS",
+        "decode_after_encode": "PASS"
+      }
+    ]
+  },
+  "local_ownership": {
+    "command": "tools/tests/check-ownership.Tests.ps1",
+    "passed": 971
+  },
+  "bounds": {
+    "fixed_header_bytes": 76,
+    "record_header_bytes": 44,
+    "max_textures": 2,
+    "max_pixel_bytes": 33554432,
+    "max_file_bytes": 33554596,
+    "max_logical_temporary_uv_bytes": 800000,
+    "output_reservations": 1
+  },
+  "not_run": [
+    "Original asset imports",
+    "Windowed client and GPU display"
+  ],
+  "final_ci": "Exact final head and run recorded in draft PR and own runtime handoff"
+}
