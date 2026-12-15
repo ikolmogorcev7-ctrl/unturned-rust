@@ -17,6 +17,7 @@ impl CharacterPipeline {
         pass: vk::RenderPass,
         format: vk::Format,
         surface_layout: Option<vk::DescriptorSetLayout>,
+        lit_surface: bool,
     ) -> Result<Self> {
         if !matches!(
             format,
@@ -31,6 +32,9 @@ impl CharacterPipeline {
             return Err("Character surface requires a live texture layout".into());
         }
         let textured = surface_layout.is_some();
+        if lit_surface && !textured {
+            return Err("Lit character pipeline requires a texture layout".into());
+        }
         let inputs = if textured { 2 } else { 1 };
         // SAFETY: this physical device and instance belong to the existing live
         // context; no optional feature, extension or API-version request changes.
@@ -102,7 +106,18 @@ impl CharacterPipeline {
                 );
             }
         }
-        let (vertex_bytes, fragment_bytes): (&[u8], &[u8]) = if textured {
+        let (vertex_bytes, fragment_bytes): (&[u8], &[u8]) = if lit_surface {
+            (
+                include_bytes!(concat!(
+                    env!("OUT_DIR"),
+                    "/character_surface_lit_vs_main.spv"
+                )),
+                include_bytes!(concat!(
+                    env!("OUT_DIR"),
+                    "/character_surface_lit_fs_main.spv"
+                )),
+            )
+        } else if textured {
             (
                 include_bytes!(concat!(env!("OUT_DIR"), "/character_surface_vs_main.spv")),
                 include_bytes!(concat!(env!("OUT_DIR"), "/character_surface_fs_main.spv")),

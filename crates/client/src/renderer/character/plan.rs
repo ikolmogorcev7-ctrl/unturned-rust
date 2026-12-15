@@ -25,6 +25,11 @@ pub(crate) enum CharacterError {
     IndexCount { mesh: usize },
     IndexRange { mesh: usize, element: usize },
     Tint { mesh: usize },
+    LitMeshCount,
+    UnexpectedLight,
+    MissingLight,
+    LightDirection,
+    Ambient,
     Overflow,
     Budget,
     Allocation,
@@ -56,6 +61,11 @@ impl fmt::Display for CharacterError {
                 f,
                 "character mesh{mesh} tint requires finite RGB[0,1] and alpha1"
             ),
+            Self::LitMeshCount => f.write_str("lit character surface requires exactly one mesh"),
+            Self::UnexpectedLight => f.write_str("character plan does not accept surface light"),
+            Self::MissingLight => f.write_str("lit character frame requires surface light"),
+            Self::LightDirection => f.write_str("surface light requires a finite unit direction"),
+            Self::Ambient => f.write_str("surface ambient must be finite and in [0,1]"),
             Self::Overflow => f.write_str("character count/byte arithmetic overflow"),
             Self::Budget => f.write_str("character aggregate payload/logical budget exceeded"),
             Self::Allocation => f.write_str("character retained CPU allocation failed"),
@@ -145,8 +155,27 @@ pub(crate) struct CharacterPlan {
     content_generation: [u8; 32],
     meshes: Vec<CharacterMeshPlan>,
     bytes: CharacterPlanBytes,
+    lit_surface: bool,
 }
 impl CharacterPlan {
+    /// Opt in before sharing the plan. Installation must supply a texture.
+    #[allow(dead_code, reason = "GPU-031 awaits client surface selection")]
+    pub(crate) fn new_lit_surface(
+        content_generation: [u8; 32],
+        inputs: &[CharacterMeshInput<'_>],
+    ) -> Result<Self, CharacterError> {
+        if inputs.len() != 1 {
+            return Err(CharacterError::LitMeshCount);
+        }
+        let mut plan = Self::new(content_generation, inputs)?;
+        plan.lit_surface = true;
+        Ok(plan)
+    }
+
+    pub(super) fn lit_surface(&self) -> bool {
+        self.lit_surface
+    }
+
     pub(crate) fn new(
         content_generation: [u8; 32],
         inputs: &[CharacterMeshInput<'_>],
@@ -187,6 +216,7 @@ impl CharacterPlan {
             content_generation,
             meshes,
             bytes,
+            lit_surface: false,
         })
     }
     fn preflight(inputs: &[CharacterMeshInput<'_>]) -> Result<CharacterPlanBytes, CharacterError> {
@@ -323,6 +353,7 @@ impl CharacterHandle {
             instance_revision,
             positions,
             renderer_worlds,
+            surface_light: None,
         })
     }
 }
@@ -339,8 +370,41 @@ pub(crate) struct CharacterFrame<'a> {
     instance_revision: u64,
     positions: &'a [&'a [[f32; 3]]],
     renderer_worlds: &'a [Affine],
+    surface_light: Option<[f32; 4]>,
 }
 impl CharacterFrame<'_> {
+    /// Model-space direction toward the source and ambient for this draw only.
+    #[allow(dead_code, reason = "GPU-031 awaits client yaw and light input")]
+    pub(crate) fn with_surface_light(mut self, light: [f32; 4]) -> Result<Self, CharacterError> {
+        self.surface_light = Some(light);
+        self.validate_surface_light()?;
+        Ok(self)
+    }
+
+    fn validate_surface_light(&self) -> Result<(), CharacterError> {
+        let [x, y, z, ambient] = match (self.handle.plan.lit_surface, self.surface_light) {
+            (false, None) => return Ok(()),
+            (false, Some(_)) => return Err(CharacterError::UnexpectedLight),
+            (true, None) => return Err(CharacterError::MissingLight),
+            (true, Some(params)) => params,
+        };
+        // Allow rounding of the normalized f32 vector, yaw rotation and dot product.
+        let squared = Vec3::new(x, y, z).length_squared();
+        if !squared.is_finite() || (squared - 1.).abs() > 8. * f32::EPSILON {
+            return Err(CharacterError::LightDirection);
+        }
+        if !(0.0..=1.0).contains(&ambient) {
+            return Err(CharacterError::Ambient);
+        }
+        Ok(())
+    }
+
+    /// The shader pair and the last 16 push bytes agree after validate_for.
+    pub(super) fn push_tail(&self, mesh: usize) -> [f32; 4] {
+        self.surface_light
+            .unwrap_or_else(|| self.handle.plan.meshes[mesh].tint())
+    }
+
     #[allow(
         dead_code,
         reason = "Optional GPU014 entry point awaiting root consumer"
@@ -375,6 +439,7 @@ impl CharacterFrame<'_> {
         if !self.handle.matches_installation(installed) {
             return Err(CharacterError::WrongInstallation);
         }
+        self.validate_surface_light()?;
         validate_frame_inputs(&installed.plan, self.positions, self.renderer_worlds)?;
         validate_view_projection(view_projection)?;
         for mesh in 0..self.renderer_worlds.len() {

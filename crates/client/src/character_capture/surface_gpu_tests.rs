@@ -1,6 +1,7 @@
 //! GPU-029. One live Renderer, one immutable mesh plan, three installations.
 //! Only the ignored test opens a window. Its supervisor keeps the GPU lock
 //! bounded even if a driver stalls during presentation or teardown.
+mod lit;
 mod reference;
 
 use crate::renderer::{
@@ -158,7 +159,7 @@ fn read_bounded(path: &Path) -> Vec<u8> {
     bytes
 }
 
-fn inspect(path: &Path, appearance: Appearance) -> Value {
+fn read_capture(path: &Path) -> (Vec<u8>, Vec<u8>) {
     let bytes = read_bounded(path);
     let mut reader = png::Decoder::new(Cursor::new(&bytes)).read_info().unwrap();
     assert_eq!([reader.info().width, reader.info().height], EXTENT);
@@ -170,6 +171,11 @@ fn inspect(path: &Path, appearance: Appearance) -> Value {
     assert_eq!(frame.color_type, png::ColorType::Rgba);
     assert_eq!(frame.bit_depth, png::BitDepth::Eight);
     reader.finish().unwrap();
+    (bytes, rgba)
+}
+
+fn inspect(path: &Path, appearance: Appearance) -> Value {
+    let (bytes, rgba) = read_capture(path);
     let error = reference::check(&rgba, appearance);
     json!({"png_sha256":sha256(&bytes), "rgba_sha256":sha256(&rgba),
            "pixels":reference::PIXELS, "max_rgb_error":error})
@@ -367,7 +373,7 @@ fn validation() -> [usize; 3] {
     ]
 }
 
-fn exercise(dir: &Path, backend: &str) {
+fn validated_renderer(backend: &str) -> (EventLoop<()>, TestWindow, Renderer) {
     for name in ["VK_LAYER_VALIDATE_SYNC", "VK_VALIDATION_VALIDATE_SYNC"] {
         assert_eq!(std::env::var(name).as_deref(), Ok("1"), "set {name}=1");
     }
@@ -377,8 +383,8 @@ fn exercise(dir: &Path, backend: &str) {
         }
     }
     assert_eq!(validation(), [0; 3]);
-    let (mut events, mut window) = create_window();
-    let mut r = Renderer::new(window.0.as_ref().unwrap(), true, true, true, None, false).unwrap();
+    let (events, window) = create_window();
+    let r = Renderer::new(window.0.as_ref().unwrap(), true, true, true, None, false).unwrap();
     let device = r.character_device_for_test();
     let expected = if backend == "rtx" {
         "NVIDIA GeForce RTX"
@@ -390,6 +396,12 @@ fn exercise(dir: &Path, backend: &str) {
         device["format"].as_str(),
         Some("R8G8B8A8_SRGB" | "B8G8R8A8_SRGB")
     ));
+    (events, window, r)
+}
+
+fn exercise(dir: &Path, backend: &str) {
+    let (mut events, mut window, mut r) = validated_renderer(backend);
+    let device = r.character_device_for_test();
     let mut captures = Captures {
         events: &mut events,
         window: &mut window,
@@ -492,26 +504,30 @@ fn verify_receipt(dir: &Path, backend: &str) {
 #[test]
 #[ignore = "GPU029_BACKEND=rtx or swiftshader, set sync validation, run tools/dev.ps1 -Agent 3 -Gpu with --ignored --test-threads=1"]
 fn replaces_surface_in_one_renderer() {
-    let backend = std::env::var("GPU029_BACKEND").expect("select rtx or swiftshader");
-    assert!(matches!(backend.as_str(), "rtx" | "swiftshader"));
-    let root =
-        fs::canonicalize(std::env::var_os("UNTURNED_AGENT_OUTPUTS").expect("use tools/dev.ps1"))
-            .unwrap();
-    let prefix = format!("gpu029-{backend}-");
     let test = format!(
         "{}::replaces_surface_in_one_renderer",
         module_path!().split_once("::").unwrap().1
     );
+    supervise("GPU029", &test, exercise, verify_receipt);
+}
+
+fn supervise(task: &str, test: &str, exercise: fn(&Path, &str), verify_receipt: fn(&Path, &str)) {
+    let backend = std::env::var(format!("{task}_BACKEND")).expect("select rtx or swiftshader");
+    assert!(matches!(backend.as_str(), "rtx" | "swiftshader"));
+    let root =
+        fs::canonicalize(std::env::var_os("UNTURNED_AGENT_OUTPUTS").expect("use tools/dev.ps1"))
+            .unwrap();
+    let prefix = format!("{}-{backend}-", task.to_ascii_lowercase());
+    let child_dir = format!("{task}_CHILD_DIR");
     let args = [
         "--ignored",
         "--exact",
-        &test,
+        test,
         "--nocapture",
         "--test-threads=1",
     ];
-    // Only one ignored entry matches the documented module filter. An
-    // inherited child variable cannot turn that run into an empty success.
-    if let Some(dir) = std::env::var_os("GPU029_CHILD_DIR") {
+    // An inherited child variable cannot turn a filtered run into an empty success.
+    if let Some(dir) = std::env::var_os(&child_dir) {
         assert!(
             std::env::args_os()
                 .skip(1)
@@ -538,7 +554,7 @@ fn replaces_surface_in_one_renderer() {
     let deadline = Instant::now() + Duration::from_secs(90);
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args(args)
-        .env("GPU029_CHILD_DIR", &dir)
+        .env(child_dir, &dir)
         .stdin(Stdio::null())
         .stdout(output.try_clone().unwrap())
         .stderr(output)
@@ -564,7 +580,7 @@ fn replaces_surface_in_one_renderer() {
                 let stopped = child.kill();
                 let reaped = child.wait();
                 panic!(
-                    "GPU029 worker timeout or wait error {result:?}: {stopped:?}, {reaped:?}, {log:?}"
+                    "{task} worker timeout or wait error {result:?}: {stopped:?}, {reaped:?}, {log:?}"
                 );
             }
         }
