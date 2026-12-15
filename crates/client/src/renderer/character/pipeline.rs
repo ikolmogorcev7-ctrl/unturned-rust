@@ -16,6 +16,7 @@ impl CharacterPipeline {
         ctx: &DeviceContext,
         pass: vk::RenderPass,
         format: vk::Format,
+        surface_layout: Option<vk::DescriptorSetLayout>,
     ) -> Result<Self> {
         if !matches!(
             format,
@@ -26,6 +27,11 @@ impl CharacterPipeline {
         if pass == vk::RenderPass::null() {
             return Err("GPU014 character requires a live render pass".into());
         }
+        if surface_layout == Some(vk::DescriptorSetLayout::null()) {
+            return Err("Character surface requires a live texture layout".into());
+        }
+        let textured = surface_layout.is_some();
+        let inputs = if textured { 2 } else { 1 };
         // SAFETY: this physical device and instance belong to the existing live
         // context; no optional feature, extension or API-version request changes.
         let limits = unsafe {
@@ -36,31 +42,79 @@ impl CharacterPipeline {
         .limits;
         if limits.max_push_constants_size < 80
             || limits.max_vertex_input_binding_stride < 12
-            || limits.max_vertex_input_attributes < 1
-            || limits.max_vertex_input_bindings < 1
+            || limits.max_vertex_input_attributes < inputs
+            || limits.max_vertex_input_bindings < inputs
             || limits.max_draw_indexed_index_value < 49999
         {
             return Err("GPU014 character push/vertex/index limits insufficient".into());
         }
-        let features = unsafe {
-            ctx.base
-                .instance
-                .get_physical_device_format_properties(ctx.physical, vk::Format::R32G32B32_SFLOAT)
-        };
-        if !features
-            .buffer_features
-            .contains(vk::FormatFeatureFlags::VERTEX_BUFFER)
+        if textured
+            && (limits.max_bound_descriptor_sets < 1
+                || limits.max_descriptor_set_sampled_images < 1
+                || limits.max_descriptor_set_samplers < 1
+                || limits.max_per_stage_descriptor_sampled_images < 1
+                || limits.max_per_stage_descriptor_samplers < 1
+                || limits.max_per_stage_resources < 2)
         {
-            return Err("GPU014 RGB32 vertex input unsupported".into());
+            return Err("Insufficient character surface descriptor limits".into());
         }
-        let vertex = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
-            env!("OUT_DIR"),
-            "/character_vs_main.spv"
-        ))))?;
-        let fragment = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
-            env!("OUT_DIR"),
-            "/character_fs_main.spv"
-        ))))?;
+        let bindings = [
+            vk::VertexInputBindingDescription {
+                binding: 0,
+                stride: 12,
+                input_rate: vk::VertexInputRate::VERTEX,
+            },
+            vk::VertexInputBindingDescription {
+                binding: 1,
+                stride: 8,
+                input_rate: vk::VertexInputRate::VERTEX,
+            },
+        ];
+        let attributes = [
+            vk::VertexInputAttributeDescription {
+                location: 0,
+                binding: 0,
+                format: vk::Format::R32G32B32_SFLOAT,
+                offset: 0,
+            },
+            vk::VertexInputAttributeDescription {
+                location: 1,
+                binding: 1,
+                format: vk::Format::R32G32_SFLOAT,
+                offset: 0,
+            },
+        ];
+        let bindings = &bindings[..inputs as usize];
+        let attributes = &attributes[..inputs as usize];
+        for attribute in attributes {
+            // SAFETY: this is a read-only query on the live physical device.
+            let features = unsafe {
+                ctx.base
+                    .instance
+                    .get_physical_device_format_properties(ctx.physical, attribute.format)
+            };
+            if !features
+                .buffer_features
+                .contains(vk::FormatFeatureFlags::VERTEX_BUFFER)
+            {
+                return Err(
+                    format!("Character vertex input {:?} unsupported", attribute.format).into(),
+                );
+            }
+        }
+        let (vertex_bytes, fragment_bytes): (&[u8], &[u8]) = if textured {
+            (
+                include_bytes!(concat!(env!("OUT_DIR"), "/character_surface_vs_main.spv")),
+                include_bytes!(concat!(env!("OUT_DIR"), "/character_surface_fs_main.spv")),
+            )
+        } else {
+            (
+                include_bytes!(concat!(env!("OUT_DIR"), "/character_vs_main.spv")),
+                include_bytes!(concat!(env!("OUT_DIR"), "/character_fs_main.spv")),
+            )
+        };
+        let vertex = ash::util::read_spv(&mut std::io::Cursor::new(vertex_bytes))?;
+        let fragment = ash::util::read_spv(&mut std::io::Cursor::new(fragment_bytes))?;
         let device = &ctx.device;
         let build_spirv_bytes = vertex
             .capacity()
@@ -93,7 +147,9 @@ impl CharacterPipeline {
                 size: 80,
             }];
             owner.layout = device.create_pipeline_layout(
-                &vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&range),
+                &vk::PipelineLayoutCreateInfo::default()
+                    .set_layouts(surface_layout.as_slice())
+                    .push_constant_ranges(&range),
                 None,
             )?;
             let stages = [
@@ -106,20 +162,9 @@ impl CharacterPipeline {
                     .module(modules.fragment)
                     .name(c"fs_main"),
             ];
-            let bindings = [vk::VertexInputBindingDescription {
-                binding: 0,
-                stride: 12,
-                input_rate: vk::VertexInputRate::VERTEX,
-            }];
-            let attributes = [vk::VertexInputAttributeDescription {
-                location: 0,
-                binding: 0,
-                format: vk::Format::R32G32B32_SFLOAT,
-                offset: 0,
-            }];
             let vertex = vk::PipelineVertexInputStateCreateInfo::default()
-                .vertex_binding_descriptions(&bindings)
-                .vertex_attribute_descriptions(&attributes);
+                .vertex_binding_descriptions(bindings)
+                .vertex_attribute_descriptions(attributes);
             let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
                 .topology(vk::PrimitiveTopology::TRIANGLE_LIST)
                 .primitive_restart_enable(false);

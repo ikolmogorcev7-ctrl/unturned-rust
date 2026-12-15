@@ -784,3 +784,105 @@ fn uv_pair_rejects_another_cache_and_corrupted_second_skin_without_a_report() {
         );
     }
 }
+
+fn world_surface_input() -> CacheInput {
+    let mut data = fixtures::fixture();
+    data.nodes[2].parent = Some(3);
+    data.nodes[3].scale_bits = [1_f32.to_bits(); 3];
+    data
+}
+
+#[test]
+fn uv_pair_world_requires_complete_colour_options() {
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), world_surface_input());
+    let options = [
+        [UV, UV_FILE],
+        ["--character-colour", "colours.bin"],
+        ["--character-colour-sha256", &key],
+        ["--character-image-sha256", &key],
+    ];
+    for skip in 0..options.len() {
+        let mut cmd = client(dir.path());
+        cmd.args(world_args(&key));
+        for (i, pair) in options.iter().enumerate() {
+            if i != skip {
+                cmd.args(pair);
+            }
+        }
+        let error = failure(cmd.output().unwrap(), 2);
+        assert!(error.contains(options[skip][0]), "{error}");
+    }
+    let error = failure(
+        client(dir.path())
+            .args(world_args(&key))
+            .args([UV, UV_FILE])
+            .output()
+            .unwrap(),
+        1,
+    );
+    assert!(error.contains("World UV requires"), "{error}");
+    assert!(!dir.path().join("world.png").exists());
+}
+
+#[test]
+fn uv_pair_world_checks_file_uv_selected_key_and_unselected_image_before_window() {
+    use native_assets::{source::sha256, surface_payload::uv_sha256};
+    let dir = tempfile::tempdir().unwrap();
+    let key = write_cache(dir.path(), world_surface_input());
+    let uv = uv_pair_bytes(world_surface_input());
+    fs::write(dir.path().join(UV_FILE), &uv).unwrap();
+    let mut file = b"SURFRG01".to_vec();
+    file.extend_from_slice(&uv[8..40]);
+    file.extend_from_slice(&uv_sha256(&uv));
+    file.extend_from_slice(&2u32.to_le_bytes());
+    let image = |red| [1, 0, 0, 0, 1, 0, 0, 0, red, 20, 30, 255];
+    for ordinal in 0..2u8 {
+        let data = image(ordinal);
+        file.extend_from_slice(&u32::from(ordinal).to_le_bytes());
+        file.extend_from_slice(&data[..8]);
+        file.extend_from_slice(&uv_sha256(&data));
+        file.extend_from_slice(&data[8..]);
+    }
+    let check = |file: &[u8], digest: &str, selected: &str, expected: &str| {
+        fs::write(dir.path().join("colours.bin"), file).unwrap();
+        let err = failure(
+            client(dir.path())
+                .args(world_args(&key))
+                .args([
+                    UV,
+                    UV_FILE,
+                    "--character-colour",
+                    "colours.bin",
+                    "--character-colour-sha256",
+                    digest,
+                    "--character-image-sha256",
+                    selected,
+                ])
+                .output()
+                .unwrap(),
+            1,
+        );
+        assert!(err.contains(expected), "{err}");
+        assert!(!dir.path().join("world.png").exists());
+    };
+    let first = sha256(&image(0));
+    check(&file, &key, &first, "colour file SHA-256 mismatch");
+    check(
+        &file,
+        &sha256(&file),
+        &sha256(&image(1)),
+        "selected surface image key differs",
+    );
+    file[40] ^= 1;
+    check(&file, &sha256(&file), &first, "UV file SHA-256 mismatch");
+    file[40] ^= 1;
+    let last_pixel = file.len() - 4;
+    file[last_pixel] ^= 1;
+    check(
+        &file,
+        &sha256(&file),
+        &first,
+        "image SHA-256 mismatch for skin 1",
+    );
+}

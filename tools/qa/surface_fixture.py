@@ -65,7 +65,8 @@ def generate(rig, output):
                 stream.write(payload)
     return dict(rig=rig, generation=positions[16:48].hex(),
                 uv_sha256=sha256(uv).hexdigest(),
-                colour_sha256=sha256(colour).hexdigest())
+                colour_sha256=sha256(colour).hexdigest(),
+                image_sha256=[_texture(i)[12:44].hex() for i in range(2 if rig == "pair" else 1)])
 
 
 if __name__ == "__main__":

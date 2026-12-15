@@ -94,6 +94,16 @@ use winit::window::Window;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
 
+/// A single, prevalidated sRGB surface, borrowed only during installation.
+/// The renderer is independent of asset identities and the cache parser.
+pub(crate) struct CharacterSurfaceInput<'a> {
+    pub generation: [u8; 32],
+    pub uv0_native_bytes: &'a [u8],
+    pub width: u32,
+    pub height: u32,
+    pub pixels: &'a [u8],
+}
+
 /// Explicit opt-in profiles share admission and the existing resource owner.
 #[derive(Clone, Copy)]
 enum CharacterProfile {
@@ -724,7 +734,15 @@ impl Renderer {
         &mut self,
         plan: std::sync::Arc<CharacterPlan>,
     ) -> Result<CharacterHandle> {
-        self.install_character_profile(plan, CharacterProfile::Legacy)
+        self.install_character_profile(plan, CharacterProfile::Legacy, None)
+    }
+
+    pub(crate) fn install_textured_character(
+        &mut self,
+        plan: std::sync::Arc<CharacterPlan>,
+        surface: CharacterSurfaceInput<'_>,
+    ) -> Result<CharacterHandle> {
+        self.install_character_profile(plan, CharacterProfile::Legacy, Some(surface))
     }
 
     /// Explicit material-world composition; keeps legacy V1 admission unchanged.
@@ -736,13 +754,14 @@ impl Renderer {
         &mut self,
         plan: std::sync::Arc<CharacterPlan>,
     ) -> Result<CharacterHandle> {
-        self.install_character_profile(plan, CharacterProfile::Material)
+        self.install_character_profile(plan, CharacterProfile::Material, None)
     }
 
     fn install_character_profile(
         &mut self,
         plan: std::sync::Arc<CharacterPlan>,
         profile: CharacterProfile,
+        surface: Option<CharacterSurfaceInput<'_>>,
     ) -> Result<CharacterHandle> {
         // A wrong profile cannot consume a pending fault or touch prior counters.
         validate_character_profile(profile, self.material.is_some(), false)?;
@@ -770,36 +789,37 @@ impl Renderer {
             old_character_logical_bytes: self.character.as_ref().map_or(0, |g| g.logical_bytes()),
         };
         let mut report = character::CandidateReport::default();
-        #[cfg(test)]
-        let candidate = if let Some(fault) = self.character_install_fault.take() {
-            character::CharacterGpu::new_with_fault(
+        let candidate = match surface {
+            Some(surface) => character::CharacterGpu::new_textured(
                 &self.ctx,
                 plan,
                 self.render_pass,
                 self.format,
                 context,
                 &mut report,
-                fault,
-            )
-        } else {
-            character::CharacterGpu::new(
+                surface,
+            ),
+            #[cfg(test)]
+            None if self.character_install_fault.is_some() => {
+                character::CharacterGpu::new_with_fault(
+                    &self.ctx,
+                    plan,
+                    self.render_pass,
+                    self.format,
+                    context,
+                    &mut report,
+                    self.character_install_fault.take().expect("checked fault"),
+                )
+            }
+            None => character::CharacterGpu::new(
                 &self.ctx,
                 plan,
                 self.render_pass,
                 self.format,
                 context,
                 &mut report,
-            )
+            ),
         };
-        #[cfg(not(test))]
-        let candidate = character::CharacterGpu::new(
-            &self.ctx,
-            plan,
-            self.render_pass,
-            self.format,
-            context,
-            &mut report,
-        );
         #[cfg(test)]
         {
             self.character_candidate_report = report;
@@ -824,6 +844,9 @@ impl Renderer {
             self.material
                 .as_ref()
                 .map_or(Ok(0), MaterialGpu::live_memory_allocation_count)?,
+            self.character
+                .as_ref()
+                .map_or(0, |gpu| gpu.texture_allocation_count()),
         ])
     }
     fn character_allocation_room(&self) -> Result<()> {
@@ -926,7 +949,12 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, Textures::live_memory_allocation_count),
         ])?;
-        let character = self.character.as_ref().map_or(0, |g| g.allocation_count());
+        let character = checked_live_allocation_count(&[
+            self.character.as_ref().map_or(0, |g| g.allocation_count()),
+            self.character
+                .as_ref()
+                .map_or(0, |g| g.texture_allocation_count()),
+        ])?;
         let total = checked_live_allocation_count(&[renderer, material, character])?;
         let max = unsafe {
             self.ctx

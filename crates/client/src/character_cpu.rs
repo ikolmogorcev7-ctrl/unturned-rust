@@ -1,6 +1,6 @@
 //! One-shot CPU diagnostic using an already exported native character cache.
 mod bridge;
-mod uv_input;
+pub(crate) mod uv_input;
 pub(crate) use bridge::{CaptureMesh, SwingSpec};
 #[cfg(test)]
 mod tests;
@@ -138,7 +138,10 @@ fn open_regular(path: &Path, kind: &str) -> Result<(File, u64), String> {
     Ok((file, metadata.len()))
 }
 
-fn load(path: &Path, expected: Option<[u8; 32]>) -> Result<PositionOnlyCharacterCache, String> {
+pub(crate) fn load(
+    path: &Path,
+    expected: Option<[u8; 32]>,
+) -> Result<PositionOnlyCharacterCache, String> {
     let (file, len) = open_regular(path, "cache")?;
     read_cache(file, len, expected)
 }
@@ -226,15 +229,13 @@ pub(crate) fn prepare_capture(
 }
 
 pub(crate) fn prepare_world(
-    path: &Path,
+    cache: &PositionOnlyCharacterCache,
     root: u16,
-    expected_generation: [u8; 32],
     skin_ordinal: usize,
     swing: Option<SwingSpec>,
     clip: Option<&Path>,
     walk: Option<&Path>,
 ) -> Result<CaptureMesh, String> {
-    let cache = load(path, Some(expected_generation))?;
     if let Some(path) = clip {
         if swing.is_some() {
             return Err("Cannot combine joint clip and swing".into());
@@ -245,10 +246,10 @@ pub(crate) fn prepare_world(
         };
         let bytes = read_clip(path)?;
         let second = walk.map(read_clip).transpose()?;
-        return bridge::select_for_clip(&cache, root, skin_ordinal, &bytes, second.as_deref());
+        return bridge::select_for_clip(cache, root, skin_ordinal, &bytes, second.as_deref());
     }
     if walk.is_some() {
         return Err("Walk clip requires an idle clip".into());
     }
-    bridge::select_for_world(&cache, root, skin_ordinal, swing)
+    bridge::select_for_world(cache, root, skin_ordinal, swing)
 }

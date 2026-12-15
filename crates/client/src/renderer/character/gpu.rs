@@ -2,7 +2,9 @@
 //! The Renderer owns completion waits and MUST drop this child before its ctx.
 #[path = "pipeline.rs"]
 mod pipeline;
-use super::super::{DeviceContext, Result};
+#[path = "surface.rs"]
+mod surface;
+use super::super::{CharacterSurfaceInput, DeviceContext, Result};
 use super::{CharacterFrame, CharacterHandle, CharacterPlan};
 use ash::vk;
 #[cfg(test)]
@@ -10,6 +12,7 @@ use ash::vk::Handle;
 use glam::Mat4;
 use pipeline::CharacterPipeline;
 use std::{ptr, sync::Arc};
+use surface::Surface;
 
 const GUARD: usize = 64;
 const GUARD_BYTE: u8 = 0xa5;
@@ -69,6 +72,13 @@ pub(crate) struct CharacterStats {
     pub noncoherent_buffers: u32,
     pub index_uploads: u64,
     pub index_upload_bytes: u64,
+    pub uv_uploads: u64,
+    pub uv_upload_bytes: u64,
+    pub texture_uploads: u64,
+    /// Staging payload including the generated mip levels, uploaded once.
+    pub texture_upload_bytes: u64,
+    /// Image device memory, separate from geometry allocation_bytes.
+    pub texture_allocation_bytes: u64,
     pub position_frame_uploads: u64,
     pub position_buffer_uploads: u64,
     pub position_upload_bytes: u64,
@@ -109,6 +119,7 @@ pub(crate) struct CharacterGpu {
     handle: CharacterHandle,
     meshes: [Option<MeshGpu>; 2],
     pipeline: Option<CharacterPipeline>,
+    surface: Option<Surface>,
     stats: CharacterStats,
     capabilities: CharacterCapabilities,
 }
@@ -116,6 +127,12 @@ struct MeshGpu {
     position: Buffer,
     index: Buffer,
     index_count: u32,
+}
+
+#[derive(Default)]
+struct InstallOptions<'a> {
+    surface: Option<CharacterSurfaceInput<'a>>,
+    fail_before: Option<u32>,
 }
 
 impl CharacterGpu {
@@ -127,7 +144,37 @@ impl CharacterGpu {
         allocation: AllocationContext,
         report: &mut CandidateReport,
     ) -> Result<Self> {
-        Self::create(ctx, plan, pass, format, allocation, report, None)
+        Self::create(
+            ctx,
+            plan,
+            pass,
+            format,
+            allocation,
+            report,
+            InstallOptions::default(),
+        )
+    }
+    pub(crate) fn new_textured(
+        ctx: &DeviceContext,
+        plan: Arc<CharacterPlan>,
+        pass: vk::RenderPass,
+        format: vk::Format,
+        allocation: AllocationContext,
+        report: &mut CandidateReport,
+        surface: CharacterSurfaceInput<'_>,
+    ) -> Result<Self> {
+        Self::create(
+            ctx,
+            plan,
+            pass,
+            format,
+            allocation,
+            report,
+            InstallOptions {
+                surface: Some(surface),
+                fail_before: None,
+            },
+        )
     }
     #[cfg(test)]
     pub(crate) fn new_with_fault(
@@ -140,7 +187,18 @@ impl CharacterGpu {
         fault: CharacterInstallFault,
     ) -> Result<Self> {
         let CharacterInstallFault::BeforeAllocation(index) = fault;
-        Self::create(ctx, plan, pass, format, allocation, report, Some(index))
+        Self::create(
+            ctx,
+            plan,
+            pass,
+            format,
+            allocation,
+            report,
+            InstallOptions {
+                surface: None,
+                fail_before: Some(index),
+            },
+        )
     }
     fn create(
         ctx: &DeviceContext,
@@ -149,7 +207,7 @@ impl CharacterGpu {
         format: vk::Format,
         allocation: AllocationContext,
         report: &mut CandidateReport,
-        fail_before: Option<u32>,
+        options: InstallOptions<'_>,
     ) -> Result<Self> {
         *report = CandidateReport {
             other_live_allocations: allocation.other_live_allocations,
@@ -199,18 +257,27 @@ impl CharacterGpu {
             maintenance3_max_allocation_bytes: None,
             own_each_allocation_limit_bytes: MAX_ALLOCATION,
         };
-        // Verify the new-path target/graphics capabilities before geometry
-        // allocation. Failure only drops this unsubmitted candidate pipeline.
-        let pipeline = CharacterPipeline::new(ctx, pass, format)?;
+        // All candidate resources remain local until the complete install
+        // succeeds. The texture owner finishes its transfer before returning.
         let mut meshes = [None, None];
-        {
+        let (surface, pipeline) = {
             let mut budget = BufferBudget {
                 memory: &memory,
                 max_count: limits.max_memory_allocation_count,
                 old: allocation,
                 report,
-                fail_before,
+                fail_before: options.fail_before,
             };
+            let surface = options
+                .surface
+                .map(|input| Surface::new(ctx, &plan, input, &mut budget))
+                .transpose()?;
+            let pipeline = CharacterPipeline::new(
+                ctx,
+                pass,
+                format,
+                surface.as_ref().map(|s| s.texture.layout),
+            )?;
             for (i, mesh) in plan.meshes().iter().enumerate() {
                 let position_bytes = mesh
                     .vertex_count()
@@ -246,28 +313,40 @@ impl CharacterGpu {
                     index_count: mesh.indices().len() as u32,
                 });
             }
-        }
+            (surface, pipeline)
+        };
+        let uv_upload_bytes = surface.as_ref().map_or(0, |s| s.uv.payload as u64);
+        let texture_upload_bytes = surface.as_ref().map_or(0, |s| s.texture.stats.upload_bytes);
         let coherent_buffers = meshes
             .iter()
             .flatten()
             .map(|mesh| u32::from(mesh.position.coherent) + u32::from(mesh.index.coherent))
-            .sum();
+            .sum::<u32>()
+            + surface.as_ref().map_or(0, |s| u32::from(s.uv.coherent));
         let stats = CharacterStats {
             mesh_count: plan.mesh_count() as u32,
             buffer_count: report.candidate_allocations_created,
             position_payload_bytes: bytes.position_payload_bytes as u64,
             index_payload_bytes: bytes.index_payload_bytes as u64,
-            guard_bytes: bytes.guard_bytes as u64,
+            guard_bytes: bytes.guard_bytes as u64
+                + u64::from(surface.is_some()) * (2 * GUARD) as u64,
             logical_bytes: report.candidate_allocation_backed_logical_bytes,
             allocation_bytes: report.candidate_allocation_bytes,
             retained_cpu_index_bytes: bytes.retained_index_bytes as u64,
             retained_cpu_mesh_metadata_bytes: bytes.retained_mesh_metadata_bytes as u64,
             initial_host_write_bytes: report.candidate_allocation_backed_logical_bytes
-                + bytes.payload_bytes as u64,
+                + bytes.payload_bytes as u64
+                + uv_upload_bytes
+                + texture_upload_bytes,
             transient_geometry_heap_packing_bytes: 0,
             pipeline_build_transient_spirv_bytes: pipeline.build_spirv_bytes,
             index_uploads: plan.mesh_count() as u64,
             index_upload_bytes: bytes.index_payload_bytes as u64,
+            uv_uploads: u64::from(surface.is_some()),
+            uv_upload_bytes,
+            texture_uploads: u64::from(surface.is_some()),
+            texture_upload_bytes,
+            texture_allocation_bytes: surface.as_ref().map_or(0, |s| s.image_bytes),
             coherent_buffers,
             noncoherent_buffers: report.candidate_allocations_created - coherent_buffers,
             pipeline_generation: 1,
@@ -281,6 +360,7 @@ impl CharacterGpu {
             handle: CharacterHandle::installed(plan),
             meshes,
             pipeline: Some(pipeline),
+            surface,
             stats,
             capabilities,
         })
@@ -290,6 +370,11 @@ impl CharacterGpu {
     }
     pub(crate) fn stats(&self) -> CharacterStats {
         self.stats
+    }
+    pub(crate) fn texture_allocation_count(&self) -> u32 {
+        self.surface
+            .as_ref()
+            .map_or(0, |s| s.texture.live_memory_allocation_count())
     }
     pub(crate) fn allocation_count(&self) -> u32 {
         self.stats.buffer_count
@@ -344,23 +429,27 @@ impl CharacterGpu {
     }
     /// MUST be recorded outside the render pass, before vertex/index fetch.
     pub(crate) fn host_dependency(&self, command: vk::CommandBuffer) {
-        let mut barriers = [vk::BufferMemoryBarrier::default(); 4];
+        // A two-mesh plan has four buffers. A textured one-mesh plan
+        // needs three, including its immutable UV stream.
+        let mut barriers = [vk::BufferMemoryBarrier::default(); MAX_STEADY_ALLOCATIONS as usize];
         let mut count = 0;
+        let mut depend = |buffer: &Buffer, access| {
+            barriers[count] = vk::BufferMemoryBarrier::default()
+                .src_access_mask(vk::AccessFlags::HOST_WRITE)
+                .dst_access_mask(access)
+                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
+                .buffer(buffer.buffer)
+                .offset(0)
+                .size(vk::WHOLE_SIZE);
+            count += 1;
+        };
         for mesh in self.meshes.iter().flatten() {
-            for (buffer, access) in [
-                (&mesh.position, vk::AccessFlags::VERTEX_ATTRIBUTE_READ),
-                (&mesh.index, vk::AccessFlags::INDEX_READ),
-            ] {
-                barriers[count] = vk::BufferMemoryBarrier::default()
-                    .src_access_mask(vk::AccessFlags::HOST_WRITE)
-                    .dst_access_mask(access)
-                    .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                    .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                    .buffer(buffer.buffer)
-                    .offset(0)
-                    .size(vk::WHOLE_SIZE);
-                count += 1;
-            }
+            depend(&mesh.position, vk::AccessFlags::VERTEX_ATTRIBUTE_READ);
+            depend(&mesh.index, vk::AccessFlags::INDEX_READ);
+        }
+        if let Some(surface) = &self.surface {
+            depend(&surface.uv, vk::AccessFlags::VERTEX_ATTRIBUTE_READ);
         }
         // SAFETY: Renderer owns serial command recording on this device and
         // retained buffers remain live until its submitted fence completes.
@@ -399,6 +488,22 @@ impl CharacterGpu {
                 vk::PipelineBindPoint::GRAPHICS,
                 pipeline.pipeline,
             );
+            if let Some(surface) = &self.surface {
+                self.device.cmd_bind_descriptor_sets(
+                    command,
+                    vk::PipelineBindPoint::GRAPHICS,
+                    pipeline.layout,
+                    0,
+                    &[surface.texture.set],
+                    &[],
+                );
+                self.device.cmd_bind_vertex_buffers(
+                    command,
+                    1,
+                    &[surface.uv.buffer],
+                    &[GUARD as u64],
+                );
+            }
             for (i, mesh) in self.meshes.iter().flatten().enumerate() {
                 let mut push = [0.0f32; 20];
                 push[..16].copy_from_slice(&frame.mvp(i, vp));
@@ -464,7 +569,12 @@ impl CharacterGpu {
             .pipeline_generation
             .checked_add(1)
             .ok_or("GPU014 pipeline generation overflow")?;
-        let pipeline = CharacterPipeline::new(ctx, pass, format)?;
+        let pipeline = CharacterPipeline::new(
+            ctx,
+            pass,
+            format,
+            self.surface.as_ref().map(|s| s.texture.layout),
+        )?;
         self.stats.pipeline_build_transient_spirv_bytes = pipeline.build_spirv_bytes;
         self.pipeline = Some(pipeline);
         self.capabilities.target_format_raw = format.as_raw();
@@ -491,6 +601,7 @@ impl CharacterGpu {
             stats: self.stats,
             capabilities: self.capabilities,
             pipeline_ready: self.is_ready(),
+            uv0: self.surface.as_ref().map(|s| s.uv.snapshot()).transpose()?,
             meshes,
         })
     }
@@ -829,6 +940,8 @@ pub(crate) struct CharacterSnapshot {
     pub stats: CharacterStats,
     pub capabilities: CharacterCapabilities,
     pub pipeline_ready: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub uv0: Option<BufferSnapshot>,
     pub meshes: Vec<MeshSnapshot>,
 }
 #[cfg(test)]

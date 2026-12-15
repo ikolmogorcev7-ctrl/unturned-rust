@@ -69,9 +69,18 @@ struct Args {
     /// Validate a position-only character cache and deform its meshes on the CPU.
     #[arg(long, value_name = "PATH", conflicts_with = "validation")]
     character_cpu_cache: Option<PathBuf>,
-    /// Check a UVPAIR01 stream against a pinned CPU cache before deformation.
-    #[arg(long, value_name = "PATH", requires_all = ["character_cpu_cache", "character_expected_generation"])]
+    /// Check a UVPAIR01 stream on the CPU, or use it with a pinned world surface.
+    #[arg(long, value_name = "PATH", requires_all = ["character_source", "character_expected_generation"], conflicts_with = "character_capture_cache")]
     character_uv: Option<PathBuf>,
+    /// Opaque SURFRG01 images to draw with the selected mesh in the world preview.
+    #[arg(long, value_name = "PATH", requires_all = ["character_world_cache", "character_uv", "character_colour_sha256", "character_image_sha256"])]
+    character_colour: Option<PathBuf>,
+    /// Trusted digest of the complete SURFRG01 file.
+    #[arg(long, value_name = "HEX64", requires = "character_colour", value_parser = character_cpu::parse_generation)]
+    character_colour_sha256: Option<[u8; 32]>,
+    /// Trusted digest of the selected image, including its little-endian dimensions.
+    #[arg(long, value_name = "HEX64", requires = "character_colour", value_parser = character_cpu::parse_generation)]
+    character_image_sha256: Option<[u8; 32]>,
     /// Draw a single CPU-deformed mesh from a pinned cache, without a world.
     #[arg(long, value_name = "PATH")]
     character_capture_cache: Option<PathBuf>,

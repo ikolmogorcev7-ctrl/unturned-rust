@@ -55,6 +55,7 @@ fn placement(feet: Vec3, yaw: f32) -> Result<Affine> {
 
 pub(crate) struct Preview {
     mesh: CaptureMesh,
+    surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
     output: StagedPng,
     handle: Option<CharacterHandle>,
@@ -81,20 +82,24 @@ impl Preview {
             return Err("World preview is limited to 60000 presented frames".into());
         }
         check_extent([args.width, args.height])?;
+        let generation = args
+            .character_expected_generation
+            .ok_or("Missing generation")?;
+        let cache = character_cpu::load(path, Some(generation))?;
         let mesh = character_cpu::prepare_world(
-            path,
+            &cache,
             args.character_world_root.ok_or("Missing world root")?,
-            args.character_expected_generation
-                .ok_or("Missing generation")?,
             args.character_skin_ordinal.ok_or("Missing skin ordinal")?,
             args.character_pose_swing,
             args.character_pose_clip.as_deref(),
             args.character_walk_clip.as_deref(),
         )?;
+        let surface = super::surface::PreviewSurface::prepare(args, &cache, &mesh)?;
         let observer = args.character_observer.ok_or("Missing observer")?;
         let output = StagedPng::new(args.character_png.as_deref().ok_or("Missing PNG name")?)?;
         Ok(Some(Self {
             mesh,
+            surface,
             observer,
             output,
             handle: None,
@@ -107,7 +112,10 @@ impl Preview {
     pub(crate) fn install(&mut self, renderer: &mut Renderer) -> Result<()> {
         check_extent(renderer.dimensions())?;
         let (plan, _) = build_plan(&mut self.mesh)?;
-        self.handle = Some(renderer.install_character(plan)?);
+        self.handle = Some(match &mut self.surface {
+            Some(surface) => surface.install(renderer, plan)?,
+            None => renderer.install_character(plan)?,
+        });
         Ok(())
     }
 
@@ -169,6 +177,8 @@ impl Preview {
         if renderer.character_installations() != 1
             || stats.mesh_count != 1
             || stats.index_uploads != 1
+            || stats.uv_uploads != u64::from(self.surface.is_some())
+            || stats.texture_uploads != u64::from(self.surface.is_some())
             || stats.completed_frames < self.limit
             || stats.completed_frames > self.attempts
             || stats.submitted_frames != stats.completed_frames
@@ -203,6 +213,17 @@ impl Preview {
             "draw_attempts": self.attempts, "character_stats": stats, "png": png,
             "validation_warnings": warnings, "character_cleanup_losses": losses
         });
+        if let Some(surface) = self.surface {
+            report
+                .as_object_mut()
+                .expect("world report object")
+                .remove("tint");
+            report["png"]
+                .as_object_mut()
+                .expect("PNG report object")
+                .remove("tint_candidates");
+            report["surface"] = surface.report;
+        }
         if let Some(mut sample) = self.mesh.pose_sample() {
             // No further samples are taken after the last successful presentation.
             sample["local_instance_revision"] = json!(self.mesh.revision()?);
