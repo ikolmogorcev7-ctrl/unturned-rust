@@ -1,0 +1,596 @@
+{
+  "task": "CONTENT-034",
+  "branch": "codex/agent-2-content",
+  "base": "bef24d7c3c86aa44d238a1d9a3ac4640c9d39ccfd1929561730ab1a02d41f311",
+  "previous_head": "41f58830d72652b0af5e14a1fa4dcc28d7d0175a1142ced4d1f7aa06e4542e6a",
+  "tested_contract": "NATIVE_JOINT_CLIP_V1",
+  "final_head_and_ci": "Recorded in the draft PR",
+  "scope": "Metadata only. Supplied input and derived clip remain local.",
+  "input": {
+    "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sources": [
+      {
+        "sdk_path": "Assets/Resources/Characters/Player_Client.prefab",
+        "bytes": 49107,
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "sdk_path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx",
+        "bytes": 646194,
+        "git_blob": "5db07a989a433600b4fce252fe21a096869f52ca",
+        "sha256": "b1f2c4bb1a5816a7164e30b0af16470690f8c08ae3644d853df83d0ff856d685"
+      },
+      {
+        "sdk_path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta",
+        "bytes": 23025,
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      },
+      {
+        "sdk_path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "bytes": 58318,
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "sdk_path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "bytes": 4470,
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      }
+    ],
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "walk_sha256": "c66e4b91d803ed059945275a28b267773edef1277cf2abe10adbbb5ee5a798ac",
+    "run_sha256": "ef8fc052e046018745da923aa9952a3964cb18418b39a4bdab6714c9e3c500e7",
+    "wave_sha256": "058f34d441408bd1e0311471a03f7755bcfd929b3e188aa0121ca266054eb4c2",
+    "source_take": "Gesture_Salute",
+    "animation_component": 11100000,
+    "third_slot_zero_based": 21,
+    "guid": "a15425b0cf0adb946ba9171959956cf5",
+    "file_id": 7400012,
+    "source_fps": 30,
+    "source_frame_range": [
+      0,
+      49
+    ],
+    "source_axes": 153,
+    "source_axis_keys": 526,
+    "static_axes": 142,
+    "multi_key_axis_points": 384,
+    "matching_endpoint_groups": 51,
+    "max_local_element_on_source_frames": 7.017592112967819e-8,
+    "last_frame_element_error": 5.376735218165507e-8
+  },
+  "binding": {
+    "cache_nodes": 30,
+    "graph_matched_byte_for_byte": true,
+    "root": 0,
+    "animated_nodes": 17,
+    "animation_branch_roots": [
+      13
+    ],
+    "recursive_path": [
+      13,
+      24,
+      27,
+      29
+    ],
+    "selected_with_constant_groups": [
+      29
+    ],
+    "varying_axes_inside": {
+      "13": [
+        "RX",
+        "RY",
+        "RZ"
+      ],
+      "24": [
+        "RX",
+        "RY",
+        "RZ"
+      ],
+      "27": [
+        "RX",
+        "RY",
+        "RZ"
+      ]
+    },
+    "varying_axes_outside": {
+      "23": [
+        "RZ"
+      ],
+      "26": [
+        "RZ"
+      ]
+    },
+    "selected_max_rest_errors_translation_m_angle_deg_scale": [
+      5.722198492819089e-8,
+      6.223293924528393e-7,
+      0
+    ],
+    "excluded_fbx_default_translation_z_m_vs_prefab": {
+      "nodes": [
+        7,
+        8,
+        9
+      ],
+      "difference_m": -0.5,
+      "first_take_translation_distance_m_below": 5e-8
+    },
+    "nodes": {
+      "9": {
+        "name": "Spine",
+        "parent": 4,
+        "transform": 400034,
+        "owner": 100026
+      },
+      "13": {
+        "name": "Right_Shoulder",
+        "parent": 9,
+        "transform": 400032,
+        "owner": 100022
+      },
+      "23": {
+        "name": "Left_Arm",
+        "parent": 12,
+        "transform": 400014,
+        "owner": 100006
+      },
+      "24": {
+        "name": "Right_Arm",
+        "parent": 13,
+        "transform": 400012,
+        "owner": 100002
+      },
+      "26": {
+        "name": "Left_Hand",
+        "parent": 23,
+        "transform": 400022,
+        "owner": 100034
+      },
+      "27": {
+        "name": "Right_Hand",
+        "parent": 24,
+        "transform": 400020,
+        "owner": 100030
+      },
+      "29": {
+        "name": "Right_Hook",
+        "parent": 27,
+        "transform": 400016,
+        "owner": 100016
+      }
+    }
+  },
+  "clip": {
+    "file": "salute.json",
+    "sha256": "b1d96945abf81b89eaf5c3d9bd9469893f9119f7a83edf6632596a87431b1958",
+    "bytes": 42424,
+    "schema": 3,
+    "playback": "once",
+    "duration_ticks": 98,
+    "ticks_per_second": 60,
+    "sign_mode": "preserve",
+    "scalar_tracks": 0,
+    "rotation_tracks": 17,
+    "vector_tracks": 34,
+    "rotation_keys": 335,
+    "vector_keys": 68,
+    "track_count": 51,
+    "grouped_key_count": 403,
+    "max_keys_per_track": 111,
+    "additional_interpolated_samples_on_node_24": {
+      "whole_tick": 49,
+      "half_tick": 12
+    },
+    "loop_seam_adjustment": false,
+    "limits": {
+      "bytes": 65536,
+      "tracks": 64,
+      "keys_per_track": [
+        2,
+        1024
+      ],
+      "combined_keys": 2048
+    }
+  },
+  "local": {
+    "implementation": "Standalone CPU reference on Windows, CPython 3.13.14",
+    "wrapper": "tools/dev.ps1 -Agent 2 -EnvironmentProbe",
+    "create": "python -B -X utf8 verify_salute.py create",
+    "check": "python -B -X utf8 verify_salute.py verify",
+    "verifier_sha256": "890cd2d337599651b83d9a3ec25e38c335bc4147359d6981fd2c8d6bbfa7762f",
+    "local_receipt_sha256": "44d6353b56281edf74ed12d80a3984b52fef7a15ec4d81cecf90d2dc0bb45744",
+    "two_runs_identical": true,
+    "inputs_unchanged": true,
+    "rejected_count": 11,
+    "rejected_by_local_verifier": [
+      "wrong generation",
+      "wrong duration",
+      "wrong schema",
+      "loop",
+      "root",
+      "duplicate rotation",
+      "wrong end tick",
+      "zero quaternion",
+      "zero scale",
+      "65537 bytes",
+      "duplicate field"
+    ],
+    "direct_rotation": {
+      "sample_count": 393,
+      "tick_step": 0.25,
+      "max_local_element": 0.000002719595341593717,
+      "max_rotation_deg": 0.0001939164955467684,
+      "worst_rotation_node_tick": [
+        24,
+        13.5
+      ]
+    },
+    "clock": "Absolute simulation sample t, walk t mod 58, run t mod 38. Endpoint included. Explicit disable after end.",
+    "standalone_schedule": "Salute at 0. Sample 0 through 99 step 0.5.",
+    "interruption_schedule": "Wave at 0, replace with Salute at 30, stop old Wave at 31. Sample 0 through 129 step 0.5 plus 29.875, 30.125, 127.875, 128.125. Separate stops at 15 (Wave), 45 (Salute).",
+    "controls_meaning": "Maximum vertex displacement in metres against same-phase base by absolute sample tick. Negative controls use a deliberately wrong mask, retained Wave channels or a restarted gait.",
+    "outside_right_branch_local_world_equal_during_salute": true,
+    "head_left_legs_equal_during_salute": true,
+    "explicit_off_matches_all_vertices": true,
+    "group_definition": "Inside, outside, mixed by positive right branch influences. Left, legs, head and feet exclude right-branch influences. Mixed overlaps are also counted separately.",
+    "mesh_groups": [
+      {
+        "all": 464,
+        "inside": 45,
+        "outside": 407,
+        "mixed": 12,
+        "legs": 114,
+        "feet": 66,
+        "head": 105,
+        "left": 57,
+        "legs_mixed": 0,
+        "left_mixed": 0
+      },
+      {
+        "all": 188,
+        "inside": 12,
+        "outside": 148,
+        "mixed": 28,
+        "legs": 66,
+        "feet": 26,
+        "head": 44,
+        "left": 36,
+        "legs_mixed": 8,
+        "left_mixed": 4
+      }
+    ],
+    "standalone": {
+      "walk": {
+        "duration_ticks": 58,
+        "sample_count": 199,
+        "meshes": [
+          {
+            "peak_tick": 28,
+            "max_vertex_m": 1.6514917089410341,
+            "controls": {
+              "0.0": 0.451447325,
+              "0.5": 0.440530392,
+              "8.5": 0.582060221,
+              "15.0": 1.532775267,
+              "19.0": 1.622351484,
+              "30.0": 1.650614496,
+              "38.0": 1.622226667,
+              "49.0": 1.52146307,
+              "58.0": 1.476702933,
+              "77.5": 1.627980169,
+              "78.0": 1.631258555,
+              "90.0": 0.744874859,
+              "97.5": 0.081223297,
+              "98.0": 0.095802731,
+              "98.5": 0,
+              "99.0": 0
+            },
+            "unchanged_outside": true,
+            "unchanged_outside_contribution_in_mixed": true,
+            "max_source_error_m": 0.0000027063115367102017,
+            "outside_m": 0,
+            "feet_m": 0,
+            "legs_m": 0,
+            "left_m": 0,
+            "head_m": 0,
+            "mixed_m": 0.38359336452383813,
+            "legs_mixed_m": 0,
+            "left_mixed_m": 0,
+            "wave_mask_left_error_m": 0.4506488000629943,
+            "wave_mask_head_error_m": 0.02512146747736812,
+            "whole_clip_foot_error_m": 0.46722407317351433,
+            "only_shoulder_error_m": 1.4129155525969403
+          },
+          {
+            "peak_tick": 28,
+            "max_vertex_m": 1.658501802194673,
+            "controls": {
+              "0.0": 0.45328456,
+              "0.5": 0.442318737,
+              "8.5": 0.578674887,
+              "15.0": 1.539758125,
+              "19.0": 1.62940681,
+              "30.0": 1.65762897,
+              "38.0": 1.629300234,
+              "49.0": 1.52855826,
+              "58.0": 1.483758734,
+              "77.5": 1.635039793,
+              "78.0": 1.638313736,
+              "90.0": 0.748095028,
+              "97.5": 0.080482622,
+              "98.0": 0.094873947,
+              "98.5": 0,
+              "99.0": 0
+            },
+            "unchanged_outside": true,
+            "unchanged_outside_contribution_in_mixed": true,
+            "max_source_error_m": 0.000002713552236654962,
+            "outside_m": 0,
+            "feet_m": 0,
+            "legs_m": 0,
+            "left_m": 0,
+            "head_m": 0,
+            "mixed_m": 0.6996142441120218,
+            "legs_mixed_m": 0.0508804095084298,
+            "left_mixed_m": 0.018709329993168374,
+            "wave_mask_left_error_m": 0.4526511218434592,
+            "wave_mask_head_error_m": 0.025121467477368622,
+            "whole_clip_foot_error_m": 0.4709504967078497,
+            "only_shoulder_error_m": 1.4181727006995792
+          }
+        ]
+      },
+      "run": {
+        "duration_ticks": 38,
+        "sample_count": 199,
+        "meshes": [
+          {
+            "peak_tick": 56,
+            "max_vertex_m": 1.6250911521268958,
+            "controls": {
+              "0.0": 0.917525404,
+              "0.5": 0.903875873,
+              "8.5": 0.441150852,
+              "15.0": 1.555177794,
+              "19.0": 1.619827557,
+              "30.0": 1.372507581,
+              "38.0": 1.213791146,
+              "49.0": 1.515796187,
+              "58.0": 1.618818802,
+              "77.5": 1.224091596,
+              "78.0": 1.227320029,
+              "90.0": 0.560831696,
+              "97.5": 0.320726301,
+              "98.0": 0.325062063,
+              "98.5": 0,
+              "99.0": 0
+            },
+            "unchanged_outside": true,
+            "unchanged_outside_contribution_in_mixed": true,
+            "max_source_error_m": 0.0000027063114279486408,
+            "outside_m": 0,
+            "feet_m": 0,
+            "legs_m": 0,
+            "left_m": 0,
+            "head_m": 0,
+            "mixed_m": 0.38887016213903747,
+            "legs_mixed_m": 0,
+            "left_mixed_m": 0,
+            "wave_mask_left_error_m": 0.9179918305402126,
+            "wave_mask_head_error_m": 0.05019511229564726,
+            "whole_clip_foot_error_m": 0.7217783882698864,
+            "only_shoulder_error_m": 1.3793088545330874
+          },
+          {
+            "peak_tick": 56,
+            "max_vertex_m": 1.6295998530845042,
+            "controls": {
+              "0.0": 0.921532253,
+              "0.5": 0.9078469,
+              "8.5": 0.442092881,
+              "15.0": 1.559604833,
+              "19.0": 1.624318843,
+              "30.0": 1.376689438,
+              "38.0": 1.217539239,
+              "49.0": 1.520204341,
+              "58.0": 1.623323502,
+              "77.5": 1.227872576,
+              "78.0": 1.231111887,
+              "90.0": 0.561671332,
+              "97.5": 0.319242965,
+              "98.0": 0.323258698,
+              "98.5": 0,
+              "99.0": 0
+            },
+            "unchanged_outside": true,
+            "unchanged_outside_contribution_in_mixed": true,
+            "max_source_error_m": 0.000002713552127948496,
+            "outside_m": 0,
+            "feet_m": 0,
+            "legs_m": 0,
+            "left_m": 0,
+            "head_m": 0,
+            "mixed_m": 0.7399124719359246,
+            "legs_mixed_m": 0.06658073769752267,
+            "left_mixed_m": 0.015961098716779237,
+            "wave_mask_left_error_m": 0.9220349063577751,
+            "wave_mask_head_error_m": 0.05019511229564842,
+            "whole_clip_foot_error_m": 0.7276720896530694,
+            "only_shoulder_error_m": 1.3831210532602851
+          }
+        ]
+      }
+    },
+    "interrupt": {
+      "walk": {
+        "sample_count": 263,
+        "explicit_stop_ticks": [
+          15,
+          45
+        ],
+        "meshes": [
+          {
+            "peak_tick": 86,
+            "max_vertex_m": 1.6529041627918857,
+            "controls": {
+              "29.5": 1.618521515,
+              "29.875": 1.618573249,
+              "30.0": 0.173928994,
+              "30.125": 0.17460055,
+              "31.0": 0.182297886,
+              "38.0": 0.777166057,
+              "45.0": 1.495406533,
+              "58.0": 1.475063738,
+              "79.0": 1.636294121,
+              "86.0": 1.652904163,
+              "127.875": 0.238348207,
+              "128.0": 0.236753843,
+              "128.125": 0,
+              "128.5": 0
+            },
+            "same_as_clean_replacement": true,
+            "explicit_off_exact": true,
+            "after_end_exact": true,
+            "max_source_error_m": 0.0000027063115369831716,
+            "stale_left_m": 0.45533999275360515,
+            "stale_head_m": 0.20087119598393938,
+            "restart_foot_m": 0.5909527551875556,
+            "instant_switch_vs_continued_wave_m": 1.5867041286463262
+          },
+          {
+            "peak_tick": 86,
+            "max_vertex_m": 1.6599249781621912,
+            "controls": {
+              "29.5": 1.629866445,
+              "29.875": 1.629959493,
+              "30.0": 0.173379134,
+              "30.125": 0.174535151,
+              "31.0": 0.182776934,
+              "38.0": 0.780652463,
+              "45.0": 1.502368191,
+              "58.0": 1.482113834,
+              "79.0": 1.643349959,
+              "86.0": 1.659924978,
+              "127.875": 0.235681702,
+              "128.0": 0.234106499,
+              "128.125": 0,
+              "128.5": 0
+            },
+            "same_as_clean_replacement": true,
+            "explicit_off_exact": true,
+            "after_end_exact": true,
+            "max_source_error_m": 0.0000027135522370072286,
+            "stale_left_m": 0.4569999144718714,
+            "stale_head_m": 0.20087122760240872,
+            "restart_foot_m": 0.594587445965608,
+            "instant_switch_vs_continued_wave_m": 1.5977701062085263
+          }
+        ]
+      },
+      "run": {
+        "sample_count": 263,
+        "explicit_stop_ticks": [
+          15,
+          45
+        ],
+        "meshes": [
+          {
+            "peak_tick": 94,
+            "max_vertex_m": 1.6252193616073032,
+            "controls": {
+              "29.5": 1.441215365,
+              "29.875": 1.434080784,
+              "30.0": 0.620028997,
+              "30.125": 0.626002372,
+              "31.0": 0.667729748,
+              "38.0": 0.286329699,
+              "45.0": 1.28041781,
+              "58.0": 1.617439317,
+              "79.0": 1.246616076,
+              "86.0": 1.48312753,
+              "127.875": 0.328620796,
+              "128.0": 0.328056723,
+              "128.125": 0,
+              "128.5": 0
+            },
+            "same_as_clean_replacement": true,
+            "explicit_off_exact": true,
+            "after_end_exact": true,
+            "max_source_error_m": 0.0000027063114279788,
+            "stale_left_m": 0.37295891462233743,
+            "stale_head_m": 0.19620049143157667,
+            "restart_foot_m": 0.3436237395017481,
+            "instant_switch_vs_continued_wave_m": 1.586704107756884
+          },
+          {
+            "peak_tick": 94,
+            "max_vertex_m": 1.6297285072748167,
+            "controls": {
+              "29.5": 1.445588617,
+              "29.875": 1.438369006,
+              "30.0": 0.62344293,
+              "30.125": 0.629429538,
+              "31.0": 0.671241597,
+              "38.0": 0.287301501,
+              "45.0": 1.284400796,
+              "58.0": 1.621934531,
+              "79.0": 1.250473228,
+              "86.0": 1.487497859,
+              "127.875": 0.326461988,
+              "128.0": 0.325981271,
+              "128.125": 0,
+              "128.5": 0
+            },
+            "same_as_clean_replacement": true,
+            "explicit_off_exact": true,
+            "after_end_exact": true,
+            "max_source_error_m": 0.0000027135521277774846,
+            "stale_left_m": 0.3668340552611531,
+            "stale_head_m": 0.19620052285675452,
+            "restart_foot_m": 0.34586994823211326,
+            "instant_switch_vs_continued_wave_m": 1.5977700853482197
+          }
+        ]
+      }
+    },
+    "additional_test": {
+      "measurement": "Maximum displacement in metres from t=29.875 to 30. Full replacement compared to uninterrupted Wave.",
+      "walk": [
+        {
+          "right_only_max_m": 1.5865838196815503,
+          "wave_continued_max_m": 0.002256030700556738,
+          "all_max_m": 1.5865838196815503
+        },
+        {
+          "right_only_max_m": 1.5976353975004438,
+          "wave_continued_max_m": 0.0022378000264760985,
+          "all_max_m": 1.5976353975004438
+        }
+      ],
+      "run": [
+        {
+          "right_only_max_m": 1.585937219562805,
+          "wave_continued_max_m": 0.003948832514975413,
+          "all_max_m": 1.585937219562805
+        },
+        {
+          "right_only_max_m": 1.5969821790925367,
+          "wave_continued_max_m": 0.003969859036514517,
+          "all_max_m": 1.5969821790925367
+        }
+      ]
+    }
+  },
+  "not_run_locally": [
+    "Rust workspace and release",
+    "client binding and playback",
+    "Vulkan",
+    "Unity",
+    "Steam assets",
+    "user build"
+  ]
+}
