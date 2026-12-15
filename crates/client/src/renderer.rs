@@ -13,6 +13,10 @@ mod brdf_raster_gpu;
 mod brdf_reference;
 #[path = "renderer/character.rs"]
 mod character;
+// User's ultrawide references put the torso about 0.116 screen widths
+// off centre. Use the high end of the SDK slider (OptionsSettings.cs:90-127).
+pub(crate) const PLAYER_FOV: f32 = 100.;
+
 #[cfg(test)]
 #[path = "renderer/character_gpu_tests.rs"]
 mod character_gpu_tests;
@@ -132,17 +136,30 @@ fn validate_character_profile(
 enum CharacterInput<'frame, 'data> {
     Legacy(&'frame CharacterFrame<'data>),
     Material(&'frame CharacterFrame<'data>),
+    Player(Option<&'frame CharacterFrame<'data>>),
 }
 impl<'frame, 'data> CharacterInput<'frame, 'data> {
     fn profile(self) -> CharacterProfile {
         match self {
-            Self::Legacy(_) => CharacterProfile::Legacy,
+            Self::Legacy(_) | Self::Player(_) => CharacterProfile::Legacy,
             Self::Material(_) => CharacterProfile::Material,
         }
     }
-    fn frame(self) -> &'frame CharacterFrame<'data> {
+    fn frame(self) -> Option<&'frame CharacterFrame<'data>> {
         match self {
-            Self::Legacy(frame) | Self::Material(frame) => frame,
+            Self::Legacy(frame) | Self::Material(frame) => Some(frame),
+            Self::Player(frame) => frame,
+        }
+    }
+    fn camera(
+        self,
+        eye: Vec3,
+        target: Vec3,
+        extent: [u32; 2],
+    ) -> std::result::Result<Mat4, character::CharacterError> {
+        match self {
+            Self::Player(_) => character::validate_player_camera(eye, target, extent),
+            Self::Legacy(_) | Self::Material(_) => character::validate_camera(eye, target, extent),
         }
     }
 }
@@ -915,6 +932,24 @@ impl Renderer {
             Some(CharacterInput::Legacy(frame)),
         )
     }
+    /// Omit the frame in first person. The installed character stays resident.
+    pub(crate) fn draw_player_view(
+        &mut self,
+        geometry: &SceneGeometry,
+        eye: Vec3,
+        target: Vec3,
+        capture: Option<&Path>,
+        frame: Option<&CharacterFrame<'_>>,
+    ) -> Result<DrawOutcome> {
+        self.draw_inner(
+            Some(geometry),
+            eye,
+            target,
+            capture,
+            true,
+            Some(CharacterInput::Player(frame)),
+        )
+    }
     #[allow(
         dead_code,
         reason = "Optional GPU015 entry point awaiting root consumer"
@@ -1548,16 +1583,18 @@ impl Renderer {
                 geometry.is_some(),
             )?;
         }
-        let character_frame = character_input.map(CharacterInput::frame);
+        let character_frame = character_input.and_then(CharacterInput::frame);
         if self.character_submission_failed.get() {
             return Err("Character submission failed; Renderer shutdown required".into());
         }
-        let character_vp = if let Some(frame) = character_frame {
-            let vp = character::validate_camera(eye, target, self.dimensions())?;
-            self.character
-                .as_ref()
-                .ok_or("No character installed")?
-                .validate_frame(frame, &vp)?;
+        let checked_vp = if let Some(input) = character_input {
+            let vp = input.camera(eye, target, self.dimensions())?;
+            if let Some(frame) = character_frame {
+                self.character
+                    .as_ref()
+                    .ok_or("No character installed")?
+                    .validate_frame(frame, &vp)?;
+            }
             Some(vp)
         } else {
             None
@@ -1582,7 +1619,7 @@ impl Renderer {
             return Err("Renderer was not initialized for frame capture".into());
         }
         let mut character_guard =
-            character_frame.map(|_| character::FrameGuard::new(&self.character_submission_failed));
+            character_input.map(|_| character::FrameGuard::new(&self.character_submission_failed));
         // SAFETY: one frame in flight, fence protects vertex memory/command buffer/depth attachment reuse.
         // Presentation semaphores are per swapchain image and reused only after reacquiring that image.
         unsafe {
@@ -1616,10 +1653,7 @@ impl Renderer {
                 self.character
                     .as_mut()
                     .ok_or("No character installed")?
-                    .upload_positions(
-                        frame,
-                        &character_vp.ok_or("Missing checked character VP")?,
-                    )?;
+                    .upload_positions(frame, &checked_vp.ok_or("Missing checked character VP")?)?;
             }
             if bytes > 0 {
                 let mapped =
@@ -1710,7 +1744,7 @@ impl Renderer {
                 d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
             }
             // Naga's SPIR-V backend flips clip Y; glam uses Vulkan's 0..1 depth convention.
-            let view_projection = character_vp.unwrap_or_else(|| {
+            let view_projection = checked_vp.unwrap_or_else(|| {
                 Mat4::perspective_rh(
                     65_f32.to_radians(),
                     self.extent.width as f32 / self.extent.height as f32,

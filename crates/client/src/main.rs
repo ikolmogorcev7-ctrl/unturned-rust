@@ -71,9 +71,11 @@ use winit::{
     group = clap::ArgGroup::new("explicit_mesh")
         .args(["character_capture_cache", "character_world_cache"])
         .requires_all(["character_expected_generation", "character_skin_ordinal"]),
+    group = clap::ArgGroup::new("world_camera")
+        .args(["character_observer", "player_view"]),
     group = clap::ArgGroup::new("character_world")
         .args(["character_world_cache", "character_preview"])
-        .requires_all(["frame_limit_or_live", "character_observer"])
+        .requires_all(["frame_limit_or_live", "world_camera"])
         .conflicts_with_all(["headless", "audio_bank_test", "audio_self_test",
             "capture", "report", "load", "save"]),
     group = clap::ArgGroup::new("character_input")
@@ -166,6 +168,12 @@ struct Args {
         value_name = "X,Y,Z,TX,TY,TZ"
     )]
     character_observer: Option<Observer>,
+    /// Follow the player. Q / E choose a shoulder, H toggles perspective.
+    #[arg(long, value_enum, requires = "character_preview")]
+    player_view: Option<camera::third::Start>,
+    /// Exercise both shoulders and first person during scripted capture.
+    #[arg(long, hide = true, requires_all = ["player_view", "player_smoke"])]
+    view_smoke: bool,
     /// Zero-based index in this cache, independent of any runtime LOD policy.
     #[arg(long, requires = "explicit_mesh")]
     character_skin_ordinal: Option<usize>,
@@ -1046,6 +1054,20 @@ impl App {
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         self.geometry.update(&self.world)?;
         let outcome = if let Some(preview) = &mut self.preview {
+            preview.update_camera(
+                camera::third::Frame {
+                    feet,
+                    eye,
+                    yaw: self.yaw,
+                    pitch: self.pitch,
+                    stance: self.player.stance(),
+                    dt: camera_dt,
+                    obstacles: &self.world.obstacles,
+                    triangles: self.triangle_scene.as_ref(),
+                    terrain: self.terrain.as_ref(),
+                },
+                self.args.view_smoke.then_some(self.frames),
+            );
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
@@ -1165,6 +1187,8 @@ impl ApplicationHandler for App {
                 .with_active(!self.args.player_smoke)
                 .with_title(if self.args.player_smoke {
                     SCRIPTED_TITLE
+                } else if self.args.player_view.is_some() {
+                    "Native Survival | H view | Q/E shoulder | X crouch | Z prone | Click for mouse look"
                 } else {
                     "Native Survival | Click: mouse look | WASD: move | Shift: sprint | Space: jump | Esc: quit"
                 })
@@ -1246,6 +1270,9 @@ impl ApplicationHandler for App {
                         return;
                     }
                     if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
+                        if pressed && let Some(preview) = &mut self.preview {
+                            preview.camera_key(key);
+                        }
                         let stance_key = match key {
                             KeyCode::KeyX => Some(StanceKey::Crouch),
                             KeyCode::KeyZ => Some(StanceKey::Prone),
@@ -1541,6 +1568,11 @@ fn run() -> Result<(), Box<dyn Error>> {
     {
         eprintln!("Native audio disabled: {error}");
     }
+    let pitch = if args.player_view.is_some() {
+        -0.06
+    } else {
+        -0.12
+    };
     let mut app = App {
         args,
         world,
@@ -1584,7 +1616,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         last_title: Instant::now(),
         fps_counter: FpsCounter::new(true),
         yaw,
-        pitch: -0.12,
+        pitch,
         last_frame: Instant::now(),
         accumulator: Duration::ZERO,
         frames: 0,

@@ -1,8 +1,9 @@
-//! Fixed observer for live previews and bounded world-space captures. The controller, eye
+//! Fixed or player-following views for live previews and bounded captures. The controller, eye
 //! queries and audio listener keep using the normal first-person simulation.
 mod inputs;
 use super::ground_motion::{GroundBlend, GroundMotion};
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
+use crate::camera::third::{Follow, Frame, View};
 use crate::{
     Args, SceneGeometry,
     character_cpu::{self, CaptureMesh},
@@ -12,6 +13,7 @@ use glam::{Quat, Vec3};
 use native_engine::rig::Affine;
 use serde_json::{Value, json};
 use std::str::FromStr;
+use winit::keyboard::KeyCode;
 
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct Observer {
@@ -66,6 +68,12 @@ pub(crate) struct Preview {
     preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
+    follow: Option<Follow>,
+    view: Option<View>,
+    last_script: Option<u64>,
+    hidden_attempts: u64,
+    hidden_frames: u64,
+    constrained_frames: u64,
     light: Option<super::SurfaceLight>,
     capture: Option<Capture>,
     handle: Option<CharacterHandle>,
@@ -120,7 +128,16 @@ impl Preview {
             .as_ref()
             .map(|files| super::surface::PreviewSurface::prepare(files, &cache, &mesh))
             .transpose()?;
-        let observer = args.character_observer.ok_or("Missing observer")?;
+        let follow = args.player_view.map(Follow::new);
+        let observer = match (args.character_observer, &follow) {
+            (Some(fixed), None) => fixed,
+            // Only used after update_camera provides the actual view.
+            (None, Some(_)) => Observer {
+                eye: Vec3::ZERO,
+                target: Vec3::NEG_Z,
+            },
+            _ => return Err("Expected one world camera".into()),
+        };
         let capture = if args.character_live {
             None
         } else {
@@ -135,6 +152,12 @@ impl Preview {
             preview_sha256: inputs.preview_sha256,
             surface,
             observer,
+            follow,
+            view: None,
+            last_script: None,
+            hidden_attempts: 0,
+            hidden_frames: 0,
+            constrained_frames: 0,
             light: args.character_light,
             capture,
             handle: None,
@@ -153,6 +176,36 @@ impl Preview {
             None => renderer.install_character(plan)?,
         });
         Ok(())
+    }
+
+    pub(crate) fn camera_key(&mut self, code: KeyCode) {
+        if let Some(camera) = &mut self.follow {
+            camera.press(code);
+        }
+    }
+
+    pub(crate) fn update_camera(&mut self, frame: Frame<'_>, script: Option<u64>) {
+        let Some(camera) = &mut self.follow else {
+            return;
+        };
+        if let Some(i) = script {
+            if self.last_script == Some(i) {
+                return;
+            }
+            self.last_script = Some(i);
+            match i {
+                4 => camera.press(KeyCode::KeyQ),
+                18 => camera.press(KeyCode::KeyE),
+                26 | 34 => camera.press(KeyCode::KeyH),
+                _ => {}
+            }
+        }
+        let view = camera.update(frame);
+        self.observer = Observer {
+            eye: view.eye,
+            target: view.target,
+        };
+        self.view = Some(view);
     }
 
     pub(crate) fn record_motion(
@@ -230,13 +283,30 @@ impl Preview {
             .as_ref()
             .filter(|sink| presented + 1 == sink.limit)
             .map(|sink| sink.file.staged.as_path());
-        let outcome = renderer.draw_with_character(
-            Some(geometry),
-            self.observer.eye,
-            self.observer.target,
-            capture,
-            &frame,
-        )?;
+        let outcome = if self.follow.is_some() {
+            let view = self.view.ok_or("Missing follow camera update")?;
+            self.hidden_attempts += u64::from(!view.show_body);
+            let result = renderer.draw_player_view(
+                geometry,
+                view.eye,
+                view.target,
+                capture,
+                view.show_body.then_some(&frame),
+            )?;
+            if result.presented {
+                self.hidden_frames += u64::from(!view.show_body);
+                self.constrained_frames += u64::from(view.constrained);
+            }
+            result
+        } else {
+            renderer.draw_with_character(
+                Some(geometry),
+                self.observer.eye,
+                self.observer.target,
+                capture,
+                &frame,
+            )?
+        };
         if outcome.presented && (capture.is_some() || self.capture.is_none()) {
             self.last = Some((feet, yaw, extent));
         }
@@ -251,8 +321,10 @@ impl Preview {
             || stats.index_uploads != 1
             || stats.uv_uploads != u64::from(self.surface.is_some())
             || stats.texture_uploads != u64::from(self.surface.is_some())
-            || stats.completed_frames < presented
-            || stats.completed_frames > self.attempts
+            || self.hidden_frames > presented
+            || self.hidden_attempts > self.attempts
+            || stats.completed_frames < presented - self.hidden_frames
+            || stats.completed_frames > self.attempts - self.hidden_attempts
             || stats.submitted_frames != stats.completed_frames
             || stats.submitted_draws != stats.completed_frames
             || stats.completed_draws != stats.completed_frames
@@ -289,6 +361,11 @@ impl Preview {
             "draw_attempts": self.attempts, "character_stats": stats,
             "validation_warnings": warnings, "character_cleanup_losses": losses
         });
+        if let Some(view) = self.view {
+            report["player_view"] = json!({"body_visible":view.show_body,"distance":view.distance,
+                "shoulder":view.shoulder,"constrained":view.constrained,"constrained_frames":self.constrained_frames,
+                "hidden_frames":self.hidden_frames,"vertical_fov_degrees":crate::renderer::PLAYER_FOV,"near":0.08});
+        }
         if let Some(capture) = &self.capture {
             let mut png = image::inspect_world(&capture.file.staged, extent)?;
             if self.surface.is_some() {

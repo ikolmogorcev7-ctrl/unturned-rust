@@ -503,12 +503,36 @@ pub(crate) fn validate_view_projection(view_projection: &Mat4) -> Result<(), Cha
         Ok(())
     }
 }
-/// Existing Renderer camera policy, now checked for the opt-in path. No fallback,
-/// orientation change or alternative projection is introduced.
+/// Preserve the original observer and material projection.
 pub(crate) fn validate_camera(
     eye: Vec3,
     target: Vec3,
     extent: [u32; 2],
+) -> Result<Mat4, CharacterError> {
+    checked_camera(eye, target, extent, 65_f32.to_radians(), 0.05)
+}
+
+/// Both player perspectives use the same vertical field of view and depth range.
+pub(crate) fn validate_player_camera(
+    eye: Vec3,
+    target: Vec3,
+    extent: [u32; 2],
+) -> Result<Mat4, CharacterError> {
+    checked_camera(
+        eye,
+        target,
+        extent,
+        super::super::PLAYER_FOV.to_radians(),
+        0.08,
+    )
+}
+
+fn checked_camera(
+    eye: Vec3,
+    target: Vec3,
+    extent: [u32; 2],
+    vertical_fov: f32,
+    near: f32,
 ) -> Result<Mat4, CharacterError> {
     if extent.contains(&0) {
         return Err(CharacterError::Camera("zero extent"));
@@ -528,9 +552,9 @@ pub(crate) fn validate_camera(
         ));
     }
     let view_projection = Mat4::perspective_rh(
-        65_f32.to_radians(),
+        vertical_fov,
         extent[0] as f32 / extent[1] as f32,
-        0.05,
+        near,
         300.,
     ) * Mat4::look_at_rh(eye, target, Vec3::Y);
     validate_view_projection(&view_projection)?;

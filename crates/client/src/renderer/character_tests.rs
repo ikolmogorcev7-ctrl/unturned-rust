@@ -473,6 +473,49 @@ fn character_frame_position_and_native_affine_domains() {
 }
 
 #[test]
+fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
+    use super::CharacterInput;
+    let handle = CharacterHandle::installed(one_plan());
+    let positions = [[0.; 3]; 3];
+    let slices: [&[[f32; 3]]; 1] = [&positions];
+    let models = [Affine::IDENTITY];
+    let frame = handle.frame(1, &slices, &models).unwrap();
+    let extent = [3440, 1440];
+    let eye = Vec3::ZERO;
+    let target = -Vec3::Z;
+    let aspect = 3440. / 1440.;
+    let player = Mat4::perspective_rh(100_f32.to_radians(), aspect, 0.08, 300.);
+    for visible in [true, false, true] {
+        let input = CharacterInput::Player(visible.then_some(&frame));
+        let vp = input.camera(eye, target, extent).unwrap();
+        assert_eq!(vp, player);
+        assert_eq!(input.frame().is_some(), visible);
+        if let Some(frame) = input.frame() {
+            frame.validate_for(&handle, &vp).unwrap();
+            assert_eq!(frame.mvp(0, vp), player.to_cols_array());
+        }
+    }
+    let half_height = 50_f32.to_radians().tan();
+    let corner = player.project_point3(Vec3::new(aspect * half_height, half_height, -1.));
+    assert!((corner.x - 1.).abs() < 1e-6 && (corner.y - 1.).abs() < 1e-6);
+    assert!(player.project_point3(target * 0.08).z.abs() < 1e-6);
+    assert!((player.project_point3(target * 300.).z - 1.).abs() < 1e-6);
+    assert!(
+        CharacterInput::Player(None)
+            .camera(eye, eye, extent)
+            .is_err()
+    );
+
+    let original = Mat4::perspective_rh(65_f32.to_radians(), aspect, 0.05, 300.);
+    for input in [
+        CharacterInput::Legacy(&frame),
+        CharacterInput::Material(&frame),
+    ] {
+        assert_eq!(input.camera(eye, target, extent).unwrap(), original);
+    }
+}
+
+#[test]
 fn character_camera_reuses_renderer_policy_and_rejects_invalid_inputs() {
     let eye = Vec3::new(1., 2., 3.);
     let target = Vec3::new(-1., 0.25, 0.);
