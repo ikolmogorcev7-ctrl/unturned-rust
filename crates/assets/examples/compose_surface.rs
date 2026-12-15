@@ -1,0 +1,259 @@
+//! Prepare an authored one-mesh preview outside the frame loop.
+//! The caller supplies all paths and trusted keys. Cache source names are data only.
+
+use clap::Parser;
+use native_assets::{
+    cache::character,
+    character_surface::{CharacterSurface, SrgbTopLeftRgba8, TextureInput},
+    surface_encoder,
+    surface_layers::{self, ClothingLayer, ComposedTexture},
+    surface_payload, uv_stream,
+};
+use serde::Serialize;
+use std::{
+    env, fs,
+    io::{self, Read, Write},
+    ops::RangeInclusive,
+    path::{Component, Path, PathBuf},
+};
+use tempfile::NamedTempFile;
+
+#[cfg(test)]
+#[path = "compose_surface/tests.rs"]
+mod tests;
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+#[derive(Parser)]
+#[command(about = "Compose one opaque SURFRG01 texture for an authored walker preview")]
+struct Args {
+    /// UPOSCHR1 positions.bin for exactly one mesh.
+    #[arg(long)]
+    positions: PathBuf,
+    /// Expected position generation, 64 lowercase hex digits.
+    #[arg(long, value_parser = parse_key)]
+    generation: [u8; 32],
+    /// UVPAIR01 mesh.uv in the same vertex order.
+    #[arg(long)]
+    uv: PathBuf,
+    /// Expected SHA-256 of mesh.uv including its trailer.
+    #[arg(long, value_parser = parse_key)]
+    uv_sha256: [u8; 32],
+    #[arg(long)]
+    width: u32,
+    #[arg(long)]
+    height: u32,
+    /// Opaque raw RGBA8 sRGB, tightly packed top row first.
+    #[arg(long)]
+    base: PathBuf,
+    /// Same-size raw RGBA8 sRGB with straight alpha. Repeat up to four times, last on top.
+    #[arg(long = "layer")]
+    layers: Vec<PathBuf>,
+    /// Existing direct child of UNTURNED_AGENT_OUTPUTS, name only. Writes a new colour.rgba.
+    #[arg(long)]
+    output_dir: String,
+}
+
+#[derive(Debug, Serialize)]
+struct Report {
+    colour_sha256: String,
+    image_sha256: String,
+    width: u32,
+    height: u32,
+    layers: usize,
+}
+
+fn parse_key(value: &str) -> std::result::Result<[u8; 32], &'static str> {
+    const INVALID: &str = "expected exactly 64 lowercase hexadecimal digits";
+    if value.len() != 64
+        || !value
+            .bytes()
+            .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+    {
+        return Err(INVALID);
+    }
+    let mut key = [0; 32];
+    for (i, byte) in key.iter_mut().enumerate() {
+        *byte = u8::from_str_radix(&value[2 * i..2 * i + 2], 16).map_err(|_| INVALID)?;
+    }
+    Ok(key)
+}
+
+fn hex(key: [u8; 32]) -> String {
+    use std::fmt::Write;
+    let mut out = String::with_capacity(64);
+    for byte in key {
+        write!(out, "{byte:02x}").expect("writing to a String cannot fail");
+    }
+    out
+}
+
+struct Input {
+    file: fs::File,
+    len: usize,
+}
+
+impl Input {
+    fn open(path: &Path, bounds: RangeInclusive<usize>) -> Result<Self> {
+        // Avoid opening e.g. a FIFO, then bound the actual handle we will read.
+        if !path.metadata()?.is_file() {
+            return Err(format!("Expected a regular file: {}", path.display()).into());
+        }
+        let file = fs::File::open(path)?;
+        let metadata = file.metadata()?;
+        let len = usize::try_from(metadata.len())?;
+        if !metadata.is_file() || !bounds.contains(&len) {
+            return Err(format!(
+                "Invalid length {len} for {}, expected {bounds:?}",
+                path.display()
+            )
+            .into());
+        }
+        Ok(Self { file, len })
+    }
+
+    fn read(mut self) -> Result<Vec<u8>> {
+        let mut bytes = Vec::new();
+        bytes.try_reserve_exact(self.len)?;
+        if bytes.capacity() > self.len {
+            return Err("File buffer exceeds its budget".into());
+        }
+        bytes.resize(self.len, 0);
+        self.file.read_exact(&mut bytes)?;
+        match self.file.read_exact(&mut [0]) {
+            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(bytes),
+            Err(e) => Err(e.into()),
+            Ok(()) => Err("File grew during read".into()),
+        }
+    }
+}
+
+// Mirror the surface_layers source budget before reading any raw pixels.
+fn image_bytes(width: u32, height: u32, layers: usize) -> Result<usize> {
+    if layers > 4 || width == 0 || height == 0 {
+        return Err("Expected nonzero dimensions and at most four layers".into());
+    }
+    let bytes = usize::try_from(width)?
+        .checked_mul(usize::try_from(height)?)
+        .and_then(|n| n.checked_mul(4))
+        .ok_or("RGBA8 size overflow")?;
+    if bytes > (32 * 1024 * 1024) / (layers + 1) {
+        return Err("Combined RGBA8 inputs exceed 32 MiB".into());
+    }
+    Ok(bytes)
+}
+
+fn compose(args: &Args, len: usize) -> Result<ComposedTexture> {
+    let base = Input::open(&args.base, len..=len)?;
+    let files = args
+        .layers
+        .iter()
+        .map(|path| Input::open(path, len..=len))
+        .collect::<Result<Vec<_>>>()?;
+    // Even the last layer must have the right length before allocating pixel buffers.
+    let pixels = base.read()?;
+    let buffers = files
+        .into_iter()
+        .map(Input::read)
+        .collect::<Result<Vec<_>>>()?;
+    let (width, height) = (args.width, args.height);
+    let base = SrgbTopLeftRgba8 {
+        width,
+        height,
+        pixels: &pixels,
+    };
+    let layers: Vec<_> = buffers
+        .iter()
+        .map(|pixels| ClothingLayer {
+            width,
+            height,
+            pixels,
+        })
+        .collect();
+    Ok(surface_layers::compose(base, &layers)?)
+}
+
+fn output_directory(root: &Path, name: &str) -> Result<PathBuf> {
+    if !root.is_absolute()
+        || root.components().any(|c| c == Component::ParentDir)
+        || name.is_empty()
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_'))
+    {
+        return Err(
+            "Expected an absolute outputs root and a single directory name [A-Za-z0-9_-]+".into(),
+        );
+    }
+    let dir = root.join(name);
+    for path in dir.ancestors() {
+        let metadata = path.symlink_metadata()?;
+        if !metadata.is_dir() || metadata.is_symlink() {
+            return Err("Output directories must not traverse links".into());
+        }
+        #[cfg(windows)]
+        {
+            use std::os::windows::fs::MetadataExt;
+            if metadata.file_attributes() & 0x400 != 0 {
+                return Err("Output reparse points are not allowed".into());
+            }
+        }
+    }
+    let dir = dir.canonicalize()?;
+    if dir.parent() != Some(root.canonicalize()?.as_path()) {
+        return Err("Output directory escaped the outputs root".into());
+    }
+    Ok(dir)
+}
+
+fn run(args: &Args, outputs: &Path) -> Result<Report> {
+    let len = image_bytes(args.width, args.height, args.layers.len())?;
+    let positions = Input::open(&args.positions, 48..=character::MAX_FILE_BYTES)?;
+    let cache = character::from_bytes(&positions.read()?, Some(args.generation))?;
+    let [skin] = cache.data().skins.as_slice() else {
+        return Err("Expected a single walker mesh, pairs are unsupported".into());
+    };
+    // UV_PAIR_STREAM_V1: one record with at most 50,000 validated positions.
+    let uv_len = 44 + 8 + 8 * skin.positions_bits.len() + 32;
+    let uv = Input::open(&args.uv, uv_len..=uv_len)?.read()?;
+    if surface_payload::uv_sha256(&uv) != args.uv_sha256 {
+        return Err("UV file SHA-256 mismatch".into());
+    }
+    let decoded = uv_stream::decode(&uv, &cache, args.generation)?;
+    let texture = compose(args, len)?;
+    let inputs = [TextureInput {
+        ordinal: 0,
+        renderer: &skin.renderer,
+        mesh: &skin.mesh,
+        image: texture.image(),
+        expected_sha256: texture.sha256(),
+    }];
+    let surface = CharacterSurface::validate(&decoded, args.generation, &inputs)?;
+    let encoded = surface_encoder::encode(&surface, &uv, &cache)?;
+    let report = Report {
+        colour_sha256: hex(encoded.sha256()),
+        image_sha256: hex(texture.sha256()),
+        width: args.width,
+        height: args.height,
+        layers: args.layers.len(),
+    };
+
+    // Publish only a complete file. Never follow or replace an existing destination.
+    let dir = output_directory(outputs, &args.output_dir)?;
+    let mut pending = NamedTempFile::new_in(&dir)?;
+    pending.write_all(encoded.bytes())?;
+    pending.as_file().sync_all()?;
+    if output_directory(outputs, &args.output_dir)? != dir {
+        return Err("Output directory changed".into());
+    }
+    pending.persist_noclobber(dir.join("colour.rgba"))?;
+    Ok(report)
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let outputs = env::var_os("UNTURNED_AGENT_OUTPUTS").ok_or("Missing UNTURNED_AGENT_OUTPUTS")?;
+    let report = run(&args, Path::new(&outputs))?;
+    println!("{}", serde_json::to_string(&report)?);
+    Ok(())
+}
