@@ -209,6 +209,9 @@ impl CharacterGpu {
         report: &mut CandidateReport,
         options: InstallOptions<'_>,
     ) -> Result<Self> {
+        if plan.lit_surface() && options.surface.is_none() {
+            return Err("Lit character plan requires a texture".into());
+        }
         *report = CandidateReport {
             other_live_allocations: allocation.other_live_allocations,
             old_character_allocations: allocation.old_character_allocations,
@@ -277,6 +280,7 @@ impl CharacterGpu {
                 pass,
                 format,
                 surface.as_ref().map(|s| s.texture.layout),
+                plan.lit_surface(),
             )?;
             for (i, mesh) in plan.meshes().iter().enumerate() {
                 let position_bytes = mesh
@@ -507,7 +511,7 @@ impl CharacterGpu {
             for (i, mesh) in self.meshes.iter().flatten().enumerate() {
                 let mut push = [0.0f32; 20];
                 push[..16].copy_from_slice(&frame.mvp(i, vp));
-                push[16..].copy_from_slice(&self.handle.plan().meshes()[i].tint());
+                push[16..].copy_from_slice(&frame.push_tail(i));
                 let bytes = std::slice::from_raw_parts(push.as_ptr().cast::<u8>(), 80);
                 self.device.cmd_push_constants(
                     command,
@@ -574,6 +578,7 @@ impl CharacterGpu {
             pass,
             format,
             self.surface.as_ref().map(|s| s.texture.layout),
+            self.handle.plan().lit_surface(),
         )?;
         self.stats.pipeline_build_transient_spirv_bytes = pipeline.build_spirv_bytes;
         self.pipeline = Some(pipeline);
