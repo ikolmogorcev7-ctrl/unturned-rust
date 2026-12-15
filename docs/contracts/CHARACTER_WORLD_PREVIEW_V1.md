@@ -185,3 +185,9 @@ Add `--character-step-sync` to a pinned preview with both loops and [two known c
 Schema 1 accepts an optional `run_sha256` for the fixed sibling `run.json`. It requires both earlier clips, loop playback and `--character-step-sync`. The selection digest covers all three file digests. The same 64 KiB, channel and key limits apply independently to each file. Omit the field for the existing two-clip path.
 
 Generate a test set with `python -B tools/qa/run_fixture.py NEW_DIRECTORY`. Use the printed preview key with the live command above and add `--character-step-sync`. Hold Shift while moving to sprint. See [measurements](../reports/2026-12-15-sprint.json) for the limits of the straight-line support check.
+
+### Optional surface lighting
+
+Use `--character-light=0.65,0.82,-0.36,0.34` with a pinned textured preview. The first three finite components point toward the light in world space. A nonzero direction is normalized once and transformed into the local frame with the same yaw as the model at each draw. The last component is ambient light in [0, 1]. Omitting the option preserves the unlit path.
+
+For the authored single-mesh example, run `python -B tools/qa/courier_surface.py NEW_DIR` under the agent outputs directory. Follow [the composition example](../agents/agent-2/CONTENT-030.md) using the returned generation and UV digest, the generated positions and UV files, width 320, height 32, `--base base.raw --layer jacket.raw --layer pants.raw` with the paths resolved inside NEW_DIR, and the directory name for `--output-dir`. Run `python -B tools/qa/courier_surface.py NEW_DIR --finish` to check the assembled output independently and pin the preview. Use the printed key with step sync for the run loop. See [measurements and separate static cache check](../reports/2026-12-15-integration-30.json).
