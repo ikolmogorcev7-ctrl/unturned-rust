@@ -114,6 +114,8 @@ fn fixture(count: u32) -> (TempDir, Args) {
         width: 2,
         height: 1,
         base,
+        face: None,
+        face_bottom_up: false,
         layers: vec![],
         output_dir: "result".into(),
     };
@@ -353,6 +355,205 @@ fn shared_output_counts_twice_but_layers_are_read_once() {
     args.width = 4 * 1024 * 1024 + 1;
     args.positions = dir.path().join("must-not-open");
     assert!(rejected(&args, dir.path()).contains("atlas records"));
+}
+
+// The four corners are distinct. Transparent samples keep nonzero hidden RGB.
+fn face_pixel(x: u8, y: u8) -> [u8; 4] {
+    match (x, y) {
+        (4, 2) => [7, 250, 13, 0],
+        (5 | 6, 2) => [255, 255, 255, 128],
+        _ => [x * 13, y * 17, 91, 255],
+    }
+}
+
+fn check_atlas(pixels: &[u8]) {
+    // Independent reference at pixel centres in the shader's bottom-left UV space.
+    assert_eq!(pixels.len(), 128 * 128 * 4);
+    let mut inside = 0;
+    for (i, pixel) in pixels.as_chunks::<4>().0.iter().enumerate() {
+        let (x, y) = (i % 128, i / 128);
+        let u = (x as f64 + 0.5) / 128.0;
+        let v = 1.0 - (y as f64 + 0.5) / 128.0;
+        let (s, t) = (8.0 * u - 6.0, 8.0 * v - 7.0);
+        let expected = if (0.0..=1.0).contains(&s) && (0.0..=1.0).contains(&t) {
+            inside += 1;
+            match ((s * 16.0) as u8, ((1.0 - t) * 16.0) as u8) {
+                (4, 2) => [0, 0, 0, 255],
+                (5, 2) => [188, 188, 188, 255],
+                // Blend white at 128/255 then grey at 128/255 in linear light.
+                // Rounding the face to an intermediate sRGB byte would give 159.
+                (6, 2) => [158, 158, 158, 255],
+                (7, 2) => [67, 8, 90, 255],
+                (a, b) => face_pixel(a, b),
+            }
+        } else {
+            [0, 0, 0, 255]
+        };
+        assert_eq!(*pixel, expected, "pixel ({x}, {y})");
+    }
+    assert_eq!(inside, 256);
+}
+
+#[test]
+fn face_cli_preserves_orientation_bounds_and_layer_order_on_one_or_two_meshes() {
+    for count in [1, 2] {
+        let (dir, input) = fixture(count);
+        let root = dir.path();
+        let base = [0, 0, 0, 255].repeat(128 * 128);
+        let face = root.join("face.raw");
+        let shirt = root.join("shirt.raw");
+        let pants = root.join("pants.raw");
+        let mut lower = vec![0; base.len()];
+        let mut upper = vec![0; base.len()];
+        let overlap = (2 * 128 + 102) * 4;
+        lower[overlap..overlap + 8].copy_from_slice(&[120, 120, 120, 128, 11, 22, 33, 255]);
+        upper[overlap + 4..overlap + 8].copy_from_slice(&[67, 8, 90, 255]);
+        fs::write(&input.base, &base).unwrap();
+        fs::write(&shirt, &lower).unwrap();
+        fs::write(&pants, &upper).unwrap();
+        let generation = hex(input.generation);
+        let uv_key = hex(input.uv_sha256);
+        let mut cli = vec![
+            "compose_surface",
+            "--positions",
+            input.positions.to_str().unwrap(),
+            "--generation",
+            &generation,
+            "--uv",
+            input.uv.to_str().unwrap(),
+            "--uv-sha256",
+            &uv_key,
+            "--width",
+            "128",
+            "--height",
+            "128",
+            "--base",
+            input.base.to_str().unwrap(),
+            "--layer",
+            shirt.to_str().unwrap(),
+            "--layer",
+            pants.to_str().unwrap(),
+        ];
+        if count == 2 {
+            cli.push("--shared-atlas");
+        }
+        let mut invalid = cli.clone();
+        invalid.extend(["--output-dir", "result", "--face-bottom-up"]);
+        assert!(
+            matches!(Args::try_parse_from(invalid), Err(e) if e.kind() == clap::error::ErrorKind::MissingRequiredArgument)
+        );
+        cli.extend(["--face", face.to_str().unwrap(), "--output-dir"]);
+        let cache =
+            character::from_bytes(&fs::read(&input.positions).unwrap(), Some(input.generation))
+                .unwrap();
+        let uv = fs::read(&input.uv).unwrap();
+        let decoded = uv_stream::decode(&uv, &cache, input.generation).unwrap();
+        let mut first = None;
+        for (bottom_up, name) in [(false, "top"), (true, "bottom")] {
+            let raw: Vec<_> = (0..16)
+                .flat_map(|row| {
+                    let y = if bottom_up { 15 - row } else { row };
+                    (0..16).flat_map(move |x| face_pixel(x, y))
+                })
+                .collect();
+            fs::write(&face, &raw).unwrap();
+            fs::create_dir(root.join(name)).unwrap();
+            let args = Args::try_parse_from(
+                cli.iter()
+                    .copied()
+                    .chain([name])
+                    .chain(bottom_up.then_some("--face-bottom-up")),
+            )
+            .unwrap();
+            let report = run(&args, root).unwrap();
+            assert_eq!(report.layers, 2);
+            assert_eq!(
+                report.image_sha256,
+                "205466101f368666a4a408c4fa15c5c543d3f1c1e28065607afe936da5b39bb9"
+            );
+            let file = fs::read(root.join(name).join("colour.rgba")).unwrap();
+            let key = parse_key(&report.colour_sha256).unwrap();
+            let payload = surface_payload::decode(&file, &decoded, key, input.uv_sha256).unwrap();
+            let surface = payload.validate().unwrap();
+            assert_eq!(surface.skin_count(), count as usize);
+            for ordinal in 0..surface.skin_count() {
+                let skin = surface.skin(ordinal).unwrap();
+                assert_eq!(hex(*skin.sha256), report.image_sha256);
+                assert_eq!((skin.image.width, skin.image.height), (128, 128));
+                check_atlas(skin.image.pixels);
+            }
+            if let Some(ref previous) = first {
+                assert_eq!(&file, previous);
+            } else {
+                first = Some(file);
+            }
+            assert_eq!(fs::read(&face).unwrap(), raw);
+            assert_eq!(fs::read(&input.base).unwrap(), base);
+            assert_eq!(fs::read(&shirt).unwrap(), lower);
+            assert_eq!(fs::read(&pants).unwrap(), upper);
+        }
+    }
+}
+
+#[test]
+fn transparent_face_and_no_face_produce_identical_files_on_patterned_skin() {
+    let (dir, mut args) = fixture(1);
+    let root = dir.path();
+    (args.width, args.height) = (128, 128);
+    let skin: Vec<u8> = (0..128)
+        .flat_map(|y| (0..128).flat_map(move |x| [x, y, x ^ y, 255]))
+        .collect();
+    fs::write(&args.base, &skin).unwrap();
+    let without = run(&args, root).unwrap();
+    assert_eq!(
+        without.image_sha256,
+        "2f650b7cd200e8b5b55e65a50331bfb4d70fe2fe34d7387bcf97ea25c4197d31"
+    );
+    let face = root.join("invisible.raw");
+    fs::write(&face, [245, 33, 99, 0].repeat(256)).unwrap();
+    args.face = Some(face);
+    args.output_dir = "invisible".into();
+    fs::create_dir(root.join("invisible")).unwrap();
+    let with = run(&args, root).unwrap();
+    assert_eq!(with.colour_sha256, without.colour_sha256);
+    assert_eq!(
+        fs::read(root.join("result/colour.rgba")).unwrap(),
+        fs::read(root.join("invisible/colour.rgba")).unwrap()
+    );
+    assert_eq!(fs::read(&args.base).unwrap(), skin);
+}
+
+#[test]
+fn face_rejects_wrong_shape_and_sizes_before_publication() {
+    let (dir, mut args) = fixture(1);
+    let root = dir.path();
+    let path = root.join("face.raw");
+    args.face = Some(path.clone());
+    let positions = args.positions.clone();
+    args.positions = root.join("must-not-open");
+    for (width, height) in [(128, 127), (127, 128), (256, 64), (64, 256)] {
+        (args.width, args.height) = (width, height);
+        assert!(rejected(&args, root).contains("128x128"));
+    }
+    (args.width, args.height) = (128, 128);
+    args.layers = vec![args.base.clone(); 4];
+    assert!(rejected(&args, root).contains("at most four"));
+    args.positions = positions;
+    args.layers.pop();
+    fs::write(&args.base, [31, 41, 59, 255].repeat(128 * 128)).unwrap();
+    for size in [0, 1023, 1025, 128 * 128 * 4] {
+        fs::File::create(&path).unwrap().set_len(size).unwrap();
+        let error = rejected(&args, root);
+        assert!(error.contains("face.raw") && error.contains("1024"));
+    }
+    fs::write(&path, [255; 1024]).unwrap();
+    run(&args, root).unwrap();
+    let dest = root.join("result/colour.rgba");
+    let saved = fs::read(&dest).unwrap();
+    args.layers.clear();
+    assert!(run(&args, root).is_err());
+    assert_eq!(fs::read(&dest).unwrap(), saved);
+    assert_eq!(fs::read_dir(root.join("result")).unwrap().count(), 1);
 }
 
 #[test]

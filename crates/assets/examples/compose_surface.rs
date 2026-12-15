@@ -24,6 +24,11 @@ mod tests;
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
+const ATLAS_SIDE: u32 = 128;
+const FACE_SIDE: usize = 16;
+const FACE_ROW_BYTES: usize = FACE_SIDE * 4;
+const FACE_BYTES: usize = FACE_SIDE * FACE_ROW_BYTES;
+
 #[derive(Parser)]
 #[command(about = "Compose an opaque SURFRG01 surface for an authored preview")]
 struct Args {
@@ -49,7 +54,15 @@ struct Args {
     /// Opaque raw RGBA8 sRGB, tightly packed top row first.
     #[arg(long)]
     base: PathBuf,
-    /// Same-size raw RGBA8 sRGB with straight alpha. Repeat up to four times, last on top.
+    /// Raw 16x16 RGBA8 sRGB, straight alpha, top row first. Requires a 128x128 base.
+    /// Placed over the skin at (96, 0), under all clothing.
+    #[arg(long)]
+    face: Option<PathBuf>,
+    /// Face input starts with the bottom row. Base and clothing remain top row first.
+    #[arg(long, requires = "face")]
+    face_bottom_up: bool,
+    /// Same-size raw RGBA8 sRGB with straight alpha, last on top.
+    /// Up to four layers without --face, or three with --face.
     #[arg(long = "layer")]
     layers: Vec<PathBuf>,
     /// Existing direct child of UNTURNED_AGENT_OUTPUTS, name only. Writes a new colour.rgba.
@@ -116,12 +129,7 @@ impl Input {
     }
 
     fn read(mut self) -> Result<Vec<u8>> {
-        let mut bytes = Vec::new();
-        bytes.try_reserve_exact(self.len)?;
-        if bytes.capacity() > self.len {
-            return Err("File buffer exceeds its budget".into());
-        }
-        bytes.resize(self.len, 0);
+        let mut bytes = zeroed(self.len)?;
         self.file.read_exact(&mut bytes)?;
         match self.file.read_exact(&mut [0]) {
             Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Ok(bytes),
@@ -129,6 +137,30 @@ impl Input {
             Ok(()) => Err("File grew during read".into()),
         }
     }
+}
+
+fn zeroed(len: usize) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(len)?;
+    if bytes.capacity() > len {
+        return Err("File buffer exceeds its budget".into());
+    }
+    bytes.resize(len, 0);
+    Ok(bytes)
+}
+
+fn expand_face(input: Input, bottom_up: bool) -> Result<Vec<u8>> {
+    const STRIDE: usize = ATLAS_SIDE as usize * 4;
+    // StandardClothes.shader: faceUV = uv * 8 - (6, 7).
+    // Texel centres in a top-first atlas select tile (6, 0) in an 8x8 grid.
+    let face = input.read()?;
+    let mut overlay = zeroed(STRIDE * ATLAS_SIDE as usize)?;
+    for (row, pixels) in face.as_chunks::<FACE_ROW_BYTES>().0.iter().enumerate() {
+        let y = if bottom_up { FACE_SIDE - 1 - row } else { row };
+        let start = y * STRIDE + 6 * FACE_ROW_BYTES;
+        overlay[start..start + FACE_ROW_BYTES].copy_from_slice(pixels);
+    }
+    Ok(overlay)
 }
 
 // The raw source budget includes each layer once. SURFRG01 stores one full
@@ -153,12 +185,20 @@ fn image_bytes(width: u32, height: u32, layers: usize, shared_atlas: bool) -> Re
 
 fn compose(args: &Args, len: usize) -> Result<ComposedTexture> {
     let base = Input::open(&args.base, len..=len)?;
+    let face = args
+        .face
+        .as_deref()
+        .map(|path| Input::open(path, FACE_BYTES..=FACE_BYTES))
+        .transpose()?;
     let files = args
         .layers
         .iter()
         .map(|path| Input::open(path, len..=len))
         .collect::<Result<Vec<_>>>()?;
     // Even the last layer must have the right length before allocating pixel buffers.
+    let face = face
+        .map(|input| expand_face(input, args.face_bottom_up))
+        .transpose()?;
     let pixels = base.read()?;
     let buffers = files
         .into_iter()
@@ -170,8 +210,10 @@ fn compose(args: &Args, len: usize) -> Result<ComposedTexture> {
         height,
         pixels: &pixels,
     };
-    let layers: Vec<_> = buffers
+    // Compose once so translucent clothing blends with the unrounded face result.
+    let layers: Vec<_> = face
         .iter()
+        .chain(&buffers)
         .map(|pixels| ClothingLayer {
             width,
             height,
@@ -215,10 +257,13 @@ fn output_directory(root: &Path, name: &str) -> Result<PathBuf> {
 }
 
 fn run(args: &Args, outputs: &Path) -> Result<Report> {
+    if args.face.is_some() && (args.width, args.height) != (ATLAS_SIDE, ATLAS_SIDE) {
+        return Err("--face requires a 128x128 atlas".into());
+    }
     let len = image_bytes(
         args.width,
         args.height,
-        args.layers.len(),
+        args.layers.len() + usize::from(args.face.is_some()),
         args.shared_atlas,
     )?;
     let positions = Input::open(&args.positions, 48..=character::MAX_FILE_BYTES)?;
