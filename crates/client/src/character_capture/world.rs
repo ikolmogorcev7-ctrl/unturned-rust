@@ -102,6 +102,7 @@ impl Preview {
             args.character_pose_swing,
             inputs.idle.as_ref(),
             inputs.walk.as_ref(),
+            inputs.run.as_ref(),
         )?;
         let surface = inputs
             .surface
@@ -168,7 +169,8 @@ impl Preview {
             && sample.stance == native_engine::stance::PlayerStance::Stand
             && sample.grounded
             && sample.requested_moving;
-        self.mesh.record_step_motion(moving, timing);
+        self.mesh
+            .record_step_motion(moving, sample.sprinting, timing);
     }
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {

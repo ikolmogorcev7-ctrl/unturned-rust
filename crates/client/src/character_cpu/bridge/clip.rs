@@ -196,7 +196,7 @@ struct Target {
     rest: Affine,
     unscaled: Affine,
     scale: [f32; 3],
-    walk_slot: Option<usize>,
+    movement_slots: [Option<usize>; 2],
     published: JointDelta,
     pending: Affine,
     dirty: bool,
@@ -208,7 +208,10 @@ struct Clock {
     alpha: f32,
     time_ticks: Option<f32>,
     walk_time: Option<f32>,
-    walk_weight: f32,
+    run_time: Option<f32>,
+    movement_weight: f32,
+    run_fraction: f32,
+    synced: bool,
 }
 
 #[derive(Debug)]
@@ -226,6 +229,7 @@ impl ClipPlayer {
     pub(super) fn new(
         bytes: &[u8],
         walk_bytes: Option<&[u8]>,
+        run_bytes: Option<&[u8]>,
         cache: &PositionOnlyCharacterCache,
         definition: NativeRigDefinition,
         candidate: Candidate,
@@ -234,22 +238,28 @@ impl ClipPlayer {
         let walk = walk_bytes
             .map(|input| {
                 let second = bind(input, cache, &definition)?;
-                Walk::new(&clip, second).map(Box::new)
+                let run = run_bytes
+                    .map(|bytes| bind(bytes, cache, &definition))
+                    .transpose()?;
+                Walk::new(&clip, second, run).map(Box::new)
             })
             .transpose()?;
         let mut targets = Vec::new();
-        let limit = clip.joint_count() + walk.as_ref().map_or(0, |w| w.clip.joint_count());
+        let limit = clip.joint_count()
+            + walk.as_ref().map_or(0, |w| {
+                w.clip.joint_count() + w.run.as_deref().map_or(0, BoundClip::joint_count)
+            });
         targets
             .try_reserve_exact(limit)
             .map_err(|_| "Cannot reserve joint targets")?;
         if targets.capacity() > limit {
             return Err("Clip target capacity exceeds budget".into());
         }
-        let target = |node: usize, walk_slot| -> Result<Target> {
+        let target = |node: usize| -> Result<Target> {
             let source = &cache.data().nodes[node];
             let rest = definition.locals[node];
             Ok(Target {
-                walk_slot,
+                movement_slots: [None; 2],
                 node,
                 rest,
                 unscaled: unscaled_local(source)?,
@@ -259,17 +269,25 @@ impl ClipPlayer {
                 dirty: false,
             })
         };
-        // Idle slots form a stable prefix. Append walk-only joints and resolve
-        // the secondary slots once. Missing joints get the rest transform.
+        // Preserve the idle prefix and bind each gait once. A missing joint
+        // contributes its rest transform, even if only one gait uses it.
         for node in clip.nodes() {
-            targets.push(target(node, None)?);
+            targets.push(target(node)?);
         }
         if let Some(walk) = &walk {
-            for (slot, node) in walk.clip.nodes().enumerate() {
-                if let Some(existing) = targets.iter_mut().find(|t| t.node == node) {
-                    existing.walk_slot = Some(slot);
-                } else {
-                    targets.push(target(node, Some(slot))?);
+            for (gait, source) in std::iter::once(&walk.clip)
+                .chain(walk.run.as_deref())
+                .enumerate()
+            {
+                for (slot, node) in source.nodes().enumerate() {
+                    let i = match targets.iter().position(|t| t.node == node) {
+                        Some(i) => i,
+                        None => {
+                            targets.push(target(node)?);
+                            targets.len() - 1
+                        }
+                    };
+                    targets[i].movement_slots[gait] = Some(slot);
                 }
             }
         }
@@ -301,10 +319,11 @@ impl ClipPlayer {
     pub(super) fn record_step_motion(
         &mut self,
         moving: bool,
+        sprinting: bool,
         timing: native_engine::motion_audio::FootstepTiming,
     ) {
         if let Some(walk) = &mut self.walk {
-            walk.record_step(moving, timing);
+            walk.record_step(moving, sprinting, timing);
         }
     }
 
@@ -312,10 +331,11 @@ impl ClipPlayer {
         if !(0.0..=1.0).contains(&alpha) {
             return Err("Invalid clip sample fraction".into());
         }
-        let (weight, second) = match &mut self.walk {
+        let movement = match &mut self.walk {
             Some(walk) => walk.sample(&self.definition.skeleton, alpha)?,
-            None => (0., None),
+            None => walk::MovementSample::default(),
         };
+        let weight = movement.weight;
         // At the endpoints an unused clip must not waste work or reject
         // the entire pose because of an overshoot outside its visible phase.
         let idle = if weight == 1. {
@@ -331,14 +351,11 @@ impl ClipPlayer {
         let mut changed = false;
         for (index, target) in self.targets.iter_mut().enumerate() {
             let delta = joints.get(index).copied().unwrap_or_default();
-            if weight == 0. && self.clock.walk_weight == 0. && target.published == delta {
+            if weight == 0. && self.clock.movement_weight == 0. && target.published == delta {
                 target.dirty = false;
                 continue;
             }
-            let other = target
-                .walk_slot
-                .and_then(|slot| second.as_ref().map(|s| s.joints[slot]))
-                .unwrap_or_default();
+            let other = movement.joint(target.movement_slots)?;
             target.pending = native(
                 delta.blend_local(other, weight, target.rest, target.unscaled, target.scale),
                 "Clip transform",
@@ -369,8 +386,11 @@ impl ClipPlayer {
             ticks,
             alpha,
             time_ticks: idle.map(|s| s.time_ticks),
-            walk_time: second.map(|s| s.time_ticks),
-            walk_weight: weight,
+            walk_time: movement.walk.map(|s| s.time_ticks),
+            run_time: movement.run.map(|s| s.time_ticks),
+            movement_weight: weight,
+            run_fraction: movement.run_fraction,
+            synced: movement.synced,
         };
         Ok(())
     }
@@ -429,23 +449,40 @@ impl ClipPlayer {
                     },
                 );
             }
-            let keys: usize = walk
-                .clip
-                .bindings()
-                .map(|(_, t)| t.curve.keys().len())
-                .sum();
-            report["walk"] = json!({
-                "time_ticks": self.clock.walk_time,
-                "weight": self.clock.walk_weight,
-                "duration_ticks": walk.clip.duration_ticks(),
-                "fade_ticks": walk::FADE_STEPS,
-                "bound_nodes": walk.clip.joint_count(),
-                "boxed_state_bytes": std::mem::size_of::<Walk>(),
-                "binding_buffer_bytes": walk.clip.buffer_bytes(),
-                "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(&walk.clip) + vector::key_bytes(&walk.clip),
-            });
-            if walk.step_sync() {
+            let describe = |clip: &BoundClip, time: Option<f32>, weight: f32, bytes: usize| {
+                let keys: usize = clip.bindings().map(|(_, t)| t.curve.keys().len()).sum();
+                json!({
+                    "time_ticks": time,
+                    "weight": weight,
+                    "duration_ticks": clip.duration_ticks(),
+                    "fade_ticks": walk::FADE_STEPS,
+                    "bound_nodes": clip.joint_count(),
+                    "boxed_state_bytes": bytes,
+                    "binding_buffer_bytes": clip.buffer_bytes(),
+                    "curve_key_logical_bytes": keys * std::mem::size_of::<ScalarHermiteKey>() + rotation::key_bytes(clip) + vector::key_bytes(clip),
+                })
+            };
+            let weight = self.clock.movement_weight;
+            let share = self.clock.run_fraction;
+            report["walk"] = describe(
+                &walk.clip,
+                self.clock.walk_time,
+                weight * (1. - share),
+                size_of::<Walk>(),
+            );
+            if self.clock.synced {
                 report["walk"]["phase_source"] = json!("footstep_requests");
+            }
+            if let Some(run) = &walk.run {
+                report["run"] = describe(
+                    run,
+                    self.clock.run_time,
+                    weight * share,
+                    size_of::<BoundClip>(),
+                );
+                if self.clock.synced {
+                    report["run"]["phase_source"] = json!("footstep_requests");
+                }
             }
         }
         report

@@ -19,6 +19,7 @@ pub(super) struct Inputs {
     pub surface: Option<SurfaceFiles>,
     pub idle: Option<ClipFile>,
     pub walk: Option<ClipFile>,
+    pub run: Option<ClipFile>,
 }
 
 #[derive(Deserialize)]
@@ -37,13 +38,15 @@ struct Descriptor {
     idle_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
     walk_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    run_sha256: Option<[u8; 32]>,
 }
 
 fn digest<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
     parse_generation(<&str>::deserialize(d)?).map_err(D::Error::custom)
 }
 
-// Omission selects a static mesh or a single clip. Explicit null is invalid.
+// Omit the digest for an unused clip. Explicit null is invalid.
 fn optional_digest<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[u8; 32]>, D::Error> {
     digest(d).map(Some)
 }
@@ -61,6 +64,9 @@ impl Descriptor {
         }
         if value.walk_sha256.is_some() && value.idle_sha256.is_none() {
             return Err("Character preview walk requires an idle clip".into());
+        }
+        if value.run_sha256.is_some() && value.walk_sha256.is_none() {
+            return Err("Character preview run requires idle and walk clips".into());
         }
         Ok(value)
     }
@@ -84,6 +90,7 @@ impl Descriptor {
             }),
             idle: self.idle_sha256.map(|key| clip("idle.json", key)),
             walk: self.walk_sha256.map(|key| clip("walk.json", key)),
+            run: self.run_sha256.map(|key| clip("run.json", key)),
         }
     }
 }
@@ -96,7 +103,11 @@ impl Inputs {
                 .ok_or("Missing preview SHA-256")?;
             let dir = path.parent().ok_or("Missing preview directory")?;
             let bytes = read_input(path, "preview", MAX_DESCRIPTOR_BYTES, Some(hash))?;
-            return Ok(Descriptor::parse(&bytes)?.inputs(dir, hash));
+            let descriptor = Descriptor::parse(&bytes)?;
+            if descriptor.run_sha256.is_some() && !args.character_step_sync {
+                return Err("Character preview run requires --character-step-sync".into());
+            }
+            return Ok(descriptor.inputs(dir, hash));
         }
         let surface = if let Some(uv) = &args.character_uv {
             Some(SurfaceFiles {
@@ -130,6 +141,7 @@ impl Inputs {
             surface,
             idle: args.character_pose_clip.clone().map(clip),
             walk: args.character_walk_clip.clone().map(clip),
+            run: None,
         })
     }
 }
@@ -161,6 +173,7 @@ mod tests {
             ("image_sha256", json!(null)),
             ("idle_sha256", json!(null)),
             ("walk_sha256", json!(KEY)),
+            ("run_sha256", json!(KEY)),
             ("positions", json!("../other.bin")),
         ] {
             let mut input = descriptor();
@@ -182,13 +195,10 @@ mod tests {
     fn descriptor_uses_only_declared_motion_and_fixed_siblings() {
         let dir = Path::new("one directory");
         let mut input = descriptor();
-        for count in 0..=2 {
+        let keys = ["idle_sha256", "walk_sha256", "run_sha256"];
+        for count in 0..=keys.len() {
             if count > 0 {
-                input[if count == 1 {
-                    "idle_sha256"
-                } else {
-                    "walk_sha256"
-                }] = json!(KEY);
+                input[keys[count - 1]] = json!(KEY);
             }
             let bytes = serde_json::to_vec(&input).unwrap();
             let files = Descriptor::parse(&bytes).unwrap().inputs(dir, [3; 32]);
@@ -201,7 +211,8 @@ mod tests {
             assert_eq!(surface.image_key, [0x22; 32]);
             for (file, present, name) in [
                 (files.idle, count >= 1, "idle.json"),
-                (files.walk, count == 2, "walk.json"),
+                (files.walk, count >= 2, "walk.json"),
+                (files.run, count == 3, "run.json"),
             ] {
                 assert_eq!(file.is_some(), present);
                 if let Some(file) = file {
@@ -210,6 +221,59 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn run_requires_both_companions_and_a_valid_digest() {
+        let mut input = descriptor();
+        input["run_sha256"] = json!(KEY);
+        input["idle_sha256"] = json!(KEY);
+        input["walk_sha256"] = json!(KEY);
+        for missing in ["idle_sha256", "walk_sha256"] {
+            let mut partial = input.clone();
+            partial.as_object_mut().unwrap().remove(missing);
+            assert!(Descriptor::parse(&serde_json::to_vec(&partial).unwrap()).is_err());
+        }
+        for invalid in [json!(null), json!("ff"), json!(KEY.to_ascii_uppercase())] {
+            input["run_sha256"] = invalid;
+            assert!(Descriptor::parse(&serde_json::to_vec(&input).unwrap()).is_err());
+        }
+    }
+
+    #[test]
+    fn run_selection_requires_step_sync_and_pins_the_run_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("preview.json");
+        let mut input = descriptor();
+        input["idle_sha256"] = json!(KEY);
+        input["walk_sha256"] = json!("3".repeat(64));
+        input["run_sha256"] = json!("4".repeat(64));
+        let bytes = serde_json::to_vec(&input).unwrap();
+        let hash = native_assets::source::sha256(&bytes);
+        std::fs::write(&path, bytes).unwrap();
+        let mut args = Args::try_parse_from([
+            "native-client",
+            "--character-live",
+            "--character-preview",
+            path.to_str().unwrap(),
+            "--character-preview-sha256",
+            &hash,
+            "--character-observer",
+            "1,2,3,0,1,0",
+        ])
+        .unwrap();
+        assert!(
+            Inputs::resolve(&args)
+                .err()
+                .unwrap()
+                .contains("--character-step-sync")
+        );
+        args.character_step_sync = true;
+        let inputs = Inputs::resolve(&args).unwrap();
+        assert_eq!(inputs.walk.unwrap().sha256, Some([0x33; 32]));
+        let run = inputs.run.unwrap();
+        assert_eq!(run.path, dir.path().join("run.json"));
+        assert_eq!(run.sha256, Some([0x44; 32]));
     }
 
     #[test]

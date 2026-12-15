@@ -200,7 +200,7 @@ fn walk_contacts_follow_unresolved_sound_requests_through_pace_changes_and_idle(
                     false
                 })
                 .unwrap();
-            mesh.record_step_motion(moving, timing);
+            mesh.record_step_motion(moving, sample.sprinting, timing);
 
             let contact = contacts.iter().position(|&t| t == tick);
             assert_eq!(footstep, contact.is_some(), "tick {tick}");
@@ -261,7 +261,7 @@ fn silent_deadline_during_a_stop_leaves_a_full_swing_on_restart() {
                     true
                 })
                 .unwrap();
-            mesh.record_step_motion(moving, timing);
+            mesh.record_step_motion(moving, sample.sprinting, timing);
             mesh.sample_pose(tick, 1.).unwrap();
             if tick == resumed_at + 14 {
                 assert_eq!(mesh.pose_sample().unwrap()["walk"]["time_ticks"], 6.);
@@ -270,4 +270,121 @@ fn silent_deadline_during_a_stop_leaves_a_full_swing_on_restart() {
         assert_eq!(requests, [resumed_at + 28]);
         assert_eq!(mesh.pose_sample().unwrap()["walk"]["time_ticks"], 0.);
     }
+}
+
+#[test]
+fn sprint_transition_shares_the_step_phase_across_different_durations_and_joint_sets() {
+    use native_engine::{
+        FIXED_DT,
+        motion_audio::FootstepTiming::{Requested, Waiting},
+    };
+    let cache = checked(world_fixture());
+    let idle = bytes(&cache, &[step(0, "ty", 2.)]);
+    let walk = bytes(&cache, &[step(0, "tx", 4.)]);
+    // The run animates a different joint and lasts 1.5 times as long.
+    let run = serde_json::to_vec(&json!({
+        "schema":1,"generation":crate::character_cpu::hex(cache.generation()),
+        "duration_ticks":12,"playback":"loop",
+        "tracks":[{"node":1,"channel":"tx","keys":[[0,8,0,0],[12,8,0,0]]}]
+    }))
+    .unwrap();
+    let mut mesh = select_for_locomotion(&cache, 3, 0, &idle, &walk, &run).unwrap();
+    let dt = f64::from(FIXED_DT);
+    for tick in 1..=28 {
+        let timing = if tick == 28 {
+            Requested
+        } else {
+            Waiting((27 - tick) as f64 * dt)
+        };
+        mesh.record_step_motion(true, false, timing);
+    }
+    mesh.sample_pose(28, 1.).unwrap();
+    let pose = mesh.pose_sample().unwrap();
+    assert_eq!(pose["walk"]["time_ticks"], 4.);
+    assert!(pose["run"]["time_ticks"].is_null());
+    close(mesh.positions().unwrap()[0], [4., 2., -3.]);
+    for tick in 29..=46 {
+        let timing = if tick == 46 {
+            Requested
+        } else {
+            Waiting((45 - tick) as f64 * dt)
+        };
+        mesh.record_step_motion(true, true, timing);
+        if tick == 36 {
+            mesh.sample_pose(tick, 0.5).unwrap();
+            let mixed = mesh.pose_sample().unwrap();
+            assert_eq!(mixed["walk"]["weight"], 0.5);
+            assert_eq!(mixed["run"]["weight"], 0.5);
+            let phase = |gait: &str| {
+                mixed[gait]["time_ticks"].as_f64().unwrap()
+                    / mixed[gait]["duration_ticks"].as_f64().unwrap()
+            };
+            assert!((phase("run") - phase("walk")).abs() < 1e-6);
+            assert!(phase("run") > 0.5 && phase("run") < 1.);
+            close(mesh.positions().unwrap()[0], [3.5, 2., -3.]);
+            let revision = mesh.revision().unwrap();
+            mesh.sample_pose(tick, 0.5).unwrap();
+            assert_eq!(mesh.revision().unwrap(), revision);
+        }
+    }
+    mesh.sample_pose(46, 1.).unwrap();
+    let pose = mesh.pose_sample().unwrap();
+    assert_eq!(pose["run"]["weight"], 1.);
+    assert_eq!(pose["run"]["time_ticks"], 0.);
+    assert!(pose["walk"]["time_ticks"].is_null());
+    close(mesh.positions().unwrap()[0], [3., 2., -3.]);
+    for tick in 47..=61 {
+        mesh.record_step_motion(true, false, Waiting((73 - tick) as f64 * dt));
+    }
+    mesh.sample_pose(61, 1.).unwrap();
+    let pose = mesh.pose_sample().unwrap();
+    assert_eq!(pose["walk"]["weight"], 1.);
+    assert!(pose["run"]["time_ticks"].is_null());
+    close(mesh.positions().unwrap()[0], [4., 2., -3.]);
+}
+
+#[test]
+fn run_starts_directly_from_idle_and_skips_a_bad_inactive_walk() {
+    use native_engine::motion_audio::FootstepTiming::{Requested, Waiting};
+    let cache = checked(world_fixture());
+    let idle = bytes(&cache, &[step(0, "ty", 2.)]);
+    let walk = bytes(
+        &cache,
+        &[json!({"node":1,"channel":"ty","keys":[[0,0,0,1000000],[8,0,-1000000,0]]})],
+    );
+    let run = bytes(&cache, &[step(0, "tx", 4.)]);
+    let mut mesh = select_for_locomotion(&cache, 3, 0, &idle, &walk, &run).unwrap();
+    for _ in 0..14 {
+        mesh.record_step_motion(true, true, Waiting(0.05));
+    }
+    mesh.sample_pose(14, 1.).unwrap();
+    assert_eq!(mesh.pose_sample().unwrap()["walk"]["weight"], 0.);
+    mesh.record_step_motion(true, true, Requested);
+    mesh.sample_pose(15, 1.).unwrap();
+    let pose = mesh.pose_sample().unwrap();
+    let revision = mesh.revision().unwrap();
+    let positions = mesh.positions().unwrap().to_vec();
+    assert_eq!(pose["run"]["time_ticks"], 4.);
+    assert_eq!(pose["run"]["weight"], 1.);
+    mesh.record_step_motion(true, false, Waiting(0.4));
+    assert!(
+        mesh.sample_pose(16, 1.)
+            .unwrap_err()
+            .contains("SampleRange")
+    );
+    assert_eq!(mesh.pose_sample().unwrap(), pose);
+    assert_eq!(mesh.revision().unwrap(), revision);
+    assert_eq!(mesh.positions().unwrap(), positions);
+    mesh.record_step_motion(true, true, Waiting(0.2));
+    mesh.sample_pose(17, 1.).unwrap();
+    assert_eq!(mesh.pose_sample().unwrap()["run"]["weight"], 1.);
+    for _ in 0..15 {
+        mesh.record_step_motion(false, false, Waiting(0.1));
+    }
+    mesh.sample_pose(32, 1.).unwrap();
+    let stopped = mesh.pose_sample().unwrap();
+    assert_eq!(stopped["run"]["weight"], 0.);
+    assert!(stopped["run"]["time_ticks"].is_null());
+    assert_eq!(stopped["walk"]["weight"], 0.);
+    assert!(stopped["time_ticks"].is_number());
 }

@@ -34,8 +34,8 @@ impl JointDelta {
         self.values[channel as usize]
     }
 
-    /// Only present for a native XYZW channel. Scalar rotations still use
-    /// value(Rx/Ry/Rz), with no implicit conversion between representations.
+    /// Raw samples use this only for an XYZW track. Interpolated rotations
+    /// also use XYZW, even when one or both inputs were scalar angles.
     pub fn xyzw(self) -> Option<[f32; 4]> {
         self.xyzw
     }
@@ -55,8 +55,17 @@ impl JointDelta {
         if self == Self::default() {
             return Ok(rest);
         }
-        let [_, _, _, tx, ty, tz] = self.values;
-        let local = if !self.has_rotation() && self.factor == [1.; 3] {
+        self.apply(rest, unscaled, scale, self.has_rotation())
+    }
+
+    fn apply(
+        self,
+        rest: Affine,
+        unscaled: Affine,
+        scale: [f32; 3],
+        rotate: bool,
+    ) -> Result<Affine, RigError> {
+        let local = if !rotate && self.factor == [1.; 3] {
             rest
         } else {
             // Column vectors: local X, then Y, then Z, before the rest rotation.
@@ -64,7 +73,7 @@ impl JointDelta {
             let scale = std::array::from_fn(|i| scale[i] * self.factor[i]);
             unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
         };
-        Self::translate(local, [tx, ty, tz])
+        Self::translate(local, self.translation())
     }
 
     fn rotation(self) -> Quat {
@@ -75,6 +84,12 @@ impl JointDelta {
         Quat::from_rotation_z(z.to_radians())
             * Quat::from_rotation_y(y.to_radians())
             * Quat::from_rotation_x(x.to_radians())
+    }
+
+    /// Blend two deltas before applying the rest pose, so another blend
+    /// can use the result. Endpoints retain their original channel encoding.
+    pub fn blend(self, other: Self, weight: f32) -> Result<Self, RigError> {
+        self.interpolate(other, weight).map(|(delta, _)| delta)
     }
 
     /// Interpolate offsets in parent space and rotate along the shortest arc.
@@ -88,16 +103,23 @@ impl JointDelta {
         unscaled: Affine,
         scale: [f32; 3],
     ) -> Result<Affine, RigError> {
+        let (delta, rotate) = self.interpolate(other, weight)?;
+        delta.apply(rest, unscaled, scale, rotate)
+    }
+
+    // Keep the original composition path when two nonzero rotations cancel
+    // exactly, but retain the rest matrix bits for a pure translation.
+    fn interpolate(self, other: Self, weight: f32) -> Result<(Self, bool), RigError> {
         if !(0.0..=1.0).contains(&weight) {
             return Err(RigError::Invalid("clip blend weight"));
         }
         if weight == 0. || self == other {
-            return self.local(rest, unscaled, scale);
+            return Ok((self, self.has_rotation()));
         }
         if weight == 1. {
-            return other.local(rest, unscaled, scale);
+            return Ok((other, other.has_rotation()));
         }
-        let offset = std::array::from_fn(|i| {
+        let [x, y, z] = std::array::from_fn(|i| {
             let (a, b) = (self.values[i + 3], other.values[i + 3]);
             a + (b - a) * weight
         });
@@ -110,18 +132,20 @@ impl JointDelta {
                 ((1. - w) * f64::from(self.factor[i]) + w * f64::from(other.factor[i])) as f32
             })
         };
-        let local = if !self.has_rotation() && !other.has_rotation() && factor == [1.; 3] {
-            rest
-        } else {
-            let scale = std::array::from_fn(|i| scale[i] * factor[i]);
-            let rotation = self
-                .rotation()
+        let rotate = self.has_rotation() || other.has_rotation();
+        let xyzw = (rotate || factor != [1.; 3]).then(|| {
+            self.rotation()
                 .normalize()
                 .slerp(other.rotation().normalize(), weight)
-                .normalize();
-            unscaled.compose(Affine::from_trs([0.; 3], rotation.to_array(), scale)?)?
+                .normalize()
+                .to_array()
+        });
+        let delta = Self {
+            values: [0., 0., 0., x, y, z],
+            xyzw,
+            factor,
         };
-        Self::translate(local, offset)
+        Ok((delta, rotate))
     }
 
     fn translate(local: Affine, [tx, ty, tz]: [f32; 3]) -> Result<Affine, RigError> {

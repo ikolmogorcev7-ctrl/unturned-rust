@@ -107,10 +107,11 @@ impl CaptureMesh {
     pub(crate) fn record_step_motion(
         &mut self,
         moving: bool,
+        sprinting: bool,
         timing: native_engine::motion_audio::FootstepTiming,
     ) {
         if let MeshOutput::Clip(player) = &mut self.output {
-            player.record_step_motion(moving, timing);
+            player.record_step_motion(moving, sprinting, timing);
         }
     }
 
@@ -478,7 +479,7 @@ fn capture_identity(source: &ObjectIdentity) -> Result<ObjectIdentity> {
 
 enum Motion<'a> {
     Swing(SwingSpec),
-    Clip(&'a [u8], Option<&'a [u8]>),
+    Clip(&'a [u8], Option<&'a [u8]>, Option<&'a [u8]>),
 }
 
 pub(super) fn select_for_capture(
@@ -505,7 +506,28 @@ pub(super) fn select_for_clip(
     bytes: &[u8],
     walk: Option<&[u8]>,
 ) -> Result<CaptureMesh> {
-    select_world_motion(cache, root, skin_ordinal, Some(Motion::Clip(bytes, walk)))
+    select_world_motion(
+        cache,
+        root,
+        skin_ordinal,
+        Some(Motion::Clip(bytes, walk, None)),
+    )
+}
+
+pub(super) fn select_for_locomotion(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+    idle: &[u8],
+    walk: &[u8],
+    run: &[u8],
+) -> Result<CaptureMesh> {
+    select_world_motion(
+        cache,
+        root,
+        skin_ordinal,
+        Some(Motion::Clip(idle, Some(walk), Some(run))),
+    )
 }
 
 fn select_world_motion(
@@ -554,9 +576,10 @@ fn select_mesh(
                 evaluated.definition,
                 evaluated.candidate,
             )?)),
-            Motion::Clip(bytes, walk) => MeshOutput::Clip(Box::new(clip::ClipPlayer::new(
+            Motion::Clip(bytes, walk, run) => MeshOutput::Clip(Box::new(clip::ClipPlayer::new(
                 bytes,
                 walk,
+                run,
                 cache,
                 evaluated.definition,
                 evaluated.candidate,

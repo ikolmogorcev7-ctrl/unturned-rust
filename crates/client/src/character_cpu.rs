@@ -267,6 +267,7 @@ pub(crate) fn prepare_world(
     swing: Option<SwingSpec>,
     clip: Option<&ClipFile>,
     walk: Option<&ClipFile>,
+    run: Option<&ClipFile>,
 ) -> Result<CaptureMesh, String> {
     if let Some(idle) = clip {
         if swing.is_some() {
@@ -274,7 +275,22 @@ pub(crate) fn prepare_world(
         }
         let bytes = idle.read("idle")?;
         let second = walk.map(|file| file.read("walk")).transpose()?;
+        if let Some(run) = run {
+            let walk_bytes = second.as_deref().ok_or("Run clip requires a walk clip")?;
+            let run_bytes = run.read("run")?;
+            return bridge::select_for_locomotion(
+                cache,
+                root,
+                skin_ordinal,
+                &bytes,
+                walk_bytes,
+                &run_bytes,
+            );
+        }
         return bridge::select_for_clip(cache, root, skin_ordinal, &bytes, second.as_deref());
+    }
+    if run.is_some() {
+        return Err("Run clip requires idle and walk clips".into());
     }
     if walk.is_some() {
         return Err("Walk clip requires an idle clip".into());

@@ -231,6 +231,7 @@ fn blend_short_arc_preserves_parent_offsets_signed_scales_and_exact_endpoints() 
         assert!((got - expected).abs() < 1e-5);
     }
     for (weight, endpoint) in [(0., a), (1., b)] {
+        assert_eq!(a.blend(b, weight).unwrap(), endpoint);
         assert_eq!(
             mix(weight).unwrap().to_cols().map(f32::to_bits),
             endpoint
@@ -242,5 +243,64 @@ fn blend_short_arc_preserves_parent_offsets_signed_scales_and_exact_endpoints() 
     }
     for bad in [f32::NAN, -0.01, 1.1, f32::INFINITY] {
         assert!(mix(bad).is_err());
+        assert!(a.blend(a, bad).is_err());
     }
+}
+
+#[test]
+fn nested_gait_blend_applies_rest_scale_once_and_keeps_parent_space_offsets() {
+    use super::JointDelta;
+    use crate::rig::Affine;
+    let walk = JointDelta {
+        values: [0., 0., 170., 2., 4., -1.],
+        factor: [1., 1., 2.],
+        ..JointDelta::default()
+    };
+    let run = JointDelta {
+        values: [0., 0., 0., 6., 0., 3.],
+        xyzw: Some(glam::Quat::from_rotation_z((-170_f32).to_radians()).to_array()),
+        factor: [3., 1., 2.],
+    };
+    let gait = walk.blend(run, 0.5).unwrap();
+    assert_eq!(gait.translation(), [4., 2., 1.]);
+    assert_eq!(gait.scale_factor(), [2., 1., 2.]);
+    assert!(gait.xyzw().unwrap()[2].abs() > 0.99999);
+    let scale = [-2., 3., 1.];
+    let basis = |s| Affine::from_trs([5., 1., 2.], [0., 0., 0., 1.], s).unwrap();
+    let idle = JointDelta {
+        values: [0., 0., 90., 0., 0., 0.],
+        ..JointDelta::default()
+    };
+    let local = idle
+        .blend_local(gait, 0.5, basis(scale), basis([1.; 3]), scale)
+        .unwrap();
+    // The local point scales to (-3, 0, 1.5), then rotates 135 degrees around Z.
+    let p = local.transform_point([1., 0., 1.]).unwrap();
+    let h = 3. * std::f32::consts::FRAC_1_SQRT_2;
+    for (actual, expected) in p.into_iter().zip([7. + h, 2. - h, 4.]) {
+        assert!((actual - expected).abs() < 1e-5);
+    }
+}
+
+#[test]
+fn blend_keeps_translation_only_rest_bits_and_tiny_scale_endpoints() {
+    use super::JointDelta;
+    use crate::rig::Affine;
+    let a = JointDelta::default();
+    let mut b = JointDelta {
+        values: [0., 0., 0., 0., 8., 0.],
+        ..a
+    };
+    let mut cols = Affine::IDENTITY.to_cols();
+    cols[1] = -0.;
+    let rest = Affine::from_cols(cols).unwrap();
+    let moved = a
+        .blend_local(b, 0.25, rest, Affine::IDENTITY, [1.; 3])
+        .unwrap();
+    cols[13] = 2.;
+    assert_eq!(moved.to_cols().map(f32::to_bits), cols.map(f32::to_bits));
+    assert_eq!(a.blend(b, 0.25).unwrap().xyzw(), None);
+    b.factor = [f32::MIN_POSITIVE; 3];
+    assert_eq!(a.blend(b, 1.).unwrap().scale_factor(), b.factor);
+    assert!(a.blend(b, 1_f32.next_down()).unwrap().scale_factor()[0] > 0.);
 }
