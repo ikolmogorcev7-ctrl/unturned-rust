@@ -18,12 +18,12 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-033"
+        "CONTENT-034"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-033.md",
-        "docs/agents/agent-2/content033/checks.json"
+        "docs/agents/agent-2/CONTENT-034.md",
+        "docs/agents/agent-2/content034/checks.json"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -73,7 +73,8 @@
         "docs/agents/agent-2/CONTENT-031.md",
         "crates/assets/examples/compose_surface.rs",
         "crates/assets/examples/compose_surface/tests.rs",
-        "docs/agents/agent-2/CONTENT-032.md"
+        "docs/agents/agent-2/CONTENT-032.md",
+        "docs/agents/agent-2/CONTENT-033.md"
       ],
       "denied_prefixes": [
         "crates/assets/src/cache/",
@@ -108,7 +109,8 @@
         "docs/agents/agent-2/content029/",
         "docs/agents/agent-2/content030/",
         "docs/agents/agent-2/content031/",
-        "docs/agents/agent-2/content032/"
+        "docs/agents/agent-2/content032/",
+        "docs/agents/agent-2/content033/"
       ]
     },
     {
@@ -116,15 +118,15 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-034"
+        "GPU-035"
       ],
       "allowed_prefixes": [
         "crates/client/src/character_capture.rs",
-        "crates/client/src/character_capture/gesture_mask.rs",
-        "crates/client/src/character_capture/gesture_mask/tests.rs",
+        "crates/client/src/character_capture/gesture_clock.rs",
+        "crates/client/src/character_capture/gesture_clock/tests.rs",
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-034.md",
-        "docs/agents/agent-3/gpu034/checks.json"
+        "docs/agents/agent-3/GPU-035.md",
+        "docs/agents/agent-3/gpu035/checks.json"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
@@ -204,7 +206,10 @@
         "docs/agents/agent-3/GPU-032.md",
         "crates/client/src/camera/third.rs",
         "crates/client/src/camera/third/regressions.rs",
-        "docs/agents/agent-3/GPU-033.md"
+        "docs/agents/agent-3/GPU-033.md",
+        "crates/client/src/character_capture/gesture_mask.rs",
+        "crates/client/src/character_capture/gesture_mask/tests.rs",
+        "docs/agents/agent-3/GPU-034.md"
       ],
       "denied_prefixes": [
         "docs/agents/agent-3/gpu012/",
@@ -242,7 +247,8 @@
         "crates/client/src/renderer/character/",
         "crates/client/src/character_capture/surface_gpu_tests/",
         "docs/agents/agent-3/gpu032/",
-        "docs/agents/agent-3/gpu033/"
+        "docs/agents/agent-3/gpu033/",
+        "docs/agents/agent-3/gpu034/"
       ]
     }
   ]

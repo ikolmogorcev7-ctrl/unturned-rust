@@ -182,10 +182,12 @@ SDK и соответствующего официального контент�
   [Отчёт](docs/reports/2026-12-16-integration-31.json). CONTENT-031 (PR63) и GPU-032 (PR62) закрыты.
   INT032 принят на `083f7a7b`, CI 49582894135 (4/4) и 49582874713 (3/3).
   [Отчёт](docs/reports/2026-12-16-integration-32.json). CONTENT-032 (PR64) и GPU-033 (PR65) закрыты.
+  INT033 принят на `c7ad7ed0`, CI 49601437061 (4/4). Последний PR меняет только документацию.
+  [Отчёт](docs/reports/2026-12-16-integration-33.json). CONTENT-033 (PR67) и GPU-034 (PR66) закрыты.
   Новые назначения запускает ведущий после CI сообщением с полным SHA.
-  №2 — [CONTENT-033](docs/assignments/CONTENT-033.md). В Git только три документа.
+  №2 — [CONTENT-034](docs/assignments/CONTENT-034.md). В Git только три документа.
   Клипы из предоставленных материалов остаются локально в новом outputs агента.
-  №3 — [GPU-034](docs/assignments/GPU-034.md), только gesture_mask, его тесты
+  №3 — [GPU-035](docs/assignments/GPU-035.md), только gesture_clock, его тесты
   и регистрация под cfg(test) в character_capture.rs. Подключение выполняет ведущий.
   Остальной код закрыт. Точные пути заданы в tools/agent-scopes.json.
   Локальный выпуск и файл запуска на рабочем столе меняет только ведущий.
