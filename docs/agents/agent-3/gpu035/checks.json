@@ -1,0 +1,90 @@
+{
+  "task": "GPU-035",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "initial_clean_head": "6f8364142a5d68550ce8de6ce418097e99c82f949f8b8ea6747602b902358cc9",
+  "base": "bef24d7c3c86aa44d238a1d9a3ac4640c9d39ccfd1929561730ab1a02d41f311",
+  "verified_source": "d92851e0405eb52485dc9c71477c376da6ec5f29d07a5c88d8cbb8f205b1b1ad",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "root": "Assets/Runtime/Assembly-CSharp/Unturned/",
+    "supplied_copy_matches_pinned_git_blobs": true,
+    "blobs": {
+      "Characters/CharacterAnimator.cs": {
+        "sha1": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "lines": "159-200"
+      },
+      "Player/PlayerAnimator.cs": {
+        "sha1": "7e933318d86569161aa85a39849de65288724abf",
+        "lines": "769-777"
+      }
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::gesture_clock::')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--no-deps','--','-D','warnings')",
+    "apply_format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client')"
+  },
+  "local": {
+    "platform": "Windows, CPU only",
+    "environment_probe": "PASS",
+    "format": "PASS",
+    "clippy": "PASS",
+    "registration_only_and_mask_unchanged": "PASS",
+    "tests": {
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 412,
+      "log_sha256": "3e495d40f1e18d44cb8ac4dea110fab7a929a3bf068bf93820f599f7a7b5c10e"
+    }
+  },
+  "native_policy": {
+    "simulation_hz": 60,
+    "duration_ticks": "1..=60000",
+    "alpha": "finite 0..=1",
+    "visible_interval": "closed, unless stopped or replaced at a boundary",
+    "history": "current and predecessor of latest effective boundary",
+    "sample_clock": "completed == 0 ? 0 : completed - 1 + alpha",
+    "last_fraction_rounding": "preceding f32 when Once would round up to duration"
+  },
+  "authored_checks": {
+    "engine": "BoundClip::sample",
+    "once_duration_ticks": [1, 19, 60000],
+    "rational_reference": {
+      "render_hz": [30, 60, 144],
+      "start": 7,
+      "end": 26,
+      "frames": [31, 61, 145],
+      "exact_endpoint_hits": [1, 1, 0],
+      "requests_per_frame": 2,
+      "absolute_tolerance_ticks": 0.000002
+    },
+    "interruptions": {
+      "separate_loop_ticks": 4,
+      "replacement_boundary": 3,
+      "stop_boundary": 6,
+      "checked_phases": [2.5, 3, 0, 1.5, 2, 2.5]
+    },
+    "additional": [
+      "same-id restart",
+      "foreign stop",
+      "same-boundary cancellation",
+      "reset and new time origin",
+      "invalid duration, alpha and reversed command order",
+      "smallest positive f32 after endpoint",
+      "start and sample at u64::MAX"
+    ]
+  },
+  "not_run_locally": [
+    "full workspace and release (GitHub CI)",
+    "SDK or game runtime",
+    "actual player or animation assets",
+    "gesture mask and gait blending",
+    "GPU, window or visual playback",
+    "timing benchmarks"
+  ]
+}
