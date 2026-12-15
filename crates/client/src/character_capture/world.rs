@@ -1,5 +1,7 @@
 //! Fixed or player-following views for live previews and bounded captures. The controller, eye
 //! queries and audio listener keep using the normal first-person simulation.
+#[cfg(test)]
+mod contact_probe;
 mod inputs;
 use super::ground_motion::{GroundBlend, GroundMotion};
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
