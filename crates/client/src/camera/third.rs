@@ -146,6 +146,8 @@ impl Follow {
 }
 
 #[cfg(test)]
+mod regressions;
+#[cfg(test)]
 mod tests {
     use super::*;
     fn frame(dt: f32) -> Frame<'static> {
