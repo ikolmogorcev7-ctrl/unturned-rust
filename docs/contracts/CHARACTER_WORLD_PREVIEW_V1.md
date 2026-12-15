@@ -179,3 +179,9 @@ WASD moves the player. Esc exits. An optional `--frames N` permits a finite smok
 ### Steps and sound
 
 Add `--character-step-sync` to a pinned preview with both loops and [two known contact times](NATIVE_JOINT_CLIP_V1.md#two-contact-preview-timing). Without a bank the simulation still issues step requests. Only live previews may opt into the existing scene audio via `--scene`, `--audio-bank`, `--collision-surfaces`, `--effective-surfaces` and `--terrain-surfaces` from the same scene. The explicit test override for surface selection remains available. The listener follows the player, even with a fixed visual observer. The PNG path still rejects a bank. See [measurements](../reports/2026-12-15-step-sync.json).
+
+### Optional run loop
+
+Schema 1 accepts an optional `run_sha256` for the fixed sibling `run.json`. It requires both earlier clips, loop playback and `--character-step-sync`. The selection digest covers all three file digests. The same 64 KiB, channel and key limits apply independently to each file. Omit the field for the existing two-clip path.
+
+Generate a test set with `python -B tools/qa/run_fixture.py NEW_DIRECTORY`. Use the printed preview key with the live command above and add `--character-step-sync`. Hold Shift while moving to sprint. See [measurements](../reports/2026-12-15-sprint.json) for the limits of the straight-line support check.

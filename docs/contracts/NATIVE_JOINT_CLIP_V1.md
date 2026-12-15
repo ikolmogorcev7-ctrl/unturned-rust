@@ -181,4 +181,10 @@ Targeted filters are `animation_clip::vector::` in native-engine and `character_
 
 The audio observer reports a request, a clock restart without a step, or seconds left. The client spreads the remaining swing over the fixed intervals up to the strict deadline. On a request, the last point of the tick reaches the marker even if playback is unavailable. A pause holds the phase until a silent deadline or handled landing settles the foot at the nearest planted pose. This prevents a nearly complete swing stretching across a fresh period. Sampling interpolates within each tick, including the wrap. Rendering again never advances the timer. The report adds `walk.phase_source = "footstep_requests"` after the first timed tick.
 
-This diagnostic implementation shares one authored cycle between both speeds. The signed foot trajectory, ground slip, a separate running clip and acoustic output timing need independent validation.
+With two clips the preview shares one authored movement between both speeds. Ground slip and acoustic output timing need independent validation.
+
+## Walk and sprint transitions
+
+The pinned SDK selects moving states in PlayerAnimator.cs lines 932–1014 and uses a 0.25 s crossfade in CharacterAnimator.cs lines 11 and 145–153. The preview uses its own linear envelope and shared phase. A fully idle start fades directly into the requested gait. A stop freezes the gait ratio as movement fades out. A change during movement adjusts the ratio by 1/15 each tick.
+
+When run.json is present both loops sample the same fraction of a cycle, even at different durations. Local movements are blended before applying the idle transition and rest transform. Missing joints contribute rest. Zero-weight inputs are skipped. The binding table is built once. A failed sample retains the entire previous publication, including reported times and weights. The optional run object and the walk object each report their effective weight. Idle receives the remainder. This transition has no independent upper-body layer.
