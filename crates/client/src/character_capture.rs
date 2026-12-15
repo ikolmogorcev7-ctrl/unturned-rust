@@ -5,6 +5,8 @@ mod surface;
 #[cfg(test)]
 mod surface_gpu_tests;
 mod surface_input;
+#[cfg(test)]
+mod surface_light;
 mod window;
 pub(crate) mod world;
 

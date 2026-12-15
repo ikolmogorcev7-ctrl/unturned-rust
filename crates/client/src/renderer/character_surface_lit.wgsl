@@ -1,0 +1,40 @@
+// Optional two-sided flat lighting for the diagnostic character surface.
+struct Push {
+    mvp: mat4x4<f32>,
+    light: vec4<f32>, // xyz: unit direction toward source in model space, w: ambient
+}
+var<push_constant> push: Push;
+@group(0) @binding(0) var colour: texture_2d_array<f32>;
+@group(0) @binding(1) var colour_sampler: sampler;
+
+struct VertexOut {
+    @builtin(position) position: vec4<f32>,
+    @location(0) uv: vec2<f32>,
+    @location(1) local_position: vec3<f32>,
+}
+
+@vertex
+fn vs_main(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>) -> VertexOut {
+    return VertexOut(push.mvp * vec4<f32>(position, 1.0), uv, position);
+}
+
+@fragment
+fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
+    // Sample and differentiate in uniform control flow. Naga flips clip Y
+    // once, and the Vulkan viewport has positive height. In RH view space
+    // screen down is -Y, right is +X, hence down x right points to the eye.
+    // The interpolated plane is independent of the triangle's index order.
+    let texel = textureSample(colour, colour_sampler, in.uv, 0);
+    let face = cross(dpdy(in.local_position), dpdx(in.local_position));
+    let length_squared = dot(face, face);
+    var direct = 0.0;
+    // Only positive normal f32 lengths are safe under flush-to-zero.
+    if length_squared >= 1.1754944e-38 && length_squared <= 3.4028234e38 {
+        let normal = face * inverseSqrt(length_squared);
+        direct = max(dot(normal, push.light.xyz), 0.0);
+    }
+    let ambient = push.light.w;
+    let factor = ambient + (1.0 - ambient) * direct;
+    // Both sRGB conversions belong to the texture and attachment formats.
+    return vec4<f32>(texel.rgb * factor, 1.0);
+}
