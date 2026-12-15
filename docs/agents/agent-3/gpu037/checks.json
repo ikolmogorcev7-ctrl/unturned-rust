@@ -1,0 +1,99 @@
+{
+  "task": "GPU-037",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "initial_clean_head": "95294faeac95a50f1e86a6f5333b6a218a3f79c0216eea3408220d4b271cbe5a",
+  "base": "c4efde4792c8094cda3deca5b340531919ade4787e46aa128a6677191d44a649",
+  "verified_source": "97eda42f39457456199a809c9d5a64aa229b1a6997444f31b21219efb0b9d0fe",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "root": "Assets/Runtime/Assembly-CSharp/Unturned/",
+    "supplied_copy_matches_pinned_git_blobs": true,
+    "blobs": {
+      "Characters/HumanAnimator.cs": {
+        "sha1": "96c1aaa934a85aff2c052c94d88153de51abe965",
+        "lines": "29-76"
+      },
+      "Characters/CharacterAnimator.cs": {
+        "sha1": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "lines": "36-63,140-143,159-211"
+      },
+      "Player/PlayerAnimator.cs": {
+        "sha1": "7e933318d86569161aa85a39849de65288724abf",
+        "lines": "334-351,769-777,1017-1049,1387-1391,1709-1710"
+      }
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "apply_format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client')",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::look_pose::','--','--nocapture','--test-threads=1')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--no-deps','--','-D','warnings')"
+  },
+  "local": {
+    "platform": "Windows, CPU only",
+    "environment_probe": "PASS",
+    "format": "PASS",
+    "clippy": "PASS",
+    "registration_only_and_gesture_modules_unchanged": "PASS",
+    "tests": {
+      "passed": 14,
+      "new": 6,
+      "unchanged_gpu036": 8,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 429,
+      "log_sha256": "4b6b6799376f32bc3876a284adb5dd0732c409e934ea91227d1aacabdc64ec93"
+    },
+    "hierarchy": {
+      "source": "Authored poses, source-space f64 matrix reparenting, unsigned Euler X via asin",
+      "strides": 2,
+      "clips": [
+        "Salute",
+        "Wave"
+      ],
+      "poses_per_stride_per_clip": 8,
+      "poses": 32,
+      "transforms": 256,
+      "points_per_transform": 2,
+      "unit_axes_per_transform": 3,
+      "metric": "Euclidean distance",
+      "max_point_m": 1.678970847e-7,
+      "point_limit_m": 0.000005,
+      "max_axis": 2.281791415e-7,
+      "axis_limit": 0.000005
+    },
+    "additional_checks": {
+      "reads_before_stop": 64,
+      "returned_to_gpu036_on_stop": true,
+      "local_x_degrees_both_signs_accepted": [
+        89,
+        91
+      ],
+      "local_x_degrees_both_signs_rejected": [
+        89.99,
+        90,
+        90.01
+      ],
+      "bad_scale_cases": 36,
+      "invalid_last_root_and_retry": "PASS"
+    }
+  },
+  "scope": {
+    "input": "One fresh mixed pose, existing look state and displayed clip playing flag",
+    "output": "GPU-036 plus optional full replacement locals for left shoulder, right shoulder and Spine_Hook",
+    "scale": "Positive uniform with verified shear-free ancestors. Synthetic scales 0.75 to 1.5.",
+    "reject_if_abs_cos_local_x_at_most": 0.001,
+    "gate": "cfg(test)",
+    "not_run_locally": [
+      "Unity comparison",
+      "Game clips or real player",
+      "Vulkan",
+      "Replacement jerk reproduction",
+      "FPS",
+      "Workspace checks and release"
+    ]
+  }
+}
