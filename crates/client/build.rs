@@ -10,6 +10,10 @@ fn main() {
     compile_skin_draw("src/renderer/skin_draw.wgsl");
     compile("src/renderer/character.wgsl", "character_");
     compile("src/renderer/character_surface.wgsl", "character_surface_");
+    compile(
+        "src/renderer/character_surface_lit.wgsl",
+        "character_surface_lit_",
+    );
 }
 
 fn compile_skin_draw(path: &str) {
