@@ -178,11 +178,14 @@ SDK и соответствующего официального контент�
   CONTENT-029 (PR59) и GPU-030 (PR58) закрыты. Повторно их не выдавать.
   INT030 принят на `4075e84d`, CI 49518757568 (4/4) и 49518740902 (3/3).
   [Отчёт](docs/reports/2026-12-15-integration-30.json). CONTENT-030 (PR60) и GPU-031 (PR61) закрыты.
+  INT031 принят на `f250491c`, CI 49535174760 (4/4) и 49535164430 (3/3).
+  [Отчёт](docs/reports/2026-12-16-integration-31.json). CONTENT-031 (PR63) и GPU-032 (PR62) закрыты.
   Новые назначения запускает ведущий после CI сообщением с полным SHA.
-  №2 — [CONTENT-031](docs/assignments/CONTENT-031.md), только пример compose_surface и его тесты.
-  №3 — [GPU-032](docs/assignments/GPU-032.md), только новый расчёт ground_motion, его тесты
-  и регистрация под cfg(test) в character_capture.rs. Подключение в клиент выполняет ведущий.
-  В остальном прежние модули, тесты и шейдеры закрыты. Точные пути заданы в tools/agent-scopes.json.
+  №2 — [CONTENT-032](docs/assignments/CONTENT-032.md), только пример compose_surface и его тесты.
+  №3 — [GPU-033](docs/assignments/GPU-033.md), только camera/third/regressions.rs,
+  регистрация тестов и устранение воспроизведённого дрожания у порога в camera/third.rs.
+  Остальной код закрыт. Точные пути заданы в tools/agent-scopes.json.
+  Локальный выпуск и файл запуска на рабочем столе меняет только ведущий.
 
   Условия ниже относятся к выполненным заданиям от `dfa40aa8` (533 проверки прав).
   [Отчёт INT016](docs/reports/2026-12-13-integration-16.json).

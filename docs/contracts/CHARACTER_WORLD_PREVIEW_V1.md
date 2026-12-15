@@ -182,7 +182,7 @@ Add `--character-step-sync` to a pinned preview with both loops and [two known c
 
 ### Optional run loop
 
-Schema 1 accepts an optional `run_sha256` for the fixed sibling `run.json`. It requires both earlier clips, loop playback and `--character-step-sync`. The selection digest covers all three file digests. The same 64 KiB, channel and key limits apply independently to each file. Omit the field for the existing two-clip path.
+Schema 1 accepts an optional `run_sha256` for the fixed sibling `run.json`. For the three-clip mode it requires both earlier clips, loop playback and `--character-step-sync`. The selection digest covers all three file digests. The same 64 KiB, channel and key limits apply independently to each file. Omit the field for the existing two-clip path.
 
 Generate a test set with `python -B tools/qa/run_fixture.py NEW_DIRECTORY`. Use the printed preview key with the live command above and add `--character-step-sync`. Hold Shift while moving to sprint. See [measurements](../reports/2026-12-15-sprint.json) for the limits of the straight-line support check.
 
@@ -191,3 +191,17 @@ Generate a test set with `python -B tools/qa/run_fixture.py NEW_DIRECTORY`. Use 
 Use `--character-light=0.65,0.82,-0.36,0.34` with a pinned textured preview. The first three finite components point toward the light in world space. A nonzero direction is normalized once and transformed into the local frame with the same yaw as the model at each draw. The last component is ambient light in [0, 1]. Omitting the option preserves the unlit path.
 
 For the authored single-mesh example, run `python -B tools/qa/courier_surface.py NEW_DIR` under the agent outputs directory. Follow [the composition example](../agents/agent-2/CONTENT-030.md) using the returned generation and UV digest, the generated positions and UV files, width 320, height 32, `--base base.raw --layer jacket.raw --layer pants.raw` with the paths resolved inside NEW_DIR, and the directory name for `--output-dir`. Run `python -B tools/qa/courier_surface.py NEW_DIR --finish` to check the assembled output independently and pin the preview. Use the printed key with step sync for the run loop. See [measurements and separate static cache check](../reports/2026-12-15-integration-30.json).
+
+## Seven ground cycles
+
+Schema 1 can also pin `crouch_idle_sha256`, `crouch_move_sha256`, `prone_idle_sha256` and `prone_move_sha256`. Any one requires all four plus idle, walk and run. Each digest names a fixed sibling by replacing the suffix `_sha256` with `.json`. Keep the same preview digest and individual file checks as above. All seven clips must loop and bind to the same skeleton.
+
+This mode uses native simulation ticks. Omit `--character-step-sync`. The client chooses from the actual stance, movement request and effective sprint state, then blends from the current mix over 15 ticks at 60 Hz. It evaluates active tracks and commits the resulting pose once. Ground cycles supply no explicit markers for the audio system. The older two- and three-clip modes retain their timing rules.
+
+## On-foot camera
+
+With a pinned preview, replace `--character-observer` with one of `--player-view right`, `--player-view left` or `--player-view first`. The desktop configuration uses `--character-live --player-view right --width 3440 --height 1440 --uncapped`. H toggles perspective. Q and E select the left and right shoulders in third person. The view offset leaves the movement yaw intact. The initial vertical field of view is 100 degrees for the reference framing at this aspect ratio.
+
+The camera checks a 0.39 m sphere along the path from the stance pivot to the requested eye, up to 2 m. The closest obstacle limits the distance immediately. Recovery follows the newly checked path gradually. Below 0.62 m the player sees the first-person view with the local body hidden, retaining the selected shoulder. The report records the last view and counts constrained and hidden frames. Hidden frames include both explicit first-person selection and clearance fallback.
+
+For a finite scripted run add `--player-smoke --view-smoke --frames 64 --smoke-move-ticks 84 --stance-smoke prone --recreate-at-frame 30`. A separate `--smoke-walk` option exercises walking with the player script. [Local camera and motion measurements](../reports/2026-12-16-integration-31.json) cover the Tutorial test route and individual ground cycles. They do not measure foot contact accuracy, manual input latency or performance on older hardware.
