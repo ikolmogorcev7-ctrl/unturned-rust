@@ -126,3 +126,31 @@ Before creating a window, decode and hash one bounded UV byte slice, check the p
 1. Run `python -B tools/qa/surface_fixture.py --rig pair OUTPUT` with a fresh agent output directory. It emits positions.bin, mesh.uv and colour.rgba. Its JSON provides the independently generated generation, colour_sha256 and image_sha256 array.
 2. Run the release client under the GPU wrapper with validation, one mesh ordinal at a time, root 0, `--character-observer=0,1.3,14,0,1.3,10`, the four flags above, a fresh PNG name and `--width 512 --height 384 --player-smoke --smoke-move-ticks 1 --frames 12 --recreate-at-frame 6`. Save stdout as JSON. For the second pose add `--character-pose-swing 1,z,60,12`.
 3. Run `python -B tools/qa/verify_surface.py REPORT PNG --ordinal 0 --angle 60` with the actual ordinal and angle (0 or 60). The independent pixel calculation excludes ambiguous triangle and texel boundaries. See [measurements](../reports/2026-12-15-integration-27.json) for the controls on both devices. The walking smoke run uses another fixture and has no independent pixel oracle.
+
+## Pinned preview selection
+
+`--character-preview PATH --character-preview-sha256 HEX64` selects a complete mesh, surface and optional motion set instead of the individual character flags. Continue to pass `--character-observer`, `--frames` and `--character-png` separately. The renderer defaults to 512 × 384. The descriptor cannot override window, observer, output or scene settings.
+
+The caller supplies a trusted digest of the exact JSON file. The client reads at most 4,096 bytes and hashes that same buffer before parsing. Use a single UTF-8 JSON object with unique named fields. Unknown keys, positional arrays, nulls and unsupported versions are invalid. Keys are lowercase 64-digit hexadecimal strings. The required scalar fields are `schema` (1), `root` (0–255) and `skin_ordinal` (0 or 1). The actual cache must contain the selected skin and its sole unparented root must have unit scale.
+
+| JSON field | Fixed sibling file | Check |
+| --- | --- | --- |
+| `generation` | `positions.bin` | UPOSCHR1 generation verified against the actual payload |
+| `colour_sha256` | `colour.rgba` | Entire SURFRG01 file, including its binding to the exact `mesh.uv` file |
+| `image_sha256` | Selected record in `colour.rgba` | Width, height and raw RGBA8 of the selected skin |
+| `idle_sha256` (optional) | `idle.json` | Entire native clip file, then the existing generation and track checks |
+| `walk_sha256` (optional) | `walk.json` | Same checks. Requires idle and two looping clips |
+
+All filenames are relative to the descriptor's parent directory, regardless of the working directory. No path is taken from JSON. Regular file checks follow the filesystem's normal link resolution. The caller chooses a trusted directory and supplies keys independently of untrusted data. Only named clips are opened. No new file opens, hashing or selection happen in the draw loop. With a valid descriptor the world report includes `preview_sha256`. Manual previews omit it.
+
+### Reproduce a transition
+
+Run `python -B tools/qa/preview_fixture.py --rig walker --ordinal 0 NEW_DIRECTORY`. The generator prints the expected test keys and writes all six files in a new directory. Omitting the directory prints the same keys from authored inputs without reading the files. Through the GPU wrapper, run the release client with the following arguments, replacing PATH and HEX64 with the generated preview.json path and preview_sha256 value. Choose a new PNG name for each run.
+
+```text
+--character-preview PATH --character-preview-sha256 HEX64
+--character-observer=2.1,1.35,10.55,0,0.96,9.0 --character-png preview-walk.png
+--validation --player-smoke --smoke-move-ticks 12 --frames 12 --recreate-at-frame 6
+```
+
+The final tick is 12 out of a 15-tick transition. Compare the output with the same model and explicit arguments. For a static check use `--rig pair` and either ordinal in a fresh directory, the front observer above and one movement tick. Run verify_surface.py with angle 0. See the [integration results](../reports/2026-12-15-integration-28.json).
