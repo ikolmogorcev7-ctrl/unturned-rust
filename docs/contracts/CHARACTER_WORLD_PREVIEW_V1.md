@@ -103,3 +103,26 @@ For an independent reproduction, generate the fixture above with `pose_fixture.p
 For the first line, invoke `verify_pose_swing.py fixture.json report.json frame.png --ordinal 0 --axis y --angle 40 --child-axis z --child-angle 25`. The checker uses the rest pivots from the fixture. It rotates the point about the child's rest pivot and then about the parent, independently of command order. This calculation assumes identity rest rotations and unit scales for this fixture. It is not a general rig evaluator.
 
 The parent-relative convention agrees with the public definitions of [local rotation](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Transform-localRotation.html) and [local position](https://docs.unity3d.com/6000.0/Documentation/ScriptReference/Transform-localPosition.html). These are semantic references only. The numeric checks use authored fixtures and scalar geometry. They do not compare two running engines or verify clip interpolation, blending, retargeting or root motion.
+
+## Opaque surface
+
+The optional unlit world preview takes all four flags alongside the pinned position cache, mesh ordinal, root, observer, frame limit and PNG name.
+
+| Flag | Input |
+| --- | --- |
+| `--character-uv PATH` | [UVPAIR01](UV_PAIR_STREAM_V1.md) in cache vertex order |
+| `--character-colour PATH` | SURFRG01 for all ordered meshes |
+| `--character-colour-sha256 HEX64` | Independent SHA-256 of the entire colour file |
+| `--character-image-sha256 HEX64` | Independent key of the selected image |
+
+The producer supplies the expected keys separately. Hashing an unknown file and treating the result as its own trusted key defeats that check. The CPU-only diagnostic still accepts UV alone with frame nodes and generation. World preview without these four options uses the existing tint.
+
+SURFRG01 starts with eight ASCII magic bytes, the 32-byte position generation, SHA-256 of the complete UV file including its trailer, and a u32 record count. Each record contains its zero-based ordinal, width and height as u32, the 32-byte image key and tightly packed RGBA8 sRGB in top-to-bottom order. Integers are little-endian. The key hashes the encoded dimensions followed by those pixels. Every alpha byte must be 255. One or two records are allowed with at most 32 MiB of pixels total, plus a 76-byte header and 44 bytes of metadata per image. No trailing data is allowed.
+
+Before creating a window, decode and hash one bounded UV byte slice, check the pinned colour file and validate every image including unselected ones. Check the selected ordinal, identities, vertex count and image key. Only the chosen UV and pixels are copied for installation. The GPU retains a separate UV buffer and a single sRGB texture with nearest filtering and edge clamping. The vertex shader passes through UV in bind order. Only positions change with the pose. A swapchain rebuild recreates the pipeline and retains the static resources. The report distinguishes input pixel bytes from texture upload bytes including mip levels.
+
+### Reproducing the pair test
+
+1. Run `python -B tools/qa/surface_fixture.py --rig pair OUTPUT` with a fresh agent output directory. It emits positions.bin, mesh.uv and colour.rgba. Its JSON provides the independently generated generation, colour_sha256 and image_sha256 array.
+2. Run the release client under the GPU wrapper with validation, one mesh ordinal at a time, root 0, `--character-observer=0,1.3,14,0,1.3,10`, the four flags above, a fresh PNG name and `--width 512 --height 384 --player-smoke --smoke-move-ticks 1 --frames 12 --recreate-at-frame 6`. Save stdout as JSON. For the second pose add `--character-pose-swing 1,z,60,12`.
+3. Run `python -B tools/qa/verify_surface.py REPORT PNG --ordinal 0 --angle 60` with the actual ordinal and angle (0 or 60). The independent pixel calculation excludes ambiguous triangle and texel boundaries. See [measurements](../reports/2026-12-15-integration-27.json) for the controls on both devices. The walking smoke run uses another fixture and has no independent pixel oracle.
