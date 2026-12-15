@@ -174,3 +174,11 @@ Replace the example generation with the pinned generation of your own rig. Each 
 Scale factors must be positive at every key and every sample the client evaluates. The engine does not certify unsampled times between keys. Overshoot beyond the component bound, zero after narrowing to f32, or a singular resulting transform aborts the pose. Both meshes, the revision and the reported sample retain the last successful state. A later valid sample may proceed. During a fade a missing offset is zero and a missing multiplier is one. Positive multipliers blend linearly before signed rest scale is applied. These rules describe native clips and synthetic verification only.
 
 Targeted filters are `animation_clip::vector::` in native-engine and `character_cpu::bridge::tests::vector::` in native-client.
+
+## Two-contact preview timing
+
+`--character-step-sync` opts a pinned idle/walk pair into a loop with alternating foot plants at half-duration and at the wrap. Use it only with clips authored for those positions. No bone search, additional sound trigger, root motion or foot locking occurs. The client follows standing ground movement intent, including blocked movement. Other stances and airborne ticks fade the walk out. The original 15-tick weight transition stays independent.
+
+The audio observer reports a request, a clock restart without a step, or seconds left. The client spreads the remaining swing over the fixed intervals up to the strict deadline. On a request, the last point of the tick reaches the marker even if playback is unavailable. A pause holds the phase until a silent deadline or handled landing settles the foot at the nearest planted pose. This prevents a nearly complete swing stretching across a fresh period. Sampling interpolates within each tick, including the wrap. Rendering again never advances the timer. The report adds `walk.phase_source = "footstep_requests"` after the first timed tick.
+
+This diagnostic implementation shares one authored cycle between both speeds. The signed foot trajectory, ground slip, a separate running clip and acoustic output timing need independent validation.
