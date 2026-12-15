@@ -128,3 +128,157 @@ fn rejects_partial_or_invalid_weights_before_advancing() {
     }
     assert_eq!(mesh.pose_sample(), before);
 }
+
+fn once_clip(cache: &PositionOnlyCharacterCache, tracks: Value) -> Vec<u8> {
+    serde_json::to_vec(&json!({
+        "schema":1,"generation":crate::character_cpu::hex(cache.generation()),
+        "duration_ticks":8,"playback":"once","tracks":tracks
+    }))
+    .unwrap()
+}
+
+fn ground_player(
+    mesh: &mut CaptureMesh,
+) -> &mut crate::character_cpu::bridge::clip::ground::Player {
+    let MeshOutput::Ground(player) = &mut mesh.output else {
+        panic!("expected a ground player")
+    };
+    player
+}
+
+#[test]
+fn replacing_a_gesture_restores_the_current_phase_and_respects_both_masks() {
+    let cache = checked(world_fixture());
+    let mut clips = cycles(&cache);
+    clips[1] = cycle(
+        &cache,
+        json!([
+            {"node":0,"channel":"tx","keys":[[0,0,0,0],[4,8,0,0],[8,0,0,0]]},
+            {"node":1,"channel":"ty","keys":[[0,1,0,0],[8,1,0,0]]}
+        ]),
+    );
+    let wave = once_clip(
+        &cache,
+        json!([
+            {"node":0,"channel":"tx","keys":[[0,10,0,0],[8,10,0,0]]},
+            {"node":1,"channel":"ty","keys":[[0,99,0,0],[8,99,0,0]]}
+        ]),
+    );
+    let salute = once_clip(
+        &cache,
+        json!([
+            {"node":1,"channel":"ty","keys":[[0,5,0,0],[8,9,0,0]]}
+        ]),
+    );
+    let walk = [0., 1., 0., 0., 0., 0., 0.];
+    for ordinal in 0..2 {
+        let mut mesh = select_for_ground(&cache, 3, ordinal, &clips).unwrap();
+        let durations = ground_player(&mut mesh)
+            .bind_gestures(
+                &cache,
+                [&wave, &salute],
+                [&[true, false, false, false], &[true, true, false, false]],
+            )
+            .unwrap();
+        assert_eq!(durations, [8, 8]);
+
+        // Vertex zero is 75% node zero and 25% node one on both skins.
+        // The first gesture contains a 99-unit channel excluded by its mask.
+        ground_player(&mut mesh)
+            .sample_layered(9, 1., walk, Some((0, 3, 0.5)))
+            .unwrap();
+        close(mesh.positions().unwrap()[0], [8.5, 2.25, -3.]);
+        assert_eq!(
+            mesh.pose_sample().unwrap()["gesture"],
+            json!({"slot":0,"time_ticks":2.5})
+        );
+
+        // The replacement includes node zero in the mask but has no curve for it.
+        // Walk t=2 contributes tx=4 even though the gesture just started.
+        ground_player(&mut mesh)
+            .sample_layered(10, 1., walk, Some((1, 0, 0.)))
+            .unwrap();
+        close(mesh.positions().unwrap()[0], [4., 3.25, -3.]);
+        let report = mesh.pose_sample().unwrap();
+        assert_eq!(report["time_ticks"][1], 2.);
+        assert_eq!(report["gesture"], json!({"slot":1,"time_ticks":0.}));
+
+        ground_player(&mut mesh)
+            .sample_layered(18, 1., walk, Some((1, 8, 1.)))
+            .unwrap();
+        close(mesh.positions().unwrap()[0], [4., 4.25, -3.]);
+        mesh.sample_ground(20, 1., walk).unwrap();
+        close(mesh.positions().unwrap()[0], [7., 2.25, -3.]);
+        assert!(mesh.pose_sample().unwrap().get("gesture").is_none());
+    }
+}
+
+#[test]
+fn bad_gesture_binding_or_sample_preserves_the_installed_pair_and_published_pose() {
+    let cache = checked(world_fixture());
+    let clips = cycles(&cache);
+    let mut mesh = select_for_ground(&cache, 3, 0, &clips).unwrap();
+    let good = once_clip(
+        &cache,
+        json!([
+            {"node":0,"channel":"tx","keys":[[0,5,0,0],[8,5,0,0]]}
+        ]),
+    );
+    let bad = once_clip(
+        &cache,
+        json!([
+            {"node":0,"channel":"tx","keys":[[0,0,0,1000000],[8,0,-1000000,0]]}
+        ]),
+    );
+    let outside = once_clip(
+        &cache,
+        json!([
+            {"node":1,"channel":"ty","keys":[[0,3,0,0],[8,3,0,0]]}
+        ]),
+    );
+    let mask: &[bool] = &[true, false, false, false];
+    let other: &[bool] = &[false, true, false, false];
+    let walk = [0., 1., 0., 0., 0., 0., 0.];
+    let player = ground_player(&mut mesh);
+    assert!(
+        player
+            .sample_layered(4, 1., walk, Some((0, 0, 0.)))
+            .is_err()
+    );
+    player
+        .bind_gestures(&cache, [&good, &bad], [mask, mask])
+        .unwrap();
+    player
+        .sample_layered(4, 1., walk, Some((0, 0, 0.)))
+        .unwrap();
+    let before = mesh.pose_sample().unwrap();
+    let points = mesh.positions().unwrap().to_vec();
+    let revision = mesh.revision().unwrap();
+    for (second, selection) in [
+        (&clips[0], mask),
+        (&good, &mask[..3]),
+        (&good, other),
+        (&outside, other),
+    ] {
+        assert!(
+            ground_player(&mut mesh)
+                .bind_gestures(&cache, [&bad, second], [mask, selection],)
+                .is_err()
+        );
+    }
+    for request in [(2, 0, 0.), (0, 0, f32::NAN), (0, 9, 0.25), (1, 4, 1.)] {
+        assert!(
+            ground_player(&mut mesh)
+                .sample_layered(5, 1., walk, Some(request))
+                .is_err()
+        );
+        assert_eq!(mesh.revision().unwrap(), revision);
+        assert_eq!(mesh.positions().unwrap(), points);
+        assert_eq!(mesh.pose_sample().unwrap(), before);
+    }
+    ground_player(&mut mesh)
+        .sample_layered(6, 1., walk, Some((0, 4, 1.)))
+        .unwrap();
+    assert_eq!(mesh.positions().unwrap(), points);
+    assert_eq!(mesh.pose_sample().unwrap()["gesture"]["time_ticks"], 4.);
+}

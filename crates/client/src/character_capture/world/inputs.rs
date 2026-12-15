@@ -22,6 +22,8 @@ pub(super) struct Inputs {
     pub run: Option<ClipFile>,
     /// Full native-time set in GroundMotion::ALL order, exclusive with the above.
     pub ground: Option<[ClipFile; 7]>,
+    /// Wave and salute, followed by the left shoulder, right shoulder and skull roots.
+    pub(super) gestures: Option<([ClipFile; 2], [u8; 3])>,
 }
 
 #[derive(Deserialize)]
@@ -50,6 +52,12 @@ struct Descriptor {
     prone_idle_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
     prone_move_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    wave_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    salute_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_roots")]
+    gesture_roots: Option<[u8; 3]>,
 }
 
 fn digest<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
@@ -59,6 +67,11 @@ fn digest<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 32], D::Error> {
 // Omit the digest for an unused clip. Explicit null is invalid.
 fn optional_digest<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[u8; 32]>, D::Error> {
     digest(d).map(Some)
+}
+
+// As with digests, only an absent field may yield None.
+fn optional_roots<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[u8; 3]>, D::Error> {
+    <[u8; 3]>::deserialize(d).map(Some)
 }
 
 impl Descriptor {
@@ -81,6 +94,23 @@ impl Descriptor {
         let keys = value.clip_keys();
         if keys[3..].iter().any(Option::is_some) && keys.iter().any(Option::is_none) {
             return Err("Character preview crouch and prone require all seven ground clips".into());
+        }
+        match (value.wave_sha256, value.salute_sha256, value.gesture_roots) {
+            (None, None, None) => {}
+            (Some(_), Some(_), Some(roots)) => {
+                if keys.iter().any(Option::is_none) {
+                    return Err("Character gestures require all seven ground clips".into());
+                }
+                let [left, right, skull] = roots;
+                if roots.contains(&value.root) || left == right || left == skull || right == skull {
+                    return Err("Gesture roots must be distinct and exclude the player root".into());
+                }
+            }
+            _ => {
+                return Err(
+                    "Character gestures require wave, salute and gesture roots together".into(),
+                );
+            }
         }
         Ok(value)
     }
@@ -130,6 +160,16 @@ impl Descriptor {
                 None,
             ),
         };
+        let gestures = self
+            .wave_sha256
+            .zip(self.salute_sha256)
+            .zip(self.gesture_roots)
+            .map(|((wave, salute), roots)| {
+                (
+                    [clip("wave.json", wave), clip("salute.json", salute)],
+                    roots,
+                )
+            });
         Inputs {
             preview_sha256: Some(hash),
             positions: dir.join("positions.bin"),
@@ -146,6 +186,7 @@ impl Descriptor {
             walk,
             run,
             ground,
+            gestures,
         }
     }
 }
@@ -203,6 +244,7 @@ impl Inputs {
             walk: args.character_walk_clip.clone().map(clip),
             run: None,
             ground: None,
+            gestures: None,
         })
     }
 }
@@ -264,6 +306,7 @@ mod tests {
             let bytes = serde_json::to_vec(&input).unwrap();
             let files = Descriptor::parse(&bytes).unwrap().inputs(dir, [3; 32]);
             assert!(files.ground.is_none());
+            assert!(files.gestures.is_none());
             assert_eq!((files.root, files.ordinal), (19, 1));
             assert_eq!(files.positions, dir.join("positions.bin"));
             let surface = files.surface.unwrap();
@@ -387,6 +430,7 @@ mod tests {
         let mut args = live_args(dir.path(), &with_clips(127));
         let files = Inputs::resolve(&args).unwrap();
         assert!(files.idle.is_none() && files.walk.is_none() && files.run.is_none());
+        assert!(files.gestures.is_none());
         for (i, (file, name)) in files
             .ground
             .unwrap()
@@ -404,6 +448,80 @@ mod tests {
                 .unwrap()
                 .contains("--character-step-sync")
         );
+    }
+
+    fn with_gestures() -> serde_json::Value {
+        let mut input = with_clips(127);
+        input["wave_sha256"] = json!("ab".repeat(32));
+        input["salute_sha256"] = json!("cd".repeat(32));
+        input["gesture_roots"] = json!([255, 0, 7]);
+        input
+    }
+
+    #[test]
+    fn gesture_files_and_branches_have_fixed_order() {
+        let dir = tempfile::tempdir().unwrap();
+        let args = live_args(dir.path(), &with_gestures());
+        let files = Inputs::resolve(&args).unwrap();
+        assert!(files.ground.is_some());
+        let ([wave, salute], roots) = files.gestures.unwrap();
+        assert_eq!(roots, [255, 0, 7]);
+        assert_eq!(wave.path, dir.path().join("wave.json"));
+        assert_eq!(wave.sha256, Some([0xab; 32]));
+        assert_eq!(salute.path, dir.path().join("salute.json"));
+        assert_eq!(salute.sha256, Some([0xcd; 32]));
+    }
+
+    #[test]
+    fn gesture_fields_are_a_complete_extension_of_the_seven_ground_clips() {
+        let valid =
+            |v: &serde_json::Value| Descriptor::parse(&serde_json::to_vec(v).unwrap()).is_ok();
+        let fields = ["wave_sha256", "salute_sha256", "gesture_roots"];
+        for mask in 1..7 {
+            let mut input = with_gestures();
+            for (i, field) in fields.iter().enumerate() {
+                if mask & (1 << i) == 0 {
+                    input.as_object_mut().unwrap().remove(*field);
+                }
+            }
+            assert!(!valid(&input), "partial gestures {mask:03b}");
+        }
+        for field in fields {
+            let mut input = with_clips(127);
+            input[field] = json!(null);
+            assert!(!valid(&input), "{field}");
+        }
+        for mask in [0, 1, 3, 7] {
+            let mut input = with_clips(mask);
+            let all = with_gestures();
+            for field in fields {
+                input[field] = all[field].clone();
+            }
+            assert!(!valid(&input), "incomplete ground set {mask}");
+        }
+    }
+
+    #[test]
+    fn malformed_gesture_keys_and_invalid_branches_are_rejected() {
+        for (field, value) in [
+            ("wave_sha256", json!(KEY.to_ascii_uppercase())),
+            ("salute_sha256", json!("ab")),
+            ("gesture_roots", json!([1, 2])),
+            ("gesture_roots", json!([1, 2, 3, 4])),
+            ("gesture_roots", json!([1, 2, 256])),
+            ("gesture_roots", json!([19, 2, 3])),
+            ("gesture_roots", json!([1, 1, 3])),
+            ("gesture_roots", json!([1, 2, 1])),
+            ("gesture_roots", json!([1, 2, 2])),
+            ("wave_path", json!("../wave.json")),
+        ] {
+            let mut input = with_gestures();
+            input[field] = value;
+            assert!(
+                Descriptor::parse(&serde_json::to_vec(&input).unwrap()).is_err(),
+                "{input}"
+            );
+        }
     }
 
     #[test]

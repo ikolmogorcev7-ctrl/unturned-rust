@@ -174,6 +174,9 @@ struct Args {
     /// Exercise both shoulders and first person during scripted capture.
     #[arg(long, hide = true, requires_all = ["player_view", "player_smoke"])]
     view_smoke: bool,
+    /// Play a pinned gesture, or replace a wave with a salute on tick 30.
+    #[arg(long, hide = true, value_enum, requires_all = ["character_preview", "player_smoke"])]
+    gesture_smoke: Option<character_capture::world::GestureSmoke>,
     /// Zero-based index in this cache, independent of any runtime LOD policy.
     #[arg(long, requires = "explicit_mesh")]
     character_skin_ordinal: Option<usize>,
@@ -1158,6 +1161,9 @@ impl App {
                 "Airborne"
             }
         );
+        if self.preview.as_ref().is_some_and(Preview::has_gestures) {
+            title.push_str(" | G wave, J salute, K cancel");
+        }
         window.set_title(&title);
         self.last_title = now;
     }
@@ -1239,6 +1245,11 @@ impl ApplicationHandler for App {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(_) => self.resized = true,
             WindowEvent::Focused(false) => {
+                if !self.args.player_smoke
+                    && let Some(preview) = &mut self.preview
+                {
+                    preview.clear_gesture();
+                }
                 self.keys.clear();
                 self.jump_pending = false;
                 self.stance_controls.cancel_keys();
@@ -1270,8 +1281,12 @@ impl ApplicationHandler for App {
                         return;
                     }
                     if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
-                        if pressed && let Some(preview) = &mut self.preview {
-                            preview.camera_key(key);
+                        if pressed
+                            && let Some(preview) = &mut self.preview
+                            && let Err(error) = preview.press(key, self.player_ticks)
+                        {
+                            self.fail(event_loop, error);
+                            return;
                         }
                         let stance_key = match key {
                             KeyCode::KeyX => Some(StanceKey::Crouch),

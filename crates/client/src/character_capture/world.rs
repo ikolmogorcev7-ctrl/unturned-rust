@@ -2,6 +2,9 @@
 //! queries and audio listener keep using the normal first-person simulation.
 #[cfg(test)]
 mod contact_probe;
+mod gestures;
+pub(crate) use gestures::GestureSmoke;
+use gestures::Gestures;
 mod inputs;
 use super::ground_motion::{GroundBlend, GroundMotion};
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
@@ -67,6 +70,7 @@ struct Capture {
 pub(crate) struct Preview {
     mesh: CaptureMesh,
     ground: Option<GroundBlend>,
+    gestures: Option<Gestures>,
     preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
@@ -112,7 +116,7 @@ impl Preview {
             .ground
             .as_ref()
             .map(|_| GroundBlend::new(GroundMotion::IdleStand));
-        let mesh = if let Some(clips) = &inputs.ground {
+        let mut mesh = if let Some(clips) = &inputs.ground {
             character_cpu::prepare_ground(&cache, inputs.root, inputs.ordinal, clips)?
         } else {
             character_cpu::prepare_world(
@@ -124,6 +128,19 @@ impl Preview {
                 inputs.walk.as_ref(),
                 inputs.run.as_ref(),
             )?
+        };
+        let gestures = match &inputs.gestures {
+            Some((files, roots)) => Some(Gestures::prepare(
+                &cache,
+                &mut mesh,
+                files,
+                *roots,
+                args.gesture_smoke,
+            )?),
+            None if args.gesture_smoke.is_some() => {
+                return Err("Gesture smoke requires both gesture clips".into());
+            }
+            None => None,
         };
         let surface = inputs
             .surface
@@ -151,6 +168,7 @@ impl Preview {
         Ok(Some(Self {
             mesh,
             ground,
+            gestures,
             preview_sha256: inputs.preview_sha256,
             surface,
             observer,
@@ -180,10 +198,24 @@ impl Preview {
         Ok(())
     }
 
-    pub(crate) fn camera_key(&mut self, code: KeyCode) {
+    pub(crate) fn press(&mut self, code: KeyCode, ticks: u64) -> Result<()> {
         if let Some(camera) = &mut self.follow {
             camera.press(code);
         }
+        if let Some(layer) = &mut self.gestures {
+            layer.press(code, ticks)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn clear_gesture(&mut self) {
+        if let Some(layer) = &mut self.gestures {
+            layer.reset();
+        }
+    }
+
+    pub(crate) fn has_gestures(&self) -> bool {
+        self.gestures.is_some()
     }
 
     pub(crate) fn update_camera(&mut self, frame: Frame<'_>, script: Option<u64>) {
@@ -249,7 +281,11 @@ impl Preview {
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         if let Some(blend) = &self.ground {
             let weights = blend.sample(alpha).ok_or("Invalid ground pose fraction")?;
-            self.mesh.sample_ground(ticks, alpha, weights)?;
+            if let Some(layer) = &self.gestures {
+                layer.sample(&mut self.mesh, ticks, alpha, weights)?;
+            } else {
+                self.mesh.sample_ground(ticks, alpha, weights)?;
+            }
         } else {
             self.mesh.sample_pose(ticks, alpha)?;
         }

@@ -1,8 +1,6 @@
 //! One-shot capture of one CPU-deformed mesh. All inputs are in native space.
 mod artifact;
-#[cfg(test)]
 mod gesture_clock;
-#[cfg(test)]
 mod gesture_mask;
 mod ground_motion;
 mod image;

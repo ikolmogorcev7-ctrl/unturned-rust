@@ -1,4 +1,5 @@
 //! Native-time stance cycles. Bind once and sample only visible contributions.
+mod gestures;
 use super::{
     BoundClip, Candidate, JointDelta, NativeRigDefinition, Playback, PositionOnlyCharacterCache,
     Result, Target, bind, commit_pose, native, new_target,
@@ -14,12 +15,15 @@ struct Last {
     ticks: u64,
     alpha: f32,
     reused: u64,
+    gesture: Option<(usize, f32)>,
 }
 
 #[derive(Debug)]
 pub(in crate::character_cpu::bridge) struct Player {
     pub(in crate::character_cpu::bridge) candidate: Candidate,
     definition: NativeRigDefinition,
+    generation: [u8; 32],
+    gestures: Option<Box<[gestures::Gesture; 2]>>,
     clips: Vec<BoundClip>,
     targets: Vec<Target>,
     // At most 64 joint slots in a single clip. None means rest in that clip.
@@ -63,6 +67,8 @@ impl Player {
             targets,
             candidate,
             definition,
+            generation: *cache.generation(),
+            gestures: None,
             last: Last::default(),
         };
         player.sample(0, 0., [1., 0., 0., 0., 0., 0., 0.])?;
@@ -75,6 +81,16 @@ impl Player {
         ticks: u64,
         alpha: f32,
         weights: [f32; COUNT],
+    ) -> Result<()> {
+        self.sample_layered(ticks, alpha, weights, None)
+    }
+
+    pub(in crate::character_cpu::bridge) fn sample_layered(
+        &mut self,
+        ticks: u64,
+        alpha: f32,
+        weights: [f32; COUNT],
+        gesture: Option<(usize, u64, f32)>,
     ) -> Result<()> {
         // GroundBlend apportions exactly 2^24 parts. Reject malformed input
         // before any player or published pose can change.
@@ -90,6 +106,18 @@ impl Player {
             alpha,
             reused: self.last.reused,
             ..Last::default()
+        };
+        let layer = if let Some((slot, elapsed, fraction)) = gesture {
+            let clip = self
+                .gestures
+                .as_mut()
+                .and_then(|pair| pair.get_mut(slot))
+                .ok_or("Gesture slot is not bound")?;
+            let pose = clip.sample(&self.definition, elapsed, fraction)?;
+            last.gesture = Some((slot, pose.sample.time_ticks));
+            Some(pose)
+        } else {
+            None
         };
         let mut active: [Option<(usize, f32, Sample<'_>)>; COUNT] = std::array::from_fn(|_| None);
         let mut sum = 0.;
@@ -108,18 +136,23 @@ impl Player {
         }
         // Fold in stable channel order, using a normalized fraction of the
         // running sum. No matrix interpolation or per-frame heap allocation.
-        for (t, slots) in self.targets.iter_mut().zip(&self.slots) {
-            let mut delta = JointDelta::default();
-            for (i, ratio, pose) in active[..count].iter().flatten() {
-                let next = slots[*i]
-                    .map(|s| pose.joints[usize::from(s)])
-                    .unwrap_or_default();
-                delta = if *ratio == 1. {
-                    next
-                } else {
-                    native(delta.blend(next, *ratio), "Ground blend")?
-                };
-            }
+        for (index, (t, slots)) in self.targets.iter_mut().zip(&self.slots).enumerate() {
+            let delta = if let Some(joint) = layer.as_ref().and_then(|p| p.delta(index)) {
+                joint
+            } else {
+                let mut delta = JointDelta::default();
+                for (i, ratio, pose) in active[..count].iter().flatten() {
+                    let next = slots[*i]
+                        .map(|s| pose.joints[usize::from(s)])
+                        .unwrap_or_default();
+                    delta = if *ratio == 1. {
+                        next
+                    } else {
+                        native(delta.blend(next, *ratio), "Ground blend")?
+                    };
+                }
+                delta
+            };
             t.pending = native(
                 delta.blend_local(JointDelta::default(), 0., t.rest, t.unscaled, t.scale),
                 "Ground local",
@@ -134,7 +167,7 @@ impl Player {
     }
 
     pub(in crate::character_cpu::bridge) fn report(&self) -> Value {
-        json!({
+        let mut report = json!({
             "completed_ticks":self.last.ticks,"alpha":self.last.alpha,"time_ticks":self.last.times,
             "weights":self.last.weights,"phase_source":"native_ticks",
             "duration_ticks":self.clips.iter().map(BoundClip::duration_ticks).collect::<Vec<_>>(),
@@ -142,6 +175,10 @@ impl Player {
             "target_capacity_bytes":self.targets.capacity()*size_of::<Target>()+self.slots.capacity()*size_of::<[Option<u8>;COUNT]>(),
             "bound_nodes":self.targets.len(),"evaluated_skins":self.candidate.outputs.len(),
             "reused_samples":self.last.reused
-        })
+        });
+        if let Some((slot, time)) = self.last.gesture {
+            report["gesture"] = json!({"slot":slot, "time_ticks":time});
+        }
+        report
     }
 }

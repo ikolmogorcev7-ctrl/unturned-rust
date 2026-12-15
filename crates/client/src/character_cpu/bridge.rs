@@ -141,6 +141,33 @@ impl CaptureMesh {
         player.sample(ticks, alpha, weights)
     }
 
+    pub(crate) fn install_gestures(
+        &mut self,
+        cache: &PositionOnlyCharacterCache,
+        files: &[super::ClipFile; 2],
+        selected: [&[bool]; 2],
+    ) -> Result<[u32; 2]> {
+        let MeshOutput::Ground(player) = &mut self.output else {
+            return Err("Gestures require a ground preview".into());
+        };
+        let wave = files[0].read("wave")?;
+        let salute = files[1].read("salute")?;
+        player.bind_gestures(cache, [&wave, &salute], selected)
+    }
+
+    pub(crate) fn sample_gesture(
+        &mut self,
+        ticks: u64,
+        alpha: f32,
+        weights: [f32; 7],
+        gesture: (usize, u64, f32),
+    ) -> Result<()> {
+        let MeshOutput::Ground(player) = &mut self.output else {
+            return Err("Gestures require a ground preview".into());
+        };
+        player.sample_layered(ticks, alpha, weights, Some(gesture))
+    }
+
     pub(crate) fn pose_policy(&self) -> &'static str {
         match &self.output {
             MeshOutput::Fixed { .. } => "SerializedDescendants",
