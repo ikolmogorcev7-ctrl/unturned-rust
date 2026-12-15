@@ -1,6 +1,6 @@
 # CHARACTER_WORLD_PREVIEW_V1
 
-B2B2E adds an opt-in, finite scene diagnostic to native-client. It draws one CPU-deformed mesh with the existing scene and depth pass. Standard gameplay, capture, CPU diagnostic and one-shot framing remain separate. The fixed observer does not follow the player. The default pose stays static. Choose either the optional local-axis diagnostic below or a [native joint clip](NATIVE_JOINT_CLIP_V1.md) using `--character-pose-clip PATH`. An optional [idle and walk pair](NATIVE_JOINT_CLIP_V1.md#optional-idle-and-walk-pair) follows grounded movement. This preview has no gameplay camera, automatic LOD or material selection.
+B2B2E adds an opt-in scene diagnostic to native-client. It supports finite captures and a [live view](#live-view). It draws one CPU-deformed mesh with the existing scene and depth pass. Standard gameplay, capture, CPU diagnostic and one-shot framing remain separate. The fixed observer does not follow the player. The default pose stays static. Choose either the optional local-axis diagnostic below or a [native joint clip](NATIVE_JOINT_CLIP_V1.md) using `--character-pose-clip PATH`. An optional [idle and walk pair](NATIVE_JOINT_CLIP_V1.md#optional-idle-and-walk-pair) follows grounded movement. This preview has no gameplay camera, automatic LOD or material selection.
 
 ## Placement
 
@@ -129,7 +129,7 @@ Before creating a window, decode and hash one bounded UV byte slice, check the p
 
 ## Pinned preview selection
 
-`--character-preview PATH --character-preview-sha256 HEX64` selects a complete mesh, surface and optional motion set instead of the individual character flags. Continue to pass `--character-observer`, `--frames` and `--character-png` separately. The renderer defaults to 512 × 384. The descriptor cannot override window, observer, output or scene settings.
+`--character-preview PATH --character-preview-sha256 HEX64` selects a complete mesh, surface and optional motion set instead of the individual character flags. For a capture continue to pass `--character-observer`, `--frames` and `--character-png` separately. The renderer defaults to 512 × 384. The descriptor cannot override window, observer, output or scene settings.
 
 The caller supplies a trusted digest of the exact JSON file. The client reads at most 4,096 bytes and hashes that same buffer before parsing. Use a single UTF-8 JSON object with unique named fields. Unknown keys, positional arrays, nulls and unsupported versions are invalid. Keys are lowercase 64-digit hexadecimal strings. The required scalar fields are `schema` (1), `root` (0–255) and `skin_ordinal` (0 or 1). The actual cache must contain the selected skin and its sole unparented root must have unit scale.
 
@@ -154,3 +154,24 @@ Run `python -B tools/qa/preview_fixture.py --rig walker --ordinal 0 NEW_DIRECTOR
 ```
 
 The final tick is 12 out of a 15-tick transition. Compare the output with the same model and explicit arguments. For a static check use `--rig pair` and either ordinal in a fresh directory, the front observer above and one movement tick. Run verify_surface.py with angle 0. See the [integration results](../reports/2026-12-15-integration-28.json).
+
+## Live view
+
+To watch an authored character in the world, pass `--character-live` with the pinned preview and a fixed observer. This mode accepts interactive movement without requiring a frame limit, an output directory or framebuffer readback. The observer remains where the user placed it. The player can leave the field of view. There is no following camera or shoulder switch in this mode.
+
+Example from the repository root in PowerShell, using the existing agent runtime and a fresh output directory for the generated inputs.
+
+```powershell
+$folder = Join-Path 'D:\UnturnedRust\agents\agent-1\outputs' ('walker-' + [guid]::NewGuid().ToString('N'))
+$keys = python -B tools/qa/preview_fixture.py --rig walker --ordinal 0 $folder | ConvertFrom-Json
+if ($LASTEXITCODE -ne 0) { throw 'Preview generation failed' }
+$run = @('run','--quiet','--locked','--release','-p','native-client','--bin','native-client','--',
+    '--character-live','--character-preview',(Join-Path $folder 'preview.json'),
+    '--character-preview-sha256',$keys.preview_sha256,
+    '--character-observer=2.1,1.35,10.55,0,0.96,9.0','--width','1280','--height','720')
+& ./tools/dev.ps1 -Agent 1 -Jobs 3 -Gpu -CargoArgs $run
+```
+
+WASD moves the player. Esc exits. An optional `--frames N` permits a finite smoke run and is still required for scripted movement. Normal interactive resize and minimize behavior applies. The PNG size, retry and presentation limits remain specific to captures. Live output sets `character_world.live` to true and omits the PNG object. On exit it reports the last presented placement and latest pose sample, which can differ in time if the last present failed. Closing before a successful first presentation yields counters only. The original modes keep their previous capture requirements.
+
+[Local checks](../reports/2026-12-15-live-character.json) used scripted movement, 20 requested movement ticks and a swapchain rebuild on frame 6. The wide run checks presentation and animation counters, without reading pixels back. A separate small capture checks the PNG path. Manual play, original artwork, animation fidelity and performance remain outside these measurements.
