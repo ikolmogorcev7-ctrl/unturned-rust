@@ -1,0 +1,183 @@
+{
+  "task": "CONTENT-035",
+  "base": "8ac54bedad6d1b9410041c359c49008f7e800957becc696d7d2ab09de5e1287a",
+  "previous_head": "662a2352f72f4f894299f95f981809858204b49f306112f446e26d7452d4dfb9",
+  "branch": "codex/agent-2-content",
+  "final_head_and_ci": "Recorded in the draft PR",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "check": "git --no-lazy-fetch ls-tree with Git blob SHA-1 over each supplied file and its header. Independent SHA-256 over file bytes.",
+    "files": [
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs",
+        "git_blob": "e359666da5b4d6ecff9a43d2ec9dba62643e10d3",
+        "bytes": 64079,
+        "sha256": "4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "bytes": 58318,
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerInput.cs",
+        "git_blob": "6a65871b4aefbb5b80c61367c38e1dd0dd5643d5",
+        "bytes": 65244,
+        "sha256": "cadb49bd594e08405cca67ca5714e01a0b7292c60aeacfd8a153c3d6b4ed0511"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerStance.cs",
+        "git_blob": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "bytes": 28433,
+        "sha256": "9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLife.cs",
+        "git_blob": "0da8345d545c2be6cf897c670b66cc22e5d7aaa3",
+        "bytes": 76426,
+        "sha256": "f6dba26156e651aa7e2c0b95c6f473e1d9df1792c3d15f0ef60d6d50bf20c884"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "bytes": 4470,
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/HumanAnimator.cs",
+        "git_blob": "96c1aaa934a85aff2c052c94d88153de51abe965",
+        "bytes": 2548,
+        "sha256": "cb8b9eb9ab675efa8f8c191a5f1abacb9da3005faf7351d45f8d1c1829eaaa33"
+      },
+      {
+        "path": "Assets/Resources/Characters/Player_Client.prefab",
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "bytes": 49107,
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx",
+        "git_blob": "be0f26446aa8b5354b2f49646f081834936fa63d",
+        "bytes": 481249,
+        "sha256": "59148393ff1c40e45389d7d7c2bf640f1a6fbcc6edf88148849d7bf58ba312b4"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx.meta",
+        "git_blob": "1435d3b507bfb287c50ac91b9cd77d4dcd194db2",
+        "bytes": 16828,
+        "sha256": "ed4ab1a4c6f34f1325b721fe1c13bf1d7975df399f5eadb5f9768c8b299ff011"
+      },
+      {
+        "path": "ProjectSettings/TimeManager.asset",
+        "git_blob": "63a7e77cf8bfa0b277c1415a22073c513fc5627c",
+        "bytes": 196,
+        "sha256": "80f41649412954e86ea1cd85ac62ce4755eaee19f3ba36170097c934dacb8e12"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx.meta",
+        "git_blob": "1e6e326085bea06c7c62d6a56c2fdaaa18f21edc",
+        "bytes": 25385,
+        "sha256": "e6f2b5cf21722acc492f4e5b9ed7842cf5aff688866c8277fef57c8b5270be5e"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta",
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "bytes": 23025,
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      }
+    ],
+    "verified": {
+      "blob_matches": 13,
+      "prefab_bindings": 7,
+      "fbx_move_ranges": 3,
+      "frame_rate": 30,
+      "source_stance_to_motion": ["Move_Walk","Move_Run","Move_Crouch"],
+      "move_slots_zero_based": [3,4,6],
+      "move_file_ids": [7400008,7400010,7400012],
+      "move_frames_inclusive_from_zero": [29,19,29],
+      "move_metadata_event_counts": [0,0,0],
+      "checked_timer_writes": [810,1629,2051],
+      "unity_phase_on_reentry": "unknown",
+      "unity_time_source_and_update_order": "unknown beyond inspected SDK code and settings"
+    }
+  },
+  "model": {
+    "stable_window_s": 10,
+    "simulation_hz": 60,
+    "alpha": 1,
+    "assumptions": "Active single movement cycle at full weight with no prior phase. Continuous requested movement, dry ground, nominal speed, adequate stamina, unit multipliers, available material, no landing. Request time only.",
+    "order": ["Move_Walk","Move_Run","Move_Crouch"],
+    "speed_m_s": [4.5,7,2.5],
+    "duration_ticks": [58,38,58],
+    "fixed_dt_f32": 0.01666666753590107,
+    "sdk_clock": "Illustrative f32(start + i / Hz), f32 difference. Key Hz@start. Time in seconds. Not captured Unity timings.",
+    "native_clock": "i * f64(f32(1 / 60)) since zero. Strictly greater than f32(f32(2.1) / speed). Previous check time replaced before movement filters.",
+    "schedule_format": "[count, first call, last call, [[gap in calls, frequency], ...]] including the first gap from call zero",
+    "cycles_remainder": "[whole cycles, tick phase after 600 nominal ticks]",
+    "pose_trace": "SHA-256 over 600 rows of three bytes, no header. Phase p = i mod D and two synthetic opposing values 128 +/- (D - 4*min(p,D-p)). No model or animation input.",
+    "request_phase": "Nominal tick phase at request, assuming continuous unit playback from zero for SDK60 only.",
+    "idle40_first_native_request": "First moving request after no move through tick 40. Same nominal speed held during idle. A due update while idle consumes elapsed time.",
+    "reentry_ticks": "Phase at ticks 41 and 55 on re-entry after motion through 20 then idle through 40. Reset counterexample would be 1 and 15.",
+    "contact_reference": "docs/reports/2026-12-16-ground-contact.json at base, one full-weight clip, prior measurements repeated numerically",
+    "contact_counts": "[mesh index, {direction: [descending intervals ending within ticks 1..600, exact native request coincidences at their right endpoint]}]. Crossing does not establish a footstep."
+  },
+  "cases": {
+    "Move_Walk": {
+      "period_s": 0.46666663885116577,
+      "native": [21,28,588,[[28,21]]],
+      "sdk_scenarios": {
+        "30@0": [20,14,292,[[14,8],[15,12]]],
+        "60@0": [21,28,595,[[28,14],[29,7]]],
+        "120@0": [21,56,1181,[[56,16],[57,5]]],
+        "60@1000": [21,28,592,[[28,17],[29,4]]]
+      },
+      "native_request_phase_ticks": [28,56,26,54,24,52,22,50,20,48,18,46,16,44,14,42,12,40,10,38,8],
+      "sdk60_unit_rate_phase_ticks": [28,56,27,55,26,54,24,52,23,51,21,49,19,47,17,45,16,45,16,44,15],
+      "idle40_first_native_request": 56,
+      "cycles_remainder": [10,20],
+      "pose_trace_sha256": "44b4e94a57bddffb822320f758863d02dc845d829d4dd0ccf98c79201ac235ff",
+      "reentry_ticks": [41,55],
+      "contact_counts": [[0,{"rearward":[21,0],"forward":[21,0]}],[1,{"rearward":[21,0],"forward":[21,0]}]]
+    },
+    "Move_Run": {
+      "period_s": 0.29999998211860657,
+      "native": [33,18,594,[[18,33]]],
+      "sdk_scenarios": {
+        "30@0": [31,9,294,[[9,16],[10,15]]],
+        "60@0": [32,18,595,[[18,13],[19,19]]],
+        "120@0": [32,36,1167,[[36,17],[37,15]]],
+        "60@1000": [31,19,582,[[18,7],[19,24]]]
+      },
+      "native_request_phase_ticks": [18,36,16,34,14,32,12,30,10,28,8,26,6,24,4,22,2,20,0,18,36,16,34,14,32,12,30,10,28,8,26,6,24],
+      "sdk60_unit_rate_phase_ticks": [18,36,17,35,16,34,14,33,14,33,13,32,13,32,13,32,12,31,12,31,11,30,11,30,10,29,9,27,7,25,6,25],
+      "idle40_first_native_request": 54,
+      "cycles_remainder": [15,30],
+      "pose_trace_sha256": "24cd88c5044efedb491328104a5bb6ea3e774b40f25580acd8fa7da545bdcfe2",
+      "reentry_ticks": [3,17],
+      "contact_counts": [[0,{"rearward":[32,4],"forward":[32,0]}],[1,{"rearward":[32,4],"forward":[32,0]}]]
+    },
+    "Move_Crouch": {
+      "period_s": 0.8399999737739563,
+      "native": [11,51,561,[[51,11]]],
+      "sdk_scenarios": {"30@0":[11,26,286,[[26,11]]],"60@0":[11,51,561,[[51,11]]],"120@0":[11,101,1111,[[101,11]]],"60@1000":[11,51,561,[[51,11]]]},
+      "native_request_phase_ticks": [51,44,37,30,23,16,9,2,53,46,39],
+      "sdk60_unit_rate_phase_ticks": [51,44,37,30,23,16,9,2,53,46,39],
+      "idle40_first_native_request": 51,
+      "cycles_remainder": [10,20],
+      "pose_trace_sha256": "44b4e94a57bddffb822320f758863d02dc845d829d4dd0ccf98c79201ac235ff",
+      "reentry_ticks": [41,55],
+      "contact_counts": [[0,{"rearward":[0,0],"forward":[0,0]}],[1,{"rearward":[0,0],"forward":[0,0]}]]
+    }
+  },
+  "verification": {
+    "scope": "CPU arithmetic and source audit",
+    "run": "PowerShell block in CONTENT-035.md, from repository root with CPython 3.13.14",
+    "cross_check": "Separate PowerShell calculation using single precision conversions, native gap multiplication and incremental triangle waves",
+    "schedules": 15,
+    "total_requests_over_all_schedules": 318,
+    "synthetic_pose_samples": 1800,
+    "previous_measurements": ["docs/reports/2026-12-16-ground-contact.json","docs/reports/2026-12-16-integration-34.json"],
+    "not_run_locally": ["Unity playback","Steam or user build","native client","audio device or mixer latency","GPU capture","workspace build and tests"]
+  }
+}
