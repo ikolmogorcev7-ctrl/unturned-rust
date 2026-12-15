@@ -2,6 +2,8 @@
 mod artifact;
 mod image;
 mod surface;
+#[cfg(test)]
+mod surface_gpu_tests;
 mod surface_input;
 mod window;
 pub(crate) mod world;
