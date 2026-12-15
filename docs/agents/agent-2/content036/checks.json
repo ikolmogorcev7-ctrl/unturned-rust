@@ -1,0 +1,481 @@
+{
+  "task": "CONTENT-036",
+  "base": "c4efde4792c8094cda3deca5b340531919ade4787e46aa128a6677191d44a649",
+  "previous_head": "0c25ead7333be9d628a01a6da2d59c5258b0d9a8503d3c8949ea6ca7341b2ba9",
+  "branch": "codex/agent-2-content",
+  "head_and_ci": "Draft PR for this task",
+  "scope": "Independent CPU reference for the supplied Third kit. No Rust pose implementation invoked.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "validation": "git --no-lazy-fetch ls-tree and comparison of git blob SHA-1 against prefixed supplied bytes. SHA-256 verified before and after the calculation.",
+    "files": [
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "bytes": 58318,
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "bytes": 4470,
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/HumanAnimator.cs",
+        "git_blob": "96c1aaa934a85aff2c052c94d88153de51abe965",
+        "bytes": 2548,
+        "sha256": "cb8b9eb9ab675efa8f8c191a5f1abacb9da3005faf7351d45f8d1c1829eaaa33"
+      },
+      {
+        "path": "Assets/Resources/Characters/Player_Client.prefab",
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "bytes": 49107,
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx",
+        "git_blob": "be0f26446aa8b5354b2f49646f081834936fa63d",
+        "bytes": 481249,
+        "sha256": "59148393ff1c40e45389d7d7c2bf640f1a6fbcc6edf88148849d7bf58ba312b4"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx.meta",
+        "git_blob": "1435d3b507bfb287c50ac91b9cd77d4dcd194db2",
+        "bytes": 16828,
+        "sha256": "ed4ab1a4c6f34f1325b721fe1c13bf1d7975df399f5eadb5f9768c8b299ff011"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx.meta",
+        "git_blob": "1e6e326085bea06c7c62d6a56c2fdaaa18f21edc",
+        "bytes": 25385,
+        "sha256": "e6f2b5cf21722acc492f4e5b9ed7842cf5aff688866c8277fef57c8b5270be5e"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs",
+        "git_blob": "f89eded9f5d63d5675399fdf2e7b9d95762fc6d1",
+        "bytes": 65584,
+        "sha256": "6838fa258990bc277c2bd9a7d28cff199472e546d9109fd711729b09033de7b5"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx",
+        "git_blob": "e0ed979bd05e221a720ee383ece84728890e21ed",
+        "bytes": 657539,
+        "sha256": "b67ca62e0e4e150bfee522e05d3de46b7c70df38c4b95a0b082d294c00d89da6"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Human/Model_0.fbx",
+        "git_blob": "59e3454438fc4ffe6be1fc4833de2ede48041e3b",
+        "bytes": 61420,
+        "sha256": "f192dcad4d89effddea5aa9313bbd3097fc56d62a1cb6dc2d3c18fecea1b3be7"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Human/Model_0.fbx.meta",
+        "git_blob": "a8250034d5b563a38693038e04e5e0485eb8ee84",
+        "bytes": 9283,
+        "sha256": "ccb2250a438bccbeab18a81158d5c8d55a926b3d71125d08ae50810a1fabecf9"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Ragdoll/Model_1.fbx",
+        "git_blob": "9a4fa88693351baefeeb0a69b563f967da320160",
+        "bytes": 54188,
+        "sha256": "9d5ca0ec2a6362da92f19ca7bae3c215ed15cf642b1f47f17a1e49fde38ba7a2"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Ragdoll/Model_1.fbx.meta",
+        "git_blob": "ed48e086593a232b427b65120d4c104f892fb46b",
+        "bytes": 8663,
+        "sha256": "bdcb21d38944e1224d5f8926b9d5231ea6e556ce4046e23b9c698aa1c533a100"
+      }
+    ]
+  },
+  "inputs": {
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "clip_manifest_sha256": "b9efdb1a942d41a7787f5166e1c46b97e9707ddf8a26865ee9fabd66476a3a70",
+    "schema": 3,
+    "node_count": 30,
+    "ancestry": [
+      "0 Player_Client (identity)",
+      "1 Third",
+      "4 Skeleton",
+      "9 Spine",
+      "14 Skull"
+    ],
+    "palette_slots_zero_based": {
+      "Spine": 0,
+      "Skull": 9
+    },
+    "cycles": "one at weight 1 per case",
+    "ticks": [
+      0,
+      16
+    ],
+    "hz": 60,
+    "alpha": 1,
+    "pitch_deg_up": [
+      0,
+      30,
+      -30
+    ],
+    "lean": 0,
+    "left_handed": false,
+    "gesture": false,
+    "smoothing": false
+  },
+  "units": {
+    "distances": "metres",
+    "basis": "unit directions, no scale",
+    "pose_frame": "root identity, SDK +Z forward. Native positions and directions reflect Z once. Matrix rows act on columns.",
+    "error": "Euclidean distance, worst row for matrices. Double precision computation from f32 input, no client measurements.",
+    "groups": "all vertices with positive influence, including seam and mixed vertices. Compare against same full-weight tick before pitch and offset."
+  },
+  "summary": {
+    "samples": 42,
+    "mesh_evaluations": 84,
+    "vertex_evaluations": 27384,
+    "scale_range": [
+      0.9999997616,
+      1.000000358
+    ],
+    "chain_scale_range": [
+      0.9999998808,
+      1
+    ],
+    "parent_determinant": [
+      0.9999998808,
+      1
+    ],
+    "checks_max": {
+      "synthetic_signed_parent_roundtrip_m": 1.962615573e-17,
+      "baseline_vertex_m": 1.035918995e-15,
+      "baseline_vs_adjusted_fbx_m": 1.114026046e-7,
+      "native_world_xyz_m": 1.191874963e-15,
+      "native_world_linear": 9.783840405e-16,
+      "native_local_xyz_m": 1.310335322e-16,
+      "native_local_R": 6.3708601e-16,
+      "native_world_R": 7.564781737e-16,
+      "native_forward": 6.202132462e-16,
+      "native_world_shift_m": 1.251555542e-16,
+      "native_local_shift_m": 1.463735869e-16,
+      "world_offset_length_m": 5.551115123e-17,
+      "parent_inversion_m": 2.775557562e-17,
+      "actual_skull_shift_m": 1.676859481e-16,
+      "proper_rotation": 6.661338148e-16,
+      "orthonormal": 8.887786333e-16,
+      "rotated_local_Y": 3.387868773e-16,
+      "native_vertex_m": 1.355484108e-15,
+      "reflected_z_min_m": 0,
+      "reflected_z_max_m": 0,
+      "feet_m": 0,
+      "neutral_hands_m": 0,
+      "neutral_head_translation_m": 1.665334537e-16
+    },
+    "wrong_rotation_only_synthetic_m": 0.2639973007,
+    "meshes": [
+      {
+        "ordinal": 0,
+        "vertices": 464,
+        "counts": {
+          "left_foot": 33,
+          "right_foot": 33,
+          "head": 105,
+          "left_hand": 45,
+          "right_hand": 45
+        },
+        "max_move": {
+          "left_foot": 0,
+          "right_foot": 0,
+          "head": 0.6654211228,
+          "left_hand": 0.3652467782,
+          "right_hand": 0.38428859
+        },
+        "min_head_hand_move_at_30": {
+          "head": 0.3533793103,
+          "left_hand": 0.09095380713,
+          "right_hand": 0.09520022282
+        },
+        "max_extent_change_xyz": [
+          0.00743290418,
+          0.2446253056,
+          0.4668072173
+        ]
+      },
+      {
+        "ordinal": 1,
+        "vertices": 188,
+        "counts": {
+          "left_foot": 14,
+          "right_foot": 12,
+          "head": 44,
+          "left_hand": 40,
+          "right_hand": 40
+        },
+        "max_move": {
+          "left_foot": 0,
+          "right_foot": 0,
+          "head": 0.6654211782,
+          "left_hand": 0.3634916978,
+          "right_hand": 0.3825371537
+        },
+        "min_head_hand_move_at_30": {
+          "head": 0.3533793406,
+          "left_hand": 0.2056779301,
+          "right_hand": 0.2052868606
+        },
+        "max_extent_change_xyz": [
+          0.01063678856,
+          0.2446253329,
+          0.4613014116
+        ]
+      }
+    ]
+  },
+  "table_definition": "Tick 16. Y of the forward basis in pitch order 0, +30, -30. Additional world displacement and box sizes XYZ by mesh for +30 in native coordinates, rounded to six decimal places.",
+  "tick16": [
+    {
+      "clip": "idle",
+      "spine_y": [
+        0,
+        0.258819,
+        -0.258819
+      ],
+      "skull_y": [
+        0,
+        0.5,
+        -0.5
+      ],
+      "shift_up_m": [
+        0,
+        0,
+        0
+      ],
+      "extents_up_m": [
+        [
+          1.563153,
+          1.972556,
+          0.865651
+        ],
+        [
+          1.550676,
+          1.96645,
+          0.860146
+        ]
+      ]
+    },
+    {
+      "clip": "walk",
+      "spine_y": [
+        0,
+        0.258819,
+        -0.258819
+      ],
+      "skull_y": [
+        0,
+        0.499949,
+        -0.499948
+      ],
+      "shift_up_m": [
+        0,
+        0,
+        0
+      ],
+      "extents_up_m": [
+        [
+          1.545662,
+          2.001314,
+          1.020011
+        ],
+        [
+          1.545187,
+          2.006443,
+          1.013027
+        ]
+      ]
+    },
+    {
+      "clip": "run",
+      "spine_y": [
+        0,
+        0.258819,
+        -0.258819
+      ],
+      "skull_y": [
+        0,
+        0.496604,
+        -0.496604
+      ],
+      "shift_up_m": [
+        0,
+        0,
+        0
+      ],
+      "extents_up_m": [
+        [
+          1.374843,
+          1.956573,
+          1.33399
+        ],
+        [
+          1.418193,
+          1.950776,
+          1.333332
+        ]
+      ]
+    },
+    {
+      "clip": "crouch_idle",
+      "spine_y": [
+        -0.707107,
+        -0.5,
+        -0.866025
+      ],
+      "skull_y": [
+        -0.194893,
+        0.32163,
+        -0.659194
+      ],
+      "shift_up_m": [
+        0,
+        0.032163,
+        -0.094687
+      ],
+      "extents_up_m": [
+        [
+          1.723374,
+          1.772181,
+          1.082212
+        ],
+        [
+          1.731834,
+          1.778099,
+          1.092111
+        ]
+      ]
+    },
+    {
+      "clip": "crouch_move",
+      "spine_y": [
+        -0.707107,
+        -0.5,
+        -0.866025
+      ],
+      "skull_y": [
+        -0.194893,
+        0.32163,
+        -0.659195
+      ],
+      "shift_up_m": [
+        0,
+        0.032163,
+        -0.094687
+      ],
+      "extents_up_m": [
+        [
+          1.710873,
+          1.927431,
+          0.768074
+        ],
+        [
+          1.719244,
+          1.930291,
+          0.76689
+        ]
+      ]
+    },
+    {
+      "clip": "prone_idle",
+      "spine_y": [
+        -0.987191,
+        -0.91226,
+        -0.994846
+      ],
+      "skull_y": [
+        -0.207925,
+        0.309004,
+        -0.669141
+      ],
+      "shift_up_m": [
+        0,
+        0.061801,
+        -0.190212
+      ],
+      "extents_up_m": [
+        [
+          1.247982,
+          1.170589,
+          2.065202
+        ],
+        [
+          1.256902,
+          1.168981,
+          2.053033
+        ]
+      ]
+    },
+    {
+      "clip": "prone_move",
+      "spine_y": [
+        -0.987191,
+        -0.91226,
+        -0.994846
+      ],
+      "skull_y": [
+        -0.207925,
+        0.309004,
+        -0.669141
+      ],
+      "shift_up_m": [
+        0,
+        0.061801,
+        -0.190212
+      ],
+      "extents_up_m": [
+        [
+          1.237832,
+          1.170589,
+          2.101502
+        ],
+        [
+          1.252558,
+          1.168981,
+          2.089354
+        ]
+      ]
+    }
+  ],
+  "lowest_y_m": {
+    "clip": "prone_move",
+    "tick": 0,
+    "pitch_deg": -30,
+    "group": "right_hand",
+    "ordinal_0": -0.40676,
+    "ordinal_1": -0.408986,
+    "reference": "model root, no terrain"
+  },
+  "checks": {
+    "status": "PASS",
+    "arithmetic_abs_limit": 2e-12,
+    "original_clip_vs_seam_adjusted_fbx_limit_m": 0.00005,
+    "foot_tolerance_m": 0,
+    "zero_scale_rejected": true,
+    "source_and_kit_unchanged": true,
+    "repeated_byte_identical": true,
+    "independent_readback_pose_count": 42
+  },
+  "local_only": {
+    "format": "reference.json",
+    "bytes": 493359,
+    "sha256": "5f231bd3f8d61e78e351c2ac053eb6c3ae7c3ed31d66b61a01440261d6e822e4",
+    "python": "CPython 3.13.14",
+    "verify_py_sha256": "f326f920bbffdd584b34916f6510cd3c543e3863d3b644ceb3aeaf2e3df2dc6f",
+    "crosscheck_py_sha256": "f41a2c42841e5ce6f130b8cbb007400c02ca1168f4e98fc0b1dca7b3e6e9c0fc",
+    "procedure": "CONTENT-036.md",
+    "not_run": [
+      "Rust look_pose or client",
+      "Unity, Steam, game and launcher",
+      "map, camera, contact and gesture playback",
+      "workspace and GPU checks"
+    ]
+  }
+}
