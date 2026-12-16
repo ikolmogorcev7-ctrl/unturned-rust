@@ -10,7 +10,8 @@ use native_engine::{
 #[cfg(test)]
 mod tests;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub(super) enum GroundMotion {
     IdleStand,
     MoveWalk,
@@ -62,6 +63,17 @@ impl GroundMotion {
         }
     }
 
+    pub(crate) fn for_player(state: &MotionState) -> Option<Self> {
+        if state.mode == MotionMode::Climb {
+            return Some(if state.requested_moving {
+                Self::MoveClimb
+            } else {
+                Self::IdleClimb
+            });
+        }
+        Self::select(state)
+    }
+
     /// The resolved stance and movement intent survive a blocked move.
     /// Ground contact gates footsteps separately, including during a jump.
     pub(super) fn select(sample: &MotionState) -> Option<Self> {
@@ -90,21 +102,23 @@ const UNIT: u32 = 1 << 24;
 #[derive(Debug)]
 pub(super) struct GroundBlend<const N: usize = 7> {
     start: [u32; N],
-    target: GroundMotion,
+    target: u8,
+    duration: u8,
     remaining_at_tick_start: u8,
 }
 
 impl<const N: usize> GroundBlend<N> {
     /// An unavailable initial ladder pose falls back to standing in a seven-clip set.
     pub(super) fn new(initial: GroundMotion) -> Self {
-        const { assert!(N == GroundMotion::ALL.len() || N == GroundMotion::WITH_CLIMB.len()) }
+        const { assert!(N > 0 && N <= crate::animation_set::MAX_CYCLES) }
         Self {
             start: [0; N],
             target: if (initial as usize) < N {
-                initial
+                initial as u8
             } else {
-                GroundMotion::IdleStand
+                0
             },
+            duration: FADE_TICKS,
             remaining_at_tick_start: 0,
         }
     }
@@ -112,23 +126,24 @@ impl<const N: usize> GroundBlend<N> {
     /// Call once per simulation tick. Unavailable modes leave the interval intact.
     /// On ladders the source selects by movement intent, even when blocked.
     pub(super) fn record(&mut self, sample: &MotionState) -> Option<GroundMotion> {
-        let target = if N == GroundMotion::WITH_CLIMB.len() && sample.mode == MotionMode::Climb {
-            if sample.requested_moving {
-                GroundMotion::MoveClimb
-            } else {
-                GroundMotion::IdleClimb
-            }
-        } else {
-            GroundMotion::select(sample)?
-        };
+        let target = GroundMotion::for_player(sample)?;
+        if target as usize >= N {
+            return None;
+        }
+        self.retarget(target as u8, FADE_TICKS);
+        Some(target)
+    }
+
+    pub(crate) fn retarget(&mut self, target: u8, duration: u8) {
+        debug_assert!(usize::from(target) < N);
         if self.target != target {
             self.start = self.parts(1.);
             self.target = target;
-            self.remaining_at_tick_start = FADE_TICKS;
+            self.duration = duration;
+            self.remaining_at_tick_start = duration;
         } else {
             self.remaining_at_tick_start = self.remaining_at_tick_start.saturating_sub(1);
         }
-        Some(target)
     }
 
     /// Read the last interval at alpha in [0,1] without advancing it.
@@ -145,7 +160,7 @@ impl<const N: usize> GroundBlend<N> {
         let mut left = UNIT;
         if self.remaining_at_tick_start > 0 {
             let keep = (f64::from(self.remaining_at_tick_start) - f64::from(alpha))
-                / f64::from(FADE_TICKS);
+                / f64::from(self.duration);
             // Each outgoing channel stays in [0, start]. Assign all remaining
             // parts to the target, including its share of an interrupted fade.
             for (i, part) in parts.iter_mut().enumerate() {

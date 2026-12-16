@@ -144,15 +144,19 @@ impl CaptureMesh {
     pub(crate) fn install_gestures(
         &mut self,
         cache: &PositionOnlyCharacterCache,
-        files: &[super::ClipFile; 2],
-        selected: [&[bool]; 2],
-    ) -> Result<[u32; 2]> {
+        files: &[crate::animation_set::GestureClip],
+        masks: &[Vec<bool>],
+    ) -> Result<Vec<u32>> {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Gestures require a ground preview".into());
         };
-        let wave = files[0].read("wave")?;
-        let salute = files[1].read("salute")?;
-        player.bind_gestures(cache, [&wave, &salute], selected)
+        let bytes = files
+            .iter()
+            .map(|g| g.file.read(&g.id))
+            .collect::<Result<Vec<_>>>()?;
+        let data: Vec<_> = bytes.iter().map(Vec::as_slice).collect();
+        let selection: Vec<_> = masks.iter().map(Vec::as_slice).collect();
+        player.bind_gestures(cache, &data, &selection)
     }
 
     pub(crate) fn sample_gesture(
@@ -526,7 +530,7 @@ fn capture_identity(source: &ObjectIdentity) -> Result<ObjectIdentity> {
 
 enum Motion<'a> {
     Swing(SwingSpec),
-    Ground(&'a [Vec<u8>]),
+    Ground(&'a [Vec<u8>], usize),
     Clip(&'a [u8], Option<&'a [u8]>, Option<&'a [u8]>),
 }
 
@@ -585,7 +589,22 @@ pub(super) fn select_for_ground(
     clips: &[Vec<u8>],
 ) -> Result<CaptureMesh> {
     super::check_ground_count(clips.len())?;
-    select_world_motion(cache, root, skin_ordinal, Some(Motion::Ground(clips)))
+    select_cycles(cache, root, skin_ordinal, clips, 0)
+}
+
+pub(super) fn select_cycles(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+    clips: &[Vec<u8>],
+    initial: usize,
+) -> Result<CaptureMesh> {
+    select_world_motion(
+        cache,
+        root,
+        skin_ordinal,
+        Some(Motion::Ground(clips, initial)),
+    )
 }
 
 fn select_world_motion(
@@ -628,12 +647,15 @@ fn select_mesh(
             mesh.triangles = Vec::new();
         }
         match motion {
-            Motion::Ground(clips) => MeshOutput::Ground(Box::new(clip::ground::Player::new(
-                clips,
-                cache,
-                evaluated.definition,
-                evaluated.candidate,
-            )?)),
+            Motion::Ground(clips, initial) => {
+                MeshOutput::Ground(Box::new(clip::ground::Player::new(
+                    clips,
+                    initial,
+                    cache,
+                    evaluated.definition,
+                    evaluated.candidate,
+                )?))
+            }
             Motion::Swing(spec) => MeshOutput::Moving(Box::new(Swing::new(
                 spec,
                 cache,

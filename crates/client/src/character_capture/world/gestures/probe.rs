@@ -57,6 +57,7 @@ fn compare_with_uninterrupted_gait() {
     let input = Inputs::resolve(&args).unwrap();
     let cache = character_cpu::load(&input.positions, Some(input.generation)).unwrap();
     let (files, roots) = input.gestures.unwrap();
+    let specs = legacy(files, roots);
     let parents: Vec<_> = cache.data().nodes.iter().map(|n| n.parent).collect();
     let clips = input.ground.unwrap();
     for (ordinal, skin) in cache.data().skins.iter().enumerate() {
@@ -70,7 +71,7 @@ fn compare_with_uninterrupted_gait() {
         let create = || character_cpu::prepare_ground(&cache, input.root, ordinal, &clips).unwrap();
         let mut plain = create();
         let mut layered = create();
-        let mut layer = Gestures::prepare(&cache, &mut layered, &files, roots, None).unwrap();
+        let mut layer = Gestures::prepare(&cache, &mut layered, &specs, None, &[]).unwrap();
         assert!(layer.durations[WAVE] > 30);
         for slot in [1, 2] {
             let mut weights = [0.; 7];

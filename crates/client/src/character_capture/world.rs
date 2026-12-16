@@ -69,6 +69,7 @@ struct Capture {
 
 /// Only the compatibility adapter knows the two complete schema-1 layouts.
 enum Cycles {
+    Configured(crate::animation_set::Controller),
     Ground(GroundBlend<{ GroundMotion::ALL.len() }>),
     WithClimb(GroundBlend<{ GroundMotion::WITH_CLIMB.len() }>),
 }
@@ -86,17 +87,22 @@ impl Cycles {
 
     fn record(&mut self, state: &native_engine::player::MotionState) {
         match self {
-            Self::Ground(b) => b.record(state),
-            Self::WithClimb(b) => b.record(state),
+            Self::Configured(controller) => controller.record(state),
+            Self::Ground(b) => {
+                b.record(state);
+            }
+            Self::WithClimb(b) => {
+                b.record(state);
+            }
         };
     }
 
-    fn names(&self) -> impl Iterator<Item = &'static str> {
-        let roles: &[_] = match self {
-            Self::Ground(_) => &GroundMotion::ALL,
-            Self::WithClimb(_) => &GroundMotion::WITH_CLIMB,
-        };
-        roles.iter().copied().map(GroundMotion::clip_name)
+    fn names(&self) -> Value {
+        match self {
+            Self::Ground(_) => json!(GroundMotion::ALL.map(GroundMotion::clip_name)),
+            Self::WithClimb(_) => json!(GroundMotion::WITH_CLIMB.map(GroundMotion::clip_name)),
+            Self::Configured(controller) => json!(controller.names()),
+        }
     }
 
     fn sample(
@@ -115,6 +121,10 @@ impl Cycles {
             Ok(())
         };
         match self {
+            Self::Configured(controller) => {
+                let weights = controller.sample(alpha).ok_or("Invalid pose fraction")?;
+                apply(mesh, &weights[..controller.names().len()])
+            }
             Self::Ground(b) => apply(
                 mesh,
                 &b.sample(alpha).ok_or("Invalid ground pose fraction")?,
@@ -172,12 +182,18 @@ impl Preview {
             return Err("Step sync requires a preview with idle and walk loops".into());
         }
         let cache = character_cpu::load(&inputs.positions, Some(inputs.generation))?;
-        let ground = inputs
+        let mut ground = inputs
             .ground
             .as_ref()
             .map(|clips| Cycles::new(clips.len()))
             .transpose()?;
-        let mut mesh = if let Some(clips) = &inputs.ground {
+        let mut catalog_gestures = Vec::new();
+        let mut mesh = if let Some(set) = inputs.catalog {
+            let mesh = character_cpu::prepare_set(&cache, inputs.root, inputs.ordinal, &set)?;
+            ground = Some(Cycles::Configured(set.controller));
+            catalog_gestures = set.gestures;
+            mesh
+        } else if let Some(clips) = &inputs.ground {
             character_cpu::prepare_ground(&cache, inputs.root, inputs.ordinal, clips)?
         } else {
             character_cpu::prepare_world(
@@ -190,18 +206,27 @@ impl Preview {
                 inputs.run.as_ref(),
             )?
         };
-        let gestures = match &inputs.gestures {
-            Some((files, roots)) => Some(Gestures::prepare(
+        let gestures = if let Some((files, roots)) = inputs.gestures {
+            let specs = gestures::legacy(files, roots);
+            Some(Gestures::prepare(
                 &cache,
                 &mut mesh,
-                files,
-                *roots,
+                &specs,
                 args.gesture_smoke,
-            )?),
-            None if args.gesture_smoke.is_some() => {
-                return Err("Gesture smoke requires both gesture clips".into());
-            }
-            None => None,
+                &args.gesture_key,
+            )?)
+        } else if !catalog_gestures.is_empty() {
+            Some(Gestures::prepare(
+                &cache,
+                &mut mesh,
+                &catalog_gestures,
+                args.gesture_smoke,
+                &args.gesture_key,
+            )?)
+        } else if args.gesture_smoke.is_some() || !args.gesture_key.is_empty() {
+            return Err("Requested gesture without any gesture clips".into());
+        } else {
+            None
         };
         let surface = inputs
             .surface
@@ -275,8 +300,8 @@ impl Preview {
         }
     }
 
-    pub(crate) fn has_gestures(&self) -> bool {
-        self.gestures.is_some()
+    pub(crate) fn gesture_hint(&self) -> Option<&str> {
+        self.gestures.as_ref().map(|g| g.hint.as_str())
     }
 
     pub(crate) fn update_camera(&mut self, frame: Frame<'_>, script: Option<u64>) {
@@ -488,7 +513,10 @@ impl Preview {
             // Captures stop at the final presentation. Live mode reports the latest sample.
             sample["local_instance_revision"] = json!(self.mesh.revision()?);
             if let Some(cycles) = &self.ground {
-                sample["clip_names"] = json!(cycles.names().collect::<Vec<_>>());
+                sample["clip_names"] = cycles.names();
+            }
+            if let Some(layer) = &self.gestures {
+                sample["gesture_names"] = json!(layer.names);
             }
             report["pose_sample"] = sample;
         }
@@ -574,6 +602,40 @@ mod tests {
                     .all(|v| v.is_finite())
             );
         }
+    }
+
+    #[test]
+    #[ignore = "requires local animation set with a third gesture"]
+    fn local_set_plays_third_gesture_and_independent_cycle() {
+        use clap::Parser;
+        let path = std::env::var("UNTURNED_GROUND_PREVIEW").unwrap();
+        let hash = std::env::var("UNTURNED_GROUND_SHA256").unwrap();
+        let args = Args::try_parse_from([
+            "client",
+            "--character-live",
+            "--character-preview",
+            &path,
+            "--character-preview-sha256",
+            &hash,
+            "--player-view",
+            "right",
+            "--gesture-key",
+            "F5=test_both",
+        ])
+        .unwrap();
+        let mut p = Preview::prepare(&args).unwrap().unwrap();
+        p.press(KeyCode::F5, 0).unwrap();
+        let state = native_engine::Player::spawn([0., 2., 0.])
+            .motion_state(native_engine::PlayerInput::default());
+        p.record_motion(&state, [0.; 3]);
+        p.sample_pose(14, 1.).unwrap();
+        let sample = p.mesh.pose_sample().unwrap();
+        assert_eq!(sample["gesture"]["slot"], 2);
+        assert_eq!(sample["weights"].as_array().unwrap().len(), 10);
+        assert_eq!(sample["weights"][9], 1.);
+        p.press(KeyCode::KeyK, 15).unwrap();
+        p.sample_pose(15, 1.).unwrap();
+        assert!(p.mesh.pose_sample().unwrap().get("gesture").is_none());
     }
 
     #[test]

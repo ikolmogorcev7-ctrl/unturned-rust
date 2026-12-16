@@ -61,6 +61,13 @@ impl<Id: Copy + Eq> GestureClock<Id> {
         Ok(())
     }
 
+    pub(super) fn cancel(&mut self, at: u64) -> Result<(), &'static str> {
+        if let Some(clip) = self.current {
+            self.stop(clip.id, at)?;
+        }
+        Ok(())
+    }
+
     /// Discard both sides of the interval when restarting the simulation clock.
     pub(super) fn reset(&mut self) {
         *self = Self::new();

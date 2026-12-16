@@ -22,6 +22,7 @@ pub(super) struct Inputs {
     pub run: Option<ClipFile>,
     /// Full native-time set in GroundMotion::ALL order, exclusive with the above.
     pub ground: Option<Vec<ClipFile>>,
+    pub catalog: Option<crate::animation_set::AnimationSet>,
     /// Wave and salute, followed by the left shoulder, right shoulder and skull roots.
     pub(super) gestures: Option<([ClipFile; 2], [u8; 3])>,
 }
@@ -38,6 +39,8 @@ struct Descriptor {
     colour_sha256: [u8; 32],
     #[serde(deserialize_with = "digest")]
     image_sha256: [u8; 32],
+    #[serde(default, deserialize_with = "optional_digest")]
+    animation_set_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
     idle_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
@@ -88,6 +91,16 @@ impl Descriptor {
             serde_json::from_slice(bytes).map_err(|error| format!("Character preview: {error}"))?;
         if value.schema != 1 || value.skin_ordinal > 1 {
             return Err("Unsupported character preview schema or skin ordinal".into());
+        }
+        if value.animation_set_sha256.is_some()
+            && (value.clip_keys().iter().any(Option::is_some)
+                || value.wave_sha256.is_some()
+                || value.salute_sha256.is_some()
+                || value.gesture_roots.is_some()
+                || value.climb_idle_sha256.is_some()
+                || value.climb_move_sha256.is_some())
+        {
+            return Err("Cannot combine animation set and legacy clips".into());
         }
         if value.walk_sha256.is_some() && value.idle_sha256.is_none() {
             return Err("Character preview walk requires an idle clip".into());
@@ -202,6 +215,7 @@ impl Descriptor {
             walk,
             run,
             ground,
+            catalog: None,
             gestures,
         }
     }
@@ -215,7 +229,17 @@ impl Inputs {
                 .ok_or("Missing preview SHA-256")?;
             let dir = path.parent().ok_or("Missing preview directory")?;
             let bytes = read_input(path, "preview", MAX_DESCRIPTOR_BYTES, Some(hash))?;
-            let inputs = Descriptor::parse(&bytes)?.inputs(dir, hash);
+            let descriptor = Descriptor::parse(&bytes)?;
+            let catalog_hash = descriptor.animation_set_sha256;
+            let mut inputs = descriptor.inputs(dir, hash);
+            if let Some(key) = catalog_hash {
+                if args.character_step_sync {
+                    return Err(
+                        "Animation set uses native timing and rejects --character-step-sync".into(),
+                    );
+                }
+                inputs.catalog = Some(crate::animation_set::AnimationSet::load(dir, key)?);
+            }
             if inputs.ground.is_some() && args.character_step_sync {
                 return Err(
                     "Seven ground clips use native timing and reject --character-step-sync".into(),
@@ -260,6 +284,7 @@ impl Inputs {
             walk: args.character_walk_clip.clone().map(clip),
             run: None,
             ground: None,
+            catalog: None,
             gestures: None,
         })
     }
@@ -464,6 +489,28 @@ mod tests {
                 .unwrap()
                 .contains("--character-step-sync")
         );
+    }
+
+    #[test]
+    fn catalog_is_pinned_and_exclusive_with_legacy_files() {
+        let mut d = descriptor();
+        d["animation_set_sha256"] = json!("ab".repeat(32));
+        let dir = tempfile::tempdir().unwrap();
+        let args = live_args(dir.path(), &d);
+        assert!(Inputs::resolve(&args).is_err());
+        std::fs::write(dir.path().join("animations.json"), b"{}").unwrap();
+        assert!(
+            Inputs::resolve(&args)
+                .err()
+                .unwrap()
+                .contains("SHA-256 mismatch")
+        );
+        for mut mixed in [with_clips(1), with_clips(127), with_gestures()] {
+            mixed["animation_set_sha256"] = d["animation_set_sha256"].clone();
+            assert!(Descriptor::parse(&serde_json::to_vec(&mixed).unwrap()).is_err());
+        }
+        d["animation_set_sha256"] = json!(null);
+        assert!(Descriptor::parse(&serde_json::to_vec(&d).unwrap()).is_err());
     }
 
     #[test]

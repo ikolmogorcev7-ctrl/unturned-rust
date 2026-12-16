@@ -1,3 +1,4 @@
+mod animation_set;
 mod audio;
 mod camera;
 mod character_capture;
@@ -179,6 +180,9 @@ struct Args {
     /// Play a pinned gesture, or replace a wave with a salute on tick 30.
     #[arg(long, hide = true, value_enum, requires_all = ["character_preview", "player_smoke"])]
     gesture_smoke: Option<character_capture::world::GestureSmoke>,
+    /// Assign a gesture by ID, e.g. --gesture-key F5=greet. May be repeated.
+    #[arg(long, requires = "character_preview")]
+    gesture_key: Vec<String>,
     /// Zero-based index in this cache, independent of any runtime LOD policy.
     #[arg(long, requires = "explicit_mesh")]
     character_skin_ordinal: Option<usize>,
@@ -1149,8 +1153,8 @@ impl App {
                 "Airborne"
             }
         );
-        if self.preview.as_ref().is_some_and(Preview::has_gestures) {
-            title.push_str(" | G wave, J salute, K cancel");
+        if let Some(hint) = self.preview.as_ref().and_then(Preview::gesture_hint) {
+            title.push_str(hint);
         }
         window.set_title(&title);
         self.last_title = now;

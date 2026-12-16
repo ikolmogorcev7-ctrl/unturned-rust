@@ -281,6 +281,27 @@ fn check_ground_count(count: usize) -> Result<(), String> {
     Ok(())
 }
 
+pub(crate) fn prepare_set(
+    cache: &PositionOnlyCharacterCache,
+    root: u16,
+    skin_ordinal: usize,
+    set: &crate::animation_set::AnimationSet,
+) -> Result<CaptureMesh, String> {
+    let bytes = set
+        .clips
+        .iter()
+        .zip(set.controller.names())
+        .map(|(f, name)| f.read(name))
+        .collect::<Result<Vec<_>, _>>()?;
+    bridge::select_cycles(
+        cache,
+        root,
+        skin_ordinal,
+        &bytes,
+        set.controller.initial_slot(),
+    )
+}
+
 pub(crate) fn prepare_ground(
     cache: &PositionOnlyCharacterCache,
     root: u16,

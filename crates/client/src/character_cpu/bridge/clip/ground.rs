@@ -9,7 +9,7 @@ use serde_json::{Value, json};
 
 // Bounded scratch space for simultaneous contributors. The descriptor owns
 // role names and completeness. Never reserve a full bank per joint.
-const MAX_CLIPS: usize = 32;
+use crate::animation_set::MAX_CYCLES as MAX_CLIPS;
 
 #[derive(Debug, Default)]
 struct Last {
@@ -37,11 +37,12 @@ pub(in crate::character_cpu::bridge) struct Player {
 impl Player {
     pub(in crate::character_cpu::bridge) fn new(
         bytes: &[Vec<u8>],
+        initial: usize,
         cache: &PositionOnlyCharacterCache,
         definition: NativeRigDefinition,
         candidate: Candidate,
     ) -> Result<Self> {
-        if !(1..=MAX_CLIPS).contains(&bytes.len()) {
+        if !(1..=MAX_CLIPS).contains(&bytes.len()) || initial >= bytes.len() {
             return Err("Invalid base layer clip budget".into());
         }
         let mut clips = Vec::with_capacity(bytes.len());
@@ -77,9 +78,9 @@ impl Player {
             gestures: None,
             last: Last::default(),
         };
-        let mut stand = [0.; MAX_CLIPS];
-        stand[0] = 1.;
-        player.sample_layered(0, 0., &stand[..bytes.len()], None)?;
+        let mut weights = [0.; MAX_CLIPS];
+        weights[initial] = 1.;
+        player.sample_layered(0, 0., &weights[..bytes.len()], None)?;
         player.last.reused = 0;
         Ok(player)
     }

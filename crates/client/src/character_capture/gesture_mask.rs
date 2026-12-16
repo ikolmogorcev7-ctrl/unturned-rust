@@ -13,15 +13,12 @@ pub(super) struct GestureMask([u64; MAX_NODES / 64]);
 impl GestureMask {
     const EMPTY: Self = Self([0; MAX_NODES / 64]);
 
-    /// Build once for the supplied topology. The caller resolves the right shoulder
-    /// for a salute, or both shoulders and the skull for a wave.
+    /// Select any disjoint, non-root branches. The caller supplies the
+    /// legacy layout or the roots from a validated animation set.
     pub(super) fn new(parents: &[Option<u32>], roots: &[u32]) -> Result<Self, &'static str> {
         let count = parents.len();
-        if !(1..=MAX_NODES).contains(&count) {
-            return Err("Gesture skeleton needs 1 to 256 nodes");
-        }
-        if !matches!(roots.len(), 1 | 3) {
-            return Err("Expected one or three gesture branches");
+        if !(1..=MAX_NODES).contains(&count) || roots.is_empty() || roots.len() >= count {
+            return Err("Invalid skeleton or gesture branches");
         }
         let root = parents
             .iter()

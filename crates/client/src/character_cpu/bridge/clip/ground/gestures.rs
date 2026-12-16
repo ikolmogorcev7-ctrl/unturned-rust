@@ -87,14 +87,19 @@ impl Gesture {
 }
 
 impl Player {
-    pub(in crate::character_cpu::bridge) fn bind_gestures<const N: usize>(
+    pub(in crate::character_cpu::bridge) fn bind_gestures(
         &mut self,
         cache: &PositionOnlyCharacterCache,
-        files: [&[u8]; N],
-        selected: [&[bool]; N],
-    ) -> Result<[u32; N]> {
+        files: &[&[u8]],
+        selected: &[&[bool]],
+    ) -> Result<Vec<u32>> {
         if self.generation != *cache.generation() {
             return Err("Gesture cache generation mismatch".into());
+        }
+        if files.len() != selected.len()
+            || !(1..=crate::animation_set::MAX_GESTURES).contains(&files.len())
+        {
+            return Err("Invalid gesture bank size".into());
         }
         let prepare = |index: usize| {
             Gesture::new(
@@ -107,8 +112,8 @@ impl Player {
             .map_err(|e| format!("Gesture {index}: {e}"))
         };
         // A rejected file must not replace any existing binding.
-        let clips = (0..N).map(prepare).collect::<Result<Vec<_>>>()?;
-        let durations = std::array::from_fn(|i| clips[i].clip.duration_ticks());
+        let clips = (0..files.len()).map(prepare).collect::<Result<Vec<_>>>()?;
+        let durations = clips.iter().map(|g| g.clip.duration_ticks()).collect();
         self.gestures = Some(clips.into_boxed_slice());
         Ok(durations)
     }

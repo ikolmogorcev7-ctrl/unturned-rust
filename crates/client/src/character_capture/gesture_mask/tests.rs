@@ -134,9 +134,20 @@ fn rejects_empty_or_oversized_graph_and_invalid_branch_counts() {
     let mut oversized = [Some(0); 257];
     oversized[0] = None;
     assert!(GestureMask::new(&oversized, &[1]).is_err());
-    for branches in [&[][..], &[4, 12], &[4, 12, 3, 9]] {
-        assert!(GestureMask::new(&PARENTS, branches).is_err());
-    }
+    assert!(GestureMask::new(&PARENTS, &[]).is_err());
+    assert!(GestureMask::new(&PARENTS, &[0; 17]).is_err());
+}
+
+#[test]
+fn configured_masks_accept_two_or_four_disjoint_branches() {
+    check_nodes(
+        &GestureMask::new(&PARENTS, &[4, 12]).unwrap(),
+        &[0, 4, 5, 8, 10, 12, 15, 16],
+    );
+    check_nodes(
+        &GestureMask::new(&PARENTS, &[4, 12, 3, 9]).unwrap(),
+        &[0, 3, 4, 5, 6, 8, 9, 10, 12, 14, 15, 16],
+    );
 }
 
 #[test]

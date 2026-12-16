@@ -19,6 +19,29 @@ fn cycles(cache: &PositionOnlyCharacterCache) -> [Vec<u8>; 7] {
 }
 
 #[test]
+fn configured_initial_pose_can_be_last_and_uses_actual_bank_length() {
+    let cache = checked(world_fixture());
+    let cycles = cycles(&cache);
+    let clips = &cycles[..3];
+    let mesh = select_cycles(&cache, 3, 0, clips, 2).unwrap();
+    close(mesh.positions().unwrap()[1], [2., 0.5, 0.]);
+    let pose = mesh.pose_sample().unwrap();
+    assert_eq!(pose["weights"], json!([0., 0., 1.]));
+    assert_eq!(pose["time_ticks"], json!([null, null, 0.]));
+    assert!(select_cycles(&cache, 3, 0, clips, 3).is_err());
+    let mut full = vec![cycles[0].clone(); crate::animation_set::MAX_CYCLES];
+    let last = full.len() - 1;
+    full[last] = cycles[1].clone();
+    let mut mesh = select_cycles(&cache, 3, 0, &full, last).unwrap();
+    close(mesh.positions().unwrap()[1], [1., 0.5, 0.]);
+    let weights = [1. / 32.; crate::animation_set::MAX_CYCLES];
+    mesh.sample_ground(1, 1., weights).unwrap();
+    close(mesh.positions().unwrap()[1], [1. / 32., 0.5, 0.]);
+    full.push(cycles[1].clone());
+    assert!(select_cycles(&cache, 3, 0, &full, 0).is_err());
+}
+
+#[test]
 fn starts_in_stand_and_switches_all_seven_slots_at_the_same_time() {
     let cache = checked(world_fixture());
     let mut mesh = select_for_ground(&cache, 3, 0, &cycles(&cache)).unwrap();
@@ -176,8 +199,8 @@ fn replacing_a_gesture_restores_the_current_phase_and_respects_both_masks() {
         let durations = ground_player(&mut mesh)
             .bind_gestures(
                 &cache,
-                [&wave, &salute],
-                [&[true, false, false, false], &[true, true, false, false]],
+                &[&wave, &salute],
+                &[&[true, false, false, false], &[true, true, false, false]],
             )
             .unwrap();
         assert_eq!(durations, [8, 8]);
@@ -246,7 +269,7 @@ fn bad_gesture_binding_or_sample_preserves_the_installed_pair_and_published_pose
             .is_err()
     );
     player
-        .bind_gestures(&cache, [&good, &bad], [mask, mask])
+        .bind_gestures(&cache, &[&good, &bad], &[mask, mask])
         .unwrap();
     player
         .sample_layered(4, 1., &walk, Some((0, 0, 0.)))
@@ -262,7 +285,7 @@ fn bad_gesture_binding_or_sample_preserves_the_installed_pair_and_published_pose
     ] {
         assert!(
             ground_player(&mut mesh)
-                .bind_gestures(&cache, [&bad, second], [mask, selection],)
+                .bind_gestures(&cache, &[&bad, second], &[mask, selection],)
                 .is_err()
         );
     }
@@ -341,7 +364,7 @@ fn climb_pair_blends_all_nine_slots_and_keeps_gestures_masked() {
 
         // The gesture replaces node zero. Node one exists only in Move_Climb.
         ground_player(&mut mesh)
-            .bind_gestures(&cache, [&wave, &wave], [mask, mask])
+            .bind_gestures(&cache, &[&wave, &wave], &[mask, mask])
             .unwrap();
         mesh.sample_gesture(11, 1., moving, (0, 1, 1.)).unwrap();
         close(mesh.positions().unwrap()[0], [2.5, 3., -3.]);
@@ -424,7 +447,7 @@ fn the_pose_player_accepts_a_third_masked_gesture() {
     );
     let mask: &[bool] = &[true, false, false, false];
     let durations = ground_player(&mut mesh)
-        .bind_gestures(&cache, [clip.as_slice(); 3], [mask; 3])
+        .bind_gestures(&cache, &[clip.as_slice(); 3], &[mask; 3])
         .unwrap();
     assert_eq!(durations, [8; 3]);
     mesh.sample_gesture(4, 1., [1., 0., 0., 0., 0., 0., 0.], (2, 3, 1.))
