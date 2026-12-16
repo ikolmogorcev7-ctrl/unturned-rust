@@ -6,13 +6,17 @@
 
 ## Очередь после INT036
 
-[INT036](reports/2026-12-16-integration-36.json) принят на `9ee25cd3`. CONTENT-036 и GPU-037 закрыты. Ведущий сообщает точный SHA после CI.
+[Передача ведущего](reports/2026-12-16-lead-handoff.md) · [INT036](reports/2026-12-16-integration-36.json) принят на `9ee25cd3`.
+Пауза по поручению пользователя. Оба задания уже переданы от `372ac82f`.
+На 16 декабря результаты ждут проверки ведущим. Не выдавать их повторно.
 
-| Исполнитель | Назначение | Результат |
+| Исполнитель | Назначение | Результат и граница |
 | --- | --- | --- |
-| №2 | [CONTENT-037](assignments/CONTENT-037.md) | Покой и движение на лестнице на обоих вариантах модели |
-| №3 | [GPU-038](assignments/GPU-038.md) | Проверить близкие стены в широком окне при поворотах и смене плеч |
-| №1 | Лестница | Связать два дополнительных движения с состоянием на лестнице, проверить в клиенте и обновить запуск. Затем вернуться к направлению взгляда |
+| №2 | [CONTENT-037](assignments/CONTENT-037.md) | [Draft №74](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/74) · `ce366732` · [CI 4/4](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49685578097). Два цикла лестницы проверены на обеих сетках вне клиента. В Git только отчёты. |
+| №3 | [GPU-038](assignments/GPU-038.md) | [Draft №75](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/75) · `1c5b8932` · [CI 4/4](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49686747964). Проверка выявила пересечение в первом лице при 3440×1440. Исправление открыто. |
+| №1 | Приёмка, затем лестница | `44c32e3c` в отдельной ветке. Остались загрузка пары, выбор 7/9, жесты, проверка в игре и отдельная публикация. Архив других черновиков `c47a3d9d` не сливать целиком. |
+
+Ниже приведена история. Прежние назначения, примеры сборок и базы не заменяют эту очередь.
 
 ## История после INT035
 
@@ -223,7 +227,7 @@ CONTENT-018 и GPU-019 переданы в существующие чаты №
 
 Ведущий отдельно проверяет узел привязки и систему координат до подключения к миру. CAMERA-001 и анимация зависят от этих результатов.
 
-## Проверенная база
+## Проверенная база на этапе INT016
 
 INT016 принят. Ведущий объединил GPU-017 (PR32) и CONTENT-016 (PR33).
 Дерево `bbf5a09f` совпало с локально проверенным кандидатом, итоговый CI прошёл 4/4.
@@ -360,7 +364,7 @@ fmt/Clippy/release/9GPU functions/original audit и frozen Tutorial PASS;
 итоговый [CI48519087375](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48519087375)
 точного0627d73:Windows/Linux-Vulkan/MSRV1.88 PASS.
 [Receipt](reports/2026-12-10-integration-4.json).
-Пользовательская сборка — `releases/terrain-grid-262d75e` с --uncapped/F3
+Пользовательская сборка на тот момент — `releases/terrain-grid-262d75e` с --uncapped/F3
 и автоматическим выбором звука поверхности.
 Предыдущий INT-003 — `d5694d4`, проверенное combined tree `3b83f437`.
 [CI 48501668033](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48501668033):
@@ -419,7 +423,7 @@ SDK/Steam readonly; missing shader не подменять.
 Ведущий делает предварительные изменения shared DTO/schema/manifests/main,
 затем сообщает обоим новый контракт и базовый commit. Не дублировать типы.
 
-## Ближайшие задачи
+## История задач и критерии приёмки
 
 | ID | Исполнитель / статус | Зависимости | Результат и критерий приёмки |
 | --- | --- | --- | --- |
@@ -558,7 +562,7 @@ fmt/Clippy/tests/release/CI; заметка в `docs/agents/agent-3/STATUS.md`.
 
 ```powershell
 .\tools\dev.ps1 -Agent 2 -EnvironmentProbe
-.\tools\dev.ps1 -Agent 2 -CargoArgs @('test','--workspace','--locked')
+.\tools\dev.ps1 -Agent 3 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','camera::third::regressions::near_plane::')
 .\tools\dev.ps1 -Agent 3 -Gpu -VulkanLayerPath 'D:\UnturnedRust\session\work\validation\nightly-16a0af0' -CargoArgs @('test','-p','native-client','--test','imported_gpu','--locked','--','--ignored','--test-threads=1')
 ```
 
