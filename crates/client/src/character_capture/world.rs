@@ -67,6 +67,8 @@ struct Capture {
     limit: u64,
 }
 
+type FirstTrack = GroundBlend<{ crate::animation_set::MAX_CYCLES }>;
+
 /// Only the compatibility adapter knows the two complete schema-1 layouts.
 enum Cycles {
     Configured(crate::animation_set::Controller),
@@ -109,6 +111,7 @@ impl Cycles {
         &self,
         mesh: &mut CaptureMesh,
         layer: Option<&Gestures>,
+        hands: Option<&FirstTrack>,
         ticks: u64,
         alpha: f32,
     ) -> Result<()> {
@@ -122,7 +125,11 @@ impl Cycles {
         };
         match self {
             Self::Configured(controller) => {
-                let weights = controller.sample(alpha).ok_or("Invalid pose fraction")?;
+                let weights = match hands {
+                    Some(track) => track.sample(alpha),
+                    None => controller.sample(alpha),
+                }
+                .ok_or("Invalid pose fraction")?;
                 apply(mesh, &weights[..controller.names().len()])
             }
             Self::Ground(b) => apply(
@@ -139,6 +146,9 @@ impl Cycles {
 
 pub(crate) struct Preview {
     mesh: CaptureMesh,
+    viewmodel: Option<crate::viewmodel::Viewmodel>,
+    viewmodel_frames: u64,
+    first_track: Option<FirstTrack>,
     ground: Option<Cycles>,
     gestures: Option<Gestures>,
     preview_sha256: Option<[u8; 32]>,
@@ -233,6 +243,17 @@ impl Preview {
             .as_ref()
             .map(|files| super::surface::PreviewSurface::prepare(files, &cache, &mesh))
             .transpose()?;
+        let viewmodel = inputs
+            .viewmodel
+            .map(|(path, key)| crate::viewmodel::Viewmodel::load(&path, key, &mut mesh))
+            .transpose()?;
+        let first_track = match (&viewmodel, &ground) {
+            (Some(_), Some(Cycles::Configured(controller))) => {
+                Some(controller.first_person_track())
+            }
+            (Some(_), _) => return Err("Viewmodel requires a configured animation set".into()),
+            _ => None,
+        };
         let follow = args.player_view.map(Follow::new);
         let observer = match (args.character_observer, &follow) {
             (Some(fixed), None) => fixed,
@@ -253,6 +274,9 @@ impl Preview {
         };
         Ok(Some(Self {
             mesh,
+            viewmodel,
+            viewmodel_frames: 0,
+            first_track,
             ground,
             gestures,
             preview_sha256: inputs.preview_sha256,
@@ -332,6 +356,20 @@ impl Preview {
         if let Some(g) = &mut self.gestures {
             g.resolve(motion, ticks)?;
         }
+        if let Some(vm) = &mut self.viewmodel {
+            vm.set_climbing(motion.mode == native_engine::player::MotionMode::Climb);
+        }
+        if let (Some(Cycles::Configured(controller)), Some(track)) =
+            (&self.ground, &mut self.first_track)
+        {
+            let playing = self
+                .gestures
+                .as_ref()
+                .map(|g| g.is_playing(ticks))
+                .transpose()?
+                .unwrap_or(false);
+            controller.record_first_person(track, motion, playing);
+        }
         Ok(())
     }
 
@@ -367,6 +405,9 @@ impl Preview {
                 26 | 34 => camera.press(KeyCode::KeyH),
                 _ => {}
             }
+        }
+        if let Some(vm) = &mut self.viewmodel {
+            vm.update_camera(frame.pitch, frame.dt);
         }
         let view = camera.update(frame);
         self.observer = Observer {
@@ -411,7 +452,11 @@ impl Preview {
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         if let Some(blend) = &self.ground {
-            blend.sample(&mut self.mesh, self.gestures.as_ref(), ticks, alpha)?;
+            let hands = self
+                .first_track
+                .as_ref()
+                .filter(|_| self.view.is_some_and(|v| !v.show_body));
+            blend.sample(&mut self.mesh, self.gestures.as_ref(), hands, ticks, alpha)?;
         } else {
             self.mesh.sample_pose(ticks, alpha)?;
         }
@@ -453,16 +498,24 @@ impl Preview {
             .map(|sink| sink.file.staged.as_path());
         let outcome = if self.follow.is_some() {
             let view = self.view.ok_or("Missing follow camera update")?;
-            self.hidden_attempts += u64::from(!view.show_body);
+            let hands = self.viewmodel.as_ref().filter(|_| !view.show_body);
+            let visible = view.show_body || hands.is_some();
+            let frame = if let Some(vm) = hands {
+                frame.with_viewmodel(vm.projection(&self.mesh, extent)?, vm.indices)?
+            } else {
+                frame
+            };
+            self.hidden_attempts += u64::from(!visible);
             let result = renderer.draw_player_view(
                 geometry,
                 view.eye,
                 view.target,
                 capture,
-                view.show_body.then_some(&frame),
+                visible.then_some(&frame),
             )?;
             if result.presented {
                 self.hidden_frames += u64::from(!view.show_body);
+                self.viewmodel_frames += u64::from(hands.is_some());
                 self.constrained_frames += u64::from(view.constrained);
             }
             result
@@ -491,7 +544,8 @@ impl Preview {
             || stats.texture_uploads != u64::from(self.surface.is_some())
             || self.hidden_frames > presented
             || self.hidden_attempts > self.attempts
-            || stats.completed_frames < presented - self.hidden_frames
+            || self.viewmodel_frames > self.hidden_frames
+            || stats.completed_frames < presented - (self.hidden_frames - self.viewmodel_frames)
             || stats.completed_frames > self.attempts - self.hidden_attempts
             || stats.submitted_frames != stats.completed_frames
             || stats.submitted_draws != stats.completed_frames
@@ -530,7 +584,8 @@ impl Preview {
             "validation_warnings": warnings, "character_cleanup_losses": losses
         });
         if let Some(view) = self.view {
-            report["player_view"] = json!({"body_visible":view.show_body,"distance":view.distance,
+            report["player_view"] = json!({"body_visible":view.show_body,
+                "viewmodel_frames":self.viewmodel_frames, "viewmodel_indices":self.viewmodel.as_ref().map(|vm|vm.indices),"distance":view.distance,
                 "shoulder":view.shoulder,"constrained":view.constrained,"constrained_frames":self.constrained_frames,
                 "hidden_frames":self.hidden_frames,"vertical_fov_degrees":crate::renderer::PLAYER_FOV,"near":crate::projection::player_near(extent, crate::renderer::PLAYER_FOV)});
         }

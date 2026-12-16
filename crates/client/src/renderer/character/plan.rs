@@ -376,6 +376,7 @@ impl CharacterHandle {
             renderer_worlds,
             surface_light: None,
             surface_layer: 0,
+            viewmodel: None,
         })
     }
 }
@@ -394,8 +395,27 @@ pub(crate) struct CharacterFrame<'a> {
     renderer_worlds: &'a [Affine],
     surface_light: Option<[f32; 4]>,
     surface_layer: u32,
+    viewmodel: Option<(Mat4, u32)>,
 }
 impl CharacterFrame<'_> {
+    /// The subset shares the installed vertex streams and index prefix.
+    pub(crate) fn with_viewmodel(mut self, mvp: Mat4, count: u32) -> Result<Self, CharacterError> {
+        let meshes = self.handle.plan.meshes();
+        if meshes.len() != 1
+            || count == 0
+            || !count.is_multiple_of(3)
+            || count as usize > meshes[0].indices().len()
+        {
+            return Err(CharacterError::IndexCount { mesh: 0 });
+        }
+        validate_view_projection(&mvp)?;
+        self.viewmodel = Some((mvp, count));
+        Ok(self)
+    }
+    pub(crate) fn viewmodel_count(&self) -> Option<u32> {
+        self.viewmodel.map(|(_, count)| count)
+    }
+
     pub(crate) fn with_surface_layer(mut self, layer: usize) -> Result<Self, CharacterError> {
         if layer >= self.handle.plan.surface_layers {
             return Err(CharacterError::SurfaceLayer);
@@ -484,6 +504,9 @@ impl CharacterFrame<'_> {
         Ok(())
     }
     pub(crate) fn mvp(&self, mesh: usize, view_projection: Mat4) -> [f32; 16] {
+        if let Some((mvp, _)) = self.viewmodel {
+            return mvp.to_cols_array();
+        }
         (view_projection * Mat4::from_cols_array(&self.renderer_worlds[mesh].to_cols()))
             .to_cols_array()
     }

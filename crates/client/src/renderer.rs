@@ -949,7 +949,7 @@ impl Renderer {
             Some(CharacterInput::Legacy(frame)),
         )
     }
-    /// Omit the frame in first person. The installed character stays resident.
+    /// Draw the body, its first-person subset, or neither. Both views share one installation.
     pub(crate) fn draw_player_view(
         &mut self,
         geometry: &SceneGeometry,
@@ -1877,6 +1877,25 @@ impl Renderer {
                 }
             }
             if let Some(frame) = character_frame {
+                if frame.viewmodel_count().is_some() {
+                    // Independent foreground camera. Preserve scene colour,
+                    // reset only depth, and retain self-occlusion between arms.
+                    let clear = vk::ClearAttachment::default()
+                        .aspect_mask(vk::ImageAspectFlags::DEPTH)
+                        .clear_value(vk::ClearValue {
+                            depth_stencil: vk::ClearDepthStencilValue {
+                                depth: 1.,
+                                stencil: 0,
+                            },
+                        });
+                    let rect = vk::ClearRect::default()
+                        .rect(
+                            vk::Rect2D::default()
+                                .extent(background.map_or(self.extent, |bg| bg.extent)),
+                        )
+                        .layer_count(1);
+                    d.cmd_clear_attachments(self.command, &[clear], &[rect]);
+                }
                 self.character
                     .as_ref()
                     .ok_or("No character installed")?

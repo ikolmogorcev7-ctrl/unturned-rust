@@ -192,6 +192,24 @@ impl CaptureMesh {
         }
     }
 
+    /// The frame anchor and deformed vertices must use the same renderer space.
+    pub(crate) fn joint_in_mesh(&self, node: usize) -> Result<Affine> {
+        let MeshOutput::Ground(player) = &self.output else {
+            return Err("Viewmodel needs an animated rig".into());
+        };
+        let frame = native(player.candidate.instance.frame(), "Animated frame")?;
+        let world = native(frame.renderer(self.skin_ordinal), "Mesh renderer")?.world();
+        let joint = native(frame.pose().world(node), "Viewmodel anchor")?;
+        native(
+            world.inverse().and_then(|inv| inv.compose(joint)),
+            "Joint in renderer",
+        )
+    }
+
+    pub(crate) fn indices_mut(&mut self) -> &mut [u32] {
+        &mut self.triangles
+    }
+
     pub(crate) fn take_indices(&mut self) -> Vec<u32> {
         std::mem::take(&mut self.triangles)
     }

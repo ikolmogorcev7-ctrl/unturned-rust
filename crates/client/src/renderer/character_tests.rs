@@ -473,6 +473,27 @@ fn character_frame_position_and_native_affine_domains() {
 }
 
 #[test]
+fn viewmodel_range_and_projection_are_local_to_a_single_draw() {
+    let h = CharacterHandle::installed(one_plan());
+    let positions = [[0.; 3]; 3];
+    let slices: [&[[f32; 3]]; 1] = [&positions];
+    let models = [Affine::IDENTITY];
+    let frame = || h.frame(1, &slices, &models).unwrap();
+    let scene = Mat4::perspective_rh(100_f32.to_radians(), 16. / 9., 0.08, 300.);
+    let hands = Mat4::perspective_rh(60_f32.to_radians(), 16. / 9., 0.01, 256.);
+    for count in [0, 1, 2, 4, 6, u32::MAX] {
+        assert!(frame().with_viewmodel(hands, count).is_err());
+    }
+    assert!(frame().with_viewmodel(Mat4::NAN, 3).is_err());
+    let view = frame().with_viewmodel(hands, 3).unwrap();
+    view.validate_for(&h, &scene).unwrap();
+    assert_eq!(view.viewmodel_count(), Some(3));
+    assert_eq!(view.mvp(0, scene), hands.to_cols_array());
+    assert_eq!(frame().viewmodel_count(), None);
+    assert_eq!(frame().mvp(0, scene), scene.to_cols_array());
+}
+
+#[test]
 fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
     use super::CharacterInput;
     let handle = CharacterHandle::installed(one_plan());

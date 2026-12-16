@@ -183,6 +183,10 @@ impl Gestures {
         self.clock.reset();
     }
 
+    pub(super) fn is_playing(&self, ticks: u64) -> Result<bool> {
+        Ok(self.clock.sample(ticks, 1.)?.is_some())
+    }
+
     pub(super) fn sample(
         &self,
         mesh: &mut CaptureMesh,

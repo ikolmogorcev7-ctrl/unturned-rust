@@ -12,6 +12,7 @@ mod projection;
 mod renderer;
 mod scene;
 mod stance_controls;
+mod viewmodel;
 
 use camera::{CameraHeight, CameraMotion, camera_overlaps_solids, eye_position};
 use character_capture::world::{Observer, Preview};

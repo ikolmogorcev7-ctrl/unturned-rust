@@ -128,9 +128,13 @@ impl Controller {
         usize::from(self.choices[GroundMotion::IdleStand as usize][1].slot)
     }
 
+    fn choice(&self, state: &MotionState) -> Option<Choice> {
+        GroundMotion::for_player(state)
+            .map(|role| self.choices[role as usize][usize::from(state.grounded)])
+    }
+
     pub fn record(&mut self, state: &MotionState) {
-        if let Some(role) = GroundMotion::for_player(state) {
-            let choice = self.choices[role as usize][usize::from(state.grounded)];
+        if let Some(choice) = self.choice(state) {
             self.blend.retarget(choice.slot, choice.fade);
         }
     }
@@ -138,6 +142,30 @@ impl Controller {
     pub fn sample(&self, alpha: f32) -> Option<[f32; MAX_CYCLES]> {
         self.blend.sample(alpha)
     }
+    pub fn first_person_track(&self) -> GroundBlend<MAX_CYCLES> {
+        let mut track = GroundBlend::new(GroundMotion::IdleStand);
+        track.retarget(self.initial_slot() as u8, 0);
+        track
+    }
+
+    /// PlayerAnimator.cs:1375-1391 (SDK c8f74c43). A gesture overlays
+    /// standing idle in the viewmodel. The body's locomotion keeps running.
+    pub fn record_first_person(
+        &self,
+        track: &mut GroundBlend<MAX_CYCLES>,
+        state: &MotionState,
+        playing: bool,
+    ) {
+        let target = if playing {
+            Some(self.choices[GroundMotion::IdleStand as usize][1])
+        } else {
+            self.choice(state)
+        };
+        if let Some(choice) = target {
+            track.retarget(choice.slot, choice.fade);
+        }
+    }
+
     pub fn names(&self) -> &[String] {
         &self.names
     }
@@ -274,6 +302,28 @@ mod tests {
         state.grounded = false;
         controller.record(&state);
         assert_eq!(&controller.sample(1.).unwrap()[..3], &[1., 0., 0.]);
+    }
+
+    #[test]
+    fn first_person_actions_do_not_retarget_the_body_or_reset_its_walk() {
+        let mut controller = parse(test_set()).unwrap().controller;
+        let mut hands = controller.first_person_track();
+        let mut state = Player::spawn([0.; 3]).motion_state(PlayerInput::default());
+        state.requested_moving = true;
+        for _ in 0..4 {
+            controller.record(&state);
+            controller.record_first_person(&mut hands, &state, false);
+        }
+        assert_eq!(hands.sample(1.), controller.sample(1.));
+        for _ in 0..2 {
+            controller.record(&state);
+            controller.record_first_person(&mut hands, &state, true);
+        }
+        assert_eq!(&hands.sample(1.).unwrap()[..3], &[0., 0., 1.]);
+        assert_eq!(&controller.sample(1.).unwrap()[..3], &[0., 1., 0.]);
+        controller.record_first_person(&mut hands, &state, false);
+        assert_eq!(&hands.sample(1.).unwrap()[..3], &[0., 0.25, 0.75]);
+        assert_eq!(controller.sample(1.).unwrap()[1], 1.);
     }
 
     #[test]

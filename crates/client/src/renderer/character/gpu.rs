@@ -539,7 +539,7 @@ impl CharacterGpu {
                 // array layer. Both vertex streams advance per vertex.
                 self.device.cmd_draw_indexed(
                     command,
-                    mesh.index_count,
+                    frame.viewmodel_count().unwrap_or(mesh.index_count),
                     1,
                     0,
                     0,

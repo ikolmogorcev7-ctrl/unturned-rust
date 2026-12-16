@@ -13,6 +13,7 @@ const MAX_DESCRIPTOR_BYTES: usize = 4096;
 pub(super) struct Inputs {
     pub preview_sha256: Option<[u8; 32]>,
     pub positions: PathBuf,
+    pub viewmodel: Option<(PathBuf, [u8; 32])>,
     pub generation: [u8; 32],
     pub root: u16,
     pub ordinal: usize,
@@ -41,6 +42,8 @@ struct Descriptor {
     image_sha256: [u8; 32],
     #[serde(default, deserialize_with = "optional_digest")]
     animation_set_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    viewmodel_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
     idle_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
@@ -201,6 +204,9 @@ impl Descriptor {
             });
         Inputs {
             preview_sha256: Some(hash),
+            viewmodel: self
+                .viewmodel_sha256
+                .map(|key| (dir.join("viewmodel.json"), key)),
             positions: dir.join("positions.bin"),
             generation: self.generation,
             root: self.root.into(),
@@ -270,6 +276,7 @@ impl Inputs {
         let clip = |path| ClipFile { path, sha256: None };
         Ok(Self {
             preview_sha256: None,
+            viewmodel: None,
             positions: args
                 .character_world_cache
                 .clone()
@@ -303,6 +310,22 @@ mod tests {
             "schema": 1, "generation": KEY, "skin_ordinal": 1, "root": 19,
             "colour_sha256": "1".repeat(64), "image_sha256": "2".repeat(64)
         })
+    }
+
+    #[test]
+    fn viewmodel_requires_a_digest_and_has_no_custom_path() {
+        let mut v = descriptor();
+        let parse = |v: &serde_json::Value| Descriptor::parse(&serde_json::to_vec(v).unwrap());
+        for value in [serde_json::Value::Null, json!(""), json!("../another.json")] {
+            v["viewmodel_sha256"] = value;
+            assert!(parse(&v).is_err());
+        }
+        v["viewmodel_sha256"] = json!("a1".repeat(32));
+        let input = parse(&v).unwrap().inputs(Path::new("model"), [1; 32]);
+        assert_eq!(
+            input.viewmodel,
+            Some((Path::new("model").join("viewmodel.json"), [0xa1; 32]))
+        );
     }
 
     #[test]
