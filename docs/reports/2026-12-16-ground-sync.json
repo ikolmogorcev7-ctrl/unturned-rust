@@ -1,0 +1,300 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "task": "GROUND-SYNC-002",
+  "base": "d171f2696cf359511e5a87dd14ea73260f47885490678c0d0039a1e560e4daa2",
+  "profile": "skin-43e748e",
+  "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+  "bank_sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+  "scenario": [
+    "Existing Tutorial spawn and yaw. 60 Hz simulation, real-time accumulator, third person, hidden Vulkan window. Only diagnostic copies of the sources were instrumented. The hidden window uses an explicit draw in the event loop.",
+    "Walk 1-75, pause 76-100, sprint 101-191, jump 191, release movement 192-245, walk 246-315, idle to tick 360. Sprint flag stays held to 226. Scripted inputs only. No material override.",
+    "Record world position, controller and sound ground states, selected material, motion event times, queue submission and consumption, mixer fill, selected clip and pitch. Advance the mixer and write only silence to the output. Sample both soles and the interpolated root after presentation submission. Use the same sole indices as ground-stride mesh 0.",
+    "Use seeds 42 (normal) and 0 (controlled variant). Check clip IDs independently by replaying the selector. Onset estimate uses first crossing of -40 dBFS in two consecutive 1 ms blocks with at least 10 qualifying mono samples per block, divided by pitch.",
+    "For eight requests after blend-in, compare the tick to the closest downward zero crossing of the minimum local sole height with increasing local Z, interpolated from successive poses in steady windows 15-75, 115-191 and 260-315. Report request minus crossing in ticks. These are geometry observations, not authoritative step markers."
+  ],
+  "totals": {
+    "frames": 15045,
+    "events": 48,
+    "walk": 20,
+    "run": 20,
+    "land": 8,
+    "walk_ticks": [
+      38,
+      66,
+      251,
+      279,
+      307
+    ],
+    "run_ticks": [
+      112,
+      130,
+      148,
+      166,
+      184
+    ],
+    "land_ticks": [
+      10,
+      223
+    ],
+    "controller_support_ticks": [
+      11,
+      224
+    ],
+    "material": "Tile_Static",
+    "missed_commands": 0,
+    "mixer_rejections": 0,
+    "unexpected_airborne_steps": 0
+  },
+  "metrics_order": [
+    "min",
+    "median",
+    "p95_nearest_rank",
+    "max"
+  ],
+  "metrics": {
+    "request_to_mixer_fill_ms": [
+      0.127,
+      5.261,
+      9.11,
+      10.04
+    ],
+    "cpal_callback_to_reported_playback_ms": [
+      31.938,
+      31.958,
+      31.958,
+      31.958
+    ],
+    "request_to_first_submitted_pose_at_or_past_tick_ms": [
+      13.273,
+      18.151,
+      22.445,
+      23.701
+    ],
+    "walk_run_signal_start_ms": [
+      0.0,
+      0.041,
+      0.459,
+      0.519
+    ],
+    "absolute_geometric_offset_ticks": [
+      1.908,
+      8.438,
+      12.949,
+      12.957
+    ]
+  },
+  "jump_landing_run_clip_and_estimated_onset_ms": [
+    [
+      "b",
+      319,
+      0.066
+    ],
+    [
+      "c",
+      80,
+      91.464
+    ],
+    [
+      "d",
+      319,
+      0.066
+    ],
+    [
+      "e",
+      80,
+      91.464
+    ]
+  ],
+  "runs": [
+    {
+      "run": "b",
+      "seed": 42,
+      "width": 1280,
+      "height": 720,
+      "frames": 5920,
+      "ticks": 360,
+      "audio_requests": 12,
+      "completed": 12,
+      "root_interpolation_max_error_m": 4.349148185098465e-06,
+      "requested_minus_nearest_crossing_ticks": [
+        [
+          38,
+          3.945
+        ],
+        [
+          66,
+          1.908
+        ],
+        [
+          130,
+          -7.821
+        ],
+        [
+          148,
+          -9.302
+        ],
+        [
+          166,
+          8.698
+        ],
+        [
+          184,
+          8.179
+        ],
+        [
+          279,
+          12.945
+        ],
+        [
+          307,
+          10.908
+        ]
+      ],
+      "log_sha256": "9c0f2b828223c1ea3ef4eb7aa521229a934a2197607c899dc06da250bfddf26c"
+    },
+    {
+      "run": "c",
+      "seed": 0,
+      "width": 3440,
+      "height": 1440,
+      "frames": 1622,
+      "ticks": 360,
+      "audio_requests": 12,
+      "completed": 12,
+      "root_interpolation_max_error_m": 4.264961199760036e-06,
+      "requested_minus_nearest_crossing_ticks": [
+        [
+          38,
+          3.953
+        ],
+        [
+          66,
+          1.908
+        ],
+        [
+          130,
+          -7.821
+        ],
+        [
+          148,
+          -9.303
+        ],
+        [
+          166,
+          8.697
+        ],
+        [
+          184,
+          8.18
+        ],
+        [
+          279,
+          12.957
+        ],
+        [
+          307,
+          10.913
+        ]
+      ],
+      "log_sha256": "c2cdb8c5da3f8000cf02c1834f1057e8344dd780c5f250f5512d439daa02521a"
+    },
+    {
+      "run": "d",
+      "seed": 42,
+      "width": 3440,
+      "height": 1440,
+      "frames": 1601,
+      "ticks": 360,
+      "audio_requests": 12,
+      "completed": 12,
+      "root_interpolation_max_error_m": 4.425053866334448e-06,
+      "requested_minus_nearest_crossing_ticks": [
+        [
+          38,
+          3.953
+        ],
+        [
+          66,
+          1.912
+        ],
+        [
+          130,
+          -7.821
+        ],
+        [
+          148,
+          -9.303
+        ],
+        [
+          166,
+          8.697
+        ],
+        [
+          184,
+          8.178
+        ],
+        [
+          279,
+          12.949
+        ],
+        [
+          307,
+          10.913
+        ]
+      ],
+      "log_sha256": "61410ea000371ce9742e2e5c70081b1404944a5de80d342ce7772d1446740ffd"
+    },
+    {
+      "run": "e",
+      "seed": 0,
+      "width": 1280,
+      "height": 720,
+      "frames": 5902,
+      "ticks": 360,
+      "audio_requests": 12,
+      "completed": 12,
+      "root_interpolation_max_error_m": 4.552691212211506e-06,
+      "requested_minus_nearest_crossing_ticks": [
+        [
+          38,
+          3.945
+        ],
+        [
+          66,
+          1.908
+        ],
+        [
+          130,
+          -7.821
+        ],
+        [
+          148,
+          -9.302
+        ],
+        [
+          166,
+          8.698
+        ],
+        [
+          184,
+          8.18
+        ],
+        [
+          279,
+          12.945
+        ],
+        [
+          307,
+          10.908
+        ]
+      ],
+      "log_sha256": "a34d98dcf7a96c635cc68c212a38aeb071d83068fe073cd6df9180c8e25ac7c2"
+    }
+  ],
+  "limits": [
+    "Audio probe can see a floor before the capsule lands. The source probe detected landing one tick earlier than physical support on both descents. No second Land or premature Walk/Run occurred there.",
+    "One route and one automatic material. The clock of the compatible animation set continues separately from the step timer. No changes to timing, bank, materials, lighting or the desktop profile.",
+    "Timing is local to this host, includes instrumentation and a hidden window. No capture of the display or speaker. CPAL timestamps and clip onset cannot prove actual audiovisual latency."
+  ]
+}
