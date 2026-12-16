@@ -1,0 +1,392 @@
+{
+  "task": "CONTENT-037",
+  "branch": "codex/agent-2-content",
+  "previous_head": "7b27ca3d2431a74fda3bb195de11879d6c2a18bcd2b91f32d2034c4ee4fb4f71",
+  "base": "372ac82f14f804b6d8337d2dcaffde4e350b37925fa6eec3d6d55700f96fcc1d",
+  "tested_head_and_ci": "Draft PR for this task",
+  "scope": "User-supplied Third motions. Only measurements and hashes tracked.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "validation": "Compared Git blob SHA-1 including object header with git --no-lazy-fetch ls-tree. Rechecked SHA-256 after validation.",
+    "files": [
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs",
+        "git_blob": "e359666da5b4d6ecff9a43d2ec9dba62643e10d3",
+        "bytes": 64079,
+        "sha256": "4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "bytes": 58318,
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "bytes": 4470,
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerStance.cs",
+        "git_blob": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "bytes": 28433,
+        "sha256": "9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6"
+      },
+      {
+        "path": "Assets/Resources/Characters/Player_Client.prefab",
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "bytes": 49107,
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx",
+        "git_blob": "be0f26446aa8b5354b2f49646f081834936fa63d",
+        "bytes": 481249,
+        "sha256": "59148393ff1c40e45389d7d7c2bf640f1a6fbcc6edf88148849d7bf58ba312b4"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx.meta",
+        "git_blob": "1435d3b507bfb287c50ac91b9cd77d4dcd194db2",
+        "bytes": 16828,
+        "sha256": "ed4ab1a4c6f34f1325b721fe1c13bf1d7975df399f5eadb5f9768c8b299ff011"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx",
+        "git_blob": "e0ed979bd05e221a720ee383ece84728890e21ed",
+        "bytes": 657539,
+        "sha256": "b67ca62e0e4e150bfee522e05d3de46b7c70df38c4b95a0b082d294c00d89da6"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx.meta",
+        "git_blob": "1e6e326085bea06c7c62d6a56c2fdaaa18f21edc",
+        "bytes": 25385,
+        "sha256": "e6f2b5cf21722acc492f4e5b9ed7842cf5aff688866c8277fef57c8b5270be5e"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Human/Model_0.fbx",
+        "git_blob": "59e3454438fc4ffe6be1fc4833de2ede48041e3b",
+        "bytes": 61420,
+        "sha256": "f192dcad4d89effddea5aa9313bbd3097fc56d62a1cb6dc2d3c18fecea1b3be7"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Human/Model_0.fbx.meta",
+        "git_blob": "a8250034d5b563a38693038e04e5e0485eb8ee84",
+        "bytes": 9283,
+        "sha256": "ccb2250a438bccbeab18a81158d5c8d55a926b3d71125d08ae50810a1fabecf9"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Ragdoll/Model_1.fbx",
+        "git_blob": "9a4fa88693351baefeeb0a69b563f967da320160",
+        "bytes": 54188,
+        "sha256": "9d5ca0ec2a6362da92f19ca7bae3c215ed15cf642b1f47f17a1e49fde38ba7a2"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Ragdoll/Model_1.fbx.meta",
+        "git_blob": "ed48e086593a232b427b65120d4c104f892fb46b",
+        "bytes": 8663,
+        "sha256": "bdcb21d38944e1224d5f8926b9d5231ea6e556ce4046e23b9c698aa1c533a100"
+      }
+    ],
+    "animation_choice": "Third prefab slot and GUID plus fileID, single named take and clip range in each supplied source. The unused idle name mapping 7400020 was excluded by prefab identity.",
+    "clip_speed": "No ladder-specific scaling, reverse or separate descent take in this selection path. CrossFade 0.25 s.",
+    "input_grid_columns": [
+      "local_x",
+      "local_z",
+      "climb_motion_selected",
+      "vertical_speed_m_s_no_modifiers"
+    ],
+    "input_grid": [
+      [
+        -1,
+        -1,
+        true,
+        -2.25
+      ],
+      [
+        -1,
+        0,
+        true,
+        0
+      ],
+      [
+        -1,
+        1,
+        true,
+        2.25
+      ],
+      [
+        0,
+        -1,
+        true,
+        -2.25
+      ],
+      [
+        0,
+        0,
+        false,
+        0
+      ],
+      [
+        0,
+        1,
+        true,
+        2.25
+      ],
+      [
+        1,
+        -1,
+        true,
+        -2.25
+      ],
+      [
+        1,
+        0,
+        true,
+        0
+      ],
+      [
+        1,
+        1,
+        true,
+        2.25
+      ]
+    ]
+  },
+  "kit": {
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "positions_sha256": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "existing_clip_manifest_sha256": "b9efdb1a942d41a7787f5166e1c46b97e9707ddf8a26865ee9fabd66476a3a70",
+    "schema": 3,
+    "playback": "loop",
+    "source_hz": 30,
+    "ticks_per_second": 60,
+    "root": 0,
+    "animated_subtree_root": 4,
+    "bound_joints": 17,
+    "tracks_per_file": {
+      "rotation": 17,
+      "translation": 17,
+      "scale": 17
+    },
+    "limits": {
+      "bytes_per_clip": 65536,
+      "tracks": 64,
+      "keys_per_clip": 2048,
+      "keys_per_track": 1024
+    },
+    "coordinates": "root-relative native frame, Y up. Lengths in metres. Slot indices start at zero. Rest errors are translation in metres, rotation in degrees and dimensionless scale distance."
+  },
+  "outputs": {
+    "climb_idle": {
+      "slot": 11,
+      "file_id": 7400000,
+      "candidates": [
+        7400000,
+        7400020
+      ],
+      "guid": "41517d18ddd3d0240918f54ebb749566",
+      "source_take": "Idle_Climb",
+      "frames": [
+        0,
+        59
+      ],
+      "duration_ticks": 118,
+      "keys": 218,
+      "max_sample_error_deg": 0.000007384582914,
+      "rest_errors": [
+        1.9112396e-8,
+        0.000001199162068,
+        3.95354971e-10
+      ],
+      "sha256": "68a7283179b2997600e20369d7c8e04e5c1c0d26e55bb5c12b69f19b00babff1",
+      "bytes": 24754,
+      "skinned_mesh_max_error_m": [
+        1.195737767e-7,
+        1.200714582e-7
+      ],
+      "max_movement_m": [
+        0.01318851205,
+        0.013099299
+      ],
+      "vertices": [
+        464,
+        188
+      ],
+      "samples": 119,
+      "range_y_m": [
+        [
+          -0.01502747893,
+          1.959214784
+        ],
+        [
+          -0.008922105176,
+          1.959214903
+        ]
+      ],
+      "joint_y": {
+        "Left_Foot": {
+          "min": 0.3536044165,
+          "max": 0.3536044165,
+          "dy_first_8_ticks": 0
+        },
+        "Right_Foot": {
+          "min": 0.3538310231,
+          "max": 0.3538310231,
+          "dy_first_8_ticks": 0
+        },
+        "Left_Hand": {
+          "min": 1.450383403,
+          "max": 1.450625905,
+          "at_min": 58,
+          "at_max": 0,
+          "dy_first_8_ticks": -0.000008305286281
+        },
+        "Right_Hand": {
+          "min": 1.450383367,
+          "max": 1.450625865,
+          "at_min": 58,
+          "at_max": 0,
+          "dy_first_8_ticks": -0.000008283408235
+        }
+      },
+      "max_skeleton_translation_change_m": 0,
+      "max_player_root_translation_change_m": 0,
+      "all_channels_closed": true,
+      "endpoint_pose_equal": true
+    },
+    "climb_move": {
+      "slot": 13,
+      "file_id": 7400016,
+      "candidates": [
+        7400016
+      ],
+      "guid": "76973de1820ed5c4d91df02d8aacd47f",
+      "source_take": "Move_Climb",
+      "frames": [
+        0,
+        29
+      ],
+      "duration_ticks": 58,
+      "keys": 326,
+      "max_sample_error_deg": 0.00001900973243,
+      "rest_errors": [
+        1.9112396e-8,
+        0.000001199162068,
+        3.95354971e-10
+      ],
+      "sha256": "048b9e0503754e1d5d586e075c7efc3022618f828d086f5a7e5497ada8b6024e",
+      "bytes": 36639,
+      "skinned_mesh_max_error_m": [
+        1.737782565e-7,
+        1.739308003e-7
+      ],
+      "max_movement_m": [
+        0.3991558088,
+        0.3991557922
+      ],
+      "vertices": [
+        464,
+        188
+      ],
+      "samples": 59,
+      "range_y_m": [
+        [
+          -0.07973237997,
+          2.191030093
+        ],
+        [
+          -0.07362700428,
+          2.197035711
+        ]
+      ],
+      "joint_y": {
+        "Left_Foot": {
+          "min": 0.2888997552,
+          "max": 0.4183092973,
+          "at_min": 0,
+          "at_max": 28,
+          "dy_first_8_ticks": 0.02281688406
+        },
+        "Right_Foot": {
+          "min": 0.289126143,
+          "max": 0.4185357707,
+          "at_min": 28,
+          "at_max": 0,
+          "dy_first_8_ticks": -0.02281689808
+        },
+        "Left_Hand": {
+          "min": 1.385964423,
+          "max": 1.777881416,
+          "at_min": 0,
+          "at_max": 28,
+          "dy_first_8_ticks": 0.05500586177
+        },
+        "Right_Hand": {
+          "min": 1.385964312,
+          "max": 1.77788138,
+          "at_min": 28,
+          "at_max": 0,
+          "dy_first_8_ticks": -0.06945898604
+        }
+      },
+      "max_skeleton_translation_change_m": 0,
+      "max_player_root_translation_change_m": 0,
+      "all_channels_closed": true,
+      "endpoint_pose_equal": true
+    }
+  },
+  "verification": {
+    "status": "PASS",
+    "runtime": "CPython 3.13.14",
+    "offline_scripts_sha256": {
+      "verify.py": "635a41cace04e71a0d7a8664684c770d8787e220399e315aa96a5ed983ad3735",
+      "crosscheck.py": "6bedb3a4b3a24c9c24a553c601ebd75795fffd724acf03efb80b52ce435af8aa"
+    },
+    "byte_identical_in_two_processes": true,
+    "total_poses_including_endpoints": 178,
+    "mesh_pose_pairs": 356,
+    "compared_vertices": 116056,
+    "source_seam_adjustments": 0,
+    "vertex_error_limit_m": 0.00005,
+    "angle_error_limit_deg": 0.001,
+    "reference": "All integer ticks against direct FBX Euler TRS. Rotation keys also tested at eighths of each segment. Distinct one-sided derivatives preserved at the seam.",
+    "readback": {
+      "climb_idle": {
+        "animated_rotation_count": 2,
+        "max_seam_in_vs_out_derivative_per_tick": 0.00002212404711,
+        "max_f32_norm_squared_error": 7.413990755e-8,
+        "negative_mutations": 8,
+        "old_order_matches": 7,
+        "total_bytes": 24754,
+        "sha256": "68a7283179b2997600e20369d7c8e04e5c1c0d26e55bb5c12b69f19b00babff1"
+      },
+      "climb_move": {
+        "animated_rotation_count": 8,
+        "max_seam_in_vs_out_derivative_per_tick": 0.006435513141,
+        "max_f32_norm_squared_error": 6.228230831e-8,
+        "negative_mutations": 8,
+        "old_order_matches": 7,
+        "total_bytes": 36639,
+        "sha256": "048b9e0503754e1d5d586e075c7efc3022618f828d086f5a7e5497ada8b6024e"
+      }
+    },
+    "negative_cases_per_clip": [
+      "generation mismatch",
+      "root rotation target",
+      "duplicate vector channel",
+      "open rotation seam",
+      "non-finite derivative",
+      "zero scale",
+      "reversed key order",
+      "duration mismatch"
+    ],
+    "not_run_locally": [
+      "Rust runtime or game client",
+      "Steam and Unity",
+      "ladder collisions, stance transitions and terrain",
+      "look and gestures",
+      "workspace and GPU checks"
+    ]
+  }
+}
