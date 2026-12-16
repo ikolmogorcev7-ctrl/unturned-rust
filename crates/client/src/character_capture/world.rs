@@ -67,9 +67,69 @@ struct Capture {
     limit: u64,
 }
 
+/// Only the compatibility adapter knows the two complete schema-1 layouts.
+enum Cycles {
+    Ground(GroundBlend<{ GroundMotion::ALL.len() }>),
+    WithClimb(GroundBlend<{ GroundMotion::WITH_CLIMB.len() }>),
+}
+
+impl Cycles {
+    fn new(count: usize) -> Result<Self> {
+        if count == GroundMotion::ALL.len() {
+            Ok(Self::Ground(GroundBlend::new(GroundMotion::IdleStand)))
+        } else if count == GroundMotion::WITH_CLIMB.len() {
+            Ok(Self::WithClimb(GroundBlend::new(GroundMotion::IdleStand)))
+        } else {
+            Err("Unsupported character cycle layout".into())
+        }
+    }
+
+    fn record(&mut self, state: &native_engine::player::MotionState) {
+        match self {
+            Self::Ground(b) => b.record(state),
+            Self::WithClimb(b) => b.record(state),
+        };
+    }
+
+    fn names(&self) -> impl Iterator<Item = &'static str> {
+        let roles: &[_] = match self {
+            Self::Ground(_) => &GroundMotion::ALL,
+            Self::WithClimb(_) => &GroundMotion::WITH_CLIMB,
+        };
+        roles.iter().copied().map(GroundMotion::clip_name)
+    }
+
+    fn sample(
+        &self,
+        mesh: &mut CaptureMesh,
+        layer: Option<&Gestures>,
+        ticks: u64,
+        alpha: f32,
+    ) -> Result<()> {
+        let apply = |mesh: &mut CaptureMesh, weights: &[f32]| -> Result<()> {
+            if let Some(layer) = layer {
+                layer.sample(mesh, ticks, alpha, weights)?;
+            } else {
+                mesh.sample_ground(ticks, alpha, weights)?;
+            }
+            Ok(())
+        };
+        match self {
+            Self::Ground(b) => apply(
+                mesh,
+                &b.sample(alpha).ok_or("Invalid ground pose fraction")?,
+            ),
+            Self::WithClimb(b) => apply(
+                mesh,
+                &b.sample(alpha).ok_or("Invalid ground pose fraction")?,
+            ),
+        }
+    }
+}
+
 pub(crate) struct Preview {
     mesh: CaptureMesh,
-    ground: Option<GroundBlend>,
+    ground: Option<Cycles>,
     gestures: Option<Gestures>,
     preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
@@ -115,7 +175,8 @@ impl Preview {
         let ground = inputs
             .ground
             .as_ref()
-            .map(|_| GroundBlend::new(GroundMotion::IdleStand));
+            .map(|clips| Cycles::new(clips.len()))
+            .transpose()?;
         let mut mesh = if let Some(clips) = &inputs.ground {
             character_cpu::prepare_ground(&cache, inputs.root, inputs.ordinal, clips)?
         } else {
@@ -277,12 +338,7 @@ impl Preview {
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         if let Some(blend) = &self.ground {
-            let weights = blend.sample(alpha).ok_or("Invalid ground pose fraction")?;
-            if let Some(layer) = &self.gestures {
-                layer.sample(&mut self.mesh, ticks, alpha, weights)?;
-            } else {
-                self.mesh.sample_ground(ticks, alpha, weights)?;
-            }
+            blend.sample(&mut self.mesh, self.gestures.as_ref(), ticks, alpha)?;
         } else {
             self.mesh.sample_pose(ticks, alpha)?;
         }
@@ -431,8 +487,8 @@ impl Preview {
         if let Some(mut sample) = self.mesh.pose_sample() {
             // Captures stop at the final presentation. Live mode reports the latest sample.
             sample["local_instance_revision"] = json!(self.mesh.revision()?);
-            if self.ground.is_some() {
-                sample["clip_names"] = json!(GroundMotion::ALL.map(GroundMotion::clip_name));
+            if let Some(cycles) = &self.ground {
+                sample["clip_names"] = json!(cycles.names().collect::<Vec<_>>());
             }
             report["pose_sample"] = sample;
         }
@@ -446,6 +502,79 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires the local nine-cycle player with gestures"]
+    fn local_ladder_cycles_and_gesture_interruption_without_renderer_or_audio() {
+        use clap::Parser;
+        use native_engine::player::{MotionMode, MotionState};
+        let path = std::env::var("UNTURNED_GROUND_PREVIEW").unwrap();
+        let hash = std::env::var("UNTURNED_GROUND_SHA256").unwrap();
+        let args = Args::try_parse_from([
+            "client",
+            "--character-live",
+            "--character-preview",
+            &path,
+            "--character-preview-sha256",
+            &hash,
+            "--player-view",
+            "right",
+        ])
+        .unwrap();
+        let mut preview = Preview::prepare(&args).unwrap().unwrap();
+        let mut tick = 0;
+        for (mode, desired, speed, slot) in [
+            (MotionMode::Ground, true, 0., 1),
+            (MotionMode::Climb, true, 2.25, 8),
+            (MotionMode::Climb, false, 0., 7),
+            (MotionMode::Climb, true, -2.25, 8),
+            (MotionMode::Climb, true, 0., 8),
+            (MotionMode::Ground, false, 0., 0),
+        ] {
+            if tick == 15 {
+                preview.press(KeyCode::KeyG, tick).unwrap();
+            }
+            if tick == 30 {
+                preview.press(KeyCode::KeyJ, tick).unwrap();
+            }
+            if tick == 45 {
+                preview.press(KeyCode::KeyK, tick).unwrap();
+            }
+            for _ in 0..15 {
+                tick += 1;
+                let state = MotionState {
+                    position: [0., speed / 60., 0.],
+                    stance: native_engine::PlayerStance::Stand,
+                    requested_moving: desired,
+                    mode,
+                    grounded: mode == MotionMode::Ground,
+                    sprinting: false,
+                };
+                preview.record_motion(&state, [0.; 3]);
+                preview.sample_pose(tick, 1.).unwrap();
+            }
+            let pose = preview.mesh.pose_sample().unwrap();
+            assert_eq!(pose["weights"][slot], 1.);
+            assert_eq!(pose["weights"].as_array().unwrap().len(), 9);
+            assert_eq!(
+                pose["gesture"]["slot"].as_u64(),
+                match tick {
+                    30 => Some(0),
+                    45 => Some(1),
+                    _ => None,
+                }
+            );
+            assert!(
+                preview
+                    .mesh
+                    .positions()
+                    .unwrap()
+                    .iter()
+                    .flatten()
+                    .all(|v| v.is_finite())
+            );
+        }
+    }
 
     #[test]
     fn positive_yaw_turns_forward_toward_positive_x_around_the_feet() {

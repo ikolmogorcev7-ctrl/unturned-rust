@@ -87,12 +87,12 @@ impl Gesture {
 }
 
 impl Player {
-    pub(in crate::character_cpu::bridge) fn bind_gestures(
+    pub(in crate::character_cpu::bridge) fn bind_gestures<const N: usize>(
         &mut self,
         cache: &PositionOnlyCharacterCache,
-        files: [&[u8]; 2],
-        selected: [&[bool]; 2],
-    ) -> Result<[u32; 2]> {
+        files: [&[u8]; N],
+        selected: [&[bool]; N],
+    ) -> Result<[u32; N]> {
         if self.generation != *cache.generation() {
             return Err("Gesture cache generation mismatch".into());
         }
@@ -106,10 +106,10 @@ impl Player {
             )
             .map_err(|e| format!("Gesture {index}: {e}"))
         };
-        // A rejected second file must not replace the first binding.
-        let clips = [prepare(0)?, prepare(1)?];
-        let durations = clips.each_ref().map(|g| g.clip.duration_ticks());
-        self.gestures = Some(Box::new(clips));
+        // A rejected file must not replace any existing binding.
+        let clips = (0..N).map(prepare).collect::<Result<Vec<_>>>()?;
+        let durations = std::array::from_fn(|i| clips[i].clip.duration_ticks());
+        self.gestures = Some(clips.into_boxed_slice());
         Ok(durations)
     }
 }

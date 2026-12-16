@@ -7,8 +7,9 @@ use super::{
 use native_engine::animation_clip::Sample;
 use serde_json::{Value, json};
 
-// Fixed upper bound for both layouts. The installed clips define the active width.
-const MAX_CLIPS: usize = crate::character_cpu::GROUND_ROLES.len();
+// Bounded scratch space for simultaneous contributors. The descriptor owns
+// role names and completeness. Never reserve a full bank per joint.
+const MAX_CLIPS: usize = 32;
 
 #[derive(Debug, Default)]
 struct Last {
@@ -25,11 +26,11 @@ pub(in crate::character_cpu::bridge) struct Player {
     pub(in crate::character_cpu::bridge) candidate: Candidate,
     definition: NativeRigDefinition,
     generation: [u8; 32],
-    gestures: Option<Box<[gestures::Gesture; 2]>>,
+    gestures: Option<Box<[gestures::Gesture]>>,
     clips: Vec<BoundClip>,
     targets: Vec<Target>,
     // At most 64 joint slots in a single clip. None means rest in that clip.
-    slots: Vec<[Option<u8>; MAX_CLIPS]>,
+    slots: Vec<Option<u8>>,
     last: Last,
 }
 
@@ -40,13 +41,15 @@ impl Player {
         definition: NativeRigDefinition,
         candidate: Candidate,
     ) -> Result<Self> {
-        crate::character_cpu::check_ground_count(bytes.len())?;
+        if !(1..=MAX_CLIPS).contains(&bytes.len()) {
+            return Err("Invalid base layer clip budget".into());
+        }
         let mut clips = Vec::with_capacity(bytes.len());
-        let mut slots = Vec::with_capacity(cache.data().nodes.len());
+        let mut slots = Vec::with_capacity(cache.data().nodes.len() * bytes.len());
         let mut targets: Vec<Target> = Vec::with_capacity(cache.data().nodes.len());
-        for (index, bytes) in bytes.iter().enumerate() {
-            let clip =
-                bind(bytes, cache, &definition).map_err(|e| format!("Ground clip {index}: {e}"))?;
+        for (index, encoded) in bytes.iter().enumerate() {
+            let clip = bind(encoded, cache, &definition)
+                .map_err(|e| format!("Ground clip {index}: {e}"))?;
             if clip.playback() != Playback::Loop {
                 return Err(format!("Ground clip {index} must loop"));
             }
@@ -55,11 +58,11 @@ impl Player {
                     Some(t) => t,
                     None => {
                         targets.push(new_target(cache, &definition, node)?);
-                        slots.push([None; MAX_CLIPS]);
+                        slots.resize(slots.len() + bytes.len(), None);
                         targets.len() - 1
                     }
                 };
-                slots[target][index] =
+                slots[target * bytes.len() + index] =
                     Some(u8::try_from(slot).map_err(|_| "Ground joint slot overflow")?);
             }
             clips.push(clip);
@@ -76,22 +79,12 @@ impl Player {
         };
         let mut stand = [0.; MAX_CLIPS];
         stand[0] = 1.;
-        player.evaluate(0, 0., &stand[..bytes.len()], None)?;
+        player.sample_layered(0, 0., &stand[..bytes.len()], None)?;
         player.last.reused = 0;
         Ok(player)
     }
 
-    pub(in crate::character_cpu::bridge) fn sample_layered<const N: usize>(
-        &mut self,
-        ticks: u64,
-        alpha: f32,
-        weights: [f32; N],
-        gesture: Option<(usize, u64, f32)>,
-    ) -> Result<()> {
-        self.evaluate(ticks, alpha, &weights, gesture)
-    }
-
-    fn evaluate(
+    pub(in crate::character_cpu::bridge) fn sample_layered(
         &mut self,
         ticks: u64,
         alpha: f32,
@@ -144,7 +137,12 @@ impl Player {
         }
         // Fold in stable channel order, using a normalized fraction of the
         // running sum. No matrix interpolation or per-frame heap allocation.
-        for (index, (t, slots)) in self.targets.iter_mut().zip(&self.slots).enumerate() {
+        for (index, (t, slots)) in self
+            .targets
+            .iter_mut()
+            .zip(self.slots.chunks_exact(weights.len()))
+            .enumerate()
+        {
             let delta = if let Some(joint) = layer.as_ref().and_then(|p| p.delta(index)) {
                 joint
             } else {
@@ -181,7 +179,7 @@ impl Player {
             "weights":&self.last.weights[..count],"phase_source":"native_ticks",
             "duration_ticks":self.clips.iter().map(BoundClip::duration_ticks).collect::<Vec<_>>(),
             "binding_buffer_bytes":self.clips.iter().map(BoundClip::buffer_bytes).collect::<Vec<_>>(),
-            "target_capacity_bytes":self.targets.capacity()*size_of::<Target>()+self.slots.capacity()*size_of::<[Option<u8>;MAX_CLIPS]>(),
+            "target_capacity_bytes":self.targets.capacity()*size_of::<Target>()+self.slots.capacity()*size_of::<Option<u8>>(),
             "bound_nodes":self.targets.len(),"evaluated_skins":self.candidate.outputs.len(),
             "reused_samples":self.last.reused
         });

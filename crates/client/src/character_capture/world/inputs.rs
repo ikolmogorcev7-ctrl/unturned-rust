@@ -21,7 +21,7 @@ pub(super) struct Inputs {
     pub walk: Option<ClipFile>,
     pub run: Option<ClipFile>,
     /// Full native-time set in GroundMotion::ALL order, exclusive with the above.
-    pub ground: Option<[ClipFile; 7]>,
+    pub ground: Option<Vec<ClipFile>>,
     /// Wave and salute, followed by the left shoulder, right shoulder and skull roots.
     pub(super) gestures: Option<([ClipFile; 2], [u8; 3])>,
 }
@@ -52,6 +52,10 @@ struct Descriptor {
     prone_idle_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
     prone_move_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    climb_idle_sha256: Option<[u8; 32]>,
+    #[serde(default, deserialize_with = "optional_digest")]
+    climb_move_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
     wave_sha256: Option<[u8; 32]>,
     #[serde(default, deserialize_with = "optional_digest")]
@@ -94,6 +98,11 @@ impl Descriptor {
         let keys = value.clip_keys();
         if keys[3..].iter().any(Option::is_some) && keys.iter().any(Option::is_none) {
             return Err("Character preview crouch and prone require all seven ground clips".into());
+        }
+        match (value.climb_idle_sha256, value.climb_move_sha256) {
+            (None, None) => {}
+            (Some(_), Some(_)) if keys.iter().all(Option::is_some) => {}
+            _ => return Err("Climb requires both ladder cycles and all ground cycles".into()),
         }
         match (value.wave_sha256, value.salute_sha256, value.gesture_roots) {
             (None, None, None) => {}
@@ -142,7 +151,7 @@ impl Descriptor {
                 Some(prone_idle),
                 Some(prone_move),
             ] => {
-                let files = [
+                let mut files = vec![
                     clip("idle.json", idle),
                     clip("walk.json", walk),
                     clip("run.json", run),
@@ -151,6 +160,13 @@ impl Descriptor {
                     clip("prone_idle.json", prone_idle),
                     clip("prone_move.json", prone_move),
                 ];
+                if let (Some(idle), Some(moving)) = (self.climb_idle_sha256, self.climb_move_sha256)
+                {
+                    files.extend([
+                        clip("climb_idle.json", idle),
+                        clip("climb_move.json", moving),
+                    ]);
+                }
                 (None, None, None, Some(files))
             }
             _ => (
@@ -448,6 +464,40 @@ mod tests {
                 .unwrap()
                 .contains("--character-step-sync")
         );
+    }
+
+    #[test]
+    fn ladder_is_an_atomic_extension_of_the_full_set() {
+        let dir = tempfile::tempdir().unwrap();
+        for mask in 0..=127 {
+            let mut value = with_clips(mask);
+            for (name, key) in [("climb_idle_sha256", "a1"), ("climb_move_sha256", "b2")] {
+                value[name] = json!(key.repeat(32));
+                assert_eq!(
+                    Descriptor::parse(&serde_json::to_vec(&value).unwrap()).is_ok(),
+                    mask == 127 && name == "climb_move_sha256"
+                );
+            }
+        }
+        let mut d = with_gestures();
+        d["climb_move_sha256"] = json!("b2".repeat(32));
+        assert!(Descriptor::parse(&serde_json::to_vec(&d).unwrap()).is_err());
+        d["climb_idle_sha256"] = json!("a1".repeat(32));
+        let files = Inputs::resolve(&live_args(dir.path(), &d)).unwrap();
+        assert!(files.gestures.is_some());
+        let clips = files.ground.unwrap();
+        assert_eq!(clips.len(), 9);
+        for (i, key, name) in [(7, 0xa1, "climb_idle.json"), (8, 0xb2, "climb_move.json")] {
+            assert_eq!(clips[i].path, dir.path().join(name));
+            assert_eq!(clips[i].sha256, Some([key; 32]));
+        }
+        for field in ["climb_idle_sha256", "climb_move_sha256"] {
+            for bad in [json!(null), json!("01"), json!("AB".repeat(32))] {
+                let mut broken = d.clone();
+                broken[field] = bad;
+                assert!(Descriptor::parse(&serde_json::to_vec(&broken).unwrap()).is_err());
+            }
+        }
     }
 
     fn with_gestures() -> serde_json::Value {

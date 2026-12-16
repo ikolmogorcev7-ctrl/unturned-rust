@@ -129,16 +129,16 @@ impl CaptureMesh {
         }
     }
 
-    pub(crate) fn sample_ground<const N: usize>(
+    pub(crate) fn sample_ground(
         &mut self,
         ticks: u64,
         alpha: f32,
-        weights: [f32; N],
+        weights: impl AsRef<[f32]>,
     ) -> Result<()> {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Missing ground clip set".into());
         };
-        player.sample_layered(ticks, alpha, weights, None)
+        player.sample_layered(ticks, alpha, weights.as_ref(), None)
     }
 
     pub(crate) fn install_gestures(
@@ -155,17 +155,17 @@ impl CaptureMesh {
         player.bind_gestures(cache, [&wave, &salute], selected)
     }
 
-    pub(crate) fn sample_gesture<const N: usize>(
+    pub(crate) fn sample_gesture(
         &mut self,
         ticks: u64,
         alpha: f32,
-        weights: [f32; N],
+        weights: impl AsRef<[f32]>,
         gesture: (usize, u64, f32),
     ) -> Result<()> {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Gestures require a ground preview".into());
         };
-        player.sample_layered(ticks, alpha, weights, Some(gesture))
+        player.sample_layered(ticks, alpha, weights.as_ref(), Some(gesture))
     }
 
     pub(crate) fn pose_policy(&self) -> &'static str {
@@ -584,6 +584,7 @@ pub(super) fn select_for_ground(
     skin_ordinal: usize,
     clips: &[Vec<u8>],
 ) -> Result<CaptureMesh> {
+    super::check_ground_count(clips.len())?;
     select_world_motion(cache, root, skin_ordinal, Some(Motion::Ground(clips)))
 }
 

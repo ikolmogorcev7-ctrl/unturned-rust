@@ -79,7 +79,7 @@ impl Gestures {
         mesh: &mut CaptureMesh,
         ticks: u64,
         alpha: f32,
-        weights: [f32; 7],
+        weights: impl AsRef<[f32]>,
     ) -> Result<()> {
         match self.clock.sample(ticks, alpha)? {
             Some(time) => {
