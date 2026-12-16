@@ -2485,3 +2485,128 @@ fn edge_landing_clears_the_jump_and_cannot_chain_into_a_second_airborne_raise() 
     }
     assert!(landed);
 }
+
+#[test]
+fn released_jump_keeps_takeoff_speed_with_air_drag_until_touchdown() {
+    for sprint in [false, true] {
+        let speed = if sprint { SPRINT_SPEED } else { WALK_SPEED };
+        for wish in [[1., 0.], [0., -1.], [-0.6, 0.8]] {
+            let mut p = Player::spawn([0.; 3]);
+            let input = PlayerInput {
+                wish_direction: wish,
+                sprint,
+                jump: false,
+            };
+            p.step(input, &[]);
+            p.step(
+                PlayerInput {
+                    jump: true,
+                    ..input
+                },
+                &[],
+            );
+            let start = p.position;
+            let mut expected = 0.;
+            let mut ticks = 0;
+            while !p.grounded && ticks < 60 {
+                ticks += 1;
+                p.step(PlayerInput::default(), &[]);
+                let v = speed - 2. * ticks as f32 * FIXED_DT;
+                expected += v * FIXED_DT;
+                for (i, axis) in [0, 2].into_iter().enumerate() {
+                    close(p.velocity[axis], wish[i] * v);
+                    close(p.position[axis] - start[axis], wish[i] * expected);
+                }
+            }
+            assert!(ticks > 20 && p.grounded);
+            let landed = p.position;
+            p.step(PlayerInput::default(), &[]);
+            assert_eq!(p.position, landed);
+            assert_eq!(p.velocity, [0.; 3]);
+        }
+    }
+}
+
+#[test]
+fn midair_steering_is_limited_and_never_adds_diagonal_speed() {
+    let mut p = Player::spawn([0.; 3]);
+    p.step(
+        PlayerInput {
+            wish_direction: [1., 0.],
+            sprint: true,
+            jump: true,
+        },
+        &[],
+    );
+    let mut braking = p.clone();
+    braking.step(
+        PlayerInput {
+            wish_direction: [-1., 0.],
+            ..Default::default()
+        },
+        &[],
+    );
+    close(
+        braking.velocity[0],
+        SPRINT_SPEED - 8. * WALK_SPEED * FIXED_DT,
+    );
+    let sideways = PlayerInput {
+        wish_direction: [0., 1.],
+        ..Default::default()
+    };
+    p.step(sideways, &[]);
+    assert!(p.velocity[0] > 6. && p.velocity[2] > 0.);
+    close(
+        p.velocity[0].hypot(p.velocity[2]),
+        SPRINT_SPEED - 2. * FIXED_DT,
+    );
+    for _ in 0..15 {
+        let before = p.velocity[0].hypot(p.velocity[2]);
+        p.step(
+            PlayerInput {
+                wish_direction: [1., 1.],
+                ..Default::default()
+            },
+            &[],
+        );
+        assert!(p.velocity[0].hypot(p.velocity[2]) <= before + 0.00001);
+    }
+    let mut standing = Player::spawn([0.; 3]);
+    standing.step(
+        PlayerInput {
+            jump: true,
+            ..Default::default()
+        },
+        &[],
+    );
+    standing.step(sideways, &[]);
+    close(standing.velocity[2], 8. * WALK_SPEED * FIXED_DT);
+}
+
+#[test]
+fn air_collision_drops_blocked_velocity_and_keeps_wall_tangent() {
+    let mut p = Player::spawn([0.; 3]);
+    let wall = Aabb {
+        min: [0.8, 0., -5.],
+        max: [1., 5., 5.],
+    };
+    p.step(
+        PlayerInput {
+            wish_direction: [1., 1.],
+            sprint: true,
+            jump: true,
+        },
+        std::slice::from_ref(&wall),
+    );
+    for _ in 0..10 {
+        p.step(PlayerInput::default(), std::slice::from_ref(&wall));
+    }
+    assert!(!p.grounded);
+    close(p.position[0], 0.8 - PLAYER_HALF_WIDTH);
+    close(p.velocity[0], 0.);
+    assert!(p.velocity[2] > 0.);
+    let before = p.position;
+    p.step(PlayerInput::default(), &[]);
+    close(p.position[0], before[0]);
+    assert!(p.position[2] > before[2]);
+}

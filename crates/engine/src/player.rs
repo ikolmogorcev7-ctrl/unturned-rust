@@ -12,7 +12,7 @@
 //! terrain support uses its rendered triangles and rounded sole. Terrain motion
 //! still uses bounded height adjustments rather than full terrain CCD. Skills,
 //! stamina, swimming, vehicles,
-//! network prediction and airborne acceleration/friction remain separate work.
+//! network prediction and material-specific friction remain separate work.
 
 use crate::{
     Aabb, FIXED_DT, POSITION_LIMITS,
@@ -138,6 +138,9 @@ pub struct Player {
     climb_normal: [f32; 3],
     ladder_exit: Option<LadderExit>,
     pending_ladder_boost: [f32; 2],
+    /// Part of the last air movement blocked by a surface. Only sustained
+    /// input into that surface can request it again. It is not momentum.
+    blocked_drive: [f32; 2],
     stance: PlayerStance,
     /// Remaining nominal 60 Hz ticks for the strict SDK .5s rising gate. At
     /// zero the gate is still closed, becoming eligible on the following tick.
@@ -163,6 +166,7 @@ impl Player {
             climb_normal: [0.0; 3],
             ladder_exit: None,
             pending_ladder_boost: [0.0; 2],
+            blocked_drive: [0.; 2],
             stance: PlayerStance::Stand,
             stance_rise_cooldown: None,
             pending_stance: None,
@@ -189,6 +193,7 @@ impl Player {
             climb_normal: [0.0; 3],
             ladder_exit: None,
             pending_ladder_boost: [0.0; 2],
+            blocked_drive: [0.; 2],
             stance: PlayerStance::Stand,
             stance_rise_cooldown: None,
             pending_stance: None,
@@ -427,6 +432,7 @@ impl Player {
                 self.pending_ladder_boost =
                     ladder::exit_boost(ladder_input.forward, ladder_input.view_forward);
                 self.clear_jump_phase();
+                self.blocked_drive = [0.; 2];
                 self.velocity = ladder::climb_velocity(ladder_input.forward);
                 self.grounded = false;
                 self.move_axis(1, self.velocity[1] * FIXED_DT, obstacles, Some(scene));
@@ -515,15 +521,26 @@ impl Player {
         self.clamp_for_surface(terrain);
         let direction = normalize_input(input.wish_direction);
         let speed = self.stance.speed(input.sprint);
-        let boost = std::mem::take(&mut self.pending_ladder_boost);
-        self.velocity[0] = direction[0] * speed + boost[0];
-        self.velocity[2] = direction[1] * speed + boost[1];
+        let grounded_support = self.grounded && self.supported(obstacles, terrain, scene);
+        let desired = direction.map(|component| component * speed);
+        // The launch tick still has support. Subsequent air ticks use the
+        // velocity left by the last sweep, including its wall projection.
+        let horizontal = if grounded_support {
+            desired
+        } else {
+            air_velocity(
+                [self.velocity[0], self.velocity[2]],
+                desired,
+                self.blocked_drive,
+            )
+        };
+        self.velocity[0] = horizontal[0];
+        self.velocity[2] = horizontal[1];
         self.velocity[1] = if self.velocity[1].is_finite() {
             self.velocity[1].clamp(-TERMINAL_SPEED, TERMINAL_SPEED)
         } else {
             0.0
         };
-        let grounded_support = self.grounded && self.supported(obstacles, terrain, scene);
         let jumping = input.jump && grounded_support && self.stance.can_jump();
         if jumping {
             self.ladder_exit = None;
@@ -554,7 +571,12 @@ impl Player {
             .then(|| self.support_surface_height(obstacles, scene))
             .flatten();
         let step_start = self.clone();
-        let desired_horizontal = [self.velocity[0] * FIXED_DT, self.velocity[2] * FIXED_DT];
+        // The ladder departure offset belongs to one sweep only.
+        let boost = std::mem::take(&mut self.pending_ladder_boost);
+        let desired_horizontal = [
+            (horizontal[0] + boost[0]) * FIXED_DT,
+            (horizontal[1] + boost[1]) * FIXED_DT,
+        ];
         self.grounded = false;
 
         // CCT's upward pass precedes its side pass. A rounded lower hemisphere
@@ -567,6 +589,10 @@ impl Player {
             self.move_axis(1, vertical_step.peak.min(available), obstacles, scene);
         }
         self.move_horizontal(desired_horizontal, obstacles, scene, ground_support);
+        self.blocked_drive = [
+            horizontal[0] - self.velocity[0],
+            horizontal[1] - self.velocity[2],
+        ];
         if (grounded_support || self.ladder_exit.is_some())
             && !jumping
             && let Some(candidate) = step_start.ground_step_candidate(
@@ -674,6 +700,7 @@ impl Player {
             *self = candidate;
         }
         if self.grounded {
+            self.blocked_drive = [0.; 2];
             self.velocity[1] = 0.0;
             self.clear_jump_phase();
             self.ladder_exit = None;
@@ -1055,6 +1082,42 @@ fn outward_above(value: f64) -> f32 {
         rounded.next_up()
     } else {
         rounded
+    }
+}
+
+// PlayerMovement.cs:1283-1304, default PlayConfigData air-strafing multipliers.
+// Keep momentum in world axes. Input adds acceleration; only speed above
+// the requested magnitude decays, including coasting when input is released.
+fn air_velocity(current: [f32; 2], desired: [f32; 2], blocked: [f32; 2]) -> [f32; 2] {
+    const ACCELERATION_RATE: f32 = 8.0;
+    const DECELERATION: f32 = 2.0;
+    // A held control must continue driving into a rounded edge. Rebuilding
+    // from zero on every contact starves the capsule slide solver. Restore
+    // at most the component still requested, never coast through a wall.
+    let [mut x, mut z] = current;
+    let squared = blocked[0] * blocked[0] + blocked[1] * blocked[1];
+    if squared > 0. {
+        let pushing = (desired[0] * blocked[0] + desired[1] * blocked[1]) / squared;
+        let fraction = pushing.clamp(0., 1.);
+        x += blocked[0] * fraction;
+        z += blocked[1] * fraction;
+    }
+    let speed = x.hypot(z);
+    if !speed.is_finite() {
+        return [0.; 2];
+    }
+    let limit = desired[0]
+        .hypot(desired[1])
+        .max(speed - DECELERATION * FIXED_DT);
+    let next = [
+        x + desired[0] * (ACCELERATION_RATE * FIXED_DT),
+        z + desired[1] * (ACCELERATION_RATE * FIXED_DT),
+    ];
+    let length = next[0].hypot(next[1]);
+    if length > limit {
+        next.map(|component| component * (limit / length))
+    } else {
+        next
     }
 }
 
