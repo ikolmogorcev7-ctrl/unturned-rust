@@ -1806,7 +1806,7 @@ impl Renderer {
                 )
             };
             // Closed menus produce no packets. Culling and projection always
-            // use the actual display aspect, including non-multiple-of-four sizes.
+            // use the actual display aspect, including odd sizes.
             let background = self
                 .background
                 .as_ref()

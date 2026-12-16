@@ -1,5 +1,5 @@
 //! Optional background for a visible overlay. Render the scene once at
-//! quarter width and height, then sample it in the ordinary presentation pass.
+//! half width and height, then sample it in the ordinary presentation pass.
 //! No transfer or sampling usage is requested from the swapchain.
 use super::{Renderer, Result, capture_format, color_range};
 use ash::vk;
@@ -23,8 +23,8 @@ pub(super) struct Background {
 
 fn reduced(extent: vk::Extent2D) -> vk::Extent2D {
     vk::Extent2D {
-        width: extent.width.div_ceil(4),
-        height: extent.height.div_ceil(4),
+        width: extent.width.div_ceil(2),
+        height: extent.height.div_ceil(2),
     }
 }
 
@@ -373,8 +373,12 @@ mod tests {
     use super::*;
     #[test]
     fn small_and_odd_sizes_keep_a_nonempty_target() {
-        for (width, height, w, h) in [(1, 1, 1, 1), (1919, 1081, 480, 271), (3440, 1440, 860, 360)]
-        {
+        for (width, height, w, h) in [
+            (1, 1, 1, 1),
+            (2, 3, 1, 2),
+            (1919, 1081, 960, 541),
+            (3440, 1440, 1720, 720),
+        ] {
             let target = reduced(vk::Extent2D { width, height });
             assert_eq!((target.width, target.height), (w, h));
         }
