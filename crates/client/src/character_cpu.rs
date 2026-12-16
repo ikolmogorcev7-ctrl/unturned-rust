@@ -303,6 +303,9 @@ pub(crate) fn prepare_set(
     if let Some(node) = set.lean_joint {
         mesh.bind_lean(node)?;
     }
+    if let Some(joints) = set.look {
+        mesh.bind_look(cache, joints)?;
+    }
     Ok(mesh)
 }
 

@@ -198,7 +198,7 @@ struct Target {
     unscaled: Affine,
     scale: [f32; 3],
     movement_slots: [Option<usize>; 2],
-    published: JointDelta,
+    channels: JointDelta,
     pending: Affine,
     dirty: bool,
 }
@@ -216,7 +216,7 @@ fn new_target(
         rest,
         unscaled: unscaled_local(source)?,
         scale: source.scale_bits.map(f32::from_bits),
-        published: JointDelta::default(),
+        channels: JointDelta::default(),
         pending: rest,
         dirty: false,
     })
@@ -380,7 +380,7 @@ impl ClipPlayer {
         let joints = idle.as_ref().map_or(&[][..], |sample| sample.joints);
         for (index, target) in self.targets.iter_mut().enumerate() {
             let delta = joints.get(index).copied().unwrap_or_default();
-            if weight == 0. && self.clock.movement_weight == 0. && target.published == delta {
+            if weight == 0. && self.clock.movement_weight == 0. && target.channels == delta {
                 target.dirty = false;
                 continue;
             }
@@ -395,7 +395,7 @@ impl ClipPlayer {
             self.reused += 1;
         }
         for (target, &delta) in self.targets.iter_mut().zip(joints) {
-            target.published = delta;
+            target.channels = delta;
         }
         self.clock = Clock {
             ticks,
@@ -419,19 +419,19 @@ impl ClipPlayer {
                 keys += track.curve.keys().len();
                 json!({
                     "node": track.node, "channel": track.channel,
-                    "value": self.targets[slot].published.value(track.channel),
+                    "value": self.targets[slot].channels.value(track.channel),
                     "keys": track.curve.keys().len()
                 })
             })
             .collect();
         tracks.extend(self.clip.rotations().map(|(slot, r)| {
             json!({
-                "node":r.node, "channel":"xyzw", "value":self.targets[slot].published.xyzw(),
+                "node":r.node, "channel":"xyzw", "value":self.targets[slot].channels.xyzw(),
                 "keys":r.keys.len()
             })
         }));
         tracks.extend(self.clip.vectors().map(|(slot, v)| {
-            let delta = self.targets[slot].published;
+            let delta = self.targets[slot].channels;
             let value = match v.kind {
                 VectorKind::Translation => delta.translation(),
                 VectorKind::Scale => delta.scale_factor(),

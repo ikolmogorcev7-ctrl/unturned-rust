@@ -41,6 +41,8 @@ struct Catalog {
     schema: u8,
     #[serde(default, deserialize_with = "present")]
     lean_joint: Option<usize>,
+    #[serde(default, deserialize_with = "present")]
+    look: Option<Named<crate::look_pose::LookJoints>>,
     cycles: Vec<Named<Cycle>>,
     #[serde(default)]
     gestures: Vec<Named<Gesture>>,
@@ -150,6 +152,7 @@ pub(crate) struct OverlayClip {
 
 pub(crate) struct AnimationSet {
     pub lean_joint: Option<usize>,
+    pub look: Option<crate::look_pose::LookJoints>,
     pub clips: Vec<ClipFile>,
     pub overlays: Vec<OverlayClip>,
     pub controller: Controller,
@@ -231,6 +234,9 @@ impl AnimationSet {
     fn parse(dir: &Path, bytes: &[u8]) -> Result<Self, String> {
         let Named(catalog): Named<Catalog> =
             serde_json::from_slice(bytes).map_err(|e| format!("Animation set: {e}"))?;
+        if catalog.lean_joint.is_some() && catalog.look.is_some() {
+            return Err("Use either look or legacy lean_joint".into());
+        }
         let variants = catalog
             .actions
             .iter()
@@ -340,6 +346,7 @@ impl AnimationSet {
             .retarget(controller.initial_slot() as u8, 0);
         Ok(Self {
             lean_joint: catalog.lean_joint,
+            look: catalog.look.map(|v| v.0),
             clips,
             overlays,
             controller,
@@ -363,6 +370,24 @@ mod tests {
     }
     fn parse(value: Value) -> Result<AnimationSet, String> {
         AnimationSet::parse(Path::new("root"), &serde_json::to_vec(&value).unwrap())
+    }
+
+    #[test]
+    fn look_binding_is_named_complete_and_disjoint_from_legacy_lean() {
+        let mut spec = test_set();
+        for bad in [
+            json!(null),
+            json!([4, 5, 6, 7, 8]),
+            json!({"spine":4,"skull":5}),
+        ] {
+            spec["look"] = bad;
+            assert!(parse(spec.clone()).is_err());
+        }
+        spec["look"] =
+            json!({"spine":4,"skull":5,"left_shoulder":6,"right_shoulder":7,"spine_hook":8});
+        assert_eq!(parse(spec.clone()).unwrap().look.unwrap().spine_hook, 8);
+        spec["lean_joint"] = json!(4);
+        assert!(parse(spec).is_err());
     }
 
     #[test]

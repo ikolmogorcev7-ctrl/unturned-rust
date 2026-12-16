@@ -1,10 +1,20 @@
-//! Ground look without an active gesture. U3 SDK c8f74c43, PlayerAnimator.cs:1017–1049
+//! Presentation state and post-animation head and torso rotations. U3 SDK c8f74c43, PlayerAnimator.cs:1017–1049
 //! and HumanAnimator.cs:11–76. See LICENSE.txt, THIRDPARTYNOTICES.txt and
 //! docs/agents/agent-3/GPU-036.md for the native basis and integration boundary.
 use glam::{Quat, Vec3};
 use native_engine::PlayerStance;
 
-pub(super) mod active;
+pub(crate) mod active;
+
+#[derive(Clone, Copy, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct LookJoints {
+    pub spine: usize,
+    pub skull: usize,
+    pub left_shoulder: usize,
+    pub right_shoulder: usize,
+    pub spine_hook: usize,
+}
 #[cfg(test)]
 mod tests;
 
@@ -34,6 +44,35 @@ pub(super) struct LookPose {
 }
 
 impl LookState {
+    /// Keep pitch current behind the first-person model, so switching views
+    /// does not start a second transition. Camera roll is already resolved.
+    pub(crate) fn update(
+        previous: Option<Self>,
+        stance: PlayerStance,
+        pitch_radians: f32,
+        roll: f32,
+        dt: f32,
+    ) -> Result<Self, &'static str> {
+        let input = LookInput {
+            stance,
+            pitch_radians,
+            lean: roll / 20_f32.to_radians(),
+            left_handed: false,
+        };
+        let mut state = previous.unwrap_or_default();
+        if previous.is_none() {
+            state.force(input)?;
+        } else {
+            state.advance(input, dt)?;
+            state.lean = input.lean.clamp(-1., 1.);
+        }
+        Ok(state)
+    }
+
+    pub(crate) fn pitch_degrees(self) -> f32 {
+        self.pitch.to_degrees()
+    }
+
     fn target(input: LookInput) -> Result<Self, &'static str> {
         if !input.pitch_radians.is_finite() || !input.lean.is_finite() {
             return Err("Look pitch and lean must be finite");

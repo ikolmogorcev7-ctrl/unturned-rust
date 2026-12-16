@@ -76,6 +76,12 @@ impl JointDelta {
         Self::translate(local, self.translation())
     }
 
+    /// Unified rotation for consumers that need to compose sampled local
+    /// axes without decomposing signed scale from the final matrix.
+    pub fn rotation_xyzw(self) -> [f32; 4] {
+        self.rotation().to_array()
+    }
+
     fn rotation(self) -> Quat {
         if let Some(q) = self.xyzw {
             return Quat::from_array(q);

@@ -1,9 +1,6 @@
 //! Character presentation for live scenes and optional snapshot diagnostics.
 mod artifact;
-mod gesture_mask;
 mod image;
-#[cfg(test)]
-mod look_pose;
 mod surface;
 #[cfg(test)]
 mod surface_gpu_tests;

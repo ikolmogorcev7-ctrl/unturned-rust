@@ -5,10 +5,12 @@ mod character_capture;
 mod character_cpu;
 mod fps_counter;
 mod gesture_clock;
+mod gesture_mask;
 mod gesture_menu;
 mod ground_motion;
 mod held_actions;
 mod locomotion_probe;
+mod look_pose;
 mod pose_layer;
 mod projection;
 mod renderer;
@@ -189,9 +191,12 @@ struct Args {
     lean_smoke: Option<camera::lean::Side>,
     #[arg(long, hide = true, requires = "lean_smoke")]
     lean_release_at: Option<u64>,
-    /// Play a pinned gesture, or replace a wave with a salute on tick 30.
-    #[arg(long, hide = true, value_enum, requires_all = ["character_preview", "player_smoke"])]
-    gesture_smoke: Option<character_capture::world::GestureSmoke>,
+    /// Fixed elevation for comparing player views in a scripted run.
+    #[arg(long, hide = true, requires_all = ["player_view", "player_smoke"], allow_negative_numbers = true, value_parser = clap::value_parser!(i16).range(-90..=90))]
+    look_smoke_degrees: Option<i16>,
+    /// Play a configured gesture by ID, or use "replace" for the two-clip probe.
+    #[arg(long, hide = true, requires_all = ["character_preview", "player_smoke"])]
+    gesture_smoke: Option<String>,
     /// Assign a gesture by ID, e.g. --gesture-key F5=greet. May be repeated.
     #[arg(long, requires = "character_preview")]
     gesture_key: Vec<String>,
@@ -1071,6 +1076,9 @@ impl App {
                 self.triangle_scene.as_ref(),
             ));
         }
+        if let Some(degrees) = self.args.look_smoke_degrees {
+            self.pitch = f32::from(degrees).to_radians();
+        }
         if self.player.is_climbing() {
             self.pitch = self.pitch.clamp(MIN_CLIMB_PITCH, MAX_CLIMB_PITCH);
         } else {
@@ -1141,7 +1149,7 @@ impl App {
                 } else {
                     self.args.lean_keys.held(&self.keys)
                 },
-            );
+            )?;
             self.menu.draw(r, preview.gesture_ids());
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?

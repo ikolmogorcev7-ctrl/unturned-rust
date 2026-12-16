@@ -2,7 +2,7 @@
 //! CharacterAnimator.cs:140–143. See LICENSE.txt, THIRDPARTYNOTICES.txt and
 //! docs/agents/agent-3/GPU-037.md for the supported transforms.
 use super::{LookPose, LookState};
-use glam::{Quat, Vec3};
+use glam::{Mat3, Quat, Vec3};
 
 #[cfg(test)]
 mod tests;
@@ -33,6 +33,7 @@ pub struct MixedPose {
     pub followers: Followers,
 }
 
+#[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sample {
     pub look: LookPose,
@@ -40,8 +41,15 @@ pub struct Sample {
     pub followers: Option<Followers>,
 }
 
-fn uniform(scale: Vec3) -> Result<f32, &'static str> {
-    if scale.x > 0. && scale.x.is_normal() && scale == Vec3::splat(scale.x) {
+// Source FBX samples can differ by a few f32 ulps on the three axes.
+// This tolerance gates only the temporary parent change. Neither authored
+// scales nor the inverse used for the head translation are rounded.
+pub(crate) fn uniform(scale: Vec3) -> Result<f32, &'static str> {
+    let tolerance = 16. * f32::EPSILON * scale.x;
+    if scale.is_finite()
+        && scale.min_element() >= f32::MIN_POSITIVE
+        && (scale.max_element() - scale.min_element()) <= tolerance
+    {
         Ok(scale.x)
     } else {
         Err("Active look needs positive uniform scales")
@@ -73,14 +81,32 @@ fn source_x(spine: Quat) -> Result<f32, &'static str> {
     Ok(z.y.atan2(cos_x))
 }
 
+impl LookPose {
+    /// Convert a vector, never a point. Preserve reflections, non-uniform
+    /// scale and any shear inherited from the animated parent chain.
+    pub(crate) fn local_shift(
+        &self,
+        parent_linear: Mat3,
+        spine_scale: Vec3,
+    ) -> Result<Vec3, &'static str> {
+        if self.skull_shift_world == Vec3::ZERO {
+            return Ok(Vec3::ZERO);
+        }
+        let spine =
+            parent_linear * Mat3::from_quat(self.spine_local) * Mat3::from_diagonal(spine_scale);
+        let shift = spine.inverse() * self.skull_shift_world;
+        if !shift.is_finite() {
+            return Err("Invalid head offset transform");
+        }
+        Ok(shift)
+    }
+}
+
 impl LookState {
     /// Use the same playing decision as the sampled clip, independent of
     /// its mask. Always start from the mixed pose, even for repeated reads.
-    pub(in crate::character_capture) fn sample_with_gesture(
-        &self,
-        pose: &MixedPose,
-        playing: bool,
-    ) -> Result<Sample, &'static str> {
+    #[cfg(test)]
+    fn sample_with_gesture(&self, pose: &MixedPose, playing: bool) -> Result<Sample, &'static str> {
         let look = self.sample(
             pose.spine_parent_world,
             pose.spine.rotation,
@@ -93,14 +119,28 @@ impl LookState {
             });
         }
 
+        let parent =
+            Mat3::from_quat(pose.spine_parent_world) * Mat3::from_diagonal(pose.spine_parent_scale);
+        let shift = look.local_shift(parent, pose.spine.scale)?;
+        let followers = self.followers(pose, look, shift)?;
+        Ok(Sample {
+            look,
+            followers: Some(followers),
+        })
+    }
+
+    pub(crate) fn followers(
+        &self,
+        pose: &MixedPose,
+        look: LookPose,
+        shift: Vec3,
+    ) -> Result<Followers, &'static str> {
         let spine_scale = uniform(pose.spine_parent_scale)? * pose.spine.validate()?;
         let skull_scale = pose.skull.validate()?;
         if !spine_scale.is_normal() || !(spine_scale * skull_scale).is_normal() {
             return Err("Invalid active look world scale");
         }
         // World offset precedes the temporary rotation and is measured in metres.
-        let spine_world = (pose.spine_parent_world * look.spine_local).normalize();
-        let shift = (spine_world.conjugate() * look.skull_shift_world) / spine_scale;
         let pivot = pose.skull.translation;
         let moved = pivot + shift;
         // Source pitch is -pitch. Reflecting Z reverses the extra local Y turn.
@@ -125,14 +165,10 @@ impl LookState {
             })
         };
         let roots = pose.followers;
-        let followers = Followers {
+        Ok(Followers {
             left_shoulder: follow(roots.left_shoulder)?,
             right_shoulder: follow(roots.right_shoulder)?,
             spine_hook: follow(roots.spine_hook)?,
-        };
-        Ok(Sample {
-            look,
-            followers: Some(followers),
         })
     }
 }

@@ -1,8 +1,5 @@
 use super::*;
-use crate::{
-    character_capture::{gesture_mask::GestureMask, look_pose::LookInput},
-    gesture_clock::GestureClock,
-};
+use crate::{gesture_clock::GestureClock, gesture_mask::GestureMask, look_pose::LookInput};
 use glam::{DMat4, DVec3};
 use native_engine::PlayerStance::{self, Crouch, Prone, Stand};
 

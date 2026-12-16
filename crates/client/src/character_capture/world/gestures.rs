@@ -3,19 +3,12 @@
 use super::{CaptureMesh, Result};
 use crate::{
     animation_set::{OverlayClip, OverlayRole},
-    character_capture::gesture_mask::GestureMask,
     character_cpu::ClipFile,
+    gesture_mask::GestureMask,
     pose_layer::PoseLayer,
 };
 use native_assets::cache::character::PositionOnlyCharacterCache;
 use winit::keyboard::KeyCode;
-
-#[derive(Clone, Copy, Debug, clap::ValueEnum)]
-pub(crate) enum GestureSmoke {
-    Wave,
-    Salute,
-    Replace,
-}
 
 #[cfg(test)]
 const WAVE: usize = 0;
@@ -52,7 +45,7 @@ impl PoseControls {
         cache: &PositionOnlyCharacterCache,
         mesh: &mut CaptureMesh,
         files: &[OverlayClip],
-        script: Option<GestureSmoke>,
+        script: Option<&str>,
         overrides: &[String],
         action_keys: &[String],
     ) -> Result<Self> {
@@ -73,12 +66,11 @@ impl PoseControls {
         )?;
         // Scripts address IDs so keyboard remapping cannot change the probe.
         match script {
-            Some(GestureSmoke::Wave) => layer.play("wave", 0)?,
-            Some(GestureSmoke::Salute) => layer.play("salute", 0)?,
-            Some(GestureSmoke::Replace) => {
+            Some("replace") => {
                 layer.play("wave", 0)?;
                 layer.play("salute", 30)?;
             }
+            Some(id) => layer.play(id, 0)?,
             None => {}
         }
         Ok(layer)

@@ -1,5 +1,6 @@
 //! Native-time stance cycles. Bind once and sample only visible contributions.
 mod gestures;
+mod look;
 use super::{
     BoundClip, Candidate, JointDelta, NativeRigDefinition, Playback, PositionOnlyCharacterCache,
     Result, Target, bind, commit_pose, native, new_target,
@@ -19,6 +20,9 @@ struct Last {
     alpha: f32,
     reused: u64,
     gesture: Option<(usize, f32)>,
+    pitch_degrees: Option<f32>,
+    follower_skip: Option<&'static str>,
+    follower_skips: u64,
 }
 
 #[derive(Debug)]
@@ -30,6 +34,8 @@ pub(in crate::character_cpu::bridge) struct Player {
     clips: Vec<BoundClip>,
     targets: Vec<Target>,
     lean_target: Option<usize>,
+    look_rig: Option<look::Rig>,
+    pub(in crate::character_cpu::bridge) look: Option<crate::look_pose::LookState>,
     pub(in crate::character_cpu::bridge) lean_radians: f32,
     // At most 64 joint slots in a single clip. None means rest in that clip.
     slots: Vec<Option<u8>>,
@@ -75,6 +81,8 @@ impl Player {
             slots,
             targets,
             lean_target: None,
+            look_rig: None,
+            look: None,
             lean_radians: 0.,
             candidate,
             definition,
@@ -119,6 +127,7 @@ impl Player {
             ticks,
             alpha,
             reused: self.last.reused,
+            follower_skips: self.last.follower_skips,
             ..Last::default()
         };
         last.weights[..weights.len()].copy_from_slice(weights);
@@ -189,10 +198,18 @@ impl Player {
             } else {
                 delta
             };
+            t.channels = delta;
             t.pending = native(
                 delta.blend_local(JointDelta::default(), 0., t.rest, t.unscaled, t.scale),
                 "Ground local",
             )?;
+        }
+        if let (Some(rig), Some(state)) = (&self.look_rig, self.look) {
+            last.pitch_degrees = Some(state.pitch_degrees());
+            last.follower_skip = rig.apply(&mut self.targets, state, layer.is_some())?;
+            last.follower_skips += u64::from(last.follower_skip.is_some());
+        }
+        for t in &mut self.targets {
             t.dirty = self.definition.locals[t.node] != t.pending;
         }
         if !commit_pose(&mut self.targets, &mut self.definition, &mut self.candidate)? {
@@ -216,6 +233,12 @@ impl Player {
         if let Some(slot) = self.lean_target {
             report["lean_joint"] = json!(self.targets[slot].node);
             report["lean_degrees"] = json!(self.lean_radians.to_degrees());
+        }
+        if let Some(rig) = &self.look_rig {
+            let [spine, head] = rig.nodes(&self.targets);
+            report["lean_joint"] = json!(spine);
+            report["lean_degrees"] = json!(self.lean_radians.to_degrees());
+            report["look"] = json!({"head":head, "pitch_degrees":self.last.pitch_degrees, "follower_skip":self.last.follower_skip, "follower_skips": self.last.follower_skips});
         }
         if let Some((slot, time)) = self.last.gesture {
             report["gesture"] = json!({"slot":slot, "time_ticks":time});

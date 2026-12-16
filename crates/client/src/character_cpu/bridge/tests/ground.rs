@@ -1,7 +1,7 @@
 use super::*;
 use serde_json::{Value, json};
 
-fn cycle(cache: &PositionOnlyCharacterCache, tracks: Value) -> Vec<u8> {
+pub(super) fn cycle(cache: &PositionOnlyCharacterCache, tracks: Value) -> Vec<u8> {
     serde_json::to_vec(&json!({
         "schema":1,"generation":crate::character_cpu::hex(cache.generation()),
         "duration_ticks":8,"playback":"loop","tracks":tracks
@@ -152,7 +152,7 @@ fn rejects_partial_or_invalid_weights_before_advancing() {
     assert_eq!(mesh.pose_sample(), before);
 }
 
-fn once_clip(cache: &PositionOnlyCharacterCache, tracks: Value) -> Vec<u8> {
+pub(super) fn once_clip(cache: &PositionOnlyCharacterCache, tracks: Value) -> Vec<u8> {
     serde_json::to_vec(&json!({
         "schema":1,"generation":crate::character_cpu::hex(cache.generation()),
         "duration_ticks":8,"playback":"once","tracks":tracks
@@ -160,7 +160,7 @@ fn once_clip(cache: &PositionOnlyCharacterCache, tracks: Value) -> Vec<u8> {
     .unwrap()
 }
 
-fn ground_player(
+pub(super) fn ground_player(
     mesh: &mut CaptureMesh,
 ) -> &mut crate::character_cpu::bridge::clip::ground::Player {
     let MeshOutput::Ground(player) = &mut mesh.output else {
@@ -494,13 +494,13 @@ fn lean_binds_once_and_does_not_accumulate_in_the_published_pose() {
     let neutral = mesh.joint_in_mesh(0).unwrap().to_cols();
     assert!(mesh.bind_lean(usize::MAX).is_err());
     mesh.bind_lean(0).unwrap();
-    mesh.set_lean(0.3);
+    mesh.set_look(None, 0.3);
     mesh.sample_ground(0, 0., weights).unwrap();
     let tilted = mesh.joint_in_mesh(0).unwrap().to_cols();
     assert_ne!(tilted, neutral);
     mesh.sample_ground(0, 0., weights).unwrap();
     assert_eq!(mesh.joint_in_mesh(0).unwrap().to_cols(), tilted);
-    mesh.set_lean(0.);
+    mesh.set_look(None, 0.);
     mesh.sample_ground(0, 0., weights).unwrap();
     assert_eq!(mesh.joint_in_mesh(0).unwrap().to_cols(), neutral);
 }

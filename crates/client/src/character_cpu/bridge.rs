@@ -136,9 +136,21 @@ impl CaptureMesh {
         player.bind_lean(node)
     }
 
-    pub(crate) fn set_lean(&mut self, radians: f32) {
+    pub(crate) fn bind_look(
+        &mut self,
+        cache: &PositionOnlyCharacterCache,
+        joints: crate::look_pose::LookJoints,
+    ) -> Result<()> {
+        let MeshOutput::Ground(player) = &mut self.output else {
+            return Err("Missing ground clip set".into());
+        };
+        player.bind_look(cache, joints)
+    }
+
+    pub(crate) fn set_look(&mut self, look: Option<crate::look_pose::LookState>, radians: f32) {
         if let MeshOutput::Ground(player) = &mut self.output {
             player.lean_radians = radians;
+            player.look = look;
         }
     }
 

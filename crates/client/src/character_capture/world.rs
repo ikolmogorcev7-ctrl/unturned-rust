@@ -3,7 +3,6 @@
 #[cfg(test)]
 mod contact_probe;
 mod gestures;
-pub(crate) use gestures::GestureSmoke;
 use gestures::PoseControls;
 mod inputs;
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
@@ -159,6 +158,7 @@ pub(crate) struct Preview {
     observer: Observer,
     follow: Option<Follow>,
     lean_blocked: bool,
+    look: Option<crate::look_pose::LookState>,
     view: Option<View>,
     last_script: Option<u64>,
     hidden_attempts: u64,
@@ -228,7 +228,7 @@ impl Preview {
                 &cache,
                 &mut mesh,
                 &overlays,
-                args.gesture_smoke,
+                args.gesture_smoke.as_deref(),
                 &args.gesture_key,
                 &args.action_key,
             )?)
@@ -292,6 +292,7 @@ impl Preview {
             observer,
             follow,
             lean_blocked: false,
+            look: None,
             view: None,
             last_script: None,
             hidden_attempts: 0,
@@ -416,13 +417,13 @@ impl Preview {
         frame: Frame<'_>,
         script: Option<u64>,
         lean: Option<Side>,
-    ) {
+    ) -> Result<()> {
         let Some(camera) = &mut self.follow else {
-            return;
+            return Ok(());
         };
         if let Some(i) = script {
             if self.last_script == Some(i) {
-                return;
+                return Ok(());
             }
             self.last_script = Some(i);
             match i {
@@ -435,12 +436,21 @@ impl Preview {
         if let Some(vm) = &mut self.viewmodel {
             vm.update_camera(frame.pitch, frame.dt);
         }
+        let (stance, pitch, dt) = (frame.stance, frame.pitch, frame.dt);
         let view = camera.update_held(frame, lean.filter(|_| !self.lean_blocked));
+        self.look = Some(crate::look_pose::LookState::update(
+            self.look,
+            stance,
+            pitch,
+            view.lean_radians,
+            dt,
+        )?);
         self.observer = Observer {
             eye: view.eye,
             target: view.target,
         };
         self.view = Some(view);
+        Ok(())
     }
 
     pub(crate) fn record_motion(
@@ -478,11 +488,9 @@ impl Preview {
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         if let Some(blend) = &self.ground {
-            self.mesh.set_lean(
-                self.view
-                    .filter(|v| v.show_body)
-                    .map_or(0., |v| v.lean_radians),
-            );
+            let body = self.view.filter(|v| v.show_body);
+            self.mesh
+                .set_look(body.and(self.look), body.map_or(0., |v| v.lean_radians));
             let hands = self
                 .first_track
                 .as_ref()
@@ -617,6 +625,7 @@ impl Preview {
         });
         if let Some(view) = self.view {
             report["player_view"] = json!({"body_visible":view.show_body,
+                "look_pitch_degrees":self.look.map(|s|s.pitch_degrees()),
                 "up":view.up.to_array(),"lean_degrees":view.lean_radians.to_degrees(),
                 "viewmodel_frames":self.viewmodel_frames, "viewmodel_indices":self.viewmodel.as_ref().map(|vm|vm.indices),"distance":view.distance,
                 "shoulder":view.shoulder,"constrained":view.constrained,"constrained_frames":self.constrained_frames,

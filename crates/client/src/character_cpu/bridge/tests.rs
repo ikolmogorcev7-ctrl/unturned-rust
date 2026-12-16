@@ -2,6 +2,7 @@ mod clip;
 mod ground;
 mod linked;
 mod locomotion;
+mod look;
 mod rotation;
 mod vector;
 

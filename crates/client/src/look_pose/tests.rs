@@ -267,3 +267,17 @@ fn invalid_inputs_leave_the_last_pose_available_and_allow_recovery() {
     state.advance(target, 0.25).unwrap();
     check(&state, -32., 0.5, 0.1);
 }
+
+#[test]
+fn resolved_lean_is_not_smoothed_twice_when_the_camera_changes_direction() {
+    for hz in [30, 60, 144] {
+        let mut state = LookState::update(None, Stand, 0., 0., 0.).unwrap();
+        let dt = 1. / hz as f32;
+        state = LookState::update(Some(state), Stand, 1., 0.2, dt).unwrap();
+        let pitch = state.pitch;
+        assert!((pitch - 8. * dt).abs() < 1e-6);
+        state = LookState::update(Some(state), Stand, -1., -0.1, dt).unwrap();
+        assert!(state.pitch < pitch);
+        assert!((state.lean * 20_f32.to_radians() + 0.1).abs() < 1e-6);
+    }
+}
