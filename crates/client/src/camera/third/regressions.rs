@@ -3,6 +3,8 @@ use super::{
     Aabb, Follow, Frame, HeightField, KeyCode, PlayerStance, Start, StaticTriangleScene, Vec3, View,
 };
 
+mod near_plane;
+
 const RATES: [usize; 3] = [30, 60, 144];
 
 fn frame(hz: usize, feet: Vec3, stance: PlayerStance) -> Frame<'static> {
