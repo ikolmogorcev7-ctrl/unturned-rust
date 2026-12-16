@@ -283,3 +283,92 @@ fn rapid_retargeting_is_bounded_and_exactly_normalized() {
     }
     assert!(last.iter().all(|&w| w > 0.));
 }
+
+fn climb(moving: bool) -> MotionSoundSample {
+    MotionSoundSample {
+        mode: MotionMode::Climb,
+        grounded: false,
+        ..input(Stand, moving, false)
+    }
+}
+
+#[test]
+fn ladder_channels_are_an_optional_ordered_pair() {
+    assert_eq!(&GroundMotion::WITH_CLIMB[..7], &GroundMotion::ALL);
+    for (index, motion, name) in [(7, IdleClimb, "Idle_Climb"), (8, MoveClimb, "Move_Climb")] {
+        assert_eq!(GroundMotion::WITH_CLIMB[index], motion);
+        assert_eq!(motion as usize, index);
+        assert_eq!(motion.clip_name(), name);
+        let mut legacy = GroundBlend::<7>::new(motion);
+        assert_eq!(legacy.record(&climb(motion == MoveClimb)), None);
+        assert_eq!(weights(&legacy, 1.), pure(IdleStand));
+        let extended = GroundBlend::<9>::new(motion);
+        assert_eq!(extended.sample(1.).unwrap()[index], 1.);
+    }
+}
+
+#[test]
+fn ladder_motion_uses_intent_even_when_airborne_or_blocked() {
+    for stance in [Stand, Crouch, Prone] {
+        for grounded in [false, true] {
+            for sprinting in [false, true] {
+                let mut blend = GroundBlend::<9>::new(MoveWalk);
+                for (moving, motion) in [(true, MoveClimb), (false, IdleClimb), (true, MoveClimb)] {
+                    let sample = MotionSoundSample {
+                        stance,
+                        grounded,
+                        sprinting,
+                        ..climb(moving)
+                    };
+                    for tick in 1..=15 {
+                        assert_eq!(blend.record(&sample), Some(motion));
+                        let weights = blend.sample(1.).unwrap();
+                        let expected = tick as f32 / 15.;
+                        assert!((weights[motion as usize] - expected).abs() < f32::EPSILON);
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn interrupted_entry_and_exit_keep_all_outgoing_weights() {
+    let mut blend = GroundBlend::<9>::new(MoveRun);
+    let mut last = blend.sample(1.).unwrap();
+    for (request, target, ticks) in [
+        (climb(true), MoveClimb, 5),
+        (climb(false), IdleClimb, 4),
+        (input(Crouch, false, false), IdleCrouch, 3),
+        (climb(true), MoveClimb, 6),
+        (input(Stand, true, false), MoveWalk, 15),
+    ] {
+        let start = last;
+        for tick in 1..=ticks {
+            assert_eq!(blend.record(&request), Some(target));
+            assert_eq!(blend.sample(0.).unwrap(), last);
+            for alpha in [0.5, 1.] {
+                let w = blend.sample(alpha).unwrap();
+                assert_eq!(blend.sample(alpha), Some(w));
+                assert_eq!(w.into_iter().map(f64::from).sum::<f64>(), 1.);
+                let keep = 1. - (f64::from(tick - 1) + f64::from(alpha)) / 15.;
+                for (i, weight) in w.into_iter().enumerate() {
+                    if i != target as usize {
+                        assert!(
+                            (f64::from(weight) - f64::from(start[i]) * keep).abs()
+                                <= 0.5 / 16_777_216.
+                        );
+                    }
+                }
+            }
+            last = blend.sample(1.).unwrap();
+        }
+        let other = MotionSoundSample {
+            mode: MotionMode::Other,
+            ..request
+        };
+        assert_eq!(blend.record(&other), None);
+        assert_eq!(blend.sample(1.).unwrap(), last);
+    }
+    assert_eq!(last, [0., 1., 0., 0., 0., 0., 0., 0., 0.]);
+}
