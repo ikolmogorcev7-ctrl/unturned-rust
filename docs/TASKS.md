@@ -6,7 +6,7 @@
 
 ## 17 декабря · управление принято
 
-№1 завершил [исправление лестниц](reports/2026-12-17-ladder-hint.md). Следующий игровой этап — функциональный инвентарь. №2 подтвердил начало [CONTENT-045](assignments/CONTENT-045.md) на 175ae054406a88f0e6c6fbb6c3f36d3bda53c049ef2d45ad34c75db020c51aaf. [Проверка PR](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49818893621) 4/4. [Push](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49818875700) отмечен cancelled после следующей публикации, все три платформы success. №3 без задания. Оба прежних ID закрыты, PR №1 остаётся черновиком.
+№1 завершил [центрирование подсказок](reports/2026-12-17-prompt-center.md). Следующий игровой этап — функциональный инвентарь. №2 подтвердил начало [CONTENT-045](assignments/CONTENT-045.md) на 175ae054406a88f0e6c6fbb6c3f36d3bda53c049ef2d45ad34c75db020c51aaf. [Проверка PR](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49818893621) 4/4. [Push](https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49818875700) отмечен cancelled после следующей публикации, все три платформы success. Результаты №2 в [черновике №90](https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/90) в выпуск с подсказками не вошли. №3 без задания. Оба прежних ID закрыты, PR №1 остаётся черновиком.
 
 [Первый сценарий инвентаря](reports/2026-12-17-inventory-scope.md) определён по SDK. Сначала модель размещения и отказ без потерь, затем ввод и отображение. Кнопка G уже занята жестом.
 
