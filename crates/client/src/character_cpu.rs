@@ -260,30 +260,39 @@ impl ClipFile {
     }
 }
 
+// Optional ladder cycles append to the existing order. U3 SDK c8f74c43,
+// PlayerAnimator.cs:936–938,994–996. See LICENSE.txt and THIRDPARTYNOTICES.txt.
+const GROUND_ROLES: [&str; 9] = [
+    "idle",
+    "walk",
+    "run",
+    "crouch idle",
+    "crouch move",
+    "prone idle",
+    "prone move",
+    "climb idle",
+    "climb move",
+];
+
+fn check_ground_count(count: usize) -> Result<(), String> {
+    if count != 7 && count != GROUND_ROLES.len() {
+        return Err("Expected seven ground cycles with an optional pair of climb cycles".into());
+    }
+    Ok(())
+}
+
 pub(crate) fn prepare_ground(
     cache: &PositionOnlyCharacterCache,
     root: u16,
     skin_ordinal: usize,
-    clips: &[ClipFile; 7],
+    clips: &[ClipFile],
 ) -> Result<CaptureMesh, String> {
-    let [
-        idle,
-        walk,
-        run,
-        crouch_idle,
-        crouch_move,
-        prone_idle,
-        prone_move,
-    ] = clips;
-    let bytes = [
-        idle.read("idle")?,
-        walk.read("walk")?,
-        run.read("run")?,
-        crouch_idle.read("crouch idle")?,
-        crouch_move.read("crouch move")?,
-        prone_idle.read("prone idle")?,
-        prone_move.read("prone move")?,
-    ];
+    check_ground_count(clips.len())?;
+    let bytes = clips
+        .iter()
+        .zip(GROUND_ROLES)
+        .map(|(clip, role)| clip.read(role))
+        .collect::<Result<Vec<_>, _>>()?;
     bridge::select_for_ground(cache, root, skin_ordinal, &bytes)
 }
 

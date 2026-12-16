@@ -129,16 +129,16 @@ impl CaptureMesh {
         }
     }
 
-    pub(crate) fn sample_ground(
+    pub(crate) fn sample_ground<const N: usize>(
         &mut self,
         ticks: u64,
         alpha: f32,
-        weights: [f32; 7],
+        weights: [f32; N],
     ) -> Result<()> {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Missing ground clip set".into());
         };
-        player.sample(ticks, alpha, weights)
+        player.sample_layered(ticks, alpha, weights, None)
     }
 
     pub(crate) fn install_gestures(
@@ -155,11 +155,11 @@ impl CaptureMesh {
         player.bind_gestures(cache, [&wave, &salute], selected)
     }
 
-    pub(crate) fn sample_gesture(
+    pub(crate) fn sample_gesture<const N: usize>(
         &mut self,
         ticks: u64,
         alpha: f32,
-        weights: [f32; 7],
+        weights: [f32; N],
         gesture: (usize, u64, f32),
     ) -> Result<()> {
         let MeshOutput::Ground(player) = &mut self.output else {
@@ -526,7 +526,7 @@ fn capture_identity(source: &ObjectIdentity) -> Result<ObjectIdentity> {
 
 enum Motion<'a> {
     Swing(SwingSpec),
-    Ground(&'a [Vec<u8>; 7]),
+    Ground(&'a [Vec<u8>]),
     Clip(&'a [u8], Option<&'a [u8]>, Option<&'a [u8]>),
 }
 
@@ -582,7 +582,7 @@ pub(super) fn select_for_ground(
     cache: &PositionOnlyCharacterCache,
     root: u16,
     skin_ordinal: usize,
-    clips: &[Vec<u8>; 7],
+    clips: &[Vec<u8>],
 ) -> Result<CaptureMesh> {
     select_world_motion(cache, root, skin_ordinal, Some(Motion::Ground(clips)))
 }

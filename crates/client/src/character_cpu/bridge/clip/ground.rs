@@ -7,11 +7,13 @@ use super::{
 use native_engine::animation_clip::Sample;
 use serde_json::{Value, json};
 
-const COUNT: usize = 7;
+// Fixed upper bound for both layouts. The installed clips define the active width.
+const MAX_CLIPS: usize = crate::character_cpu::GROUND_ROLES.len();
+
 #[derive(Debug, Default)]
 struct Last {
-    times: [Option<f32>; COUNT],
-    weights: [f32; COUNT],
+    times: [Option<f32>; MAX_CLIPS],
+    weights: [f32; MAX_CLIPS],
     ticks: u64,
     alpha: f32,
     reused: u64,
@@ -27,18 +29,19 @@ pub(in crate::character_cpu::bridge) struct Player {
     clips: Vec<BoundClip>,
     targets: Vec<Target>,
     // At most 64 joint slots in a single clip. None means rest in that clip.
-    slots: Vec<[Option<u8>; COUNT]>,
+    slots: Vec<[Option<u8>; MAX_CLIPS]>,
     last: Last,
 }
 
 impl Player {
     pub(in crate::character_cpu::bridge) fn new(
-        bytes: &[Vec<u8>; COUNT],
+        bytes: &[Vec<u8>],
         cache: &PositionOnlyCharacterCache,
         definition: NativeRigDefinition,
         candidate: Candidate,
     ) -> Result<Self> {
-        let mut clips = Vec::with_capacity(COUNT);
+        crate::character_cpu::check_ground_count(bytes.len())?;
+        let mut clips = Vec::with_capacity(bytes.len());
         let mut slots = Vec::with_capacity(cache.data().nodes.len());
         let mut targets: Vec<Target> = Vec::with_capacity(cache.data().nodes.len());
         for (index, bytes) in bytes.iter().enumerate() {
@@ -52,7 +55,7 @@ impl Player {
                     Some(t) => t,
                     None => {
                         targets.push(new_target(cache, &definition, node)?);
-                        slots.push([None; COUNT]);
+                        slots.push([None; MAX_CLIPS]);
                         targets.len() - 1
                     }
                 };
@@ -71,42 +74,46 @@ impl Player {
             gestures: None,
             last: Last::default(),
         };
-        player.sample(0, 0., [1., 0., 0., 0., 0., 0., 0.])?;
+        let mut stand = [0.; MAX_CLIPS];
+        stand[0] = 1.;
+        player.evaluate(0, 0., &stand[..bytes.len()], None)?;
         player.last.reused = 0;
         Ok(player)
     }
 
-    pub(in crate::character_cpu::bridge) fn sample(
+    pub(in crate::character_cpu::bridge) fn sample_layered<const N: usize>(
         &mut self,
         ticks: u64,
         alpha: f32,
-        weights: [f32; COUNT],
+        weights: [f32; N],
+        gesture: Option<(usize, u64, f32)>,
     ) -> Result<()> {
-        self.sample_layered(ticks, alpha, weights, None)
+        self.evaluate(ticks, alpha, &weights, gesture)
     }
 
-    pub(in crate::character_cpu::bridge) fn sample_layered(
+    fn evaluate(
         &mut self,
         ticks: u64,
         alpha: f32,
-        weights: [f32; COUNT],
+        weights: &[f32],
         gesture: Option<(usize, u64, f32)>,
     ) -> Result<()> {
         // GroundBlend apportions exactly 2^24 parts. Reject malformed input
         // before any player or published pose can change.
-        if !(0.0..=1.0).contains(&alpha)
+        if weights.len() != self.clips.len()
+            || !(0.0..=1.0).contains(&alpha)
             || weights.iter().any(|w| !(0.0..=1.0).contains(w))
             || weights.iter().copied().sum::<f32>() != 1.
         {
             return Err("Invalid ground pose weights or fraction".into());
         }
         let mut last = Last {
-            weights,
             ticks,
             alpha,
             reused: self.last.reused,
             ..Last::default()
         };
+        last.weights[..weights.len()].copy_from_slice(weights);
         let layer = if let Some((slot, elapsed, fraction)) = gesture {
             let clip = self
                 .gestures
@@ -119,10 +126,11 @@ impl Player {
         } else {
             None
         };
-        let mut active: [Option<(usize, f32, Sample<'_>)>; COUNT] = std::array::from_fn(|_| None);
+        let mut active: [Option<(usize, f32, Sample<'_>)>; MAX_CLIPS] =
+            std::array::from_fn(|_| None);
         let mut sum = 0.;
         let mut count = 0;
-        for (i, (clip, weight)) in self.clips.iter_mut().zip(weights).enumerate() {
+        for (i, (clip, &weight)) in self.clips.iter_mut().zip(weights).enumerate() {
             if weight == 0. {
                 continue;
             }
@@ -167,12 +175,13 @@ impl Player {
     }
 
     pub(in crate::character_cpu::bridge) fn report(&self) -> Value {
+        let count = self.clips.len();
         let mut report = json!({
-            "completed_ticks":self.last.ticks,"alpha":self.last.alpha,"time_ticks":self.last.times,
-            "weights":self.last.weights,"phase_source":"native_ticks",
+            "completed_ticks":self.last.ticks,"alpha":self.last.alpha,"time_ticks":&self.last.times[..count],
+            "weights":&self.last.weights[..count],"phase_source":"native_ticks",
             "duration_ticks":self.clips.iter().map(BoundClip::duration_ticks).collect::<Vec<_>>(),
             "binding_buffer_bytes":self.clips.iter().map(BoundClip::buffer_bytes).collect::<Vec<_>>(),
-            "target_capacity_bytes":self.targets.capacity()*size_of::<Target>()+self.slots.capacity()*size_of::<[Option<u8>;COUNT]>(),
+            "target_capacity_bytes":self.targets.capacity()*size_of::<Target>()+self.slots.capacity()*size_of::<[Option<u8>;MAX_CLIPS]>(),
             "bound_nodes":self.targets.len(),"evaluated_skins":self.candidate.outputs.len(),
             "reused_samples":self.last.reused
         });

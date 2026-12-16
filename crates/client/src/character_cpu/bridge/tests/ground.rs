@@ -282,3 +282,134 @@ fn bad_gesture_binding_or_sample_preserves_the_installed_pair_and_published_pose
     assert_eq!(mesh.positions().unwrap(), points);
     assert_eq!(mesh.pose_sample().unwrap()["gesture"]["time_ticks"], 4.);
 }
+
+fn climb_cycles(cache: &PositionOnlyCharacterCache) -> Vec<Vec<u8>> {
+    let mut clips = Vec::from(cycles(cache));
+    clips.push(cycle(
+        cache,
+        json!([{"node":0,"channel":"tx","keys":[[0,9,0,0],[8,9,0,0]]}]),
+    ));
+    clips.push(cycle(
+        cache,
+        json!([
+            {"node":0,"channel":"tx","keys":[[0,0,0,0],[4,8,0,0],[8,0,0,0]]},
+            {"node":1,"channel":"ty","keys":[[0,4,0,0],[8,4,0,0]]}
+        ]),
+    ));
+    clips
+}
+
+#[test]
+fn climb_pair_blends_all_nine_slots_and_keeps_gestures_masked() {
+    let cache = checked(world_fixture());
+    let clips = climb_cycles(&cache);
+    let wave = once_clip(
+        &cache,
+        json!([{"node":0,"channel":"tx","keys":[[0,2,0,0],[8,2,0,0]]}]),
+    );
+    let mask: &[bool] = &[true, false, false, false];
+    let mut idle = [0.; 9];
+    idle[7] = 1.;
+    let mut moving = [0.; 9];
+    moving[8] = 1.;
+    for ordinal in 0..2 {
+        let mut mesh = select_for_ground(&cache, 3, ordinal, &clips).unwrap();
+        let initial = mesh.pose_sample().unwrap();
+        assert_eq!(
+            initial["weights"],
+            json!([1., 0., 0., 0., 0., 0., 0., 0., 0.])
+        );
+        assert_eq!(
+            initial["duration_ticks"],
+            serde_json::to_value([8; 9]).unwrap()
+        );
+        assert_eq!(initial["binding_buffer_bytes"].as_array().unwrap().len(), 9);
+        mesh.sample_ground(10, 1., idle).unwrap();
+        close(mesh.positions().unwrap()[0], [7.75, 2., -3.]);
+        mesh.sample_ground(10, 1., moving).unwrap();
+        close(mesh.positions().unwrap()[0], [4., 3., -3.]);
+
+        // At phase 2 the nine clips contribute 4.3125 units to node zero
+        // and 0.25 to node one. Vertex zero uses a 75:25 split.
+        let mut mix = [0.125; 9];
+        mix[7..].fill(0.0625);
+        mesh.sample_ground(10, 1., mix).unwrap();
+        close(mesh.positions().unwrap()[0], [4.234375, 2.0625, -3.]);
+        let report = mesh.pose_sample().unwrap();
+        assert_eq!(report["weights"], json!(mix));
+        assert_eq!(report["time_ticks"], serde_json::to_value([2.; 9]).unwrap());
+
+        // The gesture replaces node zero. Node one exists only in Move_Climb.
+        ground_player(&mut mesh)
+            .bind_gestures(&cache, [&wave, &wave], [mask, mask])
+            .unwrap();
+        mesh.sample_gesture(11, 1., moving, (0, 1, 1.)).unwrap();
+        close(mesh.positions().unwrap()[0], [2.5, 3., -3.]);
+        mesh.sample_ground(12, 1., moving).unwrap();
+        close(mesh.positions().unwrap()[0], [7., 3., -3.]);
+        assert!(mesh.pose_sample().unwrap().get("gesture").is_none());
+    }
+}
+
+#[test]
+fn rejects_partial_climb_sets_wrong_weight_width_and_non_looping_last_clip() {
+    let cache = checked(world_fixture());
+    let mut clips = climb_cycles(&cache);
+    clips.push(clips[0].clone());
+    for len in [0, 6, 8, 10] {
+        assert!(select_for_ground(&cache, 3, 0, &clips[..len]).is_err());
+    }
+    let mut seven = select_for_ground(&cache, 3, 0, &clips[..7]).unwrap();
+    let mut nine = select_for_ground(&cache, 3, 0, &clips[..9]).unwrap();
+    let before = nine.pose_sample();
+    let mut wrong_width = [0.; 9];
+    wrong_width[0] = 1.;
+    assert!(seven.sample_ground(1, 1., wrong_width).is_err());
+    assert_eq!(
+        seven.pose_sample().unwrap()["weights"]
+            .as_array()
+            .unwrap()
+            .len(),
+        7
+    );
+    assert!(
+        nine.sample_ground(1, 1., [1., 0., 0., 0., 0., 0., 0.])
+            .is_err()
+    );
+    wrong_width[8] = f32::NAN;
+    assert!(nine.sample_ground(1, 1., wrong_width).is_err());
+    assert_eq!(nine.pose_sample(), before);
+    clips[8] = once_clip(
+        &cache,
+        json!([{"node":0,"channel":"tx","keys":[[0,1,0,0],[8,1,0,0]]}]),
+    );
+    assert!(select_for_ground(&cache, 3, 0, &clips[..9]).is_err());
+}
+
+#[test]
+fn failed_climb_sample_keeps_both_skins_and_all_reported_times() {
+    let cache = checked(world_fixture());
+    let mut clips = climb_cycles(&cache);
+    clips[8] = cycle(
+        &cache,
+        json!([{"node":1,"channel":"ty","keys":[[0,0,0,1000000],[8,0,-1000000,0]]}]),
+    );
+    let mut moving = [0.; 9];
+    moving[8] = 1.;
+    for ordinal in 0..2 {
+        let mut mesh = select_for_ground(&cache, 3, ordinal, &clips).unwrap();
+        let before = mesh.pose_sample();
+        let points = mesh.positions().unwrap().to_vec();
+        let revision = mesh.revision().unwrap();
+        assert!(
+            mesh.sample_ground(4, 1., moving)
+                .unwrap_err()
+                .contains("SampleRange")
+        );
+        assert_eq!(mesh.pose_sample(), before);
+        assert_eq!(mesh.revision().unwrap(), revision);
+        assert_eq!(mesh.positions().unwrap(), points);
+        mesh.sample_ground(8, 1., moving).unwrap();
+        close(mesh.positions().unwrap()[0], [1., 2., -3.]);
+    }
+}
