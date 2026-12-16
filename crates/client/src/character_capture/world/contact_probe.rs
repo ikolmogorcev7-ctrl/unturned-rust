@@ -4,6 +4,8 @@
 use super::{Args, CaptureMesh, GroundMotion, character_cpu, inputs::Inputs, json};
 use clap::Parser;
 
+mod cadence;
+
 type Soles = [Vec<usize>; 2];
 
 #[derive(Clone, Copy)]
@@ -99,9 +101,7 @@ fn cycle(mesh: &mut CaptureMesh, soles: &Soles, slot: usize, duration: u64) -> s
     })
 }
 
-#[test]
-#[ignore = "requires a pinned local seven-cycle preview and measured sole indices"]
-fn measure_native_ground() {
+fn fixture() -> (Inputs, Vec<Soles>) {
     let path = std::env::var("UNTURNED_GROUND_PREVIEW").unwrap();
     let key = std::env::var("UNTURNED_GROUND_SHA256").unwrap();
     let soles: Vec<Soles> =
@@ -117,7 +117,13 @@ fn measure_native_ground() {
         &key,
     ])
     .unwrap();
-    let inputs = Inputs::resolve(&args).unwrap();
+    (Inputs::resolve(&args).unwrap(), soles)
+}
+
+#[test]
+#[ignore = "requires a pinned local seven-cycle preview and measured sole indices"]
+fn measure_native_ground() {
+    let (inputs, soles) = fixture();
     let cache = character_cpu::load(&inputs.positions, Some(inputs.generation)).unwrap();
     let clips = inputs.ground.as_ref().unwrap();
     assert_eq!(soles.len(), cache.data().skins.len());
