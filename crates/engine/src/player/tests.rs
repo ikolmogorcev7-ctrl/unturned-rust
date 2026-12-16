@@ -1175,6 +1175,9 @@ fn ladder_top_exit_steps_onto_a_supported_lip_and_ignores_space() {
                     &ladders,
                 );
                 assert!(player.clear_of_solids(&obstacles, Some(&terrain), Some(&scene)));
+                if !player.is_climbing() {
+                    assert_eq!(player.pending_ladder_boost, [0.; 2]);
+                }
                 if !player.is_climbing() && player.grounded {
                     exited = true;
                 }

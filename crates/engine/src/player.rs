@@ -570,9 +570,10 @@ impl Player {
         let ground_support = (grounded_support && !jumping)
             .then(|| self.support_surface_height(obstacles, scene))
             .flatten();
-        let step_start = self.clone();
-        // The ladder departure offset belongs to one sweep only.
+        // Consume before copying a candidate so stepping up cannot replay
+        // the departure offset on the following tick.
         let boost = std::mem::take(&mut self.pending_ladder_boost);
+        let step_start = self.clone();
         let desired_horizontal = [
             (horizontal[0] + boost[0]) * FIXED_DT,
             (horizontal[1] + boost[1]) * FIXED_DT,
