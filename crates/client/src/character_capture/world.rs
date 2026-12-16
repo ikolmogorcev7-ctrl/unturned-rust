@@ -6,9 +6,9 @@ mod gestures;
 pub(crate) use gestures::GestureSmoke;
 use gestures::Gestures;
 mod inputs;
-use super::ground_motion::{GroundBlend, GroundMotion};
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
 use crate::camera::third::{Follow, Frame, View};
+use crate::ground_motion::{GroundBlend, GroundMotion};
 use crate::{
     Args, SceneGeometry,
     character_cpu::{self, CaptureMesh},
@@ -244,22 +244,19 @@ impl Preview {
 
     pub(crate) fn record_motion(
         &mut self,
-        player: &native_engine::player::Player,
+        sample: &native_engine::player::MotionState,
         previous: [f32; 3],
-        wish: [f32; 2],
-        sample: &native_engine::motion_audio::MotionSoundSample,
     ) {
         if let Some(blend) = &mut self.ground {
             blend.record(sample);
             return;
         }
-        use native_engine::stance::PlayerStance;
-        let moving = player.grounded
-            && !player.is_climbing()
-            && player.stance() == PlayerStance::Stand
-            && wish.iter().any(|v| v.abs() > 0.1)
-            && ((player.position[0] - previous[0]).abs() > 1e-5
-                || (player.position[2] - previous[2]).abs() > 1e-5);
+        let moving = sample.grounded
+            && sample.mode == native_engine::player::MotionMode::Ground
+            && sample.stance == native_engine::PlayerStance::Stand
+            && sample.requested_moving
+            && ((sample.position[0] - previous[0]).abs() > 1e-5
+                || (sample.position[2] - previous[2]).abs() > 1e-5);
         self.mesh.record_motion(moving);
     }
 

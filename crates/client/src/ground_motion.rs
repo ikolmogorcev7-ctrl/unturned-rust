@@ -4,7 +4,7 @@
 //! The fixed-tick weights and interruption policy are native preview choices.
 use native_engine::{
     PlayerStance,
-    motion_audio::{MotionMode, MotionSoundSample},
+    player::{MotionMode, MotionState},
 };
 
 #[cfg(test)]
@@ -64,7 +64,7 @@ impl GroundMotion {
 
     /// The resolved stance and movement intent survive a blocked move.
     /// Ground contact gates footsteps separately, including during a jump.
-    pub(super) fn select(sample: &MotionSoundSample) -> Option<Self> {
+    pub(super) fn select(sample: &MotionState) -> Option<Self> {
         if sample.mode != MotionMode::Ground {
             return None;
         }
@@ -111,7 +111,7 @@ impl<const N: usize> GroundBlend<N> {
 
     /// Call once per simulation tick. Unavailable modes leave the interval intact.
     /// On ladders the source selects by movement intent, even when blocked.
-    pub(super) fn record(&mut self, sample: &MotionSoundSample) -> Option<GroundMotion> {
+    pub(super) fn record(&mut self, sample: &MotionState) -> Option<GroundMotion> {
         let target = if N == GroundMotion::WITH_CLIMB.len() && sample.mode == MotionMode::Climb {
             if sample.requested_moving {
                 GroundMotion::MoveClimb

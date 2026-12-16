@@ -1,8 +1,7 @@
-//! One-shot capture of one CPU-deformed mesh. All inputs are in native space.
+//! Character presentation for live scenes and optional snapshot diagnostics.
 mod artifact;
 mod gesture_clock;
 mod gesture_mask;
-mod ground_motion;
 mod image;
 #[cfg(test)]
 mod look_pose;

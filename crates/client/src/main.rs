@@ -3,6 +3,7 @@ mod camera;
 mod character_capture;
 mod character_cpu;
 mod fps_counter;
+mod ground_motion;
 mod locomotion_probe;
 mod projection;
 mod renderer;
@@ -19,7 +20,7 @@ use native_assets::cache::SceneCache;
 use native_engine::collision::StaticTriangleScene;
 use native_engine::ladder::{LadderInput, LadderVolume, MAX_CLIMB_PITCH, MIN_CLIMB_PITCH};
 use native_engine::motion_audio::{
-    MotionMode, MotionSoundSample, MotionSoundStats, MotionSoundTracker,
+    MotionSoundSample, MotionSoundStats, MotionSoundTracker,
     phase::{GroundSample, NormalBranch, SourceGroundState},
 };
 use native_engine::stance::PlayerStance;
@@ -904,27 +905,13 @@ impl App {
         };
         // Source material is retained from PRE or POST according to the old
         // source cache, while the event is emitted from the current player pose.
-        let sound_sample = MotionSoundSample {
-            now: (self.player_ticks + 1) as f64 * f64::from(native_engine::FIXED_DT),
-            nominal_speed: if climbing {
-                4.5
-            } else {
-                self.player.stance().speed(input.sprint)
-            },
-            requested_moving: input.wish_direction.iter().any(|v| v.abs() > 0.1),
-            stance: self.player.stance(),
-            sprinting: input.sprint && !climbing && self.player.stance() == PlayerStance::Stand,
-            mode: if climbing {
-                MotionMode::Climb
-            } else {
-                MotionMode::Ground
-            },
-            grounded: sound_grounded,
+        let motion = self.player.motion_state(input);
+        let sound_sample = MotionSoundSample::local(
+            motion,
+            (self.player_ticks + 1) as f64 * f64::from(native_engine::FIXED_DT),
+            sound_grounded,
             landing_impact,
-            is_resimulating: false,
-            sneaky_mastery: 0.0,
-            position: self.player.position,
-        };
+        );
         let surface = if let Some(contacts) = &self.contacts {
             source_outcome
                 .and_then(|outcome| outcome.current.material())
@@ -954,11 +941,11 @@ impl App {
                     preview.record_step_motion(&sound_sample, timing);
                 }
             } else {
-                preview.record_motion(&self.player, previous, input.wish_direction, &sound_sample);
+                preview.record_motion(&motion, previous);
             }
         }
         self.player_ticks += 1;
-        self.camera_motion.record_tick(self.player.position);
+        self.camera_motion.record_tick(motion.position);
     }
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: impl ToString) {
         self.error = Some(error.to_string());

@@ -19,15 +19,8 @@ pub mod phase;
 use crate::PlayerStance;
 use std::{error::Error, fmt};
 
-/// Supported local motion modes. Swimming/vehicles require separate source rules.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum MotionMode {
-    Ground,
-    /// Source checkGround treats a ladder as grounded with physics material Tile.
-    /// The caller resolves that material; this observer does not infer a clip.
-    Climb,
-    Other,
-}
+// Keep existing audio callers source-compatible.
+pub use crate::player::MotionMode;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case")]
@@ -60,6 +53,35 @@ pub struct MotionSoundSample {
     /// Confirmed Sneakybeaky mastery fraction. Zero is the unskilled character.
     pub sneaky_mastery: f32,
     pub position: [f32; 3],
+}
+
+impl MotionSoundSample {
+    /// Local unmodified character. The sound observer has separate source
+    /// contact gates, which can differ from the physical support snapshot.
+    pub fn local(
+        state: crate::player::MotionState,
+        now: f64,
+        sound_grounded: bool,
+        landing_impact: Option<f32>,
+    ) -> Self {
+        Self {
+            now,
+            nominal_speed: if state.mode == MotionMode::Climb {
+                4.5
+            } else {
+                state.stance.speed(state.sprinting)
+            },
+            requested_moving: state.requested_moving,
+            stance: state.stance,
+            sprinting: state.sprinting,
+            mode: state.mode,
+            grounded: sound_grounded,
+            landing_impact,
+            is_resimulating: false,
+            sneaky_mastery: 0.,
+            position: state.position,
+        }
+    }
 }
 
 /// Gain precedes the audio definition's own volume multiplier and mixer gain.
@@ -271,6 +293,26 @@ fn event(kind: MotionSoundKind, sample: &MotionSoundSample) -> MotionSoundEvent 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn sound_contact_does_not_change_physical_support_or_motion_intent() {
+        use crate::{Player, PlayerInput};
+        let mut player = Player::spawn([0.; 3]);
+        player.request_stance(PlayerStance::Crouch);
+        let input = PlayerInput {
+            wish_direction: [0.5, 0.],
+            sprint: true,
+            jump: false,
+        };
+        player.step(input, &[]);
+        let motion = player.motion_state(input);
+        assert!(motion.grounded && motion.requested_moving && !motion.sprinting);
+        let sample = MotionSoundSample::local(motion, 1., false, None);
+        assert!(!sample.grounded);
+        assert_eq!(sample.position, player.position);
+        assert_eq!(sample.nominal_speed, 2.5);
+        assert_eq!(motion, player.motion_state(input));
+    }
 
     fn sample(now: f64) -> MotionSoundSample {
         MotionSoundSample {

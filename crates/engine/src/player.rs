@@ -68,6 +68,45 @@ pub struct PlayerInput {
     pub jump: bool,
 }
 
+/// Supported local motion modes. Swimming/vehicles require separate source rules.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MotionMode {
+    Ground,
+    Climb,
+    Other,
+}
+
+/// Read-only controller result and movement intent for a single fixed tick.
+/// Grounded here means physical support, independent of sound surface queries.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct MotionState {
+    pub position: [f32; 3],
+    pub mode: MotionMode,
+    pub stance: PlayerStance,
+    pub requested_moving: bool,
+    pub sprinting: bool,
+    pub grounded: bool,
+}
+
+impl Player {
+    /// Sample after resolving stance and movement, using the same tick's command.
+    pub fn motion_state(&self, input: PlayerInput) -> MotionState {
+        let climbing = self.is_climbing();
+        MotionState {
+            position: self.position,
+            mode: if climbing {
+                MotionMode::Climb
+            } else {
+                MotionMode::Ground
+            },
+            stance: self.stance(),
+            requested_moving: input.wish_direction.iter().any(|v| v.abs() > 0.1),
+            sprinting: input.sprint && !climbing && self.stance() == PlayerStance::Stand,
+            grounded: self.grounded,
+        }
+    }
+}
+
 /// A stance request is separate from movement input and the actual stance.
 /// Clients can retain a desired stance after a cooldown or headroom rejection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

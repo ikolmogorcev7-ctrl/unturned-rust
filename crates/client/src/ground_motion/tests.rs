@@ -3,7 +3,8 @@ use native_engine::{
     Aabb, FIXED_DT, Player, PlayerInput, PlayerStance,
     PlayerStance::*,
     StanceChange,
-    motion_audio::{FootstepTiming, MotionMode, MotionSoundSample, MotionSoundTracker},
+    motion_audio::{FootstepTiming, MotionSoundSample, MotionSoundTracker},
+    player::{MotionMode, MotionState},
 };
 
 const STATES: [(PlayerStance, bool, bool, GroundMotion, &str); 7] = [
@@ -16,18 +17,13 @@ const STATES: [(PlayerStance, bool, bool, GroundMotion, &str); 7] = [
     (Prone, true, false, MoveProne, "Move_Prone"),
 ];
 
-fn input(stance: PlayerStance, moving: bool, sprinting: bool) -> MotionSoundSample {
-    MotionSoundSample {
-        now: 2.,
-        nominal_speed: stance.speed(sprinting),
+fn input(stance: PlayerStance, moving: bool, sprinting: bool) -> MotionState {
+    MotionState {
         requested_moving: moving,
         stance,
         sprinting,
         mode: MotionMode::Ground,
         grounded: true,
-        landing_impact: None,
-        is_resimulating: false,
-        sneaky_mastery: 0.,
         position: [0.; 3],
     }
 }
@@ -84,8 +80,8 @@ fn blocked_forward_input_keeps_the_requested_gait() {
     assert!(stopped[0] > 0. && stopped[0] < 1.);
     player.step(forward, &wall);
     assert_eq!(player.position, stopped);
-    let mut sample = input(player.stance(), true, false);
-    sample.position = player.position;
+    let mut sample = player.motion_state(forward);
+    assert_eq!(sample.position, stopped);
     assert_eq!(GroundMotion::select(&sample), Some(MoveWalk));
     sample.requested_moving = false;
     assert_eq!(GroundMotion::select(&sample), Some(IdleStand));
@@ -99,7 +95,10 @@ fn airborne_intent_and_grounded_crawling_do_not_require_a_step() {
         let mut tracker = MotionSoundTracker::new(0.).unwrap();
         assert_eq!(GroundMotion::select(&sample), Some(expected));
         let timing = tracker
-            .advance_with_timing(sample, |_| panic!("unexpected sound"))
+            .advance_with_timing(
+                MotionSoundSample::local(sample, 2., sample.grounded, None),
+                |_| panic!("unexpected sound"),
+            )
             .unwrap();
         assert_eq!(timing, FootstepTiming::Restarted);
         assert_eq!(tracker.stats().footstep_requests, 0);
@@ -284,8 +283,8 @@ fn rapid_retargeting_is_bounded_and_exactly_normalized() {
     assert!(last.iter().all(|&w| w > 0.));
 }
 
-fn climb(moving: bool) -> MotionSoundSample {
-    MotionSoundSample {
+fn climb(moving: bool) -> MotionState {
+    MotionState {
         mode: MotionMode::Climb,
         grounded: false,
         ..input(Stand, moving, false)
@@ -314,7 +313,7 @@ fn ladder_motion_uses_intent_even_when_airborne_or_blocked() {
             for sprinting in [false, true] {
                 let mut blend = GroundBlend::<9>::new(MoveWalk);
                 for (moving, motion) in [(true, MoveClimb), (false, IdleClimb), (true, MoveClimb)] {
-                    let sample = MotionSoundSample {
+                    let sample = MotionState {
                         stance,
                         grounded,
                         sprinting,
@@ -363,7 +362,7 @@ fn interrupted_entry_and_exit_keep_all_outgoing_weights() {
             }
             last = blend.sample(1.).unwrap();
         }
-        let other = MotionSoundSample {
+        let other = MotionState {
             mode: MotionMode::Other,
             ..request
         };

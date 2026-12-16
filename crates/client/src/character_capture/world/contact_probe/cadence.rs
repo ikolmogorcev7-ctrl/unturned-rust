@@ -91,7 +91,15 @@ impl Case {
         let expected = moving && self.request_gap.is_some_and(|gap| tick.is_multiple_of(gap));
         assert_eq!(event, expected.then_some(kind), "tick {tick}");
         assert_eq!(matches!(timing, FootstepTiming::Requested), expected);
-        let selected = blend.record(&input).unwrap();
+        let state = native_engine::player::MotionState {
+            mode: input.mode,
+            stance: input.stance,
+            requested_moving: input.requested_moving,
+            sprinting: input.sprinting,
+            grounded: input.grounded,
+            position: input.position,
+        };
+        let selected = blend.record(&state).unwrap();
         if moving {
             assert_eq!(selected, self.motion);
         }

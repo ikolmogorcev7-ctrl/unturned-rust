@@ -1,4 +1,4 @@
-//! One-shot CPU diagnostic using an already exported native character cache.
+//! CPU pose preparation shared by live characters and offline diagnostics.
 mod bridge;
 pub(crate) mod uv_input;
 pub(crate) use bridge::{CaptureMesh, SwingSpec};
