@@ -160,6 +160,7 @@ pub(crate) struct CharacterPlan {
     meshes: Vec<CharacterMeshPlan>,
     bytes: CharacterPlanBytes,
     lit_surface: bool,
+    pub(super) cull_body: bool,
     surface_layers: usize,
 }
 impl CharacterPlan {
@@ -173,6 +174,12 @@ impl CharacterPlan {
         }
         self.surface_layers = count;
         Ok(())
+    }
+
+    /// The follow camera can be inside the body. The separate arm mesh
+    /// and fixed diagnostic observers retain their two-sided material.
+    pub(crate) fn cull_body_back_faces(&mut self) {
+        self.cull_body = true;
     }
 
     pub(super) fn surface_layers(&self) -> usize {
@@ -237,6 +244,7 @@ impl CharacterPlan {
             meshes,
             bytes,
             lit_surface: false,
+            cull_body: false,
             surface_layers: 1,
         })
     }

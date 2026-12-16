@@ -1,7 +1,7 @@
 //! Third-person camera clearance. Radius and nearest-hit selection follow
 //! PlayerLook.cs:1087–1129 in U3 SDK c8f74c43e229e0510f246b17c0650c050ae0d203.
-//! Native geometry is two-sided. Initial penetration and invalid input request
-//! the caller's first-person fallback. No simulation state changes here.
+//! Native geometry is two-sided. Initial penetration and invalid input
+//! block travel. Perspective and simulation state are independent of this query.
 use glam::{DVec3, Vec3};
 use native_assets::cache::surfaces::MAX_BOXES;
 use native_engine::{
@@ -23,9 +23,18 @@ pub(super) fn safe_distance(
     triangles: Option<&StaticTriangleScene>,
     terrain: Option<&HeightField>,
 ) -> f32 {
-    sphere_distance(
+    let free = sphere_distance(
         origin, direction, length, obstacles, triangles, terrain, RADIUS,
-    )
+    );
+    // Player::step uses a flat floor only in the absence of a heightfield.
+    // The demo floor has no AABB. A terrain scene may extend below zero.
+    if terrain.is_none() && direction.y < 0. {
+        let hit = (f64::from(origin.y) - RADIUS) / -f64::from(direction.y);
+        if hit <= f64::from(length) {
+            return free.min((hit - MARGIN).max(0.) as f32);
+        }
+    }
+    free
 }
 
 pub(super) fn sphere_distance(

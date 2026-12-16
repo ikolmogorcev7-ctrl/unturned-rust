@@ -39,14 +39,9 @@ pub(crate) struct View {
 
 const REACH: f32 = 2.;
 const MIN_PIVOT: f32 = 0.395;
-// Avoid placing the near plane inside the animated head or torso.
-const MIN_DISTANCE: f32 = 0.62;
-// Require 3 cm of extra room to restore the body after an automatic fallback.
-const RESUME_DISTANCE: f32 = 0.65;
 
 pub(crate) struct Follow {
     third: bool,
-    auto_first: bool,
     lean: lean::State,
     selected: f32,
     side: f32,
@@ -65,7 +60,6 @@ impl Follow {
         let side = if start == Start::Left { -1. } else { 1. };
         Self {
             third: start != Start::First,
-            auto_first: false,
             lean: lean::State::default(),
             selected: side,
             side,
@@ -100,6 +94,7 @@ impl Follow {
         let dt = if f.dt.is_finite() { f.dt.max(0.) } else { 0. };
         self.side += (self.selected - self.side) * (8. * dt).min(1.);
         let desired_height = height(f.stance);
+        let lower = self.height.min(desired_height);
         self.height += (desired_height - self.height) * (4. * dt).min(1.);
         let forward = |yaw: f32| {
             Vec3::new(
@@ -109,38 +104,37 @@ impl Follow {
             )
         };
         let (lean_radians, eye, up) = self.lean.update(&f, held, self.third, dt);
-        let first = |constrained, shoulder| View {
-            eye,
-            target: eye + forward(f.yaw) + (up - Vec3::Y) * f.pitch.sin(),
-            lean_radians,
-            up,
-            show_body: false,
-            distance: 0.,
-            constrained,
-            shoulder,
-        };
         if !self.third {
-            return first(false, self.side);
+            return View {
+                eye,
+                target: eye + forward(f.yaw) + (up - Vec3::Y) * f.pitch.sin(),
+                lean_radians,
+                up,
+                show_body: false,
+                distance: 0.,
+                constrained: false,
+                shoulder: self.side,
+            };
         }
         let yaw = f.yaw - self.side * 5_f32.to_radians();
         let look = forward(yaw);
         let right = Vec3::new(yaw.cos(), 0., yaw.sin());
         let up = right.cross(look);
         let direction = (-1.5 * look + 0.25 * up + self.side * right).normalize();
-        // A shrinking capsule can already be under a ceiling while the
-        // smoothed pivot is still above it. Sweep upward from the new pivot
-        // before any rearward sweep, including for ceilings thinner than a tick.
-        if self.height > desired_height + 0.001 {
-            let from = f.feet + Vec3::Y * desired_height;
+        // The feet between two ticks may still be under a thin roof as
+        // the stance grows, or already under it as the stance shrinks.
+        // Sweep from the lower pivot before moving the boom in either case.
+        if self.height > lower {
+            let from = f.feet + Vec3::Y * lower;
             let rise = safe_distance(
                 from,
                 Vec3::Y,
-                self.height - desired_height,
+                self.height - lower,
                 f.obstacles,
                 f.triangles,
                 f.terrain,
             );
-            self.height = desired_height + rise;
+            self.height = lower + rise;
         }
         let origin = f.feet + Vec3::Y * self.height;
         let free = safe_distance(
@@ -153,11 +147,8 @@ impl Follow {
         );
         // Pull in immediately. Ease out only along a newly checked clear path.
         self.distance = free.min(self.distance + (REACH - self.distance) * (8. * dt).min(1.));
-        self.auto_first =
-            self.distance < MIN_DISTANCE || (self.auto_first && self.distance < RESUME_DISTANCE);
-        if self.auto_first {
-            return first(true, self.side);
-        }
+        // An obstruction shortens the boom, even to zero at the pivot.
+        // Only a perspective command switches the body to camera-space arms.
         let eye = origin + direction * self.distance;
         View {
             eye,
@@ -225,7 +216,7 @@ mod tests {
     }
 
     #[test]
-    fn shoulder_tap_is_distinct_from_hold_and_auto_first_uses_roll() {
+    fn shoulder_tap_and_held_lean_stay_in_third_person_at_a_wall() {
         let mut camera = Follow::new(Start::Right);
         let side = lean::Side::Left;
         camera.choose_side(side);
@@ -246,7 +237,8 @@ mod tests {
             },
             Some(side),
         );
-        assert!(!near.show_body && near.up.x < 0.);
+        assert!(near.show_body && near.constrained && near.distance < 0.2);
+        assert!(near.lean_radians > 0. && near.up == Vec3::Y);
         camera.press(KeyCode::KeyH);
         assert!(camera.update_held(frame(0.01), Some(side)).up.x < 0.);
     }
@@ -337,11 +329,16 @@ mod tests {
             min: [-5., 0., 0.46],
             max: [5., 3., 0.5],
         }];
-        let hidden = camera.update(Frame {
+        let close_view = camera.update(Frame {
             obstacles: &close,
             ..frame(1. / 60.)
         });
-        assert!(!hidden.show_body && hidden.constrained);
+        assert!(close_view.show_body && close_view.constrained);
+        assert!(close_view.distance > 0. && close_view.distance < 0.1);
+        let release = camera.update(frame(1. / 60.));
+        assert!(
+            release.show_body && release.distance > close_view.distance && release.distance < REACH
+        );
         for stance in [PlayerStance::Crouch, PlayerStance::Prone] {
             for _ in 0..150 {
                 camera.update(Frame {

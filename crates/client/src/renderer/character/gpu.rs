@@ -284,6 +284,7 @@ impl CharacterGpu {
                 format,
                 surface.as_ref().map(|s| s.texture.layout),
                 plan.lit_surface(),
+                plan.cull_body,
             )?;
             for (i, mesh) in plan.meshes().iter().enumerate() {
                 let position_bytes = mesh
@@ -493,7 +494,7 @@ impl CharacterGpu {
             self.device.cmd_bind_pipeline(
                 command,
                 vk::PipelineBindPoint::GRAPHICS,
-                pipeline.pipeline,
+                pipeline.for_draw(frame.viewmodel_count().is_some()),
             );
             if let Some(surface) = &self.surface {
                 self.device.cmd_bind_descriptor_sets(
@@ -590,6 +591,7 @@ impl CharacterGpu {
             format,
             self.surface.as_ref().map(|s| s.texture.layout),
             self.handle.plan().lit_surface(),
+            self.handle.plan().cull_body,
         )?;
         self.stats.pipeline_build_transient_spirv_bytes = pipeline.build_spirv_bytes;
         self.pipeline = Some(pipeline);

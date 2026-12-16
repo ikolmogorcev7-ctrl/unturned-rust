@@ -330,7 +330,12 @@ impl Preview {
         if self.capture.is_some() {
             check_extent(renderer.dimensions())?;
         }
-        let (plan, _) = build_plan(&mut self.mesh, self.light.is_some())?;
+        let (mut plan, _) = build_plan(&mut self.mesh, self.light.is_some())?;
+        if self.follow.is_some() {
+            std::sync::Arc::get_mut(&mut plan)
+                .ok_or("Expected a unique character plan before installation")?
+                .cull_body_back_faces();
+        }
         self.handle = Some(match &mut self.surface {
             Some(surface) => surface.install(renderer, plan)?,
             None => renderer.install_character(plan)?,

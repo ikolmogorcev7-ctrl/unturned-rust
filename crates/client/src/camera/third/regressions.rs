@@ -34,18 +34,18 @@ fn clearance(v: View, solid: &Aabb) -> f32 {
 }
 
 #[test]
-fn small_oscillations_at_the_body_limit_do_not_toggle_the_view_repeatedly() {
+fn short_boom_tracks_contact_without_changing_perspective() {
     let wall = [Aabb {
         min: [-4., 0., 0.],
         max: [4., 3., 0.01],
     }];
-    let mut changes = [0; 3];
-    for (count, hz) in changes.iter_mut().zip(RATES) {
+    for hz in RATES {
         let mut camera = Follow::new(Start::Right);
-        // Cancel the right shoulder's -5 degrees. At zero pitch the unit
-        // direction is (4,1,6)/sqrt(53). Place the feet for a known length
-        // after sphere contact and the client's 2 mm pull-in along the ray.
-        let mut at = |length: f32| {
+        // Right shoulder yaw cancelled. The unit direction is (4,1,6)/sqrt(53).
+        // Exercise both old cutoffs and approach the capsule's 40 cm limit.
+        for i in 0..=2 * hz {
+            let phase = std::f32::consts::TAU * i as f32 / hz as f32;
+            let length = 0.36 + 0.34 * phase.cos();
             let z = -(0.39 + (length + 0.002) * 6. / 53_f32.sqrt());
             let feet = Vec3::Z * z;
             let v = camera.update(Frame {
@@ -53,45 +53,13 @@ fn small_oscillations_at_the_body_limit_do_not_toggle_the_view_repeatedly() {
                 obstacles: &wall,
                 ..frame(hz, feet, PlayerStance::Stand)
             });
-            assert!(v.constrained && v.shoulder == 1.);
-            assert!((camera.distance - length).abs() < 1e-5);
+            assert!(v.show_body && v.constrained && v.shoulder == 1.);
+            assert!((v.distance - length).abs() < 1e-5);
+            assert!(((v.eye - feet - Vec3::Y * camera.height).length() - length).abs() < 1e-5);
+            assert!((v.target - v.eye).abs_diff_eq(Vec3::NEG_Z, 1e-6));
             clearance(v, &wall[0]);
-            if !v.show_body {
-                assert_eq!(v.eye, feet + Vec3::Y * 1.75);
-                assert_eq!(v.distance, 0.);
-            }
-            v.show_body
-        };
-        let mut visible = at(0.63);
-        assert!(visible);
-        // Four complete cycles over two seconds at every frame rate.
-        for i in 1..=2 * hz {
-            let phase = std::f32::consts::TAU * 2. * i as f32 / hz as f32;
-            let length = 0.62 + 0.01 * phase.cos();
-            let next = at(length);
-            if length < 0.61999 {
-                assert!(!next, "delayed pull-in at {length}");
-            }
-            *count += usize::from(next != visible);
-            visible = next;
         }
-        assert!(at(0.66), "room to return while still near the wall");
-        eprintln!("oscillation hz={hz} switches={count}");
-
-        // Bracket both crossings to 0.1 mm outside the counted interval.
-        // A steady position in the band must not bring the body back on a timer.
-        assert!(at(0.6201));
-        assert!(!at(0.6199));
-        for _ in 0..hz {
-            assert!(!at(0.6499));
-        }
-        assert!(at(0.6501));
-        assert!(at(0.6201));
     }
-    assert_eq!(
-        changes, [1; 3],
-        "only the first inward crossing may hide the body"
-    );
 }
 
 fn check_return(view: View, side: f32) {
@@ -201,14 +169,14 @@ fn turning_in_an_inside_corner_changes_limiting_wall_while_switching_shoulders()
 }
 
 #[test]
-fn automatic_fallback_keeps_the_requested_shoulder_and_respects_manual_first_person() {
+fn close_wall_preserves_shoulder_commands_and_respects_manual_first_person() {
     let wall = [Aabb {
         min: [-5., 0., 0.],
         max: [5., 3., 0.01],
     }];
     for hz in RATES {
         let mut camera = Follow::new(Start::Right);
-        // Hiding the body due to the wall must still allow Q to select left.
+        // Q still selects the left shoulder with a shortened boom.
         for i in 0..hz {
             if i == 1 {
                 camera.press(KeyCode::KeyQ);
@@ -218,7 +186,7 @@ fn automatic_fallback_keeps_the_requested_shoulder_and_respects_manual_first_per
                 obstacles: &wall,
                 ..frame(hz, feet, PlayerStance::Stand)
             });
-            assert!(!v.show_body && v.constrained && v.distance == 0.);
+            assert!(v.show_body && v.constrained && v.distance > 0. && v.distance < 0.4);
             clearance(v, &wall[0]);
         }
         camera.press(KeyCode::KeyH);
@@ -263,9 +231,7 @@ fn low_stances_travel_under_a_thin_roof_then_return_to_standing() {
             ];
             let mut camera = Follow::new(Start::Right);
             let mut min_gap = f32::INFINITY;
-            let mut hidden = 0;
-            let mut changes = 0;
-            let mut visible = true;
+            let mut shortest = f32::INFINITY;
             for i in 0..=5 * hz {
                 // Shrink at the entrance. Initially the old pivot is above the
                 // thin roof. Rise again only after both feet and camera clear it.
@@ -280,14 +246,9 @@ fn low_stances_travel_under_a_thin_roof_then_return_to_standing() {
                 });
                 clearance(v, &solids[1]);
                 let gap = clearance(v, &solids[0]);
-                if v.show_body {
-                    min_gap = min_gap.min(gap);
-                } else {
-                    assert!(v.constrained && v.eye == eye);
-                    hidden += 1;
-                }
-                changes += usize::from(v.show_body != visible);
-                visible = v.show_body;
+                assert!(v.show_body);
+                min_gap = min_gap.min(gap);
+                shortest = shortest.min(v.distance);
                 if x <= 1. {
                     assert!(v.eye.y < roof, "crossed roof at {x} {v:?}");
                 }
@@ -297,13 +258,12 @@ fn low_stances_travel_under_a_thin_roof_then_return_to_standing() {
                 if i == 5 * hz {
                     check_return(v, 1.);
                     eprintln!(
-                        "roof {stance:?} hz={hz} gap={min_gap:.6} hidden={hidden} switches={changes} end={:.6}",
+                        "roof {stance:?} hz={hz} gap={min_gap:.6} shortest={shortest} end={:.6}",
                         v.distance
                     );
                 }
             }
-            assert!(hidden > 0 && min_gap < 0.393);
-            assert_eq!(changes, 2);
+            assert!(shortest < 0.62 && min_gap < 0.393);
         }
     }
 }

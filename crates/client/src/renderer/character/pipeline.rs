@@ -5,19 +5,29 @@ use ash::vk;
 pub(super) struct CharacterPipeline {
     device: ash::Device,
     pub(super) layout: vk::PipelineLayout,
-    pub(super) pipeline: vk::Pipeline,
+    pipeline: vk::Pipeline,
+    body: Option<vk::Pipeline>,
     /// Actual capacities of the two temporary read_spv Vec<u32> allocations;
     /// released at the end of construction, never retained or per-frame.
     pub(super) build_spirv_bytes: u64,
 }
 
 impl CharacterPipeline {
+    pub(super) fn for_draw(&self, viewmodel: bool) -> vk::Pipeline {
+        if viewmodel {
+            self.pipeline
+        } else {
+            self.body.unwrap_or(self.pipeline)
+        }
+    }
+
     pub(super) fn new(
         ctx: &DeviceContext,
         pass: vk::RenderPass,
         format: vk::Format,
         surface_layout: Option<vk::DescriptorSetLayout>,
         lit_surface: bool,
+        cull_body: bool,
     ) -> Result<Self> {
         if !matches!(
             format,
@@ -145,6 +155,7 @@ impl CharacterPipeline {
             device: device.clone(),
             layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
+            body: None,
             build_spirv_bytes,
         };
         // SAFETY: validated Naga modules and all borrowed descriptions outlive
@@ -213,7 +224,10 @@ impl CharacterPipeline {
                 .attachments(&attachments);
             let states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
             let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&states);
-            let info = [vk::GraphicsPipelineCreateInfo::default()
+            // Both variants share shaders, descriptors and layout. Never
+            // create a pipeline on a perspective change or a collision.
+            let exterior = raster.cull_mode(vk::CullModeFlags::BACK);
+            let info = vk::GraphicsPipelineCreateInfo::default()
                 .stages(&stages)
                 .vertex_input_state(&vertex)
                 .input_assembly_state(&assembly)
@@ -225,9 +239,18 @@ impl CharacterPipeline {
                 .dynamic_state(&dynamic)
                 .layout(owner.layout)
                 .render_pass(pass)
-                .subpass(0)];
-            match device.create_graphics_pipelines(vk::PipelineCache::null(), &info, None) {
-                Ok(pipelines) => owner.pipeline = pipelines[0],
+                .subpass(0);
+            let variants = [info, info.rasterization_state(&exterior)];
+            let count = if cull_body { 2 } else { 1 };
+            match device.create_graphics_pipelines(
+                vk::PipelineCache::null(),
+                &variants[..count],
+                None,
+            ) {
+                Ok(pipelines) => {
+                    owner.pipeline = pipelines[0];
+                    owner.body = pipelines.get(1).copied();
+                }
                 Err((partial, error)) => {
                     for handle in partial {
                         if handle != vk::Pipeline::null() {
@@ -246,6 +269,9 @@ impl Drop for CharacterPipeline {
         // SAFETY: root waited preceding completion; this owner is explicitly
         // released before the compatible render pass and DeviceContext.
         unsafe {
+            if let Some(body) = self.body {
+                self.device.destroy_pipeline(body, None);
+            }
             if self.pipeline != vk::Pipeline::null() {
                 self.device.destroy_pipeline(self.pipeline, None);
             }

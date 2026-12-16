@@ -194,7 +194,13 @@ fn clears_thin_overhang_and_reproduces_the_original_fixed_near_failure() {
                 obstacles: solids,
                 ..frame(hz, Vec3::ZERO, stance)
             });
-            assert!(!v.show_body && v.eye == eye && v.constrained == (start == Start::Right));
+            assert_eq!(v.show_body, start == Start::Right);
+            assert_eq!(v.constrained, v.show_body);
+            if v.show_body {
+                assert!(v.distance < 0.62 && v.eye != eye);
+            } else {
+                assert_eq!(v.eye, eye);
+            }
             let hd = Plane::new(v, HD);
             for size in [WIDE, [5120, 1440], [4096, 1024]] {
                 let plane = Plane::new(v, size);
@@ -221,16 +227,21 @@ fn clears_thin_overhang_and_reproduces_the_original_fixed_near_failure() {
                         triangles: Some(&scene),
                         ..frame(hz, Vec3::ZERO, stance)
                     });
-                    assert!(
-                        !actual.show_body
-                            && actual.eye == eye
-                            && actual.constrained == (start == Start::Right)
+                    assert_eq!(
+                        (actual.show_body, actual.constrained),
+                        (v.show_body, v.constrained)
                     );
+                    assert!(actual.eye.abs_diff_eq(v.eye, 1e-5));
                     let p = Plane::new(actual, size);
                     assert!(
                         p.gap(0, a[0], true) > 0.002 && !p.intersects(&Aabb { min: a, max: c })
                     );
                 }
+            }
+            // The historical failure used the manual eye. The close third
+            // person plane above is checked at its own pivot and shoulder yaw.
+            if start == Start::Right {
+                continue;
             }
             // Negative control with the original 80 mm projection.
             let old = glam::Mat4::perspective_rh(100_f32.to_radians(), 3440. / 1440., 0.08, 300.)
@@ -338,7 +349,7 @@ fn approach_and_leave_corner_during_fast_shoulder_changes_and_height_transitions
     use PlayerStance::{Crouch, Prone, Stand};
     for hz in RATES {
         for size in [HD, WIDE] {
-            let [mut body, mut fallback, mut manual] = [(); 3].map(|_| Minimum::default());
+            let [mut body, mut close, mut manual] = [(); 3].map(|_| Minimum::default());
             for start in [Start::Right, Start::First] {
                 let mut camera = Follow::new(start);
                 let mut height = CameraHeight::new(Stand.eye_height());
@@ -346,8 +357,8 @@ fn approach_and_leave_corner_during_fast_shoulder_changes_and_height_transitions
                 let mut recorded = 0;
                 let mut shoulder_sign_changes = 0;
                 let mut side = 1_f32;
-                let mut visible = start == Start::Right;
-                let mut returns = 0;
+                let mut shortened = false;
+                let mut recoveries = 0;
                 let mut limited = [false; 2];
                 for i in 1..=6 * hz {
                     let tick = i * 60 / hz;
@@ -380,22 +391,19 @@ fn approach_and_leave_corner_during_fast_shoulder_changes_and_height_transitions
                     let v = camera.update(f);
                     shoulder_sign_changes += usize::from(v.shoulder * side < 0.);
                     side = v.shoulder;
-                    returns += usize::from(!visible && v.show_body);
-                    visible = v.show_body;
-                    let mode = if v.show_body {
-                        assert_eq!(start, Start::Right);
+                    let visible = start == Start::Right;
+                    assert_eq!(v.show_body, visible);
+                    let mode = if visible {
                         limited[0] |= v.constrained && v.eye.x > -0.393;
                         limited[1] |= v.constrained && v.eye.z > -0.393;
-                        &mut body
+                        recoveries += usize::from(shortened && v.distance >= 0.62);
+                        shortened = v.distance < 0.62;
+                        if shortened { &mut close } else { &mut body }
                     } else {
                         assert_eq!(v.eye, eye);
-                        assert_eq!(v.constrained, start == Start::Right);
+                        assert!(!v.constrained);
                         assert_eq!(v.distance, 0.);
-                        if v.constrained {
-                            &mut fallback
-                        } else {
-                            &mut manual
-                        }
+                        &mut manual
                     };
                     let plane = Plane::new(v, size);
                     let mut closest = (f64::INFINITY, "");
@@ -436,16 +444,16 @@ fn approach_and_leave_corner_during_fast_shoulder_changes_and_height_transitions
                 }
                 if start == Start::Right {
                     assert_eq!(limited, [true; 2]);
-                    assert!(returns >= 3 && visible);
+                    assert!(recoveries >= 3 && !shortened);
                     assert_eq!(shoulder_sign_changes, 36);
                 } else {
                     assert_eq!(shoulder_sign_changes, 0);
                 }
             }
-            assert_eq!(body.samples + fallback.samples, 6 * hz);
+            assert_eq!(body.samples + close.samples, 6 * hz);
             assert_eq!(manual.samples, 6 * hz);
             body.report(hz, size[0], "third");
-            fallback.report(hz, size[0], "auto");
+            close.report(hz, size[0], "close third");
             manual.report(hz, size[0], "manual");
         }
     }
@@ -484,6 +492,73 @@ fn thin_low_ceilings_cap_the_smoothed_eye_on_the_first_frame() {
                 }
             }
             min.report(hz, size[0], "ceiling");
+        }
+    }
+}
+
+#[test]
+fn tight_pivot_keeps_the_body_and_clears_the_floor_and_roof_during_a_rise() {
+    // At the instant of rising, interpolated feet can still be under a
+    // thin roof. Even a frame longer than the height response must not skip it.
+    let roof = Aabb {
+        min: [-4., 0.88, -4.],
+        max: [4., 0.89, 4.],
+    };
+    let floor = Aabb {
+        min: [-4., -1., -4.],
+        max: [4., 0., 4.],
+    };
+    for side in [Start::Right, Start::Left] {
+        for dt in [1. / 144., 1. / 60., 1. / 30., 0.25] {
+            let mut camera = Follow::new(side);
+            camera.update(Frame {
+                dt: 0.25,
+                ..frame(60, Vec3::ZERO, PlayerStance::Prone)
+            });
+            for _ in 0..60 {
+                let v = camera.update(Frame {
+                    obstacles: std::slice::from_ref(&roof),
+                    pitch: 1.569,
+                    dt,
+                    ..frame(60, Vec3::ZERO, PlayerStance::Stand)
+                });
+                assert!(v.show_body && v.constrained && v.distance < 0.15, "{v:?}");
+                assert!(v.eye.y >= 0.39 && v.eye.y <= 0.49);
+                for size in [HD, WIDE] {
+                    let plane = Plane::new(v, size);
+                    assert!(!plane.intersects(&roof) && !plane.intersects(&floor));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn zero_travel_and_manual_switch_do_not_alias_in_a_tight_space() {
+    let wall = Aabb {
+        min: [-4., 0., 0.39],
+        max: [4., 3., 0.4],
+    };
+    for side in [Start::Right, Start::Left] {
+        let mut camera = Follow::new(side);
+        for third in [true, false, true] {
+            let v = camera.update(Frame {
+                obstacles: std::slice::from_ref(&wall),
+                ..frame(60, Vec3::ZERO, PlayerStance::Stand)
+            });
+            assert_eq!(v.show_body, third);
+            assert_eq!(v.constrained, third);
+            assert_eq!(v.distance, 0.);
+            assert_eq!(
+                v.eye.y,
+                if third {
+                    super::super::height(PlayerStance::Stand)
+                } else {
+                    1.75
+                }
+            );
+            assert!(!Plane::new(v, WIDE).intersects(&wall));
+            camera.press(KeyCode::KeyH);
         }
     }
 }
