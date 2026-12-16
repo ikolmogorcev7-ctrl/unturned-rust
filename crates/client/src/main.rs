@@ -1169,7 +1169,7 @@ impl App {
         }
         let hint = self.update_focus(self.preview.as_ref().and_then(Preview::current_view));
         self.geometry.highlight.update(
-            self.geometry.hovered_ladder,
+            self.geometry.outlined_object,
             self.args.outline_quality,
             camera_dt,
         );

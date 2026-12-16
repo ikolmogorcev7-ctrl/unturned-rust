@@ -29,11 +29,44 @@ impl Binding {
             Self::P => KeyCode::KeyP,
         }
     }
+    pub fn label_id(self) -> &'static str {
+        match self {
+            Self::F => "climb_f",
+            Self::P => "climb_p",
+        }
+    }
     pub fn label(self) -> &'static str {
         match self {
             Self::F => "Climb [F]",
             Self::P => "Climb [P]",
         }
+    }
+}
+
+/// A visible interaction prompt. The selected collider can outlive a camera
+/// frame, but its projection cannot. See PlayerInteract:300–309,552–584 and
+/// PlayerUI:900–922. Tutorial provides the transform origin for each section.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Hint {
+    pub key: Binding,
+    pub anchor_px: [f32; 2],
+}
+
+impl Hint {
+    fn project(key: Binding, ladder: &LadderVolume, camera: View, size: [u32; 2]) -> Option<Self> {
+        let vp =
+            crate::renderer::validate_player_camera(camera.eye, camera.target, camera.up, size)
+                .ok()?;
+        let clip = vp * Vec3::from_array(ladder.anchor()).extend(1.);
+        if !clip.is_finite() || clip.w <= 0. || clip.z < 0. || clip.z > clip.w {
+            return None;
+        }
+        let [w, h] = size.map(|n| n as f32);
+        let anchor_px = [
+            (1. + clip.x / clip.w) * w * 0.5,
+            (1. - clip.y / clip.w) * h * 0.5,
+        ];
+        Some(Self { key, anchor_px })
     }
 }
 
@@ -223,10 +256,9 @@ impl App {
         !self.menu.is_open() && !self.resized && !self.interaction.suspended
     }
 
-    pub(crate) fn update_focus(&mut self, view: Option<View>) -> Option<Binding> {
+    pub(crate) fn update_focus(&mut self, view: Option<View>) -> Option<Hint> {
         let now = Instant::now();
         self.interaction.focus = None;
-        self.geometry.hovered_ladder = None;
         if self.interaction.suspended
             || self.resized
             || self.player.is_climbing()
@@ -249,14 +281,23 @@ impl App {
             self.interaction.hovered = scene.hover(&self.player, view).map(|hit| (view, hit));
             self.interaction.sampled = Some(now);
         }
-        let (view, hit) = self.interaction.hovered?;
-        self.geometry.hovered_ladder = Some(hit.ladder_index);
+        let (sampled_view, hit) = self.interaction.hovered?;
         if !self.interaction_enabled() {
             return None;
         }
         let index = scene.approach(&self.player, hit)?.index;
-        self.interaction.focus = Some(Focus { view, index });
-        Some(self.args.interact_key)
+        // Preserve the sampled ray for activation. A prompt never requests
+        // a silhouette, and visibility on screen does not grant physical access.
+        self.interaction.focus = Some(Focus {
+            view: sampled_view,
+            index,
+        });
+        Hint::project(
+            self.args.interact_key,
+            &scene.ladders[index],
+            view,
+            self.renderer.as_ref()?.dimensions(),
+        )
     }
 
     pub(crate) fn activate_focus(&mut self, forward: f32) -> bool {
@@ -308,6 +349,49 @@ mod tests {
             constrained: false,
             shoulder: 1.,
         }
+    }
+    #[test]
+    fn prompt_follows_transform_on_every_frame_with_both_cameras() {
+        let mut section = ladder();
+        for third in [false, true] {
+            for size in [[1280, 720], [3440, 1440], [1281, 721]] {
+                let [w, h] = size.map(|n| n as f32);
+                let eye = Vec3::new(0., 2., 3.);
+                let centered = view(eye, -Vec3::Z, third);
+                let project = |v| Hint::project(Binding::P, &section, v, size).unwrap();
+                let origin = project(centered);
+                assert_eq!(origin.key, Binding::P);
+                assert_eq!(origin.anchor_px, [w / 2., h / 2.]);
+                let pan = view(eye, Vec3::new(0.1, 0., -1.), third);
+                assert!(project(pan).anchor_px[0] < w / 2.);
+                let tilt = view(eye, Vec3::new(0., 0.1, -1.), third);
+                assert!(project(tilt).anchor_px[1] > h / 2.);
+                let mut rolled = centered;
+                rolled.up = Vec3::X;
+                rolled.eye.x = 0.3;
+                rolled.target.x = 0.3;
+                assert!(project(rolled).anchor_px[1] > h / 2.);
+            }
+        }
+        let v = view(Vec3::new(0., 2., 3.), -Vec3::Z, false);
+        assert!(Hint::project(Binding::F, &section, v, [0, 720]).is_none());
+        assert!(
+            Hint::project(Binding::F, &section, view(v.eye, Vec3::Z, true), [800, 600]).is_none()
+        );
+        // Collider centre and transform are distinct in the scene contract.
+        section = LadderVolume::new(
+            [0., 2.5, 0.],
+            section.center(),
+            [0.575, 0.075, 2.],
+            [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]],
+        )
+        .unwrap();
+        assert!(
+            Hint::project(Binding::F, &section, v, [800, 600])
+                .unwrap()
+                .anchor_px[1]
+                < 300.
+        );
     }
     fn setup() -> (HeightField, StaticTriangleScene, [LadderVolume; 1]) {
         (
@@ -476,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn side_faces_and_distant_targets_can_highlight_without_allowing_entry() {
+    fn side_faces_and_distant_targets_can_be_sampled_without_allowing_entry() {
         let (terrain, triangles, ladders) = setup();
         let scene = Scene {
             terrain: &terrain,

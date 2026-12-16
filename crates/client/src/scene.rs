@@ -31,9 +31,9 @@ pub struct SceneGeometry {
     imported: bool,
     base_vertices: usize,
     static_objects: Option<Vec<StaticObject>>,
-    // The trigger is invisible. The drawable range belongs to its source instance.
-    ladder_ranges: Vec<Option<std::ops::Range<u32>>>,
-    pub(crate) hovered_ladder: Option<usize>,
+    // Only explicit render selections are outlined. Physics trigger indices
+    // are not indices into the drawable object list.
+    pub(crate) outlined_object: Option<usize>,
     pub(crate) highlight: crate::highlight::Highlight,
     imported_objects: usize,
     pub static_builds: u64,
@@ -102,26 +102,8 @@ impl SceneGeometry {
             return Err("Imported scene exceeds 8 MiB vertex budget".into());
         }
         let objects = static_objects(cache);
-        let mut ladder_ranges = Vec::new();
-        if objects.is_some() && !cache.ladders.is_empty() {
-            let mut ids = std::collections::HashMap::with_capacity(cache.instances.len());
-            for i in &cache.instances {
-                let [a, b] = i.vertices;
-                // validate() guarantees unique IDs. An empty instance is not drawable.
-                if a < b {
-                    ids.insert(i.id.as_str(), a as u32..b as u32);
-                }
-            }
-            ladder_ranges.extend(
-                cache
-                    .ladders
-                    .iter()
-                    .map(|l| ids.get(l.instance_id.as_str()).cloned()),
-            );
-        }
         Ok(Self {
             static_vertices,
-            ladder_ranges,
             base_vertices: cache.terrain_vertices,
             static_objects: objects,
             imported_objects: cache
@@ -136,7 +118,8 @@ impl SceneGeometry {
         })
     }
     pub(crate) fn outline_range(&self) -> Option<std::ops::Range<u32>> {
-        self.ladder_ranges.get(self.hovered_ladder?)?.clone()
+        let object = self.static_objects.as_ref()?.get(self.outlined_object?)?;
+        Some(object.first_vertex..object.first_vertex + object.vertex_count)
     }
 
     pub fn floor_vertices(&self) -> usize {
@@ -385,7 +368,7 @@ mod tests {
     }
 
     #[test]
-    fn highlight_tracks_instance_identity_not_trigger_order_or_bounds() {
+    fn ladder_triggers_do_not_select_or_reorder_drawable_objects() {
         let mut cache = imported_cache(&[[6, 9], [9, 12], [12, 15], [15, 18], [18, 18]]);
         cache.ladders = [2, 0, 4]
             .map(|i| native_assets::cache::Ladder {
@@ -399,16 +382,16 @@ mod tests {
             .into();
         let mut geometry = SceneGeometry::from_cache(&cache).unwrap();
         assert_eq!(geometry.outline_range(), None);
-        for (index, range) in [Some(12..15), Some(6..9), None, None]
+        for (index, range) in [Some(6..9), Some(9..12), Some(12..15), Some(15..18), None]
             .into_iter()
             .enumerate()
         {
-            geometry.hovered_ladder = Some(index);
+            geometry.outlined_object = Some(index);
             assert_eq!(geometry.outline_range(), range);
         }
         cache.instances[1].vertices = [9, 15];
         let mut overlapping = SceneGeometry::from_cache(&cache).unwrap();
-        overlapping.hovered_ladder = Some(0);
+        overlapping.outlined_object = Some(0);
         assert!(overlapping.outline_range().is_none());
         cache.instances[1].id = cache.instances[2].id.clone();
         assert!(SceneGeometry::from_cache(&cache).is_err());

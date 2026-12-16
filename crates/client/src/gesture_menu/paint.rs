@@ -94,25 +94,42 @@ pub(super) fn draw(
     }
 }
 
-pub(super) fn hint(dst: &mut Vec<Item>, size: [u32; 2], name: &str, scale: f32) {
+// SDK c8f74c43 PlayerUI:498,538,913–922,2307–2314. The top of
+// the panel follows the transform even when it crosses a viewport edge.
+pub(super) fn hint(
+    dst: &mut Vec<Item>,
+    size: [u32; 2],
+    hint: crate::interaction::Hint,
+    scale: f32,
+    theme: Option<&Theme>,
+) {
     let extent = size.map(|n| n as f32);
-    let [w, h] = extent;
-    let width = (168. * scale).min(w);
-    let height = (32. * scale).min(h);
+    let [x, y] = hint.anchor_px;
     let rect = Rect {
-        x: (w - width) * 0.5,
-        y: (h * 0.86 - height * 0.5).clamp(0., h - height),
-        width,
-        height,
+        x: (x - 100. * scale).round(),
+        y: (y + 10. * scale).round(),
+        width: 200. * scale,
+        height: 50. * scale,
     };
-    dst.push(packet(
-        extent,
-        [rect.x, rect.y, width, height],
-        INK,
-        6. * scale,
-        0.,
-    ));
-    fallback_label(dst, extent, &rect, name, GOLD);
+    if rect.x >= extent[0]
+        || rect.y >= extent[1]
+        || rect.x + rect.width <= 0.
+        || rect.y + rect.height <= 0.
+    {
+        return;
+    }
+    let area = [rect.x, rect.y, rect.width, rect.height];
+    if let Some(t) = theme {
+        dst.push(sprite(extent, area, t.style.buttons[0], WHITE, 9. * scale));
+        if let Some(label) = label_sprite(extent, rect, t, hint.key.label_id(), scale) {
+            dst.push(label);
+            return;
+        }
+    } else {
+        dst.push(packet(extent, area, [0., 0., 0., 0.75], 9. * scale, 0.));
+    }
+    // Old profiles and minimal, unthemed clients remain usable.
+    fallback_label(dst, extent, &rect, hint.key.label(), FONT);
 }
 
 fn fallback_label(dst: &mut Vec<Item>, extent: [f32; 2], b: &Rect, name: &str, fg: Ink) {
@@ -149,6 +166,7 @@ use super::{
     theme::{Region, SIDE, Theme, centered},
 };
 
+const FONT: Ink = [1., 0.423, 0., 1.];
 const WHITE: Ink = [1.; 4];
 fn sprite(extent: [f32; 2], rect: [f32; 4], source: Region, tint: Ink, border: f32) -> Item {
     let [x, y, w, h] = source;
@@ -160,6 +178,27 @@ fn sprite(extent: [f32; 2], rect: [f32; 4], source: Region, tint: Ink, border: f
         out[20..24].fill((9. / SIDE as f32).to_bits());
     }
     out
+}
+
+fn label_sprite(extent: [f32; 2], b: Rect, theme: &Theme, id: &str, scale: f32) -> Option<Item> {
+    let label = theme.style.labels.iter().find(|l| l.id == id)?;
+    let variant = if scale <= 1. {
+        0
+    } else if scale <= 1.5 {
+        1
+    } else {
+        2
+    };
+    let text_scale = scale / [1., 1.5, 2.][variant];
+    let region = label.variants[variant];
+    let mut rect = centered(
+        b,
+        region[2] as f32 * text_scale,
+        region[3] as f32 * text_scale,
+    );
+    rect[0] = rect[0].round();
+    rect[1] = rect[1].round();
+    Some(sprite(extent, rect, region, FONT, 0.))
 }
 
 pub(super) fn styled(
@@ -221,26 +260,10 @@ pub(super) fn styled(
         }
     }
     let label_scale = layout.buttons().first().map_or(scale, |b| b.height / 30.);
-    let variant = if label_scale <= 1. {
-        0
-    } else if label_scale <= 1.5 {
-        1
-    } else {
-        2
-    };
-    let text_scale = label_scale / [1., 1.5, 2.][variant];
     for (i, (&b, name)) in layout.buttons().iter().zip(names).enumerate() {
         dst.push(button(b, Target::Gesture(i)));
-        if let Some(label) = style.labels.iter().find(|l| &l.id == name) {
-            let region = label.variants[variant];
-            let mut rect = centered(
-                b,
-                region[2] as f32 * text_scale,
-                region[3] as f32 * text_scale,
-            );
-            rect[0] = rect[0].round();
-            rect[1] = rect[1].round();
-            dst.push(sprite(extent, rect, region, [1., 0.423, 0., 1.], 0.));
+        if let Some(item) = label_sprite(extent, b, theme, name, label_scale) {
+            dst.push(item);
         } else {
             fallback_label(dst, extent, &b, name, GOLD);
         }
@@ -258,6 +281,49 @@ pub(super) fn styled(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn prompt_size_is_independent_of_resolution_and_not_pinned_to_screen_edges() {
+        use crate::interaction::{Binding, Hint};
+        let mut out = Vec::with_capacity(3);
+        for size in [[1280, 720], [3440, 1440]] {
+            for scale in [0.5, 1., 1.5, 2.] {
+                out.clear();
+                hint(
+                    &mut out,
+                    size,
+                    Hint {
+                        key: Binding::P,
+                        anchor_px: [25., 160.],
+                    },
+                    scale,
+                    None,
+                );
+                assert_eq!(out.len(), 2);
+                let actual = std::array::from_fn(|i| f32::from_bits(out[0][i]));
+                assert_eq!(
+                    actual,
+                    [
+                        25. - 100. * scale,
+                        160. + 10. * scale,
+                        200. * scale,
+                        50. * scale
+                    ]
+                );
+            }
+        }
+        out.clear();
+        hint(
+            &mut out,
+            [800, 600],
+            Hint {
+                key: Binding::F,
+                anchor_px: [920., 300.],
+            },
+            1.,
+            None,
+        );
+        assert!(out.is_empty());
+    }
     #[test]
     fn all_catalog_bytes_have_pixels_and_the_longest_id_fits() {
         for c in (b'a'..=b'z').chain(b'0'..=b'9').chain(*b"_") {

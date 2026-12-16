@@ -70,7 +70,7 @@ pub(crate) struct Menu {
     hover: Option<Target>,
     pressed: Option<Target>,
     dirty: bool,
-    hint: Option<crate::interaction::Binding>,
+    hint: Option<crate::interaction::Hint>,
 }
 
 impl Menu {
@@ -228,7 +228,7 @@ impl Menu {
         &mut self,
         r: &mut Renderer,
         names: &[String],
-        hint: Option<crate::interaction::Binding>,
+        hint: Option<crate::interaction::Hint>,
     ) {
         self.dirty |= self.hint != hint;
         self.hint = hint;
@@ -251,9 +251,15 @@ impl Menu {
             }
         }
         if !self.visible
-            && let Some(key) = hint
+            && let Some(hint) = hint
         {
-            paint::hint(commands, self.extent, key.label(), self.scale.unwrap_or(1.));
+            paint::hint(
+                commands,
+                self.extent,
+                hint,
+                self.scale.unwrap_or(1.),
+                self.theme.as_ref(),
+            );
         }
         self.dirty = false;
     }
