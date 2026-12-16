@@ -74,21 +74,36 @@ impl Layout {
         let center = extent.map(|side| side as f32 * 0.5);
         let available = center.map(|half| 2.0 * (half - MARGIN));
         let span = if faces == 0 { 0.0 } else { FACE_SPAN };
-        let grid = if gestures.iter().all(|id| standard(id).is_some()) {
-            None
-        } else {
-            Some(Grid::best(available, span, gestures.len())?)
-        };
-        let scale = match &grid {
-            Some(grid) => grid.scale,
-            None => fit(available, [span.max(320.0), span.max(190.0)]),
+        let mut scale = fit(available, [span.max(320.0), span.max(190.0)]).min(requested);
+        // Keep the original anchors and fill holes before considering a grid.
+        // The extra anchor mirrors Facepalm. It remains blank in the SDK set.
+        let mut grid = None;
+        let mut button_scale = scale;
+        if gestures.len() > ANCHORS.len() + 1 {
+            // Half the diagonal of 300x190 is <178. Even the nearest face
+            // corners are >180 units from the centre, including truncation.
+            let inside = if faces == 0 {
+                available
+            } else {
+                [300. * scale, 190. * scale]
+            };
+            let inner = Grid::best(inside, 0., gestures.len());
+            if let Some(inner) = inner.filter(|g| g.scale >= MIN_SCALE) {
+                button_scale = inner.scale.min(requested);
+                grid = Some(inner);
+            } else {
+                // At small extents retain the legible split-grid fallback.
+                let outer = Grid::best(available, span, gestures.len())?;
+                scale = outer.scale.min(requested);
+                button_scale = scale;
+                grid = Some(outer);
+            }
         }
-        .min(requested);
         if scale < MIN_SCALE || !unique(gestures)? {
             return None;
         }
 
-        let rect = |[dx, dy]: [f32; 2], [w, h]: [f32; 2]| Rect {
+        let rect = |[dx, dy]: [f32; 2], [w, h]: [f32; 2], scale: f32| Rect {
             x: center[0] + (dx - w * 0.5) * scale,
             y: center[1] + (dy - h * 0.5) * scale,
             width: w * scale,
@@ -96,15 +111,24 @@ impl Layout {
         };
         buttons.try_reserve_exact(gestures.len()).ok()?;
         slots.try_reserve_exact(faces).ok()?;
+        let mut vacant = ANCHORS
+            .iter()
+            .filter(|(id, _)| !gestures.contains(id))
+            .map(|&(_, xy)| xy)
+            .chain([[-85., -80.]]);
         for (i, id) in gestures.iter().enumerate() {
             let offset = match &grid {
                 Some(grid) => grid.offset(i),
-                None => standard(id)?,
+                None => ANCHORS
+                    .iter()
+                    .find(|(name, _)| name == id)
+                    .map(|&(_, xy)| xy)
+                    .or_else(|| vacant.next())?,
             };
-            buttons.push(rect(offset, BUTTON));
+            buttons.push(rect(offset, BUTTON, button_scale));
         }
         for i in 0..faces {
-            slots.push(rect(face_offset(i), [FACE; 2]));
+            slots.push(rect(face_offset(i), [FACE; 2], scale));
         }
         Some(Self {
             buttons,
@@ -129,18 +153,15 @@ fn unique(ids: &[&str]) -> Option<bool> {
     Some(keys.windows(2).all(|pair| pair[0] != pair[1]))
 }
 
-fn standard(id: &str) -> Option<[f32; 2]> {
-    Some(match id {
-        "wave" => [0.0, -40.0],
-        "salute" => [0.0, 40.0],
-        "point" => [85.0, 0.0],
-        "facepalm" => [85.0, -80.0],
-        "surrender" => [-85.0, 0.0],
-        "rest" => [-85.0, 80.0],
-        "t_pose" => [85.0, 80.0],
-        _ => return None,
-    })
-}
+const ANCHORS: &[(&str, [f32; 2])] = &[
+    ("wave", [0., -40.]),
+    ("salute", [0., 40.]),
+    ("point", [85., 0.]),
+    ("facepalm", [85., -80.]),
+    ("surrender", [-85., 0.]),
+    ("rest", [-85., 80.]),
+    ("t_pose", [85., 80.]),
+];
 
 fn face_offset(index: usize) -> [f32; 2] {
     let (shift, radius) = if index < RING {

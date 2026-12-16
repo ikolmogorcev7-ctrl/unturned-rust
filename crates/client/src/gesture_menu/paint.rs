@@ -176,7 +176,10 @@ pub(super) fn styled(
             [b.x, b.y, b.width, b.height],
             style.buttons[state],
             WHITE,
-            9. * scale,
+            9. * match target {
+                Target::Face(_) => scale,
+                Target::Gesture(_) => b.height / 30.,
+            },
         )
     };
     for (i, &b) in layout.faces().iter().enumerate() {
@@ -194,14 +197,15 @@ pub(super) fn styled(
             dst.push(sprite(extent, square, style.lock, WHITE, 0.));
         }
     }
-    let variant = if scale <= 1. {
+    let label_scale = layout.buttons().first().map_or(scale, |b| b.height / 30.);
+    let variant = if label_scale <= 1. {
         0
-    } else if scale <= 1.5 {
+    } else if label_scale <= 1.5 {
         1
     } else {
         2
     };
-    let text_scale = scale / [1., 1.5, 2.][variant];
+    let text_scale = label_scale / [1., 1.5, 2.][variant];
     for (i, (&b, name)) in layout.buttons().iter().zip(names).enumerate() {
         dst.push(button(b, Target::Gesture(i)));
         if let Some(label) = style.labels.iter().find(|l| &l.id == name) {

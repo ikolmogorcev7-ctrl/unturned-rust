@@ -264,3 +264,40 @@ fn adjacent_rectangles_share_no_hits_and_nonfinite_coordinates_miss() {
         assert!(!Rect { y: bad, ..a }.contains([15.0, 3.0]));
     }
 }
+
+#[test]
+fn added_gesture_uses_the_mirror_slot_and_preserves_every_standard_anchor() {
+    let ids = SLOTS.map(|(name, _)| name);
+    for extent in [[1024, 768], [3440, 1440], [320, 568]] {
+        for scale in [0.75, 1., 1.5, 2.] {
+            let original = Layout::scaled(extent, &ids, 32, scale).unwrap();
+            let [cx, _] = extent.map(|v| v as f32 / 2.);
+            let [x, y] = middle(original.buttons()[5]);
+            for index in 0..=ids.len() {
+                let mut extended = ids.to_vec();
+                extended.insert(index, "new_id");
+                let layout = Layout::scaled(extent, &extended, 32, scale).unwrap();
+                check(&layout, extent, 8, 32);
+                assert_eq!(layout.faces(), original.faces());
+                let mut buttons = layout.buttons().to_vec();
+                let extra = buttons.remove(index);
+                assert_eq!(buttons, original.buttons());
+                assert!(extra.contains([cx - (x - cx), y]));
+            }
+        }
+    }
+}
+
+#[test]
+fn larger_banks_fit_inside_the_face_rings_when_legible() {
+    let names: Vec<_> = (0..32).map(|i| format!("action_{i}")).collect();
+    let ids: Vec<_> = names.iter().map(String::as_str).collect();
+    for n in 1..=ids.len() {
+        let m = Layout::new([1024, 768], &ids[..n], 32).unwrap();
+        check(&m, [1024, 768], n, 32);
+        for b in m.buttons() {
+            let [x, y] = middle(*b);
+            assert!((x - 512.).abs() < 160. && (y - 384.).abs() < 100.);
+        }
+    }
+}
