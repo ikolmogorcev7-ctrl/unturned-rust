@@ -59,6 +59,8 @@ pub(crate) enum Probe {
 #[derive(Default)]
 pub(crate) struct Menu {
     layout: Option<Layout>,
+    face_layout: Option<Layout>,
+    faces_only: bool,
     extent: [u32; 2],
     visible: bool,
     restore_capture: bool,
@@ -107,11 +109,14 @@ impl Menu {
         let extent = r.dimensions();
         let ids = names.iter().map(String::as_str).collect::<Vec<_>>();
         let count = self.theme.as_ref().map_or(0, |t| t.style.faces.len());
-        self.layout = if let Some(scale) = self.scale {
-            Layout::scaled(extent, &ids, count, scale)
-        } else {
-            Layout::new(extent, &ids, count)
+        let build = |keys: &[&str]| match self.scale {
+            Some(scale) => Layout::scaled(extent, keys, count, scale),
+            None => Layout::new(extent, keys, count),
         };
+        self.layout = build(&ids);
+        // Precompute both layouts on resize. Even a large custom list with
+        // a grid fallback must not shrink or disable the independent face ring.
+        self.face_layout = if count > 0 { build(&[]) } else { None };
         self.extent = extent;
         self.hover = None;
         self.pressed = None;
@@ -125,8 +130,34 @@ impl Menu {
         }
     }
 
+    pub(crate) fn faces_only(&self) -> bool {
+        self.faces_only
+    }
+    pub(crate) fn has_face_ring(&self) -> bool {
+        self.face_layout.is_some()
+    }
+
+    fn active_layout(&self) -> Option<&Layout> {
+        if self.faces_only {
+            self.face_layout.as_ref()
+        } else {
+            self.layout.as_ref()
+        }
+    }
+
+    fn set_stance(&mut self, stance: native_engine::PlayerStance) {
+        let faces_only = !crate::held_actions::gestures_allowed(stance);
+        if self.faces_only != faces_only {
+            self.faces_only = faces_only;
+            // Do not commit a press made in the previous layout on release.
+            self.pressed = None;
+            self.point(self.cursor);
+            self.dirty = true;
+        }
+    }
+
     pub fn open(&mut self, captured: bool) -> bool {
-        if self.visible || self.layout.is_none() {
+        if self.visible || self.active_layout().is_none() {
             return false;
         }
         self.visible = true;
@@ -152,7 +183,7 @@ impl Menu {
             return;
         }
         let slot = cursor.and_then(|p| {
-            let layout = self.layout.as_ref()?;
+            let layout = self.active_layout()?;
             layout
                 .buttons()
                 .iter()
@@ -193,7 +224,7 @@ impl Menu {
         let commands = r.overlay_items();
         commands.clear();
         if self.visible
-            && let Some(layout) = &self.layout
+            && let Some(layout) = self.active_layout()
         {
             if let Some(t) = &self.theme {
                 paint::styled(commands, self, layout, names, t);
@@ -214,7 +245,7 @@ impl Menu {
         if !self.visible && !self.open(false) {
             return false;
         }
-        let Some(rect) = self.layout.as_ref().and_then(|l| l.buttons().first()) else {
+        let Some(rect) = self.active_layout().and_then(|l| l.buttons().first()) else {
             return false;
         };
         self.point(Some([
@@ -283,6 +314,57 @@ mod tests {
         assert!(m.probe_first());
         assert!(m.click().is_none());
     }
+    #[test]
+    fn prone_ring_keeps_faces_and_locks_but_cancels_stale_gesture_presses() {
+        use native_engine::PlayerStance::*;
+        let style = serde_json::from_value(serde_json::json!({
+            "schema":1,"sha256":"a3".repeat(32),"buttons":vec![[0,0,20,20];3],
+            "cursor":[0,0,20,20],"lock":[0,0,20,20],"faces":vec![[0,0,16,16];32],"labels":[]
+        }))
+        .unwrap();
+        let size = [1920, 1080];
+        let mut m = Menu {
+            extent: size,
+            layout: Layout::new(size, &["wave"], 32),
+            face_layout: Layout::new(size, &[], 32),
+            theme: Some(theme::Theme {
+                style,
+                rgba: vec![],
+                selectable: 16,
+                swatch: [1.; 4],
+            }),
+            ..Menu::default()
+        };
+        assert!(m.open(true));
+        m.point(Some([960., 500.]));
+        assert_eq!(m.hover, Some(Target::Gesture(0)));
+        m.press();
+        m.set_stance(Prone);
+        assert!(m.active_layout().unwrap().buttons().is_empty());
+        assert_eq!(m.active_layout().unwrap().faces().len(), 32);
+        assert!(m.is_open() && m.hover.is_none() && m.pressed.is_none());
+        assert!(m.click().is_none());
+        m.press();
+        assert!(m.click().is_none());
+        let locked = m.active_layout().unwrap().faces()[16];
+        m.point(Some([locked.x + 20., locked.y + 20.]));
+        assert!(m.hover.is_none());
+        m.point(Some([750., 540.]));
+        m.press();
+        assert_eq!(m.click(), Some((Target::Face(8), true)));
+        assert!(m.open(true));
+        m.point(Some([960., 500.]));
+        m.press();
+        m.set_stance(Crouch);
+        assert_eq!(m.hover, Some(Target::Gesture(0)));
+        assert!(m.click().is_none());
+        m.press();
+        assert_eq!(m.click(), Some((Target::Gesture(0), true)));
+        let mut empty = menu();
+        empty.set_stance(Prone);
+        assert!(!empty.open(true));
+    }
+
     #[test]
     fn physical_scale_matches_the_two_references() {
         for (s, w) in [(1., 150.), (1.5, 225.)] {

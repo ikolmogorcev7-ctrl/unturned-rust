@@ -11,6 +11,7 @@ pub(super) struct PoseLayer {
     pub(super) held: HeldActions,
     roles: Vec<OverlayRole>,
     gesture_count: usize,
+    gestures_allowed: bool,
     durations: Vec<u32>,
     clock: GestureClock<usize>,
 }
@@ -40,6 +41,7 @@ impl PoseLayer {
         }
         Ok(Self {
             gesture_count: holds.len(),
+            gestures_allowed: true,
             held: HeldActions::new(holds),
             roles,
             durations,
@@ -70,6 +72,10 @@ impl PoseLayer {
         if slot >= self.gesture_count {
             return Err("Gesture is not installed");
         }
+        // Also gate direct bindings. An existing one-shot keeps its timeline.
+        if !self.gestures_allowed {
+            return Ok(());
+        }
         match self.held.select(slot) {
             Some(Change::Start(i)) => self.clock.play(i, ticks, self.durations[i])?,
             Some(Change::Stop) => self.clock.cancel(ticks)?,
@@ -92,6 +98,7 @@ impl PoseLayer {
     }
 
     pub(super) fn resolve(&mut self, state: &MotionState, ticks: u64) -> Result<(), &'static str> {
+        self.gestures_allowed = crate::held_actions::gestures_allowed(state.stance);
         match self.held.resolve(state) {
             Some(Change::Start(i)) => self.clock.start(i, ticks, self.durations[i], true)?,
             Some(Change::Stop) => self.clock.cancel(ticks)?,
@@ -225,6 +232,26 @@ mod tests {
         assert_eq!(p.sample(52, 1., true).unwrap().unwrap().id, 2);
         p.reset();
         assert!(p.sample(52, 1., true).unwrap().is_none());
+    }
+
+    #[test]
+    fn prone_blocks_new_gestures_without_restarting_a_running_clip() {
+        let mut p = layer();
+        let mut state = Player::spawn([0.; 3]).motion_state(PlayerInput::default());
+        p.select_gesture(0, 0).unwrap();
+        state.stance = native_engine::PlayerStance::Prone;
+        p.resolve(&state, 1).unwrap();
+        p.select_gesture(0, 2).unwrap();
+        assert_eq!(p.sample(3, 1., false).unwrap().unwrap().ticks, 3);
+        p.reset();
+        p.select_gesture(0, 4).unwrap();
+        p.select_gesture(1, 4).unwrap();
+        assert!(!p.held.busy());
+        assert!(p.sample(4, 1., true).unwrap().is_none());
+        state.stance = native_engine::PlayerStance::Stand;
+        p.resolve(&state, 5).unwrap();
+        p.select_gesture(0, 6).unwrap();
+        assert!(p.sample(6, 1., true).unwrap().is_some());
     }
 
     #[test]

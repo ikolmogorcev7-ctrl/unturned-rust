@@ -19,10 +19,15 @@ impl App {
         self.capture_mouse(captured);
     }
 
-    fn click_gesture(&mut self) -> Result<(), Box<dyn Error>> {
-        if self.player.stance() == PlayerStance::Prone {
+    pub(crate) fn sync_menu_stance(&mut self, stance: PlayerStance) {
+        self.menu.set_stance(stance);
+        if self.menu.is_open() && self.menu.active_layout().is_none() {
             self.close_menu();
-        } else if let Some((slot, captured)) = self.menu.click() {
+        }
+    }
+
+    fn click_menu(&mut self) -> Result<(), Box<dyn Error>> {
+        if let Some((slot, captured)) = self.menu.click() {
             if !self.args.player_smoke {
                 self.capture_mouse(captured);
             }
@@ -68,7 +73,7 @@ impl App {
                     if *state == ElementState::Pressed {
                         self.menu.press()
                     } else {
-                        self.click_gesture()?;
+                        self.click_menu()?;
                     }
                 }
             }
@@ -88,7 +93,6 @@ impl App {
                     } else if !is_synthetic
                         && !event.repeat
                         && !self.resized
-                        && self.player.stance() != PlayerStance::Prone
                         && self.menu.open(self.mouse_captured)
                     {
                         let captured = self.mouse_captured;
@@ -137,11 +141,27 @@ impl App {
 
     pub(crate) fn drive_menu_probe(&mut self) -> Result<(), Box<dyn Error>> {
         if let Some(probe) = self.args.gesture_menu_smoke {
-            if self.frames > 3 && !matches!(probe, Probe::Show | Probe::Center | Probe::Hover) {
+            // For a scripted prone click, wait until the controller actually
+            // reached the stance instead of clicking before the transition.
+            let step = if matches!(self.args.stance_smoke, Some(crate::StanceProbe::Prone))
+                && matches!(probe, Probe::Face | Probe::Pick)
+            {
+                let Some(step) = self.prone_ticks.checked_sub(1) else {
+                    return Ok(());
+                };
+                step
+            } else {
+                self.frames
+            };
+            if step > 3 && !matches!(probe, Probe::Show | Probe::Center | Probe::Hover) {
                 return Ok(());
             }
             if !self.menu.probe_first() {
-                return Err("Gesture menu probe requires at least one selectable gesture".into());
+                if !self.menu.is_open() || matches!(probe, Probe::Pick) {
+                    return Err("Requested menu target is unavailable".into());
+                }
+                self.menu
+                    .point(Some(self.menu.extent.map(|s| s as f32 * 0.5)));
             }
             match probe {
                 Probe::Center => self
@@ -150,8 +170,7 @@ impl App {
                 Probe::Face | Probe::Hover => {
                     let b = self
                         .menu
-                        .layout
-                        .as_ref()
+                        .active_layout()
                         .and_then(|l| l.faces().get(8))
                         .ok_or("Missing face ring")?;
                     self.menu
@@ -162,10 +181,10 @@ impl App {
                 }
                 _ => {}
             }
-            if self.frames == 3 {
+            if step == 3 {
                 if matches!(probe, Probe::Pick | Probe::Face) {
                     self.menu.press();
-                    self.click_gesture()?;
+                    self.click_menu()?;
                     if self.menu.is_open() {
                         return Err("Gesture menu probe missed its selection".into());
                     }

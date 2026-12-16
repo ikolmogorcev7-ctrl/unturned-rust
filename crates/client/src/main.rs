@@ -946,6 +946,7 @@ impl App {
         // Source material is retained from PRE or POST according to the old
         // source cache, while the event is emitted from the current player pose.
         let motion = self.player.motion_state(input);
+        self.sync_menu_stance(motion.stance);
         if pose_request == Some(motion.stance) && !self.player.is_climbing() {
             self.stance_controls.adopt(motion.stance);
         }
@@ -1214,10 +1215,16 @@ impl App {
         if let Some(preview) = &self.preview
             && let Some(hint) = preview.gesture_hint()
         {
-            if !preview.gesture_ids().is_empty() {
-                let _ = write!(title, " | Hold {:?} for gestures", self.menu_binding());
+            if self.menu.faces_only() {
+                if self.menu.has_face_ring() {
+                    let _ = write!(title, " | Hold {:?} for faces", self.menu_binding());
+                }
+            } else {
+                if !preview.gesture_ids().is_empty() {
+                    let _ = write!(title, " | Hold {:?} for gestures", self.menu_binding());
+                }
+                title.push_str(hint);
             }
-            title.push_str(hint);
         }
         window.set_title(&title);
         self.last_title = now;

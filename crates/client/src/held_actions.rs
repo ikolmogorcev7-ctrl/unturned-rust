@@ -7,6 +7,11 @@ use native_engine::{
     stance::PlayerStance,
 };
 
+/// PlayerLifeUI.cs:316–338. Posture gates gesture commands, not face selection.
+pub(crate) fn gestures_allowed(stance: PlayerStance) -> bool {
+    stance != PlayerStance::Prone
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Change {
     Start(usize),
