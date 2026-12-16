@@ -1,0 +1,45 @@
+{
+  "schema": 1,
+  "task": "INT039",
+  "date": "2026-12-16",
+  "base": "8b3d5157aaaa58017fc87ff453294e536c1aea44528bd822fabb3e03339419ef",
+  "merged": [
+    {
+      "pr": 79,
+      "head": "aadb2540435505827fae8b940b8c8577f151d2f7d951af587ab79b8f64e90a1f",
+      "ci": 49723464371,
+      "ready_ci": 49725205771,
+      "merge": "546eb928ea68a874292e954122482712d1f8667c0df3c9ed026749452c12a40e",
+      "runs": [
+        49727046090
+      ],
+      "tree": "742e3343d9114bc9215a4f9a39b1e14f8a34630b630f035280de051f6c799aea"
+    },
+    {
+      "pr": 78,
+      "head": "3eb4054bed073c5f3ede88e75939356142b7c61060a90ac3efc7167650ad2692",
+      "ci": 49720177637,
+      "ready_ci": 49723104960,
+      "merge": "48f78ceb1147e27510591382454c12715621c476e4c8a605056079c241907e74",
+      "runs": [
+        49729142468,
+        49729151960
+      ],
+      "tree": "efed5856ea48f1a4edd5b6880ba3ecd30ad70e3d21d19861a1f1364df6c1b3c0"
+    }
+  ],
+  "candidate": "7fa9a00d39f5810653e72da18e00ca03de113d9a8f32767a58142a0b8d7e3bf6",
+  "shared_tree": "efed5856ea48f1a4edd5b6880ba3ecd30ad70e3d21d19861a1f1364df6c1b3c0",
+  "source_commit": "48f78ceb1147e27510591382454c12715621c476e4c8a605056079c241907e74",
+  "checks": {
+    "content_source_files": 6,
+    "renderer_sdk_blobs": 2,
+    "renderer_source_blobs": 2,
+    "ownership_cases": 1152,
+    "tests": "cargo test --workspace --locked --test gesture_layout (8 passed)"
+  },
+  "limits": [
+    "This intake establishes the layout and clip provenance. It does not publish an interactive client.",
+    "Local lead candidate tested both clips in Vulkan after correcting a startup recreation that cleared scripted hover. Real pointer, presentation and sustained gestures have separate acceptance criteria."
+  ]
+}

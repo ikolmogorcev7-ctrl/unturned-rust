@@ -207,6 +207,8 @@ SDK и соответствующего официального контент�
   №2 — [CONTENT-038](docs/assignments/CONTENT-038.md), №3 — [GPU-039](docs/assignments/GPU-039.md).
   Только три документа у каждого, без изменений клиента и запуска.
 
+  INT038 (№77 и №76) и INT039 (№79 и №78) приняты. Текущая пара в [TASKS](docs/TASKS.md).
+
   Условия ниже относятся к выполненным заданиям от `dfa40aa8` (533 проверки прав).
   [Отчёт INT016](docs/reports/2026-12-13-integration-16.json).
   №2/CONTENT016: только new face_resources/texture0.rs/texture0/** и строка
