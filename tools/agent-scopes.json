@@ -18,12 +18,12 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-042"
+        "CONTENT-043"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-042.md",
-        "docs/agents/agent-2/content042/checks.json"
+        "docs/agents/agent-2/CONTENT-043.md",
+        "docs/agents/agent-2/content043/checks.json"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -82,7 +82,8 @@
         "docs/agents/agent-2/CONTENT-038.md",
         "docs/agents/agent-2/CONTENT-039.md",
         "docs/agents/agent-2/CONTENT-040.md",
-        "docs/agents/agent-2/CONTENT-041.md"
+        "docs/agents/agent-2/CONTENT-041.md",
+        "docs/agents/agent-2/CONTENT-042.md"
       ],
       "denied_prefixes": [
         "crates/assets/src/cache/",
@@ -126,7 +127,8 @@
         "docs/agents/agent-2/content038/",
         "docs/agents/agent-2/content039/",
         "docs/agents/agent-2/content040/",
-        "docs/agents/agent-2/content041/"
+        "docs/agents/agent-2/content041/",
+        "docs/agents/agent-2/content042/"
       ]
     },
     {
@@ -134,12 +136,12 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-043"
+        "GPU-044"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-043.md",
-        "docs/agents/agent-3/gpu043/checks.json"
+        "docs/agents/agent-3/GPU-044.md",
+        "docs/agents/agent-3/gpu044/checks.json"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
@@ -240,7 +242,8 @@
         "crates/client/tests/gesture_layout.rs",
         "docs/agents/agent-3/GPU-040.md",
         "docs/agents/agent-3/GPU-041.md",
-        "docs/agents/agent-3/GPU-042.md"
+        "docs/agents/agent-3/GPU-042.md",
+        "docs/agents/agent-3/GPU-043.md"
       ],
       "denied_prefixes": [
         "docs/agents/agent-3/gpu012/",
@@ -287,7 +290,8 @@
         "docs/agents/agent-3/gpu039/",
         "docs/agents/agent-3/gpu040/",
         "docs/agents/agent-3/gpu041/",
-        "docs/agents/agent-3/gpu042/"
+        "docs/agents/agent-3/gpu042/",
+        "docs/agents/agent-3/gpu043/"
       ]
     }
   ]
