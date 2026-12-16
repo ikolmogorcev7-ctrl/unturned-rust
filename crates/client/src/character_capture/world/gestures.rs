@@ -126,13 +126,19 @@ impl Gestures {
         })
     }
 
+    pub(super) fn select(&mut self, slot: usize, ticks: u64) -> Result<()> {
+        let duration = self.durations.get(slot).ok_or("Gesture is not installed")?;
+        self.clock.play(slot, ticks, *duration)?;
+        Ok(())
+    }
+
     fn play(&mut self, id: &str, ticks: u64) -> Result<()> {
         let slot = self
             .names
             .iter()
             .position(|s| s == id)
             .ok_or("Script requires a missing gesture")?;
-        self.clock.play(slot, ticks, self.durations[slot])?;
+        self.select(slot, ticks)?;
         Ok(())
     }
 
@@ -140,7 +146,7 @@ impl Gestures {
         if code == KeyCode::KeyK {
             self.clock.cancel(ticks)?;
         } else if let Some(&(_, slot)) = self.bindings.iter().find(|(k, _)| *k == code) {
-            self.clock.play(slot, ticks, self.durations[slot])?;
+            self.select(slot, ticks)?;
         }
         Ok(())
     }

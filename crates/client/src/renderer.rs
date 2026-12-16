@@ -58,6 +58,8 @@ mod material_v2_gpu_tests;
 #[allow(dead_code)]
 #[path = "renderer/materials.rs"]
 mod materials;
+#[path = "renderer/overlay.rs"]
+mod overlay;
 #[cfg(test)]
 #[path = "renderer/skin_draw_gpu.rs"]
 mod skin_draw_gpu;
@@ -426,6 +428,8 @@ pub struct Renderer {
     render_pass: vk::RenderPass,
     pipeline_layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
+    overlay: Option<overlay::Pipeline>,
+    overlay_items: Vec<[u32; 32]>,
     pool: vk::CommandPool,
     command: vk::CommandBuffer,
     acquire: vk::Semaphore,
@@ -661,6 +665,8 @@ impl Renderer {
             render_pass: vk::RenderPass::null(),
             pipeline_layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
+            overlay: None,
+            overlay_items: Vec::new(),
             pool: vk::CommandPool::null(),
             command: vk::CommandBuffer::null(),
             acquire: vk::Semaphore::null(),
@@ -1077,6 +1083,20 @@ impl Renderer {
     pub fn present_mode(&self) -> vk::PresentModeKHR {
         self.present_mode
     }
+    /// Prepare at installation or after resize, before input may open the menu.
+    pub(crate) fn prepare_overlay(&mut self, capacity: usize) -> Result<()> {
+        if self.overlay.is_none() {
+            self.overlay = Some(overlay::Pipeline::new(&self.ctx.device, self.render_pass)?);
+        }
+        self.overlay_items.clear();
+        self.overlay_items.reserve(capacity);
+        Ok(())
+    }
+
+    pub(crate) fn overlay_items(&mut self) -> &mut Vec<[u32; 32]> {
+        &mut self.overlay_items
+    }
+
     pub fn dimensions(&self) -> [u32; 2] {
         [self.extent.width, self.extent.height]
     }
@@ -1796,6 +1816,9 @@ impl Renderer {
                     .ok_or("No character installed")?
                     .record(self.command, view_projection, frame)?;
             }
+            if let Some(overlay) = &self.overlay {
+                overlay.record(self.command, &self.overlay_items);
+            }
             d.cmd_end_render_pass(self.command);
             if let Some(timing) = &self.gpu_timing {
                 timing.end(self.command);
@@ -1979,6 +2002,8 @@ impl Renderer {
     }
 
     fn destroy_swapchain(&mut self) {
+        self.overlay.take();
+        self.overlay_items.clear();
         if let Some(gpu) = &mut self.character {
             gpu.release_pipeline();
         }

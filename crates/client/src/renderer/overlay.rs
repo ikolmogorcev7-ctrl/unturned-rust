@@ -1,0 +1,162 @@
+//! One four-vertex strip per item, in painter's order. No vertex buffers or descriptor sets.
+use super::Result;
+use ash::vk;
+use std::io::Cursor;
+
+const PUSH_BYTES: usize = size_of::<[u32; 32]>();
+
+fn stages() -> vk::ShaderStageFlags {
+    vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT
+}
+
+struct Shader<'a> {
+    device: &'a ash::Device,
+    handle: vk::ShaderModule,
+}
+
+impl<'a> Shader<'a> {
+    fn new(device: &'a ash::Device, bytes: &[u8]) -> Result<Self> {
+        let words = ash::util::read_spv(&mut Cursor::new(bytes))?;
+        let info = vk::ShaderModuleCreateInfo::default().code(&words);
+        // SAFETY: build.rs validates this shader with Naga. The aligned SPIR-V
+        // words remain live through creation on the renderer's device.
+        let handle = unsafe { device.create_shader_module(&info, None)? };
+        Ok(Self { device, handle })
+    }
+}
+
+impl Drop for Shader<'_> {
+    fn drop(&mut self) {
+        // SAFETY: this temporary module is exclusively owned during creation.
+        // Vulkan pipelines do not retain references to shader modules.
+        unsafe { self.device.destroy_shader_module(self.handle, None) }
+    }
+}
+
+/// The renderer releases this owner before dropping the device or rebuilding
+/// its render pass. Cloning the dispatch table does not keep a VkDevice alive.
+pub(super) struct Pipeline {
+    device: ash::Device,
+    layout: vk::PipelineLayout,
+    handle: vk::Pipeline,
+}
+
+impl Pipeline {
+    pub(super) fn new(device: &ash::Device, pass: vk::RenderPass) -> Result<Self> {
+        let vertex = Shader::new(
+            device,
+            include_bytes!(concat!(env!("OUT_DIR"), "/overlay_vs_main.spv")),
+        )?;
+        let fragment = Shader::new(
+            device,
+            include_bytes!(concat!(env!("OUT_DIR"), "/overlay_fs_main.spv")),
+        )?;
+        let shaders = [
+            vk::PipelineShaderStageCreateInfo::default()
+                .stage(vk::ShaderStageFlags::VERTEX)
+                .module(vertex.handle)
+                .name(c"vs_main"),
+            vk::PipelineShaderStageCreateInfo::default()
+                .stage(vk::ShaderStageFlags::FRAGMENT)
+                .module(fragment.handle)
+                .name(c"fs_main"),
+        ];
+        let input = vk::PipelineVertexInputStateCreateInfo::default();
+        let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
+            .topology(vk::PrimitiveTopology::TRIANGLE_STRIP);
+        let viewport = vk::PipelineViewportStateCreateInfo::default()
+            .viewport_count(1)
+            .scissor_count(1);
+        let states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+        let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&states);
+        let raster = vk::PipelineRasterizationStateCreateInfo::default()
+            .polygon_mode(vk::PolygonMode::FILL)
+            .cull_mode(vk::CullModeFlags::NONE)
+            .line_width(1.);
+        let msaa = vk::PipelineMultisampleStateCreateInfo::default()
+            .rasterization_samples(vk::SampleCountFlags::TYPE_1);
+        let depth = vk::PipelineDepthStencilStateCreateInfo::default()
+            .depth_test_enable(false)
+            .depth_write_enable(false);
+        let attachments = [vk::PipelineColorBlendAttachmentState::default()
+            .blend_enable(true)
+            .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
+            .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .color_blend_op(vk::BlendOp::ADD)
+            .src_alpha_blend_factor(vk::BlendFactor::ONE)
+            .dst_alpha_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .alpha_blend_op(vk::BlendOp::ADD)
+            .color_write_mask(vk::ColorComponentFlags::RGBA)];
+        let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&attachments);
+        let ranges = [vk::PushConstantRange {
+            stage_flags: stages(),
+            offset: 0,
+            size: PUSH_BYTES as u32,
+        }];
+        let layout_info = vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&ranges);
+        // SAFETY: all inputs including subpass zero and both shader modules
+        // belong to this live device. The pipeline borrows descriptions only
+        // during creation. Vulkan guarantees at least 128 push-constant bytes.
+        unsafe {
+            let layout = device.create_pipeline_layout(&layout_info, None)?;
+            let info = vk::GraphicsPipelineCreateInfo::default()
+                .stages(&shaders)
+                .vertex_input_state(&input)
+                .input_assembly_state(&assembly)
+                .viewport_state(&viewport)
+                .dynamic_state(&dynamic)
+                .rasterization_state(&raster)
+                .multisample_state(&msaa)
+                .depth_stencil_state(&depth)
+                .color_blend_state(&blend)
+                .layout(layout)
+                .render_pass(pass)
+                .subpass(0);
+            match device.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None) {
+                Ok(pipelines) => Ok(Self {
+                    device: device.clone(),
+                    layout,
+                    handle: pipelines[0],
+                }),
+                Err((partial, error)) => {
+                    // Partial results may include null handles, valid for destruction.
+                    for handle in partial {
+                        device.destroy_pipeline(handle, None);
+                    }
+                    device.destroy_pipeline_layout(layout, None);
+                    Err(error.into())
+                }
+            }
+        }
+    }
+
+    pub(super) fn record(&self, command: vk::CommandBuffer, items: &[[u32; 32]]) {
+        if items.is_empty() {
+            return;
+        }
+        // SAFETY: the renderer calls this last inside its active compatible
+        // subpass, with full viewport and scissor set. An initialized array of
+        // u32 contains no padding. Vulkan copies the bytes during recording.
+        unsafe {
+            self.device
+                .cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, self.handle);
+            for item in items {
+                let bytes = std::slice::from_raw_parts(item.as_ptr().cast::<u8>(), PUSH_BYTES);
+                self.device
+                    .cmd_push_constants(command, self.layout, stages(), 0, bytes);
+                self.device.cmd_draw(command, 4, 1, 0, 0);
+            }
+        }
+    }
+}
+
+impl Drop for Pipeline {
+    fn drop(&mut self) {
+        // SAFETY: the parent waits for completion before releasing these
+        // unique handles and keeps the device alive until afterwards.
+        unsafe {
+            self.device.destroy_pipeline(self.handle, None);
+            self.device.destroy_pipeline_layout(self.layout, None);
+        }
+    }
+}

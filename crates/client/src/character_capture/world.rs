@@ -300,6 +300,19 @@ impl Preview {
         }
     }
 
+    pub(crate) fn gesture_ids(&self) -> &[String] {
+        self.gestures
+            .as_ref()
+            .map_or(&[], |layer| layer.names.as_slice())
+    }
+
+    pub(crate) fn select_gesture(&mut self, slot: usize, ticks: u64) -> Result<()> {
+        self.gestures
+            .as_mut()
+            .ok_or("Missing gesture bank")?
+            .select(slot, ticks)
+    }
+
     pub(crate) fn gesture_hint(&self) -> Option<&str> {
         self.gestures.as_ref().map(|g| g.hint.as_str())
     }

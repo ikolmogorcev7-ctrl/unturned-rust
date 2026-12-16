@@ -1,0 +1,145 @@
+//! Draw packet encoding for the overlay shader. Coordinates and hit regions
+//! use the same physical framebuffer pixels. Colours are linear RGBA.
+use super::layout::Rect;
+type Ink = [f32; 4];
+type Item = [u32; 32];
+const GOLD: Ink = [1., 0.53, 0.038, 1.];
+const INK: Ink = [0.009, 0.014, 0.021, 0.86];
+
+// Original fixed-width 5x7 pixel alphabet for the ASCII catalog ID contract.
+fn rows(ch: u8) -> [u8; 7] {
+    match ch.to_ascii_uppercase() {
+        b'A' => [14, 17, 17, 31, 17, 17, 17],
+        b'B' => [30, 17, 17, 30, 17, 17, 30],
+        b'C' => [14, 17, 16, 16, 16, 17, 14],
+        b'D' => [28, 18, 17, 17, 17, 18, 28],
+        b'E' => [31, 16, 16, 30, 16, 16, 31],
+        b'F' => [31, 16, 16, 30, 16, 16, 16],
+        b'G' => [14, 17, 16, 23, 17, 17, 15],
+        b'H' => [17, 17, 17, 31, 17, 17, 17],
+        b'I' => [14, 4, 4, 4, 4, 4, 14],
+        b'J' => [7, 2, 2, 2, 2, 18, 12],
+        b'K' => [17, 18, 20, 24, 20, 18, 17],
+        b'L' => [16, 16, 16, 16, 16, 16, 31],
+        b'M' => [17, 27, 21, 21, 17, 17, 17],
+        b'N' => [17, 25, 25, 21, 19, 19, 17],
+        b'O' => [14, 17, 17, 17, 17, 17, 14],
+        b'P' => [30, 17, 17, 30, 16, 16, 16],
+        b'Q' => [14, 17, 17, 17, 21, 18, 13],
+        b'R' => [30, 17, 17, 30, 20, 18, 17],
+        b'S' => [15, 16, 16, 14, 1, 1, 30],
+        b'T' => [31, 4, 4, 4, 4, 4, 4],
+        b'U' => [17, 17, 17, 17, 17, 17, 14],
+        b'V' => [17, 17, 17, 17, 17, 10, 4],
+        b'W' => [17, 17, 17, 21, 21, 21, 10],
+        b'X' => [17, 17, 10, 4, 10, 17, 17],
+        b'Y' => [17, 17, 10, 4, 4, 4, 4],
+        b'Z' => [31, 1, 2, 4, 8, 16, 31],
+        b'0' => [14, 17, 19, 21, 25, 17, 14],
+        b'1' => [4, 12, 4, 4, 4, 4, 14],
+        b'2' => [14, 17, 1, 6, 8, 16, 31],
+        b'3' => [30, 1, 1, 14, 1, 1, 30],
+        b'4' => [2, 6, 10, 18, 31, 2, 2],
+        b'5' => [31, 16, 16, 30, 1, 1, 30],
+        b'6' => [14, 16, 16, 30, 17, 17, 14],
+        b'7' => [31, 1, 2, 4, 8, 8, 8],
+        b'8' => [14, 17, 17, 14, 17, 17, 14],
+        b'9' => [14, 17, 17, 15, 1, 1, 14],
+        b'_' => [0, 0, 0, 0, 0, 0, 31],
+        _ => [0; 7],
+    }
+}
+
+fn packet(extent: [f32; 2], rect: [f32; 4], color: Ink, radius: f32, scale: f32) -> Item {
+    let mut item = [0; 32];
+    item[..4].copy_from_slice(&rect.map(f32::to_bits));
+    item[4..8].copy_from_slice(&color.map(f32::to_bits));
+    item[8..12].copy_from_slice(&[extent[0], extent[1], radius, scale].map(f32::to_bits));
+    item
+}
+
+// At most two lines, each split into at most three 10-glyph strips.
+pub(super) const ITEMS_PER_BUTTON: usize = 7;
+pub(super) fn draw(
+    dst: &mut Vec<Item>,
+    size: [u32; 2],
+    buttons: &[Rect],
+    names: &[String],
+    hover: Option<usize>,
+) {
+    let extent = size.map(|x| x as f32);
+    let [w, h] = extent;
+    let r = (h / 240.).clamp(2., 6.);
+    dst.push(packet(
+        extent,
+        [w * 0.5 - r, h * 0.5 - r, r * 2., r * 2.],
+        [0.25, 0.9, 0.08, 1.],
+        r,
+        0.,
+    ));
+    for (slot, (b, name)) in buttons.iter().zip(names).enumerate() {
+        let hot = hover == Some(slot);
+        let bg = if hot { GOLD } else { INK };
+        let fg = if hot { [0.012, 0.018, 0.024, 1.] } else { GOLD };
+        dst.push(packet(
+            extent,
+            [b.x, b.y, b.width, b.height],
+            bg,
+            b.height * 0.26,
+            0.,
+        ));
+        let lines = name.len().div_ceil(24);
+        let length = name.len().div_ceil(lines);
+        let fit =
+            (b.width * 0.89 / (6 * length) as f32).min(b.height * 0.54 / (9 * lines - 2) as f32);
+        let scale = if fit >= 1. { fit.floor() } else { fit };
+        let top = b.y + (b.height - (lines * 9 - 2) as f32 * scale) * 0.5;
+        for (row, line) in name.as_bytes().chunks(length).enumerate() {
+            let left = b.x + (b.width - (line.len() * 6 - 1) as f32 * scale) * 0.5;
+            for (strip, chunk) in line.chunks(10).enumerate() {
+                let x = left.round() + strip as f32 * 60. * scale;
+                let y = top.round() + row as f32 * 9. * scale;
+                let mut cmd = packet(
+                    extent,
+                    [x, y, chunk.len() as f32 * 6. * scale, 7. * scale],
+                    fg,
+                    0.,
+                    scale,
+                );
+                for (i, &c) in chunk.iter().enumerate() {
+                    let [a, b, c, d, e, f, g] = rows(c);
+                    cmd[12 + 2 * i] = u32::from_le_bytes([a, b, c, d]);
+                    cmd[13 + 2 * i] = u32::from_le_bytes([e, f, g, 0]);
+                }
+                dst.push(cmd);
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn all_catalog_bytes_have_pixels_and_the_longest_id_fits() {
+        for c in (b'a'..=b'z').chain(b'0'..=b'9').chain(*b"_") {
+            assert!(rows(c).iter().all(|&b| b < 32) && rows(c).iter().any(|&b| b != 0));
+        }
+        let mut out = Vec::with_capacity(1 + ITEMS_PER_BUTTON);
+        let b = Rect {
+            x: 50.,
+            y: 100.,
+            width: 150.,
+            height: 30.,
+        };
+        draw(&mut out, [800, 600], &[b], &["w".repeat(48)], None);
+        assert_eq!(out.len(), 1 + ITEMS_PER_BUTTON);
+        assert_eq!(out[2][12].to_le_bytes(), [17, 17, 17, 21]);
+        assert_eq!(out.last().unwrap()[19].to_le_bytes(), [21, 21, 10, 0]);
+        for item in out.iter().skip(2) {
+            let get = |i: usize| f32::from_bits(item[i]);
+            assert!(get(0) >= b.x && get(0) + get(2) <= b.x + b.width);
+            assert!(get(1) >= b.y && get(1) + get(3) <= b.y + b.height);
+        }
+    }
+}

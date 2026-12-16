@@ -4,6 +4,7 @@ mod camera;
 mod character_capture;
 mod character_cpu;
 mod fps_counter;
+mod gesture_menu;
 mod ground_motion;
 mod locomotion_probe;
 mod projection;
@@ -183,6 +184,11 @@ struct Args {
     /// Assign a gesture by ID, e.g. --gesture-key F5=greet. May be repeated.
     #[arg(long, requires = "character_preview")]
     gesture_key: Vec<String>,
+    /// Hold to show installed gestures. Left click selects, release cancels. Default C.
+    #[arg(long, value_enum, ignore_case = true, requires = "character_preview")]
+    gesture_menu_key: Option<gesture_menu::Binding>,
+    #[arg(long, hide=true, value_enum,requires_all=["character_preview","player_smoke"],conflicts_with="gesture_smoke")]
+    gesture_menu_smoke: Option<gesture_menu::Probe>,
     /// Zero-based index in this cache, independent of any runtime LOD policy.
     #[arg(long, requires = "explicit_mesh")]
     character_skin_ordinal: Option<usize>,
@@ -566,6 +572,7 @@ struct App {
     maximum_horizontal_stall_ticks: u64,
     jump_pending: bool,
     mouse_captured: bool,
+    menu: gesture_menu::Menu,
     player_ticks: u64,
     horizontal_distance: f32,
     maximum_foot_height: f32,
@@ -731,7 +738,9 @@ impl App {
         // The engine resolves automatic ladder entry before ground stance
         // requests, matching SDK stance.simulate's order before movement.
         self.player.request_stance(desired);
-        let input = if self.args.player_smoke {
+        let input = if self.menu.is_open() && !self.args.player_smoke {
+            PlayerInput::default()
+        } else if self.args.player_smoke {
             PlayerInput {
                 wish_direction: if scripted_moving {
                     if self.imported_scene.is_some() {
@@ -774,7 +783,9 @@ impl App {
         let pre_sound_ground = self.check_sound_ground(previous, grounded);
         let ladder_input = LadderInput {
             view_forward: [self.yaw.sin(), -self.yaw.cos()],
-            forward: if self.args.player_smoke {
+            forward: if self.menu.is_open() && !self.args.player_smoke {
+                0.
+            } else if self.args.player_smoke {
                 if scripted_moving { 1. } else { 0. }
             } else {
                 u8::from(self.keys.contains(&KeyCode::KeyW)) as f32
@@ -967,17 +978,18 @@ impl App {
         let delta = (now - self.last_frame).min(Duration::from_millis(250));
         self.last_frame = now;
         let dt = delta.as_secs_f32();
+        let look_dt = if self.menu.is_open() { 0. } else { dt };
         if self.keys.contains(&KeyCode::ArrowLeft) {
-            self.yaw -= dt;
+            self.yaw -= look_dt;
         }
         if self.keys.contains(&KeyCode::ArrowRight) {
-            self.yaw += dt;
+            self.yaw += look_dt;
         }
         if self.keys.contains(&KeyCode::ArrowUp) {
-            self.pitch += dt;
+            self.pitch += look_dt;
         }
         if self.keys.contains(&KeyCode::ArrowDown) {
-            self.pitch -= dt;
+            self.pitch -= look_dt;
         }
         self.pitch = self.pitch.clamp(-1.569, 1.569);
         if self.args.player_smoke && !self.args.realtime_player_smoke {
@@ -1043,9 +1055,14 @@ impl App {
         }
         if self.resized {
             r.recreate(window)?;
+            if let Some(p) = &self.preview {
+                self.menu.prepare(r, p.gesture_ids())?;
+            }
             self.gpu = Some(GpuInfo::from_renderer(r, window));
             self.resized = false;
         }
+        self.drive_menu_probe()?;
+        let r = self.renderer.as_mut().unwrap();
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         self.geometry.update(&self.world)?;
         let outcome = if let Some(preview) = &mut self.preview {
@@ -1063,6 +1080,7 @@ impl App {
                 },
                 self.args.view_smoke.then_some(self.frames),
             );
+            self.menu.draw(r, preview.gesture_ids());
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
@@ -1154,6 +1172,7 @@ impl App {
             }
         );
         if let Some(hint) = self.preview.as_ref().and_then(Preview::gesture_hint) {
+            let _ = write!(title, " | Hold {:?} for gestures", self.menu_binding());
             title.push_str(hint);
         }
         window.set_title(&title);
@@ -1222,6 +1241,12 @@ impl ApplicationHandler for App {
                     self.fail(event_loop, error);
                     return;
                 }
+                if let Some(preview) = &self.preview
+                    && let Err(error) = self.menu.prepare(&mut r, preview.gesture_ids())
+                {
+                    self.fail(event_loop, error);
+                    return;
+                }
                 self.gpu = Some(GpuInfo::from_renderer(&r, &window));
                 self.renderer = Some(r);
                 self.window = Some(window);
@@ -1233,6 +1258,14 @@ impl ApplicationHandler for App {
         }
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        match self.menu_input(&event) {
+            Ok(true) => return,
+            Err(e) => {
+                self.fail(event_loop, e);
+                return;
+            }
+            Ok(false) => {}
+        }
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(_) => self.resized = true,
@@ -1335,6 +1368,7 @@ impl ApplicationHandler for App {
     ) {
         if !self.args.player_smoke
             && self.mouse_captured
+            && !self.menu.is_open()
             && let DeviceEvent::MouseMotion { delta } = event
         {
             self.yaw += delta.0 as f32 * 0.002;
@@ -1611,6 +1645,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         maximum_horizontal_stall_ticks: 0,
         jump_pending: false,
         mouse_captured: false,
+        menu: gesture_menu::Menu::default(),
         player_ticks: 0,
         horizontal_distance: 0.,
         maximum_foot_height: 0.,
