@@ -86,6 +86,18 @@ impl JointDelta {
             * Quat::from_rotation_x(x.to_radians())
     }
 
+    /// Append a local rotation before signed scale, preserving translation
+    /// and scale channels. The composed rotation uses quaternion encoding.
+    pub fn rotate_local(mut self, xyzw: [f32; 4]) -> Result<Self, RigError> {
+        let rotation = Quat::from_array(xyzw);
+        if !rotation.is_normalized() {
+            return Err(RigError::Invalid("local rotation"));
+        }
+        self.xyzw = Some((self.rotation() * rotation).normalize().to_array());
+        self.values[..3].fill(0.);
+        Ok(self)
+    }
+
     /// Blend two deltas before applying the rest pose, so another blend
     /// can use the result. Endpoints retain their original channel encoding.
     pub fn blend(self, other: Self, weight: f32) -> Result<Self, RigError> {
@@ -159,5 +171,29 @@ impl JointDelta {
             }
         }
         Affine::from_cols(cols)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rotation_follows_sampled_axes_and_preserves_other_channels() {
+        let delta = JointDelta {
+            values: [0., 90., 0., 3., 2., 1.],
+            factor: [1., 2., 0.5],
+            xyzw: None,
+        };
+        for bad in [[0.; 4], [f32::NAN; 4], [0., 0., 0., 2.]] {
+            assert!(delta.rotate_local(bad).is_err());
+        }
+        let q = Quat::from_rotation_z(0.3);
+        let result = delta.rotate_local(q.to_array()).unwrap();
+        assert!(result.rotation().abs_diff_eq(delta.rotation() * q, 1e-6));
+        assert_eq!(result.translation(), delta.translation());
+        assert_eq!(result.scale_factor(), delta.scale_factor());
+        let reset = result.rotate_local(q.conjugate().to_array()).unwrap();
+        assert!(reset.rotation().abs_diff_eq(delta.rotation(), 1e-6));
     }
 }

@@ -7,7 +7,10 @@ pub(crate) use gestures::GestureSmoke;
 use gestures::PoseControls;
 mod inputs;
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
-use crate::camera::third::{Follow, Frame, View};
+use crate::camera::{
+    lean::Side,
+    third::{Follow, Frame, View},
+};
 use crate::ground_motion::{GroundBlend, GroundMotion};
 use crate::{
     Args, SceneGeometry,
@@ -155,6 +158,7 @@ pub(crate) struct Preview {
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
     follow: Option<Follow>,
+    lean_blocked: bool,
     view: Option<View>,
     last_script: Option<u64>,
     hidden_attempts: u64,
@@ -287,6 +291,7 @@ impl Preview {
             surface,
             observer,
             follow,
+            lean_blocked: false,
             view: None,
             last_script: None,
             hidden_attempts: 0,
@@ -333,13 +338,21 @@ impl Preview {
     }
 
     pub(crate) fn press(&mut self, code: KeyCode, ticks: u64) -> Result<()> {
-        if let Some(camera) = &mut self.follow {
+        if code == KeyCode::KeyH
+            && let Some(camera) = &mut self.follow
+        {
             camera.press(code);
         }
         if let Some(layer) = &mut self.controls {
             layer.press(code, ticks)?;
         }
         Ok(())
+    }
+
+    pub(crate) fn select_shoulder(&mut self, side: Side) {
+        if let Some(camera) = &mut self.follow {
+            camera.choose_side(side);
+        }
     }
 
     pub(crate) fn clear_pose_action(&mut self) {
@@ -357,6 +370,8 @@ impl Preview {
         motion: &native_engine::player::MotionState,
         ticks: u64,
     ) -> Result<()> {
+        self.lean_blocked = motion.mode == native_engine::player::MotionMode::Climb
+            || (motion.sprinting && motion.requested_moving);
         if let Some(g) = &mut self.controls {
             g.layer.resolve(motion, ticks)?;
         }
@@ -396,7 +411,12 @@ impl Preview {
         self.controls.as_ref().map(|g| g.hint.as_str())
     }
 
-    pub(crate) fn update_camera(&mut self, frame: Frame<'_>, script: Option<u64>) {
+    pub(crate) fn update_camera(
+        &mut self,
+        frame: Frame<'_>,
+        script: Option<u64>,
+        lean: Option<Side>,
+    ) {
         let Some(camera) = &mut self.follow else {
             return;
         };
@@ -415,7 +435,7 @@ impl Preview {
         if let Some(vm) = &mut self.viewmodel {
             vm.update_camera(frame.pitch, frame.dt);
         }
-        let view = camera.update(frame);
+        let view = camera.update_held(frame, lean.filter(|_| !self.lean_blocked));
         self.observer = Observer {
             eye: view.eye,
             target: view.target,
@@ -458,6 +478,11 @@ impl Preview {
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
         if let Some(blend) = &self.ground {
+            self.mesh.set_lean(
+                self.view
+                    .filter(|v| v.show_body)
+                    .map_or(0., |v| v.lean_radians),
+            );
             let hands = self
                 .first_track
                 .as_ref()
@@ -516,6 +541,7 @@ impl Preview {
                 geometry,
                 view.eye,
                 view.target,
+                view.up,
                 capture,
                 visible.then_some(&frame),
             )?;
@@ -591,6 +617,7 @@ impl Preview {
         });
         if let Some(view) = self.view {
             report["player_view"] = json!({"body_visible":view.show_body,
+                "up":view.up.to_array(),"lean_degrees":view.lean_radians.to_degrees(),
                 "viewmodel_frames":self.viewmodel_frames, "viewmodel_indices":self.viewmodel.as_ref().map(|vm|vm.indices),"distance":view.distance,
                 "shoulder":view.shoulder,"constrained":view.constrained,"constrained_frames":self.constrained_frames,
                 "hidden_frames":self.hidden_frames,"vertical_fov_degrees":crate::renderer::PLAYER_FOV,"near":crate::projection::player_near(extent, crate::renderer::PLAYER_FOV)});

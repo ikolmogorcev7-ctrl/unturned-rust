@@ -39,6 +39,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Named<T> {
 #[serde(deny_unknown_fields)]
 struct Catalog {
     schema: u8,
+    #[serde(default, deserialize_with = "present")]
+    lean_joint: Option<usize>,
     cycles: Vec<Named<Cycle>>,
     #[serde(default)]
     gestures: Vec<Named<Gesture>>,
@@ -147,6 +149,7 @@ pub(crate) struct OverlayClip {
 }
 
 pub(crate) struct AnimationSet {
+    pub lean_joint: Option<usize>,
     pub clips: Vec<ClipFile>,
     pub overlays: Vec<OverlayClip>,
     pub controller: Controller,
@@ -336,6 +339,7 @@ impl AnimationSet {
             .blend
             .retarget(controller.initial_slot() as u8, 0);
         Ok(Self {
+            lean_joint: catalog.lean_joint,
             clips,
             overlays,
             controller,
@@ -359,6 +363,16 @@ mod tests {
     }
     fn parse(value: Value) -> Result<AnimationSet, String> {
         AnimationSet::parse(Path::new("root"), &serde_json::to_vec(&value).unwrap())
+    }
+
+    #[test]
+    fn lean_joint_is_an_optional_explicit_binding() {
+        let mut spec = test_set();
+        assert_eq!(parse(spec.clone()).unwrap().lean_joint, None);
+        spec["lean_joint"] = json!(9);
+        assert_eq!(parse(spec.clone()).unwrap().lean_joint, Some(9));
+        spec["lean_joint"] = json!(null);
+        assert!(parse(spec).is_err());
     }
 
     #[test]

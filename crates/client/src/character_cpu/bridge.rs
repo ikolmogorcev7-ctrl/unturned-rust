@@ -129,6 +129,19 @@ impl CaptureMesh {
         }
     }
 
+    pub(crate) fn bind_lean(&mut self, node: usize) -> Result<()> {
+        let MeshOutput::Ground(player) = &mut self.output else {
+            return Err("Missing ground clip set".into());
+        };
+        player.bind_lean(node)
+    }
+
+    pub(crate) fn set_lean(&mut self, radians: f32) {
+        if let MeshOutput::Ground(player) = &mut self.output {
+            player.lean_radians = radians;
+        }
+    }
+
     pub(crate) fn sample_ground(
         &mut self,
         ticks: u64,

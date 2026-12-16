@@ -568,18 +568,20 @@ pub(crate) fn validate_camera(
     target: Vec3,
     extent: [u32; 2],
 ) -> Result<Mat4, CharacterError> {
-    checked_camera(eye, target, extent, 65_f32.to_radians(), 0.05)
+    checked_camera(eye, target, Vec3::Y, extent, 65_f32.to_radians(), 0.05)
 }
 
 /// Both player perspectives use the same vertical field of view and depth range.
 pub(crate) fn validate_player_camera(
     eye: Vec3,
     target: Vec3,
+    up: Vec3,
     extent: [u32; 2],
 ) -> Result<Mat4, CharacterError> {
     checked_camera(
         eye,
         target,
+        up,
         extent,
         super::super::PLAYER_FOV.to_radians(),
         crate::projection::player_near(extent, super::super::PLAYER_FOV)
@@ -590,6 +592,7 @@ pub(crate) fn validate_player_camera(
 fn checked_camera(
     eye: Vec3,
     target: Vec3,
+    up: Vec3,
     extent: [u32; 2],
     vertical_fov: f32,
     near: f32,
@@ -605,10 +608,13 @@ fn checked_camera(
     if !length.is_finite() || length <= 0. {
         return Err(CharacterError::Camera("degenerate eye/target direction"));
     }
-    let side = direction.cross(Vec3::Y).length_squared();
+    if !up.is_normalized() {
+        return Err(CharacterError::Camera("invalid camera up direction"));
+    }
+    let side = direction.cross(up).length_squared();
     if !side.is_finite() || side <= 0. {
         return Err(CharacterError::Camera(
-            "view direction collinear with native upY",
+            "view direction collinear with camera up",
         ));
     }
     let view_projection = Mat4::perspective_rh(
@@ -616,7 +622,7 @@ fn checked_camera(
         extent[0] as f32 / extent[1] as f32,
         near,
         300.,
-    ) * Mat4::look_at_rh(eye, target, Vec3::Y);
+    ) * Mat4::look_at_rh(eye, target, up);
     validate_view_projection(&view_projection)?;
     Ok(view_projection)
 }

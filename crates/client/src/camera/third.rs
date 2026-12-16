@@ -1,7 +1,7 @@
 //! On-foot camera, U3 SDK c8f74c43 PlayerLook.cs:1087-1129,1234-1240,
 //! 1654,1794-1809 and PlayerAnimator.cs:1321-1334,1543-1552.
 //! Controlled by presentation only. Never write the camera yaw back to movement.
-use super::obstruction::safe_distance;
+use super::{lean, obstruction::safe_distance};
 use glam::Vec3;
 use native_engine::{Aabb, PlayerStance, collision::StaticTriangleScene, terrain::HeightField};
 use winit::keyboard::KeyCode;
@@ -30,6 +30,8 @@ pub(crate) struct View {
     pub eye: Vec3,
     pub target: Vec3,
     pub show_body: bool,
+    pub up: Vec3,
+    pub lean_radians: f32,
     pub distance: f32,
     pub constrained: bool,
     pub shoulder: f32,
@@ -45,6 +47,7 @@ const RESUME_DISTANCE: f32 = 0.65;
 pub(crate) struct Follow {
     third: bool,
     auto_first: bool,
+    lean: lean::State,
     selected: f32,
     side: f32,
     height: f32,
@@ -63,6 +66,7 @@ impl Follow {
         Self {
             third: start != Start::First,
             auto_first: false,
+            lean: lean::State::default(),
             selected: side,
             side,
             height: height(PlayerStance::Stand),
@@ -74,13 +78,25 @@ impl Follow {
     pub fn press(&mut self, code: KeyCode) {
         match code {
             KeyCode::KeyH => self.third = !self.third,
-            KeyCode::KeyQ if self.third => self.selected = -1.,
-            KeyCode::KeyE if self.third => self.selected = 1.,
+            KeyCode::KeyQ => self.choose_side(lean::Side::Left),
+            KeyCode::KeyE => self.choose_side(lean::Side::Right),
             _ => {}
         }
     }
 
+    pub fn choose_side(&mut self, side: lean::Side) {
+        if self.third {
+            self.selected = -side.sign();
+            self.lean.shoulder_pressed();
+        }
+    }
+
+    #[cfg(test)]
     pub fn update(&mut self, f: Frame<'_>) -> View {
+        self.update_held(f, None)
+    }
+
+    pub fn update_held(&mut self, f: Frame<'_>, held: Option<lean::Side>) -> View {
         let dt = if f.dt.is_finite() { f.dt.max(0.) } else { 0. };
         self.side += (self.selected - self.side) * (8. * dt).min(1.);
         let desired_height = height(f.stance);
@@ -92,9 +108,12 @@ impl Follow {
                 -yaw.cos() * f.pitch.cos(),
             )
         };
+        let (lean_radians, eye, up) = self.lean.update(&f, held, self.third, dt);
         let first = |constrained, shoulder| View {
-            eye: f.eye,
-            target: f.eye + forward(f.yaw),
+            eye,
+            target: eye + forward(f.yaw) + (up - Vec3::Y) * f.pitch.sin(),
+            lean_radians,
+            up,
             show_body: false,
             distance: 0.,
             constrained,
@@ -143,6 +162,8 @@ impl Follow {
         View {
             eye,
             target: eye + look,
+            up: Vec3::Y,
+            lean_radians,
             show_body: true,
             distance: self.distance,
             constrained: free < REACH,
@@ -171,12 +192,103 @@ mod tests {
     }
 
     #[test]
+    fn first_person_lean_moves_eye_and_rotates_the_rendered_horizon() {
+        for side in [lean::Side::Left, lean::Side::Right] {
+            for hz in [30, 60, 144, 240] {
+                let mut camera = Follow::new(Start::First);
+                camera.choose_side(side);
+                let mut v = camera.update_held(frame(1. / hz as f32), Some(side));
+                assert!(v.lean_radians * side.sign() > 0.);
+                for _ in 1..hz {
+                    v = camera.update_held(frame(1. / hz as f32), Some(side));
+                }
+                let expected = 20. * (1. - (-4_f32).exp());
+                assert!((v.lean_radians.to_degrees() * side.sign() - expected).abs() < 0.0001);
+                assert!(v.eye.x * side.sign() < -0.5 && v.eye.y < 1.75);
+                assert!(v.up.x * side.sign() < -0.3);
+                for extent in [[1920, 1080], [3440, 1440], [1024, 768]] {
+                    let cam =
+                        crate::renderer::validate_player_camera(v.eye, v.target, v.up, extent)
+                            .unwrap();
+                    let horizon = cam.project_point3(v.target + Vec3::X)
+                        - cam.project_point3(v.target - Vec3::X);
+                    assert!(horizon.y * side.sign() < -0.5);
+                }
+                let back = camera.update(frame(1. / hz as f32));
+                assert!(back.lean_radians.abs() < v.lean_radians.abs());
+                for _ in 0..3 * hz {
+                    v = camera.update(frame(1. / hz as f32));
+                }
+                assert_eq!((v.up, v.eye, v.lean_radians), (Vec3::Y, frame(0.).eye, 0.));
+            }
+        }
+    }
+
+    #[test]
+    fn shoulder_tap_is_distinct_from_hold_and_auto_first_uses_roll() {
+        let mut camera = Follow::new(Start::Right);
+        let side = lean::Side::Left;
+        camera.choose_side(side);
+        let tap = camera.update_held(frame(0.06), Some(side));
+        assert_eq!(tap.lean_radians, 0.);
+        assert!(camera.update(frame(0.2)).shoulder < 0.);
+        camera.choose_side(side);
+        let hold = camera.update_held(frame(0.1), Some(side));
+        assert!(hold.show_body && hold.lean_radians > 0. && hold.up == Vec3::Y);
+        let wall = [Aabb {
+            min: [-5., 0., 0.5],
+            max: [5., 3., 0.6],
+        }];
+        let near = camera.update_held(
+            Frame {
+                obstacles: &wall,
+                ..frame(0.1)
+            },
+            Some(side),
+        );
+        assert!(!near.show_body && near.up.x < 0.);
+        camera.press(KeyCode::KeyH);
+        assert!(camera.update_held(frame(0.01), Some(side)).up.x < 0.);
+    }
+
+    #[test]
+    fn lean_rechecks_clearance_at_the_current_heading_even_on_release() {
+        let mut camera = Follow::new(Start::First);
+        let wall = [Aabb {
+            min: [-0.8, 0., -3.],
+            max: [-0.6, 3., 3.],
+        }];
+        let v = camera.update_held(
+            Frame {
+                yaw: std::f32::consts::FRAC_PI_2,
+                obstacles: &wall,
+                ..frame(0.5)
+            },
+            Some(lean::Side::Left),
+        );
+        assert!(v.eye.z < -0.4 && v.up.z < 0.);
+        let blocked = camera.update(Frame {
+            obstacles: &wall,
+            ..frame(0.01)
+        });
+        assert_eq!((blocked.eye, blocked.up), (frame(0.).eye, Vec3::Y));
+        let v = camera.update_held(
+            Frame {
+                obstacles: &wall,
+                ..frame(0.5)
+            },
+            Some(lean::Side::Right),
+        );
+        assert!(v.eye.x > 0.4 && v.up.x > 0.);
+    }
+
+    #[test]
     fn shoulder_framing_keeps_the_middle_free_on_an_ultrawide_screen() {
         for (start, sign) in [(Start::Left, -1.), (Start::Right, 1.)] {
             let v = Follow::new(start).update(frame(1. / 60.));
             assert!(v.show_body && (v.distance - 2.).abs() < 1e-5);
-            let cam =
-                crate::renderer::validate_player_camera(v.eye, v.target, [3440, 1440]).unwrap();
+            let cam = crate::renderer::validate_player_camera(v.eye, v.target, v.up, [3440, 1440])
+                .unwrap();
             let head = cam.project_point3(Vec3::Y * 1.96);
             assert!((head.x * 0.5 + sign * 0.116).abs() < 0.01);
             assert!((head.y * 0.5 - 0.044).abs() < 0.05);

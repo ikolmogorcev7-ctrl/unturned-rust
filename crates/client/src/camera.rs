@@ -170,6 +170,7 @@ pub fn camera_overlaps_solids(
 }
 
 pub(crate) mod character_framing;
+pub(crate) mod lean;
 mod obstruction;
 pub(crate) mod third;
 #[cfg(test)]

@@ -485,3 +485,22 @@ fn masked_loop_fades_in_once_then_preserves_the_base_phase_on_exit() {
         assert_eq!(x(None), start);
     }
 }
+
+#[test]
+fn lean_binds_once_and_does_not_accumulate_in_the_published_pose() {
+    let cache = checked(world_fixture());
+    let mut mesh = select_cycles(&cache, 3, 0, &cycles(&cache), 0).unwrap();
+    let weights = [1., 0., 0., 0., 0., 0., 0.];
+    let neutral = mesh.joint_in_mesh(0).unwrap().to_cols();
+    assert!(mesh.bind_lean(usize::MAX).is_err());
+    mesh.bind_lean(0).unwrap();
+    mesh.set_lean(0.3);
+    mesh.sample_ground(0, 0., weights).unwrap();
+    let tilted = mesh.joint_in_mesh(0).unwrap().to_cols();
+    assert_ne!(tilted, neutral);
+    mesh.sample_ground(0, 0., weights).unwrap();
+    assert_eq!(mesh.joint_in_mesh(0).unwrap().to_cols(), tilted);
+    mesh.set_lean(0.);
+    mesh.sample_ground(0, 0., weights).unwrap();
+    assert_eq!(mesh.joint_in_mesh(0).unwrap().to_cols(), neutral);
+}

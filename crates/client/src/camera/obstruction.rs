@@ -23,6 +23,20 @@ pub(super) fn safe_distance(
     triangles: Option<&StaticTriangleScene>,
     terrain: Option<&HeightField>,
 ) -> f32 {
+    sphere_distance(
+        origin, direction, length, obstacles, triangles, terrain, RADIUS,
+    )
+}
+
+pub(super) fn sphere_distance(
+    origin: Vec3,
+    direction: Vec3,
+    length: f32,
+    obstacles: &[Aabb],
+    triangles: Option<&StaticTriangleScene>,
+    terrain: Option<&HeightField>,
+    radius: f64,
+) -> f32 {
     let bounds = Vec3::from_array(POSITION_LIMITS);
     if !origin.is_finite()
         || origin.abs().cmpgt(bounds).any()
@@ -36,12 +50,12 @@ pub(super) fn safe_distance(
     }
     let center = origin.as_dvec3();
     let delta = direction.as_dvec3() * f64::from(length);
-    let feet = center - DVec3::Y * RADIUS;
-    let Ok(sphere) = Capsule::new(feet.to_array(), 2. * RADIUS, RADIUS) else {
+    let feet = center - DVec3::Y * radius;
+    let Ok(sphere) = Capsule::new(feet.to_array(), 2. * radius, radius) else {
         return 0.;
     };
-    let low = center.min(center + delta) - DVec3::splat(RADIUS);
-    let high = center.max(center + delta) + DVec3::splat(RADIUS);
+    let low = center.min(center + delta) - DVec3::splat(radius);
+    let high = center.max(center + delta) + DVec3::splat(radius);
     let mut nearest = f64::INFINITY;
     for obstacle in obstacles {
         let min = Vec3::from_array(obstacle.min);
@@ -122,7 +136,7 @@ fn terrain_fraction(
                 {
                     continue;
                 }
-                if overlaps_triangle(center, triangle) {
+                if overlaps_triangle(center, triangle, sphere.radius()) {
                     return 0.;
                 }
                 if let Some(hit) = sweep_capsule_triangle(sphere, &triangle, delta.to_array()) {
@@ -137,11 +151,11 @@ fn terrain_fraction(
 // The engine exposes overlap for a BVH, but only a sweep for single terrain
 // triangles. Test the face, then the three closed edges, using the same strict
 // interior tolerance as the native capsule query. HeightField cells have area.
-fn overlaps_triangle(center: DVec3, triangle: [[f32; 3]; 3]) -> bool {
+fn overlaps_triangle(center: DVec3, triangle: [[f32; 3]; 3], radius: f64) -> bool {
     let [a, b, c] = triangle.map(|p| Vec3::from_array(p).as_dvec3());
     let normal = (b - a).cross(c - a);
     let plane = (center - a).dot(normal);
-    let interior = (RADIUS - 1e-9).powi(2);
+    let interior = (radius - 1e-9).powi(2);
     if plane * plane >= interior * normal.length_squared() {
         return false;
     }

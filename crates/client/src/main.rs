@@ -176,12 +176,19 @@ struct Args {
         value_name = "X,Y,Z,TX,TY,TZ"
     )]
     character_observer: Option<Observer>,
-    /// Follow the player. Q / E choose a shoulder, H toggles perspective.
+    /// Follow the player. Tap Q/E to choose a shoulder, hold to lean. H toggles perspective.
     #[arg(long, value_enum, requires = "character_preview")]
     player_view: Option<camera::third::Start>,
     /// Exercise both shoulders and first person during scripted capture.
     #[arg(long, hide = true, requires_all = ["player_view", "player_smoke"])]
     view_smoke: bool,
+    /// Physical left and right lean / shoulder keys.
+    #[arg(long, default_value = "Q,E")]
+    lean_keys: camera::lean::Bindings,
+    #[arg(long, hide=true, requires_all=["player_view","player_smoke"], conflicts_with="view_smoke")]
+    lean_smoke: Option<camera::lean::Side>,
+    #[arg(long, hide = true, requires = "lean_smoke")]
+    lean_release_at: Option<u64>,
     /// Play a pinned gesture, or replace a wave with a salute on tick 30.
     #[arg(long, hide = true, value_enum, requires_all = ["character_preview", "player_smoke"])]
     gesture_smoke: Option<character_capture::world::GestureSmoke>,
@@ -1107,6 +1114,11 @@ impl App {
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         self.geometry.update(&self.world)?;
         let outcome = if let Some(preview) = &mut self.preview {
+            if self.frames == 0
+                && let Some(side) = self.args.lean_smoke
+            {
+                preview.select_shoulder(side);
+            }
             preview.update_camera(
                 camera::third::Frame {
                     feet,
@@ -1120,6 +1132,15 @@ impl App {
                     terrain: self.terrain.as_ref(),
                 },
                 self.args.view_smoke.then_some(self.frames),
+                if self.menu.is_open() {
+                    None
+                } else if self.args.player_smoke {
+                    self.args
+                        .lean_smoke
+                        .filter(|_| self.args.lean_release_at.is_none_or(|t| self.frames < t))
+                } else {
+                    self.args.lean_keys.held(&self.keys)
+                },
             );
             self.menu.draw(r, preview.gesture_ids());
             preview.sample_pose(self.player_ticks, alpha as f32)?;
@@ -1259,7 +1280,7 @@ impl ApplicationHandler for App {
                 .with_title(if self.args.player_smoke {
                     SCRIPTED_TITLE
                 } else if self.args.player_view.is_some() {
-                    "Native Survival | H view | Q/E shoulder | X crouch | Z prone | Click for mouse look"
+                    "Native Survival | H view | Tap for shoulder, hold to lean | X crouch | Z prone | Click for mouse look"
                 } else {
                     "Native Survival | Click: mouse look | WASD: move | Shift: sprint | Space: jump | Esc: quit"
                 })
@@ -1350,6 +1371,12 @@ impl ApplicationHandler for App {
                         return;
                     }
                     let pressed = event.state == ElementState::Pressed;
+                    if pressed
+                        && (is_synthetic || event.repeat)
+                        && self.args.lean_keys.side(key).is_some()
+                    {
+                        return;
+                    }
                     if key == KeyCode::F3 {
                         if self
                             .fps_counter
@@ -1365,12 +1392,14 @@ impl ApplicationHandler for App {
                             .as_ref()
                             .and_then(Preview::held)
                             .is_some_and(|h| h.constrained());
-                        if pressed
-                            && let Some(preview) = &mut self.preview
-                            && let Err(error) = preview.press(key, self.player_ticks)
-                        {
-                            self.fail(event_loop, error);
-                            return;
+                        if pressed && let Some(preview) = &mut self.preview {
+                            if let Some(side) = self.args.lean_keys.side(key) {
+                                preview.select_shoulder(side);
+                            }
+                            if let Err(error) = preview.press(key, self.player_ticks) {
+                                self.fail(event_loop, error);
+                                return;
+                            }
                         }
                         let stance_key = match key {
                             KeyCode::KeyX => Some(StanceKey::Crouch),

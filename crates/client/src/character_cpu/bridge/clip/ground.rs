@@ -29,6 +29,8 @@ pub(in crate::character_cpu::bridge) struct Player {
     gestures: Option<Box<[gestures::Gesture]>>,
     clips: Vec<BoundClip>,
     targets: Vec<Target>,
+    lean_target: Option<usize>,
+    pub(in crate::character_cpu::bridge) lean_radians: f32,
     // At most 64 joint slots in a single clip. None means rest in that clip.
     slots: Vec<Option<u8>>,
     last: Last,
@@ -72,6 +74,8 @@ impl Player {
             clips,
             slots,
             targets,
+            lean_target: None,
+            lean_radians: 0.,
             candidate,
             definition,
             generation: *cache.generation(),
@@ -83,6 +87,16 @@ impl Player {
         player.sample_layered(0, 0., &weights[..bytes.len()], None)?;
         player.last.reused = 0;
         Ok(player)
+    }
+
+    pub(in crate::character_cpu::bridge) fn bind_lean(&mut self, node: usize) -> Result<()> {
+        let slot = self
+            .targets
+            .iter()
+            .position(|t| t.node == node)
+            .ok_or("Lean joint must be a bound cycle target")?;
+        self.lean_target = Some(slot);
+        Ok(())
     }
 
     pub(in crate::character_cpu::bridge) fn sample_layered(
@@ -167,6 +181,14 @@ impl Player {
                     delta
                 }
             };
+            // Always start with this frame's mixed pose. Never accumulate the
+            // correction in the skeleton or re-apply it to camera-space arms.
+            let delta = if self.lean_target == Some(index) && self.lean_radians != 0. {
+                let rotation = glam::Quat::from_rotation_z(self.lean_radians);
+                native(delta.rotate_local(rotation.to_array()), "Lean joint")?
+            } else {
+                delta
+            };
             t.pending = native(
                 delta.blend_local(JointDelta::default(), 0., t.rest, t.unscaled, t.scale),
                 "Ground local",
@@ -191,6 +213,10 @@ impl Player {
             "bound_nodes":self.targets.len(),"evaluated_skins":self.candidate.outputs.len(),
             "reused_samples":self.last.reused
         });
+        if let Some(slot) = self.lean_target {
+            report["lean_joint"] = json!(self.targets[slot].node);
+            report["lean_degrees"] = json!(self.lean_radians.to_degrees());
+        }
         if let Some((slot, time)) = self.last.gesture {
             report["gesture"] = json!({"slot":slot, "time_ticks":time});
         }

@@ -20,7 +20,8 @@ struct Plane {
 
 impl Plane {
     fn new(view: View, size: [u32; 2]) -> Self {
-        let vp = crate::renderer::validate_player_camera(view.eye, view.target, size).unwrap();
+        let vp =
+            crate::renderer::validate_player_camera(view.eye, view.target, view.up, size).unwrap();
         let aspect = f64::from(size[0]) / f64::from(size[1]);
         let near = (0.2499 / 1_f64.hypot(50_f64.to_radians().tan() * aspect.hypot(1.))).min(0.08);
         Self::unproject(view, size, vp.as_dmat4(), near)
@@ -145,7 +146,9 @@ fn near_plane_fits_the_eye_guard_across_formats_and_fields_of_view() {
     assert_eq!(player_near(HD, PLAYER_FOV), Some(0.08));
     for size in [[0, 1080], [1920, 0]] {
         assert!(player_near(size, PLAYER_FOV).is_none());
-        assert!(crate::renderer::validate_player_camera(Vec3::ZERO, -Vec3::Z, size).is_err());
+        assert!(
+            crate::renderer::validate_player_camera(Vec3::ZERO, -Vec3::Z, Vec3::Y, size).is_err()
+        );
     }
     for fov in [0., 180., f32::NAN] {
         assert!(player_near(HD, fov).is_none());

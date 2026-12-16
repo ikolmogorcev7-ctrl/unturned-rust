@@ -141,19 +141,19 @@ fn validate_character_profile(
 enum CharacterInput<'frame, 'data> {
     Legacy(&'frame CharacterFrame<'data>),
     Material(&'frame CharacterFrame<'data>),
-    Player(Option<&'frame CharacterFrame<'data>>),
+    Player(Option<&'frame CharacterFrame<'data>>, Vec3),
 }
 impl<'frame, 'data> CharacterInput<'frame, 'data> {
     fn profile(self) -> CharacterProfile {
         match self {
-            Self::Legacy(_) | Self::Player(_) => CharacterProfile::Legacy,
+            Self::Legacy(_) | Self::Player(..) => CharacterProfile::Legacy,
             Self::Material(_) => CharacterProfile::Material,
         }
     }
     fn frame(self) -> Option<&'frame CharacterFrame<'data>> {
         match self {
             Self::Legacy(frame) | Self::Material(frame) => Some(frame),
-            Self::Player(frame) => frame,
+            Self::Player(frame, _) => frame,
         }
     }
     fn camera(
@@ -163,7 +163,7 @@ impl<'frame, 'data> CharacterInput<'frame, 'data> {
         extent: [u32; 2],
     ) -> std::result::Result<Mat4, character::CharacterError> {
         match self {
-            Self::Player(_) => validate_player_camera(eye, target, extent),
+            Self::Player(_, up) => validate_player_camera(eye, target, up, extent),
             Self::Legacy(_) | Self::Material(_) => character::validate_camera(eye, target, extent),
         }
     }
@@ -955,6 +955,7 @@ impl Renderer {
         geometry: &SceneGeometry,
         eye: Vec3,
         target: Vec3,
+        up: Vec3,
         capture: Option<&Path>,
         frame: Option<&CharacterFrame<'_>>,
     ) -> Result<DrawOutcome> {
@@ -964,7 +965,7 @@ impl Renderer {
             target,
             capture,
             true,
-            Some(CharacterInput::Player(frame)),
+            Some(CharacterInput::Player(frame, up)),
         )
     }
     #[allow(

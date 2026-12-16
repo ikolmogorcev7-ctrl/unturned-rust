@@ -293,13 +293,17 @@ pub(crate) fn prepare_set(
         .zip(set.controller.names())
         .map(|(f, name)| f.read(name))
         .collect::<Result<Vec<_>, _>>()?;
-    bridge::select_cycles(
+    let mut mesh = bridge::select_cycles(
         cache,
         root,
         skin_ordinal,
         &bytes,
         set.controller.initial_slot(),
-    )
+    )?;
+    if let Some(node) = set.lean_joint {
+        mesh.bind_lean(node)?;
+    }
+    Ok(mesh)
 }
 
 pub(crate) fn prepare_ground(

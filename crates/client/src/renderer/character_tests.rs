@@ -509,7 +509,7 @@ fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
     assert!((near - 0.077027).abs() < 0.000002);
     let player = Mat4::perspective_rh(100_f32.to_radians(), aspect, near, 300.);
     for visible in [true, false, true] {
-        let input = CharacterInput::Player(visible.then_some(&frame));
+        let input = CharacterInput::Player(visible.then_some(&frame), Vec3::Y);
         let vp = input.camera(eye, target, extent).unwrap();
         assert_eq!(vp, player);
         assert_eq!(input.frame().is_some(), visible);
@@ -524,7 +524,7 @@ fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
     assert!(player.project_point3(target * near).z.abs() < 1e-6);
     assert!((player.project_point3(target * 300.).z - 1.).abs() < 1e-6);
     assert!(
-        CharacterInput::Player(None)
+        CharacterInput::Player(None, Vec3::Y)
             .camera(eye, eye, extent)
             .is_err()
     );
