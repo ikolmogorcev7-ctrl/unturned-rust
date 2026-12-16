@@ -55,7 +55,7 @@ fn fits([x, y, w, h]: Region) -> bool {
 impl Style {
     fn validate(&self) -> Result<(), String> {
         if self.schema != 1
-            || self.labels.len() > crate::animation_set::MAX_GESTURES
+            || self.labels.len() > crate::animation_set::MAX_OVERLAYS
             || self
                 .buttons
                 .into_iter()

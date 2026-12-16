@@ -4,7 +4,7 @@
 mod contact_probe;
 mod gestures;
 pub(crate) use gestures::GestureSmoke;
-use gestures::Gestures;
+use gestures::PoseControls;
 mod inputs;
 use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
 use crate::camera::third::{Follow, Frame, View};
@@ -110,14 +110,14 @@ impl Cycles {
     fn sample(
         &self,
         mesh: &mut CaptureMesh,
-        layer: Option<&Gestures>,
+        layer: Option<&PoseControls>,
         hands: Option<&FirstTrack>,
         ticks: u64,
         alpha: f32,
     ) -> Result<()> {
         let apply = |mesh: &mut CaptureMesh, weights: &[f32]| -> Result<()> {
             if let Some(layer) = layer {
-                layer.sample(mesh, ticks, alpha, weights)?;
+                layer.sample(mesh, ticks, alpha, weights, hands.is_some())?;
             } else {
                 mesh.sample_ground(ticks, alpha, weights)?;
             }
@@ -150,7 +150,7 @@ pub(crate) struct Preview {
     viewmodel_frames: u64,
     first_track: Option<FirstTrack>,
     ground: Option<Cycles>,
-    gestures: Option<Gestures>,
+    controls: Option<PoseControls>,
     preview_sha256: Option<[u8; 32]>,
     surface: Option<super::surface::PreviewSurface>,
     observer: Observer,
@@ -197,11 +197,11 @@ impl Preview {
             .as_ref()
             .map(|clips| Cycles::new(clips.len()))
             .transpose()?;
-        let mut catalog_gestures = Vec::new();
+        let mut overlays = Vec::new();
         let mut mesh = if let Some(set) = inputs.catalog {
             let mesh = character_cpu::prepare_set(&cache, inputs.root, inputs.ordinal, &set)?;
             ground = Some(Cycles::Configured(set.controller));
-            catalog_gestures = set.gestures;
+            overlays = set.overlays;
             mesh
         } else if let Some(clips) = &inputs.ground {
             character_cpu::prepare_ground(&cache, inputs.root, inputs.ordinal, clips)?
@@ -216,28 +216,32 @@ impl Preview {
                 inputs.run.as_ref(),
             )?
         };
-        let gestures = if let Some((files, roots)) = inputs.gestures {
-            let specs = gestures::legacy(files, roots);
-            Some(Gestures::prepare(
+        if let Some((files, roots)) = inputs.gestures {
+            overlays = gestures::legacy(files, roots).into();
+        }
+        let mut controls = if !overlays.is_empty() {
+            Some(PoseControls::prepare(
                 &cache,
                 &mut mesh,
-                &specs,
+                &overlays,
                 args.gesture_smoke,
                 &args.gesture_key,
+                &args.action_key,
             )?)
-        } else if !catalog_gestures.is_empty() {
-            Some(Gestures::prepare(
-                &cache,
-                &mut mesh,
-                &catalog_gestures,
-                args.gesture_smoke,
-                &args.gesture_key,
-            )?)
-        } else if args.gesture_smoke.is_some() || !args.gesture_key.is_empty() {
-            return Err("Requested gesture without any gesture clips".into());
+        } else if args.gesture_smoke.is_some()
+            || !args.gesture_key.is_empty()
+            || !args.action_key.is_empty()
+        {
+            return Err("Requested an animation without any overlay clips".into());
         } else {
             None
         };
+        if let Some(id) = &args.action_smoke {
+            controls
+                .as_mut()
+                .ok_or("Action requires an animation set")?
+                .play_action(id, 0)?;
+        }
         let surface = inputs
             .surface
             .as_ref()
@@ -278,7 +282,7 @@ impl Preview {
             viewmodel_frames: 0,
             first_track,
             ground,
-            gestures,
+            controls,
             preview_sha256: inputs.preview_sha256,
             surface,
             observer,
@@ -332,20 +336,20 @@ impl Preview {
         if let Some(camera) = &mut self.follow {
             camera.press(code);
         }
-        if let Some(layer) = &mut self.gestures {
+        if let Some(layer) = &mut self.controls {
             layer.press(code, ticks)?;
         }
         Ok(())
     }
 
-    pub(crate) fn clear_gesture(&mut self) {
-        if let Some(layer) = &mut self.gestures {
-            layer.reset();
+    pub(crate) fn clear_pose_action(&mut self) {
+        if let Some(controls) = &mut self.controls {
+            controls.layer.reset();
         }
     }
 
     pub(crate) fn held(&self) -> Option<&crate::held_actions::HeldActions> {
-        self.gestures.as_ref().map(|g| &g.held)
+        self.controls.as_ref().map(|g| &g.layer.held)
     }
 
     pub(crate) fn resolve_pose(
@@ -353,8 +357,8 @@ impl Preview {
         motion: &native_engine::player::MotionState,
         ticks: u64,
     ) -> Result<()> {
-        if let Some(g) = &mut self.gestures {
-            g.resolve(motion, ticks)?;
+        if let Some(g) = &mut self.controls {
+            g.layer.resolve(motion, ticks)?;
         }
         if let Some(vm) = &mut self.viewmodel {
             vm.set_climbing(motion.mode == native_engine::player::MotionMode::Climb);
@@ -362,32 +366,34 @@ impl Preview {
         if let (Some(Cycles::Configured(controller)), Some(track)) =
             (&self.ground, &mut self.first_track)
         {
-            let playing = self
-                .gestures
+            let base = self
+                .controls
                 .as_ref()
-                .map(|g| g.is_playing(ticks))
+                .map(|g| g.layer.hand_base(ticks))
                 .transpose()?
-                .unwrap_or(false);
-            controller.record_first_person(track, motion, playing);
+                .unwrap_or_default();
+            controller.record_first_person(track, motion, base);
         }
         Ok(())
     }
 
     pub(crate) fn gesture_ids(&self) -> &[String] {
-        self.gestures
+        self.controls
             .as_ref()
-            .map_or(&[], |layer| layer.names.as_slice())
+            .map_or(&[], PoseControls::gesture_ids)
     }
 
     pub(crate) fn select_gesture(&mut self, slot: usize, ticks: u64) -> Result<()> {
-        self.gestures
+        self.controls
             .as_mut()
             .ok_or("Missing gesture bank")?
-            .select(slot, ticks)
+            .layer
+            .select_gesture(slot, ticks)?;
+        Ok(())
     }
 
     pub(crate) fn gesture_hint(&self) -> Option<&str> {
-        self.gestures.as_ref().map(|g| g.hint.as_str())
+        self.controls.as_ref().map(|g| g.hint.as_str())
     }
 
     pub(crate) fn update_camera(&mut self, frame: Frame<'_>, script: Option<u64>) {
@@ -456,7 +462,7 @@ impl Preview {
                 .first_track
                 .as_ref()
                 .filter(|_| self.view.is_some_and(|v| !v.show_body));
-            blend.sample(&mut self.mesh, self.gestures.as_ref(), hands, ticks, alpha)?;
+            blend.sample(&mut self.mesh, self.controls.as_ref(), hands, ticks, alpha)?;
         } else {
             self.mesh.sample_pose(ticks, alpha)?;
         }
@@ -622,8 +628,8 @@ impl Preview {
             if let Some(cycles) = &self.ground {
                 sample["clip_names"] = cycles.names();
             }
-            if let Some(layer) = &self.gestures {
-                sample["gesture_names"] = json!(layer.names);
+            if let Some(controls) = &self.controls {
+                controls.describe(&mut sample);
             }
             report["pose_sample"] = sample;
         }

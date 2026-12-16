@@ -10,7 +10,8 @@ use std::path::Path;
 // 64 KiB per encoded clip, at most 4 MiB of inputs. At most 32 base
 // contributions can remain active during interrupted crossfades.
 pub(crate) const MAX_CYCLES: usize = 32;
-pub(crate) const MAX_GESTURES: usize = 32;
+// Gestures, action bodies and optional first-person variants share this budget.
+pub(crate) const MAX_OVERLAYS: usize = 32;
 
 // Derived struct deserializers also accept positional arrays. Require named
 // fields at every level and retain serde's duplicate-key checks.
@@ -41,6 +42,8 @@ struct Catalog {
     cycles: Vec<Named<Cycle>>,
     #[serde(default)]
     gestures: Vec<Named<Gesture>>,
+    #[serde(default)]
+    actions: Vec<Named<Action>>,
 }
 
 #[derive(Deserialize)]
@@ -96,16 +99,56 @@ struct Gesture {
     hold: Option<Named<Hold>>,
 }
 
-pub(crate) struct GestureClip {
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Action {
+    id: String,
+    sha256: String,
+    roots: Vec<u8>,
+    #[serde(default)]
+    first_person_base: HandBase,
+    #[serde(default, deserialize_with = "present")]
+    first_person: Option<Named<HandClip>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HandClip {
+    id: String,
+    sha256: String,
+    roots: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum HandBase {
+    #[default]
+    Motion,
+    Idle,
+}
+
+/// Variants can only be reached through their parent action. Only the leading
+/// gesture entries are selectable by the menu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum OverlayRole {
+    Gesture(Option<Hold>),
+    Action {
+        hands: Option<usize>,
+        base: HandBase,
+    },
+    Hands,
+}
+
+pub(crate) struct OverlayClip {
     pub id: String,
     pub file: ClipFile,
     pub roots: Vec<u32>,
-    pub hold: Option<Hold>,
+    pub role: OverlayRole,
 }
 
 pub(crate) struct AnimationSet {
     pub clips: Vec<ClipFile>,
-    pub gestures: Vec<GestureClip>,
+    pub overlays: Vec<OverlayClip>,
     pub controller: Controller,
 }
 
@@ -154,9 +197,9 @@ impl Controller {
         &self,
         track: &mut GroundBlend<MAX_CYCLES>,
         state: &MotionState,
-        playing: bool,
+        base: HandBase,
     ) {
-        let target = if playing {
+        let target = if base == HandBase::Idle {
             Some(self.choices[GroundMotion::IdleStand as usize][1])
         } else {
             self.choice(state)
@@ -185,9 +228,15 @@ impl AnimationSet {
     fn parse(dir: &Path, bytes: &[u8]) -> Result<Self, String> {
         let Named(catalog): Named<Catalog> =
             serde_json::from_slice(bytes).map_err(|e| format!("Animation set: {e}"))?;
+        let variants = catalog
+            .actions
+            .iter()
+            .filter(|a| a.0.first_person.is_some())
+            .count();
+        let overlay_count = catalog.gestures.len() + catalog.actions.len() + variants;
         if catalog.schema != 1
             || !(1..=MAX_CYCLES).contains(&catalog.cycles.len())
-            || catalog.gestures.len() > MAX_GESTURES
+            || overlay_count > MAX_OVERLAYS
         {
             return Err("Unsupported animation set schema or clip budget".into());
         }
@@ -240,17 +289,43 @@ impl AnimationSet {
             return Err("Incomplete animation rules: add a final fallback".into());
         }
         let choices = choices.map(|row| row.map(|x| x.expect("coverage checked")));
-        let mut gestures = Vec::new();
+        let mut overlays = Vec::with_capacity(overlay_count);
+        let mut push =
+            |id: String, sha256: String, roots: Vec<u8>, role| -> Result<usize, String> {
+                if roots.is_empty() || roots.len() > 255 {
+                    return Err("Invalid overlay branch count".into());
+                }
+                let index = overlays.len();
+                overlays.push(OverlayClip {
+                    file: file(&id, &sha256)?,
+                    id,
+                    roots: roots.into_iter().map(u32::from).collect(),
+                    role,
+                });
+                Ok(index)
+            };
         for Named(g) in catalog.gestures {
-            if g.roots.is_empty() || g.roots.len() > 255 {
-                return Err("Invalid gesture branch count".into());
-            }
-            gestures.push(GestureClip {
-                file: file(&g.id, &g.sha256)?,
-                id: g.id,
-                hold: g.hold.map(|h| h.0),
-                roots: g.roots.into_iter().map(u32::from).collect(),
-            });
+            push(
+                g.id,
+                g.sha256,
+                g.roots,
+                OverlayRole::Gesture(g.hold.map(|h| h.0)),
+            )?;
+        }
+        for Named(a) in catalog.actions {
+            let hands = a
+                .first_person
+                .map(|Named(h)| push(h.id, h.sha256, h.roots, OverlayRole::Hands))
+                .transpose()?;
+            push(
+                a.id,
+                a.sha256,
+                a.roots,
+                OverlayRole::Action {
+                    hands,
+                    base: a.first_person_base,
+                },
+            )?;
         }
         let mut controller = Controller {
             choices,
@@ -262,7 +337,7 @@ impl AnimationSet {
             .retarget(controller.initial_slot() as u8, 0);
         Ok(Self {
             clips,
-            gestures,
+            overlays,
             controller,
         })
     }
@@ -312,32 +387,111 @@ mod tests {
         state.requested_moving = true;
         for _ in 0..4 {
             controller.record(&state);
-            controller.record_first_person(&mut hands, &state, false);
+            controller.record_first_person(&mut hands, &state, HandBase::Motion);
         }
         assert_eq!(hands.sample(1.), controller.sample(1.));
         for _ in 0..2 {
             controller.record(&state);
-            controller.record_first_person(&mut hands, &state, true);
+            controller.record_first_person(&mut hands, &state, HandBase::Idle);
         }
         assert_eq!(&hands.sample(1.).unwrap()[..3], &[0., 0., 1.]);
         assert_eq!(&controller.sample(1.).unwrap()[..3], &[0., 1., 0.]);
-        controller.record_first_person(&mut hands, &state, false);
+        controller.record_first_person(&mut hands, &state, HandBase::Motion);
         assert_eq!(&hands.sample(1.).unwrap()[..3], &[0., 0.25, 0.75]);
         assert_eq!(controller.sample(1.).unwrap()[1], 1.);
     }
 
     #[test]
+    fn load_actions_with_shared_and_distinct_hands_without_gestures() {
+        let hash = "a3".repeat(32);
+        let mut s = test_set();
+        s.as_object_mut().unwrap().remove("gestures");
+        s["actions"] = json!([
+            {"id":"inspect","sha256":hash,"roots":[1]},
+            {"id":"reach","sha256":hash,"roots":[2],"first_person_base":"idle",
+             "first_person":{"id":"reach_view","sha256":hash,"roots":[3,4]}}
+        ]);
+        let a = parse(s).unwrap().overlays;
+        assert_eq!(
+            a[0].role,
+            OverlayRole::Action {
+                hands: None,
+                base: HandBase::Motion
+            }
+        );
+        assert_eq!(
+            a[2].role,
+            OverlayRole::Action {
+                hands: Some(1),
+                base: HandBase::Idle
+            }
+        );
+        assert_eq!(a[1].role, OverlayRole::Hands);
+        assert_eq!(a[1].roots, [3, 4]);
+        assert_eq!(
+            a[1].file.path,
+            Path::new("root").join("anim_reach_view.json")
+        );
+    }
+
+    #[test]
+    fn variants_share_id_and_memory_budgets_and_require_strict_fields() {
+        let hash = "a3".repeat(32);
+        let mut s = test_set();
+        s["actions"] = json!([{"id":"inspect","sha256":hash,"roots":[1],
+            "first_person":{"id":"hand","sha256":hash,"roots":[2]}}]);
+        for (key, value) in [
+            ("id", json!("test")),
+            ("hold", json!({})),
+            ("roots", json!([])),
+            ("first_person", json!(null)),
+            ("first_person_base", json!("walk")),
+            ("first_person", json!(["hands", hash, [2]])),
+        ] {
+            let mut invalid = s.clone();
+            invalid["actions"][0][key] = value;
+            assert!(parse(invalid).is_err());
+        }
+        for (key, value) in [
+            ("id", json!("inspect")),
+            ("id", json!("../x")),
+            ("id", json!("still")),
+            ("sha256", json!("oops")),
+            ("roots", json!([])),
+            ("extra", json!(null)),
+        ] {
+            let mut invalid = s.clone();
+            invalid["actions"][0]["first_person"][key] = value;
+            assert!(parse(invalid).is_err());
+        }
+        s["gestures"] = json!(
+            (0..MAX_OVERLAYS - 2)
+                .map(|i| json!({"id":format!("g{i}"),"sha256":hash,"roots":[1]}))
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(parse(s.clone()).unwrap().overlays.len(), MAX_OVERLAYS);
+        s["gestures"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":"one_more","sha256":hash,"roots":[1]}));
+        assert!(parse(s).err().unwrap().contains("clip budget"));
+    }
+
+    #[test]
     fn hold_is_an_explicit_action_policy() {
         let mut s = test_set();
-        assert!(parse(s.clone()).unwrap().gestures[0].hold.is_none());
+        assert_eq!(
+            parse(s.clone()).unwrap().overlays[0].role,
+            OverlayRole::Gesture(None)
+        );
         s["gestures"][0]["hold"] = json!({"fade_ticks":15,"stance":"crouch"});
         assert_eq!(
-            parse(s.clone()).unwrap().gestures[0].hold,
-            Some(Hold {
+            parse(s.clone()).unwrap().overlays[0].role,
+            OverlayRole::Gesture(Some(Hold {
                 fade_ticks: 15,
                 stance: Some(RequiredStance::Crouch),
                 level_view: false
-            })
+            }))
         );
         for value in [
             json!(null),
@@ -390,7 +544,7 @@ mod tests {
         let mut s = test_set();
         s["cycles"].as_array_mut().unwrap().pop();
         assert!(parse(s).is_err());
-        for (field, n) in [("cycles", MAX_CYCLES), ("gestures", MAX_GESTURES)] {
+        for (field, n) in [("cycles", MAX_CYCLES), ("gestures", MAX_OVERLAYS)] {
             let mut s = test_set();
             s[field] = json!(vec![s[field][0].clone(); n + 1]);
             assert!(parse(s).is_err());

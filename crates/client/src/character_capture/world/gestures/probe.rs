@@ -71,14 +71,15 @@ fn compare_with_uninterrupted_gait() {
         let create = || character_cpu::prepare_ground(&cache, input.root, ordinal, &clips).unwrap();
         let mut plain = create();
         let mut layered = create();
-        let mut layer = Gestures::prepare(&cache, &mut layered, &specs, None, &[]).unwrap();
-        assert!(layer.durations[WAVE] > 30);
+        let mut controls =
+            PoseControls::prepare(&cache, &mut layered, &specs, None, &[], &[]).unwrap();
+        assert!(controls.layer.duration(WAVE) > 30);
         for slot in [1, 2] {
             let mut weights = [0.; 7];
             weights[slot] = 1.;
-            layer.reset();
-            layer.press(KeyCode::KeyG, 0).unwrap();
-            let end = 30 + u64::from(layer.durations[SALUTE]);
+            controls.layer.reset();
+            controls.press(KeyCode::KeyG, 0).unwrap();
+            let end = 30 + u64::from(controls.layer.duration(SALUTE));
             assert!(end <= 3600);
             let mut jump = 0.;
             let mut normal = 0.;
@@ -97,16 +98,16 @@ fn compare_with_uninterrupted_gait() {
                 plain.sample_ground(t, a, weights).unwrap();
                 if eighth == 240 {
                     let before = layered.positions().unwrap().to_vec();
-                    layer.sample(&mut layered, t, a, weights).unwrap();
+                    controls.sample(&mut layered, t, a, weights, false).unwrap();
                     normal = movement(&before, layered.positions().unwrap(), &masks[SALUTE]);
-                    layer.press(KeyCode::KeyJ, 30).unwrap();
-                    layer.sample(&mut layered, t, a, weights).unwrap();
+                    controls.press(KeyCode::KeyJ, 30).unwrap();
+                    controls.sample(&mut layered, t, a, weights, false).unwrap();
                     jump = movement(&before, layered.positions().unwrap(), &masks[SALUTE]);
                 }
                 if eighth == 248 {
-                    layer.clock.stop(WAVE, 31).unwrap();
+                    controls.layer.stop(WAVE, 31).unwrap();
                 }
-                layer.sample(&mut layered, t, a, weights).unwrap();
+                controls.sample(&mut layered, t, a, weights, false).unwrap();
                 let base = plain.positions().unwrap();
                 let pose = layered.positions().unwrap();
                 if eighth > end * 8 {

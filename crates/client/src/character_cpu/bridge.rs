@@ -141,10 +141,10 @@ impl CaptureMesh {
         player.sample_layered(ticks, alpha, weights.as_ref(), None)
     }
 
-    pub(crate) fn install_gestures(
+    pub(crate) fn install_overlays(
         &mut self,
         cache: &PositionOnlyCharacterCache,
-        files: &[crate::animation_set::GestureClip],
+        files: &[crate::animation_set::OverlayClip],
         masks: &[Vec<bool>],
     ) -> Result<Vec<u32>> {
         let MeshOutput::Ground(player) = &mut self.output else {
@@ -156,7 +156,13 @@ impl CaptureMesh {
             .collect::<Result<Vec<_>>>()?;
         let data: Vec<_> = bytes.iter().map(Vec::as_slice).collect();
         let selection: Vec<_> = masks.iter().map(Vec::as_slice).collect();
-        let fades: Vec<_> = files.iter().map(|g| g.hold.map(|h| h.fade_ticks)).collect();
+        let fades: Vec<_> = files
+            .iter()
+            .map(|g| match g.role {
+                crate::animation_set::OverlayRole::Gesture(Some(h)) => Some(h.fade_ticks),
+                _ => None,
+            })
+            .collect();
         player.bind_bank(cache, &data, &selection, &fades)
     }
 

@@ -4,10 +4,12 @@ mod camera;
 mod character_capture;
 mod character_cpu;
 mod fps_counter;
+mod gesture_clock;
 mod gesture_menu;
 mod ground_motion;
 mod held_actions;
 mod locomotion_probe;
+mod pose_layer;
 mod projection;
 mod renderer;
 mod scene;
@@ -186,6 +188,13 @@ struct Args {
     /// Assign a gesture by ID, e.g. --gesture-key F5=greet. May be repeated.
     #[arg(long, requires = "character_preview")]
     gesture_key: Vec<String>,
+    /// Bind an animation action outside the gesture menu, e.g. --action-key F5=inspect.
+    #[arg(long, requires = "character_preview")]
+    action_key: Vec<String>,
+    /// Trigger a non-menu action at the start of a deterministic capture.
+    #[arg(long, hide=true, requires_all=["character_preview", "player_smoke"],
+          conflicts_with_all=["gesture_smoke", "gesture_menu_smoke"])]
+    action_smoke: Option<String>,
     /// Hold to show installed gestures. Left click selects, release cancels. Default C.
     #[arg(long, value_enum, ignore_case = true, requires = "character_preview")]
     gesture_menu_key: Option<gesture_menu::Binding>,
@@ -1202,8 +1211,12 @@ impl App {
                 "Airborne"
             }
         );
-        if let Some(hint) = self.preview.as_ref().and_then(Preview::gesture_hint) {
-            let _ = write!(title, " | Hold {:?} for gestures", self.menu_binding());
+        if let Some(preview) = &self.preview
+            && let Some(hint) = preview.gesture_hint()
+        {
+            if !preview.gesture_ids().is_empty() {
+                let _ = write!(title, " | Hold {:?} for gestures", self.menu_binding());
+            }
             title.push_str(hint);
         }
         window.set_title(&title);
@@ -1307,7 +1320,7 @@ impl ApplicationHandler for App {
                 if !self.args.player_smoke
                     && let Some(preview) = &mut self.preview
                 {
-                    preview.clear_gesture();
+                    preview.clear_pose_action();
                 }
                 self.keys.clear();
                 self.jump_pending = false;

@@ -1,6 +1,5 @@
 //! Character presentation for live scenes and optional snapshot diagnostics.
 mod artifact;
-mod gesture_clock;
 mod gesture_mask;
 mod image;
 #[cfg(test)]

@@ -33,6 +33,9 @@ impl HeldActions {
     fn rule(&self) -> Option<Hold> {
         self.active.and_then(|(i, _)| self.rules[i])
     }
+    pub fn busy(&self) -> bool {
+        self.active.is_some() || self.pending.is_some()
+    }
     pub fn level_view(&self) -> bool {
         self.rule().is_some_and(|h| h.level_view)
     }

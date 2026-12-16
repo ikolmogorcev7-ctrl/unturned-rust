@@ -128,7 +128,7 @@ impl Player {
         }
         if files.len() != selected.len()
             || files.len() != fades.len()
-            || !(1..=crate::animation_set::MAX_GESTURES).contains(&files.len())
+            || !(1..=crate::animation_set::MAX_OVERLAYS).contains(&files.len())
         {
             return Err("Invalid gesture bank size".into());
         }
