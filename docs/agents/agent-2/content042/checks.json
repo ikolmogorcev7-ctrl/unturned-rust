@@ -1,0 +1,330 @@
+{
+  "task": "CONTENT-042",
+  "branch": "codex/agent-2-content",
+  "base": "47f3ed448e07ea5f7e2f21ac01e75e75288c4e9348ff2e4cf4f2cd2b2f460b9a",
+  "previous_head": "af9a6626e7e5890f00783aaf9b31f0341facbf685da9ce714f791c27d30d1ee2",
+  "scope": "Source audit of self-use of ordinary food, synthetic examples, existing Rust tests",
+  "sdk": {
+    "pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "files": {
+      "Assets/Runtime/Assembly-CSharp/Unturned/UnturnedNexus.cs": {
+        "bytes": 10534,
+        "git_blob": "90c6bb1136572ab8138e2ac811d4a15d3439d203",
+        "sha256": "984dcd5a6b3bb25b2d753e2e4ff5fa36e7c045ca70f41f51460840d293f69598"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemAsset.cs": {
+        "bytes": 79922,
+        "git_blob": "d455712f2c09c5ba8ece5e517931244e152b7bb6",
+        "sha256": "c0814fd7ea14efa52e75c876e7d31f3cf5a7c1effe7d3ef27261afa37accd595"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemFoodAsset.cs": {
+        "bytes": 440,
+        "git_blob": "cc0d55190bce18a8406b100c82cbf85fa387be1e",
+        "sha256": "cf853898a23ac0118a6886b1b83c2b966252aacd687e1c5a4d8be658f0421990"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemConsumeableAsset.cs": {
+        "bytes": 10725,
+        "git_blob": "51747fbb8032b76f2224918987aa80f6dd81c9dd",
+        "sha256": "33ba7d5d3a99b6d34e6605cbbf8cd112beb5fac28557e6752ee7d121fa1b9a69"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/SkinAsset.cs": {
+        "bytes": 8262,
+        "git_blob": "0b5aadbb3e9abc060331ce159fb73c7aa23ed8ed",
+        "sha256": "343d902f523b5d1eef96762d8d8f94e251e82d456c7d994dc782502d1aeb73d0"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerEquipment.cs": {
+        "bytes": 100788,
+        "git_blob": "8c083e9c8c903fc76412f1c596dd205419abd0f1",
+        "sha256": "683af0d6a0894558cd003f0d0c04fdea8c8be0c5e02728211a634487f0547f5c"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerInput.cs": {
+        "bytes": 65244,
+        "git_blob": "6a65871b4aefbb5b80c61367c38e1dd0dd5643d5",
+        "sha256": "cadb49bd594e08405cca67ca5714e01a0b7292c60aeacfd8a153c3d6b4ed0511"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLife.cs": {
+        "bytes": 76426,
+        "git_blob": "0da8345d545c2be6cf897c670b66cc22e5d7aaa3",
+        "sha256": "f6dba26156e651aa7e2c0b95c6f473e1d9df1792c3d15f0ef60d6d50bf20c884"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerStance.cs": {
+        "bytes": 28433,
+        "git_blob": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "sha256": "9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Useable/UseableConsumeable.cs": {
+        "bytes": 14583,
+        "git_blob": "2aa75ee1d30a1187f999b6d5ee3d37d5d0d3a40c",
+        "sha256": "08bcbbc245703b4a55bc9bc7b45da528123c0dc09a37a3f8e40e4eabfca53725"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Useable/Useable.cs": {
+        "bytes": 1709,
+        "git_blob": "2d8804857c330a190e87b7a12008f1c1535e4504",
+        "sha256": "cb6cee09eb6419b212fc5a77c7b726946944ea1735d530594adbcb3645683cdf"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs": {
+        "bytes": 58318,
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs": {
+        "bytes": 4470,
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta": {
+        "bytes": 23025,
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Idle/Animation.fbx.meta": {
+        "bytes": 25385,
+        "git_blob": "1e6e326085bea06c7c62d6a56c2fdaaa18f21edc",
+        "sha256": "e6f2b5cf21722acc492f4e5b9ed7842cf5aff688866c8277fef57c8b5270be5e"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Move/Animation.fbx.meta": {
+        "bytes": 16828,
+        "git_blob": "1435d3b507bfb287c50ac91b9cd77d4dcd194db2",
+        "sha256": "ed4ab1a4c6f34f1325b721fe1c13bf1d7975df399f5eadb5f9768c8b299ff011"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/NPC/Animation.fbx.meta": {
+        "bytes": 33432,
+        "git_blob": "64f1c05e638300841ffef6fad003ce660b4c0fa1",
+        "sha256": "88a96b3354e6746892faf33958843fd4a6536007e8d677f3f6d055520064b63a"
+      },
+      "Assets/Game/Sources/Animations/Characters/Human/Basic/Punch/Animation.fbx.meta": {
+        "bytes": 9082,
+        "git_blob": "dad06a1409a8164330bf9b34488ec2220b35a65d",
+        "sha256": "97dbb810650efa6178a33483816d67184690e2cd897cd1c0d5187fa2d542851e"
+      }
+    },
+    "inventory": {
+      "tracked_asset_paths": 5184,
+      "dat": 0,
+      "anim": 0,
+      "animations_prefab": 0,
+      "basic_fbx_meta": 5,
+      "basic_internal_id_exact_name_counts": {
+        "Equip": 0,
+        "Use": 0,
+        "Aid": 0,
+        "Idle_Stand": 3,
+        "Gesture_Wave": 1
+      }
+    }
+  },
+  "finding": {
+    "asset_type": "Food",
+    "useable_type": "Consumeable",
+    "roles": [
+      "Equip",
+      "Use",
+      "Aid"
+    ],
+    "scope_mode": "USE",
+    "duration_source": "GetAnimationLength(Use) at equip, scaled, First if present, otherwise Third",
+    "eligibility": "isUsing and elapsed real time strictly greater than useTime on a simulation check",
+    "primary_release_cancels": false,
+    "server_effect": "server veto precedes nutrition and consumption but follows shared changes",
+    "animation_set_v1": {
+      "conditional_visual_fit": "once",
+      "first_person_base": "idle",
+      "body_base": "motion",
+      "recursive_roots": [
+        "Left_Shoulder",
+        "Right_Shoulder"
+      ],
+      "additional_sdk_roots_when_item_model_present": [
+        "Spine_Hook",
+        "item transform"
+      ],
+      "skull_selected": false,
+      "independent_game_rule_required": true
+    },
+    "verified_item_clip_seconds": null,
+    "verified_item_guid": null,
+    "verified_item_masks_for_specific_rig": null
+  },
+  "checks": {
+    "sdk_anchor_counts": {
+      "UnturnedNexus": 2,
+      "Bundles/ItemAsset": 6,
+      "Bundles/ItemFoodAsset": 1,
+      "Bundles/ItemConsumeableAsset": 6,
+      "Bundles/SkinAsset": 2,
+      "Player/PlayerEquipment": 45,
+      "Player/PlayerInput": 5,
+      "Player/PlayerLife": 2,
+      "Player/PlayerStance": 1,
+      "Useable/UseableConsumeable": 32,
+      "Useable/Useable": 4,
+      "Player/PlayerAnimator": 18,
+      "Characters/CharacterAnimator": 23
+    },
+    "sdk_anchors": 147,
+    "strict_comparison_mutation_rejected": true,
+    "rust": {
+      "passed": 37,
+      "filtered": 459,
+      "failed": 0,
+      "ignored": 0,
+      "by_filter": {
+        "animation_set::tests::": 7,
+        "character_capture::world::gestures::tests::": 3,
+        "character_cpu::bridge::tests::ground::": 13,
+        "gesture_clock::tests::": 11,
+        "pose_layer::tests::": 3
+      },
+      "sorted_tests_sha256": "20304732e9a80b9c66891439143c77c88fc89755904d171c419974c59d5559cf"
+    },
+    "synthetic_arithmetic": {
+      "equip_seconds": 0.25,
+      "input_rate_seconds_f32": 0.07999999821186066,
+      "equip_frames": 4,
+      "use_length_seconds": 1,
+      "use_speed": 2,
+      "remembered_seconds": 0.5,
+      "after_speed_change_if_requeried": 1,
+      "first_animator_absent": 1.5,
+      "first_exists_use_missing": 0,
+      "zero_speed": 0,
+      "negative_speed": -0.5,
+      "no_animators": 0,
+      "clock": {
+        "started_s": 4,
+        "before_equal_after_repeat_s": [
+          4.499999523162842,
+          4.5,
+          4.500000476837158,
+          4.500000476837158,
+          5
+        ],
+        "eligible_once_s": [
+          4.500000476837158
+        ],
+        "before_and_equal_s": [],
+        "late_check_s": [
+          4.875
+        ],
+        "missing_first_clip_first_eligible_s": [
+          4.125
+        ],
+        "negative_speed_eligible_s": [
+          4
+        ]
+      },
+      "nutrition": {
+        "inputs_food_water_quality_current_food": [
+          [
+            20,
+            12,
+            75,
+            97
+          ],
+          [
+            12,
+            20,
+            75,
+            97
+          ],
+          [
+            20,
+            12,
+            75,
+            100
+          ]
+        ],
+        "delta_food_and_water_request": [
+          [
+            3,
+            3
+          ],
+          [
+            3,
+            15
+          ],
+          [
+            0,
+            0
+          ]
+        ]
+      }
+    },
+    "proposed_policy_only": {
+      "columns": [
+        "starts",
+        "completed_checks",
+        "authorized_nutrition_batches",
+        "equipment_revision"
+      ],
+      "cases": {
+        "no_render": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "before_and_equal": [
+          1,
+          0,
+          0,
+          1
+        ],
+        "camera_and_repeat": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "release_busy": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "visual_cancel": [
+          1,
+          1,
+          1,
+          1
+        ],
+        "same_asset_new_equip": [
+          1,
+          0,
+          0,
+          2
+        ],
+        "server_veto": [
+          1,
+          1,
+          0,
+          1
+        ],
+        "no_step_after_deadline": [
+          1,
+          0,
+          0,
+          1
+        ]
+      }
+    },
+    "command": "./tools/dev.ps1 -Agent 2 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','animation_set::tests::','pose_layer::tests::','gesture_clock::tests::','character_capture::world::gestures::tests::','character_cpu::bridge::tests::ground::')",
+    "local_script_sha256": {
+      "inputs.py": "a6e0aa80e4f1481f3555ea8bc46be0204d0ef5d9b147a067aadf77ccc8677ee9",
+      "timing.py": "2a7c2a8193dd44c8fde588082dbdf1c67f5864872a74a54d710795fd4eaaa347",
+      "anchors.py": "900e97469f78ca2aff773221a1fefc77e43045693a8e732ab4c1c5744b8bf7f4"
+    }
+  },
+  "not_run": [
+    "Unity",
+    "real item data or clip import",
+    "GPU",
+    "network",
+    "release",
+    "workspace checks locally"
+  ],
+  "return_before": [
+    "ANI-03 item interaction and event authority",
+    "ANI-04 mass loading and bank replacement"
+  ]
+}
