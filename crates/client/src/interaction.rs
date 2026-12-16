@@ -29,45 +29,29 @@ impl Binding {
             Self::P => KeyCode::KeyP,
         }
     }
-    pub fn label_id(self) -> &'static str {
+    fn climb_label(self) -> Label {
         match self {
-            Self::F => "climb_f",
-            Self::P => "climb_p",
-        }
-    }
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::F => "Climb [F]",
-            Self::P => "Climb [P]",
+            Self::F => Label {
+                id: "climb_f",
+                text: "Climb [F]",
+            },
+            Self::P => Label {
+                id: "climb_p",
+                text: "Climb [P]",
+            },
         }
     }
 }
 
-/// A visible interaction prompt. The selected collider can outlive a camera
-/// frame, but its projection cannot. See PlayerInteract:300–309,552–584 and
-/// PlayerUI:900–922. Tutorial provides the transform origin for each section.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub(crate) struct Hint {
-    pub key: Binding,
-    pub anchor_px: [f32; 2],
-}
+mod prompt;
+use prompt::Target;
+pub(crate) use prompt::{Hint, Label};
 
-impl Hint {
-    fn project(key: Binding, ladder: &LadderVolume, camera: View, size: [u32; 2]) -> Option<Self> {
-        let vp =
-            crate::renderer::validate_player_camera(camera.eye, camera.target, camera.up, size)
-                .ok()?;
-        let clip = vp * Vec3::from_array(ladder.anchor()).extend(1.);
-        if !clip.is_finite() || clip.w <= 0. || clip.z < 0. || clip.z > clip.w {
-            return None;
-        }
-        let [w, h] = size.map(|n| n as f32);
-        let anchor_px = [
-            (1. + clip.x / clip.w) * w * 0.5,
-            (1. - clip.y / clip.w) * h * 0.5,
-        ];
-        Some(Self { key, anchor_px })
-    }
+#[derive(Clone, Copy)]
+struct Hover {
+    view: View,
+    hit: LadderHit,
+    center: Vec3,
 }
 
 #[derive(Clone, Copy)]
@@ -81,7 +65,7 @@ pub(crate) struct Interaction {
     focus: Option<Focus>,
     held: bool,
     pending: Option<Focus>,
-    hovered: Option<(View, LadderHit)>,
+    hovered: Option<Hover>,
     sampled: Option<Instant>,
     suspended: bool,
 }
@@ -123,6 +107,7 @@ struct Entry {
     feet: [f32; 3],
     yaw: f32,
 }
+const RAY_RADIUS: f64 = 0.00001;
 const REACH: f32 = 4.;
 const RADIUS: f64 = PLAYER_HALF_WIDTH as f64;
 
@@ -153,8 +138,32 @@ impl Scene<'_> {
             (view.target - view.eye).to_array(),
             if view.show_body { 6. } else { REACH },
         )?;
-        self.clear(view.eye, Vec3::from_array(focus.point), 0.00001)
+        self.clear(view.eye, Vec3::from_array(focus.point), RAY_RADIUS)
             .then_some(focus)
+    }
+
+    fn sample(&self, player: &Player, view: View) -> Option<Hover> {
+        let hit = self.hover(player, view)?;
+        let volume = &self.ladders[hit.ladder_index];
+        let target = Target::from_box(volume.center(), volume.axes(), volume.half_extents());
+        // Ladder triggers are separate from solid scene geometry. Sample the
+        // exposed span here, never in the render loop or the activation path.
+        let center = target.exposed_center(
+            Vec3::from_array(hit.point),
+            Vec3::from_array(hit.normal),
+            |origin, dir, length| {
+                sphere_distance(
+                    origin,
+                    dir,
+                    length,
+                    self.boxes,
+                    Some(self.triangles),
+                    Some(self.terrain),
+                    RAY_RADIUS,
+                )
+            },
+        );
+        Some(Hover { view, hit, center })
     }
 
     fn entry(&self, player: &Player, view: View) -> Option<Entry> {
@@ -182,7 +191,7 @@ impl Scene<'_> {
         let contact = ladder.sphere_contact(eye.to_array(), hit.point, RADIUS)?;
         let target = Vec3::from_array(hit.point);
         let swept = eye + (target - eye).try_normalize()? * contact;
-        if !self.clear(eye, target, 0.00001) || !self.clear(eye, swept, RADIUS) {
+        if !self.clear(eye, target, RAY_RADIUS) || !self.clear(eye, swept, RADIUS) {
             return None;
         }
 
@@ -201,7 +210,7 @@ impl Scene<'_> {
         if self.terrain.height_at(base.x, base.z)? > base.y + 0.01
             || self.boxes.iter().any(|b| clearance.overlaps_aabb(b))
             || self.triangles.first_overlap_capsule(&clearance).is_some()
-            || !self.clear(target, base + Vec3::Y * (0.5 * height), 0.00001)
+            || !self.clear(target, base + Vec3::Y * (0.5 * height), RAY_RADIUS)
         {
             return None;
         }
@@ -278,10 +287,14 @@ impl App {
         // PlayerInteract refreshes focus at >100 ms intervals. Stance,
         // cursor and physical reach can change between those samples.
         if self.interaction.sample_due(now) {
-            self.interaction.hovered = scene.hover(&self.player, view).map(|hit| (view, hit));
+            self.interaction.hovered = scene.sample(&self.player, view);
             self.interaction.sampled = Some(now);
         }
-        let (sampled_view, hit) = self.interaction.hovered?;
+        let Hover {
+            view: sampled_view,
+            hit,
+            center,
+        } = self.interaction.hovered?;
         if !self.interaction_enabled() {
             return None;
         }
@@ -293,8 +306,8 @@ impl App {
             index,
         });
         Hint::project(
-            self.args.interact_key,
-            &scene.ladders[index],
+            self.args.interact_key.climb_label(),
+            center,
             view,
             self.renderer.as_ref()?.dimensions(),
         )
@@ -351,47 +364,84 @@ mod tests {
         }
     }
     #[test]
-    fn prompt_follows_transform_on_every_frame_with_both_cameras() {
-        let mut section = ladder();
+    fn prompt_follows_world_center_on_every_frame_with_both_cameras() {
+        let center = Vec3::new(0., 2., 0.);
+        let label = Label {
+            id: "open",
+            text: "Open [F]",
+        };
         for third in [false, true] {
             for size in [[1280, 720], [3440, 1440], [1281, 721]] {
                 let [w, h] = size.map(|n| n as f32);
                 let eye = Vec3::new(0., 2., 3.);
                 let centered = view(eye, -Vec3::Z, third);
-                let project = |v| Hint::project(Binding::P, &section, v, size).unwrap();
+                let project = |v| Hint::project(label, center, v, size).unwrap();
                 let origin = project(centered);
-                assert_eq!(origin.key, Binding::P);
-                assert_eq!(origin.anchor_px, [w / 2., h / 2.]);
+                assert_eq!(origin.label, label);
+                assert_eq!(origin.center_px, [w / 2., h / 2.]);
                 let pan = view(eye, Vec3::new(0.1, 0., -1.), third);
-                assert!(project(pan).anchor_px[0] < w / 2.);
+                assert!(project(pan).center_px[0] < w / 2.);
                 let tilt = view(eye, Vec3::new(0., 0.1, -1.), third);
-                assert!(project(tilt).anchor_px[1] > h / 2.);
+                assert!(project(tilt).center_px[1] > h / 2.);
                 let mut rolled = centered;
                 rolled.up = Vec3::X;
                 rolled.eye.x = 0.3;
                 rolled.target.x = 0.3;
-                assert!(project(rolled).anchor_px[1] > h / 2.);
+                assert!(project(rolled).center_px[1] > h / 2.);
             }
         }
         let v = view(Vec3::new(0., 2., 3.), -Vec3::Z, false);
-        assert!(Hint::project(Binding::F, &section, v, [0, 720]).is_none());
-        assert!(
-            Hint::project(Binding::F, &section, view(v.eye, Vec3::Z, true), [800, 600]).is_none()
-        );
-        // Collider centre and transform are distinct in the scene contract.
-        section = LadderVolume::new(
-            [0., 2.5, 0.],
-            section.center(),
-            [0.575, 0.075, 2.],
+        assert!(Hint::project(label, center, v, [0, 720]).is_none());
+        assert!(Hint::project(label, center, view(v.eye, Vec3::Z, true), [800, 600]).is_none());
+    }
+    #[test]
+    fn sample_excludes_buried_part_and_ignores_offset_pivot_and_aim_height() {
+        let (terrain, triangles, _) = setup();
+        let ladders = [LadderVolume::new(
+            [0., -0.5, 0.],
+            [0., 1., 0.],
+            [0.575, 0.075, 3.],
             [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]],
         )
-        .unwrap();
-        assert!(
-            Hint::project(Binding::F, &section, v, [800, 600])
-                .unwrap()
-                .anchor_px[1]
-                < 300.
+        .unwrap()];
+        let scene = Scene {
+            ladders: &ladders,
+            boxes: &[],
+            triangles: &triangles,
+            terrain: &terrain,
+        };
+        for z in [-3., 3.] {
+            let player = Player::spawn([0., 0., z]);
+            let eye = Vec3::new(0., 1.6, z);
+            for aim in [Vec3::new(0.3, 0.5, 0.), Vec3::new(-0.2, 3., 0.)] {
+                let sample = scene.sample(&player, view(eye, aim - eye, false)).unwrap();
+                assert!(
+                    sample.center.distance(Vec3::new(0., 2., 0.)) < 0.002,
+                    "{:?}",
+                    sample.center
+                );
+            }
+        }
+    }
+    #[test]
+    fn rotated_object_uses_its_own_span_between_floor_and_ceiling() {
+        let target = Target::from_box(
+            [3., 4., 5.],
+            [[0., -1., 0.], [1., 0., 0.], [0., 0., 1.]],
+            [3., 1., 0.5],
         );
+        for y in [3., 4., 5.] {
+            let point = Vec3::new(4., y, 4.7);
+            assert_eq!(
+                target.exposed_center(point, Vec3::X, |_, _, distance| distance),
+                Vec3::new(3., 4., 5.)
+            );
+            let center = target.exposed_center(point, Vec3::X, |origin, dir, distance| {
+                assert_eq!(origin, Vec3::new(4., y, 5.));
+                distance.min(if dir.y > 0. { 6. - y } else { y - 2.5 })
+            });
+            assert_eq!(center, Vec3::new(3., (6. + 2.5) * 0.5, 5.));
+        }
     }
     fn setup() -> (HeightField, StaticTriangleScene, [LadderVolume; 1]) {
         (
@@ -602,6 +652,6 @@ mod tests {
         assert!(i.focus.is_none() && i.pending.is_none());
         assert_eq!(Binding::default().key(), KeyCode::KeyF);
         assert_eq!(Binding::P.key(), KeyCode::KeyP);
-        assert_eq!(Binding::P.label(), "Climb [P]");
+        assert_eq!(Binding::P.climb_label().text, "Climb [P]");
     }
 }

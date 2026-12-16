@@ -94,8 +94,8 @@ pub(super) fn draw(
     }
 }
 
-// SDK c8f74c43 PlayerUI:498,538,913–922,2307–2314. The top of
-// the panel follows the transform even when it crosses a viewport edge.
+// Keep the SDK panel style and dimensions. Scale about the projected
+// center of the target, including when part of the panel leaves the screen.
 pub(super) fn hint(
     dst: &mut Vec<Item>,
     size: [u32; 2],
@@ -104,12 +104,13 @@ pub(super) fn hint(
     theme: Option<&Theme>,
 ) {
     let extent = size.map(|n| n as f32);
-    let [x, y] = hint.anchor_px;
+    let [x, y] = hint.center_px;
+    let (width, height) = (200. * scale, 50. * scale);
     let rect = Rect {
-        x: (x - 100. * scale).round(),
-        y: (y + 10. * scale).round(),
-        width: 200. * scale,
-        height: 50. * scale,
+        x: (x - width * 0.5).round(),
+        y: (y - height * 0.5).round(),
+        width,
+        height,
     };
     if rect.x >= extent[0]
         || rect.y >= extent[1]
@@ -121,7 +122,7 @@ pub(super) fn hint(
     let area = [rect.x, rect.y, rect.width, rect.height];
     if let Some(t) = theme {
         dst.push(sprite(extent, area, t.style.buttons[0], WHITE, 9. * scale));
-        if let Some(label) = label_sprite(extent, rect, t, hint.key.label_id(), scale) {
+        if let Some(label) = label_sprite(extent, rect, t, hint.label.id, scale) {
             dst.push(label);
             return;
         }
@@ -129,7 +130,7 @@ pub(super) fn hint(
         dst.push(packet(extent, area, [0., 0., 0., 0.75], 9. * scale, 0.));
     }
     // Old profiles and minimal, unthemed clients remain usable.
-    fallback_label(dst, extent, &rect, hint.key.label(), FONT);
+    fallback_label(dst, extent, &rect, hint.label.text, FONT);
 }
 
 fn fallback_label(dst: &mut Vec<Item>, extent: [f32; 2], b: &Rect, name: &str, fg: Ink) {
@@ -283,7 +284,11 @@ mod tests {
     use super::*;
     #[test]
     fn prompt_size_is_independent_of_resolution_and_not_pinned_to_screen_edges() {
-        use crate::interaction::{Binding, Hint};
+        use crate::interaction::{Hint, Label};
+        let label = Label {
+            id: "open",
+            text: "Open [F]",
+        };
         let mut out = Vec::with_capacity(3);
         for size in [[1280, 720], [3440, 1440]] {
             for scale in [0.5, 1., 1.5, 2.] {
@@ -292,8 +297,8 @@ mod tests {
                     &mut out,
                     size,
                     Hint {
-                        key: Binding::P,
-                        anchor_px: [25., 160.],
+                        label,
+                        center_px: [25., 160.],
                     },
                     scale,
                     None,
@@ -304,7 +309,7 @@ mod tests {
                     actual,
                     [
                         25. - 100. * scale,
-                        160. + 10. * scale,
+                        (160. - 25. * scale).round(),
                         200. * scale,
                         50. * scale
                     ]
@@ -316,8 +321,8 @@ mod tests {
             &mut out,
             [800, 600],
             Hint {
-                key: Binding::F,
-                anchor_px: [920., 300.],
+                label,
+                center_px: [920., 300.],
             },
             1.,
             None,
