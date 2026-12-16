@@ -2,6 +2,8 @@
 
 Task: CONTENT-037
 
+**Завершено в INT037, PR №74. Повторно не выполнять.**
+
 Агент №2, codex/agent-2-content. Начни по сообщению ведущего с полным проверенным SHA. В своей рабочей копии сверь текущую ветку и чистоту, AGENTS, CONTRIBUTING, TASKS, STATUS, PROGRESS и границы tools/agent-scopes.json. Используй свой номер агента для tools/dev.ps1, включая -EnvironmentProbe. Только fast-forward к переданному коммиту. При расхождении базы сообщи ведущему.
 
 ## Задача

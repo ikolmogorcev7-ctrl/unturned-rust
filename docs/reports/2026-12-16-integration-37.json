@@ -1,0 +1,50 @@
+{
+  "schema": 1,
+  "task": "INT037",
+  "date": "2026-12-16",
+  "base": "99d78046dd2ef01d645c50844a3f904cd81ad66c938d8a97e4c15311a2929db1",
+  "worker_base": "372ac82f14f804b6d8337d2dcaffde4e350b37925fa6eec3d6d55700f96fcc1d",
+  "merged": [
+    {
+      "pr": 74,
+      "head": "ce366732f442894c2e42a2510bc8caf08510e8a6b5239474bdbeb30f9af13bc7",
+      "ci": 49685578097,
+      "ready_ci": 49703214270,
+      "merge": "10c6d544f63c93834d4910d7d595106ddf6c57e9d0327a0d4dde071bf5616049",
+      "runs": [
+        49704049063
+      ],
+      "tree": "46fbd73df9d5dfd4c867cc3c12140d923448cb981ee6f361e64971798dc492bb"
+    },
+    {
+      "pr": 75,
+      "head": "1c5b893261fa9d7a4c4fdfcdbbd6b3fb780b1398e64f22b2aa945e3d78812a0a",
+      "ci": 49686747964,
+      "ready_ci": 49703218160,
+      "merge": "529ca8aefd2800fb510f4d9cbd8cbe177f26edf5200089b8f29df7f56125ba21",
+      "runs": [
+        49704822635,
+        49704812586
+      ]
+    }
+  ],
+  "candidate": "c1417048bae38561a8622e2c4d2c4dcfec0f12ce2e8bd5fdd675ba6d93498bda",
+  "shared_tree": "9d4b07a6c64c22d08df09abaf98fef7d018de4a31796a73ce0b1ebb17af9c0dd",
+  "source_commit": "529ca8aefd2800fb510f4d9cbd8cbe177f26edf5200089b8f29df7f56125ba21",
+  "checks": {
+    "content_source_files": 13,
+    "camera_source_files": 5,
+    "ownership_cases": 1110,
+    "client_tests": "camera::third::regressions:: 10 passed",
+    "clippy": "native-client tests -D warnings",
+    "rustfmt": "near_plane.rs",
+    "climb_sha256": [
+      "68a7283179b2997600e20369d7c8e04e5c1c0d26e55bb5c12b69f19b00babff1",
+      "048b9e0503754e1d5d586e075c7efc3022618f828d086f5a7e5497ada8b6024e"
+    ]
+  },
+  "limits": [
+    "INT037 characterizes an existing 3.544 mm overhang failure. Player projection and new clip loading land separately.",
+    "The verified desktop release gestures-4f511354 is unchanged."
+  ]
+}
