@@ -1,6 +1,8 @@
 //! Fixed or player-following views for live previews and bounded captures. The controller, eye
 //! queries and audio listener keep using the normal first-person simulation.
 #[cfg(test)]
+mod action_probe;
+#[cfg(test)]
 mod contact_probe;
 mod gestures;
 use gestures::PoseControls;
