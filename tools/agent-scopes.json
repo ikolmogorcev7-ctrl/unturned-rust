@@ -18,12 +18,12 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-038"
+        "CONTENT-039"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-038.md",
-        "docs/agents/agent-2/content038/checks.json"
+        "docs/agents/agent-2/CONTENT-039.md",
+        "docs/agents/agent-2/content039/checks.json"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -78,7 +78,8 @@
         "docs/agents/agent-2/CONTENT-034.md",
         "docs/agents/agent-2/CONTENT-035.md",
         "docs/agents/agent-2/CONTENT-036.md",
-        "docs/agents/agent-2/CONTENT-037.md"
+        "docs/agents/agent-2/CONTENT-037.md",
+        "docs/agents/agent-2/CONTENT-038.md"
       ],
       "denied_prefixes": [
         "crates/assets/src/cache/",
@@ -118,7 +119,8 @@
         "docs/agents/agent-2/content034/",
         "docs/agents/agent-2/content035/",
         "docs/agents/agent-2/content036/",
-        "docs/agents/agent-2/content037/"
+        "docs/agents/agent-2/content037/",
+        "docs/agents/agent-2/content038/"
       ]
     },
     {
@@ -126,12 +128,14 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-039"
+        "GPU-040"
       ],
       "allowed_prefixes": [
+        "crates/client/src/gesture_menu/layout.rs",
+        "crates/client/tests/gesture_layout.rs",
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-039.md",
-        "docs/agents/agent-3/gpu039/checks.json"
+        "docs/agents/agent-3/GPU-040.md",
+        "docs/agents/agent-3/gpu040/checks.json"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
@@ -226,7 +230,8 @@
         "docs/agents/agent-3/GPU-037.md",
         "crates/client/src/camera/third/regressions.rs",
         "crates/client/src/camera/third/regressions/near_plane.rs",
-        "docs/agents/agent-3/GPU-038.md"
+        "docs/agents/agent-3/GPU-038.md",
+        "docs/agents/agent-3/GPU-039.md"
       ],
       "denied_prefixes": [
         "docs/agents/agent-3/gpu012/",
@@ -269,7 +274,8 @@
         "docs/agents/agent-3/gpu035/",
         "docs/agents/agent-3/gpu036/",
         "docs/agents/agent-3/gpu037/",
-        "docs/agents/agent-3/gpu038/"
+        "docs/agents/agent-3/gpu038/",
+        "docs/agents/agent-3/gpu039/"
       ]
     }
   ]
