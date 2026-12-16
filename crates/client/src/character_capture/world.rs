@@ -402,7 +402,7 @@ impl Preview {
         if let Some(view) = self.view {
             report["player_view"] = json!({"body_visible":view.show_body,"distance":view.distance,
                 "shoulder":view.shoulder,"constrained":view.constrained,"constrained_frames":self.constrained_frames,
-                "hidden_frames":self.hidden_frames,"vertical_fov_degrees":crate::renderer::PLAYER_FOV,"near":0.08});
+                "hidden_frames":self.hidden_frames,"vertical_fov_degrees":crate::renderer::PLAYER_FOV,"near":crate::projection::player_near(extent, crate::renderer::PLAYER_FOV)});
         }
         if let Some(capture) = &self.capture {
             let mut png = image::inspect_world(&capture.file.staged, extent)?;

@@ -4,6 +4,7 @@ mod character_capture;
 mod character_cpu;
 mod fps_counter;
 mod locomotion_probe;
+mod projection;
 mod renderer;
 mod scene;
 mod stance_controls;

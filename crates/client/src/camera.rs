@@ -1,14 +1,13 @@
 //! Presentation between fixed simulation snapshots. Never feeds positions back
 //! into physics or predicts a position beyond the most recent collision result.
+use crate::projection::{EYE_CONTACT_MARGIN, EYE_SWEEP_RADIUS};
 use glam::Vec3;
 use native_engine::{
     Aabb, PLAYER_EYE_HEIGHT, collision::StaticTriangleScene, stance::EYE_HEIGHT_LERP_RATE,
 };
 
-const EYE_SWEEP_RADIUS: f64 = 0.25;
 const EYE_SWEEP_START: f64 = 0.1;
 const EYE_SWEEP_LENGTH: f64 = 1.4;
-const EYE_CONTACT_MARGIN: f64 = 0.0001;
 
 pub struct CameraMotion {
     previous: Vec3,

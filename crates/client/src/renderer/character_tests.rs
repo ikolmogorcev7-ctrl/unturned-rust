@@ -484,7 +484,9 @@ fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
     let eye = Vec3::ZERO;
     let target = -Vec3::Z;
     let aspect = 3440. / 1440.;
-    let player = Mat4::perspective_rh(100_f32.to_radians(), aspect, 0.08, 300.);
+    let near = crate::projection::player_near(extent, super::PLAYER_FOV).unwrap();
+    assert!((near - 0.077027).abs() < 0.000002);
+    let player = Mat4::perspective_rh(100_f32.to_radians(), aspect, near, 300.);
     for visible in [true, false, true] {
         let input = CharacterInput::Player(visible.then_some(&frame));
         let vp = input.camera(eye, target, extent).unwrap();
@@ -498,7 +500,7 @@ fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
     let half_height = 50_f32.to_radians().tan();
     let corner = player.project_point3(Vec3::new(aspect * half_height, half_height, -1.));
     assert!((corner.x - 1.).abs() < 1e-6 && (corner.y - 1.).abs() < 1e-6);
-    assert!(player.project_point3(target * 0.08).z.abs() < 1e-6);
+    assert!(player.project_point3(target * near).z.abs() < 1e-6);
     assert!((player.project_point3(target * 300.).z - 1.).abs() < 1e-6);
     assert!(
         CharacterInput::Player(None)

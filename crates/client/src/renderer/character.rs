@@ -9,12 +9,13 @@ pub(crate) use gpu::CharacterStats;
 pub(super) use gpu::{AllocationContext, CandidateReport, CharacterGpu};
 #[cfg(test)]
 pub(super) use gpu::{CharacterInstallFault, CharacterSnapshot};
+pub(super) use plan::validate_camera;
+pub(crate) use plan::validate_player_camera;
 #[allow(unused_imports)]
 pub(crate) use plan::{
     CharacterError, CharacterFrame, CharacterHandle, CharacterMeshInput, CharacterMeshPlan,
     CharacterPlan, CharacterPlanBytes,
 };
-pub(super) use plan::{validate_camera, validate_player_camera};
 
 /// Unknown idle errors give no completion evidence; freeing then would be unsafe.
 pub(super) fn idle_classification(

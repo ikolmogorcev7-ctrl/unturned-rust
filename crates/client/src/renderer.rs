@@ -74,6 +74,7 @@ use ash::{Entry, vk};
 // The imported_gpu test includes renderer.rs without either capture client.
 #[cfg_attr(test, allow(unused_imports))]
 pub(crate) use character::CharacterMeshInput;
+pub(crate) use character::validate_player_camera;
 pub(crate) use character::{CharacterFrame, CharacterHandle, CharacterPlan};
 use glam::{Mat4, Vec3};
 use gpu_timing::GpuTiming;
@@ -158,7 +159,7 @@ impl<'frame, 'data> CharacterInput<'frame, 'data> {
         extent: [u32; 2],
     ) -> std::result::Result<Mat4, character::CharacterError> {
         match self {
-            Self::Player(_) => character::validate_player_camera(eye, target, extent),
+            Self::Player(_) => validate_player_camera(eye, target, extent),
             Self::Legacy(_) | Self::Material(_) => character::validate_camera(eye, target, extent),
         }
     }

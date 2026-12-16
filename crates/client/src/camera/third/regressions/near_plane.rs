@@ -1,5 +1,5 @@
 //! Player near plane at walls. See GPU-038.md for U3 SDK c8f74c43 sources,
-//! the native projection and the known first-person overhang failure.
+//! the native projection and the original first-person overhang failure.
 use super::{
     Aabb, Follow, Frame, KeyCode, PlayerStance, RATES, Start, StaticTriangleScene, Vec3, View,
     frame,
@@ -8,18 +8,6 @@ use crate::camera::{CameraHeight, CameraMotion, eye_position};
 use crate::renderer::PLAYER_FOV;
 use glam::DVec3;
 use native_engine::{collision::Capsule, stance::STANCE_RADIUS};
-
-// Retain the renderer's two-level PLAYER_FOV import in this CPU test.
-#[path = "../../../renderer/character"]
-mod character {
-    #[allow(
-        dead_code,
-        clippy::duplicate_mod,
-        reason = "Exercise the actual private player projection without widening the renderer API"
-    )]
-    mod plan;
-    pub(super) use plan::validate_player_camera;
-}
 
 const WIDE: [u32; 2] = [3440, 1440];
 const HD: [u32; 2] = [1920, 1080];
@@ -32,21 +20,25 @@ struct Plane {
 
 impl Plane {
     fn new(view: View, size: [u32; 2]) -> Self {
-        let vp = character::validate_player_camera(view.eye, view.target, size)
-            .unwrap()
-            .as_dmat4();
+        let vp = crate::renderer::validate_player_camera(view.eye, view.target, size).unwrap();
+        let aspect = f64::from(size[0]) / f64::from(size[1]);
+        let near = (0.2499 / 1_f64.hypot(50_f64.to_radians().tan() * aspect.hypot(1.))).min(0.08);
+        Self::unproject(view, size, vp.as_dmat4(), near)
+    }
+
+    fn unproject(view: View, size: [u32; 2], vp: glam::DMat4, near: f64) -> Self {
         let inverse = vp.inverse();
         let eye = view.eye.as_dvec3();
         let forward = (view.target.as_dvec3() - eye).normalize();
         let right = forward.cross(DVec3::Y).normalize();
         let up = right.cross(forward);
-        // Independent extents at 80 mm, vertical 100 degrees. The projected
+        // Independent extents at up to 80 mm, vertical 100 degrees. The projected
         // Y flip changes corner labels on screen but leaves the rectangle intact.
-        let half_y = 0.08 * 50_f64.to_radians().tan();
+        let half_y = near * 50_f64.to_radians().tan();
         let half_x = half_y * f64::from(size[0]) / f64::from(size[1]);
         let unproject = |x, y| {
             let point = inverse.project_point3(DVec3::new(x, y, 0.));
-            let expected = eye + 0.08 * forward + x * half_x * right + y * half_y * up;
+            let expected = eye + near * forward + x * half_x * right + y * half_y * up;
             assert!(
                 point.distance(expected) < EPS_M,
                 "{point:?} vs {expected:?}"
@@ -115,9 +107,10 @@ fn detects_a_patch_inside_the_frame_and_a_fully_crossed_sheet() {
     let v = Follow::new(Start::First).update(frame(60, Vec3::ZERO, PlayerStance::Stand));
     for size in [HD, WIDE] {
         let plane = Plane::new(v, size);
+        let z = plane.center.z as f32;
         let mut patch = Aabb {
-            min: [0.04, 1.77, -0.081],
-            max: [0.06, 1.79, -0.079],
+            min: [0.04, 1.77, z - 0.001],
+            max: [0.06, 1.79, z + 0.001],
         };
         assert!(!inside(plane.center, &patch));
         assert!(plane.corners.iter().all(|&p| !inside(p, &patch)));
@@ -129,11 +122,38 @@ fn detects_a_patch_inside_the_frame_and_a_fully_crossed_sheet() {
     }
 }
 
-// Characterization of an actual failure. The capsule fits under this lip.
-// The first-person vertical sweep misses it laterally by 2 mm. Keep the
-// signed error visible until the owner changes the camera in a separate task.
 #[test]
-fn reproduces_first_person_clipping_at_a_thin_overhang_in_ultrawide() {
+fn near_plane_fits_the_eye_guard_across_formats_and_fields_of_view() {
+    use crate::projection::player_near;
+    for size in [
+        [1024, 768],
+        HD,
+        WIDE,
+        [5120, 1440],
+        [4096, 1024],
+        [1080, 1920],
+    ] {
+        for fov in [60., 90., PLAYER_FOV, 110.] {
+            let n = f64::from(player_near(size, fov).unwrap());
+            let h = n * (f64::from(fov).to_radians() / 2.).tan();
+            let w = h * f64::from(size[0]) / f64::from(size[1]);
+            let distance = DVec3::new(w, h, n).length();
+            assert!(distance <= 0.249901);
+            assert!(n == f64::from(0.08_f32) || (distance - 0.2499).abs() < 1e-6);
+        }
+    }
+    assert_eq!(player_near(HD, PLAYER_FOV), Some(0.08));
+    for size in [[0, 1080], [1920, 0]] {
+        assert!(player_near(size, PLAYER_FOV).is_none());
+        assert!(crate::renderer::validate_player_camera(Vec3::ZERO, -Vec3::Z, size).is_err());
+    }
+    for fov in [0., 180., f32::NAN] {
+        assert!(player_near(HD, fov).is_none());
+    }
+}
+
+#[test]
+fn clears_thin_overhang_and_reproduces_the_original_fixed_near_failure() {
     let lip = Aabb {
         min: [0.252, 1.17, -0.03],
         max: [0.256, 1.25, 0.03],
@@ -173,7 +193,46 @@ fn reproduces_first_person_clipping_at_a_thin_overhang_in_ultrawide() {
             });
             assert!(!v.show_body && v.eye == eye && v.constrained == (start == Start::Right));
             let hd = Plane::new(v, HD);
-            let wide = Plane::new(v, WIDE);
+            for size in [WIDE, [5120, 1440], [4096, 1024]] {
+                let plane = Plane::new(v, size);
+                assert!(plane.gap(0, lip.min[0], true) > 0.002 && !plane.intersects(lip));
+                // Two windings of the thin sheet at the entrance. The independent
+                // rectangle test uses the exact union of its triangles.
+                let [a, b, c, d] = [
+                    [0.252, 1.17, -0.03],
+                    [0.252, 1.25, -0.03],
+                    [0.252, 1.25, 0.03],
+                    [0.252, 1.17, 0.03],
+                ];
+                for tris in [vec![[a, b, c], [a, c, d]], vec![[c, b, a], [d, c, a]]] {
+                    let scene = StaticTriangleScene::new(tris).unwrap();
+                    let walls_only = &solids[1..];
+                    let (origin, hit) =
+                        eye_position(Vec3::ZERO, stance.eye_height(), walls_only, Some(&scene));
+                    assert!(!hit && origin == eye);
+                    let actual = Follow::new(start).update(Frame {
+                        eye: origin,
+                        yaw: 28.65438_f32.to_radians(),
+                        pitch: -50_f32.to_radians(),
+                        obstacles: walls_only,
+                        triangles: Some(&scene),
+                        ..frame(hz, Vec3::ZERO, stance)
+                    });
+                    assert!(
+                        !actual.show_body
+                            && actual.eye == eye
+                            && actual.constrained == (start == Start::Right)
+                    );
+                    let p = Plane::new(actual, size);
+                    assert!(
+                        p.gap(0, a[0], true) > 0.002 && !p.intersects(&Aabb { min: a, max: c })
+                    );
+                }
+            }
+            // Negative control with the original 80 mm projection.
+            let old = glam::Mat4::perspective_rh(100_f32.to_radians(), 3440. / 1440., 0.08, 300.)
+                * glam::Mat4::look_at_rh(v.eye, v.target, Vec3::Y);
+            let wide = Plane::unproject(v, WIDE, old.as_dmat4(), 0.08);
             let gap = hd.gap(0, lip.min[0], true);
             let entrance = wide.gap(0, lip.min[0], true);
             let exit = wide.gap(0, lip.max[0], true);
@@ -200,7 +259,7 @@ fn reproduces_first_person_clipping_at_a_thin_overhang_in_ultrawide() {
                 }
             }
             eprintln!(
-                "known first-person clipping hz={hz} start={start:?} eye={eye:?} hd_mm={:.5} wide_mm={:.5} beyond_mm={:.5} pixel_beyond_mm={:.5}",
+                "historical control hz={hz} start={start:?} eye={eye:?} hd_mm={:.5} wide_mm={:.5} beyond_mm={:.5} pixel_beyond_mm={:.5}",
                 gap * 1000.,
                 entrance * 1000.,
                 -exit * 1000.,

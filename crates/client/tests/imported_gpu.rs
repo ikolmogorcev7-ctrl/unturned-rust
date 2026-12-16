@@ -13,6 +13,9 @@ use std::{
 // Compile the production renderer in this test crate so the comparison uses
 // its test-only switch without adding a client CLI or serialized report field.
 #[allow(dead_code)]
+#[path = "../src/projection.rs"]
+mod projection;
+#[allow(dead_code)]
 #[path = "../src/renderer.rs"]
 mod renderer;
 #[allow(dead_code)]

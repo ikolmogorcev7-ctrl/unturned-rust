@@ -175,12 +175,8 @@ mod tests {
         for (start, sign) in [(Start::Left, -1.), (Start::Right, 1.)] {
             let v = Follow::new(start).update(frame(1. / 60.));
             assert!(v.show_body && (v.distance - 2.).abs() < 1e-5);
-            let cam = glam::Mat4::perspective_rh(
-                crate::renderer::PLAYER_FOV.to_radians(),
-                3440. / 1440.,
-                0.08,
-                300.,
-            ) * glam::Mat4::look_at_rh(v.eye, v.target, Vec3::Y);
+            let cam =
+                crate::renderer::validate_player_camera(v.eye, v.target, [3440, 1440]).unwrap();
             let head = cam.project_point3(Vec3::Y * 1.96);
             assert!((head.x * 0.5 + sign * 0.116).abs() < 0.01);
             assert!((head.y * 0.5 - 0.044).abs() < 0.05);

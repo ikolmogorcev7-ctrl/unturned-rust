@@ -523,7 +523,8 @@ pub(crate) fn validate_player_camera(
         target,
         extent,
         super::super::PLAYER_FOV.to_radians(),
-        0.08,
+        crate::projection::player_near(extent, super::super::PLAYER_FOV)
+            .ok_or(CharacterError::Camera("invalid player projection"))?,
     )
 }
 
