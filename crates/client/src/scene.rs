@@ -34,6 +34,7 @@ pub struct SceneGeometry {
     // The trigger is invisible. The drawable range belongs to its source instance.
     ladder_ranges: Vec<Option<std::ops::Range<u32>>>,
     pub(crate) hovered_ladder: Option<usize>,
+    pub(crate) highlight: crate::highlight::Highlight,
     imported_objects: usize,
     pub static_builds: u64,
     pub dynamic_builds: u64,

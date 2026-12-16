@@ -9,6 +9,7 @@ mod gesture_mask;
 mod gesture_menu;
 mod ground_motion;
 mod held_actions;
+mod highlight;
 mod interaction;
 mod locomotion_probe;
 mod look_pose;
@@ -188,6 +189,9 @@ struct Args {
     /// Physical interaction key for the target under the cursor.
     #[arg(long, value_enum, default_value = "f")]
     interact_key: interaction::Binding,
+    /// Resolution and filter for the interaction silhouette.
+    #[arg(long, value_enum, default_value = "low")]
+    outline_quality: highlight::Quality,
     /// Physical left and right lean / shoulder keys.
     #[arg(long, default_value = "Q,E")]
     lean_keys: camera::lean::Bindings,
@@ -1164,6 +1168,11 @@ impl App {
             )?;
         }
         let hint = self.update_focus(self.preview.as_ref().and_then(Preview::current_view));
+        self.geometry.highlight.update(
+            self.geometry.hovered_ladder,
+            self.args.outline_quality,
+            camera_dt,
+        );
         let r = self.renderer.as_mut().unwrap();
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         let outcome = if let Some(preview) = &mut self.preview {

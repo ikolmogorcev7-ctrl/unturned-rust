@@ -1,6 +1,9 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
 #[path = "renderer/blur.rs"]
 mod blur;
+#[path = "renderer/highlight.rs"]
+mod highlight;
+use highlight::{Halo, Pass};
 #[cfg(test)]
 #[path = "renderer/brdf_probe_contract.rs"]
 mod brdf_probe_contract;
@@ -431,6 +434,8 @@ pub struct Renderer {
     pipeline_layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
     outline: vk::Pipeline,
+    halo: Option<Halo>,
+    outline_unavailable: bool,
     overlay: Option<overlay::Pipeline>,
     background: Option<blur::Background>,
     overlay_items: Vec<[u32; 32]>,
@@ -672,6 +677,8 @@ impl Renderer {
             pipeline_layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
             outline: vk::Pipeline::null(),
+            halo: None,
+            outline_unavailable: false,
             overlay: None,
             background: None,
             overlay_items: Vec::new(),
@@ -879,6 +886,11 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, overlay::Pipeline::live_memory_allocation_count),
             u32::from(self.background.is_some()),
+            if self.halo.is_some() {
+                Halo::ALLOCATION_COUNT
+            } else {
+                0
+            },
             self.material
                 .as_ref()
                 .map_or(Ok(0), MaterialGpu::live_memory_allocation_count)?,
@@ -1009,6 +1021,11 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, overlay::Pipeline::live_memory_allocation_count),
             u32::from(self.background.is_some()),
+            if self.halo.is_some() {
+                Halo::ALLOCATION_COUNT
+            } else {
+                0
+            },
         ])?;
         let character = checked_live_allocation_count(&[
             self.character.as_ref().map_or(0, |g| g.allocation_count()),
@@ -1383,25 +1400,53 @@ impl Renderer {
     // Keep the presentation and reduced scene passes compatible with the
     // same scene, material and character pipelines.
     fn create_render_pass(&self, color_final: vk::ImageLayout) -> Result<vk::RenderPass> {
+        self.create_pass(Pass::Scene, color_final)
+    }
+
+    fn create_pass(&self, pass: Pass, color_final: vk::ImageLayout) -> Result<vk::RenderPass> {
+        let resume = matches!(pass, Pass::Resume);
+        let load_depth = matches!(pass, Pass::Mask | Pass::Resume);
+        let store_depth = matches!(pass, Pass::Pause | Pass::Mask);
+        let filter = matches!(pass, Pass::Filter);
         // SAFETY: formats come from swapchain setup on this live device.
         // All descriptions remain valid through render pass creation.
         unsafe {
             let attachments = [
                 vk::AttachmentDescription::default()
-                    .format(self.format)
+                    .format(pass.format(self.format))
                     .samples(vk::SampleCountFlags::TYPE_1)
-                    .load_op(vk::AttachmentLoadOp::CLEAR)
+                    .load_op(if resume {
+                        vk::AttachmentLoadOp::LOAD
+                    } else {
+                        vk::AttachmentLoadOp::CLEAR
+                    })
                     .store_op(vk::AttachmentStoreOp::STORE)
-                    .initial_layout(vk::ImageLayout::UNDEFINED)
+                    .initial_layout(if resume {
+                        vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL
+                    } else {
+                        vk::ImageLayout::UNDEFINED
+                    })
                     .final_layout(color_final),
                 vk::AttachmentDescription::default()
                     .format(self.depth_format)
                     .samples(vk::SampleCountFlags::TYPE_1)
-                    .load_op(vk::AttachmentLoadOp::CLEAR)
-                    .store_op(vk::AttachmentStoreOp::DONT_CARE)
+                    .load_op(if load_depth {
+                        vk::AttachmentLoadOp::LOAD
+                    } else {
+                        vk::AttachmentLoadOp::CLEAR
+                    })
+                    .store_op(if store_depth {
+                        vk::AttachmentStoreOp::STORE
+                    } else {
+                        vk::AttachmentStoreOp::DONT_CARE
+                    })
                     .stencil_load_op(vk::AttachmentLoadOp::DONT_CARE)
                     .stencil_store_op(vk::AttachmentStoreOp::DONT_CARE)
-                    .initial_layout(vk::ImageLayout::UNDEFINED)
+                    .initial_layout(if load_depth {
+                        vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL
+                    } else {
+                        vk::ImageLayout::UNDEFINED
+                    })
                     .final_layout(vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL),
             ];
             let color = [vk::AttachmentReference {
@@ -1412,15 +1457,27 @@ impl Renderer {
                 attachment: 1,
                 layout: vk::ImageLayout::DEPTH_STENCIL_ATTACHMENT_OPTIMAL,
             };
-            let subpasses = [vk::SubpassDescription::default()
+            let subpass = vk::SubpassDescription::default()
                 .pipeline_bind_point(vk::PipelineBindPoint::GRAPHICS)
-                .color_attachments(&color)
-                .depth_stencil_attachment(&depth)];
+                .color_attachments(&color);
+            let subpasses = [if filter {
+                subpass
+            } else {
+                subpass.depth_stencil_attachment(&depth)
+            }];
+            // Keep dependencies identical across compatible scene passes.
+            // Ping-pong targets can be written again after a fragment read.
             let dependencies = [vk::SubpassDependency::default()
                 .src_subpass(vk::SUBPASS_EXTERNAL)
                 .dst_subpass(0)
+                .src_access_mask(
+                    vk::AccessFlags::COLOR_ATTACHMENT_WRITE
+                        | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE
+                        | vk::AccessFlags::SHADER_READ,
+                )
                 .src_stage_mask(
-                    vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT
+                    vk::PipelineStageFlags::FRAGMENT_SHADER
+                        | vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT
                         | vk::PipelineStageFlags::EARLY_FRAGMENT_TESTS
                         | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
                 )
@@ -1430,12 +1487,14 @@ impl Renderer {
                         | vk::PipelineStageFlags::LATE_FRAGMENT_TESTS,
                 )
                 .dst_access_mask(
-                    vk::AccessFlags::COLOR_ATTACHMENT_WRITE
+                    vk::AccessFlags::COLOR_ATTACHMENT_READ
+                        | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_READ
+                        | vk::AccessFlags::COLOR_ATTACHMENT_WRITE
                         | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
                 )];
             Ok(self.ctx.device.create_render_pass(
                 &vk::RenderPassCreateInfo::default()
-                    .attachments(&attachments)
+                    .attachments(&attachments[..if filter { 1 } else { 2 }])
                     .subpasses(&subpasses)
                     .dependencies(&dependencies),
                 None,
@@ -1469,15 +1528,16 @@ impl Renderer {
         }
         let scene_vertex = include_bytes!(concat!(env!("OUT_DIR"), "/vs_main.spv"));
         let scene_fragment = include_bytes!(concat!(env!("OUT_DIR"), "/fs_main.spv"));
-        self.create_scene_pipeline(scene_vertex, scene_fragment, false)?;
-        self.create_scene_pipeline(
-            include_bytes!(concat!(env!("OUT_DIR"), "/outline_vs_main.spv")),
-            include_bytes!(concat!(env!("OUT_DIR"), "/outline_fs_main.spv")),
-            true,
-        )
+        self.create_scene_pipeline(scene_vertex, scene_fragment, None)
     }
 
-    fn create_scene_pipeline(&mut self, vs: &[u8], fs: &[u8], outline: bool) -> Result<()> {
+    fn create_scene_pipeline(
+        &mut self,
+        vs: &[u8],
+        fs: &[u8],
+        mask_pass: Option<vk::RenderPass>,
+    ) -> Result<()> {
+        let outline = mask_pass.is_some();
         let vertex_code = ash::util::read_spv(&mut std::io::Cursor::new(vs))?;
         let fragment_code = ash::util::read_spv(&mut std::io::Cursor::new(fs))?;
         #[cfg(test)]
@@ -1509,7 +1569,7 @@ impl Renderer {
                     let ranges = [vk::PushConstantRange {
                         stage_flags: vk::ShaderStageFlags::VERTEX,
                         offset: 0,
-                        size: 72,
+                        size: 64,
                     }];
                     self.pipeline_layout = d.create_pipeline_layout(
                         &vk::PipelineLayoutCreateInfo::default()
@@ -1600,7 +1660,7 @@ impl Renderer {
                     .color_blend_state(&blend)
                     .dynamic_state(&dynamic)
                     .layout(self.pipeline_layout)
-                    .render_pass(self.render_pass)
+                    .render_pass(mask_pass.unwrap_or(self.render_pass))
                     .subpass(0);
                 match d.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None) {
                     Ok(p) => {
@@ -1707,6 +1767,23 @@ impl Renderer {
         if capture.is_some() && !self.capture_enabled {
             return Err("Renderer was not initialized for frame capture".into());
         }
+        let selected = geometry.and_then(|g| g.outline_range().map(|range| (range, &g.highlight)));
+        if let Some((_, style)) = &selected
+            && self.halo.is_none()
+            && !self.outline_unavailable
+        {
+            if let Some(halo) = Halo::new(self, style.quality.filter())? {
+                self.create_scene_pipeline(
+                    include_bytes!(concat!(env!("OUT_DIR"), "/outline_vs_main.spv")),
+                    include_bytes!(concat!(env!("OUT_DIR"), "/outline_fs_main.spv")),
+                    Some(halo.mask.pass),
+                )?;
+                self.halo = Some(halo);
+            } else {
+                eprintln!("Outline targets unsupported. Keeping interaction and prompt.");
+                self.outline_unavailable = true;
+            }
+        }
         let mut character_guard =
             character_input.map(|_| character::FrameGuard::new(&self.character_submission_failed));
         // SAFETY: one frame in flight, fence protects vertex memory/command buffer/depth attachment reuse.
@@ -1779,20 +1856,18 @@ impl Renderer {
             if let Some(timing) = &self.gpu_timing {
                 timing.begin(self.command);
             }
-            let clear = [
-                vk::ClearValue {
-                    color: vk::ClearColorValue {
-                        float32: [0.36, 0.60, 0.79, 1.],
+            let begin = |pass, framebuffer, extent: vk::Extent2D, color: [f32; 4]| {
+                let clear = [
+                    vk::ClearValue {
+                        color: vk::ClearColorValue { float32: color },
                     },
-                },
-                vk::ClearValue {
-                    depth_stencil: vk::ClearDepthStencilValue {
-                        depth: 1.,
-                        stencil: 0,
+                    vk::ClearValue {
+                        depth_stencil: vk::ClearDepthStencilValue {
+                            depth: 1.,
+                            stencil: 0,
+                        },
                     },
-                },
-            ];
-            let begin = |pass, framebuffer, extent: vk::Extent2D| {
+                ];
                 let area = vk::Rect2D {
                     offset: vk::Offset2D::default(),
                     extent,
@@ -1820,11 +1895,13 @@ impl Renderer {
                 );
                 d.cmd_set_scissor(self.command, 0, &[area]);
             };
+            let sky = [0.36, 0.60, 0.79, 1.];
             let present = || {
                 begin(
                     self.render_pass,
                     self.framebuffers[index as usize],
                     self.extent,
+                    sky,
                 )
             };
             // Closed menus produce no packets. Culling and projection always
@@ -1833,11 +1910,21 @@ impl Renderer {
                 .background
                 .as_ref()
                 .filter(|_| self.overlay_blur && !self.overlay_items.is_empty());
-            if let Some(bg) = background {
-                begin(bg.pass, bg.framebuffer, bg.extent);
-            } else {
-                present();
-            }
+            let (pass, framebuffer, extent) = background.map_or(
+                (
+                    self.render_pass,
+                    self.framebuffers[index as usize],
+                    self.extent,
+                ),
+                |bg| (bg.pass, bg.framebuffer, bg.extent),
+            );
+            let effect = selected.zip(self.halo.as_ref());
+            begin(
+                effect.as_ref().map_or(pass, |(_, h)| h.pause),
+                framebuffer,
+                extent,
+                sky,
+            );
             d.cmd_bind_pipeline(self.command, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
             if self.material.is_none() {
                 d.cmd_bind_descriptor_sets(
@@ -1897,32 +1984,21 @@ impl Renderer {
                 {
                     self.culling_stats = _stats;
                 }
-                // Restore the exact textured interior with the normal scene
-                // pipeline. Occluders keep their depth, including at the gaps.
-                if let Some(range) = geometry.outline_range() {
-                    let offset = [
-                        4.0 / self.extent.width as f32,
-                        4.0 / self.extent.height as f32,
-                    ];
-                    d.cmd_push_constants(
-                        self.command,
-                        self.pipeline_layout,
-                        vk::ShaderStageFlags::VERTEX,
-                        64,
-                        std::slice::from_raw_parts(offset.as_ptr().cast::<u8>(), 8),
-                    );
+                if let Some(((range, style), halo)) = effect {
+                    // Preserve scene colour and depth. Only visible fragments
+                    // contribute to the mask. Hands and HUD are drawn later.
+                    d.cmd_end_render_pass(self.command);
+                    begin(halo.mask.pass, halo.mask.framebuffer, extent, [0.; 4]);
                     d.cmd_bind_pipeline(
                         self.command,
                         vk::PipelineBindPoint::GRAPHICS,
                         self.outline,
                     );
-                    d.cmd_draw(self.command, range.end - range.start, 8, range.start, 0);
-                    d.cmd_bind_pipeline(
-                        self.command,
-                        vk::PipelineBindPoint::GRAPHICS,
-                        self.pipeline,
-                    );
                     d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0);
+                    d.cmd_end_render_pass(self.command);
+                    let blurred = halo.blur(self.command, extent, begin);
+                    begin(halo.resume(background.is_some()), framebuffer, extent, sky);
+                    halo.composite(self.command, extent, blurred, style.alpha);
                 }
             }
             if let Some(frame) = character_frame {
@@ -2142,6 +2218,8 @@ impl Renderer {
     }
 
     fn destroy_swapchain(&mut self) {
+        self.halo.take();
+        self.outline_unavailable = false;
         self.background.take();
         self.overlay.take();
         self.overlay_items.clear();

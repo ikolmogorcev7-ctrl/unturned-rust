@@ -1,10 +1,19 @@
 //! Optional background for a visible overlay. Render the scene once at
 //! half width and height, then sample it in the ordinary presentation pass.
 //! No transfer or sampling usage is requested from the swapchain.
-use super::{Renderer, Result, capture_format, color_range};
+use super::{Pass, Renderer, Result, capture_format, color_range};
 use ash::vk;
 use std::io::Cursor;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Effect {
+    Menu,
+    Filter,
+    Composite,
+}
+
+// One render target with a linear sampler. Menu and interaction effects
+// share the allocation, descriptor and fullscreen pipeline implementation.
 pub(super) struct Background {
     device: ash::Device,
     pub(super) extent: vk::Extent2D,
@@ -16,7 +25,7 @@ pub(super) struct Background {
     sampler: vk::Sampler,
     descriptor_layout: vk::DescriptorSetLayout,
     pool: vk::DescriptorPool,
-    set: vk::DescriptorSet,
+    pub(super) set: vk::DescriptorSet,
     layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
 }
@@ -32,9 +41,19 @@ impl Background {
     /// An unsupported surface format leaves the existing sharp menu path
     /// available. Resource creation and device errors are still reported.
     pub(super) fn new(renderer: &Renderer) -> Result<Option<Self>> {
+        let Some(mut bg) = Self::target(renderer, reduced(renderer.extent), Pass::Scene)? else {
+            return Ok(None);
+        };
+        bg.prepare_pipeline(renderer.render_pass, Effect::Menu)?;
+        Ok(Some(bg))
+    }
+    pub(super) fn target(
+        renderer: &Renderer,
+        extent: vk::Extent2D,
+        pass: Pass,
+    ) -> Result<Option<Self>> {
         let ctx = &renderer.ctx;
-        let extent = reduced(renderer.extent);
-        let format = renderer.format;
+        let format = pass.format(renderer.format);
         let usage = vk::ImageUsageFlags::COLOR_ATTACHMENT | vk::ImageUsageFlags::SAMPLED;
         // SAFETY: immutable capability queries for this live device.
         unsafe {
@@ -45,7 +64,9 @@ impl Background {
             let required = vk::FormatFeatureFlags::COLOR_ATTACHMENT
                 | vk::FormatFeatureFlags::SAMPLED_IMAGE
                 | vk::FormatFeatureFlags::SAMPLED_IMAGE_FILTER_LINEAR;
-            if !capture_format(format) || !features.contains(required) {
+            if (matches!(pass, Pass::Scene) && !capture_format(format))
+                || !features.contains(required)
+            {
                 return Ok(None);
             }
             let properties = match instance.get_physical_device_image_format_properties(
@@ -63,7 +84,12 @@ impl Background {
             if properties.max_extent.width < extent.width
                 || properties.max_extent.height < extent.height
                 || properties.max_resource_size
-                    < 4 * u64::from(extent.width) * u64::from(extent.height)
+                    < u64::from(if format == vk::Format::R8_UNORM {
+                        1u32
+                    } else {
+                        4
+                    }) * u64::from(extent.width)
+                        * u64::from(extent.height)
                 || !properties
                     .sample_counts
                     .contains(vk::SampleCountFlags::TYPE_1)
@@ -76,7 +102,7 @@ impl Background {
         let mut bg = Self {
             device: d.clone(),
             extent,
-            pass: renderer.create_render_pass(vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)?,
+            pass: renderer.create_pass(pass, vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL)?,
             framebuffer: vk::Framebuffer::null(),
             image: vk::Image::null(),
             memory: vk::DeviceMemory::null(),
@@ -88,8 +114,7 @@ impl Background {
             layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
         };
-        // SAFETY: each successful handle is immediately owned by bg. Its render
-        // pass differs only in the colour final layout. The parent's depth
+        // SAFETY: each successful handle is immediately owned by bg. The parent's depth
         // attachment fully covers the smaller framebuffer and outlives it.
         unsafe {
             bg.image = d.create_image(
@@ -128,10 +153,11 @@ impl Background {
                     .subresource_range(color_range()),
                 None,
             )?;
+            let views = [bg.view, renderer.depth_view];
             bg.framebuffer = d.create_framebuffer(
                 &vk::FramebufferCreateInfo::default()
                     .render_pass(bg.pass)
-                    .attachments(&[bg.view, renderer.depth_view])
+                    .attachments(&views[..if matches!(pass, Pass::Filter) { 1 } else { 2 }])
                     .width(extent.width)
                     .height(extent.height)
                     .layers(1),
@@ -139,7 +165,6 @@ impl Background {
             )?;
         }
         bg.prepare_sampling()?;
-        bg.prepare_pipeline(renderer.render_pass)?;
         Ok(Some(bg))
     }
 
@@ -211,16 +236,20 @@ impl Background {
         Ok(())
     }
 
-    fn prepare_pipeline(&mut self, pass: vk::RenderPass) -> Result<()> {
+    pub(super) fn prepare_pipeline(&mut self, pass: vk::RenderPass, effect: Effect) -> Result<()> {
         let d = &self.device;
-        let vertex = ash::util::read_spv(&mut Cursor::new(include_bytes!(concat!(
-            env!("OUT_DIR"),
-            "/blur_vs_main.spv"
-        ))))?;
-        let fragment = ash::util::read_spv(&mut Cursor::new(include_bytes!(concat!(
-            env!("OUT_DIR"),
-            "/blur_fs_main.spv"
-        ))))?;
+        let (vs, fs): (&[u8], &[u8]) = match effect {
+            Effect::Menu => (
+                include_bytes!(concat!(env!("OUT_DIR"), "/blur_vs_main.spv")),
+                include_bytes!(concat!(env!("OUT_DIR"), "/blur_fs_main.spv")),
+            ),
+            _ => (
+                include_bytes!(concat!(env!("OUT_DIR"), "/halo_vs_main.spv")),
+                include_bytes!(concat!(env!("OUT_DIR"), "/halo_fs_main.spv")),
+            ),
+        };
+        let vertex = ash::util::read_spv(&mut Cursor::new(vs))?;
+        let fragment = ash::util::read_spv(&mut Cursor::new(fs))?;
         let input = vk::PipelineVertexInputStateCreateInfo::default();
         let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
             .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
@@ -239,15 +268,30 @@ impl Background {
             .depth_test_enable(false)
             .depth_write_enable(false);
         let color = [vk::PipelineColorBlendAttachmentState::default()
+            .blend_enable(effect == Effect::Composite)
+            .src_color_blend_factor(vk::BlendFactor::SRC_ALPHA)
+            .dst_color_blend_factor(vk::BlendFactor::ONE_MINUS_SRC_ALPHA)
+            .color_blend_op(vk::BlendOp::ADD)
+            .src_alpha_blend_factor(vk::BlendFactor::ZERO)
+            .dst_alpha_blend_factor(vk::BlendFactor::ONE)
+            .alpha_blend_op(vk::BlendOp::ADD)
             .color_write_mask(vk::ColorComponentFlags::RGBA)];
         let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&color);
         // SAFETY: Naga-validated stages and descriptions live through creation.
         // Temporary modules and partial pipeline handles are released on error.
         unsafe {
-            self.layout = d.create_pipeline_layout(
-                &vk::PipelineLayoutCreateInfo::default().set_layouts(&[self.descriptor_layout]),
-                None,
-            )?;
+            let layouts = [self.descriptor_layout; 2];
+            let push = [vk::PushConstantRange {
+                stage_flags: vk::ShaderStageFlags::FRAGMENT,
+                offset: 0,
+                size: 16,
+            }];
+            let info = vk::PipelineLayoutCreateInfo::default();
+            let info = match effect {
+                Effect::Menu => info.set_layouts(&layouts[..1]),
+                _ => info.set_layouts(&layouts).push_constant_ranges(&push),
+            };
+            self.layout = d.create_pipeline_layout(&info, None)?;
             let vs =
                 d.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&vertex), None)?;
             let fs = match d
@@ -330,6 +374,14 @@ impl Background {
     }
 
     pub(super) fn draw(&self, command: vk::CommandBuffer) {
+        self.sample(command, &[self.set], None);
+    }
+    pub(super) fn sample(
+        &self,
+        command: vk::CommandBuffer,
+        sets: &[vk::DescriptorSet],
+        params: Option<[f32; 4]>,
+    ) {
         // SAFETY: the owner has made the image readable and begun the full
         // presentation pass with the swapchain viewport and scissor.
         unsafe {
@@ -340,9 +392,21 @@ impl Background {
                 vk::PipelineBindPoint::GRAPHICS,
                 self.layout,
                 0,
-                &[self.set],
+                sets,
                 &[],
             );
+            if let Some(params) = params {
+                self.device.cmd_push_constants(
+                    command,
+                    self.layout,
+                    vk::ShaderStageFlags::FRAGMENT,
+                    0,
+                    std::slice::from_raw_parts(
+                        params.as_ptr().cast::<u8>(),
+                        std::mem::size_of_val(&params),
+                    ),
+                );
+            }
             self.device.cmd_draw(command, 3, 1, 0, 0);
         }
     }
