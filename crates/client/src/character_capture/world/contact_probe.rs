@@ -5,6 +5,7 @@ use super::{Args, CaptureMesh, GroundMotion, character_cpu, inputs::Inputs, json
 use clap::Parser;
 
 mod cadence;
+mod stride;
 
 type Soles = [Vec<usize>; 2];
 
