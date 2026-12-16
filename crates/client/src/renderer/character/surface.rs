@@ -39,8 +39,12 @@ fn validate(plan: &CharacterPlan, input: &CharacterSurfaceInput<'_>) -> Result<(
         .checked_mul(input.height as usize)
         .and_then(|n| n.checked_mul(4))
         .ok_or("Character image size overflow")?;
-    if !(1..=native_assets::cache::MAX_TEXTURE_BYTES).contains(&bytes)
-        || bytes != input.pixels.len()
+    let total = bytes
+        .checked_mul(plan.surface_layers())
+        .ok_or("Character surface layer size overflow")?;
+    if !(1..=native_assets::cache::MAX_TEXTURE_BYTES).contains(&total)
+        || (plan.surface_layers() > 1 && total > CharacterPlan::MAX_VARIANT_BYTES)
+        || total != input.pixels.len()
         || input
             .pixels
             .as_chunks::<4>()
@@ -68,11 +72,20 @@ impl Surface {
             budget.old.old_character_allocations,
         ])?;
         check_allocation_allowance(live, 4, budget.max_count)?;
+        // Borrow the precomposed array in place. All layers share a single
+        // image, upload, texture view and descriptor set.
+        let count = plan.surface_layers();
+        let stride = input.pixels.len() / count;
+        let mut layers: [&[u8]; CharacterPlan::MAX_SURFACE_LAYERS] =
+            [&[]; CharacterPlan::MAX_SURFACE_LAYERS];
+        for (dst, src) in layers.iter_mut().zip(input.pixels.chunks_exact(stride)) {
+            *dst = src;
+        }
         let texture = Textures::from_rgba8_sampled(
             ctx,
             input.width,
             input.height,
-            &[input.pixels],
+            &layers[..count],
             TextureEncoding::SrgbColor,
             &Sampler {
                 min: Filter::Nearest,
@@ -85,7 +98,10 @@ impl Surface {
             },
         )?;
         let usage = texture.allocation_usage()?;
-        if usage.image.allocations != 1 || usage.retained_staging.allocations != 0 {
+        if texture.stats.layers as usize != count
+            || usage.image.allocations != 1
+            || usage.retained_staging.allocations != 0
+        {
             return Err("Unexpected character texture allocation state".into());
         }
         // Keep image accounting outside the geometry-only byte/count budgets.
@@ -113,6 +129,47 @@ impl Surface {
 mod tests {
     use super::super::super::CharacterMeshInput;
     use super::*;
+
+    #[test]
+    fn layers_require_explicit_plan_exact_bytes_and_valid_draw_selection() {
+        use super::super::CharacterHandle;
+        use native_engine::rig::Affine;
+        use std::sync::Arc;
+
+        let triangle = CharacterMeshInput {
+            vertex_count: 3,
+            indices: &[0, 1, 2],
+            tint: [1.; 4],
+        };
+        let mut plan = CharacterPlan::new([1; 32], &[triangle]).unwrap();
+        let mut input = CharacterSurfaceInput {
+            generation: [1; 32],
+            uv0_native_bytes: &[0; 24],
+            width: 3,
+            height: 2,
+            pixels: &[255; 48],
+        };
+        assert!(validate(&plan, &input).is_err());
+        assert!(plan.set_surface_layers(0).is_err());
+        assert!(plan.set_surface_layers(33).is_err());
+        plan.set_surface_layers(2).unwrap();
+        validate(&plan, &input).unwrap();
+        let mut bad = [255; 48];
+        bad[47] = 0;
+        input.pixels = &bad;
+        assert!(validate(&plan, &input).is_err());
+        input.pixels = &[255; 24];
+        assert!(validate(&plan, &input).is_err());
+
+        let handle = CharacterHandle::installed(Arc::new(plan));
+        let positions: [&[[f32; 3]]; 1] = [&[[0.; 3]; 3]];
+        let worlds = [Affine::IDENTITY];
+        let frame = || handle.frame(1, &positions, &worlds).unwrap();
+        assert_eq!(frame().surface_layer(), 0);
+        assert_eq!(frame().with_surface_layer(1).unwrap().surface_layer(), 1);
+        assert!(frame().with_surface_layer(2).is_err());
+        assert!(frame().with_surface_layer(usize::MAX).is_err());
+    }
 
     #[test]
     fn validates_one_matching_mesh_and_exact_native_payloads() {

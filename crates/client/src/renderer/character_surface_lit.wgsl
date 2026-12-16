@@ -11,11 +11,13 @@ struct VertexOut {
     @builtin(position) position: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) local_position: vec3<f32>,
+    @location(2) @interpolate(flat) layer: u32,
 }
 
 @vertex
-fn vs_main(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>) -> VertexOut {
-    return VertexOut(push.mvp * vec4<f32>(position, 1.0), uv, position);
+fn vs_main(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>,
+           @builtin(instance_index) layer: u32) -> VertexOut {
+    return VertexOut(push.mvp * vec4<f32>(position, 1.0), uv, position, layer);
 }
 
 @fragment
@@ -24,7 +26,7 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // once, and the Vulkan viewport has positive height. In RH view space
     // screen down is -Y, right is +X, hence down x right points to the eye.
     // The interpolated plane is independent of the triangle's index order.
-    let texel = textureSample(colour, colour_sampler, in.uv, 0);
+    let texel = textureSample(colour, colour_sampler, in.uv, i32(in.layer));
     let face = cross(dpdy(in.local_position), dpdx(in.local_position));
     let length_squared = dot(face, face);
     var direct = 0.0;

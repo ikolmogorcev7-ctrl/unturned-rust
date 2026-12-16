@@ -54,6 +54,15 @@ mod tests {
     }
 
     #[test]
+    fn scripted_click_keeps_the_accepted_stance() {
+        let mut args =
+            Args::try_parse_from(["client", "--frames", "60", "--player-smoke"]).unwrap();
+        args.gesture_menu_smoke = Some(crate::gesture_menu::Probe::Pick);
+        assert!(args.scripted_stance(6, 1).is_none());
+        assert!(!args.accepts_key(KeyCode::KeyX));
+    }
+
+    #[test]
     fn explicit_stance_probes_still_drive_scripted_movement() {
         for (name, expected) in [
             ("crouch", PlayerStance::Crouch),

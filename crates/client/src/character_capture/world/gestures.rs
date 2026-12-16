@@ -15,7 +15,10 @@ pub(crate) enum GestureSmoke {
     Replace,
 }
 
-use crate::animation_set::GestureClip;
+use crate::{
+    animation_set::GestureClip,
+    held_actions::{Change, HeldActions},
+};
 
 #[cfg(test)]
 const WAVE: usize = 0;
@@ -26,11 +29,13 @@ const SALUTE: usize = 1;
 pub(super) fn legacy([wave, salute]: [ClipFile; 2], roots: [u8; 3]) -> [GestureClip; 2] {
     [
         GestureClip {
+            hold: None,
             id: "wave".into(),
             file: wave,
             roots: roots.map(u32::from).to_vec(),
         },
         GestureClip {
+            hold: None,
             id: "salute".into(),
             file: salute,
             roots: vec![u32::from(roots[1])],
@@ -41,6 +46,7 @@ pub(super) fn legacy([wave, salute]: [ClipFile; 2], roots: [u8; 3]) -> [GestureC
 pub(super) struct Gestures {
     clock: GestureClock<usize>,
     durations: Vec<u32>,
+    pub(super) held: HeldActions,
     pub(super) names: Vec<String>,
     bindings: Vec<(KeyCode, usize)>,
     pub(super) hint: String,
@@ -63,6 +69,7 @@ impl Gestures {
         let durations = mesh.install_gestures(cache, files, &masks)?;
         let names = files.iter().map(|g| g.id.clone()).collect();
         let mut layer = Self::new(names, durations, overrides)?;
+        layer.held = HeldActions::new(files.iter().map(|g| g.hold).collect());
         // Scripts address IDs so keyboard remapping cannot change the probe.
         match script {
             Some(GestureSmoke::Wave) => layer.play("wave", 0)?,
@@ -119,6 +126,7 @@ impl Gestures {
         hint.push_str("K cancel");
         Ok(Self {
             clock: GestureClock::new(),
+            held: HeldActions::new(vec![None; durations.len()]),
             names,
             durations,
             bindings,
@@ -127,8 +135,24 @@ impl Gestures {
     }
 
     pub(super) fn select(&mut self, slot: usize, ticks: u64) -> Result<()> {
-        let duration = self.durations.get(slot).ok_or("Gesture is not installed")?;
-        self.clock.play(slot, ticks, *duration)?;
+        self.durations.get(slot).ok_or("Gesture is not installed")?;
+        match self.held.select(slot) {
+            Some(Change::Start(i)) => self.clock.play(i, ticks, self.durations[i])?,
+            Some(Change::Stop) => self.clock.cancel(ticks)?,
+            None => {}
+        }
+        Ok(())
+    }
+    pub(super) fn resolve(
+        &mut self,
+        state: &native_engine::player::MotionState,
+        ticks: u64,
+    ) -> Result<()> {
+        match self.held.resolve(state) {
+            Some(Change::Start(i)) => self.clock.start(i, ticks, self.durations[i], true)?,
+            Some(Change::Stop) => self.clock.cancel(ticks)?,
+            None => {}
+        }
         Ok(())
     }
 
@@ -143,7 +167,10 @@ impl Gestures {
     }
 
     pub(super) fn press(&mut self, code: KeyCode, ticks: u64) -> Result<()> {
-        if code == KeyCode::KeyK {
+        if code == KeyCode::KeyK
+            || (matches!(code, KeyCode::KeyX | KeyCode::KeyZ) && self.held.constrained())
+        {
+            self.held.cancel();
             self.clock.cancel(ticks)?;
         } else if let Some(&(_, slot)) = self.bindings.iter().find(|(k, _)| *k == code) {
             self.select(slot, ticks)?;
@@ -152,6 +179,7 @@ impl Gestures {
     }
 
     pub(super) fn reset(&mut self) {
+        self.held.cancel();
         self.clock.reset();
     }
 

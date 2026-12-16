@@ -3,6 +3,7 @@ use std::{env, fs, path::PathBuf};
 fn main() {
     compile("src/scene.wgsl", "");
     compile("src/renderer/overlay.wgsl", "overlay_");
+    compile("src/renderer/blur.wgsl", "blur_");
     compile("src/renderer/material.wgsl", "material_");
     compile("src/renderer/lambert.wgsl", "lambert_");
     compile_compute("src/renderer/brdf_probe.wgsl");

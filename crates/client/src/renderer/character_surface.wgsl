@@ -10,16 +10,18 @@ var<push_constant> push: Push;
 struct VertexOut {
     @builtin(position) position: vec4<f32>,
     @location(0) uv: vec2<f32>,
+    @location(2) @interpolate(flat) layer: u32,
 }
 
 @vertex
-fn vs_main(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>) -> VertexOut {
-    return VertexOut(push.mvp * vec4<f32>(position, 1.0), uv);
+fn vs_main(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>,
+           @builtin(instance_index) layer: u32) -> VertexOut {
+    return VertexOut(push.mvp * vec4<f32>(position, 1.0), uv, layer);
 }
 
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // The single selected sRGB layer decodes to linear RGB during sampling.
-    let texel = textureSample(colour, colour_sampler, in.uv, 0);
+    let texel = textureSample(colour, colour_sampler, in.uv, i32(in.layer));
     return vec4<f32>(texel.rgb, 1.0);
 }

@@ -68,18 +68,39 @@ struct Condition {
     grounded: Option<bool>,
 }
 
+/// Only the local action controller interprets posture constraints.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub(crate) enum RequiredStance {
+    Stand,
+    Crouch,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Hold {
+    pub fade_ticks: u8,
+    #[serde(default, deserialize_with = "present")]
+    pub stance: Option<RequiredStance>,
+    #[serde(default)]
+    pub level_view: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Gesture {
     id: String,
     sha256: String,
     roots: Vec<u8>,
+    #[serde(default, deserialize_with = "present")]
+    hold: Option<Named<Hold>>,
 }
 
 pub(crate) struct GestureClip {
     pub id: String,
     pub file: ClipFile,
     pub roots: Vec<u32>,
+    pub hold: Option<Hold>,
 }
 
 pub(crate) struct AnimationSet {
@@ -199,6 +220,7 @@ impl AnimationSet {
             gestures.push(GestureClip {
                 file: file(&g.id, &g.sha256)?,
                 id: g.id,
+                hold: g.hold.map(|h| h.0),
                 roots: g.roots.into_iter().map(u32::from).collect(),
             });
         }
@@ -252,6 +274,32 @@ mod tests {
         state.grounded = false;
         controller.record(&state);
         assert_eq!(&controller.sample(1.).unwrap()[..3], &[1., 0., 0.]);
+    }
+
+    #[test]
+    fn hold_is_an_explicit_action_policy() {
+        let mut s = test_set();
+        assert!(parse(s.clone()).unwrap().gestures[0].hold.is_none());
+        s["gestures"][0]["hold"] = json!({"fade_ticks":15,"stance":"crouch"});
+        assert_eq!(
+            parse(s.clone()).unwrap().gestures[0].hold,
+            Some(Hold {
+                fade_ticks: 15,
+                stance: Some(RequiredStance::Crouch),
+                level_view: false
+            })
+        );
+        for value in [
+            json!(null),
+            json!([15]),
+            json!({}),
+            json!({"fade_ticks":256}),
+            json!({"fade_ticks":0,"stance":null}),
+            json!({"fade_ticks":2,"typo":1}),
+        ] {
+            s["gestures"][0]["hold"] = value;
+            assert!(parse(s.clone()).is_err());
+        }
     }
 
     #[test]

@@ -4,6 +4,22 @@
 mod input;
 mod layout;
 mod paint;
+mod theme;
+
+pub(crate) fn parse_scale(value: &str) -> Result<f32, &'static str> {
+    value
+        .replace(',', ".")
+        .parse::<f32>()
+        .ok()
+        .filter(|v| (0.5..=2.).contains(v))
+        .ok_or("Expected UI scale 0.5..2")
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Target {
+    Gesture(usize),
+    Face(usize),
+}
 
 use crate::renderer::Renderer;
 use layout::Layout;
@@ -34,6 +50,10 @@ impl Binding {
 pub(crate) enum Probe {
     Show,
     Pick,
+    Center,
+    Face,
+    Cancel,
+    Hover,
 }
 
 #[derive(Default)]
@@ -42,11 +62,37 @@ pub(crate) struct Menu {
     extent: [u32; 2],
     visible: bool,
     restore_capture: bool,
-    hover: Option<usize>,
+    scale: Option<f32>,
+    theme: Option<theme::Theme>,
+    cursor: Option<[f32; 2]>,
+    hover: Option<Target>,
+    pressed: Option<Target>,
     dirty: bool,
 }
 
 impl Menu {
+    pub fn load(
+        args: &crate::Args,
+        preview: Option<&mut crate::Preview>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
+        let theme = match (&args.gesture_theme, &args.gesture_theme_sha256) {
+            (Some(path), Some(key)) => Some(theme::Theme::load(
+                path,
+                key,
+                preview.ok_or("Menu theme requires a player")?,
+            )?),
+            (None, None) => None,
+            _ => return Err("Expected theme and SHA-256 together".into()),
+        };
+        Ok(Self {
+            scale: args.ui_scale,
+            theme,
+            ..Self::default()
+        })
+    }
+    fn custom_cursor(&self) -> bool {
+        self.theme.is_some()
+    }
     pub fn is_open(&self) -> bool {
         self.visible
     }
@@ -55,18 +101,28 @@ impl Menu {
         r: &mut Renderer,
         names: &[String],
     ) -> Result<(), Box<dyn std::error::Error>> {
-        if names.is_empty() {
+        if names.is_empty() && self.theme.is_none() {
             return Ok(());
         }
         let extent = r.dimensions();
         let ids = names.iter().map(String::as_str).collect::<Vec<_>>();
-        // An unloaded face bank must never expose an unselectable icon.
-        self.layout = Layout::new(extent, &ids, 0)
-            .filter(|layout| layout.buttons().len() == names.len() && layout.faces().is_empty());
+        let count = self.theme.as_ref().map_or(0, |t| t.style.faces.len());
+        self.layout = if let Some(scale) = self.scale {
+            Layout::scaled(extent, &ids, count, scale)
+        } else {
+            Layout::new(extent, &ids, count)
+        };
         self.extent = extent;
         self.hover = None;
+        self.pressed = None;
+        self.cursor = None;
         self.dirty = true;
-        r.prepare_overlay(1 + names.len() * paint::ITEMS_PER_BUTTON)
+        let capacity = 3 + names.len() * paint::ITEMS_PER_BUTTON + 4 * count;
+        if let Some(theme) = &self.theme {
+            r.prepare_overlay(capacity, theme::SIDE, theme::SIDE, &theme.rgba)
+        } else {
+            r.prepare_overlay(capacity, 1, 1, &[255; 4])
+        }
     }
 
     pub fn open(&mut self, captured: bool) -> bool {
@@ -75,6 +131,8 @@ impl Menu {
         }
         self.visible = true;
         self.restore_capture = captured;
+        self.cursor = Some(self.extent.map(|s| s as f32 * 0.5));
+        self.pressed = None;
         self.hover = None;
         self.dirty = true;
         true
@@ -82,6 +140,8 @@ impl Menu {
 
     pub fn close(&mut self) -> bool {
         self.visible = false;
+        self.pressed = None;
+        self.cursor = None;
         self.hover = None;
         self.dirty = true;
         std::mem::take(&mut self.restore_capture)
@@ -92,19 +152,38 @@ impl Menu {
             return;
         }
         let slot = cursor.and_then(|p| {
-            self.layout
-                .as_ref()?
+            let layout = self.layout.as_ref()?;
+            layout
                 .buttons()
                 .iter()
                 .position(|b| b.contains(p))
+                .map(Target::Gesture)
+                .or_else(|| {
+                    layout
+                        .faces()
+                        .iter()
+                        .take(self.theme.as_ref()?.selectable)
+                        .position(|b| b.contains(p))
+                        .map(Target::Face)
+                })
         });
-        self.dirty |= slot != self.hover;
+        self.dirty |= slot != self.hover || (self.custom_cursor() && self.cursor != cursor);
+        self.cursor = cursor;
         self.hover = slot;
     }
 
-    pub fn click(&mut self) -> Option<(usize, bool)> {
-        let slot = self.hover?;
-        Some((slot, self.close()))
+    fn press(&mut self) {
+        self.pressed = self.hover;
+        self.dirty = true;
+    }
+
+    fn click(&mut self) -> Option<(Target, bool)> {
+        self.dirty = true;
+        let target = self.pressed.take()?;
+        if self.hover != Some(target) {
+            return None;
+        }
+        Some((target, self.close()))
     }
 
     pub fn draw(&mut self, r: &mut Renderer, names: &[String]) {
@@ -116,7 +195,15 @@ impl Menu {
         if self.visible
             && let Some(layout) = &self.layout
         {
-            paint::draw(commands, self.extent, layout.buttons(), names, self.hover);
+            if let Some(t) = &self.theme {
+                paint::styled(commands, self, layout, names, t);
+            } else {
+                let hot = match self.hover {
+                    Some(Target::Gesture(i)) => Some(i),
+                    _ => None,
+                };
+                paint::draw(commands, self.extent, layout.buttons(), names, hot);
+            }
         }
         self.dirty = false;
     }
@@ -134,7 +221,7 @@ impl Menu {
             rect.x + rect.width * 0.5,
             rect.y + rect.height * 0.5,
         ]));
-        self.hover == Some(0)
+        self.hover == Some(Target::Gesture(0))
     }
 }
 
@@ -161,7 +248,8 @@ mod tests {
             target.x + target.width / 2.,
             target.y + target.height / 2.,
         ]));
-        assert_eq!(menu.click(), Some((2, true)));
+        menu.press();
+        assert_eq!(menu.click(), Some((Target::Gesture(2), true)));
         assert!(!menu.is_open());
         assert!(menu.click().is_none());
         assert!(!menu.close());
@@ -180,5 +268,33 @@ mod tests {
         assert!(menu.open(true));
         assert!(menu.close());
         assert!(!Menu::default().open(false));
+    }
+
+    #[test]
+    fn cancelled_drag_and_focus_loss_drop_press() {
+        let mut m = menu();
+        assert!(m.probe_first());
+        m.press();
+        m.point(None);
+        assert!(m.click().is_none());
+        assert!(m.probe_first());
+        m.press();
+        m.close();
+        assert!(m.probe_first());
+        assert!(m.click().is_none());
+    }
+    #[test]
+    fn physical_scale_matches_the_two_references() {
+        for (s, w) in [(1., 150.), (1.5, 225.)] {
+            let l = Layout::scaled([3440, 1440], &["wave", "point"], 32, s).unwrap();
+            assert_eq!(l.buttons()[0].width, w);
+            assert_eq!(l.buttons()[0].y, 720. - 55. * s);
+            assert_eq!(l.faces()[8].x, 1720. - 230. * s);
+            assert!(l.buttons()[1].contains([1720. + 85. * s, 720.]));
+        }
+        assert_eq!(parse_scale("1,000"), Ok(1.));
+        for v in ["NaN", "0.49", "2.1", "inf"] {
+            assert!(parse_scale(v).is_err());
+        }
     }
 }

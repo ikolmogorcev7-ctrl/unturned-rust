@@ -212,6 +212,9 @@ impl CharacterGpu {
         if plan.lit_surface() && options.surface.is_none() {
             return Err("Lit character plan requires a texture".into());
         }
+        if plan.surface_layers() > 1 && options.surface.is_none() {
+            return Err("Character variants require a texture array".into());
+        }
         *report = CandidateReport {
             other_live_allocations: allocation.other_live_allocations,
             old_character_allocations: allocation.old_character_allocations,
@@ -532,8 +535,16 @@ impl CharacterGpu {
                     GUARD as u64,
                     vk::IndexType::UINT32,
                 );
-                self.device
-                    .cmd_draw_indexed(command, mesh.index_count, 1, 0, 0, 0);
+                // The single direct draw's firstInstance is the validated
+                // array layer. Both vertex streams advance per vertex.
+                self.device.cmd_draw_indexed(
+                    command,
+                    mesh.index_count,
+                    1,
+                    0,
+                    0,
+                    frame.surface_layer(),
+                );
             }
         }
         Ok(())

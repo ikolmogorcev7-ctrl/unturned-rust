@@ -1,6 +1,6 @@
 //! Window adapter. Simulated input, pointer capture and the game command
 //! stay separate from the layout and animation clock.
-use super::{Binding, Probe};
+use super::{Binding, Probe, Target};
 use crate::{App, PlayerStance};
 use std::error::Error;
 use winit::{
@@ -15,20 +15,22 @@ impl App {
     }
 
     fn close_menu(&mut self) {
-        if self.menu.close() {
-            self.capture_mouse(true);
-        }
+        let captured = self.menu.close();
+        self.capture_mouse(captured);
     }
 
     fn click_gesture(&mut self) -> Result<(), Box<dyn Error>> {
         if self.player.stance() == PlayerStance::Prone {
             self.close_menu();
         } else if let Some((slot, captured)) = self.menu.click() {
-            if captured {
-                self.capture_mouse(true);
+            if !self.args.player_smoke {
+                self.capture_mouse(captured);
             }
             if let Some(preview) = &mut self.preview {
-                preview.select_gesture(slot, self.player_ticks)?;
+                match slot {
+                    Target::Gesture(i) => preview.select_gesture(i, self.player_ticks)?,
+                    Target::Face(i) => preview.select_face(i)?,
+                }
             }
         }
         Ok(())
@@ -59,11 +61,15 @@ impl App {
             }
             WindowEvent::MouseInput {
                 button: MouseButton::Left,
-                state: ElementState::Pressed,
+                state,
                 ..
             } if open => {
                 if !self.resized {
-                    self.click_gesture()?;
+                    if *state == ElementState::Pressed {
+                        self.menu.press()
+                    } else {
+                        self.click_gesture()?;
+                    }
                 }
             }
             WindowEvent::KeyboardInput {
@@ -81,13 +87,20 @@ impl App {
                         }
                     } else if !is_synthetic
                         && !event.repeat
+                        && !self.resized
                         && self.player.stance() != PlayerStance::Prone
                         && self.menu.open(self.mouse_captured)
                     {
                         let captured = self.mouse_captured;
                         self.capture_mouse(false);
                         self.jump_pending = false;
-                        if captured && let Some(w) = &self.window {
+                        if let Some(w) = &self.window {
+                            if self.menu.custom_cursor() {
+                                w.set_cursor_visible(false);
+                            }
+                            if !captured && !self.menu.custom_cursor() {
+                                return Ok(true);
+                            }
                             let size = w.inner_size();
                             let _ = w.set_cursor_position(PhysicalPosition::new(
                                 size.width / 2,
@@ -124,13 +137,40 @@ impl App {
 
     pub(crate) fn drive_menu_probe(&mut self) -> Result<(), Box<dyn Error>> {
         if let Some(probe) = self.args.gesture_menu_smoke {
-            if (self.frames < 4 || matches!(probe, Probe::Show)) && !self.menu.probe_first() {
+            if self.frames > 3 && !matches!(probe, Probe::Show | Probe::Center | Probe::Hover) {
+                return Ok(());
+            }
+            if !self.menu.probe_first() {
                 return Err("Gesture menu probe requires at least one selectable gesture".into());
             }
-            if self.frames == 3 && matches!(probe, Probe::Pick) && self.menu.is_open() {
-                self.click_gesture()?;
-                if self.menu.is_open() {
-                    return Err("Gesture menu probe missed its selection".into());
+            match probe {
+                Probe::Center => self
+                    .menu
+                    .point(Some(self.menu.extent.map(|s| s as f32 * 0.5))),
+                Probe::Face | Probe::Hover => {
+                    let b = self
+                        .menu
+                        .layout
+                        .as_ref()
+                        .and_then(|l| l.faces().get(8))
+                        .ok_or("Missing face ring")?;
+                    self.menu
+                        .point(Some([b.x + b.width * 0.75, b.y + b.height * 0.55]));
+                    if self.menu.hover != Some(Target::Face(8)) {
+                        return Err("Face probe missed".into());
+                    }
+                }
+                _ => {}
+            }
+            if self.frames == 3 {
+                if matches!(probe, Probe::Pick | Probe::Face) {
+                    self.menu.press();
+                    self.click_gesture()?;
+                    if self.menu.is_open() {
+                        return Err("Gesture menu probe missed its selection".into());
+                    }
+                } else if matches!(probe, Probe::Cancel) {
+                    self.menu.close();
                 }
             }
         }

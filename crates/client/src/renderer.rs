@@ -1,4 +1,6 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
+#[path = "renderer/blur.rs"]
+mod blur;
 #[cfg(test)]
 #[path = "renderer/brdf_probe_contract.rs"]
 mod brdf_probe_contract;
@@ -429,6 +431,7 @@ pub struct Renderer {
     pipeline_layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
     overlay: Option<overlay::Pipeline>,
+    background: Option<blur::Background>,
     overlay_items: Vec<[u32; 32]>,
     pool: vk::CommandPool,
     command: vk::CommandBuffer,
@@ -438,6 +441,7 @@ pub struct Renderer {
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
     depth: vk::Image,
+    depth_format: vk::Format,
     depth_memory: vk::DeviceMemory,
     depth_view: vk::ImageView,
     uploaded_static_revision: Option<u64>,
@@ -666,6 +670,7 @@ impl Renderer {
             pipeline_layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
             overlay: None,
+            background: None,
             overlay_items: Vec::new(),
             pool: vk::CommandPool::null(),
             command: vk::CommandBuffer::null(),
@@ -675,6 +680,7 @@ impl Renderer {
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
             depth: vk::Image::null(),
+            depth_format: vk::Format::UNDEFINED,
             depth_memory: vk::DeviceMemory::null(),
             depth_view: vk::ImageView::null(),
             uploaded_static_revision: None,
@@ -865,6 +871,10 @@ impl Renderer {
             self.textures
                 .as_ref()
                 .map_or(0, Textures::live_memory_allocation_count),
+            self.overlay
+                .as_ref()
+                .map_or(0, overlay::Pipeline::live_memory_allocation_count),
+            u32::from(self.background.is_some()),
             self.material
                 .as_ref()
                 .map_or(Ok(0), MaterialGpu::live_memory_allocation_count)?,
@@ -873,7 +883,7 @@ impl Renderer {
                 .map_or(0, |gpu| gpu.texture_allocation_count()),
         ])
     }
-    fn character_allocation_room(&self) -> Result<()> {
+    fn allocation_room(&self, additional: u32) -> Result<()> {
         let limit = unsafe {
             self.ctx
                 .base
@@ -888,7 +898,7 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, |gpu| gpu.allocation_count()),
         ])?;
-        check_allocation_allowance(live, 1, limit)?;
+        check_allocation_allowance(live, additional, limit)?;
         Ok(())
     }
 
@@ -990,6 +1000,10 @@ impl Renderer {
             self.textures
                 .as_ref()
                 .map_or(0, Textures::live_memory_allocation_count),
+            self.overlay
+                .as_ref()
+                .map_or(0, overlay::Pipeline::live_memory_allocation_count),
+            u32::from(self.background.is_some()),
         ])?;
         let character = checked_live_allocation_count(&[
             self.character.as_ref().map_or(0, |g| g.allocation_count()),
@@ -1084,12 +1098,33 @@ impl Renderer {
         self.present_mode
     }
     /// Prepare at installation or after resize, before input may open the menu.
-    pub(crate) fn prepare_overlay(&mut self, capacity: usize) -> Result<()> {
+    pub(crate) fn prepare_overlay(
+        &mut self,
+        capacity: usize,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<()> {
         if self.overlay.is_none() {
-            self.overlay = Some(overlay::Pipeline::new(&self.ctx.device, self.render_pass)?);
+            // The image and its temporary staging buffer coexist during upload.
+            self.allocation_room(2)?;
+            self.overlay = Some(overlay::Pipeline::new(
+                &self.ctx,
+                self.render_pass,
+                width,
+                height,
+                rgba,
+            )?);
+            self.background = blur::Background::new(self)?;
+            if self.background.is_none() {
+                eprintln!(
+                    "Menu blur unavailable for {:?}, keeping scene at full resolution",
+                    self.format
+                );
+            }
         }
         self.overlay_items.clear();
-        self.overlay_items.reserve(capacity);
+        self.overlay_items.try_reserve(capacity)?;
         Ok(())
     }
 
@@ -1246,7 +1281,7 @@ impl Renderer {
                     None,
                 )?;
                 let requirements = d.get_buffer_memory_requirements(self.readback);
-                self.character_allocation_room()?;
+                self.allocation_room(1)?;
                 self.readback_memory = d.allocate_memory(
                     &vk::MemoryAllocateInfo::default()
                         .allocation_size(requirements.size)
@@ -1287,7 +1322,7 @@ impl Renderer {
                 None,
             )?;
             let req = d.get_image_memory_requirements(self.depth);
-            self.character_allocation_room()?;
+            self.allocation_room(1)?;
             self.depth_memory = d.allocate_memory(
                 &vk::MemoryAllocateInfo::default()
                     .allocation_size(req.size)
@@ -1311,16 +1346,47 @@ impl Renderer {
                     ),
                 None,
             )?;
+            self.depth_format = depth_format;
+            self.render_pass = self.create_render_pass(vk::ImageLayout::PRESENT_SRC_KHR)?;
+            for view in &self.views {
+                let attachments = [*view, self.depth_view];
+                self.framebuffers.push(
+                    d.create_framebuffer(
+                        &vk::FramebufferCreateInfo::default()
+                            .render_pass(self.render_pass)
+                            .attachments(&attachments)
+                            .width(self.extent.width)
+                            .height(self.extent.height)
+                            .layers(1),
+                        None,
+                    )?,
+                );
+            }
+            self.create_pipeline()?;
+            if let Some(gpu) = &mut self.character {
+                gpu.recreate_pipeline(&self.ctx, self.render_pass, self.format)?;
+            }
+            self.swapchain_builds += 1;
+        }
+        Ok(())
+    }
+
+    // Keep the presentation and reduced scene passes compatible with the
+    // same scene, material and character pipelines.
+    fn create_render_pass(&self, color_final: vk::ImageLayout) -> Result<vk::RenderPass> {
+        // SAFETY: formats come from swapchain setup on this live device.
+        // All descriptions remain valid through render pass creation.
+        unsafe {
             let attachments = [
                 vk::AttachmentDescription::default()
-                    .format(format.format)
+                    .format(self.format)
                     .samples(vk::SampleCountFlags::TYPE_1)
                     .load_op(vk::AttachmentLoadOp::CLEAR)
                     .store_op(vk::AttachmentStoreOp::STORE)
                     .initial_layout(vk::ImageLayout::UNDEFINED)
-                    .final_layout(vk::ImageLayout::PRESENT_SRC_KHR),
+                    .final_layout(color_final),
                 vk::AttachmentDescription::default()
-                    .format(depth_format)
+                    .format(self.depth_format)
                     .samples(vk::SampleCountFlags::TYPE_1)
                     .load_op(vk::AttachmentLoadOp::CLEAR)
                     .store_op(vk::AttachmentStoreOp::DONT_CARE)
@@ -1358,34 +1424,14 @@ impl Renderer {
                     vk::AccessFlags::COLOR_ATTACHMENT_WRITE
                         | vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE,
                 )];
-            self.render_pass = d.create_render_pass(
+            Ok(self.ctx.device.create_render_pass(
                 &vk::RenderPassCreateInfo::default()
                     .attachments(&attachments)
                     .subpasses(&subpasses)
                     .dependencies(&dependencies),
                 None,
-            )?;
-            for view in &self.views {
-                let attachments = [*view, self.depth_view];
-                self.framebuffers.push(
-                    d.create_framebuffer(
-                        &vk::FramebufferCreateInfo::default()
-                            .render_pass(self.render_pass)
-                            .attachments(&attachments)
-                            .width(self.extent.width)
-                            .height(self.extent.height)
-                            .layers(1),
-                        None,
-                    )?,
-                );
-            }
-            self.create_pipeline()?;
-            if let Some(gpu) = &mut self.character {
-                gpu.recreate_pipeline(&self.ctx, self.render_pass, self.format)?;
-            }
-            self.swapchain_builds += 1;
+            )?)
         }
-        Ok(())
     }
 
     fn create_pipeline(&mut self) -> Result<()> {
@@ -1724,19 +1770,52 @@ impl Renderer {
                     },
                 },
             ];
-            let area = vk::Rect2D {
-                offset: vk::Offset2D::default(),
-                extent: self.extent,
+            let begin = |pass, framebuffer, extent: vk::Extent2D| {
+                let area = vk::Rect2D {
+                    offset: vk::Offset2D::default(),
+                    extent,
+                };
+                d.cmd_begin_render_pass(
+                    self.command,
+                    &vk::RenderPassBeginInfo::default()
+                        .render_pass(pass)
+                        .framebuffer(framebuffer)
+                        .render_area(area)
+                        .clear_values(&clear),
+                    vk::SubpassContents::INLINE,
+                );
+                d.cmd_set_viewport(
+                    self.command,
+                    0,
+                    &[vk::Viewport {
+                        x: 0.,
+                        y: 0.,
+                        width: extent.width as f32,
+                        height: extent.height as f32,
+                        min_depth: 0.,
+                        max_depth: 1.,
+                    }],
+                );
+                d.cmd_set_scissor(self.command, 0, &[area]);
             };
-            d.cmd_begin_render_pass(
-                self.command,
-                &vk::RenderPassBeginInfo::default()
-                    .render_pass(self.render_pass)
-                    .framebuffer(self.framebuffers[index as usize])
-                    .render_area(area)
-                    .clear_values(&clear),
-                vk::SubpassContents::INLINE,
-            );
+            let present = || {
+                begin(
+                    self.render_pass,
+                    self.framebuffers[index as usize],
+                    self.extent,
+                )
+            };
+            // Closed menus produce no packets. Culling and projection always
+            // use the actual display aspect, including non-multiple-of-four sizes.
+            let background = self
+                .background
+                .as_ref()
+                .filter(|_| !self.overlay_items.is_empty());
+            if let Some(bg) = background {
+                begin(bg.pass, bg.framebuffer, bg.extent);
+            } else {
+                present();
+            }
             d.cmd_bind_pipeline(self.command, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
             if self.material.is_none() {
                 d.cmd_bind_descriptor_sets(
@@ -1748,19 +1827,6 @@ impl Renderer {
                     &[],
                 );
             }
-            d.cmd_set_viewport(
-                self.command,
-                0,
-                &[vk::Viewport {
-                    x: 0.,
-                    y: 0.,
-                    width: self.extent.width as f32,
-                    height: self.extent.height as f32,
-                    min_depth: 0.,
-                    max_depth: 1.,
-                }],
-            );
-            d.cmd_set_scissor(self.command, 0, &[area]);
             if self.material.is_none() {
                 d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
             }
@@ -1815,6 +1881,12 @@ impl Renderer {
                     .as_ref()
                     .ok_or("No character installed")?
                     .record(self.command, view_projection, frame)?;
+            }
+            if let Some(bg) = background {
+                d.cmd_end_render_pass(self.command);
+                bg.make_readable(self.command);
+                present();
+                bg.draw(self.command);
             }
             if let Some(overlay) = &self.overlay {
                 overlay.record(self.command, &self.overlay_items);
@@ -2002,6 +2074,7 @@ impl Renderer {
     }
 
     fn destroy_swapchain(&mut self) {
+        self.background.take();
         self.overlay.take();
         self.overlay_items.clear();
         if let Some(gpu) = &mut self.character {

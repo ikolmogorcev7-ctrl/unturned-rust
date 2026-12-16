@@ -1,4 +1,4 @@
-//! One-shot gesture time. U3 SDK c8f74c43, PlayerAnimator.cs:769–777 and
+//! One-shot and explicitly stopped gesture time. U3 SDK c8f74c43, PlayerAnimator.cs:769–777 and
 //! CharacterAnimator.cs:159–200. See LICENSE.txt, THIRDPARTYNOTICES.txt and
 //! docs/agents/agent-3/GPU-035.md. The closed interval is native client policy.
 use native_engine::animation_clip::MAX_DURATION;
@@ -11,9 +11,10 @@ struct Playing<Id> {
     id: Id,
     start: u64,
     duration: u32,
+    looping: bool,
 }
 
-/// Pass the relative pair directly to the chosen Playback::Once BoundClip.
+/// The bound clip wraps loop time. Keep elapsed time intact for entry blending.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct GestureTime<Id> {
     pub(super) id: Id,
@@ -41,6 +42,16 @@ impl<Id: Copy + Eq> GestureClock<Id> {
 
     /// The caller resolves the clip before play. Replaying the same id restarts it.
     pub(super) fn play(&mut self, id: Id, start: u64, duration: u32) -> Result<(), &'static str> {
+        self.start(id, start, duration, false)
+    }
+
+    pub(super) fn start(
+        &mut self,
+        id: Id,
+        start: u64,
+        duration: u32,
+        looping: bool,
+    ) -> Result<(), &'static str> {
         if !(1..=MAX_DURATION).contains(&duration) {
             return Err("Invalid gesture duration");
         }
@@ -50,6 +61,7 @@ impl<Id: Copy + Eq> GestureClock<Id> {
                 id,
                 start,
                 duration,
+                looping,
             }),
         )
     }
@@ -111,7 +123,7 @@ impl<Id: Copy + Eq> GestureClock<Id> {
             return Ok(None);
         };
         let duration = u64::from(clip.duration);
-        if elapsed > duration || (elapsed == duration && fraction > 0.) {
+        if !clip.looping && (elapsed > duration || (elapsed == duration && fraction > 0.)) {
             return Ok(None);
         }
 
@@ -122,7 +134,8 @@ impl<Id: Copy + Eq> GestureClock<Id> {
             // Once rounds its relative time to f32. Avoid selecting the last key
             // early when the final open interval rounds up to the exact endpoint.
             let end = clip.duration as f32;
-            let alpha = if elapsed + 1 == duration
+            let alpha = if !clip.looping
+                && elapsed + 1 == duration
                 && (elapsed as f64 + f64::from(fraction)) as f32 == end
             {
                 end.next_down() - elapsed as f32

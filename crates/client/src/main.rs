@@ -6,6 +6,7 @@ mod character_cpu;
 mod fps_counter;
 mod gesture_menu;
 mod ground_motion;
+mod held_actions;
 mod locomotion_probe;
 mod projection;
 mod renderer;
@@ -187,6 +188,14 @@ struct Args {
     /// Hold to show installed gestures. Left click selects, release cancels. Default C.
     #[arg(long, value_enum, ignore_case = true, requires = "character_preview")]
     gesture_menu_key: Option<gesture_menu::Binding>,
+    /// Local menu profile with face mapping and skin parameters.
+    #[arg(long, requires_all=["character_preview","gesture_theme_sha256"])]
+    gesture_theme: Option<PathBuf>,
+    #[arg(long, requires = "gesture_theme")]
+    gesture_theme_sha256: Option<String>,
+    /// Physical UI scale, from 0.5 to 2.0. Default 1.0.
+    #[arg(long, requires="character_preview",value_parser=gesture_menu::parse_scale)]
+    ui_scale: Option<f32>,
     #[arg(long, hide=true, value_enum,requires_all=["character_preview","player_smoke"],conflicts_with="gesture_smoke")]
     gesture_menu_smoke: Option<gesture_menu::Probe>,
     /// Zero-based index in this cache, independent of any runtime LOD policy.
@@ -717,7 +726,7 @@ impl App {
             }
         }
     }
-    fn step_player(&mut self) {
+    fn step_player(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);
         let scripted_moving = if self.args.stance_smoke.is_some() {
             StanceProbe::moving(self.player_ticks, move_ticks)
@@ -737,7 +746,13 @@ impl App {
         };
         // The engine resolves automatic ladder entry before ground stance
         // requests, matching SDK stance.simulate's order before movement.
-        self.player.request_stance(desired);
+        let pose_request = self
+            .preview
+            .as_ref()
+            .and_then(Preview::held)
+            .and_then(|h| h.request())
+            .filter(|_| !self.player.is_climbing() && self.player.stance() != PlayerStance::Prone);
+        self.player.request_stance(pose_request.unwrap_or(desired));
         let input = if self.menu.is_open() && !self.args.player_smoke {
             PlayerInput::default()
         } else if self.args.player_smoke {
@@ -921,6 +936,12 @@ impl App {
         // Source material is retained from PRE or POST according to the old
         // source cache, while the event is emitted from the current player pose.
         let motion = self.player.motion_state(input);
+        if pose_request == Some(motion.stance) && !self.player.is_climbing() {
+            self.stance_controls.adopt(motion.stance);
+        }
+        if let Some(preview) = &mut self.preview {
+            preview.resolve_pose(&motion, self.player_ticks + 1)?;
+        }
         let sound_sample = MotionSoundSample::local(
             motion,
             (self.player_ticks + 1) as f64 * f64::from(native_engine::FIXED_DT),
@@ -961,6 +982,7 @@ impl App {
         }
         self.player_ticks += 1;
         self.camera_motion.record_tick(motion.position);
+        Ok(())
     }
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: impl ToString) {
         self.error = Some(error.to_string());
@@ -994,7 +1016,7 @@ impl App {
         self.pitch = self.pitch.clamp(-1.569, 1.569);
         if self.args.player_smoke && !self.args.realtime_player_smoke {
             if self.last_scripted_frame != Some(self.frames) {
-                self.step_player();
+                self.step_player()?;
                 self.simulator.step(&mut self.world);
                 self.last_scripted_frame = Some(self.frames);
             }
@@ -1002,7 +1024,7 @@ impl App {
             self.accumulator += delta;
             let step = Duration::from_secs_f64(1. / 60.);
             while self.accumulator >= step {
-                self.step_player();
+                self.step_player()?;
                 self.simulator.step(&mut self.world);
                 self.accumulator -= step;
             }
@@ -1037,6 +1059,14 @@ impl App {
             let [minimum, maximum] = self.player.stance().pitch_limits_radians();
             // Avoid the view matrix singularity at exactly vertical pitch.
             self.pitch = self.pitch.clamp(minimum.max(-1.569), maximum.min(1.569));
+        }
+        if self
+            .preview
+            .as_ref()
+            .and_then(Preview::held)
+            .is_some_and(|h| h.level_view())
+        {
+            self.pitch = 0.;
         }
         let forward = self.forward();
         self.update_title(now, false);
@@ -1183,10 +1213,13 @@ const SCRIPTED_TITLE: &str = "Native Survival | Automated test | Esc to stop";
 
 impl Args {
     fn scripted_stance(&self, tick: u64, move_ticks: u64) -> Option<PlayerStance> {
-        self.player_smoke.then(|| {
-            self.stance_smoke
-                .map_or(PlayerStance::Stand, |probe| probe.desired(tick, move_ticks))
-        })
+        // The menu driver injects a pointer only. A forced standing request
+        // on every tick would cancel a successfully accepted crouching pose.
+        (self.player_smoke && (self.gesture_menu_smoke.is_none() || self.stance_smoke.is_some()))
+            .then(|| {
+                self.stance_smoke
+                    .map_or(PlayerStance::Stand, |probe| probe.desired(tick, move_ticks))
+            })
     }
 
     fn accepts_key(&self, key: KeyCode) -> bool {
@@ -1306,6 +1339,11 @@ impl ApplicationHandler for App {
                         return;
                     }
                     if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
+                        let fixed_pose = self
+                            .preview
+                            .as_ref()
+                            .and_then(Preview::held)
+                            .is_some_and(|h| h.constrained());
                         if pressed
                             && let Some(preview) = &mut self.preview
                             && let Err(error) = preview.press(key, self.player_ticks)
@@ -1319,7 +1357,13 @@ impl ApplicationHandler for App {
                             KeyCode::KeyO => Some(StanceKey::Combined),
                             _ => None,
                         };
-                        if let Some(key) = stance_key {
+                        if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
+                            self.stance_controls.adopt(if key == KeyCode::KeyX {
+                                PlayerStance::Crouch
+                            } else {
+                                PlayerStance::Prone
+                            });
+                        } else if let Some(key) = stance_key {
                             self.stance_controls.key_event(
                                 key,
                                 pressed,
@@ -1450,7 +1494,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         println!("{json}");
         return Ok(());
     }
-    let preview = Preview::prepare(&args)?;
+    let mut preview = Preview::prepare(&args)?;
+    let menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
     let scene_bytes = args
         .scene
         .as_deref()
@@ -1645,7 +1690,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         maximum_horizontal_stall_ticks: 0,
         jump_pending: false,
         mouse_captured: false,
-        menu: gesture_menu::Menu::default(),
+        menu,
         player_ticks: 0,
         horizontal_distance: 0.,
         maximum_foot_height: 0.,

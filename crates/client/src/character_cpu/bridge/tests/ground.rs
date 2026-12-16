@@ -454,3 +454,34 @@ fn the_pose_player_accepts_a_third_masked_gesture() {
         .unwrap();
     assert_eq!(mesh.pose_sample().unwrap()["gesture"]["slot"], 2);
 }
+
+#[test]
+fn masked_loop_fades_in_once_then_preserves_the_base_phase_on_exit() {
+    let cache = checked(world_fixture());
+    let clips = cycles(&cache);
+    let weights = [1., 0., 0., 0., 0., 0., 0.];
+    let mask = &[true, false, false, false][..];
+    for ordinal in 0..2 {
+        let mut mesh = select_for_ground(&cache, 3, ordinal, &clips).unwrap();
+        let bind = ground_player(&mut mesh);
+        assert!(
+            bind.bind_bank(&cache, &[&clips[5]], &[mask], &[None])
+                .is_err()
+        );
+        bind.bind_bank(&cache, &[&clips[5]], &[mask], &[Some(4)])
+            .unwrap();
+        let mut x = |t: Option<u64>| {
+            let pose = t.map(|tick| (0, tick, 1.));
+            ground_player(&mut mesh)
+                .sample_layered(100, 1., &weights, pose)
+                .unwrap();
+            mesh.positions().unwrap()[0][0]
+        };
+        let start = x(Some(0));
+        let end = x(Some(4));
+        assert!((end - start).abs() > 1.);
+        assert!((x(Some(2)) - (start + end) * 0.5).abs() < 0.00001);
+        assert_eq!(x(Some(8000)), end);
+        assert_eq!(x(None), start);
+    }
+}

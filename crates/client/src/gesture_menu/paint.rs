@@ -88,35 +88,146 @@ pub(super) fn draw(
             b.height * 0.26,
             0.,
         ));
-        let lines = name.len().div_ceil(24);
-        let length = name.len().div_ceil(lines);
-        let fit =
-            (b.width * 0.89 / (6 * length) as f32).min(b.height * 0.54 / (9 * lines - 2) as f32);
-        let scale = if fit >= 1. { fit.floor() } else { fit };
-        let top = b.y + (b.height - (lines * 9 - 2) as f32 * scale) * 0.5;
-        for (row, line) in name.as_bytes().chunks(length).enumerate() {
-            let left = b.x + (b.width - (line.len() * 6 - 1) as f32 * scale) * 0.5;
-            for (strip, chunk) in line.chunks(10).enumerate() {
-                let x = left.round() + strip as f32 * 60. * scale;
-                let y = top.round() + row as f32 * 9. * scale;
-                let mut cmd = packet(
-                    extent,
-                    [x, y, chunk.len() as f32 * 6. * scale, 7. * scale],
-                    fg,
-                    0.,
-                    scale,
-                );
-                for (i, &c) in chunk.iter().enumerate() {
-                    let [a, b, c, d, e, f, g] = rows(c);
-                    cmd[12 + 2 * i] = u32::from_le_bytes([a, b, c, d]);
-                    cmd[13 + 2 * i] = u32::from_le_bytes([e, f, g, 0]);
-                }
-                dst.push(cmd);
+        fallback_label(dst, extent, b, name, fg);
+    }
+}
+
+fn fallback_label(dst: &mut Vec<Item>, extent: [f32; 2], b: &Rect, name: &str, fg: Ink) {
+    let lines = name.len().div_ceil(24);
+    let length = name.len().div_ceil(lines);
+    let fit = (b.width * 0.89 / (6 * length) as f32).min(b.height * 0.54 / (9 * lines - 2) as f32);
+    let scale = if fit >= 1. { fit.floor() } else { fit };
+    let top = b.y + (b.height - (lines * 9 - 2) as f32 * scale) * 0.5;
+    for (row, line) in name.as_bytes().chunks(length).enumerate() {
+        let left = b.x + (b.width - (line.len() * 6 - 1) as f32 * scale) * 0.5;
+        for (strip, chunk) in line.chunks(10).enumerate() {
+            let x = left.round() + strip as f32 * 60. * scale;
+            let y = top.round() + row as f32 * 9. * scale;
+            let mut cmd = packet(
+                extent,
+                [x, y, chunk.len() as f32 * 6. * scale, 7. * scale],
+                fg,
+                0.,
+                scale,
+            );
+            for (i, &c) in chunk.iter().enumerate() {
+                let [a, b, c, d, e, f, g] = rows(c);
+                cmd[12 + 2 * i] = u32::from_le_bytes([a, b, c, d]);
+                cmd[13 + 2 * i] = u32::from_le_bytes([e, f, g, 0]);
             }
+            dst.push(cmd);
         }
     }
 }
 
+use super::{
+    Menu, Target,
+    layout::Layout,
+    theme::{Region, SIDE, Theme, centered},
+};
+
+const WHITE: Ink = [1.; 4];
+fn sprite(extent: [f32; 2], rect: [f32; 4], source: Region, tint: Ink, border: f32) -> Item {
+    let [x, y, w, h] = source;
+    let uv = [x, y, x + w, y + h].map(|v| v as f32 / SIDE as f32);
+    let mut out = packet(extent, rect, tint, 0., if border > 0. { -2. } else { -1. });
+    out[12..16].copy_from_slice(&uv.map(f32::to_bits));
+    if border > 0. {
+        out[16..20].fill(border.to_bits());
+        out[20..24].fill((9. / SIDE as f32).to_bits());
+    }
+    out
+}
+
+pub(super) fn styled(
+    dst: &mut Vec<Item>,
+    menu: &Menu,
+    layout: &Layout,
+    names: &[String],
+    theme: &Theme,
+) {
+    let extent = menu.extent.map(|n| n as f32);
+    let style = &theme.style;
+    let scale = layout.faces()[0].width / 40.;
+    let [w, h] = extent;
+    let mid = |size: f32| [(w - size) * 0.5, (h - size) * 0.5, size, size];
+    dst.push(packet(
+        extent,
+        mid(5. * scale),
+        [0.01, 0.02, 0.004, 1.],
+        2.5 * scale,
+        0.,
+    ));
+    dst.push(packet(
+        extent,
+        mid(3.5 * scale),
+        [0.027, 0.55, 0.0116, 1.],
+        1.75 * scale,
+        0.,
+    ));
+    let button = |b: Rect, target: Target| {
+        let state = if menu.hover == Some(target) {
+            if menu.pressed == Some(target) { 2 } else { 1 }
+        } else {
+            0
+        };
+        sprite(
+            extent,
+            [b.x, b.y, b.width, b.height],
+            style.buttons[state],
+            WHITE,
+            9. * scale,
+        )
+    };
+    for (i, &b) in layout.faces().iter().enumerate() {
+        dst.push(button(b, Target::Face(i)));
+        let square = centered(b, 20. * scale, 20. * scale);
+        dst.push(packet(extent, square, theme.swatch, 0., 0.));
+        dst.push(sprite(
+            extent,
+            centered(b, 16. * scale, 16. * scale),
+            style.faces[i],
+            WHITE,
+            0.,
+        ));
+        if i >= theme.selectable {
+            dst.push(sprite(extent, square, style.lock, WHITE, 0.));
+        }
+    }
+    let variant = if scale <= 1. {
+        0
+    } else if scale <= 1.5 {
+        1
+    } else {
+        2
+    };
+    let text_scale = scale / [1., 1.5, 2.][variant];
+    for (i, (&b, name)) in layout.buttons().iter().zip(names).enumerate() {
+        dst.push(button(b, Target::Gesture(i)));
+        if let Some(label) = style.labels.iter().find(|l| &l.id == name) {
+            let region = label.variants[variant];
+            let mut rect = centered(
+                b,
+                region[2] as f32 * text_scale,
+                region[3] as f32 * text_scale,
+            );
+            rect[0] = rect[0].round();
+            rect[1] = rect[1].round();
+            dst.push(sprite(extent, rect, region, [1., 0.423, 0., 1.], 0.));
+        } else {
+            fallback_label(dst, extent, &b, name, GOLD);
+        }
+    }
+    if let Some([x, y]) = menu.cursor {
+        dst.push(sprite(
+            extent,
+            [x, y, 20. * scale, 20. * scale],
+            style.cursor,
+            [1., 0.245, 0.047, 1.],
+            0.,
+        ));
+    }
+}
 #[cfg(test)]
 mod tests {
     use super::*;

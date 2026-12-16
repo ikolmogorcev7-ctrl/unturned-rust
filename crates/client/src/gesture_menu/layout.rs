@@ -42,6 +42,18 @@ pub(crate) struct Layout {
 impl Layout {
     /// Rebuild on changes to physical extent, ordered IDs or face availability.
     pub(crate) fn new(extent: [u32; 2], gestures: &[&str], faces: usize) -> Option<Self> {
+        Self::scaled(extent, gestures, faces, 1.)
+    }
+
+    pub(crate) fn scaled(
+        extent: [u32; 2],
+        gestures: &[&str],
+        faces: usize,
+        requested: f32,
+    ) -> Option<Self> {
+        if !(0.5..=2.).contains(&requested) {
+            return None;
+        }
         // Keep at least quarter-pixel precision near the centre, even for the
         // narrowest gap (one reference pixel between adjacent face boxes).
         if extent.iter().any(|&side| side == 0 || side > 1 << 22)
@@ -71,7 +83,7 @@ impl Layout {
             Some(grid) => grid.scale,
             None => fit(available, [span.max(320.0), span.max(190.0)]),
         }
-        .min(1.0);
+        .min(requested);
         if scale < MIN_SCALE || !unique(gestures)? {
             return None;
         }

@@ -144,7 +144,10 @@ impl Player {
             .zip(self.slots.chunks_exact(weights.len()))
             .enumerate()
         {
-            let delta = if let Some(joint) = layer.as_ref().and_then(|p| p.delta(index)) {
+            let overlay = layer
+                .as_ref()
+                .and_then(|p| p.delta(index).map(|d| (d, p.weight)));
+            let delta = if let Some((joint, 1.)) = overlay {
                 joint
             } else {
                 let mut delta = JointDelta::default();
@@ -158,7 +161,11 @@ impl Player {
                         native(delta.blend(next, *ratio), "Ground blend")?
                     };
                 }
-                delta
+                if let Some((joint, weight)) = overlay {
+                    native(delta.blend(joint, weight), "Gesture entry")?
+                } else {
+                    delta
+                }
             };
             t.pending = native(
                 delta.blend_local(JointDelta::default(), 0., t.rest, t.unscaled, t.scale),

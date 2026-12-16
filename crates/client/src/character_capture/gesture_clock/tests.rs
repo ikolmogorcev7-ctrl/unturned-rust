@@ -252,3 +252,13 @@ fn relative_ticks_survive_large_origins_and_an_unrepresentable_absolute_end() {
     assert_eq!(clock.sample(last, 0.5).unwrap(), at(Salute, 1, 0.5));
     assert_eq!(clock.sample(last, 1.).unwrap(), at(Wave, 0, 0.));
 }
+
+#[test]
+fn loop_preserves_elapsed_blend_time_and_interpolates_stop() {
+    let mut clock = super::GestureClock::new();
+    clock.start(7, 4, 2, true).unwrap();
+    assert_eq!(clock.sample(405, 1.).unwrap().unwrap().ticks, 401);
+    clock.cancel(406).unwrap();
+    assert_eq!(clock.sample(406, 0.5).unwrap().unwrap().id, 7);
+    assert!(clock.sample(406, 1.).unwrap().is_none());
+}

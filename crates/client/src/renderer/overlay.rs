@@ -1,6 +1,7 @@
-//! One four-vertex strip per item, in painter's order. No vertex buffers or descriptor sets.
-use super::Result;
+//! One four-vertex strip per item, in painter's order. The atlas stays resident between frames.
+use super::{DeviceContext, Result, TextureEncoding, Textures};
 use ash::vk;
+use native_assets::cache::materials::resources::{Filter, MipFilter, Sampler, Wrap};
 use std::io::Cursor;
 
 const PUSH_BYTES: usize = size_of::<[u32; 32]>();
@@ -39,10 +40,20 @@ pub(super) struct Pipeline {
     device: ash::Device,
     layout: vk::PipelineLayout,
     handle: vk::Pipeline,
+    atlas: Textures,
 }
 
 impl Pipeline {
-    pub(super) fn new(device: &ash::Device, pass: vk::RenderPass) -> Result<Self> {
+    /// One top-down, tightly packed RGBA8 layer. The texture owner checks
+    /// dimensions, byte budgets and device limits before submitting the upload.
+    pub(super) fn new(
+        ctx: &DeviceContext,
+        pass: vk::RenderPass,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<Self> {
+        let device = &ctx.device;
         let vertex = Shader::new(
             device,
             include_bytes!(concat!(env!("OUT_DIR"), "/overlay_vs_main.spv")),
@@ -93,7 +104,28 @@ impl Pipeline {
             offset: 0,
             size: PUSH_BYTES as u32,
         }];
-        let layout_info = vk::PipelineLayoutCreateInfo::default().push_constant_ranges(&ranges);
+        // Upload once per installation. Only sample level zero so filtered
+        // access cannot blend neighbouring sprites through coarser mip levels.
+        let atlas = Textures::from_rgba8_sampled(
+            ctx,
+            width,
+            height,
+            &[rgba],
+            TextureEncoding::SrgbColor,
+            &Sampler {
+                min: Filter::Linear,
+                mag: Filter::Linear,
+                mip: MipFilter::None,
+                wrap_u: Wrap::ClampToEdge,
+                wrap_v: Wrap::ClampToEdge,
+                anisotropy: 1,
+                mip_bias: 0.,
+            },
+        )?;
+        let layouts = [atlas.layout];
+        let layout_info = vk::PipelineLayoutCreateInfo::default()
+            .set_layouts(&layouts)
+            .push_constant_ranges(&ranges);
         // SAFETY: all inputs including subpass zero and both shader modules
         // belong to this live device. The pipeline borrows descriptions only
         // during creation. Vulkan guarantees at least 128 push-constant bytes.
@@ -117,6 +149,7 @@ impl Pipeline {
                     device: device.clone(),
                     layout,
                     handle: pipelines[0],
+                    atlas,
                 }),
                 Err((partial, error)) => {
                     // Partial results may include null handles, valid for destruction.
@@ -130,6 +163,10 @@ impl Pipeline {
         }
     }
 
+    pub(super) fn live_memory_allocation_count(&self) -> u32 {
+        self.atlas.live_memory_allocation_count()
+    }
+
     pub(super) fn record(&self, command: vk::CommandBuffer, items: &[[u32; 32]]) {
         if items.is_empty() {
             return;
@@ -140,6 +177,14 @@ impl Pipeline {
         unsafe {
             self.device
                 .cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, self.handle);
+            self.device.cmd_bind_descriptor_sets(
+                command,
+                vk::PipelineBindPoint::GRAPHICS,
+                self.layout,
+                0,
+                &[self.atlas.set],
+                &[],
+            );
             for item in items {
                 let bytes = std::slice::from_raw_parts(item.as_ptr().cast::<u8>(), PUSH_BYTES);
                 self.device

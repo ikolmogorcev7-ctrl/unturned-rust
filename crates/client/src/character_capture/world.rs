@@ -272,6 +272,26 @@ impl Preview {
         }))
     }
 
+    /// Optional profile input, admitted once before GPU installation.
+    pub(crate) fn prepare_faces(
+        &mut self,
+        faces: &[Vec<u8>],
+        origin: [u32; 2],
+        skin: [u8; 4],
+    ) -> Result<()> {
+        self.surface
+            .as_mut()
+            .ok_or("Face variants require a character surface")?
+            .prepare_faces(faces, origin, skin)
+    }
+
+    pub(crate) fn select_face(&mut self, index: usize) -> Result<()> {
+        self.surface
+            .as_mut()
+            .ok_or("Missing character surface")?
+            .select_face(index)
+    }
+
     pub(crate) fn install(&mut self, renderer: &mut Renderer) -> Result<()> {
         if self.capture.is_some() {
             check_extent(renderer.dimensions())?;
@@ -298,6 +318,21 @@ impl Preview {
         if let Some(layer) = &mut self.gestures {
             layer.reset();
         }
+    }
+
+    pub(crate) fn held(&self) -> Option<&crate::held_actions::HeldActions> {
+        self.gestures.as_ref().map(|g| &g.held)
+    }
+
+    pub(crate) fn resolve_pose(
+        &mut self,
+        motion: &native_engine::player::MotionState,
+        ticks: u64,
+    ) -> Result<()> {
+        if let Some(g) = &mut self.gestures {
+            g.resolve(motion, ticks)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn gesture_ids(&self) -> &[String] {
@@ -403,6 +438,10 @@ impl Preview {
         let positions = [self.mesh.positions()?];
         let worlds = [placement(feet, yaw)?];
         let frame = handle.frame(self.mesh.revision()?, &positions, &worlds)?;
+        let frame = match &self.surface {
+            Some(surface) => frame.with_surface_layer(surface.selected_face())?,
+            None => frame,
+        };
         let frame = match self.light {
             Some(light) => frame.with_surface_light(light.for_yaw(yaw)?)?,
             None => frame,
@@ -514,7 +553,7 @@ impl Preview {
                 .as_object_mut()
                 .expect("world report object")
                 .remove("tint");
-            report["surface"] = surface.report;
+            report["surface"] = surface.into_report();
             if let Some(light) = self.light {
                 report["surface"]["light"] = json!({
                     "world_direction_ambient": light.for_yaw(0.)?,

@@ -156,7 +156,8 @@ impl CaptureMesh {
             .collect::<Result<Vec<_>>>()?;
         let data: Vec<_> = bytes.iter().map(Vec::as_slice).collect();
         let selection: Vec<_> = masks.iter().map(Vec::as_slice).collect();
-        player.bind_gestures(cache, &data, &selection)
+        let fades: Vec<_> = files.iter().map(|g| g.hold.map(|h| h.fade_ticks)).collect();
+        player.bind_bank(cache, &data, &selection, &fades)
     }
 
     pub(crate) fn sample_gesture(

@@ -68,6 +68,10 @@ impl StanceControls {
         self.desired
     }
 
+    pub fn adopt(&mut self, stance: PlayerStance) {
+        self.desired = stance;
+    }
+
     fn toggle(&mut self, target: PlayerStance) {
         self.desired = if self.desired == target {
             PlayerStance::Stand

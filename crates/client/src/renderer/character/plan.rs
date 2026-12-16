@@ -26,6 +26,7 @@ pub(crate) enum CharacterError {
     IndexRange { mesh: usize, element: usize },
     Tint { mesh: usize },
     LitMeshCount,
+    SurfaceLayer,
     UnexpectedLight,
     MissingLight,
     LightDirection,
@@ -62,6 +63,9 @@ impl fmt::Display for CharacterError {
                 "character mesh{mesh} tint requires finite RGB[0,1] and alpha1"
             ),
             Self::LitMeshCount => f.write_str("lit character surface requires exactly one mesh"),
+            Self::SurfaceLayer => {
+                f.write_str("character surface layer is outside the installed set")
+            }
             Self::UnexpectedLight => f.write_str("character plan does not accept surface light"),
             Self::MissingLight => f.write_str("lit character frame requires surface light"),
             Self::LightDirection => f.write_str("surface light requires a finite unit direction"),
@@ -156,8 +160,25 @@ pub(crate) struct CharacterPlan {
     meshes: Vec<CharacterMeshPlan>,
     bytes: CharacterPlanBytes,
     lit_surface: bool,
+    surface_layers: usize,
 }
 impl CharacterPlan {
+    pub(crate) const MAX_SURFACE_LAYERS: usize = 32;
+    pub(crate) const MAX_VARIANT_BYTES: usize = 4 * 1024 * 1024;
+
+    /// Called only on a unique plan before sharing it with the GPU owner.
+    pub(crate) fn set_surface_layers(&mut self, count: usize) -> Result<(), CharacterError> {
+        if self.mesh_count() != 1 || !(1..=Self::MAX_SURFACE_LAYERS).contains(&count) {
+            return Err(CharacterError::SurfaceLayer);
+        }
+        self.surface_layers = count;
+        Ok(())
+    }
+
+    pub(super) fn surface_layers(&self) -> usize {
+        self.surface_layers
+    }
+
     /// Opt in before sharing the plan. Installation must supply a texture.
     pub(crate) fn new_lit_surface(
         content_generation: [u8; 32],
@@ -216,6 +237,7 @@ impl CharacterPlan {
             meshes,
             bytes,
             lit_surface: false,
+            surface_layers: 1,
         })
     }
     fn preflight(inputs: &[CharacterMeshInput<'_>]) -> Result<CharacterPlanBytes, CharacterError> {
@@ -353,6 +375,7 @@ impl CharacterHandle {
             positions,
             renderer_worlds,
             surface_light: None,
+            surface_layer: 0,
         })
     }
 }
@@ -370,8 +393,21 @@ pub(crate) struct CharacterFrame<'a> {
     positions: &'a [&'a [[f32; 3]]],
     renderer_worlds: &'a [Affine],
     surface_light: Option<[f32; 4]>,
+    surface_layer: u32,
 }
 impl CharacterFrame<'_> {
+    pub(crate) fn with_surface_layer(mut self, layer: usize) -> Result<Self, CharacterError> {
+        if layer >= self.handle.plan.surface_layers {
+            return Err(CharacterError::SurfaceLayer);
+        }
+        self.surface_layer = layer as u32;
+        Ok(self)
+    }
+
+    pub(super) fn surface_layer(&self) -> u32 {
+        self.surface_layer
+    }
+
     /// Model-space direction toward the source and ambient for this draw only.
     pub(crate) fn with_surface_light(mut self, light: [f32; 4]) -> Result<Self, CharacterError> {
         self.surface_light = Some(light);
