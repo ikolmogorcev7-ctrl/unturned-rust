@@ -2,12 +2,7 @@
 
 ## Рабочее состояние — 16 декабря 2026
 
-[Передача после INT036](reports/2026-12-16-lead-handoff.md) содержит точные хеши,
-порядок восстановления и ссылки на оба принятых в INT037 PR. Пользовательский запуск
-`D:\UnturnedRust\releases\gestures-4f511354\play.cmd` использует локальный комплект
-`player` поколения `504f4a64`. Приложенный SDK `C:\Users\User\Desktop\U3-SDK-main`
-сверяется по нужным файлам с `c8f74c43e229e0510f246b17c0650c050ae0d203`.
-Сборка из Git без локальных данных не восстановит игровой кадр.
+[Передача после лестниц](reports/2026-12-17-lead-handoff-after-ladders.md) содержит пути, хеши, проверку и откат. [Старая передача](reports/2026-12-16-lead-handoff.md) описывает INT036. Текущий запуск `D:\UnturnedRust\releases\ladder-9702059\play.cmd` использует локальные player, ui, карту, банк звуков и три таблицы поверхностей. Материалы владельца `C:\Users\User\Desktop\U3-SDK-main` сверять по файлам с `c8f74c43e229e0510f246b17c0650c050ae0d203` в `D:\UnturnedRust\session\work\u3-sdk`. Только чтение. Клон проекта без локальных данных не восстановит игровой кадр.
 
 ## История диагностики и прежних зависимостей
 
@@ -95,7 +90,7 @@ normal no-default dependency graph не включает engine/Unity decoder/lz
 | Сборки агента | `D:\UnturnedRust\agents\agent-N\target` |
 | Временная распаковка/тесты агента | `D:\UnturnedRust\agents\agent-N\temp` |
 | Изменяемый кэш и результаты агента | `D:\UnturnedRust\agents\agent-N\cache`, `outputs` |
-| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\gestures-4f511354` |
+| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\ladder-9702059` |
 | Проверенные audio/surface companions запуска | `D:\UnturnedRust\cache\movement-contacts-d4dad7e` |
 | Локальный кэш оригинального контента | `D:\UnturnedRust\cache` |
 | Original Unturned, только чтение | `D:\SteamLibrary\steamapps\common\Unturned` |
@@ -107,6 +102,8 @@ HEAD и чужие изменения, прежде чем продолжать.
 Rust; перенос/удаление этой установки не является задачей проекта.
 
 Точные worktree/ветки и зависимости поручений — [TASKS.md](TASKS.md).
+### История связей заданий
+
 CONTENT007 агента №2 принят через PR15 merge45d7b869; GPU008 агента №3 через
 PR14 mergef26f0cdc. CONTENT008/PR17 и GPU009/PR16 уже приняты через INT008,
 повторно их не запускать. CONTENT009/PR19 и GPU010/PR18 также приняты через
@@ -139,7 +136,7 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 
 | Работа | Что уже принято | Что ещё необходимо | Где восстановить точные детали |
 | --- | --- | --- | --- |
-| Персонаж и камера | `player/preview.json` схемы 1, UPOSCHR1, UV, цвет, семь циклов и два жеста схемы 3. Оба вида камеры | В ветке разработки подключены лестница и наборы анимаций, исправлен случай при 3440×1440. Остались взгляд, наклоны и меню жестов. Проверенный выпуск пока прежний | [Аудит](reports/2026-12-16-player-audit.md), [наборы](reports/2026-12-16-animation-set.md) |
+| Персонаж и камера | Локальные player и ui, поколение 504f4a64, девять циклов, семь жестов, две камеры, руки, выбор лица, наклоны, наведение и вход по F | Отдельный комплект №2 не установлен. Управление длительными действиями вне меню ожидает соответствующей функции | [Передача](reports/2026-12-17-lead-handoff-after-ladders.md), [набор анимаций](contracts/ANIMATION_SET_V1.md) |
 | Original audio bank/playback | B1 366clips/29definitions/24surfaces; C4 ordinary contacts→source selection→native output, Desktop promoted | Moving attached3D/Unity DSP, remote/swim/vehicle и полный audio parity | AUDIO; client/audio/{route,selection,contacts}.rs; audio-contacts receipt |
 | Sound ground probe | B2A/B policies insideBVH; C4 source-filtered adapter и PRE/POST route | Nativef64 centre/sourcef32 addition, finite terrain/PhysX boundary; gameplay traces остальных original surfaces | AUDIO; COLLISION_SURFACES; motion_audio/ground.rs; client/audio/contacts.rs |
 | Physical surface import | CONTENT006/007; C4 strict6 GUID compiler, verified DAT/graph/identities,49effective records/29included/20excluded | Новые профили и mutable runtime states требуют verified inputs; не угадывать repairs/activation/external parents | cache/surfaces/runtime.rs; audio_inventory/surface_map/runtime{,/compiler}.rs; audio-contacts receipt |
@@ -213,14 +210,14 @@ scope и отличие diagnostic acquire wait описаны в PERFORMANCE.
 
 ## Библиотеки
 
-Версии ниже повторно сверены с текущим lock 10 декабря. DATA-001A, CONTENT-002
+История изменений с 10 декабря. DATA-001A, CONTENT-002
 и GPU-002 новых библиотек не добавили; DATA-001B также использует существующие
 serde/serde_json/std без bundle/glam/GPU зависимостей. До AUDIO-001A lock прежний;
 в AUDIO-001A добавлены CPAL/rtrb и необходимые transitive audio/platform packages.
 CONTENT-003/GPU-003 также не добавили библиотек: authored channels используют
 Arc/std, backend — существующий ash. Mesh preflight pinned к проверенному layout
 Unity2022.3.62f3/platform19; неизвестные layouts требуют отдельного аудита.
-Точный Cargo.lock SHA-256: `4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840`.
+SHA-256 Cargo.lock в `9702059` равен `e28f30bcb0dabe63d58abdbd759e8830be6f73629c22a94fe7e10fec1653542f`. Прежняя сумма на 10 декабря начиналась с 4c13ffbd.
 SPDX-выражение лицензии конкретного пакета
 проверять по его Cargo metadata/исходникам перед поставкой сборки.
 
@@ -286,13 +283,13 @@ New-player spawn использует `Provider.loadPlayerSpawn`: точка +0.
 это не общий offset для всех телепортаций/сохранений.
 Schema кэша 2 содержит Ladder trigger volumes и stable instance refs. Старый
 schema1 требует повторного импорта. Файл `C:\Users\User\Desktop\Запустить прототип.cmd` вызывает
-`D:\UnturnedRust\releases\gestures-4f511354\play.cmd` с `--uncapped`, `--character-live`,
-видом с правого плеча и проверкой хеша `player\preview.json`. Нужны
+`D:\UnturnedRust\releases\ladder-9702059\play.cmd` с `--uncapped`, `--character-live`,
+видом с правого плеча и проверкой хешей `player\preview.json` и `ui\player.json`. Нужны
 `D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json`, банк звуков
 и три файла поверхностей collision/effective/terrain из `cache\movement-contacts-d4dad7e`.
-Предыдущий выпуск `third-455fc158` сохранён отдельно. Исходные проверки
+Предыдущие выпуски `ladder-9de4cb7`, `skin-43e748e` и более ранний `third-455fc158` сохранены отдельно. Исходные проверки
 [рельефа](reports/2026-12-11-terrain-grid.json) и [звука](reports/2026-12-11-audio-contacts.json)
-относятся к этим зависимостям. Актуальная проверка запуска записана в [INT036](reports/2026-12-16-integration-36.json).
+относятся к этим зависимостям. Прежняя проверка в [INT036](reports/2026-12-16-integration-36.json), первый выпуск лестниц в [отчёте](reports/2026-12-16-ladder-interaction.json), запуск с `--outline-quality ultra` в [INT044](reports/2026-12-16-integration-44.json).
 
 `cache::materials::scene::MaterialScene` — отдельный material companion format1,
 не schema3 сцены. API: new(SceneInput), from_json, to_canonical_json; работает
@@ -308,7 +305,7 @@ schema1 требует повторного импорта. Файл `C:\Users\U
 ```powershell
 .\tools\dev.ps1 -Agent 1 -EnvironmentProbe
 .\tools\dev.ps1 -Agent 1 -CargoArgs @('build','--release','--locked','-p','native-client','--bin','native-client')
-.\tools\dev.ps1 -Agent 1 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','character_capture::ground_motion::')
+.\tools\dev.ps1 -Agent 1 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','interaction::')
 .\tools\dev.ps1 -Agent 1 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--','-D','warnings')
 ```
 
