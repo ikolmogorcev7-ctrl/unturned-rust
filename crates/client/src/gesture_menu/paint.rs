@@ -45,6 +45,8 @@ fn rows(ch: u8) -> [u8; 7] {
         b'7' => [31, 1, 2, 4, 8, 8, 8],
         b'8' => [14, 17, 17, 14, 17, 17, 14],
         b'9' => [14, 17, 17, 15, 1, 1, 14],
+        b'[' => [14, 8, 8, 8, 8, 8, 14],
+        b']' => [14, 2, 2, 2, 2, 2, 14],
         b'_' => [0, 0, 0, 0, 0, 0, 31],
         _ => [0; 7],
     }
@@ -90,6 +92,27 @@ pub(super) fn draw(
         ));
         fallback_label(dst, extent, b, name, fg);
     }
+}
+
+pub(super) fn hint(dst: &mut Vec<Item>, size: [u32; 2], name: &str, scale: f32) {
+    let extent = size.map(|n| n as f32);
+    let [w, h] = extent;
+    let width = (168. * scale).min(w);
+    let height = (32. * scale).min(h);
+    let rect = Rect {
+        x: (w - width) * 0.5,
+        y: (h * 0.86 - height * 0.5).clamp(0., h - height),
+        width,
+        height,
+    };
+    dst.push(packet(
+        extent,
+        [rect.x, rect.y, width, height],
+        INK,
+        6. * scale,
+        0.,
+    ));
+    fallback_label(dst, extent, &rect, name, GOLD);
 }
 
 fn fallback_label(dst: &mut Vec<Item>, extent: [f32; 2], b: &Rect, name: &str, fg: Ink) {

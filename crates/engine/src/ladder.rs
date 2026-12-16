@@ -112,6 +112,10 @@ impl LadderVolume {
         })
     }
 
+    pub fn is_climb_face(&self, normal: [f32; 3]) -> bool {
+        dot(normal.map(f64::from), self.axes[1].map(f64::from)).abs() > 0.9
+    }
+
     pub fn anchor(&self) -> [f32; 3] {
         self.anchor
     }
@@ -125,7 +129,32 @@ impl LadderVolume {
         self.axes
     }
 
-    fn raycast(&self, origin: [f64; 3], direction: [f64; 3]) -> Option<FaceHit> {
+    /// Sphere contact along a segment ending at a face. In the box frame a
+    /// sphere is still a sphere. Use the rounded sweep even at a thin edge.
+    pub fn sphere_contact(&self, from: [f32; 3], to: [f32; 3], radius: f64) -> Option<f32> {
+        use crate::{Aabb, Capsule, collision::sweep_capsule_aabb};
+        let axes = self.axes.map(|a| a.map(f64::from));
+        let offset = std::array::from_fn(|i| f64::from(from[i]) - f64::from(self.center[i]));
+        let delta = std::array::from_fn(|i| f64::from(to[i]) - f64::from(from[i]));
+        let length = dot(delta, delta).sqrt();
+        if !length.is_finite() || length <= 0. {
+            return None;
+        }
+        let mut feet = axes.map(|axis| dot(axis, offset));
+        feet[1] -= radius;
+        let sphere = Capsule::new(feet, 2. * radius, radius).ok()?;
+        let bounds = Aabb {
+            min: self.half_extents.map(|v| -v),
+            max: self.half_extents,
+        };
+        if sphere.overlaps_aabb(&bounds) {
+            return None;
+        }
+        let hit = sweep_capsule_aabb(&sphere, &bounds, axes.map(|axis| dot(axis, delta)))?;
+        Some((hit.fraction * length) as f32)
+    }
+
+    fn raycast(&self, origin: [f64; 3], direction: [f64; 3], range: f64) -> Option<FaceHit> {
         let relative = std::array::from_fn(|i| origin[i] - f64::from(self.center[i]));
         let local_origin = self.axes.map(|axis| dot(relative, axis.map(f64::from)));
         let local_direction = self.axes.map(|axis| dot(direction, axis.map(f64::from)));
@@ -161,7 +190,7 @@ impl LadderVolume {
                 return None;
             }
         }
-        if !(0.0..=f64::from(ATTACH_DISTANCE)).contains(&enter) {
+        if !(0.0..=range).contains(&enter) {
             return None;
         }
         let point = std::array::from_fn(|axis| origin[axis] + direction[axis] * enter);
@@ -211,9 +240,47 @@ pub fn detect_ladder(
         f64::from(foot[2]),
     ];
     let direction = [f64::from(facing[0]), 0.0, f64::from(facing[1])];
+    nearest_face(ladders, origin, direction, f64::from(ATTACH_DISTANCE))
+        .filter(|hit| ladders[hit.ladder_index].is_climb_face(hit.normal))
+}
+
+/// First face under a pointing ray, including non-climbable edges. The camera and the player's
+/// reach use different origins and ranges. Occlusion is tested by the caller.
+pub fn target_ladder(
+    ladders: &[LadderVolume],
+    origin: [f32; 3],
+    direction: [f32; 3],
+    range: f32,
+) -> Option<LadderHit> {
+    if ladders.len() > MAX_LADDERS
+        || origin.iter().any(|v| !v.is_finite() || v.abs() > 8192.)
+        || !range.is_finite()
+        || range <= 0.
+    {
+        return None;
+    }
+    let dir = direction.map(f64::from);
+    let len = dot(dir, dir).sqrt();
+    if !len.is_finite() || len <= f64::from(f32::EPSILON) {
+        return None;
+    }
+    nearest_face(
+        ladders,
+        origin.map(f64::from),
+        dir.map(|x| x / len),
+        f64::from(range),
+    )
+}
+
+fn nearest_face(
+    ladders: &[LadderVolume],
+    origin: [f64; 3],
+    direction: [f64; 3],
+    range: f64,
+) -> Option<LadderHit> {
     let mut nearest: Option<(usize, FaceHit)> = None;
     for (index, ladder) in ladders.iter().enumerate() {
-        if let Some(hit) = ladder.raycast(origin, direction)
+        if let Some(hit) = ladder.raycast(origin, direction, range)
             && nearest.is_none_or(|(_, old)| hit.distance < old.distance)
         {
             nearest = Some((index, hit));
@@ -221,9 +288,6 @@ pub fn detect_ladder(
     }
     let (index, hit) = nearest?;
     let ladder = &ladders[index];
-    if dot(hit.normal, ladder.axes[1].map(f64::from)).abs() <= 0.9 {
-        return None;
-    }
     let normal = hit.normal.map(|v| v as f32);
     Some(LadderHit {
         ladder_index: index,

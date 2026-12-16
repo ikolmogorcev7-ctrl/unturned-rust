@@ -37,7 +37,7 @@ pub(super) fn safe_distance(
     free
 }
 
-pub(super) fn sphere_distance(
+pub(crate) fn sphere_distance(
     origin: Vec3,
     direction: Vec3,
     length: f32,

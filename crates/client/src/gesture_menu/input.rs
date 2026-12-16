@@ -98,6 +98,7 @@ impl App {
                         let captured = self.mouse_captured;
                         self.capture_mouse(false);
                         self.jump_pending = false;
+                        self.interaction.cancel_press();
                         if let Some(w) = &self.window {
                             if self.menu.custom_cursor() {
                                 w.set_cursor_visible(false);

@@ -419,6 +419,10 @@ impl Preview {
         self.controls.as_ref().map(|g| g.hint.as_str())
     }
 
+    pub(crate) fn current_view(&self) -> Option<crate::camera::third::View> {
+        self.view
+    }
+
     pub(crate) fn update_camera(
         &mut self,
         frame: Frame<'_>,

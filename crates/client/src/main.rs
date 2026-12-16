@@ -9,6 +9,7 @@ mod gesture_mask;
 mod gesture_menu;
 mod ground_motion;
 mod held_actions;
+mod interaction;
 mod locomotion_probe;
 mod look_pose;
 mod pose_layer;
@@ -184,6 +185,9 @@ struct Args {
     /// Exercise both shoulders and first person during scripted capture.
     #[arg(long, hide = true, requires_all = ["player_view", "player_smoke"])]
     view_smoke: bool,
+    /// Physical interaction key for the target under the cursor.
+    #[arg(long, value_enum, default_value = "f")]
+    interact_key: interaction::Binding,
     /// Physical left and right lean / shoulder keys.
     #[arg(long, default_value = "Q,E")]
     lean_keys: camera::lean::Bindings,
@@ -602,6 +606,7 @@ struct App {
     horizontal_stall_run: u64,
     maximum_horizontal_stall_ticks: u64,
     jump_pending: bool,
+    interaction: interaction::Interaction,
     mouse_captured: bool,
     menu: gesture_menu::Menu,
     player_ticks: u64,
@@ -829,7 +834,12 @@ impl App {
                     - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32
             },
         };
-        if let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) {
+        if self.activate_focus(ladder_input.forward) {
+            // The approach has already committed this tick's ladder movement.
+            self.audio_listener = (Vec3::from_array(self.player.position)
+                + Vec3::Y * self.player.eye_height())
+            .to_array();
+        } else if let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) {
             self.player.step_on_scene_with_ladders(
                 input,
                 ladder_input,
@@ -1112,16 +1122,18 @@ impl App {
         if self.resized {
             r.recreate(window)?;
             if let Some(p) = &self.preview {
-                self.menu.prepare(r, p.gesture_ids())?;
+                self.menu.prepare(
+                    r,
+                    p.gesture_ids(),
+                    self.args.player_view.is_some() && !self.ladders.is_empty(),
+                )?;
             }
             self.gpu = Some(GpuInfo::from_renderer(r, window));
             self.resized = false;
         }
         self.drive_menu_probe()?;
-        let r = self.renderer.as_mut().unwrap();
-        let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         self.geometry.update(&self.world)?;
-        let outcome = if let Some(preview) = &mut self.preview {
+        if let Some(preview) = &mut self.preview {
             if self.frames == 0
                 && let Some(side) = self.args.lean_smoke
             {
@@ -1150,7 +1162,12 @@ impl App {
                     self.args.lean_keys.held(&self.keys)
                 },
             )?;
-            self.menu.draw(r, preview.gesture_ids());
+        }
+        let hint = self.update_focus(self.preview.as_ref().and_then(Preview::current_view));
+        let r = self.renderer.as_mut().unwrap();
+        let capture = self.args.capture.as_deref().filter(|_| !self.captured);
+        let outcome = if let Some(preview) = &mut self.preview {
+            self.menu.draw(r, preview.gesture_ids(), hint);
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
@@ -1325,7 +1342,11 @@ impl ApplicationHandler for App {
                     return;
                 }
                 if let Some(preview) = &self.preview
-                    && let Err(error) = self.menu.prepare(&mut r, preview.gesture_ids())
+                    && let Err(error) = self.menu.prepare(
+                        &mut r,
+                        preview.gesture_ids(),
+                        self.args.player_view.is_some() && !self.ladders.is_empty(),
+                    )
                 {
                     self.fail(event_loop, error);
                     return;
@@ -1352,6 +1373,7 @@ impl ApplicationHandler for App {
         match event {
             WindowEvent::CloseRequested => event_loop.exit(),
             WindowEvent::Resized(_) => self.resized = true,
+            WindowEvent::Focused(true) => self.interaction.set_focused(true),
             WindowEvent::Focused(false) => {
                 if !self.args.player_smoke
                     && let Some(preview) = &mut self.preview
@@ -1359,6 +1381,7 @@ impl ApplicationHandler for App {
                     preview.clear_pose_action();
                 }
                 self.keys.clear();
+                self.interaction.set_focused(false);
                 self.jump_pending = false;
                 self.stance_controls.cancel_keys();
                 self.fps_counter.release_toggle_key();
@@ -1395,6 +1418,9 @@ impl ApplicationHandler for App {
                         return;
                     }
                     if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
+                        if key == self.args.interact_key.key() {
+                            self.interaction.key_event(pressed);
+                        }
                         let fixed_pose = self
                             .preview
                             .as_ref()
@@ -1747,6 +1773,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         horizontal_stall_run: 0,
         maximum_horizontal_stall_ticks: 0,
         jump_pending: false,
+        interaction: interaction::Interaction::default(),
         mouse_captured: false,
         menu,
         player_ticks: 0,

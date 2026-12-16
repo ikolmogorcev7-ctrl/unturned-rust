@@ -2,6 +2,7 @@ use std::{env, fs, path::PathBuf};
 
 fn main() {
     compile("src/scene.wgsl", "");
+    compile("src/renderer/outline.wgsl", "outline_");
     compile("src/renderer/overlay.wgsl", "overlay_");
     compile("src/renderer/blur.wgsl", "blur_");
     compile("src/renderer/material.wgsl", "material_");

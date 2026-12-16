@@ -430,9 +430,11 @@ pub struct Renderer {
     render_pass: vk::RenderPass,
     pipeline_layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
+    outline: vk::Pipeline,
     overlay: Option<overlay::Pipeline>,
     background: Option<blur::Background>,
     overlay_items: Vec<[u32; 32]>,
+    overlay_blur: bool,
     pool: vk::CommandPool,
     command: vk::CommandBuffer,
     acquire: vk::Semaphore,
@@ -669,9 +671,11 @@ impl Renderer {
             render_pass: vk::RenderPass::null(),
             pipeline_layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
+            outline: vk::Pipeline::null(),
             overlay: None,
             background: None,
             overlay_items: Vec::new(),
+            overlay_blur: false,
             pool: vk::CommandPool::null(),
             command: vk::CommandBuffer::null(),
             acquire: vk::Semaphore::null(),
@@ -1105,6 +1109,7 @@ impl Renderer {
         width: u32,
         height: u32,
         rgba: &[u8],
+        with_menu_blur: bool,
     ) -> Result<()> {
         if self.overlay.is_none() {
             // The image and its temporary staging buffer coexist during upload.
@@ -1116,6 +1121,8 @@ impl Renderer {
                 height,
                 rgba,
             )?);
+        }
+        if with_menu_blur && self.background.is_none() {
             self.background = blur::Background::new(self)?;
             if self.background.is_none() {
                 eprintln!(
@@ -1129,7 +1136,8 @@ impl Renderer {
         Ok(())
     }
 
-    pub(crate) fn overlay_items(&mut self) -> &mut Vec<[u32; 32]> {
+    pub(crate) fn overlay_items(&mut self, blur: bool) -> &mut Vec<[u32; 32]> {
+        self.overlay_blur = blur;
         &mut self.overlay_items
     }
 
@@ -1459,16 +1467,23 @@ impl Renderer {
             };
             return Ok(());
         }
-        let vertex_code = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(concat!(
-            env!("OUT_DIR"),
-            "/vs_main.spv"
-        ))))?;
-        let fragment_code = ash::util::read_spv(&mut std::io::Cursor::new(include_bytes!(
-            concat!(env!("OUT_DIR"), "/fs_main.spv")
-        )))?;
+        let scene_vertex = include_bytes!(concat!(env!("OUT_DIR"), "/vs_main.spv"));
+        let scene_fragment = include_bytes!(concat!(env!("OUT_DIR"), "/fs_main.spv"));
+        self.create_scene_pipeline(scene_vertex, scene_fragment, false)?;
+        self.create_scene_pipeline(
+            include_bytes!(concat!(env!("OUT_DIR"), "/outline_vs_main.spv")),
+            include_bytes!(concat!(env!("OUT_DIR"), "/outline_fs_main.spv")),
+            true,
+        )
+    }
+
+    fn create_scene_pipeline(&mut self, vs: &[u8], fs: &[u8], outline: bool) -> Result<()> {
+        let vertex_code = ash::util::read_spv(&mut std::io::Cursor::new(vs))?;
+        let fragment_code = ash::util::read_spv(&mut std::io::Cursor::new(fs))?;
         #[cfg(test)]
         let fragment_code = self
             .texture_probe_lod
+            .filter(|_| !outline)
             .map_or(fragment_code, texture_probe::fragment_spirv);
         // SAFETY: production bytecode is generated/validated by Naga. The test-only
         // sampling probe is synthetic SPIR-V checked by Vulkan validation tests.
@@ -1490,21 +1505,23 @@ impl Renderer {
                 }
             };
             let result = (|| -> Result<()> {
-                let ranges = [vk::PushConstantRange {
-                    stage_flags: vk::ShaderStageFlags::VERTEX,
-                    offset: 0,
-                    size: 64,
-                }];
-                self.pipeline_layout = d.create_pipeline_layout(
-                    &vk::PipelineLayoutCreateInfo::default()
-                        .push_constant_ranges(&ranges)
-                        .set_layouts(&[self
-                            .textures
-                            .as_ref()
-                            .ok_or("Missing scene textures")?
-                            .layout]),
-                    None,
-                )?;
+                if !outline {
+                    let ranges = [vk::PushConstantRange {
+                        stage_flags: vk::ShaderStageFlags::VERTEX,
+                        offset: 0,
+                        size: 72,
+                    }];
+                    self.pipeline_layout = d.create_pipeline_layout(
+                        &vk::PipelineLayoutCreateInfo::default()
+                            .push_constant_ranges(&ranges)
+                            .set_layouts(&[self
+                                .textures
+                                .as_ref()
+                                .ok_or("Missing scene textures")?
+                                .layout]),
+                        None,
+                    )?;
+                }
                 let stages = [
                     vk::PipelineShaderStageCreateInfo::default()
                         .stage(vk::ShaderStageFlags::VERTEX)
@@ -1565,7 +1582,7 @@ impl Renderer {
                     .rasterization_samples(vk::SampleCountFlags::TYPE_1);
                 let depth = vk::PipelineDepthStencilStateCreateInfo::default()
                     .depth_test_enable(true)
-                    .depth_write_enable(true)
+                    .depth_write_enable(!outline)
                     .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL);
                 let color = [vk::PipelineColorBlendAttachmentState::default()
                     .color_write_mask(vk::ColorComponentFlags::RGBA)];
@@ -1587,7 +1604,11 @@ impl Renderer {
                     .subpass(0);
                 match d.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None) {
                     Ok(p) => {
-                        self.pipeline = p[0];
+                        if outline {
+                            self.outline = p[0];
+                        } else {
+                            self.pipeline = p[0];
+                        }
                         Ok(())
                     }
                     Err((pipelines, err)) => {
@@ -1811,7 +1832,7 @@ impl Renderer {
             let background = self
                 .background
                 .as_ref()
-                .filter(|_| !self.overlay_items.is_empty());
+                .filter(|_| self.overlay_blur && !self.overlay_items.is_empty());
             if let Some(bg) = background {
                 begin(bg.pass, bg.framebuffer, bg.extent);
             } else {
@@ -1875,6 +1896,33 @@ impl Renderer {
                 #[cfg(test)]
                 {
                     self.culling_stats = _stats;
+                }
+                // Restore the exact textured interior with the normal scene
+                // pipeline. Occluders keep their depth, including at the gaps.
+                if let Some(range) = geometry.outline_range() {
+                    let offset = [
+                        4.0 / self.extent.width as f32,
+                        4.0 / self.extent.height as f32,
+                    ];
+                    d.cmd_push_constants(
+                        self.command,
+                        self.pipeline_layout,
+                        vk::ShaderStageFlags::VERTEX,
+                        64,
+                        std::slice::from_raw_parts(offset.as_ptr().cast::<u8>(), 8),
+                    );
+                    d.cmd_bind_pipeline(
+                        self.command,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        self.outline,
+                    );
+                    d.cmd_draw(self.command, range.end - range.start, 8, range.start, 0);
+                    d.cmd_bind_pipeline(
+                        self.command,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        self.pipeline,
+                    );
+                    d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0);
                 }
             }
             if let Some(frame) = character_frame {
@@ -2110,6 +2158,8 @@ impl Renderer {
             for fb in self.framebuffers.drain(..) {
                 d.destroy_framebuffer(fb, None);
             }
+            d.destroy_pipeline(self.outline, None);
+            self.outline = vk::Pipeline::null();
             d.destroy_pipeline(self.pipeline, None);
             self.pipeline = vk::Pipeline::null();
             d.destroy_pipeline_layout(self.pipeline_layout, None);

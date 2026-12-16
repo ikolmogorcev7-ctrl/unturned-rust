@@ -70,6 +70,7 @@ pub(crate) struct Menu {
     hover: Option<Target>,
     pressed: Option<Target>,
     dirty: bool,
+    hint: Option<crate::interaction::Binding>,
 }
 
 impl Menu {
@@ -102,9 +103,15 @@ impl Menu {
         &mut self,
         r: &mut Renderer,
         names: &[String],
+        interaction_hints: bool,
     ) -> Result<(), Box<dyn std::error::Error>> {
         if names.is_empty() && self.theme.is_none() {
-            return Ok(());
+            if !interaction_hints {
+                return Ok(());
+            }
+            self.extent = r.dimensions();
+            self.dirty = true;
+            return r.prepare_overlay(3, 1, 1, &[255; 4], false);
         }
         let extent = r.dimensions();
         let ids = names.iter().map(String::as_str).collect::<Vec<_>>();
@@ -124,9 +131,9 @@ impl Menu {
         self.dirty = true;
         let capacity = 3 + names.len() * paint::ITEMS_PER_BUTTON + 4 * count;
         if let Some(theme) = &self.theme {
-            r.prepare_overlay(capacity, theme::SIDE, theme::SIDE, &theme.rgba)
+            r.prepare_overlay(capacity, theme::SIDE, theme::SIDE, &theme.rgba, true)
         } else {
-            r.prepare_overlay(capacity, 1, 1, &[255; 4])
+            r.prepare_overlay(capacity, 1, 1, &[255; 4], true)
         }
     }
 
@@ -217,11 +224,18 @@ impl Menu {
         Some((target, self.close()))
     }
 
-    pub fn draw(&mut self, r: &mut Renderer, names: &[String]) {
+    pub fn draw(
+        &mut self,
+        r: &mut Renderer,
+        names: &[String],
+        hint: Option<crate::interaction::Binding>,
+    ) {
+        self.dirty |= self.hint != hint;
+        self.hint = hint;
         if !self.dirty {
             return;
         }
-        let commands = r.overlay_items();
+        let commands = r.overlay_items(self.visible);
         commands.clear();
         if self.visible
             && let Some(layout) = self.active_layout()
@@ -235,6 +249,11 @@ impl Menu {
                 };
                 paint::draw(commands, self.extent, layout.buttons(), names, hot);
             }
+        }
+        if !self.visible
+            && let Some(key) = hint
+        {
+            paint::hint(commands, self.extent, key.label(), self.scale.unwrap_or(1.));
         }
         self.dirty = false;
     }
