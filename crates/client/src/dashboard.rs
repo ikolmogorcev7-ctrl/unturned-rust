@@ -239,6 +239,21 @@ fn reason(err: Reject) -> &'static str {
     }
 }
 
+// One bottom-centre message at a time, independently of the chat log.
+// Inventory errors persist across a mode change. Equipment information
+// belongs to the current selection and leaves with it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MessageScope {
+    Inventory,
+    Equipment,
+}
+
+struct HudMessage {
+    scope: MessageScope,
+    text: std::borrow::Cow<'static, str>,
+    until: Instant,
+}
+
 struct Panel {
     state: Inventory,
     catalog: Catalog,
@@ -267,7 +282,7 @@ struct Panel {
     changing: bool,
     chat: Chat,
     notice: Option<&'static str>,
-    space_until: Option<Instant>,
+    message: Option<HudMessage>,
     dirty: bool,
 }
 impl Panel {
@@ -302,7 +317,7 @@ impl Panel {
             changing: false,
             chat: Chat::default(),
             notice: None,
-            space_until: None,
+            message: None,
             dirty: true,
         }
     }
@@ -360,7 +375,7 @@ impl Panel {
                     Ok(grant) => {
                         self.quick.reconcile(&self.state);
                         self.layout.rebuild(&self.state);
-                        self.space_until = None;
+                        self.dismiss_message(MessageScope::Inventory);
                         let name = &self.catalog[&id].name;
                         if grant.dropped == 0 {
                             format!("Received {name} [{id}] x{quantity}")
@@ -416,10 +431,48 @@ impl Panel {
         self.dirty = true;
     }
     // PlayerUI.message uses real time and survives pointer motion or closing Tab.
-    fn missing_space(&mut self, now: Instant) {
-        self.space_until = Some(now + Duration::from_secs(2));
+    fn show_message(
+        &mut self,
+        scope: MessageScope,
+        text: impl Into<std::borrow::Cow<'static, str>>,
+        now: Instant,
+    ) {
+        self.message = Some(HudMessage {
+            scope,
+            text: text.into(),
+            until: now + Duration::from_secs(2),
+        });
         self.dirty = true;
     }
+    fn dismiss_message(&mut self, scope: MessageScope) {
+        if self.message.as_ref().is_some_and(|m| m.scope == scope) {
+            self.message = None;
+            self.dirty = true;
+        }
+    }
+    fn missing_space(&mut self, now: Instant) {
+        self.show_message(MessageScope::Inventory, "Missing Space", now);
+    }
+    fn held_fill(&self) -> Option<(&str, u8)> {
+        let item = self.state.item(self.in_hand?)?;
+        let label = self.catalog[&item.kind].details.fill_label.as_deref()?;
+        Some((label, item.fill_percent))
+    }
+
+    // Start the message only when the model actually changes hands.
+    // Inventory revisions can refresh the loadout without another equip.
+    fn commit_selection(&mut self, now: Instant) {
+        if self.in_hand != self.quick.selected {
+            self.in_hand = self.quick.selected;
+            self.dismiss_message(MessageScope::Equipment);
+            if let Some((label, percent)) = self.held_fill() {
+                let text = format!("{label}: {percent}%");
+                self.show_message(MessageScope::Equipment, text, now);
+            }
+        }
+        self.dirty = true;
+    }
+
     fn update_deadlines(&mut self, now: Instant) {
         if self.mode == Mode::Chat {
             // Derive the phase from elapsed time so a slow frame cannot shift the blink.
@@ -428,11 +481,13 @@ impl Panel {
             self.dirty |= self.chat.caret_visible != visible;
             self.chat.caret_visible = visible;
         }
-        for until in [&mut self.space_until, &mut self.chat.until] {
-            if until.is_some_and(|t| t <= now) {
-                *until = None;
-                self.dirty = true;
-            }
+        if self.message.as_ref().is_some_and(|m| m.until <= now) {
+            self.message = None;
+            self.dirty = true;
+        }
+        if self.chat.until.is_some_and(|t| t <= now) {
+            self.chat.until = None;
+            self.dirty = true;
         }
     }
     fn target(&self) -> Option<(Place, bool)> {
@@ -669,8 +724,7 @@ impl Dashboard {
                 return Ok(());
             }
             panel.changing = false;
-            panel.in_hand = panel.quick.selected;
-            panel.dirty = true;
+            panel.commit_selection(Instant::now());
             self.equipped_revision = Some((panel.state.revision(), panel.quick.selected));
         }
         Ok(())

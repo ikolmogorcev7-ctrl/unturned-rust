@@ -30,6 +30,12 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
     } else {
         let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
         p = item.rect.xy + corner * item.rect.zw;
+        if item.settings.w == -5.0 {
+            // The compact atlas keeps just the inner part of the SDF.
+            // Expand only tooltip geometry, without changing its UV bounds.
+            let margin = item.settings.z * 0.75;
+            p += (2.0 * corner - vec2<f32>(1.0)) * margin;
+        }
     }
     let uv = p / item.settings.xy;
     // Naga flips clip-space Y when emitting SPIR-V for the positive-height viewport.
@@ -118,6 +124,49 @@ fn sprite_uv(offset_px: vec2<f32>) -> vec2<f32> {
     return clamp(uv, center - radius, center + radius) * (vec2<f32>(512.0)/vec2<f32>(textureDimensions(atlas,0)));
 }
 
+// Signed distance to the contour, in framebuffer pixels. Beyond the
+// packed glyph, extend the distance from the edge and a second sample
+// three texels inward. Use squared distances to preserve round corners.
+// Both taps stay inside the glyph even when two atlas entries touch.
+fn tooltip_distance(offset: vec2<f32>) -> f32 {
+    let span = 1.41421356 * item.settings.z;
+    let bounds = bitcast<vec4<f32>>(item.glyphs[0]);
+    let texel = item.rect.zw / ((bounds.zw - bounds.xy) * 512.0);
+    let edge = clamp(offset, 0.5 * texel, item.rect.zw - 0.5 * texel);
+    let d = (0.5 - textureSampleLevel(atlas, atlas_sampler, sprite_uv(edge), 0, 0.0).a) * span;
+    let delta = offset - edge;
+    let r = length(delta);
+    if r < 0.0001 {
+        return d;
+    }
+    let h = 3.0 * texel.x;
+    let inner = edge - delta * (h / r);
+    let q = (0.5 - textureSampleLevel(atlas, atlas_sampler, sprite_uv(inner), 0, 0.0).a) * span;
+    let projection = clamp((d*d - q*q + h*h) / (2.0*h), 0.0, max(d, 0.0));
+    return sqrt(d*d + r*(r + 2.0*projection));
+}
+
+// Font_Tooltip uses equal face dilation and outline width, so the
+// inner edge stays at distance zero. The underlay has its own softness.
+fn tooltip_color(offset: vec2<f32>) -> vec4<f32> {
+    let scale = item.settings.z;
+    let span = 1.41421356 * scale;
+    let ratio_a = 40.0 / 41.0;
+    let ratio_c = 30.0 / 41.0;
+    let d = tooltip_distance(offset);
+    let width = 0.2 * ratio_a * scale;
+    let face = 1.0 - saturate(0.5 + d * 0.70710678) * sqrt(min(1.0, width));
+    let outline = saturate(0.5 + width - d * 0.70710678);
+    let shift = vec2<f32>(0.0, 0.05 * ratio_c * span);
+    let shadow_d = tooltip_distance(offset - shift);
+    let bias = (0.1 * ratio_a + 0.05 * ratio_c) * scale;
+    let shadow = saturate(0.5 + (bias - shadow_d * 0.70710678) / (1.0 + 0.7 * ratio_c * scale));
+    let coverage = outline + (1.0 - outline) * shadow;
+    // The overlay pipeline expects straight alpha and blends in linear light.
+    let color = item.color.rgb * (face * outline / max(coverage, 0.00001));
+    return vec4<f32>(color, item.color.a * coverage);
+}
+
 @fragment
 fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
     let pixel = input.position;
@@ -151,6 +200,9 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
     let offset_px = pixel.xy - item.rect.xy;
     // Signed distance in alpha (linear even on the sRGB atlas). The host
     // supplies the screen-space gradient and optional shadow expansion.
+    if item.settings.w == -5.0 {
+        return tooltip_color(offset_px);
+    }
     if item.settings.w == -4.0 {
         let distance = textureSampleLevel(atlas, atlas_sampler, sprite_uv(offset_px), 0, 0.0).a;
         let edge = distance - 0.5 + bitcast<f32>(item.glyphs[1].x);

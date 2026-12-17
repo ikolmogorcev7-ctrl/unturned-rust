@@ -540,24 +540,88 @@ fn card_is_clamped_and_action_buttons_do_not_overlap_the_text() {
 }
 
 #[test]
+fn fill_message_expires_without_stowing_or_restarting_on_inventory_changes() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.fill_label = Some("Fuel".into());
+    p.set_mode(Mode::Closed);
+    let now = Instant::now();
+    p.quick.selected = Some(2);
+    p.commit_selection(now);
+    assert_eq!(p.message.as_ref().unwrap().text, "Fuel: 100%");
+    p.apply(p.state.revision(), Action::Give(21));
+    p.commit_selection(now + Duration::from_secs(1));
+    p.dirty = false;
+    p.update_deadlines(now + Duration::from_millis(1999));
+    assert!(
+        p.message
+            .as_ref()
+            .is_some_and(|m| m.scope == MessageScope::Equipment)
+            && !p.dirty
+    );
+    p.update_deadlines(now + Duration::from_secs(2));
+    assert!(p.message.is_none() && p.dirty);
+    assert_eq!(p.in_hand, Some(2));
+    p.commit_selection(now + Duration::from_secs(3));
+    assert!(p.message.is_none());
+}
+
+#[test]
+fn each_fill_item_gets_its_own_message_and_switching_cancels_the_old_one() {
+    let mut p = panel();
+    p.catalog.get_mut(&21).unwrap().details.fill_label = Some("Water".into());
+    let now = Instant::now();
+    for id in [Some(1), Some(2), Some(1), None] {
+        p.quick.selected = id;
+        p.commit_selection(now);
+        assert_eq!(
+            p.message
+                .as_ref()
+                .is_some_and(|m| m.scope == MessageScope::Equipment),
+            id == Some(1)
+        );
+    }
+}
+
+#[test]
+fn replacing_a_fill_message_with_a_warning_leaves_no_stale_timer() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.fill_label = Some("Fuel".into());
+    let now = Instant::now();
+    p.quick.selected = Some(2);
+    p.commit_selection(now);
+    p.missing_space(now + Duration::from_secs(1));
+    p.quick.selected = None;
+    p.commit_selection(now + Duration::from_secs(2));
+    p.update_deadlines(now + Duration::from_secs(2));
+    assert_eq!(p.message.as_ref().unwrap().text, "Missing Space");
+    p.update_deadlines(now + Duration::from_secs(3));
+    assert!(p.message.is_none());
+}
+
+#[test]
 fn full_event_is_bottom_center_for_two_seconds_and_survives_close() {
     let mut p = panel();
     for _ in 0..50 {
         p.apply(p.state.revision(), Action::Give(22));
     }
-    let end = p.space_until.unwrap();
+    let end = p.message.as_ref().unwrap().until;
     assert!(p.notice.is_none());
     p.set_mode(Mode::Closed);
     let b = p.layout.message();
     assert_eq!([b.x, b.y, b.width, b.height], [1520., 1310., 400., 50.]);
     let now = Instant::now();
     p.missing_space(now);
-    assert!(p.space_until.unwrap() >= end);
+    assert!(p.message.as_ref().unwrap().until >= end);
     p.dirty = false;
     p.update_deadlines(now + Duration::from_millis(1999));
-    assert!(p.space_until.is_some() && !p.dirty);
+    assert!(
+        p.message
+            .as_ref()
+            .is_some_and(|m| m.scope == MessageScope::Inventory)
+            && !p.dirty
+    );
     p.update_deadlines(now + Duration::from_secs(2));
-    assert!(p.space_until.is_none() && p.dirty);
+    assert!(p.message.is_none() && p.dirty);
 }
 
 #[test]
@@ -595,7 +659,7 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
         "Bottle [22]  Inventory: 40  Nearby: 2"
     );
     assert_eq!(p.layout.sections.last().unwrap().grid.size[1], 4);
-    assert!(p.space_until.is_none());
+    assert!(p.message.is_none());
     p.set_mode(Mode::Chat);
     p.key(ArrowUp, None, false);
     assert_eq!(p.chat.text, "/i   22  42");
@@ -607,7 +671,11 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
     let before = p.state.clone();
     p.key(Enter, None, false);
     assert_eq!(p.state, before);
-    assert!(p.space_until.is_some());
+    assert!(
+        p.message
+            .as_ref()
+            .is_some_and(|m| m.scope == MessageScope::Inventory)
+    );
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22");
     p.key(NumpadEnter, None, false);
@@ -616,7 +684,7 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
         "Bottle [22]  Inventory: 0  Nearby: 1"
     );
     assert_eq!(p.state.items().len(), 88);
-    assert!(p.space_until.is_none());
+    assert!(p.message.is_none());
 }
 
 #[test]
@@ -667,7 +735,11 @@ fn nearby_scroll_reaches_last_grant_and_pickup_preserves_identity() {
         assert!(p.layout.visible(r));
         p.control = true;
         press(&mut p, r.x + 10., r.y + 10.);
-        assert!(p.space_until.is_some());
+        assert!(
+            p.message
+                .as_ref()
+                .is_some_and(|m| m.scope == MessageScope::Inventory)
+        );
         assert_eq!(p.state.item(503), Some(last));
         p.apply(p.state.revision(), Action::Transfer(2, 8));
         p.apply(p.state.revision(), Action::Transfer(503, 2));
@@ -742,7 +814,12 @@ fn chat_counts_existing_items_towards_the_session_cap() {
         p.key(Enter, None, false);
         assert_eq!(p.state.items().len(), count);
         assert_eq!(p.state.revision(), revision);
-        assert_eq!(p.space_until.is_some(), command != "/i 22 16381");
+        assert_eq!(
+            p.message
+                .as_ref()
+                .is_some_and(|m| m.scope == MessageScope::Inventory),
+            command != "/i 22 16381"
+        );
     }
     assert_eq!(p.state.worn().count(), 1);
     assert_eq!(p.state.item(16_384).unwrap().place.unwrap().page, 8);

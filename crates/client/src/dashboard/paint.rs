@@ -11,6 +11,7 @@ use crate::{
 mod column;
 mod hotbar;
 mod icons;
+mod item_name;
 mod selection;
 type Ink = [f32; 4];
 const GOLD: Ink = [1., 0.423, 0., 1.];
@@ -33,20 +34,10 @@ fn foreground() -> Ink {
     portrait::ink([213, 75, 50])
 }
 
-fn hint_rect(point: [f32; 2], size: [f32; 2], width: f32, scale: f32) -> Rect {
-    let w = width.min(size[0]);
-    let h = (26. * scale).min(size[1]);
-    let x = if point[0] > size[0] * 0.7 {
-        point[0] - 10. * scale - w
-    } else {
-        point[0] + 30. * scale
-    };
-    rect(
-        x.clamp(0., size[0] - w),
-        point[1].clamp(0., size[1] - h),
-        w,
-        h,
-    )
+#[derive(Clone, Copy, Default)]
+struct TextStyle {
+    tracking: f32,
+    outlined: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -107,9 +98,9 @@ impl Canvas<'_> {
     fn text(&mut self, r: Rect, msg: &str, color: Ink, scale: f32, align: f32) {
         let zoom = scale * self.s;
         let x = r.x + (r.width - self.font.width(msg, zoom)).max(0.) * align;
-        self.glyphs(r, msg, color, zoom, x, 0.);
+        self.glyphs(r, msg, color, zoom, x, TextStyle::default());
     }
-    fn glyphs(&mut self, r: Rect, msg: &str, color: Ink, zoom: f32, mut x: f32, tracking: f32) {
+    fn glyphs(&mut self, r: Rect, msg: &str, color: Ink, zoom: f32, mut x: f32, style: TextStyle) {
         // A single baseline and a fractional pen for the whole run. Rounding
         // the corner of each bounding box gives letters different baselines.
         let baseline = (r.y + r.height * 0.5 + self.font.baseline * zoom).round();
@@ -127,12 +118,19 @@ impl Canvas<'_> {
                 );
                 let mut draw = sprite(self.size, area(b), g.region, color, 0.);
                 if g.distance_scale > 0. {
-                    draw[11] = (-4f32).to_bits();
+                    if style.outlined {
+                        // One source texel of baseline adjustment for the
+                        // outlined face, independent of resolution.
+                        draw[1] = (b.y - g.texel_size * zoom).to_bits();
+                        draw[11] = (-5f32).to_bits();
+                    } else {
+                        draw[11] = (-4f32).to_bits();
+                    }
                     draw[10] = (g.distance_scale * zoom).to_bits();
                 }
                 self.list.push(draw);
             }
-            x += g.advance * zoom + tracking;
+            x += g.advance * zoom + style.tracking;
         }
     }
     fn shaded(&mut self, r: Rect, msg: &str, ink: Ink, zoom: f32, align: f32) {
@@ -177,43 +175,6 @@ impl Canvas<'_> {
             0.,
         );
         self.text(b, text, ink, 1.1, 0.);
-    }
-    // Glazier Tooltip uses the default 12px face, 15 hundredths of an em
-    // between letters and 5px padding. Outline the glyphs, not the text box.
-    fn item_tooltip(&mut self, point: [f32; 2], text: &str, ink: Ink) {
-        let s = self.s;
-        let tracking = 12. * 0.15 * s;
-        let gaps = text.chars().count().saturating_sub(1);
-        let width = self.font.width(text, s) + tracking * gaps as f32;
-        let r = inset(hint_rect(point, self.size, width + 10. * s, s), 5. * s);
-        let black = [0., 0., 0., 1.];
-        // Font_Tooltip.mat: 0.2 face dilation and 0.2 outline width.
-        // Match their inner edge to the original stroke. Paint a softer
-        // underlay first so neighbouring outlines never cover the letters.
-        if text.chars().all(|c| self.font.get(c).distance_scale > 0.) {
-            for (dy, expand, sharpness) in [(0.5, 0.22_f32, 0.35), (0., 0.2 * 40. / 41., 1.)] {
-                let start = self.list.len();
-                let row = Rect {
-                    y: r.y + dy * s,
-                    ..r
-                };
-                self.glyphs(row, text, black, s, r.x, tracking);
-                for packet in &mut self.list[start..] {
-                    packet[10] = (f32::from_bits(packet[10]) * sharpness).to_bits();
-                    packet[16] = expand.to_bits();
-                }
-            }
-        } else {
-            // The TTF fallback has coverage only, including Cyrillic.
-            for (dx, dy) in [(-1., 0.), (1., 0.), (0., -1.), (0., 1.)] {
-                let row = Rect {
-                    y: r.y + dy * s,
-                    ..r
-                };
-                self.glyphs(row, text, black, s, r.x + dx * s, tracking);
-            }
-        }
-        self.glyphs(r, text, ink, s, r.x, tracking);
     }
     fn tooltip(&mut self, point: [f32; 2], text: &str) {
         let s = self.s;
@@ -465,7 +426,7 @@ impl Canvas<'_> {
             {
                 let item = p.state.item(id).unwrap();
                 let entry = &p.catalog[&item.kind];
-                self.item_tooltip(c, &entry.name, entry.rarity().ink());
+                self.item_name(c, entry);
             }
         }
     }
@@ -513,7 +474,7 @@ impl Dashboard {
             || (!dashboard
                 && !open
                 && p.chat.until.is_none()
-                && p.space_until.is_none()
+                && p.message.is_none()
                 && p.in_hand.is_none()
                 && p.quick.bindings().next().is_none())
         {
@@ -554,22 +515,16 @@ impl Dashboard {
             if open || p.chat.until.is_some() {
                 canvas.chat(p);
             }
-            if !open && hint.is_none() && p.space_until.is_none() {
-                if let Some(item) = p.in_hand.and_then(|id| p.state.item(id))
-                    && let Some(label) = &p.catalog[&item.kind].details.fill_label
-                {
-                    let b = p.layout.message();
-                    canvas.panel(b, false);
-                    canvas.title(b, &format!("{label}: {}%", item.fill_percent), GOLD);
-                } else {
-                    canvas.hotbar(p);
-                }
-            }
         }
-        if p.space_until.is_some() {
-            let b = p.layout.message();
-            canvas.panel(b, false);
-            canvas.title(b, "Missing Space", GOLD);
+        let hud = !dashboard && !open && hint.is_none();
+        if let Some(message) = &p.message {
+            if hud || message.scope == MessageScope::Inventory {
+                let b = p.layout.message();
+                canvas.panel(b, false);
+                canvas.title(b, &message.text, GOLD);
+            }
+        } else if hud {
+            canvas.hotbar(p);
         }
         if open && let Some([x, y]) = p.cursor {
             let edge = 20. * canvas.s;
@@ -597,16 +552,5 @@ mod tests {
             assert_eq!(grid.style(true), (false, 0.5));
         }
         assert_eq!(CardLayer::Preview.style(true), (false, 1.));
-    }
-
-    #[test]
-    fn tip_flips_to_left_in_last_thirty_percent_and_stays_inside() {
-        let size = [1600., 900.];
-        assert_eq!(hint_rect([1120., 150.], size, 100., 1.).x, 1150.);
-        let left = hint_rect([1121., 899.], size, 100., 1.);
-        assert_eq!(left.x, 1011.);
-        assert_eq!(left.y + left.height, 900.);
-        assert_eq!(Rarity::Common.ink(), WHITE);
-        assert_eq!(Rarity::Legendary.ink(), portrait::ink([200, 50, 250]));
     }
 }
