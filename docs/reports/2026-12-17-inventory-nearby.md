@@ -1,6 +1,6 @@
 # Выдача нескольких вещей и прокрутка Nearby · 17 декабря 2026
 
-[Команда 7eb791f](https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/7eb791f7b014c47275a631a6719bb96d826d573bd4d755cb5faa02d2f9f43dae) и [доработки 005306d](https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/005306d8d7ded4aac34d96d62e0201f7a06d3413e817260ba6e898ba5b7ca97c). [Контрольные суммы и запуски](2026-12-17-inventory-nearby.json). С рабочего стола открывается `inventory-005306d`. Предыдущая сборка `inventory-6f0335d` и её запуск сохранены на D.
+[Команда 7eb791f](https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/7eb791f7b014c47275a631a6719bb96d826d573bd4d755cb5faa02d2f9f43dae) и [доработки 005306d](https://github.com/ikolmogorcev7-ctrl/unturned-rust/commit/005306d8d7ded4aac34d96d62e0201f7a06d3413e817260ba6e898ba5b7ca97c). [Контрольные суммы и запуски](2026-12-17-inventory-nearby.json). Этот отчёт относится к `inventory-005306d`. В [следующей сборке](2026-12-17-inventory-16k.md) лимит увеличен до 16 384. Предыдущая сборка `inventory-6f0335d` и её запуск сохранены на D.
 
 ## Проверка в игре
 
