@@ -8,7 +8,7 @@
 
 ## Единые требования
 
-Проверять актуальные назначения в [TASKS](docs/TASKS.md) и границы в tools/agent-scopes.json. С рабочего стола запускается inventory-4277a5a при масштабе 1,000. Сохранить этот выпуск и предыдущие prompt-center-6bcda5f, ladder-hint-3958059, ladder-9702059, ladder-9de4cb7, skin-43e748e, camera-43e748e, motion-19d9fbc, menu-50368ad, actions-c1600d0, hands-6858162, menu-9ed0ad4 и gestures-4f511354. Существенную смену целей или архитектуры согласовать с владельцем.
+Проверять актуальные назначения в [TASKS](docs/TASKS.md) и границы в tools/agent-scopes.json. С рабочего стола запускается inventory-6f0335d при масштабе 1,000. Сохранить этот выпуск и предыдущие inventory-7df9d1a, inventory-4277a5a, prompt-center-6bcda5f, ladder-hint-3958059, ladder-9702059, ladder-9de4cb7, skin-43e748e, camera-43e748e, motion-19d9fbc, menu-50368ad, actions-c1600d0, hands-6858162, menu-9ed0ad4 и gestures-4f511354. Существенную смену целей или архитектуры согласовать с владельцем.
 
 Для всех участников действуют [архитектурные требования](docs/ARCHITECTURE.md) и [реестр долга](docs/TECHNICAL_DEBT.md).
 

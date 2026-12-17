@@ -2,9 +2,9 @@
 
 ## Рабочее состояние — 17 декабря 2026
 
-Действующий запуск `D:\UnturnedRust\releases\inventory-4277a5a\play.cmd`. [Версия и хеши](reports/2026-12-17-inventory-chat.json). Прежний prompt-center-6bcda5f и команда previous-launch.cmd сохранены. Файлы player и ui, карта, банк звуков и таблицы поверхностей прежние. Зависимость ab_glyph 0.2.32 уже была в Cargo.lock. Теперь клиент использует её напрямую для масок символов при загрузке.
+Действующий запуск `D:\UnturnedRust\releases\inventory-6f0335d\play.cmd`. [Версия и контрольные суммы](reports/2026-12-17-inventory-items.json). Сохранены inventory-7df9d1a, inventory-4277a5a и предыдущие выпуски. Каталоги player и ui совпадают с предыдущими побайтно. Карта, банк звуков и таблицы поверхностей остаются на своих местах. Новых зависимостей Cargo нет.
 
-Локальные inventory/inventory.json и inventory/inventory.ttf создаёт PowerShell-скрипт [new-inventory-profile.ps1](../tools/local-launch/new-inventory-profile.ps1). Параметры `-Sdk` для корня предоставленного SDK, `-Items` для Bundles/Items локальной установки и `-Destination` для новой папки в outputs агента на D. Результат привязывается к `--inventory-profile` и `--inventory-profile-sha256` вместе с темой и профилем игрока. Повторная сборка профиля дала идентичные байты. Использовать [предыдущие инструкции](reports/2026-12-17-ladder-hint.md) для файлов темы.
+Локальный профиль версии 2 состоит из inventory.json, inventory.ttf, dashboard.json, dashboard.rgba, glyphs.json и glyphs.r8. [Подготовку шрифта](../tools/local-launch/new-dashboard-font.ps1) вызывает основной скрипт PowerShell 7. Используется альфа-канал из поставленного SDK. Старые профили без ссылки на эти метрики читаются с TTF. Собрать пример inventory_art из native-assets с import-bundles. Для [скрипта](../tools/local-launch/new-inventory-profile.ps1) указать `-Sdk`, `-Items`, новый каталог на D в `-Destination` и полный путь к inventory_art.exe в `-ArtBuilder`. Необязательные `-Name`, `-ProBadge` и `-Skillset` задают карточку. Для проверки присланного изображения использован набор 3. Метаданные Steam, core.masterbundle и файлы SDK только читаются при подготовке. Артефакты и рецепт остаются на D вне Git. При запуске привязать профиль и его SHA-256, как описано в [отчёте](reports/2026-12-17-inventory-items.md).
 
 ## Рабочее состояние — 16 декабря 2026
 
