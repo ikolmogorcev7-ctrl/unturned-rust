@@ -477,7 +477,9 @@ impl Dashboard {
             .theme()
             .expect("inventory profile validated with theme");
         let size = r.dimensions();
-        let list = r.overlay_items(open || dashboard);
+        // The panel keeps sliding out after input has returned to the world.
+        // Only an open inventory or chat should blur the scene.
+        let list = r.overlay_items(open);
         list.clear();
         if let Some(hint) = hint
             && !open
