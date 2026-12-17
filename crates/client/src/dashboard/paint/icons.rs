@@ -50,21 +50,22 @@ impl Canvas<'_> {
             }
         }
     }
-    pub(super) fn icon(&mut self, b: Rect, entry: &Entry, turn: u8) {
+    pub(super) fn icon(&mut self, b: Rect, entry: &Entry, turn: u8, opacity: f32) {
         let icon = entry.icon;
         if let Some(art) = self.art {
             let mut item = sprite(
                 self.size,
                 area(b),
                 art.item_region(entry.definition.id),
-                WHITE,
+                [1., 1., 1., opacity],
                 0.,
             );
             item[24] = u32::from(turn);
             self.list.push(item);
             return;
         }
-        let mut draw = |mut x: f32, mut y: f32, mut w: f32, mut h: f32, color: Ink| {
+        let mut draw = |mut x: f32, mut y: f32, mut w: f32, mut h: f32, mut color: Ink| {
+            color[3] *= opacity;
             for _ in 0..turn {
                 (x, y, w, h) = (1. - y - h, x, h, w);
             }

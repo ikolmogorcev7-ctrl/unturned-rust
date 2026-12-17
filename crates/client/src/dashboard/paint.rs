@@ -48,6 +48,23 @@ fn hint_rect(point: [f32; 2], size: [f32; 2], width: f32, scale: f32) -> Rect {
     )
 }
 
+#[derive(Clone, Copy)]
+enum CardLayer {
+    Grid { hovered: bool },
+    Preview,
+}
+
+impl CardLayer {
+    // SleekItem.disable changes only the button and icon. Labels stay readable.
+    fn style(self, dragging: bool) -> (bool, f32) {
+        match self {
+            Self::Grid { .. } if dragging => (false, 0.5),
+            Self::Grid { hovered } => (hovered, 1.),
+            Self::Preview => (false, 1.),
+        }
+    }
+}
+
 struct Canvas<'a> {
     list: &'a mut Vec<[u32; 32]>,
     theme: &'a Theme,
@@ -75,11 +92,14 @@ impl Canvas<'_> {
         self.list.push(sprite(self.size, area(r), region, ink, 0.));
     }
     fn panel(&mut self, r: Rect, hover: bool) {
+        self.panel_with_opacity(r, hover, 1.);
+    }
+    fn panel_with_opacity(&mut self, r: Rect, hover: bool, opacity: f32) {
         self.list.push(sprite(
             self.size,
             area(r),
             self.theme.style.buttons[usize::from(hover)],
-            WHITE,
+            [1., 1., 1., opacity],
             9. * self.s,
         ));
     }
@@ -217,9 +237,12 @@ impl Canvas<'_> {
             }
         }
     }
-    fn card(&mut self, b: Rect, e: &Entry, turn: u8, hot: bool) {
-        self.panel(b, hot);
-        self.icon(b, e, turn);
+    fn card(&mut self, p: &Panel, item: Item, b: Rect, turn: u8, layer: CardLayer) {
+        let entry = &p.catalog[&item.kind];
+        let (hot, opacity) = layer.style(p.drag.is_some());
+        self.panel_with_opacity(b, hot, opacity);
+        self.icon(b, entry, turn, opacity);
+        self.condition(p, p.item_quality(item.id, entry), b, false);
     }
     fn dashboard(&mut self, p: &Panel, face: usize) {
         let s = self.s;
@@ -284,7 +307,12 @@ impl Canvas<'_> {
                     let e = &p.catalog[&p.state.item(id).unwrap().kind];
                     self.title(r, &e.name, e.rarity().ink());
                     let [a, b] = e.definition.size.map(|v| v as f32 * 25. * s);
-                    self.icon(rect(r.x + 5. * s, r.y + (r.height - b) * 0.5, a, b), e, 0);
+                    self.icon(
+                        rect(r.x + 5. * s, r.y + (r.height - b) * 0.5, a, b),
+                        e,
+                        0,
+                        1.,
+                    );
                     self.condition(p, p.item_quality(id, e), r, true);
                 } else {
                     self.title(
@@ -337,16 +365,17 @@ impl Canvas<'_> {
         for item in p.state.items() {
             if let Some(r) = p.layout.item(*item, &p.catalog)
                 && visible(r)
-                && p.drag.is_none_or(|d| d.id != item.id)
             {
-                let entry = &p.catalog[&item.kind];
+                // Keep the committed footprint and rotation until the move succeeds.
                 self.card(
+                    p,
+                    *item,
                     r,
-                    entry,
                     item.place.unwrap().turn,
-                    hot == Some(item.id) && p.drag.is_none(),
+                    CardLayer::Grid {
+                        hovered: hot == Some(item.id),
+                    },
                 );
-                self.condition(p, p.item_quality(item.id, entry), r, false);
                 if let Some(hotkey) = p.quick.key(item.id) {
                     self.shaded(
                         rect(r.x + r.width - 23. * s, r.y + 2. * s, 20. * s, 14. * s),
@@ -361,8 +390,8 @@ impl Canvas<'_> {
         if let Some(d) = p.drag
             && let Some(c) = p.inventory_cursor()
         {
-            let e = &p.catalog[&p.state.item(d.id).unwrap().kind];
-            let span = e.definition.footprint(d.turn);
+            let item = p.state.item(d.id).unwrap();
+            let span = p.catalog[&item.kind].definition.footprint(d.turn);
             if let Some((dest, false)) = p.target()
                 && let Some(b) = p.layout.area(dest, span)
                 && visible(b)
@@ -373,13 +402,14 @@ impl Canvas<'_> {
             }
             let [a, b] = span.map(|n| n as f32 * cell);
             self.card(
+                p,
+                item,
                 inset(
                     rect(c[0] - d.grab[0] * cell, c[1] - d.grab[1] * cell, a, b),
                     s,
                 ),
-                e,
                 d.turn,
-                false,
+                CardLayer::Preview,
             );
         } else if let Some((id, pos)) = p.context {
             self.selection(p, id, pos);
@@ -491,6 +521,16 @@ impl Dashboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn dragging_dims_every_grid_card_but_not_the_pointer_preview() {
+        for hovered in [false, true] {
+            let grid = CardLayer::Grid { hovered };
+            assert_eq!(grid.style(false), (hovered, 1.));
+            assert_eq!(grid.style(true), (false, 0.5));
+        }
+        assert_eq!(CardLayer::Preview.style(true), (false, 1.));
+    }
+
     #[test]
     fn tip_flips_to_left_in_last_thirty_percent_and_stays_inside() {
         let size = [1600., 900.];

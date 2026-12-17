@@ -26,6 +26,7 @@ impl Canvas<'_> {
                 center(b, edge * size[0] as f32, edge * size[1] as f32),
                 entry,
                 0,
+                1.,
             );
         }
         let name = rect(
@@ -37,7 +38,7 @@ impl Canvas<'_> {
         let zoom = (20. / 12_f32).min(name.width / self.font.width(&entry.name, s));
         self.shaded(name, &entry.name, WHITE, zoom, 0.5);
         if p.bindable(id) {
-            let hotkey = p.quick.key(id).unwrap_or("[3-9]");
+            let hotkey = p.quick.key(id).unwrap_or("[3-9, 0]");
             self.shaded(
                 rect(b.x + 5. * s, b.y + 5. * s, b.width - 15. * s, 20. * s),
                 &format!("Hotkey: {hotkey}"),
