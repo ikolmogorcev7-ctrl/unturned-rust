@@ -1,6 +1,6 @@
 //! Static clothing surfaces and rigid attachments evaluated against the current spine.
 //! The existing first-person index prefix remains intact. No I/O during play.
-use super::{CaptureMesh, Result};
+use super::{CaptureMesh, Result, equipment::Gear};
 use native_engine::rig::Affine;
 use serde::Deserialize;
 
@@ -33,7 +33,8 @@ pub(super) struct Outfit {
     pub active: Equipped,
     pub face_origin: [u32; 2],
     pub upload: Option<Upload>,
-    parts: [Vec<[f32; 3]>; 2],
+    pub gear: Gear,
+    pub(super) parts: [Vec<[f32; 3]>; 2],
     positions: Vec<[f32; 3]>,
 }
 
@@ -50,7 +51,7 @@ const PAGE: usize = 2 * IMAGE;
 impl Outfit {
     // Each 128x256 page has body, a bank of 32 face tiles, and material swatches.
     // Four body combinations use 512 KiB independent of the number of faces.
-    pub fn new(source: Clothing, base: &[u8], body_uv: &[u8]) -> Result<Self> {
+    pub fn new(source: Clothing, base: &[u8], body_uv: &[u8], mut gear: Gear) -> Result<Self> {
         let [fx, fy] = source.face_origin.map(|n| n as usize);
         if base.is_empty()
             || !base.len().is_multiple_of(IMAGE)
@@ -93,11 +94,24 @@ impl Outfit {
         let mut uv = body_uv.to_vec();
         let mut indices = Vec::new();
         let mut palette = std::collections::BTreeMap::new();
-        for part in &source.parts {
+        let n = gear.models.len();
+        let mut hand_indices = Vec::new();
+        for (i, part) in source
+            .parts
+            .iter()
+            .chain(gear.placements(false).map(|(m, _)| &m.shape))
+            .enumerate()
+        {
             let offset = (uv.len() / 8) as u32;
             // The Unity-to-native basis flips Z, so the outside winding flips too.
             for &[a, b, c] in part.indices.as_chunks::<3>().0 {
-                indices.extend([a + offset, c + offset, b + offset]);
+                if i < source.parts.len() {
+                    indices.extend([a + offset, c + offset, b + offset]);
+                } else if i < source.parts.len() + n {
+                    hand_indices.extend([a + offset, b + offset, c + offset]);
+                } else {
+                    indices.extend([a + offset, b + offset, c + offset]);
+                }
             }
             if part.indices.as_chunks::<3>().0.iter().any(|&[a, b, c]| {
                 part.colors[a as usize] != part.colors[b as usize]
@@ -124,12 +138,14 @@ impl Outfit {
                 }
             }
         }
+        gear.hand_indices = hand_indices;
         let positions = Vec::with_capacity(uv.len() / 8);
         Ok(Self {
             active: Equipped::default(),
             face_origin: source.face_origin,
             parts: source.parts.map(|a| a.vertices),
             positions,
+            gear,
             upload: Some(Upload {
                 pixels,
                 uv,
@@ -139,9 +155,16 @@ impl Outfit {
     }
     pub fn extend_indices(&mut self, indices: &mut Vec<u32>) -> usize {
         indices.append(&mut self.upload.as_mut().expect("before installation").indices);
-        self.parts.iter().map(Vec::len).sum()
+        indices.splice(..0, self.gear.hand_indices.drain(..));
+        self.parts.iter().map(Vec::len).sum::<usize>()
+            + self
+                .gear
+                .models
+                .iter()
+                .map(|m| m.shape.vertices.len() * m.copies())
+                .sum::<usize>()
     }
-    pub fn pose(&mut self, mesh: &CaptureMesh) -> Result<&[[f32; 3]]> {
+    pub fn pose(&mut self, mesh: &CaptureMesh, hands: bool) -> Result<&[[f32; 3]]> {
         let transform = mesh.inspect_anchor()?;
         self.positions.clear();
         self.positions.extend_from_slice(mesh.positions()?);
@@ -156,6 +179,7 @@ impl Outfit {
                     .resize(self.positions.len() + part.len(), [0.; 3]);
             }
         }
+        self.gear.sample(mesh, hands, &mut self.positions)?;
         Ok(&self.positions)
     }
 }
@@ -185,6 +209,7 @@ mod tests {
             },
             &base,
             &[0; 8],
+            Gear::default(),
         )
         .unwrap();
         let upload = outfit.upload.unwrap();

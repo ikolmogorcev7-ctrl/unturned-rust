@@ -593,6 +593,22 @@ impl BundleReader {
         path: &str,
         intact_rubble: bool,
     ) -> ImportResult<ImportedPrefab> {
+        self.import_prefab(path, intact_rubble, true)
+    }
+
+    /// Rigid items use only albedo, UVs and vertex normals. Do not construct
+    /// a tangent frame for these unlit materials. Some legacy meshes have
+    /// parallel normals and tangents. World model admission remains strict.
+    pub fn import_item_prefab(&mut self, path: &str) -> ImportResult<ImportedPrefab> {
+        self.import_prefab(path, false, false)
+    }
+
+    fn import_prefab(
+        &mut self,
+        path: &str,
+        intact_rubble: bool,
+        derive_tangents: bool,
+    ) -> ImportResult<ImportedPrefab> {
         surfaces::validate_file_catalog(
             self.collection
                 .serialized_files()
@@ -957,11 +973,23 @@ impl BundleReader {
                     }
                     .validated(
                         geometry.mesh.vertices.len(),
-                        geometry.mesh.normals.as_deref(),
+                        if derive_tangents {
+                            geometry.mesh.normals.as_deref()
+                        } else {
+                            None
+                        },
                         std::array::from_fn(|c| std::array::from_fn(|r| world[c][r])),
                     )?,
                 );
-                if authored.retained_bytes()? != expected_authored_bytes {
+                let reserved = if !derive_tangents
+                    && authored.tangents.is_some()
+                    && geometry.mesh.normals.is_some()
+                {
+                    geometry.mesh.vertices.len() * size_of::<[f32; 4]>()
+                } else {
+                    0
+                };
+                if authored.retained_bytes()? + reserved != expected_authored_bytes {
                     return Err(
                         "Authored mesh channels differ from the retained memory plan".into(),
                     );

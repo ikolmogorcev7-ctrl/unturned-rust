@@ -1,5 +1,6 @@
 //! Character presentation for live scenes and optional snapshot diagnostics.
 mod artifact;
+pub(crate) mod equipment;
 mod image;
 pub(crate) mod outfit;
 mod surface;

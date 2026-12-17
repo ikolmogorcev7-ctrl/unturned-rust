@@ -1186,14 +1186,15 @@ impl App {
         let r = self.renderer.as_mut().unwrap();
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         let outcome = if let Some(preview) = &mut self.preview {
+            self.dashboard.sync_equipment(preview, self.player_ticks)?;
+            preview.sample_pose(self.player_ticks, alpha as f32)?;
+            self.dashboard.inspect(preview, self.player_ticks)?;
             if !self
                 .dashboard
                 .draw(r, &mut self.menu, preview.face_index(), hint)
             {
                 self.menu.draw(r, preview.gesture_ids(), hint);
             }
-            self.dashboard.sync_equipment(preview);
-            preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
             r.draw(&self.geometry, eye, eye + forward, capture)?

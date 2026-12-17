@@ -42,6 +42,16 @@ struct Source {
     size: [u8; 2],
     layer: Option<String>,
     attachment: Option<String>,
+    held: Option<String>,
+    #[serde(default)]
+    mounts: Vec<Mount>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Mount {
+    hook: String,
+    caliber: Option<u16>,
+    prefab: String,
 }
 struct Tile {
     name: String,
@@ -64,25 +74,50 @@ impl Tile {
     }
 }
 type PackedAtlas = (Vec<u8>, BTreeMap<String, [usize; 4]>);
+// Try the top edge of each open strip, including holes next to taller cards.
+// Rectangles include a one-texel guard band on all sides.
+fn place(used: &[[usize; 4]], w: usize, h: usize) -> Option<[usize; 4]> {
+    if w == 0 || h == 0 || w > SIDE - 2 || h > 7 * SIDE - 2 {
+        return None;
+    }
+    let mut rows = vec![0];
+    rows.extend(used.iter().map(|r| r[3]));
+    rows.sort_unstable();
+    rows.dedup();
+    for y in rows {
+        let bottom = y + h + 2;
+        if bottom > 7 * SIDE {
+            break;
+        }
+        let mut x = 0;
+        for &[left, top, right, end] in used {
+            if top >= bottom || end <= y {
+                continue;
+            }
+            if x + w + 2 <= left {
+                break;
+            }
+            x = x.max(right);
+        }
+        if x + w + 2 <= SIDE {
+            return Some([x, y, x + w + 2, bottom]);
+        }
+    }
+    None
+}
+
 fn pack(mut tiles: Vec<Tile>) -> Result<PackedAtlas> {
-    tiles.sort_by_key(|t| std::cmp::Reverse(t.h));
+    tiles.sort_by(|a, b| b.h.cmp(&a.h).then(b.w.cmp(&a.w)).then(a.name.cmp(&b.name)));
     let mut image = vec![0; 4 * SIDE * SIDE];
     let mut map = BTreeMap::new();
-    let (mut x, mut y, mut h) = (1, 1, 0);
+    let mut used = Vec::new();
     for t in tiles {
-        if x + t.w >= SIDE {
-            x = 1;
-            y += h + 2;
-            h = 0;
-        }
-        if x + t.w >= SIDE
-            || y + t.h >= SIDE * 7
-            || t.h == 0
-            || t.w == 0
-            || t.rgba.len() != t.w * t.h * 4
-            || map.insert(t.name, [x, y + SIDE, t.w, t.h]).is_some()
-        {
-            return Err("Invalid or full inventory atlas".into());
+        let occupied = place(&used, t.w, t.h).ok_or("Inventory atlas full")?;
+        let (x, y) = (occupied[0] + 1, occupied[1] + 1);
+        let at = used.partition_point(|r| r[0] < occupied[0]);
+        used.insert(at, occupied);
+        if t.rgba.len() != t.w * t.h * 4 || map.insert(t.name, [x, y + SIDE, t.w, t.h]).is_some() {
+            return Err("Invalid inventory tile".into());
         }
         if (y + t.h + 1) * SIDE * 4 > image.len() {
             image.resize((y + t.h + 1).div_ceil(SIDE) * SIDE * SIDE * 4, 0);
@@ -91,12 +126,9 @@ fn pack(mut tiles: Vec<Tile>) -> Result<PackedAtlas> {
             let offset = 4 * ((row + y) * SIDE + x);
             image[offset..offset + data.len()].copy_from_slice(data);
         }
-        h = h.max(t.h);
-        x += t.w + 2;
     }
     Ok((image, map))
 }
-
 fn single(reader: &mut BundleReader, path: &str) -> Result<ImportedPrimitive> {
     let mut model = reader.import_level_object_prefab(path, false)?;
     if model.primitives.len() != 1 {
@@ -112,6 +144,42 @@ fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
         .write_all(bytes)?;
     Ok(())
 }
+// Group corners by model-space position and swatch. Native forward is -Z.
+// A reflected triangle also needs its winding reversed.
+fn rigid(parts: &[ImportedPrimitive]) -> Result<Value> {
+    let mut ids = BTreeMap::new();
+    let mut vertices = Vec::new();
+    let mut colors = Vec::new();
+    let mut indices = Vec::new();
+    for m in parts {
+        if m.uv.len() != m.positions.len() || !m.indices.len().is_multiple_of(3) {
+            return Err("Invalid primitive".into());
+        }
+        for &[a, b, c] in m.indices.as_chunks::<3>().0 {
+            let tri = [a, c, b].map(|i| i as usize);
+            let uv = tri.map(|k| Vec2::from(m.uv[k]));
+            let rgba = colour(m, (uv[0] + uv[1] + uv[2]) / 3., 1.);
+            if rgba[3] == 0 {
+                continue;
+            }
+            for k in tri {
+                let [x, y, z] = m.positions[k];
+                let p = [x, y, -z];
+                let id = *ids.entry((p.map(f32::to_bits), rgba)).or_insert_with(|| {
+                    vertices.push(p);
+                    colors.push(rgba);
+                    vertices.len() - 1
+                });
+                indices.push(id);
+            }
+        }
+    }
+    if vertices.is_empty() || vertices.len() > 8192 || indices.len() > 24576 {
+        return Err("Invalid equipment size".into());
+    }
+    Ok(json!({"vertices":vertices,"colors":colors,"indices":indices}))
+}
+
 fn main() -> Result<()> {
     let a = Args::parse();
     if fs::metadata(&a.recipe)?.len() > 65536 {
@@ -164,6 +232,38 @@ fn main() -> Result<()> {
         b.release_unused_icon_textures();
         let prefix = format!("{ROOT}/items/{}", source.folder.to_ascii_lowercase());
         let path = format!("{prefix}/item.prefab");
+        let mut parts = b.import_item_prefab(&path)?.primitives;
+        if source.mounts.len() > 8 {
+            return Err("Too many attachments".into());
+        }
+        for m in source.mounts {
+            let prefab = format!("{ROOT}/items/{}.prefab", m.prefab.to_ascii_lowercase());
+            parts.extend(b.item_attachment(&path, &m.hook, m.caliber, &prefab)?);
+        }
+        if let Some(held) = source.held {
+            let alternate;
+            let model = if held == "item" {
+                &parts
+            } else {
+                alternate = b
+                    .import_item_prefab(&format!("{prefix}/{held}.prefab"))?
+                    .primitives;
+                &alternate
+            };
+            let shape = rigid(model).map_err(|why| format!("Item {}: {why}", source.id))?;
+            println!(
+                "Item {} parts {} verts {} indices {}",
+                source.id,
+                model.len(),
+                shape["vertices"].as_array().unwrap().len(),
+                shape["indices"].as_array().unwrap().len()
+            );
+            write_new(
+                &a.output,
+                &format!("model_{}.json", source.id),
+                &serde_json::to_vec(&shape)?,
+            )?;
+        }
         // A detail card has its own camera framing and pixel budget.
         // Never stretch the 50px grid thumbnail across a 200px panel.
         let detail = match source.size[0].cmp(&source.size[1]) {
@@ -174,10 +274,12 @@ fn main() -> Result<()> {
         for (prefix, pixels) in [
             ("item", source.size.map(|x| u32::from(x) * 50)),
             ("preview", detail),
+            ("hud", source.size.map(|x| u32::from(x) * 25)),
         ] {
             let rgba = b
-                .bake_inventory_icon(
+                .bake_item_parts(
                     &path,
+                    &parts,
                     IconSpec {
                         pixels,
                         automatic: source.automatic,
@@ -222,4 +324,17 @@ fn main() -> Result<()> {
     write_new(&a.output, "dashboard.json", &descriptor)?;
     println!("{}", sha256(&descriptor));
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn small_tiles_fill_gaps_without_overlapping_guards() {
+        let used = [[0, 0, 202, 202], [0, 202, 502, 404], [202, 0, 404, 202]];
+        assert_eq!(place(&used, 100, 100), Some([404, 0, 506, 102]));
+        assert_eq!(place(&used, 120, 100), Some([0, 404, 122, 506]));
+        assert_eq!(place(&used, SIDE, 1), None);
+        assert_eq!(place(&used, 1, usize::MAX), None);
+    }
 }

@@ -92,6 +92,7 @@ impl PreviewSurface {
     pub(super) fn outfit(
         &mut self,
         source: super::outfit::Clothing,
+        gear: super::equipment::Gear,
     ) -> Result<super::outfit::Outfit> {
         let view = self.upload.as_ref().ok_or("Missing skin")?.view();
         let base = self
@@ -99,7 +100,7 @@ impl PreviewSurface {
             .as_ref()
             .and_then(|f| f.pixels.as_deref())
             .unwrap_or(view.image.pixels);
-        let outfit = super::outfit::Outfit::new(source, base, view.uv0_native_bytes)?;
+        let outfit = super::outfit::Outfit::new(source, base, view.uv0_native_bytes, gear)?;
         if let Some(bank) = &mut self.faces {
             bank.pixels = None;
         }

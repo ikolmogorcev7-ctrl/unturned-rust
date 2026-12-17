@@ -367,6 +367,8 @@ fn nearby_grows_for_a_full_garment_and_shrinks_after_pickup() {
     for x in 0..8 {
         for y in 0..3 {
             items.push(Item {
+                quality: 100,
+                fill_percent: 100,
                 id: 10 + x * 3 + y,
                 kind: 22,
                 place: Some(Place {
@@ -378,6 +380,8 @@ fn nearby_grows_for_a_full_garment_and_shrinks_after_pickup() {
         }
     }
     items.push(Item {
+        quality: 100,
+        fill_percent: 100,
         id: 40,
         kind: 21,
         place: Some(Place {
@@ -781,4 +785,75 @@ fn scrolling_and_placement_reach_ground_rows_past_u16() {
         p.cursor = Some(cursor);
         assert_eq!(p.hover(), Some(last.id));
     }
+}
+
+#[test]
+fn shortcuts_resolve_instances_and_quality_survives_moves() {
+    let mut p = panel();
+    let e = p.catalog.get_mut(&22).unwrap();
+    e.details.usable = true;
+    e.details.show_quality = Some(true);
+    p.quick.assign(0, 2);
+    p.set_mode(Mode::Closed);
+    assert!(p.quick.choose(Digit3));
+    assert_eq!(p.quick.selected, Some(2));
+    p.quick.assign(7, 2);
+    assert_eq!(p.quick.key(2), Some("0"));
+    assert_eq!(p.quick.bindings().collect::<Vec<_>>(), [("0", 2)]);
+    p.quick.choose(Digit0);
+    assert!(p.quick.selected.is_none());
+    p.quick.choose(Digit0);
+    let at = Place {
+        page: 3,
+        cell: [0, 0],
+        turn: 0,
+    };
+    p.apply(0, Action::Move(2, at));
+    assert_eq!(p.quick.selected, Some(2));
+    let item = p.state.item(2).unwrap();
+    assert_eq!(p.catalog[&22].quality(item), Some(100));
+    p.catalog.get_mut(&22).unwrap().details.show_quality = Some(false);
+    assert_eq!(p.catalog[&22].quality(item), None);
+    p.apply(1, p.quick_transfer(2));
+    assert!(p.quick.selected.is_none());
+    assert!(p.quick.bindings().next().is_none());
+}
+
+#[test]
+fn weapon_slot_uses_move_validation_and_two_click_controls() {
+    use native_engine::inventory::Slot;
+    let mut p = panel();
+    let d = p.catalog.get_mut(&21).unwrap();
+    d.definition.slot = Slot::Primary;
+    d.details.usable = true;
+    p.state = Inventory::new(
+        p.state.hands(),
+        Grid {
+            page: 8,
+            size: [8, 3],
+        },
+        p.catalog.values().map(|e| e.definition),
+        p.state.items().to_vec(),
+    )
+    .unwrap();
+    let click = |p: &mut Panel, b: Rect| {
+        p.cursor = Some([b.x + b.width * 0.5, b.y + b.height * 0.5]);
+        p.mouse(Left, true);
+        p.mouse(Left, false);
+    };
+    let [a, b] = p.layout.slots();
+    let origin = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
+    click(&mut p, origin);
+    click(&mut p, b);
+    assert_eq!(p.state.revision(), 0);
+    click(&mut p, origin);
+    click(&mut p, a);
+    assert_eq!(p.quick.key(1), Some("1"));
+    assert!(!p.bindable(1));
+    p.quick.choose(Digit1);
+    assert_eq!(p.quick.selected, Some(1));
+    click(&mut p, a);
+    click(&mut p, origin);
+    assert_eq!(p.quick.key(1), None);
+    assert_eq!(p.quick.selected, None);
 }

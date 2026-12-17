@@ -145,6 +145,14 @@ impl PoseControls {
         Ok(())
     }
 
+    pub(super) fn equipment_slot(&self, id: &str) -> Result<usize> {
+        self.names
+            .iter()
+            .position(|v| v == id)
+            .filter(|&i| self.layer.is_action(i))
+            .ok_or_else(|| "Unknown equipment action".into())
+    }
+
     pub(super) fn play_action(&mut self, id: &str, ticks: u64) -> Result<bool> {
         let slot = self
             .names
@@ -172,9 +180,13 @@ impl PoseControls {
         first_person: bool,
     ) -> Result<()> {
         match self.layer.sample(ticks, alpha, first_person)? {
-            Some(time) => {
-                mesh.sample_gesture(ticks, alpha, weights, (time.id, time.ticks, time.alpha))?
-            }
+            Some(time) => mesh.sample_overlay(
+                ticks,
+                alpha,
+                weights,
+                (time.id, time.ticks, time.alpha),
+                self.layer.arm_weight(ticks, alpha),
+            )?,
             None => mesh.sample_ground(ticks, alpha, weights)?,
         }
         Ok(())

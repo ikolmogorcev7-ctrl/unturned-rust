@@ -191,6 +191,7 @@ impl CaptureMesh {
         player.bind_bank(cache, &data, &selection, &fades)
     }
 
+    #[cfg(test)]
     pub(crate) fn sample_gesture(
         &mut self,
         ticks: u64,
@@ -198,10 +199,21 @@ impl CaptureMesh {
         weights: impl AsRef<[f32]>,
         gesture: (usize, u64, f32),
     ) -> Result<()> {
+        self.sample_overlay(ticks, alpha, weights, gesture, None)
+    }
+
+    pub(crate) fn sample_overlay(
+        &mut self,
+        ticks: u64,
+        alpha: f32,
+        weights: impl AsRef<[f32]>,
+        gesture: (usize, u64, f32),
+        blend: Option<(usize, f32)>,
+    ) -> Result<()> {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Gestures require a ground preview".into());
         };
-        player.sample_layered(ticks, alpha, weights.as_ref(), Some(gesture))
+        player.sample_weighted(ticks, alpha, weights.as_ref(), Some(gesture), blend)
     }
 
     pub(crate) fn pose_policy(&self) -> &'static str {

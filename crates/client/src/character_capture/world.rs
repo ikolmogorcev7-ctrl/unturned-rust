@@ -182,22 +182,101 @@ pub(crate) struct InspectMesh {
     pub uv: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
     pub spine: Affine,
+    pub equipment: Vec<(u16, outfit::Attachment)>,
 }
 impl Preview {
-    pub(crate) fn prepare_outfit(&mut self, source: outfit::Clothing) -> Result<()> {
+    pub(crate) fn prepare_outfit(
+        &mut self,
+        source: outfit::Clothing,
+        bank: Option<super::equipment::Bank>,
+    ) -> Result<()> {
+        let mut gear = super::equipment::Gear::default();
+        if let Some(bank) = bank {
+            bank.validate(&self.mesh)?;
+            let controls = self
+                .controls
+                .as_ref()
+                .ok_or("Equipment requires animations")?;
+            for m in &bank.models {
+                controls.equipment_slot(&m.action)?;
+                if let Some(pair) = &m.sprint {
+                    for id in pair {
+                        controls.equipment_slot(id)?;
+                    }
+                }
+            }
+            gear.models = bank.models;
+        }
         self.outfit = Some(
             self.surface
                 .as_mut()
                 .ok_or("Missing clothing surface")?
-                .outfit(source)?,
+                .outfit(source, gear)?,
         );
         Ok(())
+    }
+    pub(crate) fn set_loadout(
+        &mut self,
+        loadout: super::equipment::Loadout,
+        tick: u64,
+        can_release: bool,
+    ) -> Result<bool> {
+        let Some(o) = &mut self.outfit else {
+            return Ok(true);
+        };
+        o.gear.active.weapons = loadout.weapons;
+        if o.gear.active.held == loadout.held && !can_release {
+            return Ok(true);
+        }
+        if let Some(control) = &mut self.controls {
+            let layer = &mut control.layer;
+            if can_release && layer.releasing(tick) {
+                return Ok(false);
+            }
+            let next = loadout
+                .held
+                .and_then(|(_, k)| o.gear.models.iter().find(|m| m.kind == k));
+            if let Some(model) = next {
+                let sprint = match &model.sprint {
+                    Some([a, b]) => Some([control.equipment_slot(a)?, control.equipment_slot(b)?]),
+                    None => None,
+                };
+                let slot = control.equipment_slot(&model.action)?;
+                control
+                    .layer
+                    .equip(Some(slot), tick, model.hand.joint, sprint)?;
+            } else {
+                control.layer.equip(None, tick, 0, None)?;
+            }
+        }
+        o.gear.active.held = loadout.held;
+        Ok(true)
     }
     pub(crate) fn equip(&mut self, active: outfit::Equipped) {
         if let Some(o) = &mut self.outfit {
             o.active = active;
         }
     }
+    pub(crate) fn inspect_pose(
+        &self,
+        body: &mut InspectMesh,
+        parts: &mut std::collections::BTreeMap<String, outfit::Attachment>,
+    ) -> Result<()> {
+        let Some(o) = &self.outfit else { return Ok(()) };
+        if o.gear.models.is_empty() {
+            return Ok(());
+        }
+        body.positions.copy_from_slice(self.mesh.positions()?);
+        body.spine = self.mesh.inspect_anchor()?;
+        for (name, src) in ["vest", "pack"].into_iter().zip(&o.parts) {
+            let dst = parts.get_mut(name).ok_or("Missing inspection attachment")?;
+            for (point, &v) in dst.vertices.iter_mut().zip(src) {
+                *point = outfit::place(body.spine, v)?;
+            }
+        }
+        o.gear.inspect(&self.mesh, &mut body.equipment)
+    }
+
     pub(crate) fn inspect_mesh(&mut self) -> Result<InspectMesh> {
         self.sample_pose(0, 1.)?;
         let size = self.mesh.positions()?.len();
@@ -217,6 +296,7 @@ impl Preview {
             uv,
             indices: self.mesh.indices_mut().to_vec(),
             spine: self.mesh.inspect_anchor()?,
+            equipment: Vec::new(),
         })
     }
     pub(crate) fn check_window(window: &winit::window::Window) -> Result<()> {
@@ -377,6 +457,12 @@ impl Preview {
     pub(crate) fn install(&mut self, renderer: &mut Renderer) -> Result<()> {
         if self.capture.is_some() {
             check_extent(renderer.dimensions())?;
+        }
+        if let (Some(vm), Some(o)) = (&mut self.viewmodel, &self.outfit) {
+            vm.indices = vm
+                .indices
+                .checked_add(o.gear.hand_indices.len() as u32)
+                .ok_or("Too many hand triangles")?;
         }
         let (mut plan, _) =
             build_outfitted_plan(&mut self.mesh, self.light.is_some(), self.outfit.as_mut())?;
@@ -586,7 +672,7 @@ impl Preview {
             .as_ref()
             .map(|o| (o.active.variant(), o.face_origin));
         let positions = [if let Some(o) = &mut self.outfit {
-            o.pose(&self.mesh)?
+            o.pose(&self.mesh, self.view.is_some_and(|v| !v.show_body))?
         } else {
             self.mesh.positions()?
         }];

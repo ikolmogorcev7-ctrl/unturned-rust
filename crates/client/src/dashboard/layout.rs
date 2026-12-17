@@ -204,6 +204,16 @@ impl Layout {
         }
     }
     pub fn area(&self, p: Place, span: Size) -> Option<Rect> {
+        if let Some(r) = self.slots().get(usize::from(p.page)) {
+            let [w, h] = span.map(|s| s as f32);
+            let scale = self.cell.min(r.width / w).min(r.height / h);
+            return Some(rect(
+                r.x + (r.width - w * scale) * 0.5 + self.scale,
+                r.y + (r.height - h * scale) * 0.5 + self.scale,
+                w * scale - 2. * self.scale,
+                h * scale - 2. * self.scale,
+            ));
+        }
         let r = self.sections.iter().find(|s| s.grid.page == p.page)?.body;
         let [x, y] = p.cell.map(|n| n as f32 * self.cell);
         let [w, h] = span.map(|n| n as f32 * self.cell);

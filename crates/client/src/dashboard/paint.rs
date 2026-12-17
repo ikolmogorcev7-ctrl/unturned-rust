@@ -9,6 +9,7 @@ use crate::{
 };
 
 mod column;
+mod hotbar;
 mod icons;
 mod selection;
 type Ink = [f32; 4];
@@ -242,7 +243,7 @@ impl Canvas<'_> {
         let (hot, opacity) = layer.style(p.drag.is_some());
         self.panel_with_opacity(b, hot, opacity);
         self.icon(b, entry, turn, opacity);
-        self.condition(p, p.item_quality(item.id, entry), b, false);
+        self.condition(p, entry.quality(item), b, false);
     }
     fn dashboard(&mut self, p: &Panel, face: usize) {
         let s = self.s;
@@ -313,7 +314,7 @@ impl Canvas<'_> {
                         0,
                         1.,
                     );
-                    self.condition(p, p.item_quality(id, e), r, true);
+                    self.condition(p, e.quality(p.state.item(id).unwrap()), r, true);
                 } else {
                     self.title(
                         r,
@@ -462,7 +463,12 @@ impl Dashboard {
         p.update_hint(now);
         let dashboard = p.mode == Mode::Inventory || p.motion.visible();
         if menu.is_open()
-            || (!dashboard && !open && p.chat.until.is_none() && p.space_until.is_none())
+            || (!dashboard
+                && !open
+                && p.chat.until.is_none()
+                && p.space_until.is_none()
+                && p.in_hand.is_none()
+                && p.quick.bindings().next().is_none())
         {
             if self.owns_overlay {
                 menu.invalidate();
@@ -498,7 +504,20 @@ impl Dashboard {
         if dashboard {
             canvas.dashboard(p, face);
         } else {
-            canvas.chat(p);
+            if open || p.chat.until.is_some() {
+                canvas.chat(p);
+            }
+            if !open && hint.is_none() && p.space_until.is_none() {
+                if let Some(item) = p.in_hand.and_then(|id| p.state.item(id))
+                    && let Some(label) = &p.catalog[&item.kind].details.fill_label
+                {
+                    let b = p.layout.message();
+                    canvas.panel(b, false);
+                    canvas.title(b, &format!("{label}: {}%", item.fill_percent), GOLD);
+                } else {
+                    canvas.hotbar(p);
+                }
+            }
         }
         if p.space_until.is_some() {
             let b = p.layout.message();

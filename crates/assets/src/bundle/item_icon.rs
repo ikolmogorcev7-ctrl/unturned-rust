@@ -10,8 +10,8 @@ impl BundleReader {
         self.textures.retain(|_, t| Arc::strong_count(&t.rgba) > 1);
     }
 
-    fn item_camera(&self, path: &str) -> ImportResult<(Quat, Vec3)> {
-        let (f, o) = self.locate(self.container(path, 1)?)?;
+    fn child_pose(&self, root: Key, name: &str) -> ImportResult<Option<(Key, Quat, Vec3)>> {
+        let (f, o) = self.locate(root)?;
         let root = read_game_object(
             &self.collection.serialized_files()[f].file,
             o,
@@ -41,7 +41,7 @@ impl BundleReader {
                     scene_limits(),
                 )
                 .map_err(text_error)?;
-                if game.name == "Icon" {
+                if game.name == name {
                     let q = child.local_rotation;
                     let rotation = [q.x, q.y, q.z, q.w];
                     let p = child.local_position;
@@ -49,15 +49,52 @@ impl BundleReader {
                     if !(0.99..=1.01).contains(&rotation.iter().map(|x| x * x).sum::<f32>())
                         || !origin.is_finite()
                         || result
-                            .replace((Quat::from_array(rotation).normalize(), origin))
+                            .replace((
+                                self.reference(t, child.component.game_object)?,
+                                Quat::from_array(rotation).normalize(),
+                                origin,
+                            ))
                             .is_some()
                     {
-                        return Err("Invalid or ambiguous Icon transform".into());
+                        return Err("Invalid or ambiguous item transform".into());
                     }
                 }
             }
         }
-        result.ok_or_else(|| format!("Missing Icon on {path}"))
+        Ok(result)
+    }
+
+    /// The SDK resolves optional caliber overrides under the named hook.
+    /// Apply attachment transforms before calculating the shared icon bounds.
+    pub fn item_attachment(
+        &mut self,
+        parent: &str,
+        hook: &str,
+        caliber: Option<u16>,
+        path: &str,
+    ) -> ImportResult<Vec<ImportedPrimitive>> {
+        let (k, mut rotation, mut position) = self
+            .child_pose(self.container(parent, 1)?, hook)?
+            .ok_or_else(|| format!("Missing {hook} on {parent}"))?;
+        if let Some(id) = caliber
+            && let Some((_, q, p)) = self.child_pose(k, &format!("Caliber_{id}"))?
+        {
+            position += rotation * p;
+            rotation *= q;
+        }
+        let mut parts = self.import_item_prefab(path)?.primitives;
+        if parts.is_empty() {
+            return Err(format!("Empty attachment {path}"));
+        }
+        for m in &mut parts {
+            for p in &mut m.positions {
+                *p = (rotation * Vec3::from(*p) + position).to_array();
+            }
+            for n in m.normals.iter_mut().flatten() {
+                *n = (rotation * Vec3::from(*n)).to_array();
+            }
+        }
+        Ok(parts)
     }
 }
 // The local model UVs cross both sides of a tile. Resolve the texel in
@@ -98,9 +135,20 @@ impl BundleReader {
     /// Load the same prefab, material layers and Icon as ItemTool, then rasterize
     /// all submeshes in one depth buffer. The output is top-down straight RGBA8.
     pub fn bake_inventory_icon(&mut self, path: &str, spec: IconSpec) -> ImportResult<Vec<u8>> {
-        let (rotation, origin) = self.item_camera(path)?;
-        let model = self.import_level_object_prefab(path, false)?;
-        bake(&model.primitives, rotation.inverse(), origin, spec)
+        let model = self.import_item_prefab(path)?;
+        self.bake_item_parts(path, &model.primitives, spec)
+    }
+
+    pub fn bake_item_parts(
+        &self,
+        path: &str,
+        parts: &[ImportedPrimitive],
+        spec: IconSpec,
+    ) -> ImportResult<Vec<u8>> {
+        let (_, rotation, origin) = self
+            .child_pose(self.container(path, 1)?, "Icon")?
+            .ok_or_else(|| format!("Missing Icon on {path}"))?;
+        bake(parts, rotation.inverse(), origin, spec)
     }
 }
 

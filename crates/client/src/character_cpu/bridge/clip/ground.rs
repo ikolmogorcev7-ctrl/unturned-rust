@@ -114,9 +114,20 @@ impl Player {
         weights: &[f32],
         gesture: Option<(usize, u64, f32)>,
     ) -> Result<()> {
+        self.sample_weighted(ticks, alpha, weights, gesture, None)
+    }
+    pub(in crate::character_cpu::bridge) fn sample_weighted(
+        &mut self,
+        ticks: u64,
+        alpha: f32,
+        weights: &[f32],
+        gesture: Option<(usize, u64, f32)>,
+        blend: Option<(usize, f32)>,
+    ) -> Result<()> {
         // GroundBlend apportions exactly 2^24 parts. Reject malformed input
         // before any player or published pose can change.
-        if weights.len() != self.clips.len()
+        if blend.is_some_and(|(_, w)| !(0.0..=1.0).contains(&w))
+            || weights.len() != self.clips.len()
             || !(0.0..=1.0).contains(&alpha)
             || weights.iter().any(|w| !(0.0..=1.0).contains(w))
             || weights.iter().copied().sum::<f32>() != 1.
@@ -167,9 +178,14 @@ impl Player {
             .zip(self.slots.chunks_exact(weights.len()))
             .enumerate()
         {
-            let overlay = layer
-                .as_ref()
-                .and_then(|p| p.delta(index).map(|d| (d, p.weight)));
+            let overlay = layer.as_ref().and_then(|p| {
+                p.delta(index).map(|d| {
+                    let amount = blend
+                        .filter(|(fixed, _)| *fixed != t.node)
+                        .map_or(1., |(_, weight)| weight);
+                    (d, p.weight * amount)
+                })
+            });
             let delta = if let Some((joint, 1.)) = overlay {
                 joint
             } else {

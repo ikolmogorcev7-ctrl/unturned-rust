@@ -33,6 +33,33 @@ pub struct Definition {
     pub id: DefinitionId,
     pub size: Size,
     pub storage: Option<Grid>,
+    #[serde(default)]
+    pub slot: Slot,
+}
+
+/// SDK Inventory/ESlotType. A slotted weapon can be stored in a bag but
+/// cannot be drawn directly from it. Secondary prefers page 1 on pickup.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum Slot {
+    #[default]
+    None,
+    Primary,
+    Secondary,
+    Any,
+}
+impl Slot {
+    pub fn allows(self, page: Page) -> bool {
+        match page {
+            0 => self != Self::None,
+            1 => matches!(self, Self::Secondary | Self::Any),
+            _ => matches!(self, Self::None | Self::Any),
+        }
+    }
+}
+
+fn pristine() -> u8 {
+    100
 }
 
 impl Definition {
@@ -56,6 +83,12 @@ pub struct Place {
 pub struct Item {
     pub id: ItemId,
     pub kind: DefinitionId,
+    /// Per-instance condition. Independent of durability display and fill level.
+    #[serde(default = "pristine")]
+    pub quality: u8,
+    /// Percentage of contents for refillable items, independent of wear.
+    #[serde(default = "pristine")]
+    pub fill_percent: u8,
     /// None is reserved for worn clothing. Each slot has a single owner.
     pub place: Option<Place>,
 }
@@ -96,6 +129,7 @@ pub struct Inventory {
     hands: Grid,
     nearby: Grid,
     item_limit: usize,
+    weapon_pages: bool,
     definitions: BTreeMap<DefinitionId, Definition>,
     items: Vec<Item>,
     revision: u64,
@@ -125,6 +159,7 @@ impl Inventory {
             hands,
             nearby,
             item_limit: MAX_ITEMS,
+            weapon_pages: false,
             definitions: BTreeMap::new(),
             items: Vec::with_capacity(items.len()),
             revision: 0,
@@ -138,12 +173,21 @@ impl Inventory {
             {
                 return Err(InvalidData);
             }
+            if def.slot != Slot::None {
+                if def.storage.is_some() {
+                    return Err(InvalidData);
+                }
+                this.weapon_pages = true;
+            }
             if let Some(grid) = def.storage {
                 if !valid_size(grid.size) || [hands.page, nearby.page].contains(&grid.page) {
                     return Err(InvalidData);
                 }
                 pages.insert(grid.page);
             }
+        }
+        if this.weapon_pages && (!pages.insert(0) || !pages.insert(1)) {
+            return Err(InvalidData);
         }
         if pages.len() > MAX_PAGES {
             return Err(InvalidData);
@@ -154,7 +198,11 @@ impl Inventory {
             .filter(|i| i.place.is_none())
             .chain(items.iter().filter(|i| i.place.is_some()))
         {
-            if item.id == 0 || this.item(item.id).is_some() {
+            if item.id == 0
+                || item.quality > 100
+                || item.fill_percent > 100
+                || this.item(item.id).is_some()
+            {
                 return Err(InvalidData);
             }
             let def = this
@@ -221,6 +269,16 @@ impl Inventory {
             .find(|g| g.page == page)
     }
 
+    pub fn weapon(&self, page: Page) -> Option<Item> {
+        if !self.weapon_pages || page > 1 {
+            return None;
+        }
+        self.items
+            .iter()
+            .find(|i| i.place.is_some_and(|p| p.page == page))
+            .copied()
+    }
+
     pub fn can_move(&self, id: ItemId, to: Place) -> Result<(), Reject> {
         let item = self.item(id).ok_or(Reject::UnknownItem)?;
         if item.place.is_none() {
@@ -230,6 +288,15 @@ impl Inventory {
     }
 
     fn check(&self, ignore: Option<ItemId>, def: Definition, p: Place) -> Result<(), Reject> {
+        if self.weapon_pages && p.page < 2 {
+            if !def.slot.allows(p.page) || p.cell != [0, 0] || p.turn != 0 {
+                return Err(Reject::InvalidData);
+            }
+            if self.weapon(p.page).is_some_and(|i| Some(i.id) != ignore) {
+                return Err(Reject::Occupied);
+            }
+            return Ok(());
+        }
         let grid = self.grid(p.page).ok_or(Reject::InactivePage)?;
         let size = def.footprint(p.turn);
         if p.turn > 3
@@ -259,6 +326,15 @@ impl Inventory {
     fn space(&self, kind: DefinitionId, page: Page) -> Result<Place, Reject> {
         if page == self.nearby.page {
             return GroundSlots::new(self, kind).take();
+        }
+        if self.weapon_pages && page < 2 {
+            let at = Place {
+                page,
+                cell: [0, 0],
+                turn: 0,
+            };
+            self.check(None, self.definitions[&kind], at)?;
+            return Ok(at);
         }
         let grid = self.grid(page).ok_or(Reject::InactivePage)?;
         let def = self.definitions[&kind];
@@ -332,6 +408,13 @@ impl Inventory {
 
     fn auto_place(&self, kind: DefinitionId) -> Result<Option<Place>, Reject> {
         let def = self.definition(kind).ok_or(Reject::UnknownDefinition)?;
+        if def.slot != Slot::None {
+            for page in [1, 0] {
+                if let Ok(p) = self.space(kind, page) {
+                    return Ok(Some(p));
+                }
+            }
+        }
         if def.storage.is_some_and(|g| self.grid(g.page).is_none()) {
             Ok(None)
         } else {
@@ -395,7 +478,13 @@ impl Inventory {
             if dropped == 0 {
                 match self.auto_place(kind) {
                     Ok(place) => {
-                        self.items.push(Item { id, kind, place });
+                        self.items.push(Item {
+                            id,
+                            kind,
+                            place,
+                            quality: pristine(),
+                            fill_percent: pristine(),
+                        });
                         return Ok(());
                     }
                     Err(Reject::Full) => {}
@@ -412,6 +501,8 @@ impl Inventory {
                 id,
                 kind,
                 place: Some(place),
+                quality: pristine(),
+                fill_percent: pristine(),
             });
             dropped += 1;
             Ok(())

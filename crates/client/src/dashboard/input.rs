@@ -266,6 +266,10 @@ impl App {
                 if open {
                     panel.key(key, event.text.as_deref(), event.repeat);
                 } else if !event.repeat {
+                    if panel.quick.choose(key) {
+                        panel.dirty = true;
+                        return true;
+                    }
                     let Some(mode) = open_key(key) else {
                         return false;
                     };

@@ -1,0 +1,170 @@
+//! Rigid equipment is addressed by inventory kind and animation action.
+//! Authoring coordinates are right handed, in meters relative to a rig joint.
+use super::{CaptureMesh, Result, outfit::Attachment};
+use native_engine::{
+    inventory::{DefinitionId, ItemId},
+    rig::Affine,
+};
+use serde::Deserialize;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Bank {
+    pub schema: u8,
+    pub models: Vec<Model>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Model {
+    pub kind: DefinitionId,
+    pub action: String,
+    pub shape: Attachment,
+    pub hand: Socket,
+    pub sprint: Option<[String; 2]>,
+    pub stow: [Option<Socket>; 2],
+}
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Socket {
+    pub joint: usize,
+    offset: [f32; 3],
+    rotation: [f32; 4],
+}
+impl Socket {
+    fn matrix(self, mesh: &CaptureMesh) -> Result<Affine> {
+        Ok(mesh.joint_in_mesh(self.joint)?.compose(Affine::from_trs(
+            self.offset,
+            self.rotation,
+            [1.; 3],
+        )?)?)
+    }
+}
+#[derive(Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Loadout {
+    pub held: Option<(ItemId, DefinitionId)>,
+    pub weapons: [Option<(ItemId, DefinitionId)>; 2],
+}
+#[derive(Default)]
+pub(crate) struct Gear {
+    pub active: Loadout,
+    pub models: Vec<Model>,
+    pub hand_indices: Vec<u32>,
+}
+impl Model {
+    pub fn copies(&self) -> usize {
+        1 + self.stow.iter().flatten().count()
+    }
+}
+impl Bank {
+    pub fn validate(&self, mesh: &CaptureMesh) -> Result<()> {
+        // Keep the fixed position stream within 96 KiB beyond clothing.
+        if self.schema != 1
+            || self.models.is_empty()
+            || self.models.len() > 256
+            || self
+                .models
+                .iter()
+                .map(|m| m.shape.vertices.len() * m.copies())
+                .sum::<usize>()
+                > 8192
+            || self
+                .models
+                .iter()
+                .map(|m| m.shape.indices.len() * m.copies())
+                .sum::<usize>()
+                > 24576
+        {
+            return Err("Invalid equipment budget or schema".into());
+        }
+        let mut kinds = std::collections::BTreeSet::new();
+        for m in &self.models {
+            let s = &m.shape;
+            if !kinds.insert(m.kind)
+                || s.vertices.is_empty()
+                || s.colors.len() != s.vertices.len()
+                || s.vertices
+                    .iter()
+                    .flatten()
+                    .any(|v| !v.is_finite() || v.abs() > 4.)
+                || s.indices.is_empty()
+                || !s.indices.len().is_multiple_of(3)
+                || s.indices.iter().any(|&i| i as usize >= s.vertices.len())
+            {
+                return Err("Invalid equipment mesh".into());
+            }
+            for socket in std::iter::once(m.hand).chain(m.stow.into_iter().flatten()) {
+                if socket.offset.iter().any(|v| !v.is_finite() || v.abs() > 4.)
+                    || (socket.rotation.iter().map(|v| v * v).sum::<f32>() - 1.).abs() > 0.001
+                {
+                    return Err("Invalid socket transform".into());
+                }
+                socket.matrix(mesh)?;
+            }
+        }
+        Ok(())
+    }
+}
+impl Gear {
+    /// Hand geometry precedes holsters in the index stream. A weapon present
+    /// twice has two independent holsters. Only the drawn instance leaves its slot.
+    pub fn placements(&self, hands: bool) -> impl Iterator<Item = (&Model, Option<Socket>)> {
+        self.models
+            .iter()
+            .map(|m| {
+                (
+                    m,
+                    self.active
+                        .held
+                        .filter(|(_, k)| *k == m.kind)
+                        .map(|_| m.hand),
+                )
+            })
+            .chain(self.models.iter().flat_map(move |m| {
+                m.stow.iter().enumerate().filter_map(move |(slot, s)| {
+                    let socket = (*s)?;
+                    let weapon = self.active.weapons[slot];
+                    let visible = !hands
+                        && weapon != self.active.held
+                        && weapon.is_some_and(|(_, k)| k == m.kind);
+                    Some((m, visible.then_some(socket)))
+                })
+            }))
+    }
+    pub fn sample(&self, mesh: &CaptureMesh, hands: bool, out: &mut Vec<[f32; 3]>) -> Result<()> {
+        for (m, socket) in self.placements(hands) {
+            if let Some(socket) = socket {
+                let matrix = socket.matrix(mesh)?;
+                for &v in &m.shape.vertices {
+                    out.push(matrix.transform_point(v)?);
+                }
+            } else {
+                out.resize(out.len() + m.shape.vertices.len(), [0.; 3]);
+            }
+        }
+        Ok(())
+    }
+
+    pub fn inspect(
+        &self,
+        mesh: &CaptureMesh,
+        display: &mut Vec<(DefinitionId, Attachment)>,
+    ) -> Result<()> {
+        let mut count = 0;
+        for (m, socket) in self.placements(false) {
+            let Some(socket) = socket else { continue };
+            let matrix = socket.matrix(mesh)?;
+            if display.len() <= count {
+                display.push((m.kind, m.shape.clone()));
+            }
+            if display[count].0 != m.kind {
+                display[count] = (m.kind, m.shape.clone());
+            }
+            for (dst, &v) in display[count].1.vertices.iter_mut().zip(&m.shape.vertices) {
+                *dst = matrix.transform_point(v)?;
+            }
+            count += 1;
+        }
+        display.truncate(count);
+        Ok(())
+    }
+}

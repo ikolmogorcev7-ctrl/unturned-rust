@@ -57,13 +57,28 @@ fn resolve_tiles(
             if entry.definition.size.map(|v| v * 50) != [w, h] {
                 return Err(format!("Incorrect inventory icon dimensions for {id}").into());
             }
+            if let Some(tile) = regions.get(&format!("hud_{id}"))
+                && tile[2..] != entry.definition.size.map(|v| v * 25)
+            {
+                return Err(format!("Incorrect hotbar icon dimensions for {id}").into());
+            }
             Ok((id, [x, y, w, h]))
         })
         .collect()
 }
 impl Portrait {
+    pub fn update_pose(&mut self, preview: &crate::Preview) -> Result<()> {
+        preview.inspect_pose(&mut self.body, &mut self.art.attachments)
+    }
     pub fn preview_region(&self, id: DefinitionId) -> Option<Region> {
         self.art.regions.get(&format!("preview_{id}")).copied()
+    }
+    pub fn hud_region(&self, id: DefinitionId) -> Region {
+        self.art
+            .regions
+            .get(&format!("hud_{id}"))
+            .copied()
+            .unwrap_or_else(|| self.item_region(id))
     }
     pub fn item_region(&self, id: DefinitionId) -> Region {
         self.items[&id]
@@ -75,6 +90,7 @@ impl Portrait {
         body: InspectMesh,
         preview: &mut crate::Preview,
         catalog: &Catalog,
+        bank: Option<crate::character_capture::equipment::Bank>,
     ) -> Result<Self> {
         let mut art: Art = serde_json::from_slice(&read_input(
             &path.with_file_name("dashboard.json"),
@@ -171,11 +187,14 @@ impl Portrait {
                 u8::from(layers[0][i * 4 + 3] != 0) | (u8::from(layers[1][i * 4 + 3] != 0) << 1)
             })
             .collect();
-        preview.prepare_outfit(outfit::Clothing {
-            layers,
-            parts: parts.try_into().map_err(|_| "Invalid clothing parts")?,
-            face_origin: theme.face_origin,
-        })?;
+        preview.prepare_outfit(
+            outfit::Clothing {
+                layers,
+                parts: parts.try_into().map_err(|_| "Invalid clothing parts")?,
+                face_origin: theme.face_origin,
+            },
+            bank,
+        )?;
         Ok(Self {
             body,
             masks,
@@ -307,6 +326,9 @@ impl Portrait {
             }
         };
         emit(&self.body.positions, &self.body.indices, None);
+        for (_, part) in &self.body.equipment {
+            emit(&part.vertices, &part.indices, Some(part));
+        }
         for (icon, name) in [(Icon::Vest, "vest"), (Icon::Pack, "pack")] {
             if flags(icon) {
                 let part = &self.art.attachments[name];

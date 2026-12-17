@@ -7,6 +7,21 @@ use crate::{
 };
 use native_engine::player::MotionState;
 
+/// Equipment owns one upper-body overlay. Sprint clips are a reversible
+/// pair authored from the last draw pose. Release blends the arm branches
+/// back to the moving base while the rigid prop retains its socket rotation.
+struct Equipment {
+    slot: usize,
+    since: u64,
+    drawn: u64,
+    sprint: Option<[usize; 2]>,
+    running: bool,
+    hook: usize,
+    release: Option<u64>,
+}
+const RELEASE_TICKS: u64 = 12;
+const BLEND_IN: f32 = 6.;
+
 pub(super) struct PoseLayer {
     pub(super) held: HeldActions,
     roles: Vec<OverlayRole>,
@@ -14,6 +29,7 @@ pub(super) struct PoseLayer {
     gestures_allowed: bool,
     durations: Vec<u32>,
     clock: GestureClock<usize>,
+    equipment: Option<Equipment>,
 }
 
 impl PoseLayer {
@@ -46,6 +62,7 @@ impl PoseLayer {
             roles,
             durations,
             clock: GestureClock::new(),
+            equipment: None,
         })
     }
 
@@ -99,6 +116,21 @@ impl PoseLayer {
 
     pub(super) fn resolve(&mut self, state: &MotionState, ticks: u64) -> Result<(), &'static str> {
         self.gestures_allowed = crate::held_actions::gestures_allowed(state.stance);
+        if let Some(e) = &mut self.equipment
+            && let Some([start, stop]) = e.sprint
+        {
+            let wants = state.sprinting && state.requested_moving;
+            let elapsed = ticks.saturating_sub(e.since);
+            let duration = u64::from(self.durations[e.slot]);
+            if e.running != wants
+                && (elapsed >= duration || [start, stop].contains(&e.slot))
+                && e.release.is_none()
+            {
+                e.since = ticks.saturating_sub(duration.saturating_sub(elapsed));
+                e.slot = if wants { start } else { stop };
+                e.running = wants;
+            }
+        }
         match self.held.resolve(state) {
             Some(Change::Start(i)) => self.clock.start(i, ticks, self.durations[i], true)?,
             Some(Change::Stop) => self.clock.cancel(ticks)?,
@@ -118,9 +150,62 @@ impl PoseLayer {
         self.clock.reset();
     }
 
+    /// One clock for hands and body. Hold the last sample until the instance changes.
+    pub(super) fn equip(
+        &mut self,
+        slot: Option<usize>,
+        ticks: u64,
+        hook: usize,
+        sprint: Option<[usize; 2]>,
+    ) -> Result<(), &'static str> {
+        if let Some(i) = slot {
+            if !self.is_action(i) {
+                return Err("Expected an equipment action");
+            }
+            self.cancel(ticks)?;
+        }
+        if let Some([a, b]) = sprint
+            && (!self.is_action(a) || !self.is_action(b) || self.durations[a] != self.durations[b])
+        {
+            return Err("Invalid sprint pair");
+        }
+        self.equipment = slot.map(|slot| Equipment {
+            slot,
+            since: ticks,
+            drawn: ticks,
+            sprint,
+            running: false,
+            hook,
+            release: None,
+        });
+        Ok(())
+    }
+
+    pub(super) fn releasing(&mut self, tick: u64) -> bool {
+        let Some(e) = &mut self.equipment else {
+            return false;
+        };
+        let start = *e.release.get_or_insert(tick);
+        tick.saturating_sub(start) < RELEASE_TICKS
+    }
+
+    pub(super) fn arm_weight(&self, ticks: u64, alpha: f32) -> Option<(usize, f32)> {
+        let e = self.equipment.as_ref()?;
+        let since = |start| (ticks.saturating_sub(start) as f32 - 1. + alpha).max(0.);
+        let smooth = |v: f32| {
+            let a = v.clamp(0., 1.);
+            a * a * (3. - 2. * a)
+        };
+        let enter = smooth(since(e.drawn) / BLEND_IN);
+        let exit = e
+            .release
+            .map_or(1., |start| 1. - smooth(since(start) / RELEASE_TICKS as f32));
+        Some((e.hook, enter * exit))
+    }
+
     pub(super) fn hand_base(&self, ticks: u64) -> Result<HandBase, &'static str> {
         Ok(
-            match self.clock.sample(ticks, 1.)?.map(|t| self.roles[t.id]) {
+            match self.sample(ticks, 1., false)?.map(|t| self.roles[t.id]) {
                 Some(OverlayRole::Gesture(_)) => HandBase::Idle,
                 Some(OverlayRole::Action { base, .. }) => base,
                 _ => HandBase::Motion,
@@ -135,6 +220,16 @@ impl PoseLayer {
         first_person: bool,
     ) -> Result<Option<GestureTime<usize>>, &'static str> {
         let mut time = self.clock.sample(ticks, alpha)?;
+        if let Some(e) = &self.equipment {
+            let (id, start) = (e.slot, e.since);
+            let end = u64::from(self.durations[id]);
+            let elapsed = ticks.saturating_sub(start);
+            time = Some(GestureTime {
+                id,
+                ticks: elapsed.min(end),
+                alpha: if elapsed > end { 1. } else { alpha },
+            });
+        }
         // Resolve after interpolation so the previous interval also uses its own variant.
         if first_person
             && let Some(t) = &mut time
@@ -264,5 +359,67 @@ mod tests {
         assert!(PoseLayer::new(vec![Gesture(None), action], vec![4, 4]).is_err());
         assert!(PoseLayer::new(vec![Hands, action], vec![4]).is_err());
         assert!(PoseLayer::new(vec![action, Gesture(None)], vec![4, 4]).is_err());
+    }
+
+    #[test]
+    fn held_action_clamps_without_changing_view_or_repeating_equip() {
+        let mut p = PoseLayer::new(
+            vec![
+                Action {
+                    hands: Some(1),
+                    base: HandBase::Idle,
+                },
+                Hands,
+            ],
+            vec![28, 28],
+        )
+        .unwrap();
+        p.equip(Some(0), 100, 29, None).unwrap();
+        for (tick, expected) in [(100, 0), (114, 14), (128, 28), (129, 28), (800, 28)] {
+            for first in [false, true] {
+                let t = p.sample(tick, 0.5, first).unwrap().unwrap();
+                assert_eq!((t.id, t.ticks), (usize::from(first), expected));
+                if tick > 128 {
+                    assert_eq!(t.alpha, 1.);
+                }
+            }
+        }
+        p.equip(None, 801, 29, None).unwrap();
+        assert!(p.sample(801, 1., false).unwrap().is_none());
+        assert!(p.equip(Some(1), 802, 29, None).is_err());
+    }
+
+    #[test]
+    fn sprint_waits_for_draw_and_reverses_at_the_current_phase() {
+        let role = Action {
+            hands: None,
+            base: HandBase::Idle,
+        };
+        let mut p = PoseLayer::new(vec![role; 3], vec![48, 18, 18]).unwrap();
+        p.equip(Some(0), 100, 29, Some([1, 2])).unwrap();
+        let player = Player::spawn([0.; 3]);
+        let state = |sprint| {
+            player.motion_state(PlayerInput {
+                sprint,
+                wish_direction: [1., 0.],
+                ..Default::default()
+            })
+        };
+        for (tick, want, id, phase) in [
+            (147, true, 0, 47),
+            (148, true, 1, 0),
+            (155, true, 1, 7),
+            (155, false, 2, 11),
+            (162, false, 2, 18),
+            (250, true, 1, 0),
+        ] {
+            p.resolve(&state(want), tick).unwrap();
+            let t = p.sample(tick, 1., true).unwrap().unwrap();
+            assert_eq!((t.id, t.ticks), (id, phase));
+        }
+        assert!(p.releasing(251));
+        assert_eq!(p.arm_weight(257, 1.), Some((29, 0.5)));
+        assert!(!p.releasing(263));
+        assert_eq!(p.arm_weight(263, 1.), Some((29, 0.)));
     }
 }

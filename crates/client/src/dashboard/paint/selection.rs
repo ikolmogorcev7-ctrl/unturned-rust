@@ -84,7 +84,7 @@ impl Canvas<'_> {
             line.y += 15. * s;
         }
         line.y += 12. * s;
-        if let Some(value) = p.item_quality(id, entry) {
+        if let Some(value) = entry.quality(p.state.item(id).unwrap()) {
             self.shaded(
                 line,
                 &format!("Quality: {value}%"),
@@ -92,6 +92,11 @@ impl Canvas<'_> {
                 1.,
                 0.,
             );
+            line.y += 27. * s;
+        }
+        if let Some(label) = &d.fill_label {
+            let percent = p.state.item(id).unwrap().fill_percent;
+            self.shaded(line, &format!("{label}: {percent}%"), GOLD, 1., 0.);
             line.y += 27. * s;
         }
         for (label, value) in [

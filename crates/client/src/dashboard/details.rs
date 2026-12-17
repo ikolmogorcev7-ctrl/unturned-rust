@@ -10,6 +10,9 @@ pub(super) struct Details {
     pub category: String,
     pub description: String,
     pub usable: bool,
+    #[serde(default)]
+    pub show_quality: Option<bool>,
+    pub fill_label: Option<String>,
     pub water: u8,
     pub health: u8,
     pub food: u8,
@@ -18,7 +21,9 @@ pub(super) struct Details {
 }
 impl Details {
     pub fn valid(&self) -> bool {
-        self.category.len() <= 32
+        self.fill_label.as_ref().is_none_or(|s| {
+            !s.trim().is_empty() && s.len() <= 32 && !s.chars().any(char::is_control)
+        }) && self.category.len() <= 32
             && self.description.len() <= 256
             && !self
                 .description
@@ -40,10 +45,21 @@ pub(super) fn digit(key: KeyCode) -> Option<usize> {
 #[derive(Default)]
 pub(super) struct QuickSlots {
     items: [Option<ItemId>; KEYS.len()],
-    selected: Option<ItemId>,
+    pub(super) selected: Option<ItemId>,
+    weapons: [Option<ItemId>; 2],
 }
 impl QuickSlots {
+    pub fn bindings(&self) -> impl Iterator<Item = (&'static str, ItemId)> + '_ {
+        ["1", "2"]
+            .into_iter()
+            .chain(KEYS)
+            .zip(self.weapons.iter().chain(&self.items))
+            .filter_map(|(label, id)| Some((label, (*id)?)))
+    }
     pub fn key(&self, id: ItemId) -> Option<&'static str> {
+        if let Some(i) = self.weapons.iter().position(|v| *v == Some(id)) {
+            return Some(["1", "2"][i]);
+        }
         self.items
             .iter()
             .position(|v| *v == Some(id))
@@ -61,14 +77,39 @@ impl QuickSlots {
         self.items[index] = None;
     }
     pub fn reconcile(&mut self, state: &Inventory) {
-        for slot in self.items.iter_mut().chain([&mut self.selected]) {
+        self.weapons = std::array::from_fn(|i| state.weapon(i as u8).map(|w| w.id));
+        for slot in &mut self.items {
             *slot = slot.filter(|id| {
                 state
                     .item(*id)
                     .and_then(|i| i.place)
-                    .is_some_and(|p| p.page != state.nearby().page)
+                    .is_some_and(|p| p.page >= 2 && p.page != state.nearby().page)
             });
         }
+        self.selected = self.selected.filter(|id| {
+            state.item(*id).is_some_and(|i| {
+                i.place.is_some_and(|p| {
+                    p.page != state.nearby().page
+                        && state.definition(i.kind).unwrap().slot.allows(p.page)
+                })
+            })
+        });
+    }
+    pub fn choose(&mut self, key: KeyCode) -> bool {
+        let item = match key {
+            KeyCode::Digit1 => self.weapons[0],
+            KeyCode::Digit2 => self.weapons[1],
+            _ => {
+                let Some(i) = digit(key) else {
+                    return false;
+                };
+                self.items[i]
+            }
+        };
+        if let Some(id) = item {
+            self.selected = (self.selected != Some(id)).then_some(id);
+        }
+        true
     }
 }
 
@@ -114,15 +155,13 @@ impl Card {
 impl Panel {
     pub(super) fn bindable(&self, id: ItemId) -> bool {
         self.state.item(id).is_some_and(|i| {
-            i.place.is_some_and(|p| p.page != self.state.nearby().page)
+            i.place
+                .is_some_and(|p| p.page >= 2 && p.page != self.state.nearby().page)
+                && self.catalog[&i.kind]
+                    .definition
+                    .slot
+                    .allows(self.state.hands().page)
                 && self.catalog[&i.kind].details.usable
-        })
-    }
-    // Drawing already resolved this entry. Scanning every ground item by
-    // instance ID for each visible icon would multiply the cost of scrolling.
-    pub(super) fn item_quality(&self, id: ItemId, entry: &Entry) -> Option<u8> {
-        self.condition.get(&id).copied().or_else(|| {
-            (entry.definition.storage.is_some() || entry.details.water != 0).then_some(100)
         })
     }
     pub(super) fn quick_transfer(&self, id: ItemId) -> Action {
@@ -151,7 +190,7 @@ impl Panel {
         let entry = &self.catalog[&item.kind];
         let primary = if entry.definition.storage.is_some() {
             Wear
-        } else if !entry.details.usable {
+        } else if !entry.details.usable || !entry.definition.slot.allows(item.place.unwrap().page) {
             return [Some(Drop), None];
         } else if self.quick.selected == Some(id) {
             Dequip
@@ -170,9 +209,10 @@ impl Panel {
             return;
         };
         match self.actions(id)[n] {
-            // Local selection only. Hand models and use belong to the next stage.
-            Some(CardAction::Equip) => self.quick.selected = Some(id),
-            Some(CardAction::Dequip) => self.quick.selected = None,
+            Some(CardAction::Equip | CardAction::Dequip) => {
+                self.quick.selected = (self.quick.selected != Some(id)).then_some(id);
+                self.set_mode(Mode::Closed);
+            }
             Some(CardAction::Wear) => self.apply(self.state.revision(), Action::Wear(id)),
             Some(CardAction::Take | CardAction::Drop) => {
                 self.apply(self.state.revision(), self.quick_transfer(id))

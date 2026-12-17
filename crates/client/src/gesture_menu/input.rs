@@ -33,7 +33,10 @@ impl App {
             }
             if let Some(preview) = &mut self.preview {
                 match slot {
-                    Target::Gesture(i) => preview.select_gesture(i, self.player_ticks)?,
+                    Target::Gesture(i) => {
+                        self.dashboard.put_away();
+                        preview.select_gesture(i, self.player_ticks)?;
+                    }
                     Target::Face(i) => preview.select_face(i)?,
                 }
             }

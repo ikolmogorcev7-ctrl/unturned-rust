@@ -11,6 +11,7 @@ fn def(id: u16, size: Size) -> Definition {
         id,
         size,
         storage: None,
+        slot: Slot::None,
     }
 }
 fn grid(page: Page, size: Size) -> Grid {
@@ -30,11 +31,15 @@ fn seed(nearby: Size) -> Inventory {
         ],
         vec![
             Item {
+                quality: 100,
+                fill_percent: 100,
                 id: 1,
                 kind: 1,
                 place: Some(at(2, 0, 0, 0)),
             },
             Item {
+                quality: 100,
+                fill_percent: 100,
                 id: 2,
                 kind: 2,
                 place: Some(at(2, 3, 0, 0)),
@@ -143,6 +148,8 @@ fn profile_rejects_bad_shapes_duplicate_ids_and_overlaps() {
     let a = grid(2, [5, 3]);
     let b = grid(8, [8, 5]);
     let item = Item {
+        quality: 100,
+        fill_percent: 100,
         id: 1,
         kind: 1,
         place: Some(at(2, 0, 0, 0)),
@@ -157,11 +164,15 @@ fn profile_rejects_bad_shapes_duplicate_ids_and_overlaps() {
         item,
         Item { id: 2, ..item },
         Item {
+            quality: 100,
+            fill_percent: 100,
             id: 3,
             place: None,
             ..item
         },
         Item {
+            quality: 100,
+            fill_percent: 100,
             id: 4,
             kind: 2,
             ..item
@@ -214,21 +225,29 @@ fn replacing_a_bag_from_inside_keeps_positions_and_only_spills_overflow() {
             ],
             vec![
                 Item {
+                    quality: 100,
+                    fill_percent: 100,
                     id: 1,
                     kind: 2,
                     place: None,
                 },
                 Item {
+                    quality: 100,
+                    fill_percent: 100,
                     id: 2,
                     kind: 1,
                     place: Some(at(3, 0, 0, 1)),
                 },
                 Item {
+                    quality: 100,
+                    fill_percent: 100,
                     id: 3,
                     kind: 1,
                     place: Some(at(3, 3, 2, 2)),
                 },
                 Item {
+                    quality: 100,
+                    fill_percent: 100,
                     id: 4,
                     kind: 3,
                     place: Some(at(3, 1, 0, 0)),
@@ -275,11 +294,15 @@ fn pickup_with_no_space_and_drop_to_full_ground_are_atomic() {
         [def(1, [1, 1])],
         vec![
             Item {
+                quality: 100,
+                fill_percent: 100,
                 id: 1,
                 kind: 1,
                 place: Some(at(2, 0, 0, 0)),
             },
             Item {
+                quality: 100,
+                fill_percent: 100,
                 id: 2,
                 kind: 1,
                 place: Some(at(8, 0, 0, 0)),
@@ -440,4 +463,73 @@ fn full_local_budget_fits_a_single_column_of_tallest_items() {
     let before = inv.clone();
     assert_eq!(inv.give_or_drop(1, 1, 1), Err(Reject::Full));
     assert_eq!(inv, before);
+}
+
+#[test]
+fn weapon_placement_is_exclusive_and_condition_follows_the_instance() {
+    let make = |slot, id| Definition {
+        slot,
+        ..def(id, [2, 1])
+    };
+    let mut state = Inventory::new(
+        grid(2, [5, 3]),
+        grid(8, [8, 3]),
+        [
+            make(Slot::Primary, 1),
+            make(Slot::Secondary, 2),
+            def(3, [1, 1]),
+            make(Slot::Any, 4),
+        ],
+        vec![Item {
+            id: 1,
+            kind: 1,
+            place: Some(at(8, 0, 0, 0)),
+            quality: 37,
+            fill_percent: 100,
+        }],
+    )
+    .unwrap();
+    assert!(state.can_move(1, at(1, 0, 0, 0)).is_err());
+    state.apply(0, Action::Transfer(1, 2)).unwrap();
+    assert_eq!(state.weapon(0).unwrap().quality, 37);
+    state.give_or_drop(1, 2, 2).unwrap();
+    assert_eq!(state.weapon(1).unwrap().quality, 100);
+    assert_eq!(state.weapon(1).unwrap().id, 2);
+    assert_eq!(state.can_move(3, at(0, 0, 0, 0)), Err(Reject::Occupied));
+    state.apply(2, Action::Transfer(1, 8)).unwrap();
+    state.apply(3, Action::Move(3, at(0, 0, 0, 0))).unwrap();
+    assert_eq!(state.weapon(0).unwrap().id, 3);
+    state.apply(4, Action::Transfer(3, 2)).unwrap();
+    state.apply(5, Action::Give(3)).unwrap();
+    assert!(state.can_move(4, at(0, 0, 0, 0)).is_err());
+    state.apply(6, Action::Give(4)).unwrap();
+    assert_eq!(state.weapon(0).unwrap().kind, 4);
+    assert_eq!(state.item(1).unwrap().quality, 37);
+}
+
+#[test]
+fn reservoir_is_independent_of_condition_and_grants_are_full_even_on_the_ground() {
+    let mut item = Item {
+        id: 1,
+        kind: 1,
+        quality: 39,
+        fill_percent: 17,
+        place: Some(at(2, 0, 0, 0)),
+    };
+    let create = |i| Inventory::new(grid(2, [1, 1]), grid(8, [8, 3]), [def(1, [1, 1])], vec![i]);
+    let mut inv = create(item).unwrap();
+    let grant = inv.give_or_drop(0, 1, 2).unwrap();
+    assert_eq!(grant.dropped, 2);
+    assert_eq!(inv.item(1), Some(item));
+    assert!(
+        inv.items()
+            .iter()
+            .skip(1)
+            .all(|i| i.quality == 100 && i.fill_percent == 100)
+    );
+    item.fill_percent = 101;
+    assert_eq!(create(item), Err(Reject::InvalidData));
+    item.fill_percent = 0;
+    item.quality = 101;
+    assert_eq!(create(item), Err(Reject::InvalidData));
 }

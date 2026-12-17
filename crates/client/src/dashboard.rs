@@ -81,6 +81,10 @@ struct Profile {
     skillset: u8,
     #[serde(default)]
     condition: Vec<Condition>,
+    #[serde(default)]
+    shortcuts: [Option<ItemId>; 8],
+    #[serde(default)]
+    equipment_sha256: Option<String>,
     hands: Grid,
     nearby: Grid,
     catalog: Vec<Entry>,
@@ -98,6 +102,12 @@ enum Rarity {
 }
 
 impl Entry {
+    fn quality(&self, item: Item) -> Option<u8> {
+        self.details
+            .show_quality
+            .unwrap_or(self.definition.storage.is_some() || self.details.water != 0)
+            .then_some(item.quality)
+    }
     fn rarity(&self) -> Rarity {
         // Original local profiles only recorded the legendary flag.
         self.rarity.unwrap_or(if self.legendary {
@@ -110,7 +120,7 @@ impl Entry {
 type Catalog = BTreeMap<DefinitionId, Entry>;
 
 impl Profile {
-    fn build(self) -> Result<(Inventory, Catalog), String> {
+    fn build(mut self) -> Result<(Inventory, Catalog), String> {
         if !matches!(self.schema, 1 | 2)
             || self.catalog.is_empty()
             || self.catalog.len() > 256
@@ -123,6 +133,19 @@ impl Profile {
             })
         {
             return Err("Invalid inventory catalog".into());
+        }
+        // Import condition overrides from early local profiles once.
+        let mut seen = std::collections::BTreeSet::new();
+        for c in self.condition {
+            if !seen.insert(c.item) {
+                return Err("Duplicate item condition".into());
+            }
+            let i = self
+                .items
+                .iter_mut()
+                .find(|i| i.id == c.item)
+                .ok_or("Unknown condition item")?;
+            i.quality = c.percent;
         }
         let state = Inventory::new(
             self.hands,
@@ -225,7 +248,7 @@ struct Panel {
     display_name: String,
     pro_badge: bool,
     skillset: Option<String>,
-    condition: BTreeMap<ItemId, u8>,
+
     show_outfit: bool,
     turntable: f32,
     yaw: f32,
@@ -240,6 +263,8 @@ struct Panel {
     context: Option<(ItemId, [f32; 2])>,
     control: bool,
     quick: details::QuickSlots,
+    in_hand: Option<ItemId>,
+    changing: bool,
     chat: Chat,
     notice: Option<&'static str>,
     space_until: Option<Instant>,
@@ -247,6 +272,8 @@ struct Panel {
 }
 impl Panel {
     fn new(state: Inventory, catalog: Catalog) -> Self {
+        let mut quick = details::QuickSlots::default();
+        quick.reconcile(&state);
         Self {
             state,
             catalog,
@@ -256,7 +283,7 @@ impl Panel {
             display_name: "Survivor".into(),
             pro_badge: false,
             skillset: None,
-            condition: BTreeMap::new(),
+
             show_outfit: true,
             turntable: 0.,
             yaw: 0.,
@@ -270,7 +297,9 @@ impl Panel {
             drag: None,
             context: None,
             control: false,
-            quick: details::QuickSlots::default(),
+            quick,
+            in_hand: None,
+            changing: false,
             chat: Chat::default(),
             notice: None,
             space_until: None,
@@ -329,6 +358,7 @@ impl Panel {
             let response = if let Some((id, quantity)) = item_command(raw) {
                 match self.state.give_or_drop(self.state.revision(), id, quantity) {
                     Ok(grant) => {
+                        self.quick.reconcile(&self.state);
                         self.layout.rebuild(&self.state);
                         self.space_until = None;
                         let name = &self.catalog[&id].name;
@@ -396,7 +426,16 @@ impl Panel {
         let size = self.catalog[&self.state.item(d.id)?.kind]
             .definition
             .footprint(d.turn);
-        let placement = self.layout.placement(cursor, size, d.grab, d.turn)?;
+        let placement =
+            if let Some(page) = self.layout.slots().iter().position(|s| s.contains(cursor)) {
+                Place {
+                    page: page as u8,
+                    cell: [0, 0],
+                    turn: 0,
+                }
+            } else {
+                self.layout.placement(cursor, size, d.grab, d.turn)?
+            };
         Some((placement, self.state.can_move(d.id, placement).is_ok()))
     }
     // Glazier_uGUI.UpdateTooltip measures real time on the same target.
@@ -448,7 +487,8 @@ pub(crate) struct Dashboard {
     restore: bool,
     owns_overlay: bool,
     last_hint: Option<crate::interaction::Hint>,
-    equipped_revision: Option<u64>,
+    equipped_revision: Option<(u64, Option<ItemId>)>,
+    inspect_tick: Option<(u64, u64, Option<ItemId>)>,
 }
 impl Dashboard {
     pub fn load(
@@ -473,7 +513,8 @@ impl Dashboard {
         if (schema == 2) != art.is_some() {
             return Err("Expected art for inventory schema 2".into());
         }
-        let condition = std::mem::take(&mut profile.condition);
+        let shortcuts = profile.shortcuts;
+        let equipment = profile.equipment_sha256.take();
         let name = profile.display_name.take();
         if profile.skillset > 10 {
             return Err("Unknown skillset badge".into());
@@ -493,13 +534,16 @@ impl Dashboard {
             }
             panel.display_name = name;
         }
-        for c in condition {
-            if c.percent > 100
-                || panel.state.item(c.item).is_none()
-                || panel.condition.insert(c.item, c.percent).is_some()
-            {
-                return Err("Invalid item condition".into());
+        for (i, key) in shortcuts.into_iter().enumerate() {
+            if let Some(id) = key {
+                if !panel.bindable(id) || panel.quick.key(id).is_some() {
+                    return Err("Invalid initial shortcut".into());
+                }
+                panel.quick.assign(i, id);
             }
+        }
+        if equipment.is_some() && art.is_none() {
+            return Err("Equipment requires dashboard art".into());
         }
         let bytes = read_input(
             &path.with_file_name("inventory.ttf"),
@@ -511,6 +555,28 @@ impl Dashboard {
         if let Some(key) = art {
             let preview = preview.ok_or("Inventory needs the player preview")?;
             let mesh = preview.inspect_mesh()?;
+            let bank = if let Some(key) = equipment {
+                let db: crate::character_capture::equipment::Bank =
+                    serde_json::from_slice(&read_input(
+                        &path.with_file_name("equipment.json"),
+                        "equipment",
+                        1024 * 1024,
+                        Some(parse_generation(&key)?),
+                    )?)?;
+                if db
+                    .models
+                    .iter()
+                    .any(|m| !panel.catalog.get(&m.kind).is_some_and(|e| e.details.usable))
+                    || panel.catalog.values().any(|e| {
+                        e.details.usable && !db.models.iter().any(|m| m.kind == e.definition.id)
+                    })
+                {
+                    return Err("Equipment does not match usable catalog".into());
+                }
+                Some(db)
+            } else {
+                None
+            };
             panel.portrait = Some(portrait::Portrait::load(
                 path,
                 &key,
@@ -518,6 +584,7 @@ impl Dashboard {
                 mesh,
                 preview,
                 &panel.catalog,
+                bank,
             )?);
         }
         if let Some(key) = distance_font {
@@ -528,14 +595,73 @@ impl Dashboard {
             ..Self::default()
         })
     }
-    pub fn sync_equipment(&mut self, preview: &mut crate::Preview) {
-        if let Some((panel, _)) = self.active.as_deref()
+    pub fn inspect(
+        &mut self,
+        preview: &crate::Preview,
+        tick: u64,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        if let Some((p, _)) = self.active.as_deref_mut()
+            && p.mode == Mode::Inventory
+            && p.motion.selected == 0
+            && let Some(view) = &mut p.portrait
+        {
+            let sample = (tick, p.state.revision(), p.quick.selected);
+            if self.inspect_tick != Some(sample) {
+                view.update_pose(preview)?;
+                p.dirty = true;
+                self.inspect_tick = Some(sample);
+            }
+        } else {
+            self.inspect_tick = None;
+        }
+        Ok(())
+    }
+
+    pub fn put_away(&mut self) {
+        if let Some((p, _)) = self.active.as_deref_mut() {
+            p.quick.selected = None;
+            p.in_hand = None;
+            self.equipped_revision = None;
+            p.dirty = true;
+        }
+    }
+    pub fn sync_equipment(
+        &mut self,
+        preview: &mut crate::Preview,
+        ticks: u64,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        if let Some((panel, _)) = self.active.as_deref_mut()
             && panel.portrait.is_some()
-            && self.equipped_revision != Some(panel.state.revision())
+            && (panel.changing
+                || self.equipped_revision != Some((panel.state.revision(), panel.quick.selected)))
         {
             preview.equip(panel.equipped());
-            self.equipped_revision = Some(panel.state.revision());
+            let entry = |item: Item| (item.id, item.kind);
+            let can_release = self
+                .equipped_revision
+                .is_some_and(|(r, _)| r == panel.state.revision())
+                && panel.in_hand.is_some();
+            if !preview.set_loadout(
+                crate::character_capture::equipment::Loadout {
+                    held: panel
+                        .quick
+                        .selected
+                        .and_then(|id| panel.state.item(id))
+                        .map(entry),
+                    weapons: std::array::from_fn(|i| panel.state.weapon(i as u8).map(entry)),
+                },
+                ticks,
+                can_release,
+            )? {
+                panel.changing = true;
+                return Ok(());
+            }
+            panel.changing = false;
+            panel.in_hand = panel.quick.selected;
+            panel.dirty = true;
+            self.equipped_revision = Some((panel.state.revision(), panel.quick.selected));
         }
+        Ok(())
     }
     pub fn open(&self) -> bool {
         self.active
