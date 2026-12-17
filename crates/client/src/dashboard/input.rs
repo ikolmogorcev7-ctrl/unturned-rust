@@ -1,0 +1,249 @@
+use super::*;
+use crate::App;
+use winit::{
+    dpi::PhysicalPosition,
+    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
+    keyboard::{KeyCode, PhysicalKey},
+};
+
+impl Panel {
+    fn rotate(&mut self) {
+        if let Some(d) = &mut self.drag {
+            let height = self.catalog[&self.state.item(d.id).unwrap().kind]
+                .definition
+                .footprint(d.turn)[1];
+            d.grab = [f32::from(height) - d.grab[1], d.grab[0]];
+            d.turn = (d.turn + 1) % 4;
+        }
+    }
+    fn escape(&mut self) {
+        if self.drag.take().is_none() && self.context.take().is_none() {
+            self.set_mode(Mode::Closed);
+        }
+    }
+    pub(super) fn key(&mut self, key: KeyCode, text: Option<&str>, repeat: bool) {
+        self.dirty = true;
+        match (self.mode, key) {
+            (_, KeyCode::Escape) if !repeat => self.escape(),
+            (Mode::Inventory, KeyCode::Tab) if !repeat => self.set_mode(Mode::Closed),
+            (Mode::Inventory, KeyCode::Enter | KeyCode::NumpadEnter) if !repeat => {
+                self.set_mode(Mode::Chat)
+            }
+            (Mode::Inventory, KeyCode::KeyR) if !repeat => self.rotate(),
+            (Mode::Chat, KeyCode::Enter | KeyCode::NumpadEnter) if !repeat => self.submit(),
+            (Mode::Chat, KeyCode::Backspace) => {
+                self.chat.text.pop();
+            }
+            (Mode::Chat, KeyCode::ArrowUp) => self.chat.text.clone_from(&self.chat.last_command),
+            (Mode::Chat, _) => {
+                if let Some(s) = text {
+                    self.chat.append(s);
+                }
+            }
+            _ => {}
+        }
+    }
+    fn finish_drag(&mut self) {
+        let target = self.target();
+        if let Some(d) = self.drag.take() {
+            if let Some((p, _)) = target {
+                self.apply(d.revision, Action::Move(d.id, p));
+            } else {
+                self.notice = Some("Move cancelled");
+            }
+        }
+    }
+    pub(super) fn context_action(&self, id: ItemId) -> Action {
+        let i = self.state.item(id).unwrap();
+        if let Some(p) = i.place {
+            if self.catalog[&i.kind].definition.storage.is_some() {
+                Action::Wear(id)
+            } else {
+                Action::Transfer(
+                    id,
+                    if p.page == self.state.nearby().page {
+                        self.state.hands().page
+                    } else {
+                        self.state.nearby().page
+                    },
+                )
+            }
+        } else {
+            Action::Remove(id)
+        }
+    }
+    pub(super) fn mouse(&mut self, button: MouseButton, pressed: bool) {
+        self.dirty = true;
+        let Some(c) = self.cursor else { return };
+        if self.mode == Mode::Chat {
+            let [channel, _, send] = self.layout.chat();
+            if pressed && button == MouseButton::Left {
+                if channel.contains(c) {
+                    self.chat.channel = (self.chat.channel + 1) % CHANNELS.len();
+                } else if send.contains(c) {
+                    self.submit();
+                }
+            }
+            return;
+        }
+        // A release never commits a move. The second press selects the destination.
+        if !pressed {
+            return;
+        }
+        if button == MouseButton::Left
+            && let Some(index) =
+                (0..motion::TABS.len()).find(|&i| self.motion.button(i, &self.layout).contains(c))
+        {
+            self.select(index);
+            return;
+        }
+        let Some(c) = self.inventory_cursor() else {
+            return;
+        };
+        self.notice = None;
+        if let Some((id, pos)) = self.context.take() {
+            let area = self.layout.context(pos);
+            if button == MouseButton::Left && area.contains(c) && c[1] >= area.y + area.height * 0.5
+            {
+                self.apply(self.state.revision(), self.context_action(id));
+            }
+            return;
+        }
+        if self.drag.is_some() {
+            if button == MouseButton::Left {
+                self.finish_drag();
+            } else {
+                self.drag = None;
+            }
+            return;
+        }
+        if let Some(id) = self.hover() {
+            if button == MouseButton::Right {
+                self.context = Some((id, c));
+            } else if button == MouseButton::Left {
+                let item = self.state.item(id).unwrap();
+                let r = self.layout.item(item, &self.catalog).unwrap();
+                let s = self.layout.scale;
+                let grab = [
+                    (c[0] - r.x + s) / self.layout.cell,
+                    (c[1] - r.y + s) / self.layout.cell,
+                ];
+                self.drag = Some(Drag {
+                    id,
+                    revision: self.state.revision(),
+                    turn: item.place.unwrap().turn,
+                    grab,
+                });
+            }
+        } else if c[1] >= self.layout.top()
+            && c[1] < self.layout.bottom()
+            && let Some(id) = self
+                .layout
+                .sections
+                .iter()
+                .find(|s| self.layout.visible(s.header) && s.header.contains(c))
+                .and_then(|s| s.owner)
+        {
+            self.context = Some((id, c));
+        }
+    }
+}
+
+pub(super) fn open_key(key: KeyCode) -> Option<Mode> {
+    match key {
+        KeyCode::Enter | KeyCode::NumpadEnter => Some(Mode::Chat),
+        KeyCode::Tab => Some(Mode::Inventory),
+        _ => None,
+    }
+}
+
+impl App {
+    pub(crate) fn dashboard_input(&mut self, event: &WindowEvent) -> bool {
+        if self.args.player_smoke || self.menu.is_open() {
+            return false;
+        }
+        let Some((panel, _)) = self.dashboard.active.as_deref_mut() else {
+            return false;
+        };
+        let open = panel.mode != Mode::Closed;
+        let mut consume = true;
+        match event {
+            WindowEvent::Focused(false) if open => {
+                panel.set_mode(Mode::Closed);
+                self.dashboard.restore = false;
+                consume = false;
+            }
+            WindowEvent::Resized(_) if open => {
+                panel.set_mode(Mode::Closed);
+                consume = false;
+            }
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
+                let PhysicalKey::Code(key) = event.physical_key else {
+                    return open;
+                };
+                if event.state == ElementState::Released {
+                    return false;
+                }
+                if *is_synthetic || self.resized {
+                    return open;
+                }
+                if open {
+                    panel.key(key, event.text.as_deref(), event.repeat);
+                } else if !event.repeat {
+                    let Some(mode) = open_key(key) else {
+                        return false;
+                    };
+                    panel.set_mode(mode);
+                    self.dashboard.restore = self.mouse_captured;
+                    let p = panel.layout.size.map(|v| v * 0.5);
+                    panel.cursor = Some(p);
+                    self.jump_pending = false;
+                    self.interaction.cancel();
+                    self.keys.clear();
+                    self.stance_controls.cancel_keys();
+                    self.capture_mouse(false);
+                    if let Some(w) = &self.window {
+                        w.set_cursor_visible(false);
+                        let _ = w.set_cursor_position(PhysicalPosition::new(p[0], p[1]));
+                    }
+                    return true;
+                } else {
+                    return false;
+                }
+            }
+            WindowEvent::CursorLeft { .. } if open => {
+                panel.cursor = None;
+                panel.dirty = true;
+            }
+            WindowEvent::CursorMoved { position, .. } if open => {
+                panel.cursor = Some([position.x as f32, position.y as f32]);
+                panel.dirty = true;
+            }
+            WindowEvent::MouseInput { button, state, .. } if open => {
+                panel.mouse(*button, *state == ElementState::Pressed)
+            }
+            WindowEvent::MouseWheel { delta, .. } if open => {
+                if let Some(p) = panel.inventory_cursor() {
+                    let lines = match delta {
+                        MouseScrollDelta::LineDelta(_, y) => *y,
+                        MouseScrollDelta::PixelDelta(v) => v.y as f32 / panel.layout.cell,
+                    };
+                    panel.layout.wheel(p[0], lines);
+                    panel.context = None;
+                    panel.dirty = true;
+                }
+            }
+            _ => return false,
+        }
+        if open && panel.mode == Mode::Closed {
+            self.menu.invalidate();
+            let restore = std::mem::take(&mut self.dashboard.restore);
+            self.capture_mouse(restore);
+        }
+        consume
+    }
+}

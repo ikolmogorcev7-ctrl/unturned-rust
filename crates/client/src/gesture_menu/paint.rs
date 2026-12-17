@@ -52,12 +52,25 @@ fn rows(ch: u8) -> [u8; 7] {
     }
 }
 
-fn packet(extent: [f32; 2], rect: [f32; 4], color: Ink, radius: f32, scale: f32) -> Item {
+pub(crate) fn packet(
+    extent: [f32; 2],
+    rect: [f32; 4],
+    color: Ink,
+    radius: f32,
+    scale: f32,
+) -> Item {
     let mut item = [0; 32];
     item[..4].copy_from_slice(&rect.map(f32::to_bits));
     item[4..8].copy_from_slice(&color.map(f32::to_bits));
     item[8..12].copy_from_slice(&[extent[0], extent[1], radius, scale].map(f32::to_bits));
     item
+}
+
+/// Apply the same translation to solid rectangles and atlas sprites.
+pub(crate) fn translate_y(items: &mut [Item], dy: f32) {
+    for packet in items {
+        packet[1] = (f32::from_bits(packet[1]) + dy).to_bits();
+    }
 }
 
 // At most two lines, each split into at most three 10-glyph strips.
@@ -96,7 +109,7 @@ pub(super) fn draw(
 
 // Keep the SDK panel style and dimensions. Scale about the projected
 // center of the target, including when part of the panel leaves the screen.
-pub(super) fn hint(
+pub(crate) fn hint(
     dst: &mut Vec<Item>,
     size: [u32; 2],
     hint: crate::interaction::Hint,
@@ -169,7 +182,13 @@ use super::{
 
 const FONT: Ink = [1., 0.423, 0., 1.];
 const WHITE: Ink = [1.; 4];
-fn sprite(extent: [f32; 2], rect: [f32; 4], source: Region, tint: Ink, border: f32) -> Item {
+pub(crate) fn sprite(
+    extent: [f32; 2],
+    rect: [f32; 4],
+    source: Region,
+    tint: Ink,
+    border: f32,
+) -> Item {
     let [x, y, w, h] = source;
     let uv = [x, y, x + w, y + h].map(|v| v as f32 / SIDE as f32);
     let mut out = packet(extent, rect, tint, 0., if border > 0. { -2. } else { -1. });

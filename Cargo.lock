@@ -1156,6 +1156,7 @@ dependencies = [
 name = "native-client"
 version = "0.1.0"
 dependencies = [
+ "ab_glyph",
  "ash",
  "ash-window",
  "clap",

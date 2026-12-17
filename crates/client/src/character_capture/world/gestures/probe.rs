@@ -71,14 +71,13 @@ fn compare_with_uninterrupted_gait() {
         let create = || character_cpu::prepare_ground(&cache, input.root, ordinal, &clips).unwrap();
         let mut plain = create();
         let mut layered = create();
-        let mut controls =
-            PoseControls::prepare(&cache, &mut layered, &specs, None, &[], &[]).unwrap();
+        let mut controls = PoseControls::prepare(&cache, &mut layered, &specs, None, &[]).unwrap();
         assert!(controls.layer.duration(WAVE) > 30);
         for slot in [1, 2] {
             let mut weights = [0.; 7];
             weights[slot] = 1.;
             controls.layer.reset();
-            controls.press(KeyCode::KeyG, 0).unwrap();
+            controls.layer.select_gesture(WAVE, 0).unwrap();
             let end = 30 + u64::from(controls.layer.duration(SALUTE));
             assert!(end <= 3600);
             let mut jump = 0.;
@@ -100,7 +99,7 @@ fn compare_with_uninterrupted_gait() {
                     let before = layered.positions().unwrap().to_vec();
                     controls.sample(&mut layered, t, a, weights, false).unwrap();
                     normal = movement(&before, layered.positions().unwrap(), &masks[SALUTE]);
-                    controls.press(KeyCode::KeyJ, 30).unwrap();
+                    controls.layer.select_gesture(SALUTE, 30).unwrap();
                     controls.sample(&mut layered, t, a, weights, false).unwrap();
                     jump = movement(&before, layered.positions().unwrap(), &masks[SALUTE]);
                 }

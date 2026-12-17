@@ -2,9 +2,9 @@
 //! SDK c8f74c43 ControlsSettings.cs:447, PlayerUI.cs:2063–2076 and
 //! PlayerLifeUI.cs:316–364, 1449–1532. See LICENSE.txt, THIRDPARTYNOTICES.txt.
 mod input;
-mod layout;
-mod paint;
-mod theme;
+pub(crate) mod layout;
+pub(crate) mod paint;
+pub(crate) mod theme;
 
 pub(crate) fn parse_scale(value: &str) -> Result<f32, &'static str> {
     value
@@ -92,6 +92,15 @@ impl Menu {
             theme,
             ..Self::default()
         })
+    }
+    pub(crate) fn theme_mut(&mut self) -> Option<&mut theme::Theme> {
+        self.theme.as_mut()
+    }
+    pub(crate) fn theme(&self) -> Option<&theme::Theme> {
+        self.theme.as_ref()
+    }
+    pub(crate) fn invalidate(&mut self) {
+        self.dirty = true;
     }
     fn custom_cursor(&self) -> bool {
         self.theme.is_some()

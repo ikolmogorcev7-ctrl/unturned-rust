@@ -231,13 +231,9 @@ impl Preview {
                 &mut mesh,
                 &overlays,
                 args.gesture_smoke.as_deref(),
-                &args.gesture_key,
                 &args.action_key,
             )?)
-        } else if args.gesture_smoke.is_some()
-            || !args.gesture_key.is_empty()
-            || !args.action_key.is_empty()
-        {
+        } else if args.gesture_smoke.is_some() || !args.action_key.is_empty() {
             return Err("Requested an animation without any overlay clips".into());
         } else {
             None
@@ -319,6 +315,10 @@ impl Preview {
             .as_mut()
             .ok_or("Face variants require a character surface")?
             .prepare_faces(faces, origin, skin)
+    }
+
+    pub(crate) fn face_index(&self) -> usize {
+        self.surface.as_ref().map_or(0, |s| s.selected_face())
     }
 
     pub(crate) fn select_face(&mut self, index: usize) -> Result<()> {
@@ -720,13 +720,13 @@ mod tests {
             (MotionMode::Ground, false, 0., 0),
         ] {
             if tick == 15 {
-                preview.press(KeyCode::KeyG, tick).unwrap();
+                preview.select_gesture(0, tick).unwrap();
             }
             if tick == 30 {
-                preview.press(KeyCode::KeyJ, tick).unwrap();
+                preview.select_gesture(1, tick).unwrap();
             }
             if tick == 45 {
-                preview.press(KeyCode::KeyK, tick).unwrap();
+                preview.clear_pose_action();
             }
             for _ in 0..15 {
                 tick += 1;
@@ -779,12 +779,11 @@ mod tests {
             &hash,
             "--player-view",
             "right",
-            "--gesture-key",
-            "F5=test_both",
         ])
         .unwrap();
         let mut p = Preview::prepare(&args).unwrap().unwrap();
-        p.press(KeyCode::F5, 0).unwrap();
+        assert_eq!(p.gesture_ids()[2], "test_both");
+        p.select_gesture(2, 0).unwrap();
         let state = native_engine::Player::spawn([0., 2., 0.])
             .motion_state(native_engine::PlayerInput::default());
         p.record_motion(&state, [0.; 3]);
@@ -793,7 +792,7 @@ mod tests {
         assert_eq!(sample["gesture"]["slot"], 2);
         assert_eq!(sample["weights"].as_array().unwrap().len(), 10);
         assert_eq!(sample["weights"][9], 1.);
-        p.press(KeyCode::KeyK, 15).unwrap();
+        p.clear_pose_action();
         p.sample_pose(15, 1.).unwrap();
         assert!(p.mesh.pose_sample().unwrap().get("gesture").is_none());
     }

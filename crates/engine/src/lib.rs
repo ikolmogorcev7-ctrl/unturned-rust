@@ -8,6 +8,7 @@ use std::fmt;
 pub mod animation_clip;
 pub mod animation_curve;
 pub mod collision;
+pub mod inventory;
 pub mod ladder;
 pub mod motion_audio;
 pub mod player;

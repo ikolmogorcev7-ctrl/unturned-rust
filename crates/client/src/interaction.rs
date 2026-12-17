@@ -262,13 +262,17 @@ impl App {
     fn interaction_enabled(&self) -> bool {
         // A held pose is not an equipment lock. The change to Climb
         // ends Surrender and T-Pose through HeldActions::resolve.
-        !self.menu.is_open() && !self.resized && !self.interaction.suspended
+        !self.menu.is_open()
+            && !self.dashboard.open()
+            && !self.resized
+            && !self.interaction.suspended
     }
 
     pub(crate) fn update_focus(&mut self, view: Option<View>) -> Option<Hint> {
         let now = Instant::now();
         self.interaction.focus = None;
         if self.interaction.suspended
+            || self.dashboard.open()
             || self.resized
             || self.player.is_climbing()
             || self.ladders.is_empty()

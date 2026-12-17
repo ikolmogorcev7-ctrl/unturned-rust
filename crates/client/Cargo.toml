@@ -7,6 +7,7 @@ publish.workspace = true
 license-file = "../../LICENSE.txt"
 
 [dependencies]
+ab_glyph = "=0.2.32"
 native-engine = { path = "../engine" }
 native-assets = { path = "../assets", default-features = false }
 ash = "0.38"

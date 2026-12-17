@@ -3,6 +3,7 @@ mod audio;
 mod camera;
 mod character_capture;
 mod character_cpu;
+mod dashboard;
 mod fps_counter;
 mod gesture_clock;
 mod gesture_mask;
@@ -205,9 +206,11 @@ struct Args {
     /// Play a configured gesture by ID, or use "replace" for the two-clip probe.
     #[arg(long, hide = true, requires_all = ["character_preview", "player_smoke"])]
     gesture_smoke: Option<String>,
-    /// Assign a gesture by ID, e.g. --gesture-key F5=greet. May be repeated.
-    #[arg(long, requires = "character_preview")]
-    gesture_key: Vec<String>,
+    /// Optional local inventory and command profile, bound to the menu theme.
+    #[arg(long, requires_all=["inventory_profile_sha256","gesture_theme","player_view"])]
+    inventory_profile: Option<PathBuf>,
+    #[arg(long, requires = "inventory_profile")]
+    inventory_profile_sha256: Option<String>,
     /// Bind an animation action outside the gesture menu, e.g. --action-key F5=inspect.
     #[arg(long, requires = "character_preview")]
     action_key: Vec<String>,
@@ -613,6 +616,7 @@ struct App {
     interaction: interaction::Interaction,
     mouse_captured: bool,
     menu: gesture_menu::Menu,
+    dashboard: dashboard::Dashboard,
     player_ticks: u64,
     horizontal_distance: f32,
     maximum_foot_height: f32,
@@ -784,7 +788,7 @@ impl App {
             .and_then(|h| h.request())
             .filter(|_| !self.player.is_climbing() && self.player.stance() != PlayerStance::Prone);
         self.player.request_stance(pose_request.unwrap_or(desired));
-        let input = if self.menu.is_open() && !self.args.player_smoke {
+        let input = if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
             PlayerInput::default()
         } else if self.args.player_smoke {
             PlayerInput {
@@ -829,7 +833,7 @@ impl App {
         let pre_sound_ground = self.check_sound_ground(previous, grounded);
         let ladder_input = LadderInput {
             view_forward: [self.yaw.sin(), -self.yaw.cos()],
-            forward: if self.menu.is_open() && !self.args.player_smoke {
+            forward: if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
                 0.
             } else if self.args.player_smoke {
                 if scripted_moving { 1. } else { 0. }
@@ -1037,7 +1041,11 @@ impl App {
         let delta = (now - self.last_frame).min(Duration::from_millis(250));
         self.last_frame = now;
         let dt = delta.as_secs_f32();
-        let look_dt = if self.menu.is_open() { 0. } else { dt };
+        let look_dt = if self.menu.is_open() || self.dashboard.open() {
+            0.
+        } else {
+            dt
+        };
         if self.keys.contains(&KeyCode::ArrowLeft) {
             self.yaw -= look_dt;
         }
@@ -1132,6 +1140,8 @@ impl App {
                     self.args.player_view.is_some() && !self.ladders.is_empty(),
                 )?;
             }
+            self.dashboard
+                .resize(r.dimensions(), self.args.ui_scale.unwrap_or(1.));
             self.gpu = Some(GpuInfo::from_renderer(r, window));
             self.resized = false;
         }
@@ -1156,7 +1166,7 @@ impl App {
                     terrain: self.terrain.as_ref(),
                 },
                 self.args.view_smoke.then_some(self.frames),
-                if self.menu.is_open() {
+                if self.menu.is_open() || self.dashboard.open() {
                     None
                 } else if self.args.player_smoke {
                     self.args
@@ -1176,7 +1186,12 @@ impl App {
         let r = self.renderer.as_mut().unwrap();
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         let outcome = if let Some(preview) = &mut self.preview {
-            self.menu.draw(r, preview.gesture_ids(), hint);
+            if !self
+                .dashboard
+                .draw(r, &mut self.menu, preview.face_index(), hint)
+            {
+                self.menu.draw(r, preview.gesture_ids(), hint);
+            }
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
@@ -1360,6 +1375,8 @@ impl ApplicationHandler for App {
                     self.fail(event_loop, error);
                     return;
                 }
+                self.dashboard
+                    .resize(r.dimensions(), self.args.ui_scale.unwrap_or(1.));
                 self.gpu = Some(GpuInfo::from_renderer(&r, &window));
                 self.renderer = Some(r);
                 self.window = Some(window);
@@ -1371,6 +1388,9 @@ impl ApplicationHandler for App {
         }
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if self.dashboard_input(&event) {
+            return;
+        }
         match self.menu_input(&event) {
             Ok(true) => return,
             Err(e) => {
@@ -1506,6 +1526,7 @@ impl ApplicationHandler for App {
         if !self.args.player_smoke
             && self.mouse_captured
             && !self.menu.is_open()
+            && !self.dashboard.open()
             && let DeviceEvent::MouseMotion { delta } = event
         {
             self.yaw += delta.0 as f32 * 0.002;
@@ -1588,7 +1609,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         return Ok(());
     }
     let mut preview = Preview::prepare(&args)?;
-    let menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
+    let mut menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
+    let dashboard = dashboard::Dashboard::load(&args, &mut menu)?;
     let scene_bytes = args
         .scene
         .as_deref()
@@ -1785,6 +1807,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         interaction: interaction::Interaction::default(),
         mouse_captured: false,
         menu,
+        dashboard,
         player_ticks: 0,
         horizontal_distance: 0.,
         maximum_foot_height: 0.,

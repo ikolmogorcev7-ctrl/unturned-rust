@@ -1,0 +1,433 @@
+//! Inventory and local chat share the existing Vulkan overlay, atlas and scene blur.
+use super::{layout::rect, *};
+use crate::{
+    gesture_menu::{
+        paint::{packet, sprite},
+        theme::{Region, Theme},
+    },
+    renderer::Renderer,
+};
+
+mod icons;
+type Ink = [f32; 4];
+const GOLD: Ink = [1., 0.423, 0., 1.];
+const WHITE: Ink = [1.; 4];
+const RED: Ink = [0.78, 0.055, 0.015, 1.];
+const GREEN: Ink = [0.08, 0.62, 0.018, 1.];
+const VIOLET: Ink = [0.58, 0.032, 0.956, 1.];
+
+struct Canvas<'a> {
+    list: &'a mut Vec<[u32; 32]>,
+    theme: &'a Theme,
+    font: &'a Font,
+    size: [f32; 2],
+    s: f32,
+}
+fn area(r: Rect) -> [f32; 4] {
+    [r.x, r.y, r.width, r.height]
+}
+fn inset(r: Rect, n: f32) -> Rect {
+    rect(r.x + n, r.y + n, r.width - 2. * n, r.height - 2. * n)
+}
+fn center(r: Rect, w: f32, h: f32) -> Rect {
+    rect(r.x + (r.width - w) * 0.5, r.y + (r.height - h) * 0.5, w, h)
+}
+
+impl Canvas<'_> {
+    fn fill(&mut self, r: Rect, ink: Ink, radius: f32) {
+        self.list
+            .push(packet(self.size, area(r), ink, radius * self.s, 0.));
+    }
+    fn image(&mut self, r: Rect, region: Region, ink: Ink) {
+        self.list.push(sprite(self.size, area(r), region, ink, 0.));
+    }
+    fn panel(&mut self, r: Rect, hover: bool) {
+        self.list.push(sprite(
+            self.size,
+            area(r),
+            self.theme.style.buttons[usize::from(hover)],
+            WHITE,
+            9. * self.s,
+        ));
+    }
+    fn text(&mut self, r: Rect, msg: &str, color: Ink, scale: f32, align: f32) {
+        let zoom = scale * self.s;
+        let mut x = r.x + (r.width - self.font.width(msg, zoom)).max(0.) * align;
+        for c in msg.chars() {
+            let g = self.font.get(c);
+            if x + g.advance * zoom > r.x + r.width + 0.5 {
+                break;
+            }
+            if g.region[2] > 0 {
+                let b = rect(
+                    (x + g.offset[0] * zoom).round(),
+                    (r.y + r.height * 0.5 + g.offset[1] * zoom).round(),
+                    g.region[2] as f32 * zoom * 0.5,
+                    g.region[3] as f32 * zoom * 0.5,
+                );
+                self.image(b, g.region, color);
+            }
+            x += g.advance * zoom;
+        }
+    }
+    fn title(&mut self, r: Rect, msg: &str, ink: Ink) {
+        self.text(r, msg, ink, 1., 0.5);
+    }
+    fn shadow(&mut self, b: Rect, text: &str, ink: Ink) {
+        self.text(
+            Rect {
+                x: b.x + self.s,
+                y: b.y + self.s,
+                ..b
+            },
+            text,
+            [0., 0., 0., 0.95],
+            1.1,
+            0.,
+        );
+        self.text(b, text, ink, 1.1, 0.);
+    }
+    fn tooltip(&mut self, point: [f32; 2], text: &str) {
+        let s = self.s;
+        let w = (self.font.width(text, s) + 22. * s).min(self.size[0]);
+        let b = rect(
+            (point[0] + 22. * s).min(self.size[0] - w),
+            (point[1] + 13. * s).min(self.size[1] - 32. * s),
+            w,
+            32. * s,
+        );
+        self.fill(b, [0., 0., 0., 0.85], 7.);
+        self.title(b, text, GOLD);
+    }
+    fn chat(&mut self, p: &Panel) {
+        let s = self.s;
+        let [mode, field, send] = p.layout.chat();
+        for (i, line) in p.chat.history.iter().rev().enumerate() {
+            let b = rect(
+                55. * s,
+                field.y - (50. + 40. * i as f32) * s,
+                585. * s,
+                40. * s,
+            );
+            self.shadow(b, line, [1., 0.75, 0.06, 1.]);
+        }
+        if p.mode != Mode::Chat {
+            return;
+        }
+        let hover = |b: Rect| p.cursor.is_some_and(|c| b.contains(c));
+        self.panel(mode, hover(mode));
+        self.title(mode, CHANNELS[p.chat.channel], GOLD);
+        self.fill(field, [1., 1., 1., 0.65], 8.);
+        self.fill(inset(field, s), [0.012, 0.012, 0.012, 0.86], 8.);
+        self.panel(send, hover(send));
+        self.image(center(send, 20. * s, 20. * s), self.font.send, RED);
+        let b = inset(field, 6. * s);
+        let mut start = p.chat.text.len();
+        let mut width = 0.;
+        for (idx, c) in p.chat.text.char_indices().rev() {
+            let next = width + self.font.get(c).advance * s;
+            if next > b.width - 2. * s {
+                break;
+            }
+            width = next;
+            start = idx;
+        }
+        self.text(b, &p.chat.text[start..], WHITE, 1., 0.);
+        self.fill(
+            rect(b.x + width, b.y + s, 1.5 * s, b.height - 2. * s),
+            RED,
+            0.,
+        );
+        if let Some(c) = p.cursor {
+            if hover(mode) {
+                self.tooltip(c, TIPS[p.chat.channel]);
+            } else if hover(send) {
+                self.tooltip(c, "Send [Enter]");
+            }
+        }
+    }
+    fn card(&mut self, b: Rect, e: &Entry, turn: u8, hot: bool) {
+        let stroke = if e.legendary {
+            VIOLET
+        } else {
+            [0.62, 0.62, 0.62, 0.32]
+        };
+        self.fill(b, if hot { GOLD } else { stroke }, 7.);
+        self.fill(inset(b, self.s * 1.5), [0.013, 0.012, 0.012, 0.88], 6.);
+        self.icon(inset(b, 4. * self.s), e.icon, turn);
+    }
+    fn dashboard(&mut self, p: &Panel, face: usize) {
+        let s = self.s;
+        let [w, h] = self.size;
+        for (i, name) in motion::TABS.iter().enumerate() {
+            let r = p.motion.button(i, &p.layout);
+            self.panel(r, p.cursor.is_some_and(|c| r.contains(c)));
+            self.title(
+                r,
+                name,
+                if i == p.motion.selected {
+                    GOLD
+                } else {
+                    [1., 0.5, 0.08, 0.72]
+                },
+            );
+            self.tab_icon(inset(rect(r.x, r.y, r.height, r.height), 9. * s), i);
+        }
+        for (i, name) in motion::TABS.iter().enumerate() {
+            if p.motion.pages[i] == 0. {
+                continue;
+            }
+            let start = self.list.len();
+            if i == 0 {
+                self.inventory(p, face);
+            } else {
+                let b = rect(10. * s, 70. * s, w - 20. * s, h - 80. * s);
+                self.fill(b, [0., 0., 0., 0.2], 9.);
+                let card = center(b, 410. * s, 156. * s);
+                self.panel(card, false);
+                let mut icon = center(card, 40. * s, 40. * s);
+                icon.y -= 37. * s;
+                self.tab_icon(icon, i);
+                self.title(card, name, GOLD);
+                self.title(
+                    Rect {
+                        y: card.y + 34. * s,
+                        ..card
+                    },
+                    "Unavailable in this prototype",
+                    WHITE,
+                );
+            }
+            let dy = p.motion.offset(i, h);
+            if dy != 0. {
+                crate::gesture_menu::paint::translate_y(&mut self.list[start..], dy);
+            }
+        }
+    }
+    fn inventory(&mut self, p: &Panel, face: usize) {
+        let s = self.s;
+        let [w, h] = self.size;
+        self.fill(
+            rect(10. * s, 70. * s, w - 20. * s, h - 80. * s),
+            [0., 0., 0., 0.13],
+            9.,
+        );
+        let name = rect(20. * s, 80. * s, 410. * s, 50. * s);
+        self.panel(name, false);
+        self.title(name, "Survivor", GOLD);
+        let portrait = rect(20. * s, 140. * s, 410. * s, h - 360. * s);
+        self.panel(portrait, false);
+        self.portrait(p, portrait, face);
+        let info = rect(20. * s, h - 210. * s, 410. * s, 190. * s);
+        self.panel(info, false);
+        self.title(rect(info.x, info.y, info.width, 45. * s), "Controls", GOLD);
+        for (i, line) in [
+            "Click to pick up, click again to place",
+            "R   Rotate     /     Right click   Actions",
+            "Esc   Cancel     /     Tab   Close",
+            "Enter   Chat     /     @give 15",
+        ]
+        .iter()
+        .enumerate()
+        {
+            self.title(
+                rect(
+                    info.x,
+                    info.y + (43. + i as f32 * 32.) * s,
+                    info.width,
+                    31. * s,
+                ),
+                line,
+                WHITE,
+            );
+        }
+        let hot = p.hover();
+        let visible = |r: Rect| p.layout.visible(r);
+        let cell = p.layout.cell;
+        for sec in &p.layout.sections {
+            let r = sec.header;
+            if visible(r) {
+                self.panel(
+                    r,
+                    sec.owner.is_some() && p.inventory_cursor().is_some_and(|c| r.contains(c)),
+                );
+                if let Some(id) = sec.owner {
+                    let e = &p.catalog[&p.state.item(id).unwrap().kind];
+                    self.title(r, &e.name, if e.legendary { VIOLET } else { WHITE });
+                    let [a, b] = e.definition.size.map(|v| f32::from(v) * 25. * s);
+                    self.icon(
+                        rect(r.x + 5. * s, r.y + (r.height - b) * 0.5, a, b),
+                        e.icon,
+                        0,
+                    );
+                    self.text(inset(r, 10. * s), "100%", GREEN, 0.86, 1.);
+                } else {
+                    self.title(
+                        r,
+                        if sec.grid.page == p.state.hands().page {
+                            "Hands"
+                        } else {
+                            "Nearby"
+                        },
+                        GOLD,
+                    );
+                }
+            }
+            for y in 0..sec.grid.size[1] {
+                for x in 0..sec.grid.size[0] {
+                    let b = inset(
+                        rect(
+                            sec.body.x + f32::from(x) * cell,
+                            sec.body.y + f32::from(y) * cell,
+                            cell,
+                            cell,
+                        ),
+                        s,
+                    );
+                    if visible(b) {
+                        self.image(b, self.font.cell, [0.95, 0.15, 0.14, 0.46]);
+                    }
+                }
+            }
+        }
+        for item in p.state.items() {
+            if let Some(r) = p.layout.item(*item, &p.catalog)
+                && visible(r)
+                && p.drag.is_none_or(|d| d.id != item.id)
+            {
+                self.card(
+                    r,
+                    &p.catalog[&item.kind],
+                    item.place.unwrap().turn,
+                    hot == Some(item.id),
+                );
+            }
+        }
+        if let Some(d) = p.drag
+            && let Some(c) = p.inventory_cursor()
+        {
+            let e = &p.catalog[&p.state.item(d.id).unwrap().kind];
+            let span = e.definition.footprint(d.turn);
+            if let Some((dest, valid)) = p.target()
+                && let Some(b) = p.layout.area(dest, span)
+                && visible(b)
+            {
+                let mut color = if valid { GREEN } else { RED };
+                color[3] = 0.58;
+                self.fill(b, color, 6.);
+            }
+            let [a, b] = span.map(|n| f32::from(n) * cell);
+            self.card(
+                inset(
+                    rect(c[0] - d.grab[0] * cell, c[1] - d.grab[1] * cell, a, b),
+                    s,
+                ),
+                e,
+                d.turn,
+                false,
+            );
+        } else if let Some((id, pos)) = p.context {
+            let item = p.state.item(id).unwrap();
+            let b = p.layout.context(pos);
+            self.fill(b, [0.01, 0.01, 0.01, 0.94], 8.);
+            let mut half = Rect {
+                height: b.height * 0.5,
+                ..b
+            };
+            self.title(
+                half,
+                &format!("{}  [{}]", p.catalog[&item.kind].name, item.kind),
+                WHITE,
+            );
+            half.y += half.height;
+            self.panel(half, p.inventory_cursor().is_some_and(|c| half.contains(c)));
+            let label = match p.context_action(id) {
+                Action::Wear(_) => "Wear",
+                Action::Remove(_) => "Remove",
+                Action::Transfer(_, to) if to == p.state.nearby().page => "Drop",
+                _ => "Take",
+            };
+            self.title(half, label, GOLD);
+        } else if let Some(c) = p.inventory_cursor() {
+            if let Some(msg) = p.notice {
+                self.tooltip(c, msg);
+            } else if let Some(id) = hot {
+                let item = p.state.item(id).unwrap();
+                self.tooltip(
+                    c,
+                    &format!("{}  [{}]", p.catalog[&item.kind].name, item.kind),
+                );
+            } else if let Some(sec) =
+                p.layout.sections.iter().find(|sec| {
+                    sec.owner.is_some() && visible(sec.header) && sec.header.contains(c)
+                })
+            {
+                let [x, y] = sec.grid.size;
+                self.tooltip(c, &format!("Storage {x} x {y}   /   Click for actions"));
+            }
+        }
+    }
+}
+impl Dashboard {
+    pub fn draw(
+        &mut self,
+        r: &mut Renderer,
+        menu: &mut Menu,
+        face: usize,
+        hint: Option<crate::interaction::Hint>,
+    ) -> bool {
+        let Some((p, font)) = self.active.as_deref_mut() else {
+            return false;
+        };
+        let open = p.mode != Mode::Closed;
+        let now = Instant::now();
+        p.dirty |= p.motion.advance(now, p.mode == Mode::Inventory);
+        let dashboard = p.mode == Mode::Inventory || p.motion.visible();
+        if menu.is_open() || (!dashboard && !open && !p.chat.until.is_some_and(|t| now < t)) {
+            if self.owns_overlay {
+                menu.invalidate();
+                self.owns_overlay = false;
+            }
+            return false;
+        }
+        if !p.dirty && self.owns_overlay && self.last_hint == hint {
+            return true;
+        }
+        let theme = menu
+            .theme()
+            .expect("inventory profile validated with theme");
+        let size = r.dimensions();
+        let list = r.overlay_items(open || dashboard);
+        list.clear();
+        if let Some(hint) = hint
+            && !open
+            && !dashboard
+        {
+            crate::gesture_menu::paint::hint(list, size, hint, p.layout.scale, Some(theme));
+        }
+        let mut canvas = Canvas {
+            list,
+            theme,
+            font,
+            size: p.layout.size,
+            s: p.layout.scale,
+        };
+        if dashboard {
+            canvas.dashboard(p, face);
+        } else {
+            canvas.chat(p);
+        }
+        if open && let Some([x, y]) = p.cursor {
+            let edge = 20. * canvas.s;
+            canvas.image(
+                rect(x, y, edge, edge),
+                theme.style.cursor,
+                [1., 0.245, 0.047, 1.],
+            );
+        }
+        self.last_hint = hint;
+        self.owns_overlay = true;
+        p.dirty = false;
+        true
+    }
+}

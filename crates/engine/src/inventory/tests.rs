@@ -1,0 +1,194 @@
+use super::*;
+fn at(page: Page, x: u8, y: u8, turn: u8) -> Place {
+    Place {
+        page,
+        cell: [x, y],
+        turn,
+    }
+}
+fn def(id: u16, size: Size) -> Definition {
+    Definition {
+        id,
+        size,
+        storage: None,
+    }
+}
+fn grid(page: Page, size: Size) -> Grid {
+    Grid { page, size }
+}
+fn seed(nearby: Size) -> Inventory {
+    Inventory::new(
+        grid(2, [5, 3]),
+        grid(8, nearby),
+        [
+            def(1, [2, 1]),
+            def(2, [1, 1]),
+            Definition {
+                storage: Some(grid(3, [3, 2])),
+                ..def(3, [2, 2])
+            },
+        ],
+        vec![
+            Item {
+                id: 1,
+                kind: 1,
+                place: Some(at(2, 0, 0, 0)),
+            },
+            Item {
+                id: 2,
+                kind: 2,
+                place: Some(at(2, 3, 0, 0)),
+            },
+        ],
+    )
+    .unwrap()
+}
+fn reject(inv: &mut Inventory, action: Action, error: Reject) {
+    let before = inv.clone();
+    assert_eq!(inv.apply(inv.revision(), action), Err(error));
+    assert_eq!(*inv, before);
+}
+#[test]
+fn own_cells_overlap_but_failed_or_replayed_moves_never_mutate() {
+    let mut inv = seed([8, 5]);
+    let command = Action::Move(1, at(2, 1, 0, 0));
+    assert_eq!(inv.apply(0, command), Ok(1));
+    let before = inv.clone();
+    assert_eq!(inv.apply(0, command), Err(Reject::Stale));
+    assert_eq!(inv.apply(1, command), Ok(1));
+    assert_eq!(inv, before);
+    assert_eq!(inv.items().len(), 2);
+    reject(&mut inv, Action::Move(1, at(2, 2, 0, 0)), Reject::Occupied);
+    reject(
+        &mut inv,
+        Action::Move(1, at(2, 4, 0, 0)),
+        Reject::OutOfBounds,
+    );
+    reject(
+        &mut inv,
+        Action::Move(1, at(2, 255, 1, 0)),
+        Reject::OutOfBounds,
+    );
+    reject(
+        &mut inv,
+        Action::Move(1, at(2, 1, 0, 4)),
+        Reject::OutOfBounds,
+    );
+    reject(
+        &mut inv,
+        Action::Move(7, at(2, 1, 0, 0)),
+        Reject::UnknownItem,
+    );
+    reject(
+        &mut inv,
+        Action::Move(1, at(3, 0, 0, 0)),
+        Reject::InactivePage,
+    );
+    inv.apply(1, Action::Move(1, at(2, 4, 1, 1))).unwrap();
+    reject(
+        &mut inv,
+        Action::Move(1, at(2, 4, 2, 3)),
+        Reject::OutOfBounds,
+    );
+    inv.apply(2, Action::Move(2, at(8, 4, 1, 0))).unwrap();
+    reject(&mut inv, Action::Move(1, at(8, 4, 1, 1)), Reject::Occupied);
+    inv.apply(3, Action::Move(1, at(2, 0, 0, 2))).unwrap();
+}
+#[test]
+fn removing_and_rewearing_does_not_duplicate_or_hide_contents() {
+    let mut inv = seed([8, 5]);
+    let gear = inv.apply(0, Action::Give(3)).unwrap();
+    assert_eq!(inv.grid(3), Some(grid(3, [3, 2])));
+    inv.apply(1, Action::Transfer(1, 3)).unwrap();
+    inv.apply(2, Action::Remove(gear)).unwrap();
+    assert_eq!(inv.grid(3), None);
+    assert_eq!(inv.item(1).unwrap().place.unwrap().page, 8);
+    assert_eq!(inv.item(gear).unwrap().place.unwrap().page, 2);
+    inv.apply(3, Action::Wear(gear)).unwrap();
+    let extra = inv.apply(4, Action::Give(3)).unwrap();
+    assert_ne!(extra, gear);
+    reject(&mut inv, Action::Wear(extra), Reject::Occupied);
+    inv.apply(5, Action::Transfer(1, 2)).unwrap();
+    assert_eq!(inv.items().len(), 4);
+}
+#[test]
+fn removal_is_atomic_if_the_last_displaced_item_wont_fit() {
+    let mut inv = seed([2, 1]);
+    let gear = inv.apply(0, Action::Give(3)).unwrap();
+    inv.apply(1, Action::Transfer(1, 3)).unwrap();
+    inv.apply(2, Action::Transfer(2, 3)).unwrap();
+    reject(&mut inv, Action::Remove(gear), Reject::Full);
+    reject(
+        &mut inv,
+        Action::Move(gear, at(3, 1, 0, 0)),
+        Reject::InvalidData,
+    );
+    reject(&mut inv, Action::Wear(1), Reject::NotWearable);
+}
+#[test]
+fn give_checks_space_kind_and_unique_instances() {
+    let mut inv = seed([8, 5]);
+    reject(&mut inv, Action::Give(0), Reject::UnknownDefinition);
+    for r in 0..12 {
+        assert_eq!(inv.apply(r, Action::Give(2)), Ok(r as u32 + 3));
+    }
+    reject(&mut inv, Action::Give(1), Reject::Full);
+    reject(&mut inv, Action::Give(2), Reject::Full);
+    assert_eq!(inv.items().len(), 14);
+}
+#[test]
+fn profile_rejects_bad_shapes_duplicate_ids_and_overlaps() {
+    let a = grid(2, [5, 3]);
+    let b = grid(8, [8, 5]);
+    let item = Item {
+        id: 1,
+        kind: 1,
+        place: Some(at(2, 0, 0, 0)),
+    };
+    for size in [[0, 2], [2, 0], [17, 1]] {
+        assert!(Inventory::new(a, b, [def(1, size)], vec![]).is_err());
+    }
+    let d = def(1, [2, 1]);
+    assert!(Inventory::new(a, b, [d, d], vec![]).is_err());
+    assert!(Inventory::new(a, a, [d], vec![]).is_err());
+    for bad in [
+        item,
+        Item { id: 2, ..item },
+        Item {
+            id: 3,
+            place: None,
+            ..item
+        },
+        Item {
+            id: 4,
+            kind: 2,
+            ..item
+        },
+    ] {
+        assert!(Inventory::new(a, b, [d], vec![item, bad]).is_err());
+    }
+}
+
+#[test]
+#[ignore = "manual release inventory operation timing"]
+fn timing() {
+    let mut inv = seed([8, 5]);
+    inv.apply(0, Action::Give(3)).unwrap();
+    for _ in 0..10 {
+        inv.apply(inv.revision(), Action::Give(2)).unwrap();
+    }
+    inv.apply(inv.revision(), Action::Move(1, at(8, 0, 0, 0)))
+        .unwrap();
+    let start = std::time::Instant::now();
+    for i in 0..100_000 {
+        let p = at(8, (i % 2) as u8, 0, 0);
+        std::hint::black_box(inv.apply(inv.revision(), Action::Move(1, p))).unwrap();
+    }
+    eprintln!(
+        "100k moves {:?}, items {}, inventory {} bytes, item {} bytes",
+        start.elapsed(),
+        inv.items().len(),
+        size_of::<Inventory>(),
+        size_of::<Item>()
+    );
+}

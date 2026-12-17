@@ -6,8 +6,8 @@ use crate::character_cpu::{parse_generation, read_input};
 use serde::Deserialize;
 use std::path::Path;
 
-pub(super) const SIDE: u32 = 512;
-pub(super) type Region = [u32; 4];
+pub(crate) const SIDE: u32 = 512;
+pub(crate) type Region = [u32; 4];
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -21,7 +21,7 @@ struct Profile {
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Style {
+pub(crate) struct Style {
     schema: u8,
     sha256: String,
     pub buttons: [Region; 3],
@@ -33,12 +33,12 @@ pub(super) struct Style {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Label {
+pub(crate) struct Label {
     pub id: String,
     pub variants: [Region; 3],
 }
 
-pub(super) struct Theme {
+pub(crate) struct Theme {
     pub style: Style,
     pub rgba: Vec<u8>,
     pub selectable: usize,
@@ -53,6 +53,17 @@ fn fits([x, y, w, h]: Region) -> bool {
 }
 
 impl Style {
+    pub(crate) fn first_free_row(&self) -> u32 {
+        self.buttons
+            .iter()
+            .chain([&self.cursor, &self.lock])
+            .chain(&self.faces)
+            .chain(self.labels.iter().flat_map(|l| &l.variants))
+            .map(|r| r[1] + r[3])
+            .max()
+            .unwrap_or(0)
+            + 2
+    }
     fn validate(&self) -> Result<(), String> {
         if self.schema != 1
             || self.labels.len() > crate::animation_set::MAX_OVERLAYS
@@ -161,7 +172,7 @@ impl Theme {
         })
     }
 }
-pub(super) fn centered(b: Rect, width: f32, height: f32) -> [f32; 4] {
+pub(crate) fn centered(b: Rect, width: f32, height: f32) -> [f32; 4] {
     [
         b.x + (b.width - width) * 0.5,
         b.y + (b.height - height) * 0.5,

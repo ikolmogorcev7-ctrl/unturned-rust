@@ -46,7 +46,7 @@ fn check_action(has_hands: bool) {
             player.resolve_pose(&motion, tick).unwrap();
             match tick {
                 6 | 10 => player.press(KeyCode::KeyH, tick).unwrap(),
-                15 => player.press(KeyCode::KeyK, tick).unwrap(),
+                15 => player.clear_pose_action(),
                 _ => {}
             }
             let at_wall = (3..=12).contains(&tick);

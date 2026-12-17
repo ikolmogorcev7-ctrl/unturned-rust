@@ -1,0 +1,373 @@
+//! Inventory state is independent of input, rendering and the player camera.
+//! Rectangle and rotation rules: U3 SDK c8f74c43, Inventory/Items.cs:396-521,
+//! Player/PlayerInventory.cs:701-791,1468-1533. See LICENSE.txt and THIRDPARTYNOTICES.txt.
+use serde::Deserialize;
+use std::collections::BTreeMap;
+
+pub type ItemId = u32;
+pub type DefinitionId = u16;
+pub type Page = u8;
+pub type Size = [u8; 2];
+
+// Bounds keep first-fit scans finite and cap the working copy for a bulk move.
+pub const MAX_ITEMS: usize = 256;
+pub const MAX_SIDE: u8 = 16;
+pub const MAX_PAGES: usize = 16;
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Grid {
+    pub page: Page,
+    pub size: Size,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Definition {
+    pub id: DefinitionId,
+    pub size: Size,
+    pub storage: Option<Grid>,
+}
+
+impl Definition {
+    pub fn footprint(self, turn: u8) -> Size {
+        let [w, h] = self.size;
+        if turn % 2 == 1 { [h, w] } else { [w, h] }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Place {
+    pub page: Page,
+    pub cell: [u8; 2],
+    #[serde(default)]
+    pub turn: u8,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Item {
+    pub id: ItemId,
+    pub kind: DefinitionId,
+    /// None is reserved for worn clothing. Each slot has a single owner.
+    pub place: Option<Place>,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Reject {
+    InvalidData,
+    UnknownItem,
+    UnknownDefinition,
+    InactivePage,
+    OutOfBounds,
+    Occupied,
+    Full,
+    Stale,
+    NotWearable,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Action {
+    Move(ItemId, Place),
+    Transfer(ItemId, Page),
+    Wear(ItemId),
+    Remove(ItemId),
+    Give(DefinitionId),
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Inventory {
+    hands: Grid,
+    nearby: Grid,
+    definitions: BTreeMap<DefinitionId, Definition>,
+    items: Vec<Item>,
+    revision: u64,
+    next_id: ItemId,
+}
+
+fn valid_size(size: Size) -> bool {
+    size.into_iter().all(|n| (1..=MAX_SIDE).contains(&n))
+}
+
+impl Inventory {
+    pub fn new(
+        hands: Grid,
+        nearby: Grid,
+        definitions: impl IntoIterator<Item = Definition>,
+        items: Vec<Item>,
+    ) -> Result<Self, Reject> {
+        use Reject::InvalidData;
+        if hands.page == nearby.page
+            || !valid_size(hands.size)
+            || !valid_size(nearby.size)
+            || items.len() > MAX_ITEMS
+        {
+            return Err(InvalidData);
+        }
+        let mut this = Self {
+            hands,
+            nearby,
+            definitions: BTreeMap::new(),
+            items: Vec::with_capacity(items.len()),
+            revision: 0,
+            next_id: 1,
+        };
+        let mut pages = std::collections::BTreeSet::from([hands.page, nearby.page]);
+        for def in definitions {
+            if def.id == 0
+                || !valid_size(def.size)
+                || this.definitions.insert(def.id, def).is_some()
+            {
+                return Err(InvalidData);
+            }
+            if let Some(grid) = def.storage {
+                if !valid_size(grid.size) || [hands.page, nearby.page].contains(&grid.page) {
+                    return Err(InvalidData);
+                }
+                pages.insert(grid.page);
+            }
+        }
+        if pages.len() > MAX_PAGES {
+            return Err(InvalidData);
+        }
+        // Resolve worn containers before any contents, regardless of record order.
+        for item in items
+            .iter()
+            .filter(|i| i.place.is_none())
+            .chain(items.iter().filter(|i| i.place.is_some()))
+        {
+            if item.id == 0 || this.item(item.id).is_some() {
+                return Err(InvalidData);
+            }
+            let def = this
+                .definition(item.kind)
+                .ok_or(Reject::UnknownDefinition)?;
+            if let Some(p) = item.place {
+                this.check(None, def, p)?;
+            } else {
+                let grid = def.storage.ok_or(Reject::NotWearable)?;
+                if this.grid(grid.page).is_some() {
+                    return Err(Reject::Occupied);
+                }
+            }
+            this.items.push(*item);
+            this.next_id = this.next_id.max(item.id.checked_add(1).ok_or(InvalidData)?);
+        }
+        Ok(this)
+    }
+
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+    pub fn hands(&self) -> Grid {
+        self.hands
+    }
+    pub fn nearby(&self) -> Grid {
+        self.nearby
+    }
+    pub fn items(&self) -> &[Item] {
+        &self.items
+    }
+    pub fn definition(&self, kind: DefinitionId) -> Option<Definition> {
+        self.definitions.get(&kind).copied()
+    }
+    pub fn item(&self, id: ItemId) -> Option<Item> {
+        self.items.iter().find(|i| i.id == id).copied()
+    }
+    /// Includes unequipped storage so changing gear keeps the same UI scale.
+    pub fn storage_grids(&self) -> impl Iterator<Item = Grid> + '_ {
+        self.definitions.values().filter_map(|d| d.storage)
+    }
+    pub fn worn(&self) -> impl Iterator<Item = (Item, Grid)> + '_ {
+        self.items.iter().filter(|i| i.place.is_none()).map(|i| {
+            (
+                *i,
+                self.definitions[&i.kind]
+                    .storage
+                    .expect("validated garment"),
+            )
+        })
+    }
+    pub fn grid(&self, page: Page) -> Option<Grid> {
+        [self.hands, self.nearby]
+            .into_iter()
+            .chain(self.worn().map(|(_, g)| g))
+            .find(|g| g.page == page)
+    }
+
+    pub fn can_move(&self, id: ItemId, to: Place) -> Result<(), Reject> {
+        let item = self.item(id).ok_or(Reject::UnknownItem)?;
+        if item.place.is_none() {
+            return Err(Reject::InvalidData);
+        }
+        self.check(Some(id), self.definitions[&item.kind], to)
+    }
+
+    fn check(&self, ignore: Option<ItemId>, def: Definition, p: Place) -> Result<(), Reject> {
+        let grid = self.grid(p.page).ok_or(Reject::InactivePage)?;
+        let size = def.footprint(p.turn);
+        if p.turn > 3
+            || (0..2).any(|axis| {
+                p.cell[axis]
+                    .checked_add(size[axis])
+                    .is_none_or(|end| end > grid.size[axis])
+            })
+        {
+            return Err(Reject::OutOfBounds);
+        }
+        for item in &self.items {
+            let Some(other) = item.place else { continue };
+            if Some(item.id) == ignore || other.page != p.page {
+                continue;
+            }
+            let bounds = self.definitions[&item.kind].footprint(other.turn);
+            if (0..2).all(|a| {
+                p.cell[a] < other.cell[a] + bounds[a] && other.cell[a] < p.cell[a] + size[a]
+            }) {
+                return Err(Reject::Occupied);
+            }
+        }
+        Ok(())
+    }
+
+    fn space(&self, kind: DefinitionId, page: Page) -> Result<Place, Reject> {
+        let grid = self.grid(page).ok_or(Reject::InactivePage)?;
+        let def = self.definitions[&kind];
+        for turn in 0..=u8::from(def.size[0] != def.size[1]) {
+            let [w, h] = def.footprint(turn);
+            let [cols, rows] = grid.size;
+            if w > cols || h > rows {
+                continue;
+            }
+            for y in 0..=rows - h {
+                for x in 0..=cols - w {
+                    let p = Place {
+                        page,
+                        cell: [x, y],
+                        turn,
+                    };
+                    if self.check(None, def, p).is_ok() {
+                        return Ok(p);
+                    }
+                }
+            }
+        }
+        Err(Reject::Full)
+    }
+
+    fn carried_space(&self, kind: DefinitionId, exclude: Option<Page>) -> Result<Place, Reject> {
+        let mut pages = [None; MAX_PAGES];
+        for (i, (_, grid)) in self.worn().enumerate() {
+            pages[i] = Some(grid.page);
+        }
+        pages.sort_unstable();
+        std::iter::once(self.hands.page)
+            .chain(pages.into_iter().flatten())
+            .filter(|&p| Some(p) != exclude)
+            .find_map(|p| self.space(kind, p).ok())
+            .ok_or(Reject::Full)
+    }
+
+    fn index(&self, id: ItemId) -> Result<usize, Reject> {
+        self.items
+            .iter()
+            .position(|i| i.id == id)
+            .ok_or(Reject::UnknownItem)
+    }
+
+    /// Validate first. An identical placement is an acknowledged no-op.
+    pub fn apply(&mut self, expected: u64, action: Action) -> Result<ItemId, Reject> {
+        if self.revision != expected {
+            return Err(Reject::Stale);
+        }
+        let next = self.revision.checked_add(1).ok_or(Reject::Full)?;
+        let id = match action {
+            Action::Move(id, to) => {
+                self.can_move(id, to)?;
+                let idx = self.index(id)?;
+                if self.items[idx].place == Some(to) {
+                    return Ok(id);
+                }
+                self.items[idx].place = Some(to);
+                id
+            }
+            Action::Transfer(id, page) => {
+                let idx = self.index(id)?;
+                let item = self.items[idx];
+                let from = item.place.ok_or(Reject::InvalidData)?;
+                if from.page == page {
+                    return Ok(id);
+                }
+                let to = if page == self.hands.page && from.page == self.nearby.page {
+                    self.carried_space(item.kind, None)?
+                } else {
+                    self.space(item.kind, page)?
+                };
+                self.items[idx].place = Some(to);
+                id
+            }
+            Action::Give(kind) => {
+                let def = self.definition(kind).ok_or(Reject::UnknownDefinition)?;
+                if self.items.len() >= MAX_ITEMS {
+                    return Err(Reject::Full);
+                }
+                let place = if def.storage.is_some_and(|g| self.grid(g.page).is_none()) {
+                    None
+                } else {
+                    Some(self.carried_space(kind, None)?)
+                };
+                let id = self.next_id;
+                self.next_id = id.checked_add(1).ok_or(Reject::Full)?;
+                self.items.push(Item { id, kind, place });
+                id
+            }
+            Action::Wear(id) => {
+                let idx = self.index(id)?;
+                let item = self.items[idx];
+                let slot = self.definitions[&item.kind]
+                    .storage
+                    .ok_or(Reject::NotWearable)?;
+                if item.place.is_none() {
+                    return Ok(id);
+                }
+                if self.grid(slot.page).is_some() {
+                    return Err(Reject::Occupied);
+                }
+                self.items[idx].place = None;
+                id
+            }
+            Action::Remove(id) => {
+                // Resize-to-zero discards displaced contents in the SDK. Until
+                // world drops exist, stage them in Nearby with all-or-none commit.
+                let idx = self.index(id)?;
+                let item = self.items[idx];
+                if item.place.is_some() {
+                    return Err(Reject::NotWearable);
+                }
+                let slot = self.definitions[&item.kind]
+                    .storage
+                    .ok_or(Reject::NotWearable)?;
+                let mut draft = self.clone();
+                for i in 0..draft.items.len() {
+                    let current = draft.items[i];
+                    if current.place.is_some_and(|p| p.page == slot.page) {
+                        let place = draft.space(current.kind, self.nearby.page)?;
+                        draft.items[i].place = Some(place);
+                    }
+                }
+                let place = draft
+                    .carried_space(item.kind, Some(slot.page))
+                    .or_else(|_| draft.space(item.kind, self.nearby.page))?;
+                draft.items[idx].place = Some(place);
+                self.items = draft.items;
+                id
+            }
+        };
+        self.revision = next;
+        Ok(id)
+    }
+}
+
+#[cfg(test)]
+mod tests;

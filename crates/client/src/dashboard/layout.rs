@@ -1,0 +1,174 @@
+//! SDK c8f74c43 PlayerDashboardInventoryUI:129-175,1814-1910,2556-2754.
+//! Pixel geometry shared by picking and painting.
+use super::*;
+
+pub(super) fn rect(x: f32, y: f32, width: f32, height: f32) -> Rect {
+    Rect {
+        x,
+        y,
+        width,
+        height,
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(super) struct Section {
+    pub grid: Grid,
+    pub owner: Option<ItemId>,
+    pub header: Rect,
+    pub body: Rect,
+    column: usize,
+}
+
+#[derive(Default)]
+pub(super) struct Layout {
+    pub scale: f32,
+    pub cell: f32,
+    pub size: [f32; 2],
+    pub sections: Vec<Section>,
+    pub scroll: [f32; 2],
+    pub limit: [f32; 2],
+    pub split: bool,
+}
+impl Layout {
+    pub fn new(size: [u32; 2], scale: f32, inv: &Inventory) -> Self {
+        let [w, h] = size.map(|x| x.max(1) as f32);
+        let widest = inv
+            .storage_grids()
+            .map(|g| g.size[0])
+            .chain([inv.hands().size[0], inv.nearby().size[0]])
+            .max()
+            .unwrap();
+        let grid = f32::from(widest) * 50.;
+        let scale = scale.min(w / (480. + grid)).min(h / 540.);
+        let split = w >= 1350. && w / scale >= 480. + 2. * grid;
+        let mut layout = Self {
+            scale,
+            size: [w, h],
+            cell: 50. * scale,
+            split,
+            ..Self::default()
+        };
+        layout.rebuild(inv);
+        layout
+    }
+    pub fn visible(&self, r: Rect) -> bool {
+        r.y >= self.top() - 0.1 && r.y + r.height <= self.bottom() + 0.1
+    }
+    pub fn top(&self) -> f32 {
+        80. * self.scale
+    }
+    pub fn bottom(&self) -> f32 {
+        self.size[1] - 20. * self.scale
+    }
+    pub fn rebuild(&mut self, inv: &Inventory) {
+        self.sections.clear();
+        let s = self.scale;
+        let width = if self.split {
+            (self.size[0] - 470. * s) * 0.5
+        } else {
+            self.size[0] - 460. * s
+        };
+        let mut cursor = [self.top(); 2];
+        let mut push = |grid: Grid, owner, column: usize| {
+            let x = 440. * s + column as f32 * (width + 10. * s);
+            let y = cursor[column];
+            let [w, h] = grid.size.map(|n| f32::from(n) * self.cell);
+            let header = rect(x, y, width, 60. * s);
+            let body = rect(x, y + 70. * s, w, h);
+            self.sections.push(Section {
+                grid,
+                owner,
+                header,
+                body,
+                column,
+            });
+            // Original grids allocate an additional 30 px below the cells.
+            cursor[column] = body.y + h + 40. * s;
+        };
+        push(inv.hands(), None, 0);
+        let mut worn: Vec<_> = inv.worn().collect();
+        worn.sort_unstable_by_key(|(_, g)| g.page);
+        for (i, g) in worn {
+            push(g, Some(i.id), 0);
+        }
+        push(inv.nearby(), None, usize::from(self.split));
+        self.limit = cursor.map(|y| (y - self.bottom() - 30. * s).max(0.));
+        for n in 0..2 {
+            self.scroll[n] = self.scroll[n].min(self.limit[n]);
+        }
+        for sec in &mut self.sections {
+            sec.header.y -= self.scroll[sec.column];
+            sec.body.y -= self.scroll[sec.column];
+        }
+    }
+    pub fn wheel(&mut self, x: f32, lines: f32) {
+        let col = usize::from(self.split && x >= (self.size[0] + 410. * self.scale) * 0.5);
+        let old = self.scroll[col];
+        self.scroll[col] = (old - lines * self.cell).clamp(0., self.limit[col]);
+        for sec in self.sections.iter_mut().filter(|s| s.column == col) {
+            sec.body.y += old - self.scroll[col];
+            sec.header.y += old - self.scroll[col];
+        }
+    }
+    pub fn area(&self, p: Place, span: [u8; 2]) -> Option<Rect> {
+        let r = self.sections.iter().find(|s| s.grid.page == p.page)?.body;
+        let [x, y] = p.cell.map(|n| f32::from(n) * self.cell);
+        let [w, h] = span.map(|n| f32::from(n) * self.cell);
+        let gap = self.scale;
+        Some(rect(
+            r.x + x + gap,
+            r.y + y + gap,
+            w - gap * 2.,
+            h - gap * 2.,
+        ))
+    }
+    pub fn item(&self, i: Item, catalog: &Catalog) -> Option<Rect> {
+        let p = i.place?;
+        self.area(p, catalog[&i.kind].definition.footprint(p.turn))
+    }
+    pub fn placement(
+        &self,
+        cursor: [f32; 2],
+        span: [u8; 2],
+        grab: [f32; 2],
+        turn: u8,
+    ) -> Option<Place> {
+        if cursor[1] < self.top() || cursor[1] >= self.bottom() {
+            return None;
+        }
+        let s = self.sections.iter().find(|s| s.body.contains(cursor))?;
+        let mut cell = [0; 2];
+        for a in 0..2 {
+            let last = s.grid.size[a].checked_sub(span[a])?;
+            let origin = [s.body.x, s.body.y][a];
+            cell[a] = ((cursor[a] - origin) / self.cell - grab[a])
+                .round()
+                .clamp(0., f32::from(last)) as u8;
+        }
+        let place = Place {
+            page: s.grid.page,
+            cell,
+            turn,
+        };
+        self.visible(self.area(place, span)?).then_some(place)
+    }
+    pub fn context(&self, [x, y]: [f32; 2]) -> Rect {
+        let w = 230. * self.scale;
+        let h = 92. * self.scale;
+        rect(
+            x.min(self.size[0] - w).max(0.),
+            y.min(self.size[1] - h).max(0.),
+            w,
+            h,
+        )
+    }
+    pub fn chat(&self) -> [Rect; 3] {
+        let s = self.scale;
+        [
+            rect(10. * s, 220. * s, 100. * s, 30. * s),
+            rect(110. * s, 220. * s, 500. * s, 30. * s),
+            rect(610. * s, 220. * s, 30. * s, 30. * s),
+        ]
+    }
+}
