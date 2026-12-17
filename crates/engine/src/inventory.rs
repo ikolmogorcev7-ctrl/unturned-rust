@@ -76,6 +76,15 @@ pub enum Action {
     Give(DefinitionId),
 }
 
+/// One committed allocation of consecutive instance IDs. Carried includes
+/// clothing that went directly into a free equipment slot.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Grant {
+    pub first_id: ItemId,
+    pub carried: u16,
+    pub dropped: u16,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Inventory {
     hands: Grid,
@@ -318,12 +327,86 @@ impl Inventory {
             .ok_or(Reject::UnknownItem)
     }
 
-    /// Validate first. An identical placement is an acknowledged no-op.
-    pub fn apply(&mut self, expected: u64, action: Action) -> Result<ItemId, Reject> {
+    fn next_revision(&self, expected: u64) -> Result<u64, Reject> {
         if self.revision != expected {
             return Err(Reject::Stale);
         }
-        let next = self.revision.checked_add(1).ok_or(Reject::Full)?;
+        self.revision.checked_add(1).ok_or(Reject::Full)
+    }
+
+    /// Issue identical items as a single transaction. Only explicit grants
+    /// spill to Nearby. A failed transfer from the ground stays on the ground.
+    pub fn give_or_drop(
+        &mut self,
+        expected: u64,
+        kind: DefinitionId,
+        quantity: u16,
+    ) -> Result<Grant, Reject> {
+        let next = self.next_revision(expected)?;
+        let grant = self.insert_items(kind, quantity, Some(self.nearby.page))?;
+        self.revision = next;
+        Ok(grant)
+    }
+
+    fn insert_items(
+        &mut self,
+        kind: DefinitionId,
+        quantity: u16,
+        overflow: Option<Page>,
+    ) -> Result<Grant, Reject> {
+        if quantity == 0 {
+            return Err(Reject::InvalidData);
+        }
+        if self.definition(kind).is_none() {
+            return Err(Reject::UnknownDefinition);
+        }
+        let start = self.items.len();
+        if usize::from(quantity) > MAX_ITEMS - start {
+            return Err(Reject::Full);
+        }
+        let first_id = self.next_id;
+        let end = first_id
+            .checked_add(u32::from(quantity))
+            .ok_or(Reject::Full)?;
+        let mut dropped = 0;
+        let result = (first_id..end).try_for_each(|id| {
+            // Once one copy fails to fit, subsequent identical copies can
+            // skip the personal grids. They can only go to the overflow page.
+            if dropped == 0 {
+                match self.auto_place(kind) {
+                    Ok(place) => {
+                        self.items.push(Item { id, kind, place });
+                        return Ok(());
+                    }
+                    Err(Reject::Full) => {}
+                    Err(other) => return Err(other),
+                }
+            }
+            let place = self.space(kind, overflow.ok_or(Reject::Full)?)?;
+            self.items.push(Item {
+                id,
+                kind,
+                place: Some(place),
+            });
+            dropped += 1;
+            Ok(())
+        });
+        if let Err(why) = result {
+            // Only the new tail changed. Do not consume IDs or a revision.
+            self.items.truncate(start);
+            return Err(why);
+        }
+        self.next_id = end;
+        Ok(Grant {
+            first_id,
+            carried: quantity - dropped,
+            dropped,
+        })
+    }
+
+    /// Validate first. An identical placement is an acknowledged no-op.
+    pub fn apply(&mut self, expected: u64, action: Action) -> Result<ItemId, Reject> {
+        let next = self.next_revision(expected)?;
         let id = match action {
             Action::Move(id, to) => {
                 self.can_move(id, to)?;
@@ -351,16 +434,7 @@ impl Inventory {
                 self.items[idx].place = to;
                 id
             }
-            Action::Give(kind) => {
-                if self.items.len() >= MAX_ITEMS {
-                    return Err(Reject::Full);
-                }
-                let place = self.auto_place(kind)?;
-                let id = self.next_id;
-                self.next_id = id.checked_add(1).ok_or(Reject::Full)?;
-                self.items.push(Item { id, kind, place });
-                id
-            }
+            Action::Give(kind) => self.insert_items(kind, 1, None)?.first_id,
             Action::Wear(id) => {
                 let idx = self.index(id)?;
                 let item = self.items[idx];

@@ -290,3 +290,67 @@ fn pickup_with_no_space_and_drop_to_full_ground_are_atomic() {
     reject(&mut inv, Action::Transfer(2, 2), Reject::Full);
     reject(&mut inv, Action::Transfer(1, 8), Reject::Full);
 }
+
+#[test]
+fn grant_uses_personal_storage_then_ground_in_a_single_revision() {
+    let mut inv = seed([8, 5]);
+    let issued = inv.give_or_drop(0, 2, 16).unwrap();
+    assert_eq!(
+        issued,
+        Grant {
+            first_id: 3,
+            carried: 12,
+            dropped: 4
+        }
+    );
+    assert_eq!(inv.revision(), 1);
+    assert_eq!(inv.items().len(), 18);
+    for id in 3..19 {
+        let place = inv.item(id).unwrap().place.unwrap();
+        assert_eq!(place.page, if id < 15 { 2 } else { 8 });
+        assert_eq!(inv.can_move(id, place), Ok(()));
+    }
+    let before = inv.clone();
+    assert_eq!(inv.give_or_drop(0, 2, 1), Err(Reject::Stale));
+    assert_eq!(inv, before);
+    let extra = inv.give_or_drop(1, 1, 1).unwrap();
+    assert_eq!((extra.first_id, extra.carried, extra.dropped), (19, 0, 1));
+    assert_eq!(inv.item(19).unwrap().place.unwrap().page, 8);
+}
+
+#[test]
+fn grant_equips_only_the_first_copy_and_uses_the_new_bag() {
+    let mut inv = seed([8, 5]);
+    let grant = inv.give_or_drop(0, 3, 2).unwrap();
+    assert_eq!(grant.carried, 2);
+    assert_eq!(inv.worn().count(), 1);
+    assert!(inv.item(grant.first_id).unwrap().place.is_none());
+    assert!(inv.item(grant.first_id + 1).unwrap().place.is_some());
+    let goods = inv.give_or_drop(1, 2, 15).unwrap();
+    assert_eq!((goods.carried, goods.dropped), (14, 1));
+    assert_eq!(
+        inv.item(goods.first_id + 13).unwrap().place.unwrap().page,
+        3
+    );
+}
+
+#[test]
+fn failed_grant_never_leaves_a_partial_batch_or_consumes_ids() {
+    let mut inv = seed([1, 1]);
+    let before = inv.clone();
+    for (kind, count, expected) in [
+        (2, 0, Reject::InvalidData),
+        (77, 1, Reject::UnknownDefinition),
+        (2, u16::MAX, Reject::Full),
+        (2, 14, Reject::Full),
+        (3, 10, Reject::Full),
+    ] {
+        assert_eq!(inv.give_or_drop(0, kind, count), Err(expected));
+        assert_eq!(inv, before);
+    }
+    assert_eq!(inv.give_or_drop(0, 2, 13).unwrap().first_id, 3);
+    inv.next_id = u32::MAX - 1;
+    let full = inv.clone();
+    assert_eq!(inv.give_or_drop(1, 2, 2), Err(Reject::Full));
+    assert_eq!(inv, full);
+}

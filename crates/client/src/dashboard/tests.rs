@@ -134,23 +134,17 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
     assert_eq!(p.chat.history.back().unwrap(), "[World] Привет");
     assert_eq!(p.mode, Mode::Closed);
     p.set_mode(Mode::Chat);
-    p.chat.append(" @Give 22 ");
+    p.chat.append(" /I 22 ");
     p.key(Enter, None, false);
     assert_eq!(p.state.items().len(), 4);
     assert_eq!(p.state.item(4).unwrap().kind, 22);
     p.set_mode(Mode::Chat);
     p.key(ArrowUp, None, false);
-    assert_eq!(p.chat.text, "@Give 22");
+    assert_eq!(p.chat.text, "/I 22");
     p.key(Escape, None, false);
     assert_eq!(p.state.revision(), 1);
     for bad in [
-        "@give",
-        "@give -1",
-        "@give 0",
-        "@give 65536",
-        "@give 22 2",
-        "@give 99",
-        "@foo 21",
+        "/i", "/i -1", "/i 0", "/i 65536", "/i 22 0", "/i 99", "@give 22", "@foo 21",
     ] {
         p.set_mode(Mode::Chat);
         p.chat.append(bad);
@@ -165,9 +159,11 @@ fn chat_auto_wear_updates_geometry_before_reopening() {
     let mut p = panel();
     p.apply(0, Action::Remove(3));
     p.set_mode(Mode::Chat);
-    p.chat.append("@give 23");
+    p.chat.append("/i 23 2");
     p.submit();
     assert_eq!(p.layout.sections[1].owner, Some(4));
+    assert!(p.state.item(5).unwrap().place.is_some());
+    assert_eq!(p.chat.history.back().unwrap(), "Received Bag [23] x2");
 }
 
 #[test]
@@ -542,4 +538,62 @@ fn card_covers_tab_hits_but_leaves_exposed_tabs_operable() {
     press(&mut p, 1140., 35.);
     assert_eq!(p.motion.selected, 3);
     assert!(p.context.is_none());
+}
+
+#[test]
+fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
+    let mut p = panel();
+    p.set_mode(Mode::Chat);
+    p.chat.append(" /i   22  42 ");
+    press(&mut p, 625., 230.);
+    assert_eq!(p.mode, Mode::Closed);
+    assert_eq!(p.state.revision(), 1);
+    assert_eq!(p.state.items().len(), 45);
+    assert_eq!(
+        p.chat.history.back().unwrap(),
+        "Bottle [22]  Inventory: 40  Nearby: 2"
+    );
+    assert_eq!(p.layout.sections.last().unwrap().grid.size[1], 3);
+    assert!(p.space_until.is_none());
+    p.set_mode(Mode::Chat);
+    p.key(ArrowUp, None, false);
+    assert_eq!(p.chat.text, "/i   22  42");
+    let before = p.state.clone();
+    p.key(Enter, None, false);
+    assert_eq!(p.state, before);
+    assert!(p.space_until.is_some());
+    p.set_mode(Mode::Chat);
+    p.chat.append("/i 22");
+    p.key(NumpadEnter, None, false);
+    assert_eq!(
+        p.chat.history.back().unwrap(),
+        "Bottle [22]  Inventory: 0  Nearby: 1"
+    );
+    assert_eq!(p.state.items().len(), 46);
+    assert!(p.space_until.is_none());
+}
+
+#[test]
+fn item_command_accepts_only_positive_decimal_id_and_optional_quantity() {
+    assert_eq!(item_command("/i 14"), Some((14, 1)));
+    assert_eq!(item_command(" /I 14 003 "), Some((14, 3)));
+    for bad in [
+        "@give 14",
+        "@give 14 3",
+        "/item 14",
+        "/i",
+        "/i 0",
+        "/i -1",
+        "/i +14",
+        "/i 65536",
+        "/i 14 0",
+        "/i 14 -3",
+        "/i 14 +2",
+        "/i 14 1.5",
+        "/i 14 65536",
+        "/i 14 2 3",
+        "/i 14/2",
+    ] {
+        assert_eq!(item_command(bad), None, "{bad}");
+    }
 }

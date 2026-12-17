@@ -186,17 +186,24 @@ impl Chat {
     }
 }
 
-fn give_id(text: &str) -> Option<DefinitionId> {
+const ITEM_USAGE: &str = "Usage: /i <ID> [quantity]";
+
+fn item_command(text: &str) -> Option<(DefinitionId, u16)> {
+    fn positive(token: &str) -> Option<u16> {
+        if !token.bytes().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        token.parse().ok().filter(|n| *n > 0)
+    }
     let mut parts = text.split_ascii_whitespace();
-    if !parts.next()?.eq_ignore_ascii_case("@give") {
+    if !parts.next()?.eq_ignore_ascii_case("/i") {
         return None;
     }
-    let id = parts.next()?;
-    (parts.next().is_none() && id.bytes().all(|b| b.is_ascii_digit()))
-        .then(|| id.parse().ok())
-        .flatten()
-        .filter(|n| *n > 0)
+    let id = positive(parts.next()?)?;
+    let quantity = positive(parts.next().unwrap_or("1"))?;
+    parts.next().is_none().then_some((id, quantity))
 }
+
 fn reason(err: Reject) -> &'static str {
     match err {
         Reject::Occupied => "Space occupied",
@@ -311,23 +318,31 @@ impl Panel {
     }
     fn submit(&mut self) {
         let raw = self.chat.text.trim();
-        if raw.starts_with('@') {
+        if raw.starts_with(['/', '@']) {
             self.chat.last_command = raw.to_owned();
-            let response = if let Some(id) = give_id(raw) {
-                match self.state.apply(self.state.revision(), Action::Give(id)) {
-                    Ok(_) => {
+            let response = if let Some((id, quantity)) = item_command(raw) {
+                match self.state.give_or_drop(self.state.revision(), id, quantity) {
+                    Ok(grant) => {
                         self.layout.rebuild(&self.state);
-                        format!("Received {} [{}]", self.catalog[&id].name, id)
+                        self.space_until = None;
+                        let name = &self.catalog[&id].name;
+                        if grant.dropped == 0 {
+                            format!("Received {name} [{id}] x{quantity}")
+                        } else {
+                            format!(
+                                "{name} [{id}]  Inventory: {}  Nearby: {}",
+                                grant.carried, grant.dropped
+                            )
+                        }
                     }
                     Err(Reject::Full) => {
                         self.missing_space(Instant::now());
-                        self.set_mode(Mode::Closed);
-                        return;
+                        "No items issued. Try a smaller quantity.".into()
                     }
                     Err(e) => format!("{} [{}]", reason(e), id),
                 }
             } else {
-                "Usage: @give <ID>".into()
+                ITEM_USAGE.into()
             };
             self.chat.message(response);
         } else if !raw.is_empty() {
