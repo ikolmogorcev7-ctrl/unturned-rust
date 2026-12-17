@@ -2,7 +2,9 @@
 
 ## Рабочее состояние — 17 декабря 2026
 
-Действующий запуск `D:\UnturnedRust\releases\prompt-center-6bcda5f\play.cmd`. [Версия и хеши](reports/2026-12-17-prompt-center.json). Файлы player и ui совпадают с ladder-hint-3958059. Карта, банк звуков и таблицы поверхностей прежние. Для отката сохранены весь ladder-hint-3958059 и предыдущий CMD в previous-launch.cmd. Подготовка данных [описана отдельно](reports/2026-12-17-ladder-hint.md).
+Действующий запуск `D:\UnturnedRust\releases\inventory-4277a5a\play.cmd`. [Версия и хеши](reports/2026-12-17-inventory-chat.json). Прежний prompt-center-6bcda5f и команда previous-launch.cmd сохранены. Файлы player и ui, карта, банк звуков и таблицы поверхностей прежние. Зависимость ab_glyph 0.2.32 уже была в Cargo.lock. Теперь клиент использует её напрямую для масок символов при загрузке.
+
+Локальные inventory/inventory.json и inventory/inventory.ttf создаёт PowerShell-скрипт [new-inventory-profile.ps1](../tools/local-launch/new-inventory-profile.ps1). Параметры `-Sdk` для корня предоставленного SDK, `-Items` для Bundles/Items локальной установки и `-Destination` для новой папки в outputs агента на D. Результат привязывается к `--inventory-profile` и `--inventory-profile-sha256` вместе с темой и профилем игрока. Повторная сборка профиля дала идентичные байты. Использовать [предыдущие инструкции](reports/2026-12-17-ladder-hint.md) для файлов темы.
 
 ## Рабочее состояние — 16 декабря 2026
 
