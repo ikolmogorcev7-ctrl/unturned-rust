@@ -2,18 +2,18 @@
 //! rows allocated only through the lowest occupied cell.
 use super::*;
 
-const _: () = assert!(MAX_SIDE <= u16::BITS as u16);
+const _: () = assert!(MAX_SIDE <= u16::BITS);
 
 pub(super) struct GroundSlots {
     grid: Grid,
     def: Definition,
     rows: Vec<u16>,
     turn: u8,
-    row: u16,
+    row: u32,
 }
 
-fn mask(x: u16, width: u16) -> u16 {
-    (u16::MAX >> (u16::BITS as u16 - width)) << x
+fn mask(x: u32, width: u32) -> u16 {
+    (u16::MAX >> (u16::BITS - width)) << x
 }
 
 impl GroundSlots {
@@ -36,12 +36,12 @@ impl GroundSlots {
         slots
     }
 
-    fn occupy(&mut self, y: u16, h: u16, bits: u16) {
-        let end = usize::from(y + h);
+    fn occupy(&mut self, y: u32, h: u32, bits: u16) {
+        let end = (y + h) as usize;
         if self.rows.len() < end {
             self.rows.resize(end, 0);
         }
-        for row in &mut self.rows[usize::from(y)..end] {
+        for row in &mut self.rows[y as usize..end] {
             *row |= bits;
         }
     }
@@ -56,8 +56,8 @@ impl GroundSlots {
                     let occupied = self
                         .rows
                         .iter()
-                        .skip(usize::from(y))
-                        .take(usize::from(h))
+                        .skip(y as usize)
+                        .take(h as usize)
                         .fold(0u16, |bits, row| bits | row);
                     for x in 0..=cols - w {
                         let bits = mask(x, w);

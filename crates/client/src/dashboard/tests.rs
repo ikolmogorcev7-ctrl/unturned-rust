@@ -338,7 +338,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_after_pickup() {
     for x in 0..8 {
         for y in 0..3 {
             items.push(Item {
-                id: 10 + u32::from(x) * 3 + u32::from(y),
+                id: 10 + x * 3 + y,
                 kind: 22,
                 place: Some(Place {
                     page: 8,
@@ -692,5 +692,64 @@ fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
         assert!(p.scrolling.is_none());
         assert!(!p.rotating);
         assert_eq!(p.state.revision(), 1);
+    }
+}
+
+#[test]
+fn chat_counts_existing_items_towards_the_session_cap() {
+    let mut p = panel();
+    for (command, count, revision) in [
+        ("/i 22 16382", 3, 0),
+        ("/i 22 16381", 16_384, 1),
+        ("/i 22", 16_384, 1),
+    ] {
+        p.set_mode(Mode::Chat);
+        p.chat.append(command);
+        p.key(Enter, None, false);
+        assert_eq!(p.state.items().len(), count);
+        assert_eq!(p.state.revision(), revision);
+        assert_eq!(p.space_until.is_some(), command != "/i 22 16381");
+    }
+    assert_eq!(p.state.worn().count(), 1);
+    assert_eq!(p.state.item(16_384).unwrap().place.unwrap().page, 8);
+}
+
+#[test]
+fn scrolling_and_placement_reach_ground_rows_past_u16() {
+    let mut p = panel();
+    let entry = p.catalog.get_mut(&21).unwrap();
+    entry.definition.size = [1, 8];
+    let mut inv = Inventory::new(
+        Grid {
+            page: 2,
+            size: [1, 1],
+        },
+        Grid {
+            page: 8,
+            size: [1, 3],
+        },
+        [entry.definition],
+        Vec::new(),
+    )
+    .unwrap()
+    .with_growing_nearby();
+    inv.give_or_drop(0, 21, 16_384).unwrap();
+    p.state = inv;
+    for size in [[1280, 720], [3440, 1440]] {
+        p.layout = Layout::new(size, 1., &p.state);
+        let col = usize::from(p.layout.split);
+        let bar = p.layout.scrollbar(col).unwrap();
+        p.layout
+            .drag_scroll(col, bar.track.y + bar.track.height, 0.);
+        let last = p.state.item(16_384).unwrap();
+        let r = p.layout.item(last, &p.catalog).unwrap();
+        assert!(p.layout.visible(r));
+        let cursor = [r.x + 24., r.y + 24.];
+        assert_eq!(
+            p.layout.placement(cursor, [1, 8], [0.5, 0.5], 0),
+            last.place
+        );
+        p.cursor = Some(cursor);
+        assert_eq!(p.hover(), Some(last.id));
     }
 }

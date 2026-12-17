@@ -12,7 +12,7 @@ impl Panel {
             let height = self.catalog[&self.state.item(d.id).unwrap().kind]
                 .definition
                 .footprint(d.turn)[1];
-            d.grab = [f32::from(height) - d.grab[1], d.grab[0]];
+            d.grab = [height as f32 - d.grab[1], d.grab[0]];
             d.turn = (d.turn + 1) % 4;
         }
     }

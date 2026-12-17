@@ -1,5 +1,5 @@
 use super::*;
-fn at(page: Page, x: u16, y: u16, turn: u8) -> Place {
+fn at(page: Page, x: u32, y: u32, turn: u8) -> Place {
     Place {
         page,
         cell: [x, y],
@@ -183,7 +183,7 @@ fn timing() {
         .unwrap();
     let start = std::time::Instant::now();
     for i in 0..100_000 {
-        let p = at(8, (i % 2) as u16, 0, 0);
+        let p = at(8, (i % 2) as u32, 0, 0);
         std::hint::black_box(inv.apply(inv.revision(), Action::Move(1, p))).unwrap();
     }
     eprintln!(
@@ -408,4 +408,36 @@ fn ground_row_mask_handles_full_width_and_rejects_impossible_shapes() {
         Err(Reject::Full)
     );
     assert_eq!(narrow, before);
+}
+
+#[test]
+fn full_local_budget_fits_a_single_column_of_tallest_items() {
+    let mut inv = Inventory::new(
+        grid(2, [1, 1]),
+        grid(8, [1, 3]),
+        [def(1, [1, MAX_SIDE])],
+        Vec::new(),
+    )
+    .unwrap()
+    .with_growing_nearby();
+    assert_eq!(MAX_LOCAL_ITEMS, 16_384);
+    let grant = inv.give_or_drop(0, 1, 16_384).unwrap();
+    assert_eq!((grant.carried, grant.dropped), (0, 16_384));
+    for (index, item) in inv.items().iter().enumerate() {
+        assert_eq!(item.place, Some(at(8, 0, index as u32 * MAX_SIDE, 0)));
+    }
+    let last = inv.items().last().unwrap();
+    assert_eq!(last.place.unwrap().cell[1], 262_128);
+    assert_eq!(inv.can_move(last.id, last.place.unwrap()), Ok(()));
+    assert_eq!(
+        inv.can_move(last.id, at(8, 0, 262_129, 0)),
+        Err(Reject::OutOfBounds)
+    );
+    assert_eq!(
+        inv.can_move(last.id, at(8, 0, u32::MAX, 0)),
+        Err(Reject::OutOfBounds)
+    );
+    let before = inv.clone();
+    assert_eq!(inv.give_or_drop(1, 1, 1), Err(Reject::Full));
+    assert_eq!(inv, before);
 }

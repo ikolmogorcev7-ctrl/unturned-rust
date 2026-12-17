@@ -106,12 +106,10 @@ impl Canvas<'_> {
         }
     }
 
-    pub(super) fn condition(&mut self, p: &Panel, id: ItemId, b: Rect, header: bool) {
-        let Some(model) = &p.portrait else { return };
-        if !p.has_quality(id) {
+    pub(super) fn condition(&mut self, p: &Panel, value: Option<u8>, b: Rect, header: bool) {
+        let (Some(model), Some(value)) = (&p.portrait, value) else {
             return;
-        }
-        let value = p.condition.get(&id).copied().unwrap_or(100);
+        };
         let color = quality(value);
         let s = self.s;
         let small = !header && b.width.min(b.height) <= 50. * s;

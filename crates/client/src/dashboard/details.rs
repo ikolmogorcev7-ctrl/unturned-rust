@@ -118,9 +118,12 @@ impl Panel {
                 && self.catalog[&i.kind].details.usable
         })
     }
-    pub(super) fn has_quality(&self, id: ItemId) -> bool {
-        let e = &self.catalog[&self.state.item(id).unwrap().kind];
-        e.definition.storage.is_some() || e.details.water != 0 || self.condition.contains_key(&id)
+    // Drawing already resolved this entry. Scanning every ground item by
+    // instance ID for each visible icon would multiply the cost of scrolling.
+    pub(super) fn item_quality(&self, id: ItemId, entry: &Entry) -> Option<u8> {
+        self.condition.get(&id).copied().or_else(|| {
+            (entry.definition.storage.is_some() || entry.details.water != 0).then_some(100)
+        })
     }
     pub(super) fn quick_transfer(&self, id: ItemId) -> Action {
         let page = self.state.item(id).unwrap().place.unwrap().page;

@@ -7,13 +7,17 @@ use std::collections::BTreeMap;
 pub type ItemId = u32;
 pub type DefinitionId = u16;
 pub type Page = u8;
-pub type Size = [u16; 2];
+pub type Size = [u32; 2];
 
 // Bounds keep first-fit scans finite and cap the working copy for a bulk move.
 pub const MAX_ITEMS: usize = 256;
-pub const MAX_SIDE: u16 = 16;
-/// Budget even for a single column of maximum-height drops.
-pub const MAX_LOCAL_ITEMS: usize = u16::MAX as usize / MAX_SIDE as usize;
+pub const MAX_SIDE: u32 = 16;
+/// Shared session budget for worn, carried and ground items. The input
+/// profile retains its smaller validation limit (MAX_ITEMS).
+pub const MAX_LOCAL_ITEMS: usize = 16 * 1024;
+/// Even a single column of maximum-height drops must fit at the item cap.
+/// Bound the row mask as well, including explicit placements on the ground.
+const MAX_LOCAL_ROWS: u32 = MAX_LOCAL_ITEMS as u32 * MAX_SIDE;
 pub const MAX_PAGES: usize = 16;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
@@ -173,7 +177,7 @@ impl Inventory {
     /// Enable scrollable ground after validating the bounded source profile.
     /// The height is a coordinate limit. No empty cells are allocated.
     pub fn with_growing_nearby(mut self) -> Self {
-        self.nearby.size[1] = u16::MAX;
+        self.nearby.size[1] = MAX_LOCAL_ROWS;
         self.item_limit = MAX_LOCAL_ITEMS;
         self
     }

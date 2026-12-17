@@ -276,9 +276,9 @@ impl Canvas<'_> {
                 if let Some(id) = sec.owner {
                     let e = &p.catalog[&p.state.item(id).unwrap().kind];
                     self.title(r, &e.name, e.rarity().ink());
-                    let [a, b] = e.definition.size.map(|v| f32::from(v) * 25. * s);
+                    let [a, b] = e.definition.size.map(|v| v as f32 * 25. * s);
                     self.icon(rect(r.x + 5. * s, r.y + (r.height - b) * 0.5, a, b), e, 0);
-                    self.condition(p, id, r, true);
+                    self.condition(p, p.item_quality(id, e), r, true);
                 } else {
                     self.title(
                         r,
@@ -292,14 +292,14 @@ impl Canvas<'_> {
                 }
             }
             // The ground can extend far below the viewport after a large grant.
-            let first = ((p.layout.top() - sec.body.y) / cell).floor() as u16;
-            let end = ((p.layout.bottom() - sec.body.y) / cell).ceil() as u16;
+            let first = ((p.layout.top() - sec.body.y) / cell).floor() as u32;
+            let end = ((p.layout.bottom() - sec.body.y) / cell).ceil() as u32;
             for y in first..end.min(sec.grid.size[1]) {
                 for x in 0..sec.grid.size[0] {
                     let b = inset(
                         rect(
-                            sec.body.x + f32::from(x) * cell,
-                            sec.body.y + f32::from(y) * cell,
+                            sec.body.x + x as f32 * cell,
+                            sec.body.y + y as f32 * cell,
                             cell,
                             cell,
                         ),
@@ -336,13 +336,14 @@ impl Canvas<'_> {
                 && visible(r)
                 && p.drag.is_none_or(|d| d.id != item.id)
             {
+                let entry = &p.catalog[&item.kind];
                 self.card(
                     r,
-                    &p.catalog[&item.kind],
+                    entry,
                     item.place.unwrap().turn,
                     hot == Some(item.id) && p.drag.is_none(),
                 );
-                self.condition(p, item.id, r, false);
+                self.condition(p, p.item_quality(item.id, entry), r, false);
                 if let Some(hotkey) = p.quick.key(item.id) {
                     self.shaded(
                         rect(r.x + r.width - 23. * s, r.y + 2. * s, 20. * s, 14. * s),
@@ -372,7 +373,7 @@ impl Canvas<'_> {
                 color[3] = 0.58;
                 self.fill(b, color, 6.);
             }
-            let [a, b] = span.map(|n| f32::from(n) * cell);
+            let [a, b] = span.map(|n| n as f32 * cell);
             self.card(
                 inset(
                     rect(c[0] - d.grab[0] * cell, c[1] - d.grab[1] * cell, a, b),

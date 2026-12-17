@@ -54,7 +54,7 @@ fn resolve_tiles(
             let &[x, y, w, h] = regions
                 .get(&format!("item_{id}"))
                 .ok_or_else(|| format!("Missing inventory art for {id}"))?;
-            if entry.definition.size.map(|v| u32::from(v) * 50) != [w, h] {
+            if entry.definition.size.map(|v| v * 50) != [w, h] {
                 return Err(format!("Incorrect inventory icon dimensions for {id}").into());
             }
             Ok((id, [x, y, w, h]))

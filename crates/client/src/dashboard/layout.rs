@@ -47,7 +47,7 @@ impl Layout {
             .chain([inv.hands().size[0], inv.nearby().size[0]])
             .max()
             .unwrap();
-        let grid = f32::from(widest) * 50.;
+        let grid = widest as f32 * 50.;
         let scale = scale.min(w / (490. + grid)).min(h / 540.);
         let split = w >= 1350. && w / scale >= 490. + 2. * grid;
         let mut layout = Self {
@@ -106,7 +106,7 @@ impl Layout {
         let mut push = |grid: Grid, owner, column: usize| {
             let x = 440. * s + column as f32 * (width + 10. * s);
             let y = cursor[column];
-            let [w, h] = grid.size.map(|n| f32::from(n) * self.cell);
+            let [w, h] = grid.size.map(|n| n as f32 * self.cell);
             let header = rect(x, y, width, 60. * s);
             let body = rect(x, y + 70. * s, w, h);
             self.sections.push(Section {
@@ -205,8 +205,8 @@ impl Layout {
     }
     pub fn area(&self, p: Place, span: Size) -> Option<Rect> {
         let r = self.sections.iter().find(|s| s.grid.page == p.page)?.body;
-        let [x, y] = p.cell.map(|n| f32::from(n) * self.cell);
-        let [w, h] = span.map(|n| f32::from(n) * self.cell);
+        let [x, y] = p.cell.map(|n| n as f32 * self.cell);
+        let [w, h] = span.map(|n| n as f32 * self.cell);
         let gap = self.scale;
         Some(rect(
             r.x + x + gap,
@@ -236,7 +236,7 @@ impl Layout {
             let origin = [s.body.x, s.body.y][a];
             cell[a] = ((cursor[a] - origin) / self.cell - grab[a])
                 .round()
-                .clamp(0., f32::from(last)) as u16;
+                .clamp(0., last as f32) as u32;
         }
         let place = Place {
             page: s.grid.page,

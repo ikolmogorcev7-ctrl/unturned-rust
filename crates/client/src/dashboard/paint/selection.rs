@@ -20,10 +20,10 @@ impl Canvas<'_> {
                 WHITE,
             );
         } else {
-            let edge = ((b.width - 10. * s) / f32::from(size[0]))
-                .min((b.height - 10. * s) / f32::from(size[1]));
+            let edge =
+                ((b.width - 10. * s) / size[0] as f32).min((b.height - 10. * s) / size[1] as f32);
             self.icon(
-                center(b, edge * f32::from(size[0]), edge * f32::from(size[1])),
+                center(b, edge * size[0] as f32, edge * size[1] as f32),
                 entry,
                 0,
             );
@@ -83,8 +83,7 @@ impl Canvas<'_> {
             line.y += 15. * s;
         }
         line.y += 12. * s;
-        if p.has_quality(id) {
-            let value = p.condition.get(&id).copied().unwrap_or(100);
+        if let Some(value) = p.item_quality(id, entry) {
             self.shaded(
                 line,
                 &format!("Quality: {value}%"),
