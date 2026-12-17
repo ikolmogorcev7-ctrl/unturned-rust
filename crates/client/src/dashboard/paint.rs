@@ -35,7 +35,7 @@ fn foreground() -> Ink {
 
 fn hint_rect(point: [f32; 2], size: [f32; 2], width: f32, scale: f32) -> Rect {
     let w = width.min(size[0]);
-    let h = (18. * scale).min(size[1]);
+    let h = (26. * scale).min(size[1]);
     let x = if point[0] > size[0] * 0.7 {
         point[0] - 10. * scale - w
     } else {
@@ -93,20 +93,23 @@ impl Canvas<'_> {
         self.list.push(sprite(self.size, area(r), region, ink, 0.));
     }
     fn panel(&mut self, r: Rect, hover: bool) {
-        self.panel_with_opacity(r, hover, 1.);
+        self.panel_tinted(r, hover, WHITE);
     }
-    fn panel_with_opacity(&mut self, r: Rect, hover: bool, opacity: f32) {
+    fn panel_tinted(&mut self, r: Rect, hover: bool, ink: Ink) {
         self.list.push(sprite(
             self.size,
             area(r),
             self.theme.style.buttons[usize::from(hover)],
-            [1., 1., 1., opacity],
+            ink,
             9. * self.s,
         ));
     }
     fn text(&mut self, r: Rect, msg: &str, color: Ink, scale: f32, align: f32) {
         let zoom = scale * self.s;
-        let mut x = r.x + (r.width - self.font.width(msg, zoom)).max(0.) * align;
+        let x = r.x + (r.width - self.font.width(msg, zoom)).max(0.) * align;
+        self.glyphs(r, msg, color, zoom, x, 0.);
+    }
+    fn glyphs(&mut self, r: Rect, msg: &str, color: Ink, zoom: f32, mut x: f32, tracking: f32) {
         // A single baseline and a fractional pen for the whole run. Rounding
         // the corner of each bounding box gives letters different baselines.
         let baseline = (r.y + r.height * 0.5 + self.font.baseline * zoom).round();
@@ -129,7 +132,7 @@ impl Canvas<'_> {
                 }
                 self.list.push(draw);
             }
-            x += g.advance * zoom;
+            x += g.advance * zoom + tracking;
         }
     }
     fn shaded(&mut self, r: Rect, msg: &str, ink: Ink, zoom: f32, align: f32) {
@@ -174,6 +177,43 @@ impl Canvas<'_> {
             0.,
         );
         self.text(b, text, ink, 1.1, 0.);
+    }
+    // Glazier Tooltip uses the default 12px face, 15 hundredths of an em
+    // between letters and 5px padding. Outline the glyphs, not the text box.
+    fn item_tooltip(&mut self, point: [f32; 2], text: &str, ink: Ink) {
+        let s = self.s;
+        let tracking = 12. * 0.15 * s;
+        let gaps = text.chars().count().saturating_sub(1);
+        let width = self.font.width(text, s) + tracking * gaps as f32;
+        let r = inset(hint_rect(point, self.size, width + 10. * s, s), 5. * s);
+        let black = [0., 0., 0., 1.];
+        // Font_Tooltip.mat: 0.2 face dilation and 0.2 outline width.
+        // Match their inner edge to the original stroke. Paint a softer
+        // underlay first so neighbouring outlines never cover the letters.
+        if text.chars().all(|c| self.font.get(c).distance_scale > 0.) {
+            for (dy, expand, sharpness) in [(0.5, 0.22_f32, 0.35), (0., 0.2 * 40. / 41., 1.)] {
+                let start = self.list.len();
+                let row = Rect {
+                    y: r.y + dy * s,
+                    ..r
+                };
+                self.glyphs(row, text, black, s, r.x, tracking);
+                for packet in &mut self.list[start..] {
+                    packet[10] = (f32::from_bits(packet[10]) * sharpness).to_bits();
+                    packet[16] = expand.to_bits();
+                }
+            }
+        } else {
+            // The TTF fallback has coverage only, including Cyrillic.
+            for (dx, dy) in [(-1., 0.), (1., 0.), (0., -1.), (0., 1.)] {
+                let row = Rect {
+                    y: r.y + dy * s,
+                    ..r
+                };
+                self.glyphs(row, text, black, s, r.x + dx * s, tracking);
+            }
+        }
+        self.glyphs(r, text, ink, s, r.x, tracking);
     }
     fn tooltip(&mut self, point: [f32; 2], text: &str) {
         let s = self.s;
@@ -241,7 +281,10 @@ impl Canvas<'_> {
     fn card(&mut self, p: &Panel, item: Item, b: Rect, turn: u8, layer: CardLayer) {
         let entry = &p.catalog[&item.kind];
         let (hot, opacity) = layer.style(p.drag.is_some());
-        self.panel_with_opacity(b, hot, opacity);
+        // The highlight sprite has a white rim and a black centre.
+        let mut tint = if hot { entry.rarity().ink() } else { WHITE };
+        tint[3] = opacity;
+        self.panel_tinted(b, hot, tint);
         self.icon(b, entry, turn, opacity);
         self.condition(p, entry.quality(item), b, false);
     }
@@ -422,27 +465,27 @@ impl Canvas<'_> {
             {
                 let item = p.state.item(id).unwrap();
                 let entry = &p.catalog[&item.kind];
-                let r = hint_rect(c, self.size, self.font.width(&entry.name, s) + 2. * s, s);
-                self.fill(inset(r, -4. * s), [0., 0., 0., 0.46], 6.);
-                for (dx, dy) in [(-1., 0.), (1., 0.), (0., -1.), (0., 1.)] {
-                    self.text(
-                        Rect {
-                            x: r.x + dx * s,
-                            y: r.y + dy * s,
-                            ..r
-                        },
-                        &entry.name,
-                        [0., 0., 0., 0.96],
-                        1.,
-                        0.,
-                    );
-                }
-                self.text(r, &entry.name, entry.rarity().ink(), 1., 0.);
+                self.item_tooltip(c, &entry.name, entry.rarity().ink());
             }
         }
     }
 }
 impl Dashboard {
+    /// Keep the quick slots underneath the ring in the same overlay pass.
+    pub fn draw_hotbar(&self, list: &mut Vec<[u32; 32]>, theme: &Theme) {
+        if let Some((p, font)) = self.active.as_deref() {
+            Canvas {
+                list,
+                art: p.portrait.as_ref(),
+                theme,
+                font,
+                size: p.layout.size,
+                s: p.layout.scale,
+            }
+            .hotbar(p);
+        }
+    }
+
     pub fn draw(
         &mut self,
         r: &mut Renderer,
@@ -462,6 +505,10 @@ impl Dashboard {
         p.update_deadlines(now);
         p.update_hint(now);
         let dashboard = p.mode == Mode::Inventory || p.motion.visible();
+        if menu.is_open() && p.dirty {
+            menu.invalidate();
+            p.dirty = false;
+        }
         if menu.is_open()
             || (!dashboard
                 && !open

@@ -18,6 +18,7 @@ struct Equipment {
     running: bool,
     hook: usize,
     release: Option<u64>,
+    last_stride: Option<(u64, [f32; 2])>,
 }
 const RELEASE_TICKS: u64 = 12;
 const BLEND_IN: f32 = 6.;
@@ -26,7 +27,7 @@ pub(super) struct PoseLayer {
     pub(super) held: HeldActions,
     roles: Vec<OverlayRole>,
     gesture_count: usize,
-    gestures_allowed: bool,
+    stance: native_engine::PlayerStance,
     durations: Vec<u32>,
     clock: GestureClock<usize>,
     equipment: Option<Equipment>,
@@ -57,7 +58,7 @@ impl PoseLayer {
         }
         Ok(Self {
             gesture_count: holds.len(),
-            gestures_allowed: true,
+            stance: native_engine::PlayerStance::Stand,
             held: HeldActions::new(holds),
             roles,
             durations,
@@ -90,7 +91,7 @@ impl PoseLayer {
             return Err("Gesture is not installed");
         }
         // Also gate direct bindings. An existing one-shot keeps its timeline.
-        if !self.gestures_allowed {
+        if !crate::held_actions::gestures_allowed(self.stance, self.equipment.is_some()) {
             return Ok(());
         }
         match self.held.select(slot) {
@@ -114,8 +115,32 @@ impl PoseLayer {
         Ok(true)
     }
 
+    /// Opposite movement keys can cancel for a few ticks during a strafe
+    /// reversal. Keep the sprint pose and step clock together for at most
+    /// 50ms. Releasing sprint or changing equipment clears the history.
+    pub(super) fn hand_motion(
+        &mut self,
+        mut motion: MotionState,
+        mut wish: [f32; 2],
+        ticks: u64,
+    ) -> (MotionState, [f32; 2]) {
+        if let Some(e) = &mut self.equipment {
+            if !motion.sprinting {
+                e.last_stride = None;
+            } else if motion.requested_moving {
+                e.last_stride = Some((ticks, wish));
+            } else if let Some((last, direction)) = e.last_stride
+                && ticks.saturating_sub(last) <= 3
+            {
+                motion.requested_moving = true;
+                wish = direction;
+            }
+        }
+        (motion, wish)
+    }
+
     pub(super) fn resolve(&mut self, state: &MotionState, ticks: u64) -> Result<(), &'static str> {
-        self.gestures_allowed = crate::held_actions::gestures_allowed(state.stance);
+        self.stance = state.stance;
         if let Some(e) = &mut self.equipment
             && let Some([start, stop]) = e.sprint
         {
@@ -177,6 +202,7 @@ impl PoseLayer {
             running: false,
             hook,
             release: None,
+            last_stride: None,
         });
         Ok(())
     }
@@ -362,6 +388,28 @@ mod tests {
     }
 
     #[test]
+    fn gear_blocks_direct_and_held_gestures_through_release_without_queueing() {
+        let mut p = layer();
+        let state = Player::spawn([0.; 3]).motion_state(PlayerInput::default());
+        p.equip(Some(3), 1, 29, None).unwrap();
+        for tick in [1, 14, 16] {
+            if tick == 16 {
+                assert!(p.releasing(tick));
+            }
+            p.select_gesture(0, tick).unwrap();
+            p.select_gesture(1, tick).unwrap();
+            p.resolve(&state, tick).unwrap();
+            assert!(!p.held.busy());
+            assert_eq!(p.sample(tick, 1., false).unwrap().unwrap().id, 3);
+            assert_eq!(p.sample(tick, 1., true).unwrap().unwrap().id, 2);
+        }
+        p.equip(None, 28, 29, None).unwrap();
+        assert!(p.sample(28, 1., false).unwrap().is_none());
+        p.select_gesture(0, 29).unwrap();
+        assert_eq!(p.sample(29, 1., false).unwrap().unwrap().id, 0);
+    }
+
+    #[test]
     fn held_action_clamps_without_changing_view_or_repeating_equip() {
         let mut p = PoseLayer::new(
             vec![
@@ -387,6 +435,43 @@ mod tests {
         p.equip(None, 801, 29, None).unwrap();
         assert!(p.sample(801, 1., false).unwrap().is_none());
         assert!(p.equip(Some(1), 802, 29, None).is_err());
+    }
+
+    #[test]
+    fn short_strafe_gap_neither_restarts_sprint_nor_stalls_the_step() {
+        let role = Action {
+            hands: None,
+            base: HandBase::Idle,
+        };
+        let mut p = PoseLayer::new(vec![role; 3], vec![48, 18, 18]).unwrap();
+        p.equip(Some(0), 0, 29, Some([1, 2])).unwrap();
+        let player = Player::spawn([0.; 3]);
+        for (tick, right, sprint, expected, slot) in [
+            (48, -1., true, -1., 1),
+            (49, 0., true, -1., 1),
+            (51, 0., true, -1., 1),
+            (52, 1., true, 1., 1),
+            (56, 0., true, 0., 2),
+            (60, 1., true, 1., 1),
+            (61, 0., false, 0., 2),
+            (62, 0., true, 0., 2),
+        ] {
+            let wish = [right, 0.];
+            let state = player.motion_state(PlayerInput {
+                sprint,
+                wish_direction: wish,
+                ..Default::default()
+            });
+            let (visual, direction) = p.hand_motion(state, wish, tick);
+            assert_eq!(direction, [expected, 0.]);
+            assert_eq!(visual.requested_moving, expected != 0.);
+            p.resolve(&visual, tick).unwrap();
+            let sample = p.sample(tick, 1., true).unwrap().unwrap();
+            assert_eq!(sample.id, slot);
+            if tick == 52 {
+                assert_eq!(sample.ticks, 4);
+            }
+        }
     }
 
     #[test]

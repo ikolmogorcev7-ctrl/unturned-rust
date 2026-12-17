@@ -1,7 +1,7 @@
 //! Window adapter. Simulated input, pointer capture and the game command
 //! stay separate from the layout and animation clock.
 use super::{Binding, Probe, Target};
-use crate::{App, PlayerStance};
+use crate::App;
 use std::error::Error;
 use winit::{
     dpi::PhysicalPosition,
@@ -19,8 +19,9 @@ impl App {
         self.capture_mouse(captured);
     }
 
-    pub(crate) fn sync_menu_stance(&mut self, stance: PlayerStance) {
-        self.menu.set_stance(stance);
+    pub(crate) fn sync_menu_context(&mut self) {
+        self.menu
+            .set_context(self.player.stance(), self.dashboard.hands_busy());
         if self.menu.is_open() && self.menu.active_layout().is_none() {
             self.close_menu();
         }
@@ -33,10 +34,7 @@ impl App {
             }
             if let Some(preview) = &mut self.preview {
                 match slot {
-                    Target::Gesture(i) => {
-                        self.dashboard.put_away();
-                        preview.select_gesture(i, self.player_ticks)?;
-                    }
+                    Target::Gesture(i) => preview.select_gesture(i, self.player_ticks)?,
                     Target::Face(i) => preview.select_face(i)?,
                 }
             }
@@ -89,6 +87,8 @@ impl App {
                     return Ok(false);
                 };
                 if key == self.menu_binding().key() {
+                    // A digit and the menu key may arrive before the next frame.
+                    self.sync_menu_context();
                     if event.state == ElementState::Released {
                         if open {
                             self.close_menu();

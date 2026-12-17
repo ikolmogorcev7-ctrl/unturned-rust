@@ -8,6 +8,7 @@ use std::f32::consts::{PI, TAU};
 pub(super) struct Sway {
     step: f32,
     roll: f32,
+    lateral_tilt: f32,
     previous: Vec4,
     current: Vec4,
     velocity: Vec4,
@@ -35,7 +36,13 @@ impl Sway {
             let dir = Vec2::from_array(wish).normalize_or_zero();
             let forward = dir.dot(Vec2::new(s, -c));
             let right = dir.dot(Vec2::new(c, s));
-            target = Vec4::new(x, x.abs(), forward * tilt + roll, right * tilt + roll);
+            // Filter only the change in strafe lean. The rhythmic roll and
+            // vertical bounce keep the original phase and amplitude.
+            let weight = -(-14. * FIXED_DT).exp_m1();
+            self.lateral_tilt += (right * tilt - self.lateral_tilt) * weight;
+            target = Vec4::new(x, x.abs(), forward * tilt + roll, self.lateral_tilt + roll);
+        } else {
+            self.lateral_tilt = 0.;
         }
         if !motion.grounded {
             target.z -= 5.;
@@ -141,6 +148,30 @@ mod tests {
             s.record(&m, [1., 0.], 0.);
         }
         assert!((s.current.z + 5.).abs() < 0.001 && (s.current.w - 1.).abs() < 0.001);
+    }
+
+    #[test]
+    fn reversing_strafe_softens_the_roll_without_resetting_the_step() {
+        let motion = moving(PlayerStance::Stand, true);
+        let mut left = Sway::default();
+        let mut switch = Sway::default();
+        for _ in 0..60 {
+            for s in [&mut left, &mut switch] {
+                s.record(&motion, [-1., 0.], 0.);
+            }
+        }
+        for tick in 0..60 {
+            left.record(&motion, [-1., 0.], 0.);
+            switch.record(&motion, [1., 0.], 0.);
+            assert_eq!(switch.sample(1.).0, left.sample(1.).0);
+            let diff = switch.current.w - left.current.w;
+            if tick == 0 {
+                assert!(diff > 0. && diff < 0.04);
+            }
+            if tick == 59 {
+                assert!((diff - 5.).abs() < 0.002);
+            }
+        }
     }
 
     #[test]

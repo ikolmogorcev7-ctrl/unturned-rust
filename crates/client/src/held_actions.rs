@@ -7,9 +7,9 @@ use native_engine::{
     stance::PlayerStance,
 };
 
-/// PlayerLifeUI.cs:316–338. Posture gates gesture commands, not face selection.
-pub(crate) fn gestures_allowed(stance: PlayerStance) -> bool {
-    stance != PlayerStance::Prone
+/// PlayerLifeUI.cs:316–338. The face ring remains available independently.
+pub(crate) fn gestures_allowed(stance: PlayerStance, hands_busy: bool) -> bool {
+    !hands_busy && stance != PlayerStance::Prone
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

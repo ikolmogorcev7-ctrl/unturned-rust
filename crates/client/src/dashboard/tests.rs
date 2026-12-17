@@ -454,6 +454,7 @@ fn ctrl_click_drops_and_takes_the_same_instance_without_dragging() {
         p.mouse(Left, false);
         assert!(p.drag.is_none());
         assert_eq!(p.state.item(2).unwrap().place.unwrap().page, page);
+        assert!(!p.hands_busy());
         assert_eq!(p.state.items().len(), 3);
     }
     press(&mut p, 500., 360.);
@@ -819,13 +820,14 @@ fn shortcuts_resolve_instances_and_quality_survives_moves() {
     assert!(p.quick.bindings().next().is_none());
 }
 
-#[test]
-fn weapon_slot_uses_move_validation_and_two_click_controls() {
+fn weapon_panel() -> Panel {
     use native_engine::inventory::Slot;
     let mut p = panel();
-    let d = p.catalog.get_mut(&21).unwrap();
-    d.definition.slot = Slot::Primary;
-    d.details.usable = true;
+    for (kind, slot) in [(21, Slot::Primary), (22, Slot::Secondary)] {
+        let d = p.catalog.get_mut(&kind).unwrap();
+        d.definition.slot = slot;
+        d.details.usable = true;
+    }
     p.state = Inventory::new(
         p.state.hands(),
         Grid {
@@ -836,6 +838,64 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
         p.state.items().to_vec(),
     )
     .unwrap();
+    p
+}
+
+fn ctrl_click(p: &mut Panel, id: ItemId) {
+    p.control = true;
+    let item = p.state.item(id).unwrap();
+    let r = p.layout.item(item, &p.catalog).unwrap();
+    press(p, r.x + r.width * 0.5, r.y + r.height * 0.5);
+    p.mouse(Left, false);
+    assert!(p.drag.is_none());
+    assert_eq!(p.mode, Mode::Inventory);
+}
+
+#[test]
+fn ctrl_pickup_draws_the_exact_weapon_in_either_slot_and_drop_releases_it() {
+    for (id, slot) in [(1, 0), (2, 1)] {
+        let mut p = weapon_panel();
+        ctrl_click(&mut p, id);
+        let dropped = p.state.item(id).unwrap();
+        assert_eq!(dropped.place.unwrap().page, 8);
+        p.apply(0, p.quick_transfer(id)); // stale pickup
+        assert!(!p.hands_busy());
+        ctrl_click(&mut p, id);
+        assert_eq!(p.state.weapon(slot).unwrap().id, id);
+        assert_eq!(p.quick.selected, Some(id));
+        assert!(p.hands_busy());
+        p.in_hand = Some(id);
+        ctrl_click(&mut p, id);
+        assert_eq!(p.quick.selected, None);
+        assert!(p.hands_busy()); // still animating the release
+        p.in_hand = None;
+        assert!(!p.hands_busy());
+        assert_eq!(p.state.item(id).unwrap().place.unwrap().page, 8);
+        assert_eq!(p.state.items().len(), 3);
+    }
+}
+
+#[test]
+fn pickup_preserves_busy_hands_and_never_draws_a_weapon_from_storage() {
+    let mut p = weapon_panel();
+    for id in [1, 2, 1, 2] {
+        ctrl_click(&mut p, id);
+    }
+    assert_eq!(p.state.weapon(0).unwrap().id, 1);
+    assert_eq!(p.state.weapon(1).unwrap().id, 2);
+    assert_eq!(p.quick.selected, Some(1));
+    p.quick.choose(Digit1);
+    p.apply(p.state.revision(), Action::Give(21));
+    let extra = p.state.items().last().unwrap().id;
+    ctrl_click(&mut p, extra);
+    ctrl_click(&mut p, extra);
+    assert_eq!(p.state.item(extra).unwrap().place.unwrap().page, 2);
+    assert!(!p.hands_busy());
+}
+
+#[test]
+fn weapon_slot_uses_move_validation_and_two_click_controls() {
+    let mut p = weapon_panel();
     let click = |p: &mut Panel, b: Rect| {
         p.cursor = Some([b.x + b.width * 0.5, b.y + b.height * 0.5]);
         p.mouse(Left, true);

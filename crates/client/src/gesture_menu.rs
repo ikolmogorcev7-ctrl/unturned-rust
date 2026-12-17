@@ -167,8 +167,8 @@ impl Menu {
         }
     }
 
-    fn set_stance(&mut self, stance: native_engine::PlayerStance) {
-        let faces_only = !crate::held_actions::gestures_allowed(stance);
+    fn set_context(&mut self, stance: native_engine::PlayerStance, hands_busy: bool) {
+        let faces_only = !crate::held_actions::gestures_allowed(stance, hands_busy);
         if self.faces_only != faces_only {
             self.faces_only = faces_only;
             // Do not commit a press made in the previous layout on release.
@@ -244,6 +244,7 @@ impl Menu {
         r: &mut Renderer,
         names: &[String],
         hint: Option<crate::interaction::Hint>,
+        draw_hud: impl FnOnce(&mut Vec<[u32; 32]>, &theme::Theme),
     ) {
         self.dirty |= self.hint != hint;
         self.hint = hint;
@@ -256,6 +257,7 @@ impl Menu {
             && let Some(layout) = self.active_layout()
         {
             if let Some(t) = &self.theme {
+                draw_hud(commands, t);
                 paint::styled(commands, self, layout, names, t);
             } else {
                 let hot = match self.hover {
@@ -354,16 +356,14 @@ mod tests {
         assert!(m.probe_first());
         assert!(m.click().is_none());
     }
-    #[test]
-    fn prone_ring_keeps_faces_and_locks_but_cancels_stale_gesture_presses() {
-        use native_engine::PlayerStance::*;
+    fn with_faces() -> Menu {
         let style = serde_json::from_value(serde_json::json!({
             "schema":1,"sha256":"a3".repeat(32),"buttons":vec![[0,0,20,20];3],
             "cursor":[0,0,20,20],"lock":[0,0,20,20],"faces":vec![[0,0,16,16];32],"labels":[]
         }))
         .unwrap();
         let size = [1920, 1080];
-        let mut m = Menu {
+        Menu {
             extent: size,
             layout: Layout::new(size, &["wave"], 32),
             face_layout: Layout::new(size, &[], 32),
@@ -375,12 +375,43 @@ mod tests {
                 swatch: [1.; 4],
             }),
             ..Menu::default()
-        };
+        }
+    }
+
+    #[test]
+    fn busy_hands_keep_faces_selectable_and_never_commit_a_hidden_gesture() {
+        use native_engine::PlayerStance::*;
+        let mut m = with_faces();
+        assert!(m.probe_first());
+        m.press();
+        m.set_context(Stand, true);
+        assert!(m.is_open());
+        assert!(m.click().is_none());
+        assert!(m.active_layout().unwrap().buttons().is_empty());
+        assert_eq!(m.active_layout().unwrap().faces().len(), 32);
+        assert!(!m.probe_first());
+        m.point(Some([750., 540.]));
+        m.press();
+        assert_eq!(m.click(), Some((Target::Face(8), false)));
+        m.set_context(Crouch, true);
+        assert!(!m.probe_first());
+        m.set_context(Prone, false);
+        assert!(!m.probe_first());
+        m.set_context(Stand, false);
+        assert!(m.probe_first());
+        m.press();
+        assert_eq!(m.click(), Some((Target::Gesture(0), false)));
+    }
+
+    #[test]
+    fn prone_ring_keeps_faces_and_locks_but_cancels_stale_gesture_presses() {
+        use native_engine::PlayerStance::*;
+        let mut m = with_faces();
         assert!(m.open(true));
         m.point(Some([960., 500.]));
         assert_eq!(m.hover, Some(Target::Gesture(0)));
         m.press();
-        m.set_stance(Prone);
+        m.set_context(Prone, false);
         assert!(m.active_layout().unwrap().buttons().is_empty());
         assert_eq!(m.active_layout().unwrap().faces().len(), 32);
         assert!(m.is_open() && m.hover.is_none() && m.pressed.is_none());
@@ -396,13 +427,13 @@ mod tests {
         assert!(m.open(true));
         m.point(Some([960., 500.]));
         m.press();
-        m.set_stance(Crouch);
+        m.set_context(Crouch, false);
         assert_eq!(m.hover, Some(Target::Gesture(0)));
         assert!(m.click().is_none());
         m.press();
         assert_eq!(m.click(), Some((Target::Gesture(0), true)));
         let mut empty = menu();
-        empty.set_stance(Prone);
+        empty.set_context(Prone, false);
         assert!(!empty.open(true));
     }
 

@@ -387,16 +387,31 @@ impl Panel {
         }
         self.set_mode(Mode::Closed);
     }
+    fn hands_busy(&self) -> bool {
+        self.quick.selected.is_some() || self.in_hand.is_some()
+    }
+
     fn apply(&mut self, revision: u64, action: Action) {
-        self.notice = match self.state.apply(revision, action) {
-            Ok(_) => None,
+        let result = self.state.apply(revision, action);
+        self.quick.reconcile(&self.state);
+        self.notice = match result {
+            Ok(id) => {
+                // PlayerInventory.tryAddItemEquip. Only a successful automatic
+                // pickup into a weapon slot can draw the picked instance.
+                if matches!(action, Action::Transfer(_, to) if to == self.state.hands().page)
+                    && let Some(item) = self.state.item(id)
+                    && self.catalog[&item.kind].details.usable
+                {
+                    self.quick.draw_picked_weapon(id);
+                }
+                None
+            }
             Err(Reject::Full) => {
                 self.missing_space(Instant::now());
                 None
             }
             Err(other) => Some(reason(other)),
         };
-        self.quick.reconcile(&self.state);
         self.layout.rebuild(&self.state);
         self.dirty = true;
     }
@@ -617,14 +632,11 @@ impl Dashboard {
         Ok(())
     }
 
-    pub fn put_away(&mut self) {
-        if let Some((p, _)) = self.active.as_deref_mut() {
-            p.quick.selected = None;
-            p.in_hand = None;
-            self.equipped_revision = None;
-            p.dirty = true;
-        }
+    pub fn hands_busy(&self) -> bool {
+        // Selection changes on input. The old model stays until release completes.
+        self.active.as_deref().is_some_and(|(p, _)| p.hands_busy())
     }
+
     pub fn sync_equipment(
         &mut self,
         preview: &mut crate::Preview,

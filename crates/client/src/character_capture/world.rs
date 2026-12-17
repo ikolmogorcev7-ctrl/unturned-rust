@@ -519,12 +519,16 @@ impl Preview {
     ) -> Result<()> {
         self.lean_blocked = motion.mode == native_engine::player::MotionMode::Climb
             || (motion.sprinting && motion.requested_moving);
-        if let Some(g) = &mut self.controls {
-            g.layer.resolve(motion, ticks)?;
-        }
+        let (hand_motion, hand_wish) = if let Some(g) = &mut self.controls {
+            let input = g.layer.hand_motion(*motion, wish, ticks);
+            g.layer.resolve(&input.0, ticks)?;
+            input
+        } else {
+            (*motion, wish)
+        };
         if let Some(vm) = &mut self.viewmodel {
             vm.set_climbing(motion.mode == native_engine::player::MotionMode::Climb);
-            vm.record_sway(motion, wish, yaw);
+            vm.record_sway(&hand_motion, hand_wish, yaw);
         }
         if let (Some(Cycles::Configured(controller)), Some(track)) =
             (&self.ground, &mut self.first_track)

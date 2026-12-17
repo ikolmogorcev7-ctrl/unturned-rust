@@ -976,7 +976,6 @@ impl App {
         // Source material is retained from PRE or POST according to the old
         // source cache, while the event is emitted from the current player pose.
         let motion = self.player.motion_state(input);
-        self.sync_menu_stance(motion.stance);
         if pose_request == Some(motion.stance) && !self.player.is_climbing() {
             self.stance_controls.adopt(motion.stance);
         }
@@ -1150,6 +1149,10 @@ impl App {
             self.gpu = Some(GpuInfo::from_renderer(r, window));
             self.resized = false;
         }
+        if let Some(preview) = &mut self.preview {
+            self.dashboard.sync_equipment(preview, self.player_ticks)?;
+        }
+        self.sync_menu_context();
         self.drive_menu_probe()?;
         self.geometry.update(&self.world)?;
         if let Some(preview) = &mut self.preview {
@@ -1191,14 +1194,16 @@ impl App {
         let r = self.renderer.as_mut().unwrap();
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         let outcome = if let Some(preview) = &mut self.preview {
-            self.dashboard.sync_equipment(preview, self.player_ticks)?;
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             self.dashboard.inspect(preview, self.player_ticks)?;
             if !self
                 .dashboard
                 .draw(r, &mut self.menu, preview.face_index(), hint)
             {
-                self.menu.draw(r, preview.gesture_ids(), hint);
+                self.menu
+                    .draw(r, preview.gesture_ids(), hint, |list, theme| {
+                        self.dashboard.draw_hotbar(list, theme);
+                    });
             }
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
