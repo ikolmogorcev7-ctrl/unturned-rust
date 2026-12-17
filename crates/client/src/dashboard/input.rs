@@ -23,6 +23,9 @@ impl Panel {
     }
     pub(super) fn key(&mut self, key: KeyCode, text: Option<&str>, repeat: bool) {
         self.dirty = true;
+        if self.mode == Mode::Chat {
+            self.chat.caret_origin = None;
+        }
         match (self.mode, key) {
             (_, KeyCode::Escape) if !repeat => self.escape(),
             (Mode::Inventory, KeyCode::Tab) if !repeat => self.set_mode(Mode::Closed),

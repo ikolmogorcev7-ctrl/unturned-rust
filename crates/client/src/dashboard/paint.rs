@@ -15,7 +15,6 @@ type Ink = [f32; 4];
 const GOLD: Ink = [1., 0.423, 0., 1.];
 const WHITE: Ink = [1.; 4];
 const RED: Ink = [0.78, 0.055, 0.015, 1.];
-const GREEN: Ink = [0.08, 0.62, 0.018, 1.];
 // ItemTool.getRarityColorUI supplies sRGB values, the overlay blends in linear space.
 impl Rarity {
     pub(super) fn ink(self) -> Ink {
@@ -29,6 +28,10 @@ impl Rarity {
         })
     }
 }
+fn foreground() -> Ink {
+    portrait::ink([213, 75, 50])
+}
+
 fn hint_rect(point: [f32; 2], size: [f32; 2], width: f32, scale: f32) -> Rect {
     let w = width.min(size[0]);
     let h = (18. * scale).min(size[1]);
@@ -181,11 +184,13 @@ impl Canvas<'_> {
         let hover = |b: Rect| p.cursor.is_some_and(|c| b.contains(c));
         self.panel(mode, hover(mode));
         self.title(mode, CHANNELS[p.chat.channel], GOLD);
-        self.fill(field, [1., 1., 1., 0.65], 8.);
-        self.fill(inset(field, s), [0.012, 0.012, 0.012, 0.86], 8.);
+        // GlazierStringField_uGUI uses the selected box for the focused input.
+        self.panel(field, true);
         self.panel(send, hover(send));
-        self.image(center(send, 20. * s, 20. * s), self.font.send, RED);
-        let b = inset(field, 6. * s);
+        let tint = foreground();
+        self.image(center(send, 20. * s, 20. * s), self.font.send, tint);
+        // Two pixels of viewport padding plus five pixels of text margin.
+        let b = inset(field, 7. * s);
         let mut start = p.chat.text.len();
         let mut width = 0.;
         for (idx, c) in p.chat.text.char_indices().rev() {
@@ -196,12 +201,14 @@ impl Canvas<'_> {
             width = next;
             start = idx;
         }
-        self.text(b, &p.chat.text[start..], WHITE, 1., 0.);
-        self.fill(
-            rect(b.x + width, b.y + s, 1.5 * s, b.height - 2. * s),
-            RED,
-            0.,
-        );
+        self.text(b, &p.chat.text[start..], GOLD, 1., 0.);
+        if p.chat.caret_visible {
+            self.fill(
+                rect(b.x + width, b.y + s, 2. * s, b.height - 2. * s),
+                tint,
+                0.,
+            );
+        }
         if let Some(c) = p.cursor {
             if hover(mode) {
                 self.tooltip(c, TIPS[p.chat.channel]);
@@ -307,13 +314,9 @@ impl Canvas<'_> {
                     );
                     if visible(b) {
                         if let Some(model) = self.art {
-                            self.image(
-                                inset(b, -s),
-                                model.region("grid_sprite"),
-                                column::foreground(),
-                            );
+                            self.image(inset(b, -s), model.region("grid_sprite"), foreground());
                         } else {
-                            self.image(b, self.font.cell, column::foreground());
+                            self.image(b, self.font.cell, foreground());
                         }
                     }
                 }
@@ -360,16 +363,11 @@ impl Canvas<'_> {
         {
             let e = &p.catalog[&p.state.item(d.id).unwrap().kind];
             let span = e.definition.footprint(d.turn);
-            if e.definition.storage.is_some() && p.layout.portrait().contains(c) {
-                let mut color = GREEN;
-                color[3] = 0.1;
-                self.fill(p.layout.portrait(), color, 9.);
-            }
-            if let Some((dest, valid)) = p.target()
+            if let Some((dest, false)) = p.target()
                 && let Some(b) = p.layout.area(dest, span)
                 && visible(b)
             {
-                let mut color = if valid { GREEN } else { RED };
+                let mut color = RED;
                 color[3] = 0.58;
                 self.fill(b, color, 6.);
             }

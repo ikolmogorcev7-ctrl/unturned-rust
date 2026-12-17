@@ -11,7 +11,7 @@ impl Canvas<'_> {
     pub(super) fn tab_icon(&mut self, r: Rect, index: usize) {
         if let Some(art) = self.art {
             let name = ["inventory", "crafting", "skills", "information"][index];
-            self.image(r, art.region(name), column::foreground());
+            self.image(r, art.region(name), foreground());
             return;
         }
         let mut block = |x: f32, y: f32, w: f32, h: f32| {

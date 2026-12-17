@@ -100,12 +100,14 @@ impl Font {
         for j in 0..20 {
             for i in 0..20 {
                 let dy = (j as f32 - 9.5).abs();
-                let x = i as f32;
-                pixel(
-                    send[0] + i,
-                    send[1] + j,
-                    (10. - dy - x * 0.5).min(dy + x * 0.36 - 2.8),
-                );
+                // Inset the arrow one texel. The swept tail and the centre
+                // notch meet at the back of each wing.
+                let x = i as f32 + 0.5;
+                let tip = 19.5 - 2. * dy;
+                let tail = 1. + (9. - dy) * 0.3;
+                let notch = 10.5 - 3. * dy;
+                let coverage = (tip - x).min(x - tail.max(notch)) + 0.5;
+                pixel(send[0] + i, send[1] + j, coverage);
             }
         }
         Ok(Self {

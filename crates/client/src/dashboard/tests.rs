@@ -155,6 +155,35 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
 }
 
 #[test]
+fn chat_caret_blinks_only_while_open_and_resets_on_input() {
+    let mut p = panel();
+    p.set_mode(Mode::Chat);
+    let start = Instant::now();
+    for (ms, visible, redraw) in [
+        (0, true, true),
+        (499, true, false),
+        (500, false, true),
+        (999, false, false),
+        (1000, true, true),
+        (2500, false, true),
+    ] {
+        p.dirty = false;
+        p.update_deadlines(start + Duration::from_millis(ms));
+        assert_eq!((p.chat.caret_visible, p.dirty), (visible, redraw));
+    }
+    p.key(KeyA, Some("а"), false);
+    p.update_deadlines(start + Duration::from_millis(2550));
+    assert!(p.chat.caret_visible);
+    p.key(Escape, None, false);
+    p.dirty = false;
+    p.update_deadlines(start + Duration::from_millis(3100));
+    assert!(!p.dirty);
+    p.set_mode(Mode::Chat);
+    p.update_deadlines(start + Duration::from_millis(3150));
+    assert!(p.chat.caret_visible);
+}
+
+#[test]
 fn chat_auto_wear_updates_geometry_before_reopening() {
     let mut p = panel();
     p.apply(0, Action::Remove(3));

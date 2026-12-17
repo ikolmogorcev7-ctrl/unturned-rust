@@ -1,9 +1,6 @@
 //! PlayerDashboardInventoryUI.cs:2594-2687 and SleekSlot.cs:107-121.
 use super::*;
 
-pub(super) fn foreground() -> Ink {
-    portrait::ink([213, 75, 50])
-}
 pub(super) fn quality(value: u8) -> Ink {
     let [red, yellow, green] = [[191u8, 31, 31], [220, 180, 19], [31, 135, 31]];
     let (a, b, f) = if value < 50 {

@@ -163,6 +163,8 @@ struct Chat {
     text: String,
     history: std::collections::VecDeque<String>,
     last_command: String,
+    caret_origin: Option<Instant>,
+    caret_visible: bool,
     until: Option<Instant>,
 }
 const CHANNELS: [&str; 3] = ["[World]", "[Area]", "[Group]"];
@@ -304,6 +306,7 @@ impl Panel {
     }
     fn set_mode(&mut self, mode: Mode) {
         if mode == Mode::Chat {
+            self.chat.caret_origin = None;
             self.motion = motion::Motion::default();
         } else if mode == Mode::Inventory || self.mode == Mode::Inventory {
             self.motion.restart_clock(Instant::now());
@@ -373,6 +376,13 @@ impl Panel {
         self.dirty = true;
     }
     fn update_deadlines(&mut self, now: Instant) {
+        if self.mode == Mode::Chat {
+            // Derive the phase from elapsed time so a slow frame cannot shift the blink.
+            let origin = *self.chat.caret_origin.get_or_insert(now);
+            let visible = now.saturating_duration_since(origin).subsec_millis() < 500;
+            self.dirty |= self.chat.caret_visible != visible;
+            self.chat.caret_visible = visible;
+        }
         for until in [&mut self.space_until, &mut self.chat.until] {
             if until.is_some_and(|t| t <= now) {
                 *until = None;
