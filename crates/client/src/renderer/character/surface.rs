@@ -50,7 +50,14 @@ fn validate(plan: &CharacterPlan, input: &CharacterSurfaceInput<'_>) -> Result<(
             .as_chunks::<4>()
             .0
             .iter()
-            .any(|rgba| rgba[3] != 255)
+            .enumerate()
+            .any(|(i, rgba)| {
+                let cutout = plan.surface_layers() == 4
+                    && input.width == 384
+                    && input.height == 256
+                    && i % 384 >= 128;
+                rgba[3] != 255 && !(cutout && rgba[3] == 0)
+            })
     {
         return Err("Expected bounded opaque RGBA8 character pixels".into());
     }

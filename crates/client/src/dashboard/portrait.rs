@@ -173,6 +173,14 @@ impl Portrait {
             return Err("Invalid inventory atlas length".into());
         }
         theme.rgba.extend_from_slice(&pixels);
+        let sheet = if let Some(&[x, y, w, h]) = art.regions.get("equipment") {
+            if [x, w, h] != [0, SIDE, SIDE] || y != art.height {
+                return Err("Invalid equipment sheet".into());
+            }
+            Some(theme.rgba[(y * SIDE * 4) as usize..].to_vec())
+        } else {
+            None
+        };
         let layers = ["layer_shirt", "layer_pants"].map(|name| {
             let [x, y, _, _] = art.regions[name];
             let mut layer = Vec::with_capacity(128 * 128 * 4);
@@ -190,6 +198,7 @@ impl Portrait {
         preview.prepare_outfit(
             outfit::Clothing {
                 layers,
+                sheet,
                 parts: parts.try_into().map_err(|_| "Invalid clothing parts")?,
                 face_origin: theme.face_origin,
             },
@@ -306,13 +315,17 @@ impl Portrait {
                     .normalize_or_zero();
                 let lighting = 0.57 + 0.30 * normal.z.abs() + 0.13 * normal.y.abs();
                 packet[10] = if worn.is_some() { -lighting } else { lighting }.to_bits();
-                let rgb = worn.map_or(skin, |part| {
+                let textured = worn.filter(|part| !part.uv.is_empty());
+                let rgb = worn.filter(|part| part.uv.is_empty()).map_or(skin, |part| {
                     let [a, b, c, _] = part.colors[ids[0]];
                     Vec3::new(linear(a), linear(b), linear(c))
                 });
                 packet[4..7].copy_from_slice(&rgb.to_array().map(f32::to_bits));
                 for (j, point) in screen.into_iter().enumerate() {
-                    let [u, v] = if worn.is_some() {
+                    let [u, v] = if let Some(part) = textured {
+                        let [x, y] = part.uv[ids[j]];
+                        [x, y + self.art.height as f32]
+                    } else if worn.is_some() {
                         [0., 0.]
                     } else {
                         self.body.uv[ids[j]]

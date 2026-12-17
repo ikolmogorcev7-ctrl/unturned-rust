@@ -43,7 +43,7 @@ fn check_action(has_hands: bool) {
         player.press(KeyCode::F5, 0).unwrap();
         for tick in 1..=16 {
             player.record_motion(&motion, motion.position);
-            player.resolve_pose(&motion, tick).unwrap();
+            player.resolve_pose(&motion, tick, [0.; 2], 0.).unwrap();
             match tick {
                 6 | 10 => player.press(KeyCode::KeyH, tick).unwrap(),
                 15 => player.clear_pose_action(),

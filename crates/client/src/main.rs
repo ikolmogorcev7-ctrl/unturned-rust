@@ -981,7 +981,12 @@ impl App {
             self.stance_controls.adopt(motion.stance);
         }
         if let Some(preview) = &mut self.preview {
-            preview.resolve_pose(&motion, self.player_ticks + 1)?;
+            preview.resolve_pose(
+                &motion,
+                self.player_ticks + 1,
+                input.wish_direction,
+                self.yaw,
+            )?;
         }
         let sound_sample = MotionSoundSample::local(
             motion,

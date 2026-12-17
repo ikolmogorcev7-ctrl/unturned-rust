@@ -81,7 +81,13 @@ impl Bank {
             let s = &m.shape;
             if !kinds.insert(m.kind)
                 || s.vertices.is_empty()
-                || s.colors.len() != s.vertices.len()
+                || if s.uv.is_empty() {
+                    s.colors.len() != s.vertices.len()
+                } else {
+                    !s.colors.is_empty()
+                        || s.uv.len() != s.vertices.len()
+                        || s.uv.iter().flatten().any(|v| !(0.0..512.).contains(v))
+                }
                 || s.vertices
                     .iter()
                     .flatten()
@@ -91,6 +97,14 @@ impl Bank {
                 || s.indices.iter().any(|&i| i as usize >= s.vertices.len())
             {
                 return Err("Invalid equipment mesh".into());
+            }
+            if !s.uv.is_empty() {
+                for tri in s.indices.as_chunks::<3>().0 {
+                    let page = |i: u32| s.uv[i as usize].map(|v| v >= 256.);
+                    if page(tri[0]) != page(tri[1]) || page(tri[0]) != page(tri[2]) {
+                        return Err("Triangle crosses material pages".into());
+                    }
+                }
             }
             for socket in std::iter::once(m.hand).chain(m.stow.into_iter().flatten()) {
                 if socket.offset.iter().any(|v| !v.is_finite() || v.abs() > 4.)

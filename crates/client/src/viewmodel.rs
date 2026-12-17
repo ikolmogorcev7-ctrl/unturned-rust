@@ -1,6 +1,7 @@
 //! A first-person mesh sharing the active character's vertices and pose.
 //! The importer matches triangle corners (position, UV, joints and weights).
 //! Only the projection and a subset of triangles differ at draw time.
+mod sway;
 use crate::character_cpu::{CaptureMesh, parse_generation, read_input};
 use glam::{Mat4, Quat};
 use native_engine::rig::Affine;
@@ -58,6 +59,8 @@ pub(crate) struct Viewmodel {
     local_camera: Affine,
     climbing: bool,
     tilt: Quat,
+    sway: sway::Sway,
+    held_alpha: Option<f32>,
     fov: f32,
     near: f32,
     far: f32,
@@ -98,11 +101,30 @@ impl Viewmodel {
             local_camera,
             climbing: false,
             tilt: Quat::IDENTITY,
+            sway: sway::Sway::default(),
+            held_alpha: None,
             fov: p.fov_y.to_radians(),
             near: p.near,
             far: p.far,
             indices: partition(mesh.indices_mut(), &p.triangles)?,
         })
+    }
+
+    pub fn record_sway(
+        &mut self,
+        motion: &native_engine::player::MotionState,
+        wish: [f32; 2],
+        yaw: f32,
+    ) {
+        if self.climbing {
+            self.sway = sway::Sway::default();
+        } else {
+            self.sway.record(motion, wish, yaw);
+        }
+    }
+
+    pub fn present_sway(&mut self, alpha: f32, held: bool) {
+        self.held_alpha = (held && !self.climbing).then_some(alpha);
     }
 
     pub fn set_climbing(&mut self, climbing: bool) {
@@ -111,7 +133,10 @@ impl Viewmodel {
 
     /// SDK PlayerAnimator.cs:1522-1528. In the native camera basis positive
     /// pitch lifts the sight line. The scene projection itself stays unchanged.
-    pub fn update_camera(&mut self, pitch: f32, dt: f32) {
+    pub fn update_camera(&mut self, pitch: f32, yaw: f32, dt: f32) {
+        if !self.climbing {
+            self.sway.turn(pitch, yaw, dt);
+        }
         self.tilt = if self.climbing {
             let goal = Quat::from_rotation_x(pitch * 60. / crate::renderer::PLAYER_FOV);
             self.tilt.lerp(goal, (8. * dt).clamp(0., 1.))
@@ -121,10 +146,13 @@ impl Viewmodel {
     }
 
     pub fn projection(&self, mesh: &CaptureMesh, extent: [u32; 2]) -> Result<Mat4> {
+        let (offset, rotation) = self
+            .held_alpha
+            .map_or(([0.; 3], self.tilt), |alpha| self.sway.sample(alpha));
         let camera = mesh
             .joint_in_mesh(self.anchor)?
             .compose(self.local_camera)?
-            .compose(Affine::from_trs([0.; 3], self.tilt.to_array(), [1.; 3])?)?;
+            .compose(Affine::from_trs(offset, rotation.to_array(), [1.; 3])?)?;
         self.project_from(camera, extent)
     }
 
@@ -180,6 +208,8 @@ mod tests {
             local_camera: Affine::IDENTITY,
             climbing: false,
             tilt: Quat::IDENTITY,
+            sway: sway::Sway::default(),
+            held_alpha: None,
             fov: 60f32.to_radians(),
             near: 0.01,
             far: 256.,
@@ -191,7 +221,7 @@ mod tests {
         for hz in [30, 60, 144] {
             v.tilt = Quat::IDENTITY;
             for _ in 0..hz {
-                v.update_camera(45f32.to_radians(), 1. / hz as f32);
+                v.update_camera(45f32.to_radians(), 0., 1. / hz as f32);
             }
             assert!((v.tilt * glam::Vec3::NEG_Z).y > 0.45);
             assert!(
@@ -201,7 +231,7 @@ mod tests {
             );
         }
         v.set_climbing(false);
-        v.update_camera(0.7, 1. / 60.);
+        v.update_camera(0.7, 0., 1. / 60.);
         assert_eq!(v.tilt, Quat::IDENTITY);
         for extent in [[1280, 720], [3440, 1440], [800, 600]] {
             let vp = v.project_from(eye, extent).unwrap();

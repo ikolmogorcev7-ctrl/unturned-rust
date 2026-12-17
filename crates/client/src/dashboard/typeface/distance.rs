@@ -83,7 +83,8 @@ impl Font {
             Some(parse_generation(key)?),
         )?)?;
         let top = (theme.rgba.len() / (4 * SIDE as usize)) as u32;
-        if !face.valid() || top + ROWS > 8 * SIDE {
+        // One more 512² page is shared by all textured equipment.
+        if !face.valid() || top + ROWS > 9 * SIDE {
             return Err("Invalid dashboard font metrics".into());
         }
         let len = (SIDE * ROWS) as usize;

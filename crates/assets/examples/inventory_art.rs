@@ -144,42 +144,10 @@ fn write_new(dir: &Path, name: &str, bytes: &[u8]) -> Result<()> {
         .write_all(bytes)?;
     Ok(())
 }
-// Group corners by model-space position and swatch. Native forward is -Z.
-// A reflected triangle also needs its winding reversed.
-fn rigid(parts: &[ImportedPrimitive]) -> Result<Value> {
-    let mut ids = BTreeMap::new();
-    let mut vertices = Vec::new();
-    let mut colors = Vec::new();
-    let mut indices = Vec::new();
-    for m in parts {
-        if m.uv.len() != m.positions.len() || !m.indices.len().is_multiple_of(3) {
-            return Err("Invalid primitive".into());
-        }
-        for &[a, b, c] in m.indices.as_chunks::<3>().0 {
-            let tri = [a, c, b].map(|i| i as usize);
-            let uv = tri.map(|k| Vec2::from(m.uv[k]));
-            let rgba = colour(m, (uv[0] + uv[1] + uv[2]) / 3., 1.);
-            if rgba[3] == 0 {
-                continue;
-            }
-            for k in tri {
-                let [x, y, z] = m.positions[k];
-                let p = [x, y, -z];
-                let id = *ids.entry((p.map(f32::to_bits), rgba)).or_insert_with(|| {
-                    vertices.push(p);
-                    colors.push(rgba);
-                    vertices.len() - 1
-                });
-                indices.push(id);
-            }
-        }
-    }
-    if vertices.is_empty() || vertices.len() > 8192 || indices.len() > 24576 {
-        return Err("Invalid equipment size".into());
-    }
-    Ok(json!({"vertices":vertices,"colors":colors,"indices":indices}))
-}
-
+// Textured gear shares one 512-square sheet with the inventory portrait.
+// Each quadrant fits beside the body in a separate immutable outfit layer.
+#[path = "inventory_art/gear.rs"]
+mod gear;
 fn main() -> Result<()> {
     let a = Args::parse();
     if fs::metadata(&a.recipe)?.len() > 65536 {
@@ -191,6 +159,7 @@ fn main() -> Result<()> {
     }
     let mut b = BundleReader::open(&a.bundle, &a.scratch)?;
     let mut tiles = Vec::new();
+    let mut sheet = gear::Sheet::default();
     let mut attachments = BTreeMap::<String, Value>::new();
     for (folder, names) in [
         (
@@ -250,7 +219,9 @@ fn main() -> Result<()> {
                     .primitives;
                 &alternate
             };
-            let shape = rigid(model).map_err(|why| format!("Item {}: {why}", source.id))?;
+            let shape = sheet
+                .rigid(model)
+                .map_err(|why| format!("Item {}: {why}", source.id))?;
             println!(
                 "Item {} parts {} verts {} indices {}",
                 source.id,
@@ -316,7 +287,15 @@ fn main() -> Result<()> {
             );
         }
     }
-    let (pixels, regions) = pack(tiles)?;
+    let (mut pixels, mut regions) = pack(tiles)?;
+    if !sheet.pixels.is_empty() {
+        let y = SIDE + pixels.len() / (SIDE * 4);
+        if y > SIDE * 7 {
+            return Err("No room for equipment".into());
+        }
+        regions.insert("equipment".to_owned(), [0, y, SIDE, SIDE]);
+        pixels.extend(sheet.pixels);
+    }
     let descriptor = serde_json::to_vec(
         &json!({"schema":1,"height":pixels.len()/(4*SIDE),"sha256":sha256(&pixels),"regions":regions,"attachments":attachments}),
     )?;

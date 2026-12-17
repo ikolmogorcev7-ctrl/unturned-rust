@@ -123,7 +123,12 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
     let pixel = input.position;
     if item.settings.w == -3.0 {
         var rgb = item.color.rgb;
-        if item.settings.z > 0.0 {
+        // Rigid equipment uses sheet pixels. Legacy solid attachments use (0,0).
+        if item.settings.z < 0.0 && input.uv.y >= 512.0 {
+            let sample = textureLoad(atlas, vec2<i32>(input.uv), 0, 0);
+            if sample.a < 0.5 { discard; }
+            rgb = sample.rgb;
+        } else if item.settings.z > 0.0 {
             let at = vec2<i32>(clamp(input.uv, vec2<f32>(0.0), vec2<f32>(0.99999))*128.0);
             let origin = vec2<i32>(item.glyphs[4].xy);
             let face = at-origin;

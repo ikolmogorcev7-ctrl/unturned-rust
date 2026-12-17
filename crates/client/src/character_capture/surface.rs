@@ -160,12 +160,15 @@ impl PreviewSurface {
             .ok_or("Surface was already installed")?;
         let view = upload.view();
         let mut height = view.image.height;
+        let mut width = view.image.width;
         let mut uv = view.uv0_native_bytes;
         let pixels = if let Some(ref clothes) = outfit {
             Arc::get_mut(&mut plan)
                 .ok_or("Shared plan")?
                 .set_surface_layers(super::outfit::LAYERS)?;
             height *= 2;
+            width = clothes.width;
+            self.report["width"] = json!(width);
             uv = &clothes.uv;
             self.report["outfit_pages"] = json!(super::outfit::LAYERS);
             self.report["height"] = json!(height);
@@ -188,7 +191,7 @@ impl PreviewSurface {
             CharacterSurfaceInput {
                 generation: *view.generation,
                 uv0_native_bytes: uv,
-                width: view.image.width,
+                width,
                 height,
                 pixels,
             },

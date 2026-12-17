@@ -514,6 +514,8 @@ impl Preview {
         &mut self,
         motion: &native_engine::player::MotionState,
         ticks: u64,
+        wish: [f32; 2],
+        yaw: f32,
     ) -> Result<()> {
         self.lean_blocked = motion.mode == native_engine::player::MotionMode::Climb
             || (motion.sprinting && motion.requested_moving);
@@ -522,6 +524,7 @@ impl Preview {
         }
         if let Some(vm) = &mut self.viewmodel {
             vm.set_climbing(motion.mode == native_engine::player::MotionMode::Climb);
+            vm.record_sway(motion, wish, yaw);
         }
         if let (Some(Cycles::Configured(controller)), Some(track)) =
             (&self.ground, &mut self.first_track)
@@ -582,7 +585,7 @@ impl Preview {
             }
         }
         if let Some(vm) = &mut self.viewmodel {
-            vm.update_camera(frame.pitch, frame.dt);
+            vm.update_camera(frame.pitch, frame.yaw, frame.dt);
         }
         let (stance, pitch, dt) = (frame.stance, frame.pitch, frame.dt);
         let view = camera.update_held(frame, lean.filter(|_| !self.lean_blocked));
@@ -635,6 +638,14 @@ impl Preview {
     }
 
     pub(crate) fn sample_pose(&mut self, ticks: u64, alpha: f32) -> Result<()> {
+        if let Some(vm) = &mut self.viewmodel {
+            vm.present_sway(
+                alpha,
+                self.outfit
+                    .as_ref()
+                    .is_some_and(|o| o.gear.active.held.is_some()),
+            );
+        }
         if let Some(blend) = &self.ground {
             let body = self.view.filter(|v| v.show_body);
             self.mesh

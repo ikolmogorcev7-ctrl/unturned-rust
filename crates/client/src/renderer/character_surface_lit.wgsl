@@ -39,6 +39,15 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
             uv = (tile * 16.0 + local) / vec2<f32>(128.0,256.0);
         }
         layer &= 3u;
+        let width = f32(textureDimensions(colour, 0).x);
+        if in.uv.x >= 2.0 && width == 384.0 {
+            let at = in.uv - vec2<f32>(2.0,0.0);
+            let page = floor(at / 256.0);
+            layer = u32(page.x + page.y * 2.0);
+            uv = (vec2<f32>(128.0,0.0) + at - page * 256.0) / vec2<f32>(width,256.0);
+        } else {
+            uv.x *= 128.0 / width;
+        }
     }
     let texel = textureSampleLevel(colour, colour_sampler, uv, i32(layer), 0.0);
     let face = cross(dpdy(in.local_position), dpdx(in.local_position));
@@ -52,5 +61,6 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     let ambient = push.light.w;
     let factor = ambient + (1.0 - ambient) * direct;
     // Both sRGB conversions belong to the texture and attachment formats.
+    if texel.a < 0.5 { discard; }
     return vec4<f32>(texel.rgb * factor, 1.0);
 }

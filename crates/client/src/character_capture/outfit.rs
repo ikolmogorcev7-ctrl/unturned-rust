@@ -20,11 +20,15 @@ impl Equipped {
 #[serde(deny_unknown_fields)]
 pub(crate) struct Attachment {
     pub vertices: Vec<[f32; 3]>,
+    #[serde(default)]
     pub colors: Vec<[u8; 4]>,
+    #[serde(default)]
+    pub uv: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
 }
 pub(crate) struct Clothing {
     pub layers: [Vec<u8>; 2],
+    pub sheet: Option<Vec<u8>>,
     pub parts: [Attachment; 2],
     pub face_origin: [u32; 2],
 }
@@ -40,6 +44,7 @@ pub(super) struct Outfit {
 
 pub(super) struct Upload {
     pub pixels: Vec<u8>,
+    pub width: u32,
     pub uv: Vec<u8>,
     pub indices: Vec<u32>,
 }
@@ -113,6 +118,18 @@ impl Outfit {
                     indices.extend([a + offset, b + offset, c + offset]);
                 }
             }
+            if !part.uv.is_empty() {
+                if source.sheet.is_none() || i < source.parts.len() {
+                    return Err("Missing equipment sheet or unexpected clothing UV".into());
+                }
+                // Coordinates in sheet pixels. X >= 2 selects the textured
+                // area, outside the body and palette UV domain.
+                for &[x, y] in &part.uv {
+                    uv.extend_from_slice(&(x + 2.).to_ne_bytes());
+                    uv.extend_from_slice(&y.to_ne_bytes());
+                }
+                continue;
+            }
             if part.indices.as_chunks::<3>().0.iter().any(|&[a, b, c]| {
                 part.colors[a as usize] != part.colors[b as usize]
                     || part.colors[b as usize] != part.colors[c as usize]
@@ -138,6 +155,11 @@ impl Outfit {
                 }
             }
         }
+        let mut width = SIDE as u32;
+        if let Some(sheet) = source.sheet {
+            pixels = join_sheet(&pixels, &sheet)?;
+            width += 256;
+        }
         gear.hand_indices = hand_indices;
         let positions = Vec::with_capacity(uv.len() / 8);
         Ok(Self {
@@ -148,6 +170,7 @@ impl Outfit {
             gear,
             upload: Some(Upload {
                 pixels,
+                width,
                 uv,
                 indices,
             }),
@@ -183,12 +206,49 @@ impl Outfit {
         Ok(&self.positions)
     }
 }
+// Widen each body layer by one quadrant. The 512² material sheet is
+// resident exactly once, regardless of clothes, face, or holster copies.
+fn join_sheet(body: &[u8], sheet: &[u8]) -> Result<Vec<u8>> {
+    if sheet.len() != 512 * 512 * 4 || body.len() != PAGE * LAYERS {
+        return Err("Invalid material sheet length".into());
+    }
+    let mut result = Vec::with_capacity(body.len() + sheet.len());
+    for (layer, page) in body.as_chunks::<PAGE>().0.iter().enumerate() {
+        for (row, data) in page.as_chunks::<{ SIDE * 4 }>().0.iter().enumerate() {
+            result.extend_from_slice(data);
+            let start = ((row + layer / 2 * 256) * 512 + layer % 2 * 256) * 4;
+            result.extend_from_slice(&sheet[start..start + 256 * 4]);
+        }
+    }
+    Ok(result)
+}
 pub(crate) fn place(spine: Affine, [x, y, z]: [f32; 3]) -> Result<[f32; 3]> {
     Ok(spine.transform_point([x, y, -z])?)
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn sheet_quadrants_preserve_body_and_masked_pixels() {
+        let mut sheet = vec![0; 512 * 512 * 4];
+        for i in 0..4 {
+            let at = ((i / 2 * 256 + 17) * 512 + i % 2 * 256 + 7) * 4;
+            sheet[at..at + 4].copy_from_slice(&[
+                42 + i as u8,
+                17,
+                28,
+                if i == 2 { 0 } else { 255 },
+            ]);
+        }
+        let pixels = join_sheet(&vec![19; PAGE * 4], &sheet).unwrap();
+        for (i, page) in pixels.as_chunks::<{ 384 * 256 * 4 }>().0.iter().enumerate() {
+            let at = (17 * 384 + 128 + 7) * 4;
+            assert_eq!(page[at], 42 + i as u8);
+            assert_eq!(page[at + 3], if i == 2 { 0 } else { 255 });
+            assert_eq!(page[(17 * 384 + 127) * 4], 19);
+        }
+        assert!(join_sheet(&[], &sheet).is_err());
+    }
     #[test]
     fn compact_outfit_pages_preserve_skin_faces_and_layer_order() {
         let mut base = vec![255; IMAGE * 32];
@@ -199,11 +259,13 @@ mod tests {
         let parts = std::array::from_fn(|_| Attachment {
             vertices: vec![[0.; 3]],
             colors: vec![[1, 2, 3, 255]],
+            uv: vec![],
             indices: vec![0, 0, 0],
         });
         let outfit = Outfit::new(
             Clothing {
                 layers,
+                sheet: None,
                 parts,
                 face_origin: [96, 0],
             },
