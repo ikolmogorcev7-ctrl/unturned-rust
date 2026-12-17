@@ -8,6 +8,8 @@
 
 ## Единые требования
 
+Поиск любого ресурса начинать со [справочника источников](docs/CONTENT_SOURCES.md). Он показывает, как искать по имени, ID и GUID и как пройти от префаба к модели, материалу или анимации. Новые пути добавлять в этот справочник, в остальных документах давать ссылку.
+
 Проверять актуальные назначения в [TASKS](docs/TASKS.md) и границы в tools/agent-scopes.json. С рабочего стола запускается equipment-870912c при масштабе 1,000. Сохранить этот выпуск и предыдущие equipment-fa686ff, inventory-7f98e1d, inventory-87494ec, inventory-1d50d2c, inventory-1a79375, inventory-005306d, inventory-6f0335d, inventory-7df9d1a, inventory-4277a5a, prompt-center-6bcda5f, ladder-hint-3958059, ladder-9702059, ladder-9de4cb7, skin-43e748e, camera-43e748e, motion-19d9fbc, menu-50368ad, actions-c1600d0, hands-6858162, menu-9ed0ad4 и gestures-4f511354. Существенную смену целей или архитектуры согласовать с владельцем.
 
 Для всех участников действуют [архитектурные требования](docs/ARCHITECTURE.md) и [реестр долга](docs/TECHNICAL_DEBT.md).

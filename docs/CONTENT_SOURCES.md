@@ -61,7 +61,65 @@
 - **Консервы, 13.** На корпусе из `Equipable.prefab` есть `Mesh/CanL_Part_0.asset`, `Material/Material_1203.mat` и `Texture2D/Albedo_169.png`. Наполнение использует `Material/Material_Can_Beans_Filling.mat` и `Texture2D/Texture_Can_Beans_Filling.png`. Проверенный участок корпуса 32×24 начинается со строки 0 от нижнего края. Для дальнейшей анимации учитывать `Bone_0…3` и `Model_2…3`.
 - **Maplestrike, 363.** `Item.prefab` ссылается на `Mesh/Model_0_396.asset`, `Mesh/Model_1_332.asset` и `Material/Material_394.mat`. В материале находятся `Texture2D/Albedo_174.png` и `Texture2D/Metallic_13.png`. Отдельные дополнения лежат в `<C>/items/sights/maplestrike_iron_sights/Sight.prefab` и `<C>/items/magazines/military_30/Magazine.prefab`. Переходы бега в этом экспорте имеют имена `Sprint_Start_18.anim` и `Sprint_Stop.anim`.
 - **1911, 97.** В игре путь `Bundles/Items/Guns/Colt/Colt.dat`. Для магазина используется `<C>/items/magazines/colt_7/Magazine.prefab`. Вход и выход из бега связаны с `Sprint_Start_11.anim` и `Sprint_Stop_12.anim`.
-- **Животные.** Пример привязки костей и `SkinnedMeshRenderer` находится в `<C>/animals/bear/Animal_Client.prefab`. Рядом отдельные серверные префабы и `Ragdoll.prefab`.
+
+## Быстрый поиск в PowerShell
+
+Подставьте путь к своей библиотеке Steam. Команды читают локальные файлы. Для другого типа замените категорию, для другого префаба возьмите GUID из его компонента.
+
+```powershell
+$desktop = [Environment]::GetFolderPath('Desktop')
+$assets = Join-Path $desktop 'Unturned Ассеты Unity/ExportedProject/Assets'
+$bundles = 'D:/SteamLibrary/steamapps/common/Unturned/Bundles'
+
+# Поиск по имени и проверка соседней строки на перенос пути
+Select-String -LiteralPath "$bundles/core.masterbundle.manifest" -SimpleMatch 'Assets/CoreMasterBundle/Items/Guns/Maplestrike/' -Context 0,1
+
+# Верхнеуровневый ID в определениях оружия
+Get-ChildItem -LiteralPath "$bundles/Items/Guns" -Recurse -File -Filter '*.dat' |
+    Select-String -Pattern '^ID[ \t]+363[ \t]*$' -List |
+    Select-Object -ExpandProperty Path
+
+# Внешняя ссылка из рендерера аптечки в файл материала
+$guid = '1c8d8fc579f21d54991d320dd6fa220b'
+Get-ChildItem -LiteralPath "$assets/Material" -Recurse -File -Filter '*.meta' |
+    Select-String -Pattern "^guid: $guid$" -List |
+    ForEach-Object { $_.Path -replace '\.meta$', '' }
+```
+
+По ID 363 находится `Guns/Maplestrike/Maplestrike.dat`, по GUID из примера — `Material/Material_1342.mat`. Если ссылка не разрешилась, повторите поиск по всему `$assets`, включая `coremasterbundle`. Для объектов внутри одного префаба сверяйте локальный `fileID`.
+
+Учитывайте категорию при поиске по номеру или имени. Так, ID 54 означает `Ambulance` в `Vehicles` и `Pillar_Pine` в `Items`. Для автомобиля ищите `Assets/CoreMasterBundle/Vehicles/Ambulance/` целиком. Короткое имя совпадает и со статическим объектом на карте. Указанные в определении пути и имя бандла имеют приоритет перед совпадением имён. Файлы `.asset` в игре могут описывать тип и правила, а в Unity-экспорте содержать сериализованные меши, спрайты и другие объекты.
+
+## За пределами инвентаря
+
+В таблице `B` означает `<Game>/Bundles`, `C` — `<A>/coremasterbundle`, `R` — `<SDK>/Assets/Resources/Characters`. Фигурные скобки объединяют варианты пути. Для медведя см. также `SkinnedMeshRenderer` и кости в `Animal_Client.prefab`. Номер проверяйте внутри нужной категории. Для компонентов карты сверяйте определение и экземпляр на уровне отдельно.
+
+| Группа | Определение или размещение | Модель, звук или связанный ресурс |
+|---|---|---|
+| Медведь, 5 | `B/Animals/Bear/Bear.dat` | `C/animals/bear/{Animal_Client,Animal_Server,Animal_Dedicated,Ragdoll}.prefab`, `C/animals/bear/Roar_0.ogg` |
+| Спавн животных | `B/Spawns/Animals/PEI_Wild/PEI_Wild.dat` | `Game/Maps/PEI/Spawns/Animals.dat` |
+| Машина скорой помощи, 54 | `B/Vehicles/Ambulance/Ambulance.dat`, `B/Assets/VehiclePhysicsProfiles`, `B/Spawns/Vehicles` | `C/vehicles/ambulance/{Vehicle.prefab,Siren.ogg}`, `C/sounds/CarHorn_03.ogg` |
+| Аэропорт, 272 | `B/Objects/Large/Buildings/Airport_0/Airport_0.dat` | `C/objects/large/buildings/airport_0/{Object,Nav,Skybox,Slots}.prefab` |
+| Средние и малые объекты | `Game/Maps/PEI/Level/{Objects,Buildables}.dat` | `C/objects/medium/business/atm_0/{Object,Nav}.prefab`, `C/objects/small/business/cardboard_0/Object.prefab` |
+| Палитры | `B/Assets/Material_Palettes/Bed.asset` | `C/objects/material_palettes/bed/{Bed_0,Bed_1}.mat` |
+| Берёза, 3 | `B/Trees/Birch_0/Birch_0.dat` | `C/trees/birch_0/{Resource,Debris,Stump,Skybox}.prefab` |
+| Дверной проём | `B/Items/Structures/Doorway_Birch/Doorway_Birch.dat` | `C/items/structures/doorway_birch/{Item,Structure,Nav,Animations}.prefab` |
+| Костёр, 362 | `B/Items/Barricades/Campfire/Campfire.dat` | `C/items/barricades/campfire/Barricade.prefab` |
+| Дороги | `B/Assets/Roads/Asphalt_16m/Asphalt_16m.asset` | `C/roads/Asphalt.png` |
+| Грунт | `B/Assets/Landscapes/Materials/Germany/Peaks_Cobblestone_00_Material.asset` | `C/terrain/materials/peaks/Cobblestone_00.png` |
+| Растительность | `B/Assets/Landscapes/Foliage/Grass/Germany/Peaks_Brambles_00_Foliage.asset` | `C/terrain/foliage/grass/Flowers_00_Mesh.prefab`, `C/terrain/foliage/grass/peaks/Brambles_00_Material.mat` |
+| NPC, диалоги, задания и торговцы | `B/NPCs/{Characters/Captain,Dialogues/Armory/Armory_Ace,Quests/Barnacle_Cleanup,Vendors/Armory_Store}/Asset.dat`, рядом `English.dat` | `R/NPC_Client.prefab` |
+| Зомби | `B/Assets/Zombie_Difficulty`, `SDK/Assets/Game/Sources/Animations/Characters/Zombie/Basic/Animation.fbx` | `R/{Zombie_Client,Ragdoll_Zombie}.prefab`, `C/sounds/zombies` |
+| Эффект, 89 | `B/Effects/Explosions/Beach_0/Beach_0.dat` | `C/effects/explosions/beach_0/{Effect.prefab,Material.mat,Texture.png,Wood.ogg}` |
+| Дождь | `B/Assets/Weather/DefaultRain.asset` | `C/effects/weather/{DefaultRainParticles.prefab,DefaultRainAmbience.ogg}` |
+| Музыка | `B/Assets/Songs/PEI/PEI.asset` | `C/music/PEI_Loop.ogg` |
+| Шаги по бетону | `B/Assets/PhysicsMaterials/Concrete.asset` | `C/effects/physics/footstep/concrete_walk/Footstep_Concrete_Walk.asset` и `C/effects/physics/footstep/concrete_run/Footstep_Concrete_Run.asset`, OGG рядом |
+| Приземление, попадания и вода | `B/Assets/PhysicsMaterials` | `C/effects/physics/{bipedland/concrete,bulletimpact/concrete,swim/lightwading}` |
+| Предметы на карте и звуки переноса | `B/Spawns/Items`, `Game/Maps/PEI/Spawns/Items.dat` | `C/sounds/inventory/HeavyMetalEquipment.asset` |
+| Скин оружия | `B/Skins/Maplestrike/Accelerator/Accelerator.dat` | `C/skins/maplestrike/accelerator/Skin_Primary.mat` |
+| Косметические эффекты | `B/Mythics/Burning/Burning.dat` | `C/mythics/burning/System_{Area,First,Hook,Third}.prefab` |
+| Счётчик, рыбалка, лазер, самолёт | Соответствующие префабы в корне групп | `C/economy/attachments/Stat_Tracker.prefab`, `C/fishers/Bob.prefab`, `C/guns/Laser.prefab`, `C/level/Dropship.prefab` |
+| Меню и редактор | Ветки `C/ui/menu` и `C/ui/edit` | `C/ui/menu/icons/configuration/menuconfiguration/Controls.png`, `C/ui/edit/icons/editordashboard/Terrain.png` |
 
 ## Другие источники
 
@@ -96,7 +154,8 @@
 ## Проверки и ограничения снимка
 
 - SHA-256 `<Game>/Bundles/core.masterbundle` равен `a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf`. В `core.masterbundle.manifest` сверены 14 243 пути с учётом регистра, переносов длинных имён и замен расширений `.fbx → .prefab`, `.psd → .png`, `.wav/.mp3/.aiff → .ogg`. Это проверка наличия путей. Содержимое и поведение проверять отдельно.
-- После замены расширений остаётся 14 242 разных имени. В `items/barricades/campfire` имена `Campfire.mp3` и `Campfire.ogg` дают одну строку. В экспорте у `Campfire.ogg` и `Campfire_0.ogg` разные GUID. Ссылка в `Barricade.prefab` ведёт к первому. Одних имён недостаточно, чтобы определить исходный звук для каждого из двух файлов.
+- После замены расширений остаётся 14 242 разных имени. В `items/barricades/campfire` имена `Campfire.mp3` и `Campfire.ogg` дают одну строку. В экспорте у `Campfire.ogg` и `Campfire_0.ogg` разные GUID. Ссылка в `Barricade.prefab` ведёт к первому. По сверке №2 исходный `campfire.ogg` (PathID `-8051413264227714090`) соответствует `Campfire.ogg` с 732 255 отсчётами на канал, а `campfire.mp3` (PathID `-5270027492592043503`) соответствует `Campfire_0.ogg` с 809 856 отсчётами. Оба файла стерео, 48 кГц. Проверка метаданных не сравнивает звучание.
+- В `C` 14 264 файла без `.meta`. Помимо 14 243 путей манифеста, №2 выявил 21 отдельный `.asset` по ClassID, в том числе 16 Mesh и 5 Sprite.
 - Экспорт содержит 51 725 файлов, 821 403 902 байта. В том числе 8 282 префаба, 5 482 PNG, 5 227 материалов, 717 клипов, 1 389 OGG и 21 физический материал. В карте ID есть 4 560 объектов Mesh. В отдельной папке Mesh лежат 4 544 файла мешей.
 - По сверке №2 найдены 1 040 систем частиц, 444 физических тела и 8 203 коллайдера. Среди них 6 682 Box, 1 312 Mesh, 207 Capsule и 2 Sphere. Из 119 компонентов SkinnedMeshRenderer у 115 заполнены кости и корень.
 - №2 сопоставил имена и порядок 2 806 привязок у 1 096 владельцев с индексом 045. Все 717 клипов разрешены однозначно. Из них 708 имеют частоту 30 Гц, шесть — 24 Гц, три — 60 Гц. Для `Swing.anim` учитывать сжатие. Эти числа не подтверждают совпадение всех ключей и воспроизведения.
