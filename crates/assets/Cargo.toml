@@ -24,3 +24,7 @@ glam = { version = "0.30", optional = true }
 
 [dev-dependencies]
 native-engine = { path = "../engine" }
+
+[[example]]
+name = "inventory_art"
+required-features = ["import-bundles"]

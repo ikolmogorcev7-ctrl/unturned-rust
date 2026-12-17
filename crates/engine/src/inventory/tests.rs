@@ -107,8 +107,10 @@ fn removing_and_rewearing_does_not_duplicate_or_hide_contents() {
     inv.apply(3, Action::Wear(gear)).unwrap();
     let extra = inv.apply(4, Action::Give(3)).unwrap();
     assert_ne!(extra, gear);
-    reject(&mut inv, Action::Wear(extra), Reject::Occupied);
-    inv.apply(5, Action::Transfer(1, 2)).unwrap();
+    inv.apply(5, Action::Wear(extra)).unwrap();
+    assert!(inv.item(gear).unwrap().place.is_some());
+    assert!(inv.item(extra).unwrap().place.is_none());
+    inv.apply(6, Action::Transfer(1, 2)).unwrap();
     assert_eq!(inv.items().len(), 4);
 }
 #[test]
@@ -191,4 +193,57 @@ fn timing() {
         size_of::<Inventory>(),
         size_of::<Item>()
     );
+}
+
+#[test]
+fn replacing_a_bag_from_inside_keeps_positions_and_only_spills_overflow() {
+    let make = |nearby| {
+        Inventory::new(
+            grid(2, [2, 2]),
+            grid(8, nearby),
+            [
+                def(1, [2, 1]),
+                Definition {
+                    storage: Some(grid(3, [5, 3])),
+                    ..def(2, [2, 2])
+                },
+                Definition {
+                    storage: Some(grid(3, [1, 2])),
+                    ..def(3, [2, 2])
+                },
+            ],
+            vec![
+                Item {
+                    id: 1,
+                    kind: 2,
+                    place: None,
+                },
+                Item {
+                    id: 2,
+                    kind: 1,
+                    place: Some(at(3, 0, 0, 1)),
+                },
+                Item {
+                    id: 3,
+                    kind: 1,
+                    place: Some(at(3, 3, 2, 2)),
+                },
+                Item {
+                    id: 4,
+                    kind: 3,
+                    place: Some(at(3, 1, 0, 0)),
+                },
+            ],
+        )
+        .unwrap()
+    };
+    reject(&mut make([1, 1]), Action::Wear(4), Reject::Full);
+    let mut inv = make([8, 3]);
+    inv.apply(0, Action::Wear(4)).unwrap();
+    assert_eq!(inv.grid(3), Some(grid(3, [1, 2])));
+    assert_eq!(inv.item(2).unwrap().place, Some(at(3, 0, 0, 1)));
+    assert_eq!(inv.item(3).unwrap().place.unwrap().page, 8);
+    assert_eq!(inv.item(1).unwrap().place.unwrap().page, 2);
+    assert_eq!(inv.item(4).unwrap().place, None);
+    assert_eq!(inv.items().len(), 4);
 }

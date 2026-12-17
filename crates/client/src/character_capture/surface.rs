@@ -89,6 +89,46 @@ impl PreviewSurface {
         Ok(())
     }
 
+    pub(super) fn outfit(
+        &mut self,
+        source: super::outfit::Clothing,
+    ) -> Result<super::outfit::Outfit> {
+        let view = self.upload.as_ref().ok_or("Missing skin")?.view();
+        let base = self
+            .faces
+            .as_ref()
+            .and_then(|f| f.pixels.as_deref())
+            .unwrap_or(view.image.pixels);
+        let outfit = super::outfit::Outfit::new(source, base, view.uv0_native_bytes)?;
+        if let Some(bank) = &mut self.faces {
+            bank.pixels = None;
+        }
+        Ok(outfit)
+    }
+
+    pub(super) fn inspect_uv(&self) -> Result<Vec<[f32; 2]>> {
+        let view = self
+            .upload
+            .as_ref()
+            .ok_or("Inspect UVs require a prepared surface")?
+            .view();
+        if (view.image.width, view.image.height) != (128, 128) {
+            return Err("Expected 128x128 clothes surface".into());
+        }
+        Ok(view
+            .uv0_native_bytes
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|p| {
+                [
+                    f32::from_ne_bytes(p[..4].try_into().unwrap()),
+                    f32::from_ne_bytes(p[4..].try_into().unwrap()),
+                ]
+            })
+            .collect())
+    }
+
     pub(super) fn select_face(&mut self, index: usize) -> Result<()> {
         self.faces
             .as_mut()
@@ -111,13 +151,30 @@ impl PreviewSurface {
         &mut self,
         renderer: &mut Renderer,
         mut plan: Arc<CharacterPlan>,
+        outfit: Option<super::outfit::Upload>,
     ) -> Result<CharacterHandle> {
         let upload = self
             .upload
             .as_ref()
             .ok_or("Surface was already installed")?;
         let view = upload.view();
-        let pixels = if let Some(bank) = &self.faces {
+        let mut height = view.image.height;
+        let mut uv = view.uv0_native_bytes;
+        let pixels = if let Some(ref clothes) = outfit {
+            Arc::get_mut(&mut plan)
+                .ok_or("Shared plan")?
+                .set_surface_layers(super::outfit::LAYERS)?;
+            height *= 2;
+            uv = &clothes.uv;
+            self.report["outfit_pages"] = json!(super::outfit::LAYERS);
+            self.report["height"] = json!(height);
+            self.report["uv_bytes"] = json!(uv.len());
+            self.report["pixel_bytes"] = json!(clothes.pixels.len());
+            self.report["upload_payload_bytes"] = json!(uv.len() + clothes.pixels.len());
+            self.report["upload_reserved_bytes"] =
+                json!(clothes.uv.capacity() + clothes.pixels.capacity());
+            clothes.pixels.as_slice()
+        } else if let Some(bank) = &self.faces {
             Arc::get_mut(&mut plan)
                 .ok_or("Character plan was already shared")?
                 .set_surface_layers(bank.count)?;
@@ -129,9 +186,9 @@ impl PreviewSurface {
             plan,
             CharacterSurfaceInput {
                 generation: *view.generation,
-                uv0_native_bytes: view.uv0_native_bytes,
+                uv0_native_bytes: uv,
                 width: view.image.width,
-                height: view.image.height,
+                height,
                 pixels,
             },
         )?;

@@ -55,6 +55,31 @@ impl Layout {
     pub fn visible(&self, r: Rect) -> bool {
         r.y >= self.top() - 0.1 && r.y + r.height <= self.bottom() + 0.1
     }
+    pub fn portrait(&self) -> Rect {
+        let s = self.scale;
+        rect(20. * s, 140. * s, 410. * s, self.size[1] - 360. * s)
+    }
+    pub fn slots(&self) -> [Rect; 2] {
+        let s = self.scale;
+        let y = self.size[1] - 170. * s;
+        [
+            rect(20. * s, y, 250. * s, 150. * s),
+            rect(280. * s, y, 150. * s, 150. * s),
+        ]
+    }
+    pub fn accessory(&self, i: usize) -> Rect {
+        let s = self.scale;
+        rect(
+            (20. + 40. * i as f32) * s,
+            self.size[1] - 210. * s,
+            30. * s,
+            30. * s,
+        )
+    }
+    pub fn slider(&self) -> Rect {
+        let s = self.scale;
+        rect(140. * s, self.size[1] - 205. * s, 290. * s, 20. * s)
+    }
     pub fn top(&self) -> f32 {
         80. * self.scale
     }

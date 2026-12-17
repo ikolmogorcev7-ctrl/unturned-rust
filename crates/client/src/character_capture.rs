@@ -1,6 +1,7 @@
 //! Character presentation for live scenes and optional snapshot diagnostics.
 mod artifact;
 mod image;
+pub(crate) mod outfit;
 mod surface;
 #[cfg(test)]
 mod surface_gpu_tests;
@@ -42,9 +43,17 @@ fn identity(object: &ObjectIdentity) -> Value {
 }
 
 fn build_plan(mesh: &mut CaptureMesh, lit: bool) -> Result<(Arc<CharacterPlan>, usize)> {
-    let indices = mesh.take_indices();
+    build_outfitted_plan(mesh, lit, None)
+}
+fn build_outfitted_plan(
+    mesh: &mut CaptureMesh,
+    lit: bool,
+    outfit: Option<&mut outfit::Outfit>,
+) -> Result<(Arc<CharacterPlan>, usize)> {
+    let mut indices = mesh.take_indices();
+    let added = outfit.map_or(0, |o| o.extend_indices(&mut indices));
     let index_count = indices.len();
-    let vertices = mesh.positions()?.len();
+    let vertices = mesh.positions()?.len() + added;
     let create = if lit {
         CharacterPlan::new_lit_surface
     } else {

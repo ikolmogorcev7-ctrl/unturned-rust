@@ -29,6 +29,9 @@ impl Panel {
             (Mode::Inventory, KeyCode::Enter | KeyCode::NumpadEnter) if !repeat => {
                 self.set_mode(Mode::Chat)
             }
+            (Mode::Inventory, KeyCode::KeyY) if !repeat => self.select(1),
+            (Mode::Inventory, KeyCode::KeyU) if !repeat => self.select(2),
+            (Mode::Inventory, KeyCode::KeyM) if !repeat => self.select(3),
             (Mode::Inventory, KeyCode::KeyR) if !repeat => self.rotate(),
             (Mode::Chat, KeyCode::Enter | KeyCode::NumpadEnter) if !repeat => self.submit(),
             (Mode::Chat, KeyCode::Backspace) => {
@@ -43,10 +46,22 @@ impl Panel {
             _ => {}
         }
     }
+    pub(super) fn turn_character(&mut self) {
+        if let Some([x, _]) = self.inventory_cursor() {
+            let b = self.layout.slider();
+            self.turntable = ((x - b.x - b.width * 0.125) / (b.width * 0.75)).clamp(0., 1.);
+            self.dirty = true;
+        }
+    }
     fn finish_drag(&mut self) {
         let target = self.target();
         if let Some(d) = self.drag.take() {
-            if let Some((p, _)) = target {
+            if self
+                .inventory_cursor()
+                .is_some_and(|c| self.layout.portrait().contains(c))
+            {
+                self.apply(d.revision, Action::Wear(d.id));
+            } else if let Some((p, _)) = target {
                 self.apply(d.revision, Action::Move(d.id, p));
             } else {
                 self.notice = Some("Move cancelled");
@@ -69,11 +84,14 @@ impl Panel {
                 )
             }
         } else {
-            Action::Remove(id)
+            unreachable!("only placed items can open a context menu")
         }
     }
     pub(super) fn mouse(&mut self, button: MouseButton, pressed: bool) {
         self.dirty = true;
+        if button == MouseButton::Left && !pressed {
+            self.rotating = false;
+        }
         let Some(c) = self.cursor else { return };
         if self.mode == Mode::Chat {
             let [channel, _, send] = self.layout.chat();
@@ -101,6 +119,7 @@ impl Panel {
             return;
         };
         self.notice = None;
+        self.item_hint = None;
         if let Some((id, pos)) = self.context.take() {
             let area = self.layout.context(pos);
             if button == MouseButton::Left && area.contains(c) && c[1] >= area.y + area.height * 0.5
@@ -117,7 +136,16 @@ impl Panel {
             }
             return;
         }
-        if let Some(id) = self.hover() {
+        if button == MouseButton::Left && self.layout.accessory(0).contains(c) {
+            self.show_outfit = !self.show_outfit;
+        } else if button == MouseButton::Left && self.layout.slider().contains(c) {
+            self.rotating = true;
+            self.turn_character();
+        } else if button == MouseButton::Left && self.layout.portrait().contains(c) {
+            if let Some(id) = self.portrait.as_ref().and_then(|model| model.pick(self, c)) {
+                self.apply(self.state.revision(), Action::Remove(id));
+            }
+        } else if let Some(id) = self.hover() {
             if button == MouseButton::Right {
                 self.context = Some((id, c));
             } else if button == MouseButton::Left {
@@ -135,7 +163,8 @@ impl Panel {
                     grab,
                 });
             }
-        } else if c[1] >= self.layout.top()
+        } else if button == MouseButton::Left
+            && c[1] >= self.layout.top()
             && c[1] < self.layout.bottom()
             && let Some(id) = self
                 .layout
@@ -144,7 +173,7 @@ impl Panel {
                 .find(|s| self.layout.visible(s.header) && s.header.contains(c))
                 .and_then(|s| s.owner)
         {
-            self.context = Some((id, c));
+            self.apply(self.state.revision(), Action::Remove(id));
         }
     }
 }
@@ -217,10 +246,16 @@ impl App {
             }
             WindowEvent::CursorLeft { .. } if open => {
                 panel.cursor = None;
+                panel.item_hint = None;
+                panel.rotating = false;
                 panel.dirty = true;
             }
             WindowEvent::CursorMoved { position, .. } if open => {
                 panel.cursor = Some([position.x as f32, position.y as f32]);
+                panel.notice = None;
+                if panel.rotating {
+                    panel.turn_character();
+                }
                 panel.dirty = true;
             }
             WindowEvent::MouseInput { button, state, .. } if open => {

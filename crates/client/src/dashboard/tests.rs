@@ -95,12 +95,12 @@ fn invalid_cancel_and_close_never_move_or_duplicate() {
 }
 
 #[test]
-fn storage_context_removes_and_can_re_equip() {
+fn header_takes_off_in_one_left_press_and_garment_can_be_worn_again() {
     let mut p = panel();
     let before = p.layout.sections.len();
     press(&mut p, 520., 358.);
-    assert_eq!(p.context.unwrap().0, 3);
-    press(&mut p, 540., 420.);
+    assert!(p.context.is_none());
+    p.mouse(Left, false);
     assert_eq!(p.layout.sections.len(), before - 1);
     assert_eq!(p.context_action(3), Action::Wear(3));
     let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
@@ -231,4 +231,105 @@ fn animation_finishes_and_becomes_idle_at_multiple_frame_rates() {
         assert_eq!(m.pages[0], 1.);
         assert!(!m.advance(start + Duration::from_secs(2), true));
     }
+}
+
+#[test]
+fn clothing_drops_on_character_from_hands_and_nearby_only_on_second_press() {
+    for nearby in [false, true] {
+        let mut p = panel();
+        p.cursor = Some([520., 358.]);
+        p.mouse(Right, true);
+        assert!(p.context.is_none());
+        assert_eq!(p.state.revision(), 0);
+        p.mouse(Left, true);
+        if nearby {
+            p.apply(p.state.revision(), Action::Transfer(3, 8));
+        }
+        let rev = p.state.revision();
+        let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
+        press(&mut p, r.x + 6., r.y + 6.);
+        p.cursor = Some([210., 404.]);
+        p.mouse(Left, false);
+        assert_eq!(p.state.revision(), rev);
+        p.mouse(Left, true);
+        assert_eq!(p.state.revision(), rev + 1);
+        assert!(p.state.item(3).unwrap().place.is_none());
+        assert!(p.drag.is_none());
+    }
+}
+
+#[test]
+fn non_clothing_cannot_be_equipped_on_the_portrait() {
+    let mut p = panel();
+    let before = p.state.clone();
+    press(&mut p, 465., 175.);
+    press(&mut p, 201., 402.);
+    assert_eq!(p.state, before);
+    assert!(p.drag.is_none());
+}
+
+#[test]
+fn slider_release_stops_rotation_and_never_mutates_items() {
+    let mut p = panel();
+    let b = p.layout.slider();
+    press(&mut p, b.x + 0.5 * b.width, b.y + 10.);
+    assert!(p.rotating);
+    assert!((p.turntable - 0.5).abs() < 0.001);
+    p.mouse(Left, false);
+    assert!(!p.rotating);
+    assert_eq!(p.state.revision(), 0);
+    assert_eq!(
+        p.layout.slots(),
+        [
+            layout::rect(20., 1270., 250., 150.),
+            layout::rect(280., 1270., 150., 150.)
+        ]
+    );
+}
+
+#[test]
+fn tooltip_tracks_item_identity_and_wakes_the_idle_ui_once() {
+    let mut p = panel();
+    let t = Instant::now();
+    p.cursor = Some([458., 172.]);
+    p.update_hint(t);
+    assert_eq!(p.item_hint.unwrap().0, 1);
+    p.cursor = Some([520., 171.]); // the other cell of the same item
+    p.dirty = true;
+    p.update_hint(t + Duration::from_millis(500));
+    assert!(!p.hint_visible);
+    p.dirty = false;
+    p.update_hint(t + Duration::from_millis(501));
+    assert!(p.hint_visible && p.dirty);
+    p.dirty = false;
+    p.update_hint(t + Duration::from_secs(1));
+    assert!(!p.dirty);
+    p.cursor = Some([600., 171.]);
+    p.dirty = true;
+    p.update_hint(t + Duration::from_secs(1));
+    assert_eq!(p.item_hint.unwrap().0, 2);
+    assert!(!p.hint_visible);
+    p.mouse(Left, true);
+    p.update_hint(t + Duration::from_secs(2));
+    assert!(p.item_hint.is_none() && !p.hint_visible);
+}
+#[test]
+fn no_hint_on_worn_header_but_a_loose_garment_is_an_item() {
+    let mut p = panel();
+    let t = Instant::now();
+    p.cursor = Some([500., 360.]);
+    p.update_hint(t);
+    p.update_hint(t + Duration::from_secs(1));
+    assert!(p.item_hint.is_none());
+    press(&mut p, 500., 360.);
+    let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
+    p.cursor = Some([r.x + 10., r.y + 10.]);
+    p.update_hint(t);
+    p.update_hint(t + Duration::from_secs(1));
+    assert!(p.hint_visible);
+    p.mouse(Right, true);
+    p.update_hint(t + Duration::from_secs(2));
+    assert!(!p.hint_visible);
+    p.set_mode(Mode::Closed);
+    assert!(p.item_hint.is_none());
 }

@@ -8,18 +8,47 @@ use crate::{
     renderer::Renderer,
 };
 
+mod column;
 mod icons;
 type Ink = [f32; 4];
 const GOLD: Ink = [1., 0.423, 0., 1.];
 const WHITE: Ink = [1.; 4];
 const RED: Ink = [0.78, 0.055, 0.015, 1.];
 const GREEN: Ink = [0.08, 0.62, 0.018, 1.];
-const VIOLET: Ink = [0.58, 0.032, 0.956, 1.];
+// ItemTool.getRarityColorUI supplies sRGB values, the overlay blends in linear space.
+impl Rarity {
+    pub(super) fn ink(self) -> Ink {
+        portrait::ink(match self {
+            Self::Common => [255, 255, 255],
+            Self::Uncommon => [31, 135, 31],
+            Self::Rare => [75, 100, 250],
+            Self::Epic => [150, 75, 250],
+            Self::Legendary => [200, 50, 250],
+            Self::Mythical => [250, 50, 25],
+        })
+    }
+}
+fn hint_rect(point: [f32; 2], size: [f32; 2], width: f32, scale: f32) -> Rect {
+    let w = width.min(size[0]);
+    let h = (18. * scale).min(size[1]);
+    let x = if point[0] > size[0] * 0.7 {
+        point[0] - 10. * scale - w
+    } else {
+        point[0] + 30. * scale
+    };
+    rect(
+        x.clamp(0., size[0] - w),
+        point[1].clamp(0., size[1] - h),
+        w,
+        h,
+    )
+}
 
 struct Canvas<'a> {
     list: &'a mut Vec<[u32; 32]>,
     theme: &'a Theme,
     font: &'a Font,
+    art: Option<&'a portrait::Portrait>,
     size: [f32; 2],
     s: f32,
 }
@@ -71,7 +100,25 @@ impl Canvas<'_> {
         }
     }
     fn title(&mut self, r: Rect, msg: &str, ink: Ink) {
-        self.text(r, msg, ink, 1., 0.5);
+        let zoom = if r.height >= 45. * self.s || (r.height - 22. * self.s).abs() < 0.1 {
+            14. / 12.
+        } else {
+            1.
+        };
+        if zoom > 1. && r.height != 50. * self.s {
+            self.text(
+                Rect {
+                    x: r.x + self.s,
+                    y: r.y + self.s,
+                    ..r
+                },
+                msg,
+                [0., 0., 0., 0.76],
+                zoom,
+                0.5,
+            );
+        }
+        self.text(r, msg, ink, zoom, 0.5);
     }
     fn shadow(&mut self, b: Rect, text: &str, ink: Ink) {
         self.text(
@@ -147,14 +194,8 @@ impl Canvas<'_> {
         }
     }
     fn card(&mut self, b: Rect, e: &Entry, turn: u8, hot: bool) {
-        let stroke = if e.legendary {
-            VIOLET
-        } else {
-            [0.62, 0.62, 0.62, 0.32]
-        };
-        self.fill(b, if hot { GOLD } else { stroke }, 7.);
-        self.fill(inset(b, self.s * 1.5), [0.013, 0.012, 0.012, 0.88], 6.);
-        self.icon(inset(b, 4. * self.s), e.icon, turn);
+        self.panel(b, hot);
+        self.icon(b, e, turn);
     }
     fn dashboard(&mut self, p: &Panel, face: usize) {
         let s = self.s;
@@ -162,16 +203,8 @@ impl Canvas<'_> {
         for (i, name) in motion::TABS.iter().enumerate() {
             let r = p.motion.button(i, &p.layout);
             self.panel(r, p.cursor.is_some_and(|c| r.contains(c)));
-            self.title(
-                r,
-                name,
-                if i == p.motion.selected {
-                    GOLD
-                } else {
-                    [1., 0.5, 0.08, 0.72]
-                },
-            );
-            self.tab_icon(inset(rect(r.x, r.y, r.height, r.height), 9. * s), i);
+            self.title(r, name, GOLD);
+            self.tab_icon(inset(rect(r.x, r.y, r.height, r.height), 5. * s), i);
         }
         for (i, name) in motion::TABS.iter().enumerate() {
             if p.motion.pages[i] == 0. {
@@ -212,35 +245,7 @@ impl Canvas<'_> {
             [0., 0., 0., 0.13],
             9.,
         );
-        let name = rect(20. * s, 80. * s, 410. * s, 50. * s);
-        self.panel(name, false);
-        self.title(name, "Survivor", GOLD);
-        let portrait = rect(20. * s, 140. * s, 410. * s, h - 360. * s);
-        self.panel(portrait, false);
-        self.portrait(p, portrait, face);
-        let info = rect(20. * s, h - 210. * s, 410. * s, 190. * s);
-        self.panel(info, false);
-        self.title(rect(info.x, info.y, info.width, 45. * s), "Controls", GOLD);
-        for (i, line) in [
-            "Click to pick up, click again to place",
-            "R   Rotate     /     Right click   Actions",
-            "Esc   Cancel     /     Tab   Close",
-            "Enter   Chat     /     @give 15",
-        ]
-        .iter()
-        .enumerate()
-        {
-            self.title(
-                rect(
-                    info.x,
-                    info.y + (43. + i as f32 * 32.) * s,
-                    info.width,
-                    31. * s,
-                ),
-                line,
-                WHITE,
-            );
-        }
+        self.character_column(p, face);
         let hot = p.hover();
         let visible = |r: Rect| p.layout.visible(r);
         let cell = p.layout.cell;
@@ -253,14 +258,10 @@ impl Canvas<'_> {
                 );
                 if let Some(id) = sec.owner {
                     let e = &p.catalog[&p.state.item(id).unwrap().kind];
-                    self.title(r, &e.name, if e.legendary { VIOLET } else { WHITE });
+                    self.title(r, &e.name, e.rarity().ink());
                     let [a, b] = e.definition.size.map(|v| f32::from(v) * 25. * s);
-                    self.icon(
-                        rect(r.x + 5. * s, r.y + (r.height - b) * 0.5, a, b),
-                        e.icon,
-                        0,
-                    );
-                    self.text(inset(r, 10. * s), "100%", GREEN, 0.86, 1.);
+                    self.icon(rect(r.x + 5. * s, r.y + (r.height - b) * 0.5, a, b), e, 0);
+                    self.condition(p, id, r, true);
                 } else {
                     self.title(
                         r,
@@ -285,7 +286,15 @@ impl Canvas<'_> {
                         s,
                     );
                     if visible(b) {
-                        self.image(b, self.font.cell, [0.95, 0.15, 0.14, 0.46]);
+                        if let Some(model) = self.art {
+                            self.image(
+                                inset(b, -s),
+                                model.region("grid_sprite"),
+                                column::foreground(),
+                            );
+                        } else {
+                            self.image(b, self.font.cell, column::foreground());
+                        }
                     }
                 }
             }
@@ -299,8 +308,9 @@ impl Canvas<'_> {
                     r,
                     &p.catalog[&item.kind],
                     item.place.unwrap().turn,
-                    hot == Some(item.id),
+                    hot == Some(item.id) && p.drag.is_none(),
                 );
+                self.condition(p, item.id, r, false);
             }
         }
         if let Some(d) = p.drag
@@ -308,6 +318,11 @@ impl Canvas<'_> {
         {
             let e = &p.catalog[&p.state.item(d.id).unwrap().kind];
             let span = e.definition.footprint(d.turn);
+            if e.definition.storage.is_some() && p.layout.portrait().contains(c) {
+                let mut color = GREEN;
+                color[3] = 0.1;
+                self.fill(p.layout.portrait(), color, 9.);
+            }
             if let Some((dest, valid)) = p.target()
                 && let Some(b) = p.layout.area(dest, span)
                 && visible(b)
@@ -343,7 +358,6 @@ impl Canvas<'_> {
             self.panel(half, p.inventory_cursor().is_some_and(|c| half.contains(c)));
             let label = match p.context_action(id) {
                 Action::Wear(_) => "Wear",
-                Action::Remove(_) => "Remove",
                 Action::Transfer(_, to) if to == p.state.nearby().page => "Drop",
                 _ => "Take",
             };
@@ -351,19 +365,27 @@ impl Canvas<'_> {
         } else if let Some(c) = p.inventory_cursor() {
             if let Some(msg) = p.notice {
                 self.tooltip(c, msg);
-            } else if let Some(id) = hot {
-                let item = p.state.item(id).unwrap();
-                self.tooltip(
-                    c,
-                    &format!("{}  [{}]", p.catalog[&item.kind].name, item.kind),
-                );
-            } else if let Some(sec) =
-                p.layout.sections.iter().find(|sec| {
-                    sec.owner.is_some() && visible(sec.header) && sec.header.contains(c)
-                })
+            } else if p.hint_visible
+                && let Some(id) = hot
             {
-                let [x, y] = sec.grid.size;
-                self.tooltip(c, &format!("Storage {x} x {y}   /   Click for actions"));
+                let item = p.state.item(id).unwrap();
+                let entry = &p.catalog[&item.kind];
+                let r = hint_rect(c, self.size, self.font.width(&entry.name, s) + 2. * s, s);
+                self.fill(inset(r, -4. * s), [0., 0., 0., 0.46], 6.);
+                for (dx, dy) in [(-1., 0.), (1., 0.), (0., -1.), (0., 1.)] {
+                    self.text(
+                        Rect {
+                            x: r.x + dx * s,
+                            y: r.y + dy * s,
+                            ..r
+                        },
+                        &entry.name,
+                        [0., 0., 0., 0.96],
+                        1.,
+                        0.,
+                    );
+                }
+                self.text(r, &entry.name, entry.rarity().ink(), 1., 0.);
             }
         }
     }
@@ -381,7 +403,11 @@ impl Dashboard {
         };
         let open = p.mode != Mode::Closed;
         let now = Instant::now();
+        if p.mode == Mode::Inventory {
+            p.orbit(now);
+        }
         p.dirty |= p.motion.advance(now, p.mode == Mode::Inventory);
+        p.update_hint(now);
         let dashboard = p.mode == Mode::Inventory || p.motion.visible();
         if menu.is_open() || (!dashboard && !open && !p.chat.until.is_some_and(|t| now < t)) {
             if self.owns_overlay {
@@ -407,6 +433,7 @@ impl Dashboard {
         }
         let mut canvas = Canvas {
             list,
+            art: p.portrait.as_ref(),
             theme,
             font,
             size: p.layout.size,
@@ -429,5 +456,20 @@ impl Dashboard {
         self.owns_overlay = true;
         p.dirty = false;
         true
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn tip_flips_to_left_in_last_thirty_percent_and_stays_inside() {
+        let size = [1600., 900.];
+        assert_eq!(hint_rect([1120., 150.], size, 100., 1.).x, 1150.);
+        let left = hint_rect([1121., 899.], size, 100., 1.);
+        assert_eq!(left.x, 1011.);
+        assert_eq!(left.y + left.height, 900.);
+        assert_eq!(Rarity::Common.ink(), WHITE);
+        assert_eq!(Rarity::Legendary.ink(), portrait::ink([200, 50, 250]));
     }
 }

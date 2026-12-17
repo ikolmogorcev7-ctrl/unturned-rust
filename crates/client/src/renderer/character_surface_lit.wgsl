@@ -26,7 +26,21 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // once, and the Vulkan viewport has positive height. In RH view space
     // screen down is -Y, right is +X, hence down x right points to the eye.
     // The interpolated plane is independent of the triangle's index order.
-    let texel = textureSample(colour, colour_sampler, in.uv, i32(in.layer));
+    var uv = in.uv;
+    var layer = in.layer;
+    // Outfit pages have a body tile above a shared face bank and swatches.
+    if (layer & 0x1000000u) != 0u {
+        let face_id = (layer >> 2u) & 31u;
+        let origin = vec2<f32>(f32((layer >> 7u) & 127u),f32((layer >> 14u) & 127u));
+        let local = uv * 128.0 - origin;
+        uv.y *= 0.5;
+        if all(local >= vec2<f32>(0.0)) && all(local < vec2<f32>(16.0)) {
+            let tile = vec2<f32>(f32(face_id % 8u), f32(face_id / 8u) + 8.0);
+            uv = (tile * 16.0 + local) / vec2<f32>(128.0,256.0);
+        }
+        layer &= 3u;
+    }
+    let texel = textureSampleLevel(colour, colour_sampler, uv, i32(layer), 0.0);
     let face = cross(dpdy(in.local_position), dpdx(in.local_position));
     let length_squared = dot(face, face);
     var direct = 0.0;

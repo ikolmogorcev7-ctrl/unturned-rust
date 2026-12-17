@@ -6,6 +6,7 @@ pub(crate) mod audit;
 mod channels;
 pub mod character;
 mod geometry_budget;
+pub mod item_icon;
 mod mesh_preflight;
 pub(crate) mod rig_matrix_layout;
 pub mod surfaces;

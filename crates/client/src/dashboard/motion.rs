@@ -2,7 +2,12 @@
 //! SDK c8f74c43 SleekFullscreenOverlay.cs:15-27, GlazierElementBase.cs:480-541.
 use super::*;
 
-pub(super) const TABS: [&str; 4] = ["Inventory [Tab]", "Craft", "Skills", "Information"];
+pub(super) const TABS: [&str; 4] = [
+    "Inventory [Tab]",
+    "Craft [Y]",
+    "Skills [U]",
+    "Information [M]",
+];
 const SPEED: f32 = 20.;
 const END: f32 = 0.999;
 
@@ -68,6 +73,8 @@ impl Panel {
             self.drag = None;
             self.context = None;
             self.notice = None;
+            self.rotating = false;
+            self.item_hint = None;
             self.motion.selected = index;
             self.motion.restart_clock(Instant::now());
             self.dirty = true;

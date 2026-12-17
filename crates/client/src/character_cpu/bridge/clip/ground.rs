@@ -219,6 +219,11 @@ impl Player {
         Ok(())
     }
 
+    pub(in crate::character_cpu::bridge) fn spine(&self) -> Option<usize> {
+        self.look_rig
+            .as_ref()
+            .map(|rig| rig.nodes(&self.targets)[0])
+    }
     pub(in crate::character_cpu::bridge) fn report(&self) -> Value {
         let count = self.clips.len();
         let mut report = json!({

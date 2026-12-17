@@ -269,6 +269,39 @@ impl Inventory {
             .ok_or(Reject::Full)
     }
 
+    // Change the grid owner before testing its contents. No partial change
+    // escapes when the local Nearby stand-in has no room for an overflow item.
+    fn replace_garment(
+        &mut self,
+        old: ItemId,
+        new: Option<ItemId>,
+        page: Page,
+    ) -> Result<(), Reject> {
+        let mut draft = self.clone();
+        let idx = draft.index(old)?;
+        let mut garment = draft.items.remove(idx);
+        if let Some(id) = new {
+            let at = draft.index(id)?;
+            draft.items[at].place = None;
+        }
+        for i in 0..draft.items.len() {
+            let item = draft.items[i];
+            if let Some(p) = item.place
+                && p.page == page
+                && draft.can_move(item.id, p).is_err()
+            {
+                draft.items[i].place = Some(draft.space(item.kind, self.nearby.page)?);
+            }
+        }
+        let to = draft
+            .carried_space(garment.kind, None)
+            .or_else(|_| draft.space(garment.kind, self.nearby.page))?;
+        garment.place = Some(to);
+        draft.items.insert(idx, garment);
+        self.items = draft.items;
+        Ok(())
+    }
+
     fn index(&self, id: ItemId) -> Result<usize, Reject> {
         self.items
             .iter()
@@ -331,10 +364,15 @@ impl Inventory {
                 if item.place.is_none() {
                     return Ok(id);
                 }
-                if self.grid(slot.page).is_some() {
-                    return Err(Reject::Occupied);
+                let previous = self
+                    .worn()
+                    .find(|(_, g)| g.page == slot.page)
+                    .map(|(i, _)| i.id);
+                if let Some(old) = previous {
+                    self.replace_garment(old, Some(id), slot.page)?;
+                } else {
+                    self.items[idx].place = None;
                 }
-                self.items[idx].place = None;
                 id
             }
             Action::Remove(id) => {
@@ -348,19 +386,7 @@ impl Inventory {
                 let slot = self.definitions[&item.kind]
                     .storage
                     .ok_or(Reject::NotWearable)?;
-                let mut draft = self.clone();
-                for i in 0..draft.items.len() {
-                    let current = draft.items[i];
-                    if current.place.is_some_and(|p| p.page == slot.page) {
-                        let place = draft.space(current.kind, self.nearby.page)?;
-                        draft.items[i].place = Some(place);
-                    }
-                }
-                let place = draft
-                    .carried_space(item.kind, Some(slot.page))
-                    .or_else(|_| draft.space(item.kind, self.nearby.page))?;
-                draft.items[idx].place = Some(place);
-                self.items = draft.items;
+                self.replace_garment(id, None, slot.page)?;
                 id
             }
         };

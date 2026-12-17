@@ -1192,6 +1192,7 @@ impl App {
             {
                 self.menu.draw(r, preview.gesture_ids(), hint);
             }
+            self.dashboard.sync_equipment(preview);
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
@@ -1610,7 +1611,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     }
     let mut preview = Preview::prepare(&args)?;
     let mut menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
-    let dashboard = dashboard::Dashboard::load(&args, &mut menu)?;
+    let dashboard = dashboard::Dashboard::load(&args, &mut menu, preview.as_mut())?;
     let scene_bytes = args
         .scene
         .as_deref()

@@ -237,6 +237,12 @@ impl CaptureMesh {
         )
     }
 
+    pub(crate) fn inspect_anchor(&self) -> Result<Affine> {
+        let MeshOutput::Ground(player) = &self.output else {
+            return Err("Inspect needs a ground rig".into());
+        };
+        self.joint_in_mesh(player.spine().ok_or("Inspect needs a declared spine")?)
+    }
     pub(crate) fn indices_mut(&mut self) -> &mut [u32] {
         &mut self.triangles
     }

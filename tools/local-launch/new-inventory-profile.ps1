@@ -4,7 +4,11 @@
 param(
     [Parameter(Mandatory)][string]$Sdk,
     [Parameter(Mandatory)][string]$Items,
-    [Parameter(Mandatory)][string]$Destination
+    [Parameter(Mandatory)][string]$Destination,
+    [Parameter(Mandatory)][string]$ArtBuilder,
+    [string]$Name = 'Survivor',
+    [switch]$ProBadge,
+    [ValidateRange(0,10)][int]$Skillset = 0
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -16,11 +20,12 @@ foreach ($source in @($Sdk, $Items)) {
     $path = (Resolve-Path -LiteralPath $source).Path.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
     if ($dest.StartsWith($path,[StringComparison]::OrdinalIgnoreCase)) { throw 'Output overlaps a source' }
 }
+$recipe = [Collections.Generic.List[object]]::new()
 function Read-FixtureEntry([string]$folder,[string]$icon,[int]$page=0) {
     $dir = Join-Path $Items $folder
     $data = @{}
     foreach ($line in (Get-Content -LiteralPath (Join-Path $dir ((Split-Path $dir -Leaf)+'.dat')))) {
-        if ($line -match '^(ID|Size_X|Size_Y|Width|Height|Rarity)\s+(\S+)') {
+        if ($line -match '^(ID|Size_X|Size_Y|Width|Height|Rarity|Size_Z|Use_Auto_Icon_Measurements)\s+(\S+)') {
             $data.Add($Matches[1],$Matches[2])
         }
     }
@@ -30,11 +35,26 @@ function Read-FixtureEntry([string]$folder,[string]$icon,[int]$page=0) {
     if ($page) {
         $definition.storage = [ordered]@{ page=$page; size=@([byte]$data.Width,[byte]$data.Height) }
     }
+    $model = [ordered]@{
+        id=$definition.id
+        icon=$icon
+        folder=$folder
+        size=$definition.size
+        automatic=($data['Use_Auto_Icon_Measurements'] -ne 'false')
+        half_height=if ($data.ContainsKey('Size_Z')) { [float]::Parse($data['Size_Z'],[Globalization.CultureInfo]::InvariantCulture) } else { $null }
+    }
+    switch ($page) {
+        3 { $model.attachment='backpack' }
+        4 { $model.attachment='vest' }
+        5 { $model.layer='shirt' }
+        6 { $model.layer='pants' }
+    }
+    $recipe.Add($model)
     [ordered]@{
         definition = $definition
         name = ($name -replace '^Name\s+','').Trim()
         icon = $icon
-        legendary = ($data['Rarity'] -eq 'Legendary')
+        rarity = if ($data.ContainsKey('Rarity')) { $data['Rarity'].ToLowerInvariant() } else { 'common' }
     }
 }
 $catalog = @(
@@ -55,7 +75,11 @@ $ids = @{}
 foreach ($entry in $catalog) { $ids.Add($entry.icon,$entry.definition.id) }
 $font = Join-Path $Sdk 'Assets/Resources/Fonts/LiberationSans.ttf'
 $profile = [ordered]@{
-    schema = 1
+    schema = 2
+    display_name = $Name
+    pro_badge = $ProBadge.IsPresent
+    skillset = $Skillset
+    condition = @([ordered]@{item=1;percent=84})
     font_sha256 = (Get-FileHash -LiteralPath $font).Hash.ToLowerInvariant()
     hands = [ordered]@{page=2; size=@(5,3)}
     nearby = [ordered]@{page=8; size=@(8,3)}
@@ -72,8 +96,14 @@ $profile = [ordered]@{
         [ordered]@{id=9; kind=$ids.juice; place=[ordered]@{page=8; cell=@(0,0)}}
     )
 }
-$json = ConvertTo-Json -InputObject $profile -Compress -Depth 10
 $null = New-Item -ItemType Directory -Path $dest
+$inputFile = Join-Path $dest 'recipe.json'
+[IO.File]::WriteAllText($inputFile,(ConvertTo-Json -InputObject $recipe -Depth 5 -Compress),[Text.UTF8Encoding]::new($false))
+$bundle = Join-Path (Split-Path $Items -Parent) 'core.masterbundle'
+$hash = & $ArtBuilder --bundle $bundle --scratch $dest --recipe $inputFile --output $dest
+if ($LASTEXITCODE -ne 0 -or $hash -cnotmatch '^[a-f0-9]{64}$') { throw 'Inventory art builder failed' }
+$profile.art_sha256 = $hash
+$json = ConvertTo-Json -InputObject $profile -Compress -Depth 10
 Copy-Item -LiteralPath $font -Destination (Join-Path $dest 'inventory.ttf')
 $file = Join-Path $dest 'inventory.json'
 [IO.File]::WriteAllText($file,$json,[Text.UTF8Encoding]::new($false))

@@ -43,6 +43,7 @@ pub(crate) struct Theme {
     pub rgba: Vec<u8>,
     pub selectable: usize,
     pub swatch: [f32; 4],
+    pub face_origin: [u32; 2],
 }
 
 fn fits([x, y, w, h]: Region) -> bool {
@@ -169,6 +170,7 @@ impl Theme {
             rgba,
             selectable,
             swatch: [r, g, b, 1.],
+            face_origin: p.face_origin,
         })
     }
 }

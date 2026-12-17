@@ -4,6 +4,7 @@ mod input;
 mod layout;
 mod motion;
 mod paint;
+mod portrait;
 mod typeface;
 
 use crate::{
@@ -37,11 +38,23 @@ enum Icon {
     Juice,
     Cloth,
     Metal,
+    // Catalog IDs select actual art. Only legacy schema 1 needs a fallback glyph.
+    #[serde(other)]
+    Other,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Condition {
+    item: ItemId,
+    percent: u8,
 }
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Entry {
+    #[serde(default)]
+    rarity: Option<Rarity>,
     definition: Definition,
     name: String,
     icon: Icon,
@@ -53,20 +66,52 @@ struct Entry {
 struct Profile {
     schema: u8,
     font_sha256: String,
+    #[serde(default)]
+    art_sha256: Option<String>,
+    #[serde(default)]
+    display_name: Option<String>,
+    #[serde(default)]
+    pro_badge: bool,
+    #[serde(default)]
+    skillset: u8,
+    #[serde(default)]
+    condition: Vec<Condition>,
     hands: Grid,
     nearby: Grid,
     catalog: Vec<Entry>,
     items: Vec<Item>,
 }
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+enum Rarity {
+    Common,
+    Uncommon,
+    Rare,
+    Epic,
+    Legendary,
+    Mythical,
+}
+
+impl Entry {
+    fn rarity(&self) -> Rarity {
+        // Original local profiles only recorded the legendary flag.
+        self.rarity.unwrap_or(if self.legendary {
+            Rarity::Legendary
+        } else {
+            Rarity::Common
+        })
+    }
+}
 type Catalog = BTreeMap<DefinitionId, Entry>;
 
 impl Profile {
     fn build(self) -> Result<(Inventory, Catalog), String> {
-        if self.schema != 1
+        if !matches!(self.schema, 1 | 2)
             || self.catalog.is_empty()
             || self.catalog.len() > 256
             || self.catalog.iter().any(|e| {
-                e.name.trim().is_empty()
+                (self.schema == 1 && e.icon == Icon::Other)
+                    || e.name.trim().is_empty()
                     || e.name.len() > 48
                     || !e.name.bytes().all(|c| c.is_ascii_graphic() || c == b' ')
             })
@@ -161,8 +206,20 @@ struct Panel {
     catalog: Catalog,
     mode: Mode,
     motion: motion::Motion,
+    portrait: Option<portrait::Portrait>,
+    display_name: String,
+    pro_badge: bool,
+    skillset: Option<String>,
+    condition: BTreeMap<ItemId, u8>,
+    show_outfit: bool,
+    turntable: f32,
+    yaw: f32,
+    last_yaw: Option<Instant>,
+    rotating: bool,
     layout: Layout,
     cursor: Option<[f32; 2]>,
+    item_hint: Option<(ItemId, Instant)>,
+    hint_visible: bool,
     drag: Option<Drag>,
     context: Option<(ItemId, [f32; 2])>,
     chat: Chat,
@@ -176,8 +233,20 @@ impl Panel {
             catalog,
             mode: Mode::Closed,
             motion: motion::Motion::default(),
+            portrait: None,
+            display_name: "Survivor".into(),
+            pro_badge: false,
+            skillset: None,
+            condition: BTreeMap::new(),
+            show_outfit: true,
+            turntable: 0.,
+            yaw: 0.,
+            last_yaw: None,
+            rotating: false,
             layout: Layout::default(),
             cursor: None,
+            item_hint: None,
+            hint_visible: false,
             drag: None,
             context: None,
             chat: Chat::default(),
@@ -185,13 +254,43 @@ impl Panel {
             dirty: true,
         }
     }
+    fn equipped(&self) -> crate::character_capture::outfit::Equipped {
+        let mut active = crate::character_capture::outfit::Equipped::default();
+        for (item, _) in self.state.worn() {
+            match self.catalog[&item.kind].icon {
+                Icon::Shirt => active.shirt = true,
+                Icon::Pants => active.pants = true,
+                Icon::Vest => active.vest = true,
+                Icon::Pack => active.pack = true,
+                _ => {}
+            }
+        }
+        active
+    }
+    fn orbit(&mut self, now: Instant) {
+        if self.turntable == self.yaw {
+            self.last_yaw = None;
+            return;
+        }
+        let dt = now
+            .saturating_duration_since(self.last_yaw.replace(now).unwrap_or(now))
+            .as_secs_f32();
+        self.yaw += (self.turntable - self.yaw) * (dt * 4.).min(1.);
+        if (self.turntable - self.yaw).abs() < 0.0001 {
+            self.yaw = self.turntable;
+        }
+        self.dirty = true;
+    }
     fn set_mode(&mut self, mode: Mode) {
         if mode == Mode::Chat {
             self.motion = motion::Motion::default();
         } else if mode == Mode::Inventory || self.mode == Mode::Inventory {
             self.motion.restart_clock(Instant::now());
         }
+        self.rotating = false;
         self.mode = mode;
+        self.item_hint = None;
+        self.hint_visible = false;
         self.drag = None;
         self.context = None;
         self.notice = None;
@@ -234,6 +333,31 @@ impl Panel {
         let placement = self.layout.placement(cursor, size, d.grab, d.turn)?;
         Some((placement, self.state.can_move(d.id, placement).is_ok()))
     }
+    // Glazier_uGUI.UpdateTooltip measures real time on the same target.
+    // Recheck hit testing only on input or layout changes. The single deadline
+    // must invalidate a cached overlay even if the pointer never moves.
+    fn update_hint(&mut self, now: Instant) {
+        if self.dirty {
+            let target = if self.mode == Mode::Inventory
+                && self.drag.is_none()
+                && self.context.is_none()
+                && self.notice.is_none()
+                && !self.rotating
+            {
+                self.hover()
+            } else {
+                None
+            };
+            if self.item_hint.map(|(id, _)| id) != target {
+                self.item_hint = target.map(|id| (id, now));
+            }
+        }
+        let visible = self.item_hint.is_some_and(|(_, since)| {
+            now.saturating_duration_since(since) > Duration::from_millis(500)
+        });
+        self.dirty |= visible != self.hint_visible;
+        self.hint_visible = visible;
+    }
     fn hover(&self) -> Option<ItemId> {
         let cursor = self.inventory_cursor()?;
         if cursor[1] < self.layout.top() || cursor[1] >= self.layout.bottom() {
@@ -257,9 +381,14 @@ pub(crate) struct Dashboard {
     restore: bool,
     owns_overlay: bool,
     last_hint: Option<crate::interaction::Hint>,
+    equipped_revision: Option<u64>,
 }
 impl Dashboard {
-    pub fn load(args: &Args, menu: &mut Menu) -> Result<Self, Box<dyn std::error::Error>> {
+    pub fn load(
+        args: &Args,
+        menu: &mut Menu,
+        preview: Option<&mut crate::Preview>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         let Some(path) = &args.inventory_profile else {
             return Ok(Self::default());
         };
@@ -268,10 +397,42 @@ impl Dashboard {
                 .as_deref()
                 .ok_or("Inventory requires SHA-256")?,
         )?;
-        let profile: Profile =
+        let mut profile: Profile =
             serde_json::from_slice(&read_input(path, "inventory", 65536, Some(digest))?)?;
         let key = parse_generation(&profile.font_sha256)?;
+        let schema = profile.schema;
+        let art = profile.art_sha256.take();
+        if (schema == 2) != art.is_some() {
+            return Err("Expected art for inventory schema 2".into());
+        }
+        let condition = std::mem::take(&mut profile.condition);
+        let name = profile.display_name.take();
+        if profile.skillset > 10 {
+            return Err("Unknown skillset badge".into());
+        }
+        let skillset = (profile.skillset != 0).then(|| format!("skillset_{}", profile.skillset));
+        let pro_badge = profile.pro_badge;
         let (state, catalog) = profile.build()?;
+        let mut panel = Panel::new(state, catalog);
+        panel.pro_badge = pro_badge;
+        panel.skillset = skillset;
+        if let Some(name) = name {
+            if name.trim().is_empty()
+                || name.chars().count() > 32
+                || name.chars().any(char::is_control)
+            {
+                return Err("Invalid local display name".into());
+            }
+            panel.display_name = name;
+        }
+        for c in condition {
+            if c.percent > 100
+                || panel.state.item(c.item).is_none()
+                || panel.condition.insert(c.item, c.percent).is_some()
+            {
+                return Err("Invalid item condition".into());
+            }
+        }
         let bytes = read_input(
             &path.with_file_name("inventory.ttf"),
             "inventory font",
@@ -279,10 +440,31 @@ impl Dashboard {
             Some(key),
         )?;
         let font = Font::install(&bytes, menu.theme_mut().ok_or("Inventory needs a theme")?)?;
+        if let Some(key) = art {
+            let preview = preview.ok_or("Inventory needs the player preview")?;
+            let mesh = preview.inspect_mesh()?;
+            panel.portrait = Some(portrait::Portrait::load(
+                path,
+                &key,
+                menu.theme_mut().unwrap(),
+                mesh,
+                preview,
+                &panel.catalog,
+            )?);
+        }
         Ok(Self {
-            active: Some(Box::new((Panel::new(state, catalog), font))),
+            active: Some(Box::new((panel, font))),
             ..Self::default()
         })
+    }
+    pub fn sync_equipment(&mut self, preview: &mut crate::Preview) {
+        if let Some((panel, _)) = self.active.as_deref()
+            && panel.portrait.is_some()
+            && self.equipped_revision != Some(panel.state.revision())
+        {
+            preview.equip(panel.equipped());
+            self.equipped_revision = Some(panel.state.revision());
+        }
     }
     pub fn open(&self) -> bool {
         self.active
@@ -291,6 +473,7 @@ impl Dashboard {
     }
     pub fn resize(&mut self, size: [u32; 2], scale: f32) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
+            panel.rotating = false;
             panel.layout = Layout::new(size, scale, &panel.state);
             panel.drag = None;
             panel.context = None;

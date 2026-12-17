@@ -41,6 +41,7 @@ pub(super) struct Pipeline {
     layout: vk::PipelineLayout,
     handle: vk::Pipeline,
     atlas: Textures,
+    mesh: vk::Pipeline,
 }
 
 impl Pipeline {
@@ -144,11 +145,21 @@ impl Pipeline {
                 .layout(layout)
                 .render_pass(pass)
                 .subpass(0);
-            match device.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None) {
+            let depth_mesh = vk::PipelineDepthStencilStateCreateInfo::default()
+                .depth_test_enable(true)
+                .depth_write_enable(true)
+                .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL);
+            let portrait = info.depth_stencil_state(&depth_mesh);
+            match device.create_graphics_pipelines(
+                vk::PipelineCache::null(),
+                &[info, portrait],
+                None,
+            ) {
                 Ok(pipelines) => Ok(Self {
                     device: device.clone(),
                     layout,
                     handle: pipelines[0],
+                    mesh: pipelines[1],
                     atlas,
                 }),
                 Err((partial, error)) => {
@@ -185,11 +196,43 @@ impl Pipeline {
                 &[self.atlas.set],
                 &[],
             );
+            let mut in_mesh = false;
             for item in items {
+                let triangle = item[11] == (-3f32).to_bits();
+                if triangle != in_mesh {
+                    in_mesh = triangle;
+                    if triangle {
+                        // Only the foreground preview uses depth in this last pass.
+                        // Preserve all previously drawn colour and begin with empty depth.
+                        let clear = vk::ClearAttachment::default()
+                            .aspect_mask(vk::ImageAspectFlags::DEPTH)
+                            .clear_value(vk::ClearValue {
+                                depth_stencil: vk::ClearDepthStencilValue {
+                                    depth: 1.,
+                                    stencil: 0,
+                                },
+                            });
+                        let extent = vk::Extent2D {
+                            width: f32::from_bits(item[8]) as u32,
+                            height: f32::from_bits(item[9]) as u32,
+                        };
+                        let rect = vk::ClearRect::default()
+                            .rect(vk::Rect2D::default().extent(extent))
+                            .layer_count(1);
+                        self.device
+                            .cmd_clear_attachments(command, &[clear], &[rect]);
+                    }
+                    self.device.cmd_bind_pipeline(
+                        command,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        if triangle { self.mesh } else { self.handle },
+                    );
+                }
                 let bytes = std::slice::from_raw_parts(item.as_ptr().cast::<u8>(), PUSH_BYTES);
                 self.device
                     .cmd_push_constants(command, self.layout, stages(), 0, bytes);
-                self.device.cmd_draw(command, 4, 1, 0, 0);
+                self.device
+                    .cmd_draw(command, if triangle { 3 } else { 4 }, 1, 0, 0);
             }
         }
     }
@@ -200,6 +243,7 @@ impl Drop for Pipeline {
         // SAFETY: the parent waits for completion before releasing these
         // unique handles and keeps the device alive until afterwards.
         unsafe {
+            self.device.destroy_pipeline(self.mesh, None);
             self.device.destroy_pipeline(self.handle, None);
             self.device.destroy_pipeline_layout(self.layout, None);
         }

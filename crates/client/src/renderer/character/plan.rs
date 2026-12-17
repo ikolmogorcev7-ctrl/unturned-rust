@@ -432,6 +432,20 @@ impl CharacterFrame<'_> {
         Ok(self)
     }
 
+    /// The indexed draw's first instance carries the page and a face tile.
+    /// Keep the plain surface layer API for all other character draws.
+    pub(crate) fn with_outfit_page(
+        mut self,
+        page: usize,
+        [x, y]: [u32; 2],
+        face: usize,
+    ) -> Result<Self, CharacterError> {
+        if self.handle.plan.surface_layers != 4 || page >= 4 || face >= 32 || x > 112 || y > 112 {
+            return Err(CharacterError::SurfaceLayer);
+        }
+        self.surface_layer = (1 << 24) | (y << 14) | (x << 7) | ((face as u32) << 2) | page as u32;
+        Ok(self)
+    }
     pub(super) fn surface_layer(&self) -> u32 {
         self.surface_layer
     }

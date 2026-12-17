@@ -9,6 +9,11 @@ const ORANGE: Ink = [0.95, 0.22, 0.018, 1.];
 
 impl Canvas<'_> {
     pub(super) fn tab_icon(&mut self, r: Rect, index: usize) {
+        if let Some(art) = self.art {
+            let name = ["inventory", "crafting", "skills", "information"][index];
+            self.image(r, art.region(name), column::foreground());
+            return;
+        }
         let mut block = |x: f32, y: f32, w: f32, h: f32| {
             self.fill(
                 rect(
@@ -45,7 +50,20 @@ impl Canvas<'_> {
             }
         }
     }
-    pub(super) fn icon(&mut self, b: Rect, icon: Icon, turn: u8) {
+    pub(super) fn icon(&mut self, b: Rect, entry: &Entry, turn: u8) {
+        let icon = entry.icon;
+        if let Some(art) = self.art {
+            let mut item = sprite(
+                self.size,
+                area(b),
+                art.item_region(entry.definition.id),
+                WHITE,
+                0.,
+            );
+            item[24] = u32::from(turn);
+            self.list.push(item);
+            return;
+        }
         let mut draw = |mut x: f32, mut y: f32, mut w: f32, mut h: f32, color: Ink| {
             for _ in 0..turn {
                 (x, y, w, h) = (1. - y - h, x, h, w);
@@ -62,6 +80,7 @@ impl Canvas<'_> {
             );
         };
         match icon {
+            Icon::Other => unreachable!("schema 1 requires a fallback icon"),
             Icon::Pack => {
                 draw(0.38, 0.05, 0.24, 0.17, CHARCOAL);
                 draw(0.24, 0.14, 0.52, 0.79, ORANGE);

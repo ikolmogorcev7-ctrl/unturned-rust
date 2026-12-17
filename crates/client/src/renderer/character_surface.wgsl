@@ -22,6 +22,20 @@ fn vs_main(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>,
 @fragment
 fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
     // The single selected sRGB layer decodes to linear RGB during sampling.
-    let texel = textureSample(colour, colour_sampler, in.uv, i32(in.layer));
+    var uv = in.uv;
+    var layer = in.layer;
+    // Outfit pages have a body tile above a shared face bank and swatches.
+    if (layer & 0x1000000u) != 0u {
+        let face_id = (layer >> 2u) & 31u;
+        let origin = vec2<f32>(f32((layer >> 7u) & 127u),f32((layer >> 14u) & 127u));
+        let local = uv * 128.0 - origin;
+        uv.y *= 0.5;
+        if all(local >= vec2<f32>(0.0)) && all(local < vec2<f32>(16.0)) {
+            let tile = vec2<f32>(f32(face_id % 8u), f32(face_id / 8u) + 8.0);
+            uv = (tile * 16.0 + local) / vec2<f32>(128.0,256.0);
+        }
+        layer &= 3u;
+    }
+    let texel = textureSampleLevel(colour, colour_sampler, uv, i32(layer), 0.0);
     return vec4<f32>(texel.rgb, 1.0);
 }

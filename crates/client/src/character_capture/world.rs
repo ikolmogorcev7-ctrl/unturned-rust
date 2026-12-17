@@ -7,7 +7,9 @@ mod contact_probe;
 mod gestures;
 use gestures::PoseControls;
 mod inputs;
-use super::{Result, TINT, artifact::StagedPng, build_plan, image, window::check_extent};
+use super::{
+    Result, TINT, artifact::StagedPng, build_outfitted_plan, image, outfit, window::check_extent,
+};
 use crate::camera::{
     lean::Side,
     third::{Follow, Frame, View},
@@ -150,6 +152,7 @@ impl Cycles {
 
 pub(crate) struct Preview {
     mesh: CaptureMesh,
+    outfit: Option<outfit::Outfit>,
     viewmodel: Option<crate::viewmodel::Viewmodel>,
     viewmodel_frames: u64,
     first_track: Option<FirstTrack>,
@@ -173,7 +176,49 @@ pub(crate) struct Preview {
     last: Option<(Vec3, f32, [u32; 2])>,
 }
 
+/// Small standing pose captured before ownership of UVs and indices passes to Vulkan.
+pub(crate) struct InspectMesh {
+    pub positions: Vec<[f32; 3]>,
+    pub uv: Vec<[f32; 2]>,
+    pub indices: Vec<u32>,
+    pub spine: Affine,
+}
 impl Preview {
+    pub(crate) fn prepare_outfit(&mut self, source: outfit::Clothing) -> Result<()> {
+        self.outfit = Some(
+            self.surface
+                .as_mut()
+                .ok_or("Missing clothing surface")?
+                .outfit(source)?,
+        );
+        Ok(())
+    }
+    pub(crate) fn equip(&mut self, active: outfit::Equipped) {
+        if let Some(o) = &mut self.outfit {
+            o.active = active;
+        }
+    }
+    pub(crate) fn inspect_mesh(&mut self) -> Result<InspectMesh> {
+        self.sample_pose(0, 1.)?;
+        let size = self.mesh.positions()?.len();
+        if size > 4096 || self.mesh.indices_mut().len() > 12288 {
+            return Err("Inspect mesh exceeds the overlay budget".into());
+        }
+        let uv = self
+            .surface
+            .as_ref()
+            .ok_or("Inspect needs a surface")?
+            .inspect_uv()?;
+        if uv.len() != size {
+            return Err("Inspect requires matching UVs".into());
+        }
+        Ok(InspectMesh {
+            positions: self.mesh.positions()?.to_vec(),
+            uv,
+            indices: self.mesh.indices_mut().to_vec(),
+            spine: self.mesh.inspect_anchor()?,
+        })
+    }
     pub(crate) fn check_window(window: &winit::window::Window) -> Result<()> {
         if window.is_minimized() == Some(true) {
             return Err("Cannot present a minimized world preview".into());
@@ -280,6 +325,7 @@ impl Preview {
         };
         Ok(Some(Self {
             mesh,
+            outfit: None,
             viewmodel,
             viewmodel_frames: 0,
             first_track,
@@ -332,14 +378,19 @@ impl Preview {
         if self.capture.is_some() {
             check_extent(renderer.dimensions())?;
         }
-        let (mut plan, _) = build_plan(&mut self.mesh, self.light.is_some())?;
+        let (mut plan, _) =
+            build_outfitted_plan(&mut self.mesh, self.light.is_some(), self.outfit.as_mut())?;
         if self.follow.is_some() {
             std::sync::Arc::get_mut(&mut plan)
                 .ok_or("Expected a unique character plan before installation")?
                 .cull_body_back_faces();
         }
         self.handle = Some(match &mut self.surface {
-            Some(surface) => surface.install(renderer, plan)?,
+            Some(surface) => surface.install(
+                renderer,
+                plan,
+                self.outfit.as_mut().and_then(|o| o.upload.take()),
+            )?,
             None => renderer.install_character(plan)?,
         });
         Ok(())
@@ -530,11 +581,25 @@ impl Preview {
         }
         self.attempts += 1;
         let handle = self.handle.as_ref().ok_or("Missing world mesh")?;
-        let positions = [self.mesh.positions()?];
+        let wardrobe = self
+            .outfit
+            .as_ref()
+            .map(|o| (o.active.variant(), o.face_origin));
+        let positions = [if let Some(o) = &mut self.outfit {
+            o.pose(&self.mesh)?
+        } else {
+            self.mesh.positions()?
+        }];
         let worlds = [placement(feet, yaw)?];
         let frame = handle.frame(self.mesh.revision()?, &positions, &worlds)?;
         let frame = match &self.surface {
-            Some(surface) => frame.with_surface_layer(surface.selected_face())?,
+            Some(surface) => {
+                if let Some((page, origin)) = wardrobe {
+                    frame.with_outfit_page(page, origin, surface.selected_face())?
+                } else {
+                    frame.with_surface_layer(surface.selected_face())?
+                }
+            }
             None => frame,
         };
         let frame = match self.light {
