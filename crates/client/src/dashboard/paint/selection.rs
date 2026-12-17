@@ -5,7 +5,7 @@ impl Canvas<'_> {
     pub(super) fn selection(&mut self, p: &Panel, id: ItemId, pos: [f32; 2]) {
         let entry = &p.catalog[&p.state.item(id).unwrap().kind];
         let size = entry.definition.size;
-        let card = details::Card::new(&p.layout, pos, size);
+        let card = p.selection_card(id, pos);
         let s = self.s;
         self.panel(card.panel, false);
         self.panel(card.preview, false);

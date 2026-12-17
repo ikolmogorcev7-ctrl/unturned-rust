@@ -101,6 +101,20 @@ impl Panel {
         if !pressed {
             return;
         }
+        // The card is drawn over the tab bar for items in the first row.
+        // Consume a hit in that layer before testing controls behind it.
+        if let Some((id, pos)) = self.context
+            && let Some(local) = self.inventory_cursor()
+            && self.selection_card(id, pos).panel.contains(local)
+        {
+            self.context = None;
+            self.item_hint = None;
+            self.notice = None;
+            if button == MouseButton::Left {
+                self.card_click(id, pos, local);
+            }
+            return;
+        }
         if button == MouseButton::Left
             && let Some(index) =
                 (0..motion::TABS.len()).find(|&i| self.motion.button(i, &self.layout).contains(c))
@@ -113,10 +127,7 @@ impl Panel {
         };
         self.notice = None;
         self.item_hint = None;
-        if let Some((id, pos)) = self.context.take() {
-            if button == MouseButton::Left {
-                self.card_click(id, pos, c);
-            }
+        if self.context.take().is_some() {
             return;
         }
         if self.drag.is_some() {

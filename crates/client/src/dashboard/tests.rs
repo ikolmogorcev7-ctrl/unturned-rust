@@ -522,3 +522,24 @@ fn full_event_is_bottom_center_for_two_seconds_and_survives_close() {
     p.update_deadlines(now + Duration::from_secs(2));
     assert!(p.space_until.is_none() && p.dirty);
 }
+
+#[test]
+fn card_covers_tab_hits_but_leaves_exposed_tabs_operable() {
+    let mut p = panel();
+    p.layout = Layout::new([1280, 720], 1., &p.state);
+    p.cursor = Some([612., 175.]);
+    p.mouse(Right, true);
+    let (id, origin) = p.context.unwrap();
+    let covered = [550., 35.];
+    assert!(p.motion.button(1, &p.layout).contains(covered));
+    assert!(p.selection_card(id, origin).panel.contains(covered));
+    press(&mut p, covered[0], covered[1]);
+    assert!(p.context.is_none());
+    assert_eq!(p.motion.selected, 0);
+    assert_eq!(p.mode, Mode::Inventory);
+    p.cursor = Some(origin);
+    p.mouse(Right, true);
+    press(&mut p, 1140., 35.);
+    assert_eq!(p.motion.selected, 3);
+    assert!(p.context.is_none());
+}

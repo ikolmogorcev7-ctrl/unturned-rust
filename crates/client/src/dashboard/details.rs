@@ -157,9 +157,12 @@ impl Panel {
         };
         [Some(primary), Some(Drop)]
     }
-    pub(super) fn card_click(&mut self, id: ItemId, pos: [f32; 2], cursor: [f32; 2]) {
+    pub(super) fn selection_card(&self, id: ItemId, pos: [f32; 2]) -> Card {
         let e = &self.catalog[&self.state.item(id).unwrap().kind];
-        let card = Card::new(&self.layout, pos, e.definition.size);
+        Card::new(&self.layout, pos, e.definition.size)
+    }
+    pub(super) fn card_click(&mut self, id: ItemId, pos: [f32; 2], cursor: [f32; 2]) {
+        let card = self.selection_card(id, pos);
         let Some(n) = card.buttons.iter().position(|b| b.contains(cursor)) else {
             return;
         };
