@@ -82,7 +82,7 @@ $profile = [ordered]@{
     condition = @([ordered]@{item=1;percent=84})
     font_sha256 = (Get-FileHash -LiteralPath $font).Hash.ToLowerInvariant()
     hands = [ordered]@{page=2; size=@(5,3)}
-    nearby = [ordered]@{page=8; size=@(8,3)}
+    nearby = [ordered]@{page=8; size=@(8,16)}
     catalog = $catalog
     items = @(
         [ordered]@{id=1; kind=$ids.pack}
@@ -93,7 +93,6 @@ $profile = [ordered]@{
         [ordered]@{id=6; kind=$ids.water; place=[ordered]@{page=2; cell=@(3,0)}}
         [ordered]@{id=7; kind=$ids.medkit; place=[ordered]@{page=3; cell=@(0,0)}}
         [ordered]@{id=8; kind=$ids.bandage; place=[ordered]@{page=3; cell=@(5,1)}}
-        [ordered]@{id=9; kind=$ids.juice; place=[ordered]@{page=8; cell=@(0,0)}}
     )
 }
 $null = New-Item -ItemType Directory -Path $dest

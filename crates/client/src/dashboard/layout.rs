@@ -117,7 +117,20 @@ impl Layout {
         for (i, g) in worn {
             push(g, Some(i.id), 0);
         }
-        push(inv.nearby(), None, usize::from(self.split));
+        // PlayerDashboardInventoryUI.cs:2444-2475 leaves three free rows
+        // below nearby drops. The local fixture bounds the grid during this stage.
+        let mut nearby = inv.nearby();
+        let used = inv
+            .items()
+            .iter()
+            .filter_map(|item| {
+                let p = item.place.filter(|p| p.page == nearby.page)?;
+                Some(p.cell[1] + inv.definition(item.kind)?.footprint(p.turn)[1])
+            })
+            .max()
+            .unwrap_or(0);
+        nearby.size[1] = nearby.size[1].min(used.saturating_add(3));
+        push(nearby, None, usize::from(self.split));
         self.limit = cursor.map(|y| (y - self.bottom() - 30. * s).max(0.));
         for n in 0..2 {
             self.scroll[n] = self.scroll[n].min(self.limit[n]);

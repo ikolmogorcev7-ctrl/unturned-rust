@@ -333,3 +333,83 @@ fn no_hint_on_worn_header_but_a_loose_garment_is_an_item() {
     p.set_mode(Mode::Closed);
     assert!(p.item_hint.is_none());
 }
+
+#[test]
+fn nearby_grows_for_a_full_garment_and_shrinks_after_pickup() {
+    let mut p = panel();
+    let mut items = p.state.items().to_vec();
+    for x in 0..8 {
+        for y in 0..3 {
+            items.push(Item {
+                id: 10 + u32::from(x) * 3 + u32::from(y),
+                kind: 22,
+                place: Some(Place {
+                    page: 8,
+                    cell: [x, y],
+                    turn: 0,
+                }),
+            });
+        }
+    }
+    items.push(Item {
+        id: 40,
+        kind: 21,
+        place: Some(Place {
+            page: 3,
+            cell: [0, 0],
+            turn: 0,
+        }),
+    });
+    p.state = Inventory::new(
+        p.state.hands(),
+        Grid {
+            page: 8,
+            size: [8, 16],
+        },
+        p.catalog.values().map(|e| e.definition),
+        items,
+    )
+    .unwrap();
+    p.layout.rebuild(&p.state);
+    let rows = |p: &Panel| p.layout.sections.last().unwrap().grid.size[1];
+    assert_eq!(rows(&p), 6);
+    press(&mut p, 500., 360.);
+    assert!(p.notice.is_none());
+    assert_eq!(rows(&p), 8);
+    assert_eq!(p.state.item(40).unwrap().place.unwrap().cell, [0, 3]);
+    p.apply(p.state.revision(), Action::Transfer(40, 2));
+    assert!(p.notice.is_none());
+    assert_eq!(rows(&p), 6);
+}
+
+#[test]
+fn empty_ground_has_three_rows_and_rotated_drop_uses_its_actual_height() {
+    let mut p = panel();
+    p.state = Inventory::new(
+        p.state.hands(),
+        Grid {
+            page: 8,
+            size: [8, 16],
+        },
+        p.catalog.values().map(|e| e.definition),
+        p.state.items().to_vec(),
+    )
+    .unwrap();
+    p.layout.rebuild(&p.state);
+    let rows = |p: &Panel| p.layout.sections.last().unwrap().grid.size[1];
+    assert_eq!(rows(&p), 3);
+    p.apply(
+        0,
+        Action::Move(
+            1,
+            Place {
+                page: 8,
+                cell: [0, 0],
+                turn: 1,
+            },
+        ),
+    );
+    assert_eq!(rows(&p), 4);
+    p.apply(1, Action::Transfer(1, 2));
+    assert_eq!(rows(&p), 3);
+}
