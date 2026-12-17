@@ -62,6 +62,9 @@ fn resolve_tiles(
         .collect()
 }
 impl Portrait {
+    pub fn preview_region(&self, id: DefinitionId) -> Option<Region> {
+        self.art.regions.get(&format!("preview_{id}")).copied()
+    }
     pub fn item_region(&self, id: DefinitionId) -> Region {
         self.items[&id]
     }

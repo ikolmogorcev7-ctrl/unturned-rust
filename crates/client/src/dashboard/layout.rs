@@ -191,14 +191,13 @@ impl Layout {
         };
         self.visible(self.area(place, span)?).then_some(place)
     }
-    pub fn context(&self, [x, y]: [f32; 2]) -> Rect {
-        let w = 230. * self.scale;
-        let h = 92. * self.scale;
+    pub fn message(&self) -> Rect {
+        let s = self.scale;
         rect(
-            x.min(self.size[0] - w).max(0.),
-            y.min(self.size[1] - h).max(0.),
-            w,
-            h,
+            self.size[0] * 0.5 - 200. * s,
+            self.size[1] - 130. * s,
+            400. * s,
+            50. * s,
         )
     }
     pub fn chat(&self) -> [Rect; 3] {

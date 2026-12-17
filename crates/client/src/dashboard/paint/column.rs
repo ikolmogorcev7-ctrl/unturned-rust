@@ -34,17 +34,7 @@ impl Canvas<'_> {
             y: label.y + 20. * s,
             ..label
         };
-        self.text(
-            Rect {
-                y: rep.y + s,
-                ..rep
-            },
-            "Neutral [0]",
-            [0., 0., 0., 0.75],
-            1.,
-            0.5,
-        );
-        self.text(rep, "Neutral [0]", WHITE, 1., 0.5);
+        self.shaded(rep, "Neutral [0]", WHITE, 1., 0.5);
         let image = p.layout.portrait();
         self.panel(image, false);
         if let Some(model) = &p.portrait {
@@ -118,8 +108,7 @@ impl Canvas<'_> {
 
     pub(super) fn condition(&mut self, p: &Panel, id: ItemId, b: Rect, header: bool) {
         let Some(model) = &p.portrait else { return };
-        let item = p.state.item(id).unwrap();
-        if p.catalog[&item.kind].definition.storage.is_none() && !p.condition.contains_key(&id) {
+        if !p.has_quality(id) {
             return;
         }
         let value = p.condition.get(&id).copied().unwrap_or(100);
@@ -151,17 +140,6 @@ impl Canvas<'_> {
         let zoom = if small { 10. / 12. } else { 1. };
         let align = f32::from(header);
         let text = format!("{value}%");
-        self.text(
-            Rect {
-                x: bounds.x + s,
-                y: bounds.y + s,
-                ..bounds
-            },
-            &text,
-            [0., 0., 0., 0.85],
-            zoom,
-            align,
-        );
-        self.text(bounds, &text, color, zoom, align);
+        self.shaded(bounds, &text, color, zoom, align);
     }
 }

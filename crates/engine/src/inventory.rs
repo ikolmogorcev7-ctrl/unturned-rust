@@ -302,6 +302,15 @@ impl Inventory {
         Ok(())
     }
 
+    fn auto_place(&self, kind: DefinitionId) -> Result<Option<Place>, Reject> {
+        let def = self.definition(kind).ok_or(Reject::UnknownDefinition)?;
+        if def.storage.is_some_and(|g| self.grid(g.page).is_none()) {
+            Ok(None)
+        } else {
+            self.carried_space(kind, None).map(Some)
+        }
+    }
+
     fn index(&self, id: ItemId) -> Result<usize, Reject> {
         self.items
             .iter()
@@ -332,24 +341,21 @@ impl Inventory {
                 if from.page == page {
                     return Ok(id);
                 }
+                // Automatic pickup may fill an empty clothing slot, but never
+                // replaces worn gear. Explicit Move still targets a specific cell.
                 let to = if page == self.hands.page && from.page == self.nearby.page {
-                    self.carried_space(item.kind, None)?
+                    self.auto_place(item.kind)?
                 } else {
-                    self.space(item.kind, page)?
+                    Some(self.space(item.kind, page)?)
                 };
-                self.items[idx].place = Some(to);
+                self.items[idx].place = to;
                 id
             }
             Action::Give(kind) => {
-                let def = self.definition(kind).ok_or(Reject::UnknownDefinition)?;
                 if self.items.len() >= MAX_ITEMS {
                     return Err(Reject::Full);
                 }
-                let place = if def.storage.is_some_and(|g| self.grid(g.page).is_none()) {
-                    None
-                } else {
-                    Some(self.carried_space(kind, None)?)
-                };
+                let place = self.auto_place(kind)?;
                 let id = self.next_id;
                 self.next_id = id.checked_add(1).ok_or(Reject::Full)?;
                 self.items.push(Item { id, kind, place });

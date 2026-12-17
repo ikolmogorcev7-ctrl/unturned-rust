@@ -1,5 +1,6 @@
 //! Local dashboard. No file reads during input or painting. The window owns
 //! pointer capture, the engine owns committed placements.
+mod details;
 mod input;
 mod layout;
 mod motion;
@@ -54,6 +55,8 @@ struct Condition {
 #[serde(deny_unknown_fields)]
 struct Entry {
     #[serde(default)]
+    details: details::Details,
+    #[serde(default)]
     rarity: Option<Rarity>,
     definition: Definition,
     name: String,
@@ -66,6 +69,8 @@ struct Entry {
 struct Profile {
     schema: u8,
     font_sha256: String,
+    #[serde(default)]
+    distance_font_sha256: Option<String>,
     #[serde(default)]
     art_sha256: Option<String>,
     #[serde(default)]
@@ -111,6 +116,7 @@ impl Profile {
             || self.catalog.len() > 256
             || self.catalog.iter().any(|e| {
                 (self.schema == 1 && e.icon == Icon::Other)
+                    || !e.details.valid()
                     || e.name.trim().is_empty()
                     || e.name.len() > 48
                     || !e.name.bytes().all(|c| c.is_ascii_graphic() || c == b' ')
@@ -222,8 +228,11 @@ struct Panel {
     hint_visible: bool,
     drag: Option<Drag>,
     context: Option<(ItemId, [f32; 2])>,
+    control: bool,
+    quick: details::QuickSlots,
     chat: Chat,
     notice: Option<&'static str>,
+    space_until: Option<Instant>,
     dirty: bool,
 }
 impl Panel {
@@ -249,8 +258,11 @@ impl Panel {
             hint_visible: false,
             drag: None,
             context: None,
+            control: false,
+            quick: details::QuickSlots::default(),
             chat: Chat::default(),
             notice: None,
+            space_until: None,
             dirty: true,
         }
     }
@@ -307,6 +319,11 @@ impl Panel {
                         self.layout.rebuild(&self.state);
                         format!("Received {} [{}]", self.catalog[&id].name, id)
                     }
+                    Err(Reject::Full) => {
+                        self.missing_space(Instant::now());
+                        self.set_mode(Mode::Closed);
+                        return;
+                    }
                     Err(e) => format!("{} [{}]", reason(e), id),
                 }
             } else {
@@ -320,9 +337,30 @@ impl Panel {
         self.set_mode(Mode::Closed);
     }
     fn apply(&mut self, revision: u64, action: Action) {
-        self.notice = self.state.apply(revision, action).err().map(reason);
+        self.notice = match self.state.apply(revision, action) {
+            Ok(_) => None,
+            Err(Reject::Full) => {
+                self.missing_space(Instant::now());
+                None
+            }
+            Err(other) => Some(reason(other)),
+        };
+        self.quick.reconcile(&self.state);
         self.layout.rebuild(&self.state);
         self.dirty = true;
+    }
+    // PlayerUI.message uses real time and survives pointer motion or closing Tab.
+    fn missing_space(&mut self, now: Instant) {
+        self.space_until = Some(now + Duration::from_secs(2));
+        self.dirty = true;
+    }
+    fn update_deadlines(&mut self, now: Instant) {
+        for until in [&mut self.space_until, &mut self.chat.until] {
+            if until.is_some_and(|t| t <= now) {
+                *until = None;
+                self.dirty = true;
+            }
+        }
     }
     fn target(&self) -> Option<(Place, bool)> {
         let d = self.drag?;
@@ -402,6 +440,7 @@ impl Dashboard {
         let key = parse_generation(&profile.font_sha256)?;
         let schema = profile.schema;
         let art = profile.art_sha256.take();
+        let distance_font = profile.distance_font_sha256.take();
         if (schema == 2) != art.is_some() {
             return Err("Expected art for inventory schema 2".into());
         }
@@ -439,7 +478,7 @@ impl Dashboard {
             1024 * 1024,
             Some(key),
         )?;
-        let font = Font::install(&bytes, menu.theme_mut().ok_or("Inventory needs a theme")?)?;
+        let mut font = Font::install(&bytes, menu.theme_mut().ok_or("Inventory needs a theme")?)?;
         if let Some(key) = art {
             let preview = preview.ok_or("Inventory needs the player preview")?;
             let mesh = preview.inspect_mesh()?;
@@ -451,6 +490,9 @@ impl Dashboard {
                 preview,
                 &panel.catalog,
             )?);
+        }
+        if let Some(key) = distance_font {
+            font.install_distance(path, &key, menu.theme_mut().unwrap())?;
         }
         Ok(Self {
             active: Some(Box::new((panel, font))),

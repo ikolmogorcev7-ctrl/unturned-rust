@@ -25,11 +25,14 @@ function Read-FixtureEntry([string]$folder,[string]$icon,[int]$page=0) {
     $dir = Join-Path $Items $folder
     $data = @{}
     foreach ($line in (Get-Content -LiteralPath (Join-Path $dir ((Split-Path $dir -Leaf)+'.dat')))) {
-        if ($line -match '^(ID|Size_X|Size_Y|Width|Height|Rarity|Size_Z|Use_Auto_Icon_Measurements)\s+(\S+)') {
+        if ($line -match '^(ID|Size_X|Size_Y|Width|Height|Rarity|Type|Useable|Health|Water|Food|Bleeding_Modifier|Bones_Modifier|Size_Z|Use_Auto_Icon_Measurements)\s+(\S+)') {
             $data.Add($Matches[1],$Matches[2])
         }
     }
-    $name = Get-Content -LiteralPath (Join-Path $dir 'English.dat') | Where-Object { $_ -match '^Name\s+' }
+    $text = Get-Content -LiteralPath (Join-Path $dir 'English.dat')
+    $description = @($text | Where-Object { $_ -match '^Description\s+' })
+    if ($description.Count -ne 1) { throw "Missing or ambiguous description in $dir" }
+    $name = $text | Where-Object { $_ -match '^Name\s+' }
     if (@($name).Length -ne 1) { throw "Missing or ambiguous display name in $dir" }
     $definition = [ordered]@{ id = [uint16]$data.ID; size = @([byte]$data.Size_X,[byte]$data.Size_Y) }
     if ($page) {
@@ -52,6 +55,21 @@ function Read-FixtureEntry([string]$folder,[string]$icon,[int]$page=0) {
     $recipe.Add($model)
     [ordered]@{
         definition = $definition
+        details = [ordered]@{
+            category = switch ($data.Type) {
+                'Water' { 'Drink' }
+                'Medical' { 'Medicine' }
+                'Supply' { 'Crafting Supply' }
+                default { $data.Type }
+            }
+            description = ($description[0] -replace '^Description\s+','').Trim()
+            usable = $data.ContainsKey('Useable')
+            water = [int]$data['Water']
+            health = [int]$data['Health']
+            food = [int]$data['Food']
+            bleeding = $data['Bleeding_Modifier'] -eq 'Heal'
+            bones = $data['Bones_Modifier'] -eq 'Heal'
+        }
         name = ($name -replace '^Name\s+','').Trim()
         icon = $icon
         rarity = if ($data.ContainsKey('Rarity')) { $data['Rarity'].ToLowerInvariant() } else { 'common' }
@@ -102,6 +120,7 @@ $bundle = Join-Path (Split-Path $Items -Parent) 'core.masterbundle'
 $hash = & $ArtBuilder --bundle $bundle --scratch $dest --recipe $inputFile --output $dest
 if ($LASTEXITCODE -ne 0 -or $hash -cnotmatch '^[a-f0-9]{64}$') { throw 'Inventory art builder failed' }
 $profile.art_sha256 = $hash
+$profile.distance_font_sha256 = & (Join-Path $PSScriptRoot 'new-dashboard-font.ps1') -Sdk $Sdk -Destination $dest
 $json = ConvertTo-Json -InputObject $profile -Compress -Depth 10
 Copy-Item -LiteralPath $font -Destination (Join-Path $dest 'inventory.ttf')
 $file = Join-Path $dest 'inventory.json'

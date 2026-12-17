@@ -164,23 +164,34 @@ fn main() -> Result<()> {
         b.release_unused_icon_textures();
         let prefix = format!("{ROOT}/items/{}", source.folder.to_ascii_lowercase());
         let path = format!("{prefix}/item.prefab");
-        let pixels = source.size.map(|x| u32::from(x) * 50);
-        let rgba = b
-            .bake_inventory_icon(
-                &path,
-                IconSpec {
-                    pixels,
-                    automatic: source.automatic,
-                    half_height: source.half_height,
-                },
-            )
-            .map_err(|why| format!("Item {}: {why}", source.id))?;
-        tiles.push(Tile {
-            name: format!("item_{}", source.id),
-            w: pixels[0] as usize,
-            h: pixels[1] as usize,
-            rgba,
-        });
+        // A detail card has its own camera framing and pixel budget.
+        // Never stretch the 50px grid thumbnail across a 200px panel.
+        let detail = match source.size[0].cmp(&source.size[1]) {
+            std::cmp::Ordering::Less => [200, 300],
+            std::cmp::Ordering::Equal => [200, 200],
+            std::cmp::Ordering::Greater => [500, 200],
+        };
+        for (prefix, pixels) in [
+            ("item", source.size.map(|x| u32::from(x) * 50)),
+            ("preview", detail),
+        ] {
+            let rgba = b
+                .bake_inventory_icon(
+                    &path,
+                    IconSpec {
+                        pixels,
+                        automatic: source.automatic,
+                        half_height: source.half_height,
+                    },
+                )
+                .map_err(|why| format!("Item {}: {why}", source.id))?;
+            tiles.push(Tile {
+                name: format!("{prefix}_{}", source.id),
+                w: pixels[0] as usize,
+                h: pixels[1] as usize,
+                rgba,
+            });
+        }
         if let Some(name) = source.layer {
             tiles.push(Tile::load(
                 &mut b,

@@ -144,6 +144,14 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
         return vec4<f32>(rgb*abs(item.settings.z),1.0);
     }
     let offset_px = pixel.xy - item.rect.xy;
+    // Signed distance in alpha (linear even on the sRGB atlas). The host
+    // supplies the screen-space gradient and optional shadow expansion.
+    if item.settings.w == -4.0 {
+        let distance = textureSampleLevel(atlas, atlas_sampler, sprite_uv(offset_px), 0, 0.0).a;
+        let edge = distance - 0.5 + bitcast<f32>(item.glyphs[1].x);
+        let opacity = clamp(edge * item.settings.z + 0.5, 0.0, 1.0);
+        return vec4<f32>(item.color.rgb, item.color.a * opacity);
+    }
     if item.settings.w == -1.0 || item.settings.w == -2.0 {
         let texel = textureSampleLevel(atlas, atlas_sampler, sprite_uv(offset_px), 0, 0.0);
         return texel * item.color;

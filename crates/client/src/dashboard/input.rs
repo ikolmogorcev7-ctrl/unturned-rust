@@ -32,6 +32,18 @@ impl Panel {
             (Mode::Inventory, KeyCode::KeyY) if !repeat => self.select(1),
             (Mode::Inventory, KeyCode::KeyU) if !repeat => self.select(2),
             (Mode::Inventory, KeyCode::KeyM) if !repeat => self.select(3),
+            (Mode::Inventory, key) if !repeat && details::digit(key).is_some() => {
+                if self.motion.selected == 0 && self.drag.is_none() {
+                    let index = details::digit(key).unwrap();
+                    if let Some((id, _)) = self.context {
+                        if self.bindable(id) {
+                            self.quick.assign(index, id);
+                        }
+                    } else {
+                        self.quick.clear(index);
+                    }
+                }
+            }
             (Mode::Inventory, KeyCode::KeyR) if !repeat => self.rotate(),
             (Mode::Chat, KeyCode::Enter | KeyCode::NumpadEnter) if !repeat => self.submit(),
             (Mode::Chat, KeyCode::Backspace) => {
@@ -68,25 +80,6 @@ impl Panel {
             }
         }
     }
-    pub(super) fn context_action(&self, id: ItemId) -> Action {
-        let i = self.state.item(id).unwrap();
-        if let Some(p) = i.place {
-            if self.catalog[&i.kind].definition.storage.is_some() {
-                Action::Wear(id)
-            } else {
-                Action::Transfer(
-                    id,
-                    if p.page == self.state.nearby().page {
-                        self.state.hands().page
-                    } else {
-                        self.state.nearby().page
-                    },
-                )
-            }
-        } else {
-            unreachable!("only placed items can open a context menu")
-        }
-    }
     pub(super) fn mouse(&mut self, button: MouseButton, pressed: bool) {
         self.dirty = true;
         if button == MouseButton::Left && !pressed {
@@ -121,10 +114,8 @@ impl Panel {
         self.notice = None;
         self.item_hint = None;
         if let Some((id, pos)) = self.context.take() {
-            let area = self.layout.context(pos);
-            if button == MouseButton::Left && area.contains(c) && c[1] >= area.y + area.height * 0.5
-            {
-                self.apply(self.state.revision(), self.context_action(id));
+            if button == MouseButton::Left {
+                self.card_click(id, pos, c);
             }
             return;
         }
@@ -146,7 +137,10 @@ impl Panel {
                 self.apply(self.state.revision(), Action::Remove(id));
             }
         } else if let Some(id) = self.hover() {
-            if button == MouseButton::Right {
+            if button == MouseButton::Left && self.control {
+                let action = self.quick_transfer(id);
+                self.apply(self.state.revision(), action);
+            } else if button == MouseButton::Right {
                 self.context = Some((id, c));
             } else if button == MouseButton::Left {
                 let item = self.state.item(id).unwrap();
@@ -188,7 +182,17 @@ pub(super) fn open_key(key: KeyCode) -> Option<Mode> {
 
 impl App {
     pub(crate) fn dashboard_input(&mut self, event: &WindowEvent) -> bool {
-        if self.args.player_smoke || self.menu.is_open() {
+        if self.args.player_smoke {
+            return false;
+        }
+        if let Some((panel, _)) = self.dashboard.active.as_deref_mut() {
+            match event {
+                WindowEvent::ModifiersChanged(mods) => panel.control = mods.state().control_key(),
+                WindowEvent::Focused(false) => panel.control = false,
+                _ => {}
+            }
+        }
+        if self.menu.is_open() {
             return false;
         }
         let Some((panel, _)) = self.dashboard.active.as_deref_mut() else {

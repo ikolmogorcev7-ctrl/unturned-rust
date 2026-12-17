@@ -1,5 +1,6 @@
 //! Rasterize once at startup into unoccupied rows of the existing overlay atlas.
 //! Only the bounded Latin and Cyrillic repertoire is resident.
+mod distance;
 use crate::gesture_menu::theme::{Region, SIDE, Theme};
 use ab_glyph::{Font as _, FontRef, ScaleFont, point};
 use std::collections::BTreeMap;
@@ -8,11 +9,16 @@ pub(super) struct Glyph {
     pub region: Region,
     pub offset: [f32; 2],
     pub advance: f32,
+    pub texel_size: f32,
+    pub distance_scale: f32,
 }
 pub(super) struct Font {
     glyphs: BTreeMap<char, Glyph>,
     pub cell: Region,
     pub send: Region,
+    pub baseline: f32,
+    pub shadow_y: f32,
+    pub shadow_expand: f32,
 }
 
 impl Font {
@@ -56,7 +62,7 @@ impl Font {
         };
         let mut glyphs = BTreeMap::new();
         // Font metrics in logical pixels relative to the centre of the text row.
-        let baseline = font.ascent() * 0.43;
+        let baseline = (font.ascent() + font.descent()) * 0.5;
         for c in (' '..='~').chain('А'..='я').chain(['Ё', 'ё']) {
             let id = font.glyph_id(c);
             if id.0 == 0 {
@@ -66,6 +72,8 @@ impl Font {
                 region: [0; 4],
                 offset: [0.; 2],
                 advance: font.h_advance(id) * 0.5,
+                texel_size: 0.5,
+                distance_scale: 0.,
             };
             if let Some(shape) =
                 font.outline_glyph(id.with_scale_and_position(font.scale(), point(0., 0.)))
@@ -73,7 +81,7 @@ impl Font {
                 let bounds = shape.px_bounds();
                 let [x, y, w, h] = reserve(bounds.width() as u32, bounds.height() as u32)?;
                 glyph.region = [x, y, w, h];
-                glyph.offset = [bounds.min.x * 0.5, (baseline + bounds.min.y) * 0.5];
+                glyph.offset = [bounds.min.x * 0.5, bounds.min.y * 0.5];
                 shape.draw(|i, j, v| pixel(x + i, y + j, v));
             }
             glyphs.insert(c, glyph);
@@ -100,6 +108,13 @@ impl Font {
                 );
             }
         }
-        Ok(Self { glyphs, cell, send })
+        Ok(Self {
+            glyphs,
+            cell,
+            send,
+            baseline: baseline * 0.5,
+            shadow_y: 1.,
+            shadow_expand: 0.,
+        })
     }
 }

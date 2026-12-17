@@ -10,6 +10,7 @@ use crate::{
 
 mod column;
 mod icons;
+mod selection;
 type Ink = [f32; 4];
 const GOLD: Ink = [1., 0.423, 0., 1.];
 const WHITE: Ink = [1.; 4];
@@ -82,6 +83,9 @@ impl Canvas<'_> {
     fn text(&mut self, r: Rect, msg: &str, color: Ink, scale: f32, align: f32) {
         let zoom = scale * self.s;
         let mut x = r.x + (r.width - self.font.width(msg, zoom)).max(0.) * align;
+        // A single baseline and a fractional pen for the whole run. Rounding
+        // the corner of each bounding box gives letters different baselines.
+        let baseline = (r.y + r.height * 0.5 + self.font.baseline * zoom).round();
         for c in msg.chars() {
             let g = self.font.get(c);
             if x + g.advance * zoom > r.x + r.width + 0.5 {
@@ -89,15 +93,37 @@ impl Canvas<'_> {
             }
             if g.region[2] > 0 {
                 let b = rect(
-                    (x + g.offset[0] * zoom).round(),
-                    (r.y + r.height * 0.5 + g.offset[1] * zoom).round(),
-                    g.region[2] as f32 * zoom * 0.5,
-                    g.region[3] as f32 * zoom * 0.5,
+                    x + g.offset[0] * zoom,
+                    baseline + g.offset[1] * zoom,
+                    g.region[2] as f32 * zoom * g.texel_size,
+                    g.region[3] as f32 * zoom * g.texel_size,
                 );
-                self.image(b, g.region, color);
+                let mut draw = sprite(self.size, area(b), g.region, color, 0.);
+                if g.distance_scale > 0. {
+                    draw[11] = (-4f32).to_bits();
+                    draw[10] = (g.distance_scale * zoom).to_bits();
+                }
+                self.list.push(draw);
             }
             x += g.advance * zoom;
         }
+    }
+    fn shaded(&mut self, r: Rect, msg: &str, ink: Ink, zoom: f32, align: f32) {
+        let start = self.list.len();
+        self.text(
+            Rect {
+                y: r.y + self.font.shadow_y * self.s * zoom,
+                ..r
+            },
+            msg,
+            [0., 0., 0., 0.75],
+            zoom,
+            align,
+        );
+        for packet in &mut self.list[start..] {
+            packet[16] = self.font.shadow_expand.to_bits();
+        }
+        self.text(r, msg, ink, zoom, align);
     }
     fn title(&mut self, r: Rect, msg: &str, ink: Ink) {
         let zoom = if r.height >= 45. * self.s || (r.height - 22. * self.s).abs() < 0.1 {
@@ -106,19 +132,10 @@ impl Canvas<'_> {
             1.
         };
         if zoom > 1. && r.height != 50. * self.s {
-            self.text(
-                Rect {
-                    x: r.x + self.s,
-                    y: r.y + self.s,
-                    ..r
-                },
-                msg,
-                [0., 0., 0., 0.76],
-                zoom,
-                0.5,
-            );
+            self.shaded(r, msg, ink, zoom, 0.5);
+        } else {
+            self.text(r, msg, ink, zoom, 0.5);
         }
-        self.text(r, msg, ink, zoom, 0.5);
     }
     fn shadow(&mut self, b: Rect, text: &str, ink: Ink) {
         self.text(
@@ -311,6 +328,15 @@ impl Canvas<'_> {
                     hot == Some(item.id) && p.drag.is_none(),
                 );
                 self.condition(p, item.id, r, false);
+                if let Some(hotkey) = p.quick.key(item.id) {
+                    self.shaded(
+                        rect(r.x + r.width - 23. * s, r.y + 2. * s, 20. * s, 14. * s),
+                        hotkey,
+                        GOLD,
+                        1.,
+                        1.,
+                    );
+                }
             }
         }
         if let Some(d) = p.drag
@@ -342,26 +368,7 @@ impl Canvas<'_> {
                 false,
             );
         } else if let Some((id, pos)) = p.context {
-            let item = p.state.item(id).unwrap();
-            let b = p.layout.context(pos);
-            self.fill(b, [0.01, 0.01, 0.01, 0.94], 8.);
-            let mut half = Rect {
-                height: b.height * 0.5,
-                ..b
-            };
-            self.title(
-                half,
-                &format!("{}  [{}]", p.catalog[&item.kind].name, item.kind),
-                WHITE,
-            );
-            half.y += half.height;
-            self.panel(half, p.inventory_cursor().is_some_and(|c| half.contains(c)));
-            let label = match p.context_action(id) {
-                Action::Wear(_) => "Wear",
-                Action::Transfer(_, to) if to == p.state.nearby().page => "Drop",
-                _ => "Take",
-            };
-            self.title(half, label, GOLD);
+            self.selection(p, id, pos);
         } else if let Some(c) = p.inventory_cursor() {
             if let Some(msg) = p.notice {
                 self.tooltip(c, msg);
@@ -407,9 +414,12 @@ impl Dashboard {
             p.orbit(now);
         }
         p.dirty |= p.motion.advance(now, p.mode == Mode::Inventory);
+        p.update_deadlines(now);
         p.update_hint(now);
         let dashboard = p.mode == Mode::Inventory || p.motion.visible();
-        if menu.is_open() || (!dashboard && !open && !p.chat.until.is_some_and(|t| now < t)) {
+        if menu.is_open()
+            || (!dashboard && !open && p.chat.until.is_none() && p.space_until.is_none())
+        {
             if self.owns_overlay {
                 menu.invalidate();
                 self.owns_overlay = false;
@@ -443,6 +453,11 @@ impl Dashboard {
             canvas.dashboard(p, face);
         } else {
             canvas.chat(p);
+        }
+        if p.space_until.is_some() {
+            let b = p.layout.message();
+            canvas.panel(b, false);
+            canvas.title(b, "Missing Space", GOLD);
         }
         if open && let Some([x, y]) = p.cursor {
             let edge = 20. * canvas.s;

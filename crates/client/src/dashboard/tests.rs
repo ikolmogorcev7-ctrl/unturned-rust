@@ -102,11 +102,12 @@ fn header_takes_off_in_one_left_press_and_garment_can_be_worn_again() {
     assert!(p.context.is_none());
     p.mouse(Left, false);
     assert_eq!(p.layout.sections.len(), before - 1);
-    assert_eq!(p.context_action(3), Action::Wear(3));
+    assert_eq!(p.actions(3)[0], Some(details::CardAction::Wear));
     let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
     p.cursor = Some([r.x + 2., r.y + 2.]);
     p.mouse(Right, true);
-    press(&mut p, r.x + 6., r.y + 68.);
+    let wear = details::Card::new(&p.layout, p.context.unwrap().1, [2, 2]).buttons[0];
+    press(&mut p, wear.x + 5., wear.y + 5.);
     assert_eq!(p.layout.sections.len(), before);
     assert_eq!(p.state.item(3).unwrap().place, None);
 }
@@ -412,4 +413,112 @@ fn empty_ground_has_three_rows_and_rotated_drop_uses_its_actual_height() {
     assert_eq!(rows(&p), 4);
     p.apply(1, Action::Transfer(1, 2));
     assert_eq!(rows(&p), 3);
+}
+
+#[test]
+fn ctrl_click_drops_and_takes_the_same_instance_without_dragging() {
+    let mut p = panel();
+    p.control = true;
+    for page in [8, 2] {
+        let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
+        press(&mut p, r.x + 10., r.y + 10.);
+        p.mouse(Left, false);
+        assert!(p.drag.is_none());
+        assert_eq!(p.state.item(2).unwrap().place.unwrap().page, page);
+        assert_eq!(p.state.items().len(), 3);
+    }
+    press(&mut p, 500., 360.);
+    for _ in 0..2 {
+        let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
+        press(&mut p, r.x + 10., r.y + 10.);
+    }
+    assert!(p.state.item(3).unwrap().place.is_none());
+    assert_eq!(p.state.worn().count(), 1);
+}
+
+#[test]
+fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    p.cursor = Some([612., 175.]);
+    p.mouse(Right, true);
+    assert_eq!(p.context.unwrap().0, 2);
+    p.key(Digit3, None, false);
+    assert_eq!(p.quick.key(2), Some("3"));
+    p.key(Digit0, None, false);
+    assert_eq!(p.quick.key(2), Some("0"));
+    p.key(Escape, None, false);
+    p.key(Digit0, None, false);
+    assert_eq!(p.quick.key(2), None);
+    p.mouse(Right, true);
+    p.key(Digit4, None, false);
+    let primary = details::Card::new(&p.layout, p.cursor.unwrap(), [1, 1]).buttons[0];
+    press(&mut p, primary.x + 5., primary.y + 5.);
+    assert_eq!(p.actions(2)[0], Some(details::CardAction::Dequip));
+    p.apply(
+        p.state.revision(),
+        Action::Move(
+            2,
+            Place {
+                page: 3,
+                cell: [1, 1],
+                turn: 1,
+            },
+        ),
+    );
+    assert_eq!(p.quick.key(2), Some("4"));
+    p.set_mode(Mode::Chat);
+    p.key(Digit4, Some("4"), false);
+    assert_eq!(p.chat.text, "4");
+    assert_eq!(p.quick.key(2), Some("4"));
+    p.apply(p.state.revision(), Action::Remove(3));
+    assert_eq!(p.quick.key(2), None);
+    assert!(!p.bindable(2));
+    assert_eq!(p.actions(2), [Some(details::CardAction::Take), None]);
+}
+
+#[test]
+fn card_is_clamped_and_action_buttons_do_not_overlap_the_text() {
+    let mut p = panel();
+    for size in [[1280, 720], [3440, 1440], [930, 620]] {
+        p.layout = Layout::new(size, 1., &p.state);
+        for at in [[0., 0.], p.layout.size] {
+            for shape in [[1, 1], [2, 1], [1, 2]] {
+                let b = details::Card::new(&p.layout, at, shape);
+                for r in [b.panel, b.preview, b.info, b.buttons[0], b.buttons[1]] {
+                    assert!(
+                        r.x >= 0.
+                            && r.y >= 0.
+                            && r.x + r.width <= p.layout.size[0] + 0.01
+                            && r.y + r.height <= p.layout.size[1] + 0.01
+                    );
+                }
+                assert!(
+                    b.buttons[0].x >= b.info.x + b.info.width
+                        || b.buttons[0].y >= b.info.y + b.info.height
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn full_event_is_bottom_center_for_two_seconds_and_survives_close() {
+    let mut p = panel();
+    for _ in 0..50 {
+        p.apply(p.state.revision(), Action::Give(22));
+    }
+    let end = p.space_until.unwrap();
+    assert!(p.notice.is_none());
+    p.set_mode(Mode::Closed);
+    let b = p.layout.message();
+    assert_eq!([b.x, b.y, b.width, b.height], [1520., 1310., 400., 50.]);
+    let now = Instant::now();
+    p.missing_space(now);
+    assert!(p.space_until.unwrap() >= end);
+    p.dirty = false;
+    p.update_deadlines(now + Duration::from_millis(1999));
+    assert!(p.space_until.is_some() && !p.dirty);
+    p.update_deadlines(now + Duration::from_secs(2));
+    assert!(p.space_until.is_none() && p.dirty);
 }

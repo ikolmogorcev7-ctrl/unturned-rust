@@ -247,3 +247,46 @@ fn replacing_a_bag_from_inside_keeps_positions_and_only_spills_overflow() {
     assert_eq!(inv.item(4).unwrap().place, None);
     assert_eq!(inv.items().len(), 4);
 }
+
+#[test]
+fn automatic_pickup_fills_only_empty_slots_and_preserves_full_bag() {
+    let mut inv = seed([8, 3]);
+    let worn = inv.apply(0, Action::Give(3)).unwrap();
+    inv.apply(1, Action::Move(2, at(3, 0, 0, 1))).unwrap();
+    let extra = inv.apply(2, Action::Give(3)).unwrap();
+    inv.apply(3, Action::Transfer(extra, 8)).unwrap();
+    inv.apply(4, Action::Transfer(extra, 2)).unwrap();
+    assert_eq!(inv.item(worn).unwrap().place, None);
+    assert_eq!(inv.item(2).unwrap().place, Some(at(3, 0, 0, 1)));
+    assert_ne!(inv.item(extra).unwrap().place.unwrap().page, 8);
+    inv.apply(5, Action::Transfer(extra, 8)).unwrap();
+    inv.apply(6, Action::Remove(worn)).unwrap();
+    inv.apply(7, Action::Transfer(extra, 2)).unwrap();
+    assert_eq!(inv.item(extra).unwrap().place, None);
+    assert_eq!(inv.worn().count(), 1);
+    assert_eq!(inv.items().len(), 4);
+}
+
+#[test]
+fn pickup_with_no_space_and_drop_to_full_ground_are_atomic() {
+    let mut inv = Inventory::new(
+        grid(2, [1, 1]),
+        grid(8, [1, 1]),
+        [def(1, [1, 1])],
+        vec![
+            Item {
+                id: 1,
+                kind: 1,
+                place: Some(at(2, 0, 0, 0)),
+            },
+            Item {
+                id: 2,
+                kind: 1,
+                place: Some(at(8, 0, 0, 0)),
+            },
+        ],
+    )
+    .unwrap();
+    reject(&mut inv, Action::Transfer(2, 2), Reject::Full);
+    reject(&mut inv, Action::Transfer(1, 8), Reject::Full);
+}
