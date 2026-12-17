@@ -2,7 +2,7 @@
 
 ## Рабочее состояние — 17 декабря 2026
 
-Действующий запуск `D:\UnturnedRust\releases\equipment-fa686ff\play.cmd`. [Версия и контрольные суммы](reports/2026-12-17-equipment.json). Сохранены inventory-7f98e1d, inventory-87494ec, inventory-1d50d2c, inventory-1a79375, inventory-005306d, inventory-6f0335d, inventory-7df9d1a, inventory-4277a5a и предыдущие выпуски. Обновлены player и inventory. Каталог ui совпадает с inventory-7f98e1d. Карта, банк звуков и таблицы поверхностей остаются на своих местах. Новых зависимостей Cargo нет.
+Действующий запуск `D:\UnturnedRust\releases\equipment-870912c\play.cmd`. [Версия и контрольные суммы](reports/2026-12-17-equipment-uv.json). Сохранены equipment-fa686ff, inventory-7f98e1d, inventory-87494ec, inventory-1d50d2c, inventory-1a79375, inventory-005306d, inventory-6f0335d, inventory-7df9d1a, inventory-4277a5a и предыдущие выпуски. Обновлены клиент и inventory. Каталоги player и ui совпадают с equipment-fa686ff. Карта, банк звуков и таблицы поверхностей остаются на своих местах. Новых зависимостей Cargo нет.
 
 Для восстановления [выпуска с предметами](reports/2026-12-17-equipment.md) сохранить весь каталог выпуска, inventory-7f98e1d и локальные материалы на D. Рецепт, преобразователь и проверочные данные находятся в `D:\UnturnedRust\agents\agent-1\outputs\holding-d82b57a`. Движения CONTENT-048 хранятся отдельно в `D:\UnturnedRust\agents\agent-2\outputs\motion-048-d82b57a`. При подготовке читается переданный core.masterbundle. Папка «Unturned Ассеты» используется для независимой проверки GLB. Для запуска достаточно готового выпуска и его зависимостей на D.
 
