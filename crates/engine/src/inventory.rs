@@ -7,11 +7,13 @@ use std::collections::BTreeMap;
 pub type ItemId = u32;
 pub type DefinitionId = u16;
 pub type Page = u8;
-pub type Size = [u8; 2];
+pub type Size = [u16; 2];
 
 // Bounds keep first-fit scans finite and cap the working copy for a bulk move.
 pub const MAX_ITEMS: usize = 256;
-pub const MAX_SIDE: u8 = 16;
+pub const MAX_SIDE: u16 = 16;
+/// Budget even for a single column of maximum-height drops.
+pub const MAX_LOCAL_ITEMS: usize = u16::MAX as usize / MAX_SIDE as usize;
 pub const MAX_PAGES: usize = 16;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
@@ -40,7 +42,7 @@ impl Definition {
 #[serde(deny_unknown_fields)]
 pub struct Place {
     pub page: Page,
-    pub cell: [u8; 2],
+    pub cell: Size,
     #[serde(default)]
     pub turn: u8,
 }
@@ -89,6 +91,7 @@ pub struct Grant {
 pub struct Inventory {
     hands: Grid,
     nearby: Grid,
+    item_limit: usize,
     definitions: BTreeMap<DefinitionId, Definition>,
     items: Vec<Item>,
     revision: u64,
@@ -117,6 +120,7 @@ impl Inventory {
         let mut this = Self {
             hands,
             nearby,
+            item_limit: MAX_ITEMS,
             definitions: BTreeMap::new(),
             items: Vec::with_capacity(items.len()),
             revision: 0,
@@ -164,6 +168,14 @@ impl Inventory {
             this.next_id = this.next_id.max(item.id.checked_add(1).ok_or(InvalidData)?);
         }
         Ok(this)
+    }
+
+    /// Enable scrollable ground after validating the bounded source profile.
+    /// The height is a coordinate limit. No empty cells are allocated.
+    pub fn with_growing_nearby(mut self) -> Self {
+        self.nearby.size[1] = u16::MAX;
+        self.item_limit = MAX_LOCAL_ITEMS;
+        self
     }
 
     pub fn revision(&self) -> u64 {
@@ -241,6 +253,9 @@ impl Inventory {
     }
 
     fn space(&self, kind: DefinitionId, page: Page) -> Result<Place, Reject> {
+        if page == self.nearby.page {
+            return GroundSlots::new(self, kind).take();
+        }
         let grid = self.grid(page).ok_or(Reject::InactivePage)?;
         let def = self.definitions[&kind];
         for turn in 0..=u8::from(def.size[0] != def.size[1]) {
@@ -343,7 +358,7 @@ impl Inventory {
         quantity: u16,
     ) -> Result<Grant, Reject> {
         let next = self.next_revision(expected)?;
-        let grant = self.insert_items(kind, quantity, Some(self.nearby.page))?;
+        let grant = self.insert_items(kind, quantity, true)?;
         self.revision = next;
         Ok(grant)
     }
@@ -352,7 +367,7 @@ impl Inventory {
         &mut self,
         kind: DefinitionId,
         quantity: u16,
-        overflow: Option<Page>,
+        drop_overflow: bool,
     ) -> Result<Grant, Reject> {
         if quantity == 0 {
             return Err(Reject::InvalidData);
@@ -361,7 +376,7 @@ impl Inventory {
             return Err(Reject::UnknownDefinition);
         }
         let start = self.items.len();
-        if usize::from(quantity) > MAX_ITEMS - start {
+        if usize::from(quantity) > self.item_limit - start {
             return Err(Reject::Full);
         }
         let first_id = self.next_id;
@@ -369,6 +384,7 @@ impl Inventory {
             .checked_add(u32::from(quantity))
             .ok_or(Reject::Full)?;
         let mut dropped = 0;
+        let mut ground = None;
         let result = (first_id..end).try_for_each(|id| {
             // Once one copy fails to fit, subsequent identical copies can
             // skip the personal grids. They can only go to the overflow page.
@@ -382,7 +398,12 @@ impl Inventory {
                     Err(other) => return Err(other),
                 }
             }
-            let place = self.space(kind, overflow.ok_or(Reject::Full)?)?;
+            if !drop_overflow {
+                return Err(Reject::Full);
+            }
+            let place = ground
+                .get_or_insert_with(|| GroundSlots::new(self, kind))
+                .take()?;
             self.items.push(Item {
                 id,
                 kind,
@@ -434,7 +455,7 @@ impl Inventory {
                 self.items[idx].place = to;
                 id
             }
-            Action::Give(kind) => self.insert_items(kind, 1, None)?.first_id,
+            Action::Give(kind) => self.insert_items(kind, 1, false)?.first_id,
             Action::Wear(id) => {
                 let idx = self.index(id)?;
                 let item = self.items[idx];
@@ -475,5 +496,7 @@ impl Inventory {
     }
 }
 
+mod ground;
+use ground::GroundSlots;
 #[cfg(test)]
 mod tests;

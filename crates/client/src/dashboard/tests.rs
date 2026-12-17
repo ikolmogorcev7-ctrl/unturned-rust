@@ -441,13 +441,20 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
     assert_eq!(p.context.unwrap().0, 2);
     p.key(Digit3, None, false);
     assert_eq!(p.quick.key(2), Some("3"));
+    assert!(p.context.is_none());
+    assert_eq!(p.mode, Mode::Inventory);
+    p.key(Digit3, None, true);
+    assert_eq!(p.quick.key(2), Some("3"));
+    p.mouse(Right, true);
     p.key(Digit0, None, false);
     assert_eq!(p.quick.key(2), Some("0"));
-    p.key(Escape, None, false);
+    assert!(p.context.is_none());
     p.key(Digit0, None, false);
     assert_eq!(p.quick.key(2), None);
     p.mouse(Right, true);
     p.key(Digit4, None, false);
+    assert!(p.context.is_none());
+    p.mouse(Right, true);
     let primary = details::Card::new(&p.layout, p.cursor.unwrap(), [1, 1]).buttons[0];
     press(&mut p, primary.x + 5., primary.y + 5.);
     assert_eq!(p.actions(2)[0], Some(details::CardAction::Dequip));
@@ -553,11 +560,16 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
         p.chat.history.back().unwrap(),
         "Bottle [22]  Inventory: 40  Nearby: 2"
     );
-    assert_eq!(p.layout.sections.last().unwrap().grid.size[1], 3);
+    assert_eq!(p.layout.sections.last().unwrap().grid.size[1], 4);
     assert!(p.space_until.is_none());
     p.set_mode(Mode::Chat);
     p.key(ArrowUp, None, false);
     assert_eq!(p.chat.text, "/i   22  42");
+    p.key(Enter, None, false);
+    assert_eq!(p.state.items().len(), 87);
+    assert_eq!(p.layout.sections.last().unwrap().grid.size[1], 9);
+    p.set_mode(Mode::Chat);
+    p.chat.append("/i 22 65535");
     let before = p.state.clone();
     p.key(Enter, None, false);
     assert_eq!(p.state, before);
@@ -569,7 +581,7 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
         p.chat.history.back().unwrap(),
         "Bottle [22]  Inventory: 0  Nearby: 1"
     );
-    assert_eq!(p.state.items().len(), 46);
+    assert_eq!(p.state.items().len(), 88);
     assert!(p.space_until.is_none());
 }
 
@@ -595,5 +607,90 @@ fn item_command_accepts_only_positive_decimal_id_and_optional_quantity() {
         "/i 14/2",
     ] {
         assert_eq!(item_command(bad), None, "{bad}");
+    }
+}
+
+#[test]
+fn nearby_scroll_reaches_last_grant_and_pickup_preserves_identity() {
+    for size in [[1280, 720], [3440, 1440]] {
+        let mut p = panel();
+        p.layout = Layout::new(size, 1., &p.state);
+        p.set_mode(Mode::Chat);
+        p.chat.append("/i 22 500");
+        p.submit();
+        assert_eq!(
+            p.chat.history.back().unwrap(),
+            "Bottle [22]  Inventory: 40  Nearby: 460"
+        );
+        assert_eq!(p.layout.sections.last().unwrap().grid.size[1], 61);
+        p.set_mode(Mode::Inventory);
+        p.motion
+            .advance(Instant::now() + Duration::from_secs(1), true);
+        let x = p.layout.sections.last().unwrap().body.x + 1.;
+        p.layout.wheel(x, -1000.);
+        let last = p.state.item(503).unwrap();
+        let r = p.layout.item(last, &p.catalog).unwrap();
+        assert!(p.layout.visible(r));
+        p.control = true;
+        press(&mut p, r.x + 10., r.y + 10.);
+        assert!(p.space_until.is_some());
+        assert_eq!(p.state.item(503), Some(last));
+        p.apply(p.state.revision(), Action::Transfer(2, 8));
+        p.apply(p.state.revision(), Action::Transfer(503, 2));
+        assert_eq!(p.state.item(503).unwrap().place.unwrap().page, 2);
+        assert_eq!(p.state.items().len(), 503);
+    }
+}
+#[test]
+fn unavailable_quickslot_does_not_close_the_card() {
+    let mut p = panel();
+    p.cursor = Some([612., 175.]);
+    p.mouse(Right, true);
+    p.key(Digit3, None, false);
+    assert_eq!(p.context.unwrap().0, 2);
+    assert_eq!(p.quick.key(2), None);
+}
+
+#[test]
+fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
+    for size in [[3440, 1440], [1280, 720], [930, 620]] {
+        let mut p = panel();
+        p.layout = Layout::new(size, 1., &p.state);
+        let col = usize::from(p.layout.split);
+        if p.layout.split {
+            assert!(p.layout.scrollbar(col).is_none());
+        }
+        p.state.give_or_drop(0, 22, 500).unwrap();
+        p.layout.rebuild(&p.state);
+        let bar = p.layout.scrollbar(col).unwrap();
+        assert_eq!(bar.thumb.y, bar.track.y);
+        assert!(bar.thumb.height < bar.track.height);
+        assert!(
+            p.layout.sections.last().unwrap().body.x + p.layout.sections.last().unwrap().body.width
+                <= bar.track.x
+        );
+        let x = bar.thumb.x + 5.;
+        press(&mut p, x, bar.thumb.y + 3.);
+        assert!(p.scrolling.is_some());
+        assert_eq!(p.layout.scroll[col], 0.);
+        p.cursor = Some([x - 50., bar.track.y + bar.track.height]);
+        p.move_slider();
+        assert_eq!(p.layout.scroll[col], p.layout.limit[col]);
+        if p.layout.split {
+            assert_eq!(p.layout.scroll[0], 0.);
+        }
+        p.mouse(Left, false);
+        assert!(p.scrolling.is_none());
+        p.cursor = Some([x, bar.track.y]);
+        p.move_slider();
+        assert_eq!(p.layout.scroll[col], p.layout.limit[col]);
+        p.layout.wheel(x, 1.);
+        assert!((p.layout.scroll[col] - (p.layout.limit[col] - p.layout.cell)).abs() < 0.01);
+        press(&mut p, x, bar.track.y + 1.);
+        assert_eq!(p.layout.scroll[col], 0.);
+        p.select(1);
+        assert!(p.scrolling.is_none());
+        assert!(!p.rotating);
+        assert_eq!(p.state.revision(), 1);
     }
 }

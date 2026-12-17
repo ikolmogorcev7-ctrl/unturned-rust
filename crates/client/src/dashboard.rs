@@ -15,7 +15,7 @@ use crate::{
 };
 use layout::Layout;
 use native_engine::inventory::{
-    Action, Definition, DefinitionId, Grid, Inventory, Item, ItemId, Place, Reject,
+    Action, Definition, DefinitionId, Grid, Inventory, Item, ItemId, Place, Reject, Size,
 };
 use serde::Deserialize;
 use std::{
@@ -132,7 +132,7 @@ impl Profile {
         )
         .map_err(|why| format!("Invalid inventory data: {why:?}"))?;
         Ok((
-            state,
+            state.with_growing_nearby(),
             self.catalog
                 .into_iter()
                 .map(|e| (e.definition.id, e))
@@ -229,6 +229,7 @@ struct Panel {
     yaw: f32,
     last_yaw: Option<Instant>,
     rotating: bool,
+    scrolling: Option<(usize, f32)>,
     layout: Layout,
     cursor: Option<[f32; 2]>,
     item_hint: Option<(ItemId, Instant)>,
@@ -259,6 +260,7 @@ impl Panel {
             yaw: 0.,
             last_yaw: None,
             rotating: false,
+            scrolling: None,
             layout: Layout::default(),
             cursor: None,
             item_hint: None,
@@ -307,6 +309,7 @@ impl Panel {
             self.motion.restart_clock(Instant::now());
         }
         self.rotating = false;
+        self.scrolling = None;
         self.mode = mode;
         self.item_hint = None;
         self.hint_visible = false;
@@ -396,6 +399,7 @@ impl Panel {
                 && self.context.is_none()
                 && self.notice.is_none()
                 && !self.rotating
+                && self.scrolling.is_none()
             {
                 self.hover()
             } else {
@@ -531,6 +535,7 @@ impl Dashboard {
     pub fn resize(&mut self, size: [u32; 2], scale: f32) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
             panel.rotating = false;
+            panel.scrolling = None;
             panel.layout = Layout::new(size, scale, &panel.state);
             panel.drag = None;
             panel.context = None;

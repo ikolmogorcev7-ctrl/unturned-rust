@@ -60,6 +60,12 @@ impl BundleReader {
         result.ok_or_else(|| format!("Missing Icon on {path}"))
     }
 }
+// The local model UVs cross both sides of a tile. Resolve the texel in
+// bottom-up mesh coordinates before looking up the top-down decoded pixels.
+fn repeat_texel(coord: f32, extent: u32) -> usize {
+    ((coord.rem_euclid(1.) * extent as f32) as usize).min(extent as usize - 1)
+}
+
 pub fn colour(m: &ImportedPrimitive, uv: Vec2, light: f32) -> [u8; 4] {
     let mat = &m.material;
     let mut alpha = mat.color[3].clamp(0., 1.);
@@ -67,12 +73,8 @@ pub fn colour(m: &ImportedPrimitive, uv: Vec2, light: f32) -> [u8; 4] {
         Vec3::from_array([mat.color[0], mat.color[1], mat.color[2]]).clamp(Vec3::ZERO, Vec3::ONE);
     if let Some(t) = &mat.texture {
         let q = uv * Vec2::from(mat.uv_scale) + Vec2::from(mat.uv_offset);
-        let x = (q.x * t.width as f32)
-            .floor()
-            .clamp(0., (t.width - 1) as f32) as usize;
-        let y = ((1. - q.y) * t.height as f32)
-            .floor()
-            .clamp(0., (t.height - 1) as f32) as usize;
+        let x = repeat_texel(q.x, t.width);
+        let y = t.height as usize - 1 - repeat_texel(q.y, t.height);
         let start = (y * t.width as usize + x) * 4;
         alpha *= f32::from(t.rgba[start + 3]) / 255.;
         rgb *= Vec3::new(
@@ -130,6 +132,23 @@ fn fit(lo: Vec3, hi: Vec3, view: Quat, origin: Vec3, spec: IconSpec) -> ImportRe
     }
     Ok((center, scale))
 }
+// ItemTool.captureIcon uses a white ambient environment and a camera
+// light. This offline approximation keeps albedo at grazing angles. A
+// broad diffuse lobe and a narrow reflection follow the mesh normals.
+fn icon_light(normal: Vec3, specular: bool) -> f32 {
+    let n = normal.normalize_or_zero();
+    let facing = n.z.abs();
+    let diffuse = ((facing - 0.75) * 5.).clamp(0., 1.);
+    let broad = diffuse * diffuse * (3. - 2. * diffuse);
+    let highlight = if specular {
+        let half = Vec3::new(0., 0.18, -0.9836666);
+        n.dot(half).max(0.).powi(384)
+    } else {
+        0.
+    };
+    1. + 0.04 * broad + 0.045 * highlight
+}
+
 fn bake(
     parts: &[ImportedPrimitive],
     view: Quat,
@@ -152,6 +171,9 @@ fn bake(
     let mut hi = -lo;
     for m in parts {
         if m.uv.len() != m.positions.len()
+            || m.normals
+                .as_ref()
+                .is_some_and(|n| n.len() != m.positions.len())
             || m.indices.len() % 3 != 0
             || m.indices.iter().any(|i| *i as usize >= m.positions.len())
         {
@@ -183,6 +205,7 @@ fn bake(
                 )
             })
             .collect();
+        let specular = m.material.shader == "Standard (Specular setup)";
         for tri in m.indices.as_chunks::<3>().0 {
             let [a, b, c] = [tri[0], tri[1], tri[2]].map(|i| i as usize);
             let [p, q, r] = [pts[a], pts[b], pts[c]];
@@ -196,9 +219,12 @@ fn bake(
             let n = (high.x as usize).min(w).saturating_sub(low.x as usize)
                 * (high.y as usize).min(h).saturating_sub(low.y as usize);
             budget = budget.checked_sub(n).ok_or("Excessive icon raster cost")?;
-            let [a3, b3, c3] = [a, b, c].map(|i| Vec3::from(m.positions[i]));
-            let normal = view * (b3 - a3).cross(c3 - a3).normalize_or_zero();
-            let light = 0.78 + 0.22 * normal.z.abs();
+            let [na, nb, nc] = if let Some(normals) = &m.normals {
+                [a, b, c].map(|i| view * Vec3::from(normals[i]))
+            } else {
+                let [a3, b3, c3] = [a, b, c].map(|i| Vec3::from(m.positions[i]));
+                [view * (b3 - a3).cross(c3 - a3).normalize_or_zero(); 3]
+            };
             for y in low.y as usize..(high.y as usize).min(h) {
                 for x in low.x as usize..(high.x as usize).min(w) {
                     let e = Vec2::new(x as f32 + 0.5, y as f32 + 0.5) - p.truncate();
@@ -215,6 +241,7 @@ fn bake(
                     let uv = (1. - s - t) * Vec2::from(m.uv[a])
                         + s * Vec2::from(m.uv[b])
                         + t * Vec2::from(m.uv[c]);
+                    let light = icon_light((1. - s - t) * na + s * nb + t * nc, specular);
                     let pixel = colour(m, uv, light);
                     if pixel[3] == 0 {
                         continue;
@@ -234,6 +261,26 @@ fn bake(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn icon_uv_repeats_instead_of_smearing_the_edge_texel() {
+        for u in [-0.06, 0.94, 1.94] {
+            assert_eq!(repeat_texel(u, 2), 1);
+        }
+        for u in [-1., 0., 0.49, 1.] {
+            assert_eq!(repeat_texel(u, 2), 0);
+        }
+        assert_eq!(repeat_texel(-3.1, 1), 0);
+    }
+    #[test]
+    fn smooth_icon_normals_keep_base_colour_and_a_local_highlight() {
+        let a = Vec3::new(-0.5, 0., -0.8660254);
+        let b = Vec3::new(0.5, 0., -0.8660254);
+        assert_eq!(icon_light(Vec3::X, true), 1.);
+        assert!(icon_light(a + b, true) > icon_light(a, true));
+        let n = Vec3::new(0., 0.18, -0.9836666);
+        assert!(icon_light(n, true) > icon_light(n, false));
+        assert_eq!(icon_light(n, false), icon_light(n * 2., false));
+    }
     #[test]
     fn fit_uses_manual_scale_for_oblique_cameras_and_auto_padding_on_axes() {
         let spec = IconSpec {

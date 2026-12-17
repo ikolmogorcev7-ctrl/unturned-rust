@@ -38,6 +38,7 @@ impl Panel {
                     if let Some((id, _)) = self.context {
                         if self.bindable(id) {
                             self.quick.assign(index, id);
+                            self.context = None;
                         }
                     } else {
                         self.quick.clear(index);
@@ -56,6 +57,15 @@ impl Panel {
                 }
             }
             _ => {}
+        }
+    }
+    pub(super) fn move_slider(&mut self) {
+        if let Some((column, offset)) = self.scrolling
+            && let Some([_, y]) = self.inventory_cursor()
+        {
+            self.layout.drag_scroll(column, y, offset);
+        } else if self.rotating {
+            self.turn_character();
         }
     }
     pub(super) fn turn_character(&mut self) {
@@ -84,6 +94,7 @@ impl Panel {
         self.dirty = true;
         if button == MouseButton::Left && !pressed {
             self.rotating = false;
+            self.scrolling = None;
         }
         let Some(c) = self.cursor else { return };
         if self.mode == Mode::Chat {
@@ -128,6 +139,20 @@ impl Panel {
         self.notice = None;
         self.item_hint = None;
         if self.context.take().is_some() {
+            return;
+        }
+        if button == MouseButton::Left
+            && let Some(b) = (0..self.layout.limit.len())
+                .filter_map(|column| self.layout.scrollbar(column))
+                .find(|bar| bar.track.contains(c))
+        {
+            let offset = if b.thumb.contains(c) {
+                c[1] - b.thumb.y
+            } else {
+                b.thumb.height * 0.5
+            };
+            self.scrolling = Some((b.column, offset));
+            self.move_slider();
             return;
         }
         if self.drag.is_some() {
@@ -263,14 +288,13 @@ impl App {
                 panel.cursor = None;
                 panel.item_hint = None;
                 panel.rotating = false;
+                panel.scrolling = None;
                 panel.dirty = true;
             }
             WindowEvent::CursorMoved { position, .. } if open => {
                 panel.cursor = Some([position.x as f32, position.y as f32]);
                 panel.notice = None;
-                if panel.rotating {
-                    panel.turn_character();
-                }
+                panel.move_slider();
                 panel.dirty = true;
             }
             WindowEvent::MouseInput { button, state, .. } if open => {
@@ -282,6 +306,7 @@ impl App {
                         MouseScrollDelta::LineDelta(_, y) => *y,
                         MouseScrollDelta::PixelDelta(v) => v.y as f32 / panel.layout.cell,
                     };
+                    panel.scrolling = None;
                     panel.layout.wheel(p[0], lines);
                     panel.context = None;
                     panel.dirty = true;

@@ -20,6 +20,14 @@ pub(super) struct Section {
     column: usize,
 }
 
+/// GlazierScrollView_uGUI:403-456. The handle occupies a fraction of
+/// the padded track and extends ten logical pixels past each end.
+pub(super) struct Scrollbar {
+    pub column: usize,
+    pub track: Rect,
+    pub thumb: Rect,
+}
+
 #[derive(Default)]
 pub(super) struct Layout {
     pub scale: f32,
@@ -40,8 +48,8 @@ impl Layout {
             .max()
             .unwrap();
         let grid = f32::from(widest) * 50.;
-        let scale = scale.min(w / (480. + grid)).min(h / 540.);
-        let split = w >= 1350. && w / scale >= 480. + 2. * grid;
+        let scale = scale.min(w / (490. + grid)).min(h / 540.);
+        let split = w >= 1350. && w / scale >= 490. + 2. * grid;
         let mut layout = Self {
             scale,
             size: [w, h],
@@ -118,7 +126,7 @@ impl Layout {
             push(g, Some(i.id), 0);
         }
         // PlayerDashboardInventoryUI.cs:2444-2475 leaves three free rows
-        // below nearby drops. The local fixture bounds the grid during this stage.
+        // below nearby drops. Only occupied rows plus this margin are shown.
         let mut nearby = inv.nearby();
         let used = inv
             .items()
@@ -136,20 +144,66 @@ impl Layout {
             self.scroll[n] = self.scroll[n].min(self.limit[n]);
         }
         for sec in &mut self.sections {
+            if self.limit[sec.column] > 0. {
+                sec.header.width -= 30. * s;
+            }
             sec.header.y -= self.scroll[sec.column];
             sec.body.y -= self.scroll[sec.column];
         }
     }
     pub fn wheel(&mut self, x: f32, lines: f32) {
         let col = usize::from(self.split && x >= (self.size[0] + 410. * self.scale) * 0.5);
+        self.scroll_to(col, self.scroll[col] - lines * self.cell);
+    }
+    pub fn scrollbar(&self, column: usize) -> Option<Scrollbar> {
+        let limit = *self.limit.get(column)?;
+        if limit <= 0. {
+            return None;
+        }
+        let header = self
+            .sections
+            .iter()
+            .find(|sec| sec.column == column)?
+            .header;
+        let width = 20. * self.scale;
+        let height = self.bottom() - self.top();
+        let track = rect(
+            header.x + header.width + 10. * self.scale,
+            self.top(),
+            width,
+            height,
+        );
+        let travel = (height - width) * (limit / (height + limit));
+        let thumb = rect(
+            track.x,
+            track.y + travel * (self.scroll[column] / limit),
+            width,
+            height - travel,
+        );
+        Some(Scrollbar {
+            column,
+            track,
+            thumb,
+        })
+    }
+    pub fn drag_scroll(&mut self, column: usize, y: f32, offset: f32) {
+        if let Some(b) = self.scrollbar(column) {
+            let travel = b.track.height - b.thumb.height;
+            if travel > 0. {
+                let fraction = ((y - b.track.y - offset) / travel).clamp(0., 1.);
+                self.scroll_to(column, fraction * self.limit[column]);
+            }
+        }
+    }
+    fn scroll_to(&mut self, col: usize, value: f32) {
         let old = self.scroll[col];
-        self.scroll[col] = (old - lines * self.cell).clamp(0., self.limit[col]);
+        self.scroll[col] = value.clamp(0., self.limit[col]);
         for sec in self.sections.iter_mut().filter(|s| s.column == col) {
             sec.body.y += old - self.scroll[col];
             sec.header.y += old - self.scroll[col];
         }
     }
-    pub fn area(&self, p: Place, span: [u8; 2]) -> Option<Rect> {
+    pub fn area(&self, p: Place, span: Size) -> Option<Rect> {
         let r = self.sections.iter().find(|s| s.grid.page == p.page)?.body;
         let [x, y] = p.cell.map(|n| f32::from(n) * self.cell);
         let [w, h] = span.map(|n| f32::from(n) * self.cell);
@@ -168,7 +222,7 @@ impl Layout {
     pub fn placement(
         &self,
         cursor: [f32; 2],
-        span: [u8; 2],
+        span: Size,
         grab: [f32; 2],
         turn: u8,
     ) -> Option<Place> {
@@ -182,7 +236,7 @@ impl Layout {
             let origin = [s.body.x, s.body.y][a];
             cell[a] = ((cursor[a] - origin) / self.cell - grab[a])
                 .round()
-                .clamp(0., f32::from(last)) as u8;
+                .clamp(0., f32::from(last)) as u16;
         }
         let place = Place {
             page: s.grid.page,

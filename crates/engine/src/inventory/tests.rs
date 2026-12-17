@@ -1,5 +1,5 @@
 use super::*;
-fn at(page: Page, x: u8, y: u8, turn: u8) -> Place {
+fn at(page: Page, x: u16, y: u16, turn: u8) -> Place {
     Place {
         page,
         cell: [x, y],
@@ -183,7 +183,7 @@ fn timing() {
         .unwrap();
     let start = std::time::Instant::now();
     for i in 0..100_000 {
-        let p = at(8, (i % 2) as u8, 0, 0);
+        let p = at(8, (i % 2) as u16, 0, 0);
         std::hint::black_box(inv.apply(inv.revision(), Action::Move(1, p))).unwrap();
     }
     eprintln!(
@@ -353,4 +353,59 @@ fn failed_grant_never_leaves_a_partial_batch_or_consumes_ids() {
     let full = inv.clone();
     assert_eq!(inv.give_or_drop(1, 2, 2), Err(Reject::Full));
     assert_eq!(inv, full);
+}
+
+#[test]
+fn growing_ground_supports_large_batches_rotated_items_and_holes() {
+    let mut inv = seed([8, 3]).with_growing_nearby();
+    let bags = inv.give_or_drop(0, 3, 1000).unwrap();
+    assert_eq!(bags.carried + bags.dropped, 1000);
+    assert!(inv.item(1002).unwrap().place.unwrap().cell[1] > 255);
+    let mut cells = std::collections::BTreeSet::new();
+    for item in inv.items() {
+        if let Some(p) = item.place {
+            let [w, h] = inv.definition(item.kind).unwrap().footprint(p.turn);
+            for y in p.cell[1]..p.cell[1] + h {
+                for x in p.cell[0]..p.cell[0] + w {
+                    assert!(cells.insert((p.page, x, y)));
+                }
+            }
+        }
+    }
+    let mut narrow = seed([1, 1]).with_growing_nearby();
+    let grant = narrow.give_or_drop(0, 1, 100).unwrap();
+    assert!(grant.dropped > 90);
+    let first = grant.first_id + u32::from(grant.carried);
+    assert_eq!(narrow.item(first).unwrap().place, Some(at(8, 0, 0, 1)));
+    narrow
+        .apply(1, Action::Move(first, at(8, 0, 210, 1)))
+        .unwrap();
+    let grant = narrow.give_or_drop(2, 1, 1).unwrap();
+    assert_eq!(
+        narrow.item(grant.first_id).unwrap().place,
+        Some(at(8, 0, 0, 1))
+    );
+}
+
+#[test]
+fn ground_row_mask_handles_full_width_and_rejects_impossible_shapes() {
+    let mut inv = Inventory::new(
+        grid(2, [1, 1]),
+        grid(8, [16, 3]),
+        [def(1, [16, 1])],
+        Vec::new(),
+    )
+    .unwrap();
+    let grant = inv.give_or_drop(0, 1, 3).unwrap();
+    assert_eq!(grant.dropped, 3);
+    assert_eq!(inv.item(3).unwrap().place, Some(at(8, 0, 2, 0)));
+    let mut narrow = seed([1, 1]).with_growing_nearby();
+    let before = narrow.clone();
+    assert_eq!(narrow.give_or_drop(0, 3, 20), Err(Reject::Full));
+    assert_eq!(narrow, before);
+    assert_eq!(
+        narrow.give_or_drop(0, 2, MAX_LOCAL_ITEMS as u16),
+        Err(Reject::Full)
+    );
+    assert_eq!(narrow, before);
 }

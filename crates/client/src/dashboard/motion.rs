@@ -74,6 +74,7 @@ impl Panel {
             self.context = None;
             self.notice = None;
             self.rotating = false;
+            self.scrolling = None;
             self.item_hint = None;
             self.motion.selected = index;
             self.motion.restart_clock(Instant::now());

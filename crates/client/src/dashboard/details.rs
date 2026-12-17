@@ -79,7 +79,7 @@ pub(super) struct Card {
     pub buttons: [Rect; 2],
 }
 impl Card {
-    pub fn new(layout: &Layout, [x, y]: [f32; 2], size: [u8; 2]) -> Self {
+    pub fn new(layout: &Layout, [x, y]: [f32; 2], size: Size) -> Self {
         let wide = size[0] > size[1];
         let (w, h) = if wide { (530., 390.) } else { (490., 330.) };
         let [sw, sh] = layout.size;

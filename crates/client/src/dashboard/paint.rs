@@ -291,7 +291,10 @@ impl Canvas<'_> {
                     );
                 }
             }
-            for y in 0..sec.grid.size[1] {
+            // The ground can extend far below the viewport after a large grant.
+            let first = ((p.layout.top() - sec.body.y) / cell).floor() as u16;
+            let end = ((p.layout.bottom() - sec.body.y) / cell).ceil() as u16;
+            for y in first..end.min(sec.grid.size[1]) {
                 for x in 0..sec.grid.size[0] {
                     let b = inset(
                         rect(
@@ -314,6 +317,18 @@ impl Canvas<'_> {
                         }
                     }
                 }
+            }
+        }
+        for col in 0..p.layout.limit.len() {
+            if let Some(b) = p.layout.scrollbar(col) {
+                self.fill(
+                    center(b.track, 6. * s, b.track.height - b.track.width),
+                    [0., 0., 0., 0.72],
+                    2.,
+                );
+                let active = p.scrolling.is_some_and(|(index, _)| index == col)
+                    || p.inventory_cursor().is_some_and(|c| b.thumb.contains(c));
+                self.panel(b.thumb, active);
             }
         }
         for item in p.state.items() {
