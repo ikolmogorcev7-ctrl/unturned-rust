@@ -1,0 +1,185 @@
+{
+  "task": "CONTENT-059",
+  "base": "efcd9680052bc23a9b3232fc7ca6de04b20efc357d518dcb3478a823bba4db15",
+  "previous_head": "826795bf37c06f675509c0cc234355d092f92422b4b29cf0cedad9f090986992",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "unity": "2022.3.62f3",
+  "scope": {
+    "id": 1510,
+    "effect": 45,
+    "blast": 137,
+    "mode": "singleplayer_normal",
+    "skills": 0,
+    "live_capture": false,
+    "client_changed": false,
+    "prior_banks_changed": false
+  },
+  "comparisons": {
+    "expected_control_rows": 370,
+    "matched_control_rows": 370,
+    "invalid_examples_rejected": 39,
+    "unexpected_accepts": 0,
+    "byte_differences": 0,
+    "client_runs": 0
+  },
+  "inventory": {
+    "initial_qualities": [
+      0,
+      49,
+      50,
+      100
+    ],
+    "target_groups": 8,
+    "player_body_variants": 2,
+    "impact_prefabs": 10,
+    "existing_pcm_indices": 3,
+    "new_pcm": 1,
+    "texture_count": 4,
+    "levels_per_texture": 6
+  },
+  "audio": {
+    "decoder": "libsndfile-1.2.2",
+    "format": "interleaved F32LE",
+    "use": {
+      "rate_hz": 44100,
+      "channels": 1,
+      "frames": 91008,
+      "bank_definition": 33,
+      "bank_clip": 102,
+      "offset_bytes": 26668752
+    },
+    "effect": {
+      "rate_hz": 48000,
+      "channels": 2,
+      "frames": 163584,
+      "prefab_doppler": 1,
+      "loaded_doppler": 0
+    }
+  },
+  "local_files": {
+    "audio.json": {
+      "bytes": 5218,
+      "sha256": "b96f479390b7c9d08eff37f16c7cdf9e5c0bf6761c258e0ef95fbe42fb2ccde3"
+    },
+    "cases.json": {
+      "bytes": 180412,
+      "sha256": "a287a3a442ecf3e08a45d2ccac1716c6d084265f4d24c57b034150f5ed8d8c43"
+    },
+    "decal_maintex.rgba": {
+      "bytes": 4096,
+      "sha256": "84c20fb5d07415612327e873275130c6632ba0c95a9e873e0c6bc23932d38364"
+    },
+    "effect.json": {
+      "bytes": 68518,
+      "sha256": "8dbc5f89c10a1b4f931858f1f78adb1117cb55d84fd74d29b32d78f55cf965e4"
+    },
+    "fire.pcm": {
+      "bytes": 1308672,
+      "sha256": "ed13c13686d45f562546f2fa8d055d7094e23a76f64e38f52cff7b875e8c6d52"
+    },
+    "fire_emissionmap.rgba": {
+      "bytes": 4096,
+      "sha256": "44d2cfb9fdee7a106d8facb55ddca7b01a7dc48cdd01376cc2a8af7f8816b78c"
+    },
+    "fire_maintex.rgba": {
+      "bytes": 4096,
+      "sha256": "85b44901de5e1c9fd309544ce45339a732e0c983ab81b01f6f803a90874fec7f"
+    },
+    "mips.rgba": {
+      "bytes": 5456,
+      "sha256": "912951b8f0a7a746c77c189c8aa70d0e1634550731332c89cbfa1d46ef735911"
+    },
+    "runtime.json": {
+      "bytes": 4571,
+      "sha256": "6ec2f2e6c73cb7926ba4a57afbbaf719a5a85d96a12312bb980f5612a20ee125"
+    },
+    "smoke_maintex.rgba": {
+      "bytes": 4096,
+      "sha256": "1289e3b3b3d5a7602938138f947b571f0a17d6a7e58444a6dbe7ec45c1d0c6c3"
+    },
+    "supplement.json": {
+      "bytes": 7388,
+      "sha256": "1608fd3130114f89ef51cbd76176a3c1e3b85d7e227294e1ca5ddf61aee25de6"
+    }
+  },
+  "local_tools": {
+    "audio.py": "2269dce15f418da8ecf5621bfccc25b391e69d8a3cdd6e749b42eb5e51c34de4",
+    "audit.py": "63f8db1c39d7c69ff5d6621a28b7679420fc2478864f3e5c173e0db36c87cd8a",
+    "cases.py": "6731adf7c9c8c6b4f0a113ef8f8653696ed5ed880d529e0bb35d2fe6db97c93c",
+    "effect.py": "1d86f9ea0a7a3b063257ae459bec9de02332099f1164fe060a55338bd2b31158",
+    "run.ps1": "105d4c96c7d61ad618931850b863143b7d2c36d2cb1756704f7ea1e4dae31791",
+    "runtime.py": "930ba5e0299c0b447adcfceb08ac14bf8068466fc9dea3e6cda912ddd645bb27"
+  },
+  "validation": {
+    "clients": 46,
+    "dat_files": 8,
+    "export_bindings": 15,
+    "files_compared": 11,
+    "quality": 20,
+    "rejected": {
+      "adjacent": "material",
+      "area_lethal": "death",
+      "burst": "burst",
+      "content": "pcm",
+      "disabled": "pool",
+      "edge": "hits",
+      "equal": "end",
+      "equality": "clock",
+      "extra_audio": "impacts",
+      "gain": "source",
+      "gain_overflow": "sample",
+      "guid": "binding",
+      "listener_boundary": "listener",
+      "mark": "ttl",
+      "mip_offset": "mip",
+      "muscle_stop": "duration",
+      "nan": "sample",
+      "noWeapons": "guard",
+      "no_pool": "order",
+      "offset": "bank",
+      "old_id": "eat",
+      "outside": "ray",
+      "pitch_timer": "timer",
+      "pixels": "texels",
+      "rate": "format",
+      "raw_doppler": "fixup",
+      "respawn_before": "health",
+      "shake_edge": "angle",
+      "short": "extent",
+      "square": "damage",
+      "standard_0_True": "armor",
+      "standard_100_False": "bleed",
+      "storage_survives": "spare",
+      "substituted_owner": "owner",
+      "swapped": "clip",
+      "trigger": "body",
+      "wall": "spend",
+      "warning": "card",
+      "wrong_def": "ids"
+    },
+    "runtime_line_assertions": 25,
+    "scalars_checked": 327168,
+    "sdk_cs": 53,
+    "shake": 40,
+    "source_line_assertions": 38,
+    "targets": 264,
+    "total_bytes": 1596619
+  },
+  "source_digests": {
+    "bundle_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "resources_sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428",
+    "manifest_sha256": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193"
+  },
+  "prior_digests": {
+    "catalog_055": "713b314a60e4da0e29de1f350cb3dc07c0161ae038ad8cf2650ff2e8270f6a8b",
+    "inventory_057": "76141484cf4c0b57974e0687a6e618e22552a505875359edda24991ec2f76aaa"
+  },
+  "fileset_count": 4,
+  "requires_live_check": [
+    "audio_onset_and_pool_release",
+    "particles_decal_and_shake",
+    "pause_sampling",
+    "replacement_frame_colliders",
+    "damage_and_death_order"
+  ]
+}
