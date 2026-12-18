@@ -23,7 +23,8 @@ struct Collider {
 struct Spawn {
     kind: DefinitionId,
     position: [f32; 3],
-    quality: u8,
+    // A saved instance or an explicitly authored spawn overrides the roll.
+    quality: Option<u8>,
     fill_percent: u8,
     yaw: f32,
 }
@@ -78,7 +79,12 @@ pub(super) struct Ground {
 }
 
 impl Ground {
-    pub fn load(path: &std::path::Path, checksum: &str, panel: &mut Panel) -> Result<Self> {
+    pub fn load(
+        path: &std::path::Path,
+        checksum: &str,
+        panel: &mut Panel,
+        seed: Option<u64>,
+    ) -> Result<Self> {
         let data = read_input(
             &path.with_file_name("ground.json"),
             "ground",
@@ -119,12 +125,13 @@ impl Ground {
                 });
             }
         }
+        let mut rng = quality::stream(seed);
         let mut bodies = BTreeMap::new();
         for spawn in map.spawns {
             let position = Vec3::from_array(spawn.position);
             if !position.is_finite()
                 || !spawn.yaw.is_finite()
-                || spawn.quality > 100
+                || spawn.quality.is_some_and(|q| q > 100)
                 || spawn.fill_percent > 100
                 || position
                     .abs()
@@ -142,7 +149,9 @@ impl Ground {
                 .spawn_ground(
                     panel.state.revision(),
                     spawn.kind,
-                    spawn.quality,
+                    panel.catalog[&spawn.kind]
+                        .world_quality
+                        .spawn(spawn.quality, &mut rng),
                     spawn.fill_percent,
                 )
                 .map_err(|why| format!("Cannot spawn map item: {why:?}"))?;

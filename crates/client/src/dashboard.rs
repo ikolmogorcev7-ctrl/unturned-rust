@@ -7,6 +7,7 @@ mod layout;
 mod motion;
 mod paint;
 mod portrait;
+mod quality;
 mod typeface;
 
 use crate::{
@@ -55,6 +56,8 @@ struct Condition {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Entry {
+    #[serde(default)]
+    world_quality: quality::WorldQuality,
     #[serde(default)]
     details: details::Details,
     #[serde(default)]
@@ -129,6 +132,7 @@ impl Profile {
             || self.catalog.len() > 256
             || self.catalog.iter().any(|e| {
                 (self.schema == 1 && e.icon == Icon::Other)
+                    || !e.world_quality.valid()
                     || !e.details.valid()
                     || e.name.trim().is_empty()
                     || e.name.len() > 48
@@ -724,7 +728,8 @@ impl Dashboard {
             )?);
         }
         if let Some(key) = ground {
-            panel.ground = Some(ground::Ground::load(path, &key, &mut panel)?);
+            let seed = args.loot_seed.or_else(|| args.player_smoke.then_some(0));
+            panel.ground = Some(ground::Ground::load(path, &key, &mut panel, seed)?);
         }
         if let Some(key) = distance_font {
             font.install_distance(path, &key, menu.theme_mut().unwrap())?;

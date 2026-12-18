@@ -16,6 +16,7 @@ mod locomotion_probe;
 mod look_pose;
 mod pose_layer;
 mod projection;
+mod random;
 mod renderer;
 mod scene;
 mod stance_controls;
@@ -211,6 +212,9 @@ struct Args {
     inventory_profile: Option<PathBuf>,
     #[arg(long, requires = "inventory_profile")]
     inventory_profile_sha256: Option<String>,
+    /// Replay world item condition rolls. A fresh seed is used in interactive play.
+    #[arg(long, requires = "inventory_profile")]
+    loot_seed: Option<u64>,
     /// Bind an animation action outside the gesture menu, e.g. --action-key F5=inspect.
     #[arg(long, requires = "character_preview")]
     action_key: Vec<String>,

@@ -110,52 +110,12 @@ impl Definition {
         Some(Selected {
             clip,
             volume: self.volume,
-            pitch: rng.pitch(self.min_pitch, self.max_pitch),
+            pitch: rng.range(self.min_pitch, self.max_pitch),
         })
     }
 }
 
-/// A separate stream owned by the caller; never used from the audio callback.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub(crate) struct Rng {
-    state: u64,
-}
-
-impl Rng {
-    pub(crate) fn new(seed: u64) -> Self {
-        Self { state: seed }
-    }
-
-    fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
-        let mut value = self.state;
-        value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
-        value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
-        value ^ (value >> 31)
-    }
-
-    fn index(&mut self, exclusive: usize) -> usize {
-        debug_assert!((1..=MAX_SLOTS).contains(&exclusive));
-        let exclusive = exclusive as u64;
-        // Rejection removes modulo bias. All actual bounds are at most128,
-        // so rejection probability is less than128/2^64 per sample.
-        let threshold = exclusive.wrapping_neg() % exclusive;
-        loop {
-            let value = self.next_u64();
-            if value >= threshold {
-                return (value % exclusive) as usize;
-            }
-        }
-    }
-
-    fn pitch(&mut self, min: f32, max: f32) -> f32 {
-        // Unity float Random.Range admits both endpoints. Native sampling uses
-        // a closed24-bit grid rather than claiming Unity RNG/output parity.
-        let numerator = (self.next_u64() >> 40) as u32;
-        let unit = numerator as f32 / 16_777_215.0;
-        (min + (max - min) * unit).clamp(min, max)
-    }
-}
+pub(crate) use crate::random::Rng;
 
 #[cfg(test)]
 mod tests {
