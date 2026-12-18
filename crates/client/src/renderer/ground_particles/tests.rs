@@ -516,7 +516,14 @@ fn follows_published_body_during_drop_and_contact() {
         let expected = body.base.as_dvec3() + p + q.w * twice + q.truncate().cross(twice);
         let actual = pose.world_from_node.w_axis.truncate();
         assert!(actual.as_dvec3().distance(expected) <= 2e-6);
-        assert!(pose.item_origin.abs_diff_eq(body.pivot, 2e-6));
+        assert!(
+            pose.lod_reference(Lod {
+                reference_native: Vec3::ZERO,
+                ..LOD
+            })
+            .unwrap()
+            .abs_diff_eq(body.pivot, 2e-6)
+        );
     }
     assert!(spun && drop.body(23, shape).pivot.y < initial.pivot.y - 0.25);
 }

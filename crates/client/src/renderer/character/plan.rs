@@ -390,6 +390,7 @@ impl CharacterHandle {
             surface_layer: 0,
             viewmodel: None,
             particles: &[],
+            particle_depth: 0.,
             held: None,
         })
     }
@@ -411,10 +412,16 @@ pub(crate) struct CharacterFrame<'a> {
     surface_layer: u32,
     viewmodel: Option<(Mat4, u32)>,
     held: Option<held::Draw>,
+    pub(in crate::renderer) particle_depth: f32,
     pub(in crate::renderer) particles: &'a [crate::item_billboards::Quad],
 }
 impl<'a> CharacterFrame<'a> {
-    pub(crate) fn with_particles(mut self, quads: &'a [crate::item_billboards::Quad]) -> Self {
+    pub(crate) fn with_particles(
+        mut self,
+        quads: &'a [crate::item_billboards::Quad],
+        depth: f32,
+    ) -> Self {
+        self.particle_depth = depth;
         self.particles = quads;
         self
     }

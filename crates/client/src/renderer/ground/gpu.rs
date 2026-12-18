@@ -1,12 +1,14 @@
 //! An immutable triangle list per definition and one small instance stream.
 //! Camera movement that leaves the same items visible needs no vertex writes.
 use super::{
-    GroundModels, Instance, Renderer, Result, SIDE, Vertex,
+    GroundItem, GroundModels, Instance, ItemId, Renderer, Result, SIDE, Vertex,
+    steam::{GroundSteam, WorldView},
     visibility::{Draw, Frame, MAX_VISIBLE, Range},
 };
+use crate::item_billboards::{Light, Quad};
 use crate::renderer::{TextureEncoding, Textures};
 use ash::vk;
-use glam::Mat4;
+use glam::{Mat4, Vec3};
 use std::{mem, ptr};
 
 pub(crate) struct GroundGpu {
@@ -16,12 +18,17 @@ pub(crate) struct GroundGpu {
     static_bytes: u64,
     textures: Textures,
     light: [f32; 4],
-    pub(super) frame: Frame,
+    frame: Frame,
+    steam: Option<GroundSteam>,
     uploaded: Vec<Instance>,
 }
 
 impl GroundGpu {
-    pub(super) fn new(renderer: &Renderer, models: GroundModels) -> Result<Self> {
+    pub(super) fn new(
+        renderer: &Renderer,
+        models: GroundModels,
+        steam: Option<GroundSteam>,
+    ) -> Result<Self> {
         let light = models.light.unwrap_or([0., 1., 0., 1.]);
         if !light.iter().all(|v| v.is_finite()) || !(0.0..=1.0).contains(&light[3]) {
             return Err("Invalid ground lighting".into());
@@ -60,6 +67,7 @@ impl GroundGpu {
             textures,
             light,
             frame,
+            steam,
             uploaded: Vec::new(),
         };
         // SAFETY: size and all offsets are bounded by the validated model and
@@ -94,6 +102,56 @@ impl GroundGpu {
             d.unmap_memory(owner.memory);
         }
         Ok(owner)
+    }
+
+    pub(super) fn set(
+        &mut self,
+        drops: &[GroundItem],
+        feet: [f32; 3],
+        selected: Option<(ItemId, [f32; 3])>,
+        time: f64,
+    ) -> Result<()> {
+        let changed = self.frame.set(drops, feet, selected);
+        if let Some(steam) = &mut self.steam {
+            steam.update(
+                drops,
+                feet.into(),
+                selected.map(|(id, _)| id),
+                changed,
+                time,
+            )?;
+        }
+        Ok(())
+    }
+
+    pub(in crate::renderer) fn project<'a>(
+        &'a mut self,
+        vp: Mat4,
+        eye: Vec3,
+        extent: [u32; 2],
+        held: &'a [Quad],
+        depth: f32,
+    ) -> Result<&'a [Quad]> {
+        let Some(steam) = &mut self.steam else {
+            return Ok(held);
+        };
+        let [x, y, z, ambient] = self.light;
+        let light = Light {
+            toward_light: Vec3::new(x, y, z),
+            ambient: Vec3::splat(ambient),
+            direct: Vec3::splat(1. - ambient),
+        };
+        steam.project(
+            self.frame.drawn(),
+            WorldView {
+                vp,
+                eye,
+                extent,
+                light,
+            },
+            held,
+            depth,
+        )
     }
 
     pub(in crate::renderer) fn allocation_count(&self) -> u32 {

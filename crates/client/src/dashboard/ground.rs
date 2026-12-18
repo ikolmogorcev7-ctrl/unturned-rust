@@ -36,6 +36,7 @@ struct Spawn {
 struct Page {
     sha256: String,
     shapes: Vec<GroundShape>,
+    particles: Option<Vec<crate::renderer::ground::GroundAnchor>>,
 }
 
 #[derive(Deserialize)]
@@ -81,6 +82,25 @@ impl Map {
                 return Err("Invalid ground texture length".into());
             }
             models.extend(&page.shapes, &bytes)?;
+            if let Some(anchors) = &page.particles {
+                if anchors.is_empty() || anchors.len() > crate::item_emitters::MAX_SOURCES {
+                    return Err("Invalid ground particle count".into());
+                }
+                let mut anchors = anchors.clone();
+                for a in &mut anchors {
+                    if !page.shapes.iter().any(|m| m.kind == a.kind) {
+                        return Err("Particle marker outside world page".into());
+                    }
+                    a.model_offset = self
+                        .colliders
+                        .iter()
+                        .find(|c| c.kind == a.kind)
+                        .ok_or("Missing ground particle collider")?
+                        .model_offset
+                        .into();
+                }
+                models.particles = Some(anchors);
+            }
         }
         Ok(())
     }

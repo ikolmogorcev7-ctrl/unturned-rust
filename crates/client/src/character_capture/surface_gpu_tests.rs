@@ -2,6 +2,7 @@
 //! Only the ignored test opens a window. Its supervisor keeps the GPU lock
 //! bounded even if a driver stalls during presentation or teardown.
 mod equipped;
+mod ground_steam;
 mod icons;
 mod inspect;
 mod lit;
@@ -383,6 +384,14 @@ fn validated_renderer(backend: &str) -> (EventLoop<()>, TestWindow, Renderer) {
 }
 
 fn renderer_at(backend: &str, extent: [u32; 2]) -> (EventLoop<()>, TestWindow, Renderer) {
+    renderer_with_scene(backend, extent, None)
+}
+
+fn renderer_with_scene(
+    backend: &str,
+    extent: [u32; 2],
+    scene: Option<&native_assets::cache::SceneCache>,
+) -> (EventLoop<()>, TestWindow, Renderer) {
     for name in ["VK_LAYER_VALIDATE_SYNC", "VK_VALIDATION_VALIDATE_SYNC"] {
         assert_eq!(std::env::var(name).as_deref(), Ok("1"), "set {name}=1");
     }
@@ -393,7 +402,7 @@ fn renderer_at(backend: &str, extent: [u32; 2]) -> (EventLoop<()>, TestWindow, R
     }
     assert_eq!(validation(), [0; 3]);
     let (events, window) = create_window(extent);
-    let r = Renderer::new(window.0.as_ref().unwrap(), true, true, true, None, false).unwrap();
+    let r = Renderer::new(window.0.as_ref().unwrap(), true, true, true, scene, false).unwrap();
     let device = r.character_device_for_test();
     let expected = if backend == "rtx" {
         "NVIDIA GeForce RTX"

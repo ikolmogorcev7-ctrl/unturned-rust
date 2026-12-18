@@ -8,10 +8,6 @@ use crate::{
 use glam::{Mat4, Quat, Vec3, Vec4};
 use native_engine::inventory::DefinitionId;
 
-#[cfg(test)]
-#[path = "ground_particles/tests.rs"]
-mod tests;
-
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Error {
     Item,

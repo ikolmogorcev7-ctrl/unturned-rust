@@ -69,6 +69,7 @@ impl Pins {
             active: None,
             quads: [[Vertex::default(); 4]; LIMIT],
             count: 0,
+            depth: 0.,
         })
     }
 }
@@ -86,6 +87,7 @@ pub(super) struct Steam {
     active: Option<Active>,
     quads: [Quad; LIMIT],
     count: usize,
+    depth: f32,
 }
 
 impl Steam {
@@ -232,6 +234,10 @@ impl Gear {
         self.particles.as_ref()?.emitters.bank()
     }
 
+    pub(in crate::character_capture) fn particle_depth(&self) -> f32 {
+        self.particles.as_ref().map_or(0., |s| s.depth)
+    }
+
     pub(in crate::character_capture) fn particle_quads(&self) -> &[Quad] {
         self.particles.as_ref().map_or(&[], |s| &s.quads[..s.count])
     }
@@ -261,6 +267,9 @@ impl Gear {
             ambient: Vec3::splat(ambient),
             direct: Vec3::splat(1. - ambient),
         };
+        steam.depth = steam.active.as_ref().map_or(0., |active| {
+            clip_from_mesh.row(3).dot(active.mesh_from_node.w_axis)
+        });
         steam.prepare(
             if first { View::First } else { View::Third },
             &camera,

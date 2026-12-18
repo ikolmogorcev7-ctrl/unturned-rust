@@ -335,6 +335,7 @@ impl Preview {
     pub(crate) fn draw_steam_probe(
         &mut self,
         r: &mut Renderer,
+        scene: Option<&crate::scene::SceneGeometry>,
         first: bool,
         enabled: bool,
         path: &std::path::Path,
@@ -383,7 +384,7 @@ impl Preview {
             .unwrap()
             .with_outfit_page(0, origin, 0)
             .unwrap()
-            .with_particles(visible);
+            .with_particles(visible, outfit.gear.particle_depth());
         if first {
             frame = frame.with_viewmodel(projection, vm.indices).unwrap();
         }
@@ -391,7 +392,7 @@ impl Preview {
             frame = frame.with_surface_light([0., 0., 1., 1.]).unwrap();
         }
         let result = r
-            .draw_with_character(None, eye, target, Some(path), &frame)
+            .draw_with_character(scene, eye, target, Some(path), &frame)
             .unwrap();
         assert!(result.presented && !result.needs_recreate);
         r.finish_character().unwrap();

@@ -5,7 +5,7 @@ mod blur;
 mod geometry_data;
 pub(crate) use geometry_data::Attachment;
 #[path = "renderer/ground.rs"]
-mod ground;
+pub(crate) mod ground;
 #[path = "renderer/particles.rs"]
 mod particles;
 pub(crate) use ground::{GroundItem, GroundModels, GroundShape};
@@ -1926,13 +1926,32 @@ impl Renderer {
             }
             // The fence above covers all prior reads. No batch persists
             // across a skipped frame or an out-of-date swapchain.
-            let particles = if let Some(frame) = character_frame.filter(|f| !f.particles.is_empty())
-            {
+            let first = character_frame.is_some_and(|f| f.viewmodel_count().is_some());
+            let held = character_frame.map_or(&[][..], |f| f.particles);
+            let (third, hands) = if first {
+                (&[][..], held)
+            } else {
+                (held, &[][..])
+            };
+            let extent = self.dimensions();
+            let world = if let (Some(_), Some(gpu)) = (geometry, &mut self.ground) {
+                gpu.project(
+                    view_projection,
+                    eye,
+                    extent,
+                    third,
+                    character_frame.map_or(0., |f| f.particle_depth),
+                )?
+            } else {
+                third
+            };
+            let ground_count = world.len() - third.len();
+            let particles = if !world.is_empty() || !hands.is_empty() {
                 let gpu = self
                     .particles
                     .as_ref()
                     .ok_or("Missing particle resources")?;
-                Some(gpu.stage(frame.particles, frame.viewmodel_count().is_some())?)
+                Some(gpu.stage(world, hands)?)
             } else {
                 None
             };
@@ -2155,6 +2174,9 @@ impl Renderer {
             }
             if let Some(frame) = character_frame {
                 if frame.viewmodel_count().is_some() {
+                    if let Some(p) = &particles {
+                        p.record(self.command, false)?;
+                    }
                     // Independent foreground camera. Preserve scene colour,
                     // reset only depth, and retain self-occlusion between arms.
                     let clear = vk::ClearAttachment::default()
@@ -2177,9 +2199,9 @@ impl Renderer {
                     .as_ref()
                     .ok_or("No character installed")?
                     .record(self.command, view_projection, frame)?;
-                if let Some(p) = &particles {
-                    p.record(self.command)?;
-                }
+            }
+            if let Some(p) = &particles {
+                p.record(self.command, first)?;
             }
             drop(particles);
             if let Some(bg) = background {
@@ -2220,6 +2242,9 @@ impl Renderer {
                 .signal_semaphores(&signal);
             d.reset_fences(&[self.fence])?;
             d.queue_submit(self.ctx.queue, &[submit], self.fence)?;
+            if let Some(gpu) = &mut self.particles {
+                gpu.note_ground(ground_count);
+            }
             if let Some(frame) = character_frame {
                 self.character
                     .as_mut()

@@ -1320,7 +1320,8 @@ impl App {
             self.dashboard.ground_instances(),
             self.player.position,
             selected.map(|i| (i.id, self.dashboard.highlight(i.kind))),
-        );
+            (self.player_ticks as f64 + f64::from(alpha as f32)) / 60.,
+        )?;
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         let outcome = if let Some(preview) = &mut self.preview {
             preview.sample_pose(self.player_ticks, alpha as f32)?;
@@ -1514,7 +1515,10 @@ impl ApplicationHandler for App {
                                 return;
                             }
                         };
-                    if let Err(err) = r.install_ground(models) {
+                    if let Err(err) = r.install_ground(
+                        models,
+                        self.preview.as_ref().and_then(Preview::particle_bank),
+                    ) {
                         self.fail(event_loop, err);
                         return;
                     }

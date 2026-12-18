@@ -8,6 +8,9 @@ use std::collections::BTreeMap;
 
 #[path = "ground/gpu.rs"]
 mod gpu;
+#[path = "ground/steam.rs"]
+mod steam;
+pub(crate) use steam::GroundAnchor;
 #[path = "ground/visibility.rs"]
 mod visibility;
 pub(super) use gpu::GroundGpu;
@@ -48,6 +51,7 @@ pub(crate) struct GroundModels {
     meshes: BTreeMap<DefinitionId, Mesh>,
     sheets: Vec<Vec<u8>>,
     pub light: Option<[f32; 4]>,
+    pub particles: Option<Vec<GroundAnchor>>,
 }
 
 impl GroundModels {
@@ -185,12 +189,17 @@ impl Mesh {
 }
 
 impl Renderer {
-    pub(crate) fn install_ground(&mut self, models: GroundModels) -> Result<()> {
+    pub(crate) fn install_ground(
+        &mut self,
+        models: GroundModels,
+        bank: Option<&crate::item_particles::ParticleBank>,
+    ) -> Result<()> {
         if self.ground.is_some() || self.material.is_some() || self.textures.is_none() {
             return Err("Ground models require one installation on a scene renderer".into());
         }
         if !models.meshes.is_empty() {
-            self.ground = Some(Box::new(GroundGpu::new(self, models)?));
+            let steam = steam::GroundSteam::install(&models, bank)?;
+            self.ground = Some(Box::new(GroundGpu::new(self, models, steam)?));
         }
         Ok(())
     }
@@ -200,10 +209,12 @@ impl Renderer {
         items: &[GroundItem],
         feet: [f32; 3],
         selected: Option<(ItemId, [f32; 3])>,
-    ) {
+        time: f64,
+    ) -> Result<()> {
         if let Some(gpu) = &mut self.ground {
-            gpu.frame.set(items, feet, selected);
+            gpu.set(items, feet, selected, time)?;
         }
+        Ok(())
     }
 }
 

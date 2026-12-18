@@ -147,6 +147,34 @@ impl Emitters {
         let Some(slot) = self.candidate(key, source, seed, forces)? else {
             return Ok(false);
         };
+        self.insert(slot)?;
+        Ok(true)
+    }
+
+    /// Ground recipes carry the validated simulation rules and no bank borrow.
+    pub fn attach_ground(
+        &mut self,
+        key: Key,
+        recipe: particles::GroundRecipe,
+        seed: u64,
+        forces: Forces,
+    ) -> Result<()> {
+        if self.get(key).is_some() {
+            return Err(Error::Duplicate(key));
+        }
+        let instance = recipe
+            .spawn(seed, forces)
+            .map_err(|e| Error::Particle(key, e))?;
+        self.insert(Slot {
+            key,
+            instance,
+            frame: None,
+            snapshot: false,
+            quads: [[draw::Vertex::default(); 4]; LIMIT],
+        })
+    }
+
+    fn insert(&mut self, slot: Slot) -> Result<()> {
         if self.slots.len() == MAX_SOURCES {
             return Err(Error::TooManySources);
         }
@@ -163,7 +191,7 @@ impl Emitters {
             self.slots = next;
         }
         self.slots.push(slot);
-        Ok(true)
+        Ok(())
     }
 
     /// Atomic replacement, even when full. On false the new model has no
@@ -232,6 +260,23 @@ impl Emitters {
         groups: &[Group],
         out: &mut [Quad],
     ) -> Result<usize> {
+        self.collect_world(camera, light, groups, &[], 0., out)
+    }
+
+    /// Insert the already projected third-person attachment as one atomic
+    /// transparent group. At equal depth the opaque scene's item order wins.
+    pub fn collect_world(
+        &mut self,
+        camera: &Camera,
+        light: Light,
+        groups: &[Group],
+        held: &[Quad],
+        held_depth: f32,
+        out: &mut [Quad],
+    ) -> Result<usize> {
+        if !held_depth.is_finite() || held.len() > LIMIT {
+            return Err(Error::Storage);
+        }
         if groups.len() > MAX_SOURCES {
             return Err(Error::TooManySources);
         }
@@ -287,7 +332,8 @@ impl Emitters {
             visible += 1;
             total += count;
         }
-        if visible == 0 {
+        total += held.len();
+        if visible == 0 && held.is_empty() {
             // Preserve the builder's light validation for an empty selection.
             return draw::build(camera, light, Order::Submitted, &[], &mut [])
                 .map_err(|error| Error::Geometry { key: None, error });
@@ -308,15 +354,23 @@ impl Emitters {
             }
         });
         let mut written = 0;
+        let mut pending = held;
         for &Prepared {
+            ordinal,
             index: slot,
             count: n,
             ..
         } in order.iter()
         {
+            if !pending.is_empty() && groups[ordinal].depth < held_depth {
+                out[written..written + pending.len()].copy_from_slice(pending);
+                written += pending.len();
+                pending = &[];
+            }
             out[written..written + n].copy_from_slice(&self.slots[slot].quads[..n]);
             written += n;
         }
+        out[written..total].copy_from_slice(pending);
         Ok(total)
     }
 }

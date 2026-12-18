@@ -22,6 +22,7 @@ pub(super) struct ParticleGpu {
 
 #[derive(Default, serde::Serialize)]
 pub(crate) struct Submitted {
+    ground: Count,
     third_person: Count,
     first_person: Count,
 }
@@ -70,6 +71,12 @@ impl Renderer {
 }
 
 impl ParticleGpu {
+    pub(super) fn note_ground(&mut self, quads: usize) {
+        if quads > 0 {
+            self.totals.ground.draws += 1;
+            self.totals.ground.quads += quads as u64;
+        }
+    }
     pub(super) fn note_submission(&mut self, first: bool, quads: usize) {
         // Count only nonempty draw commands after a successful queue submit.
         if quads == 0 {
@@ -98,20 +105,14 @@ impl ParticleGpu {
     }
 
     /// The caller has waited for the sole previous frame fence.
-    pub(super) unsafe fn stage(&self, quads: &[Quad], first: bool) -> Result<Prepared<'_>> {
+    pub(super) unsafe fn stage(&self, world: &[Quad], hands: &[Quad]) -> Result<Prepared<'_>> {
         let draw = self.draw.as_ref().ok_or("Missing particle pipeline")?;
-        let (world, hands) = if first {
-            (&[][..], quads)
-        } else {
-            (quads, &[][..])
-        };
         // SAFETY: no device reads after the wait. The frame holds the
         // exclusive mapping borrow through the two commands below.
         let frame = unsafe { self.stream.upload(world, hands, &[])? };
         Ok(Prepared {
             draw,
             frame,
-            first,
             buffer: self.stream.buffer(),
         })
     }
@@ -120,7 +121,6 @@ impl ParticleGpu {
 pub(super) struct Prepared<'a> {
     draw: &'a ParticleDraw,
     frame: Frame<'a>,
-    first: bool,
     buffer: vk::Buffer,
 }
 
@@ -147,12 +147,15 @@ impl Prepared<'_> {
         };
     }
 
-    pub(super) fn record(&self, cmd: vk::CommandBuffer) -> Result<()> {
-        let b = if self.first {
+    pub(super) fn record(&self, cmd: vk::CommandBuffer, hands: bool) -> Result<()> {
+        let b = if hands {
             self.frame.hands()
         } else {
             self.frame.world()
         };
+        if b.quads == 0 {
+            return Ok(());
+        }
         // SAFETY: immediately after the matching opaque camera in subpass 0,
         // before any depth clear or change of viewport, after host_dependency.
         unsafe { self.draw.record(cmd, b.vertices, b.indices, b.quads)? };

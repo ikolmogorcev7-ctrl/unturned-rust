@@ -48,14 +48,14 @@ impl Frame {
         drops: &[GroundItem],
         feet: [f32; 3],
         selected: Option<(ItemId, [f32; 3])>,
-    ) {
+    ) -> bool {
         self.feet = Vec3::from_array(feet);
         let previous = self.target.map(|t| t.0);
         self.target = selected;
         let target = selected.map(|t| t.0);
         let drops = &drops[..drops.len().min(MAX_LOCAL_ITEMS)];
         if previous == target && self.last == drops {
-            return;
+            return false;
         }
         self.last.clear();
         self.last.extend_from_slice(drops);
@@ -81,6 +81,12 @@ impl Frame {
                 *count += 1;
             }
         }
+        true
+    }
+
+    /// Only models retained after pile, frustum, distance and work limits.
+    pub(super) fn drawn(&self) -> impl Iterator<Item = GroundItem> + '_ {
+        self.candidates.iter().map(|&(i, _)| self.drops[i].0)
     }
 
     pub fn prepare(&mut self, vp: Mat4) {

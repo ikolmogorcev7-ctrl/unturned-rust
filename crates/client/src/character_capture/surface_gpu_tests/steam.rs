@@ -19,7 +19,7 @@ fn exercise(dir: &Path, backend: &str) {
             for step in 0..3 {
                 events.pump_app_events(Some(Duration::ZERO), &mut window);
                 let path = dir.join(format!("{epoch}-{index}-{step}.png"));
-                let n = preview.draw_steam_probe(&mut renderer, index == 1, step == 1, &path);
+                let n = preview.draw_steam_probe(&mut renderer, None, index == 1, step == 1, &path);
                 assert_eq!(n > 0, step == 1);
                 *total += n;
             }

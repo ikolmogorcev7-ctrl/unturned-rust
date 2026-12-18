@@ -487,6 +487,10 @@ impl Preview {
             .select_face(index)
     }
 
+    pub(crate) fn particle_bank(&self) -> Option<&crate::item_particles::ParticleBank> {
+        self.outfit.as_ref().and_then(|o| o.gear.particle_bank())
+    }
+
     pub(crate) fn install(&mut self, renderer: &mut Renderer) -> Result<()> {
         if self.capture.is_some() {
             check_extent(renderer.dimensions())?;
@@ -506,7 +510,7 @@ impl Preview {
             )?,
             None => renderer.install_character(plan)?,
         });
-        renderer.install_particles(self.outfit.as_ref().and_then(|o| o.gear.particle_bank()))?;
+        renderer.install_particles(self.particle_bank())?;
         Ok(())
     }
 
@@ -761,16 +765,20 @@ impl Preview {
             o.gear
                 .prepare_particles(first, clip_from_mesh, extent, light)?;
         }
-        let (positions, particles) = if let Some(o) = &mut self.outfit {
+        let (positions, particles, depth) = if let Some(o) = &mut self.outfit {
             o.sample_pose(&self.mesh, first)?;
-            ([o.positions()], o.gear.particle_quads())
+            (
+                [o.positions()],
+                o.gear.particle_quads(),
+                o.gear.particle_depth(),
+            )
         } else {
-            ([self.mesh.positions()?], &[][..])
+            ([self.mesh.positions()?], &[][..], 0.)
         };
         let frame = handle
             .frame(self.mesh.revision()?, &positions, &worlds)?
             .with_held(held)?
-            .with_particles(particles);
+            .with_particles(particles, depth);
         let frame = match &self.surface {
             Some(surface) => {
                 if let Some((page, origin)) = wardrobe {

@@ -433,6 +433,17 @@ struct Binding {
     prewarm: bool,
     lod: Lod,
 }
+impl Binding {
+    fn verify(&self, asset: u128, source: Source<'_>) -> Result<()> {
+        check(
+            guid(source.asset_guid)? == asset
+                && guid(source.model_guid)? == self.model
+                && self.anchor == source.anchor
+                && self.node == source.node,
+            Error::Binding,
+        )
+    }
+}
 impl Model<'_> {
     fn bind(&self, node: Node, rules: &Rules) -> Result<Binding> {
         let ids = [
@@ -482,7 +493,24 @@ impl Model<'_> {
         })
     }
 }
+/// Resolved exactly once per ground definition. No string matching at drop time.
+#[derive(Clone, Copy, Debug)]
+pub struct GroundRecipe {
+    rules: Rules,
+    lod: Lod,
+    layer: u8,
+    prewarm: bool,
+}
+impl GroundRecipe {
+    pub fn spawn(self, seed: u64, forces: Forces) -> Result<Instance> {
+        Instance::new(self.rules, self.lod, self.layer, self.prewarm, seed, forces)
+    }
+}
+
 struct Entry {
+    prefab: Box<str>,
+    root: i64,
+    offset: glam::Vec3,
     id: u16,
     asset: u128,
     item: Binding,
@@ -538,6 +566,9 @@ impl ParticleBank {
                 &rules,
             )?;
             entries.push(Entry {
+                prefab: row.models.item.path.into(),
+                root: pid(row.models.item.root)?,
+                offset: row.models.item.offset_native.into(),
                 id: row.id,
                 asset,
                 item,
@@ -574,15 +605,35 @@ impl ParticleBank {
             + self
                 .entries
                 .iter()
-                .map(|e| e.item.anchor.capacity() + e.equip.anchor.capacity())
+                .map(|e| e.prefab.len() + e.item.anchor.capacity() + e.equip.anchor.capacity())
                 .sum::<usize>()
+    }
+
+    /// Match the independent page marker against the signed GameObject ID.
+    /// The prefab root and emitter offset come only from the pinned bank.
+    pub fn ground(&self, source: Source<'_>) -> Result<(&str, i64, glam::Vec3, GroundRecipe)> {
+        check(source.view == View::Ground, Error::Binding)?;
+        let row = self
+            .entries
+            .iter()
+            .find(|e| e.id == source.id)
+            .ok_or(Error::Binding)?;
+        let item = &row.item;
+        item.verify(row.asset, source)?;
+        let recipe = GroundRecipe {
+            rules: self.rules,
+            lod: item.lod,
+            layer: self.layers[0],
+            prewarm: item.prewarm,
+        };
+        Ok((&row.prefab, row.root, row.offset, recipe))
     }
 
     /// Missing definitions are ordinary. Reject a known ID with another
     /// identity, view, model or anchor instead of attaching to a sibling.
     pub fn spawn(&self, source: Source<'_>, seed: u64, forces: Forces) -> Result<Option<Instance>> {
-        let asset = guid(source.asset_guid)?;
         let Some(row) = self.entries.iter().find(|e| e.id == source.id) else {
+            let asset = guid(source.asset_guid)?;
             check(
                 !self.entries.iter().any(|e| e.asset == asset),
                 Error::Binding,
@@ -596,13 +647,7 @@ impl ParticleBank {
             View::Third => (&row.equip, 3),
             View::Inspect => (&row.equip, 4),
         };
-        check(
-            row.asset == asset
-                && guid(source.model_guid)? == binding.model
-                && binding.anchor == source.anchor
-                && binding.node == source.node,
-            Error::Binding,
-        )?;
+        binding.verify(row.asset, source)?;
         Instance::new(
             self.rules,
             binding.lod,

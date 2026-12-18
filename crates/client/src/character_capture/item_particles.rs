@@ -4,7 +4,7 @@ use glam::{DVec3, Mat4, Quat, Vec2, Vec3};
 use std::fmt;
 #[path = "item_particles/profile.rs"]
 mod profile;
-pub use profile::{Bundle, ParticleBank};
+pub use profile::{Bundle, GroundRecipe, ParticleBank};
 #[cfg(test)]
 #[path = "item_particles/tests.rs"]
 mod tests;
@@ -47,7 +47,7 @@ pub enum View {
     Inspect,
 }
 
-/// Item uses the Transform path ID. For an animated Equipable use the
+/// Item uses the Effect GameObject PathID. For an animated Equipable use the
 /// particle_anchor and its immediate parent from the authenticated model.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Node {

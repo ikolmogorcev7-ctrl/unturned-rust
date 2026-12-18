@@ -1,11 +1,11 @@
-//! Ground pose tests use the same camera, particle and grouping APIs as the client.
-#[path = "../src/renderer/ground_particles.rs"]
-pub mod ground_particles;
-#[path = "../src/inspect_projection.rs"]
-pub mod inspect_projection;
-#[path = "../src/renderer/item_billboards.rs"]
-pub mod item_billboards;
-#[path = "../src/renderer/item_emitters.rs"]
-pub mod item_emitters;
-#[path = "../src/character_capture/item_particles.rs"]
-pub mod item_particles;
+//! Exercise exactly the public pose implementation used by the desktop renderer.
+use glam::{Mat4, Quat, Vec3, Vec4};
+use native_client::{
+    ground_particles::*,
+    item_billboards::{Camera, Projection},
+    item_emitters::{Group, Key},
+    item_particles::{Lod, Node, Source, View, Visibility},
+};
+pub use native_client::{item_billboards, item_emitters, item_particles};
+#[path = "../src/renderer/ground_particles/tests.rs"]
+mod ground_particles;
