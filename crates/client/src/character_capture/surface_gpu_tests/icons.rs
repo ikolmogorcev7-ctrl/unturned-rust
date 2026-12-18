@@ -1,0 +1,116 @@
+//! Compare the actual overlay with the input PNGs and uncompressed grid pages.
+//! The fixed-size test surface covers large cards in several unscaled draws.
+use super::*;
+use crate::{dashboard::icon_probe, gesture_menu::paint::packet};
+
+fn exercise(dir: &Path, backend: &str) {
+    let (image, frames) = icon_probe::frames(EXTENT);
+    let (mut events, mut window, mut renderer) = validated_renderer(backend);
+    renderer
+        .prepare_overlay(2, 1024, 5471, &image, false)
+        .unwrap();
+    let plan = CharacterPlan::new(
+        GENERATION,
+        &[CharacterMeshInput {
+            vertex_count: QUAD.len(),
+            indices: &INDICES,
+            tint: TINT,
+        }],
+    )
+    .unwrap();
+    let handle = renderer.install_character(Arc::new(plan)).unwrap();
+    let size = EXTENT.map(|v| v as f32);
+    let bg = packet(size, [0., 0., size[0], size[1]], [0., 0., 0., 1.], 0., 0.);
+    for (i, item) in frames.iter().enumerate() {
+        events.pump_app_events(Some(Duration::ZERO), &mut window);
+        let list = renderer.overlay_items(false);
+        list.clear();
+        list.extend([bg, *item]);
+        let frame = handle
+            .frame(1 + i as u64, &[&QUAD], &[Affine::IDENTITY])
+            .unwrap();
+        let path = dir.join(format!("overlay-{i}.png"));
+        let outcome = renderer
+            .draw_with_character(None, EYE, Vec3::ZERO, Some(&path), &frame)
+            .unwrap();
+        assert!(outcome.presented && !outcome.needs_recreate);
+        renderer.finish_character().unwrap();
+    }
+    renderer.remove_character().unwrap();
+    drop(renderer);
+    drop(window);
+    drop(events);
+    assert_eq!(validation(), [0; 3]);
+}
+
+fn verify(dir: &Path, _: &str) {
+    let source = std::path::PathBuf::from(std::env::var_os("NATIVE_ICON_SOURCE").unwrap());
+    let info: Value = serde_json::from_slice(&read_bounded(&source.join("index.json"))).unwrap();
+    let mut i = 0;
+    let mut compared = 0;
+    let mut worst = 0;
+    for (id, shape) in icon_probe::SAMPLES {
+        for role in ["preview", "item", "hud"] {
+            let spec = &info["regions"][format!("{role}_{id}")];
+            let [w, h]: [u32; 2] = serde_json::from_value(spec["wh"].clone()).unwrap();
+            let raw = if role == "preview" {
+                assert_eq!([w, h], shape);
+                let png = read_bounded(&source.join(format!("cards/preview_{id}.png")));
+                let mut reader = png::Decoder::new(Cursor::new(png)).read_info().unwrap();
+                assert_eq!([reader.info().width, reader.info().height], shape);
+                let mut data = vec![0; (w * h * 4) as usize];
+                assert_eq!(
+                    reader.next_frame(&mut data).unwrap().buffer_size(),
+                    data.len()
+                );
+                data
+            } else {
+                let [x, y, sw, sh]: [usize; 4] =
+                    serde_json::from_value(spec["xywh"].clone()).unwrap();
+                let page = spec["page"].as_u64().unwrap();
+                assert!(page < 5 && sw == w as usize && sh == h as usize);
+                let data = fs::read(source.join(format!("page_{page}.rgba"))).unwrap();
+                assert_eq!(data.len(), 512 * 512 * 4);
+                (y..y + sh)
+                    .flat_map(|j| {
+                        data[4 * (j * 512 + x)..4 * (j * 512 + x + sw)]
+                            .iter()
+                            .copied()
+                    })
+                    .collect()
+            };
+            assert_eq!(sha256(&raw), spec["rgba_sha256"].as_str().unwrap());
+            for top in (0..h).step_by(EXTENT[1] as usize) {
+                for left in (0..w).step_by(EXTENT[0] as usize) {
+                    let (_, pixels) = read_capture(&dir.join(format!("overlay-{i}.png")));
+                    i += 1;
+                    for y in 0..(h - top).min(EXTENT[1]) {
+                        for x in 0..(w - left).min(EXTENT[0]) {
+                            let src = 4 * ((top + y) * w + left + x) as usize;
+                            let dst = 4 * (y * EXTENT[0] + x) as usize;
+                            assert!(matches!(raw[src + 3], 0 | 255));
+                            for c in 0..3 {
+                                let expect = if raw[src + 3] == 0 { 0 } else { raw[src + c] };
+                                let diff = pixels[dst + c].abs_diff(expect);
+                                assert!(diff <= 1, "{role} {id} at {left}+{x},{top}+{y}: {diff}");
+                                worst = worst.max(diff);
+                            }
+                            compared += 1;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("{i} frames, {compared} pixels, max RGB error {worst}");
+}
+
+#[test]
+#[ignore = "local NATIVE_ICON_PACK, NATIVE_ICON_SOURCE, NATIVE_INTERACTION_PROFILE, ICONS_BACKEND and tools/dev.ps1 -Gpu"]
+fn lossless_overlay_cards() {
+    let test = format!(
+        "{}::lossless_overlay_cards",
+        module_path!().split_once("::").unwrap().1
+    );
+    supervise("ICONS", &test, exercise, verify);
+}

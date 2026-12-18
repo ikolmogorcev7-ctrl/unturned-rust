@@ -8,6 +8,8 @@ mod medical;
 mod motion;
 mod paint;
 mod portrait;
+#[cfg(test)]
+pub(crate) use portrait::icon_probe;
 mod quality;
 mod refill;
 pub(crate) use refill::Aim;
@@ -817,6 +819,10 @@ impl Dashboard {
         }
         if let Some(key) = distance_font {
             font.install_distance(path, &key, menu.theme_mut().unwrap())?;
+        }
+        // The face, clothing and font loaders use the original 512-pixel stride.
+        if let Some(art) = &panel.portrait {
+            art.install_icons(path, menu.theme_mut().unwrap())?;
         }
         if panel.catalog.values().any(|e| !font.covers(&e.name)) {
             return Err("Missing inventory item name glyph".into());

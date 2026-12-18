@@ -10,7 +10,12 @@ impl Canvas<'_> {
         self.panel(card.panel, false);
         self.panel(card.preview, false);
         let b = card.preview;
-        if let Some(region) = self.art.and_then(|m| m.preview_region(entry.definition.id)) {
+        if let Some(preview) = self.art.and_then(|m| m.packed_card(entry.definition.id)) {
+            let [w, h] = preview.size.map(|v| v as f32);
+            let fit = s.min(b.width / w).min(b.height / h);
+            self.list
+                .push(preview.packet(self.size, area(center(b, w * fit, h * fit))));
+        } else if let Some(region) = self.art.and_then(|m| m.preview_region(entry.definition.id)) {
             let fit = s
                 .min(b.width / region[2] as f32)
                 .min(b.height / region[3] as f32);

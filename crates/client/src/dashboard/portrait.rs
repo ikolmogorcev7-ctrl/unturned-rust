@@ -1,5 +1,8 @@
 //! Inventory-only camera. PlayerLook.cs:1614-1616 and Inspect.prefab (FOV 45).
 //! HumanClothes.cs:1004-1062,1196-1280. Attachments are authored in Unity spine space.
+#[cfg(test)]
+pub(crate) mod icon_probe;
+mod icons;
 use super::*;
 use crate::{
     character_capture::world::InspectMesh,
@@ -12,6 +15,7 @@ type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Art {
+    icons_sha256: Option<String>,
     height: u32,
     schema: u8,
     sha256: String,
@@ -20,6 +24,7 @@ struct Art {
 }
 use crate::character_capture::outfit::{self, Attachment as Garment};
 pub(super) struct Portrait {
+    icons: Option<icons::Sheet>,
     pub(super) ground_models: Option<crate::renderer::GroundModels>,
     body: InspectMesh,
     masks: Vec<u8>,
@@ -63,6 +68,16 @@ fn resolve_tiles(
 impl Portrait {
     pub fn update_pose(&mut self, preview: &crate::Preview) -> Result<()> {
         preview.inspect_pose(&mut self.body, &mut self.art.attachments)
+    }
+    pub(super) fn install_icons(&self, path: &Path, theme: &mut Theme) -> Result<()> {
+        if let Some(sheet) = &self.icons {
+            sheet.extend(path, &mut theme.rgba)?;
+            theme.width = SIDE * 2;
+        }
+        Ok(())
+    }
+    pub(super) fn packed_card(&self, id: DefinitionId) -> Option<icons::Card> {
+        Some(self.icons.as_ref()?.items.get(&id)?.card)
     }
     pub fn preview_region(&self, id: DefinitionId) -> Option<Region> {
         self.art.regions.get(&format!("preview_{id}")).copied()
@@ -140,6 +155,17 @@ impl Portrait {
         });
         paint::life::validate(&art.regions, heating)
             .map_err(|name| format!("Missing or malformed {name}"))?;
+        let icons = art
+            .icons_sha256
+            .as_deref()
+            .map(|pin| icons::Sheet::load(path, pin, catalog))
+            .transpose()?;
+        if let Some(sheet) = &icons {
+            for (id, tiles) in &sheet.items {
+                art.regions.insert(format!("item_{id}"), tiles.grid);
+                art.regions.insert(format!("hud_{id}"), tiles.hud);
+            }
+        }
         let items = resolve_tiles(&art.regions, catalog)?;
         let mut parts = Vec::new();
         for name in ["vest", "pack"] {
@@ -218,6 +244,7 @@ impl Portrait {
         )?;
         Ok(Self {
             ground_models,
+            icons,
             body,
             masks,
             art,

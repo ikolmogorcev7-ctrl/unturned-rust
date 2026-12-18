@@ -142,8 +142,8 @@ impl Menu {
         if let Some(theme) = &self.theme {
             r.prepare_overlay(
                 capacity,
-                theme::SIDE,
-                (theme.rgba.len() / (theme::SIDE as usize * 4)) as u32,
+                theme.width,
+                (theme.rgba.len() / (theme.width as usize * 4)) as u32,
                 &theme.rgba,
                 true,
             )
@@ -368,6 +368,7 @@ mod tests {
             layout: Layout::new(size, &["wave"], 32),
             face_layout: Layout::new(size, &[], 32),
             theme: Some(theme::Theme {
+                width: theme::SIDE,
                 face_origin: [96, 0],
                 style,
                 rgba: vec![],

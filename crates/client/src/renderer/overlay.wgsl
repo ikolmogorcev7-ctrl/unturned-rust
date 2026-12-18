@@ -198,6 +198,20 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
         return vec4<f32>(rgb*abs(item.settings.z),1.0);
     }
     let offset_px = pixel.xy - item.rect.xy;
+    if item.settings.w == -6.0 {
+        // The right side of the atlas contains the icon pages, followed by
+        // a directory of 16-bit block indices in linear alpha and 8x8 tiles.
+        let size = item.glyphs[1].xy;
+        let xy = min(vec2<u32>(max(offset_px / item.rect.zw, vec2<f32>(0.0)) * vec2<f32>(size)), size - vec2<u32>(1u));
+        let base = item.glyphs[0];
+        let id = base.x + (xy.y / 8u) * ((size.x + 7u) / 8u) + xy.x / 8u;
+        let loc = vec2<i32>(i32(512u + 2u * (id % 256u)), i32(base.y + id / 256u));
+        let lo = u32(round(textureLoad(atlas, loc, 0, 0).a * 255.0));
+        let hi = u32(round(textureLoad(atlas, loc + vec2<i32>(1, 0), 0, 0).a * 255.0));
+        let block = lo + 256u * hi;
+        let pix = vec2<u32>(512u + (block % 64u) * 8u, base.z + (block / 64u) * 8u) + xy % vec2<u32>(8u);
+        return textureLoad(atlas, vec2<i32>(pix), 0, 0) * item.color;
+    }
     // Signed distance in alpha (linear even on the sRGB atlas). The host
     // supplies the screen-space gradient and optional shadow expansion.
     if item.settings.w == -5.0 {
@@ -210,7 +224,13 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
         return vec4<f32>(item.color.rgb, item.color.a * opacity);
     }
     if item.settings.w == -1.0 || item.settings.w == -2.0 {
-        let texel = textureSampleLevel(atlas, atlas_sampler, sprite_uv(offset_px), 0, 0.0);
+        let uv = sprite_uv(offset_px);
+        // ItemTool icons use point sampling. Leave existing artwork filtered.
+        if bitcast<f32>(item.glyphs[0].x) >= 1.0 {
+            let pos = vec2<i32>(uv * vec2<f32>(textureDimensions(atlas, 0)));
+            return textureLoad(atlas, pos, 0, 0) * item.color;
+        }
+        let texel = textureSampleLevel(atlas, atlas_sampler, uv, 0, 0.0);
         return texel * item.color;
     }
     var coverage: f32;

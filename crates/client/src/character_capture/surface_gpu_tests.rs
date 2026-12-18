@@ -1,6 +1,7 @@
 //! GPU-029. One live Renderer, one immutable mesh plan, three installations.
 //! Only the ignored test opens a window. Its supervisor keeps the GPU lock
 //! bounded even if a driver stalls during presentation or teardown.
+mod icons;
 mod lit;
 mod reference;
 mod selection;

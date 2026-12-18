@@ -39,6 +39,7 @@ pub(crate) struct Label {
 }
 
 pub(crate) struct Theme {
+    pub width: u32,
     pub style: Style,
     pub rgba: Vec<u8>,
     pub selectable: usize,
@@ -166,6 +167,7 @@ impl Theme {
             }
         });
         Ok(Self {
+            width: SIDE,
             style,
             rgba,
             selectable,
