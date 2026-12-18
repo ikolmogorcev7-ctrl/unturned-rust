@@ -1,0 +1,196 @@
+{
+  "task": "GPU-067",
+  "base": "6b7e777218531bfbfabd8b5bb8bc92926af9cc9eba625eddf4865d2c23b2bc3a",
+  "date": "2026-12-19",
+  "scope": "standalone CPU target only",
+  "source_sha256_lf": {
+    "crates/client/src/renderer/portrait_particles.rs": "b8c1a7dd2fcfd90de541b189da25105ff78bcd6cd4d01dfc32ed9df4f7f45529",
+    "crates/client/src/renderer/portrait_particles/tests.rs": "e71a7e65fbaa0579a6b23dab2fe19540c452973d21f048aeea81580ad8caef31",
+    "crates/client/tests/portrait_particles.rs": "d5c229bc633801888683c5d888fba6b445b7f7f342316e17be11f50e72725d51"
+  },
+  "inputs": {
+    "receipts_sha256_lf": {
+      "docs/agents/agent-3/gpu057/checks.json": "9c6bceb5360ecb50c9cfc4bcf78edd54480124491715ce762a126cf5e9528652",
+      "docs/agents/agent-3/gpu058/checks.json": "8c9510bf3c2cd81efdb8864452f0628bda8a0c27e8ae70b36973aa5874b92ff2",
+      "docs/agents/agent-3/gpu062/checks.json": "164f04abf28b0fe477d15389e6db79d1d163497cbf1b25e774b76cf537e6a489",
+      "docs/agents/agent-3/gpu064/checks.json": "07146800e090df66e9e47f1d3e15b29f9b439d4ca29c06c3e9c7b46c9b3a8a69",
+      "docs/agents/agent-3/gpu065/checks.json": "ee87eb16827bf0d8fdca0a168f48e4c181a8dc6ced8d23647977f10b3a700a5d"
+    },
+    "base_sha256_lf": {
+      "crates/client/src/dashboard/portrait.rs": "e0f6b3f3a842c200568aae4e8c4a7d5fb6e1e01598a6137538bf6c008fa2e7df",
+      "crates/client/src/dashboard/paint/column.rs": "c3f2ef5d65562386dacb6fe2c54bf0a15549a62cb84174a1351b6e93d4a8f52c",
+      "crates/client/src/dashboard/paint.rs": "864e0ab72e2591f14ba9cfb73c79a6c7e3736d11317d3ff52b8fc71211597f15",
+      "crates/client/src/dashboard/layout.rs": "8820ad702668a9bb3d9646c4c57a8dba5e62e2498e83ec8f383cfb3c8171da5b",
+      "crates/client/src/dashboard/motion.rs": "5a45dd2a677eae74b1c37cf1900542d7478b25148ac629c655c2a69e15652d31",
+      "crates/client/src/gesture_menu/paint.rs": "5f964371099a26ee84eccad7395ac3434958d5fa797274f49f188b347fa8e89e",
+      "crates/client/src/inspect_projection.rs": "25745f9cc2927f4961d9de494971b23945b2f34ced84da9e8a3f5804e23dc5a7",
+      "crates/client/src/renderer/overlay.rs": "cd9695d738bf3a57c10c2846b602b3b71bb36693e53055396d2baa12793d15e7",
+      "crates/client/src/renderer/overlay.wgsl": "7636412c4b249d58fb777b01ffe51c878c55e26d3c14e4b2befd94091c0afa19",
+      "crates/client/src/renderer/item_billboards.rs": "a0b083e415ee66254a64ce4a9dccb0342f39012b5d6034113f0485e1fcdfac77",
+      "crates/client/src/renderer/item_billboards.wgsl": "b1da3ef3a0f8e8a8e92a74df76508c1ba46e45d9d96bf5859055b3975a9eb6d7",
+      "crates/client/src/renderer/item_particle_draw.rs": "7895422f4c210f093cf519a24e5da3a547a8060db0f06533ca216b3af3612c80",
+      "crates/client/src/renderer/item_particle_stream.rs": "88d4f33659b9e6e64c147a3bb1f911e43500d5b609e8ba0ad3c498ae6b54813a",
+      "crates/client/src/renderer/particles.rs": "e4e1042aff32815e92e44d1c1b46d4f1e9c0b18487bbad2b1cb2c2d10ae5a810",
+      "crates/client/src/renderer.rs": "677aef98caa2509e04b172ed425543711495d3660b830907bc8749baa721bb65",
+      "crates/client/src/character_capture/equipment/particles.rs": "e165992b5ee7d5c484c59ef0f0f3537f4e3dc89e7d0d6e9b384dddfa2479df21",
+      "crates/client/src/lib.rs": "6c73fdb1fe01a2cbb76e5f8842188bb9648f1d27eb5b3d0eab7137f48a53dfe6",
+      "crates/client/build.rs": "502e87d715ed3af27a7c885fa819f8e99f1527a0039905f1e8f6075df91aa647"
+    },
+    "sdk_local_sha256": {
+      "Player/PlayerLook.cs": "6838fa258990bc277c2bd9a7d28cff199472e546d9109fd711729b09033de7b5",
+      "Player/PlayerAnimator.cs": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c",
+      "UI/Player/PlayerDashboardInventoryUI.cs": "3cfa69374c8b6ebb50487b851cc9d4d8a8e17bc8918151c7326a12bd17367010",
+      "Inspect.prefab": "c51b3b99785cb3017a0c86723be0624c098c5172a9f74613fe68560a680f047e"
+    },
+    "naga_27_0_3_spv_mod_sha256": "20ab263c44ce41ebc39b5fe120116cd42b8543fa0471e60b8344e39c15834fe1",
+    "prior_receipt_differences": {},
+    "local_probe_sha256_lf": {
+      "probe_init.py": "951b06b635469da3291bbd80e70ea5b80198188cdb5e02cac722abad79910a9f",
+      "main.txt": "a076cdca2ff3fb9dcae01b4c49f236f889565aee7bed6bbd3cb06a656d883615"
+    }
+  },
+  "cpu": {
+    "platform": "Windows x64",
+    "environment_probe": "PASS",
+    "fmt": "PASS",
+    "clippy_strict": "PASS",
+    "focused_passes": [
+      6,
+      6
+    ],
+    "tests": [
+      "cached_boundaries_require_same_list_and_page_translation",
+      "closed_offscreen_and_resized_lists_have_no_stale_draw",
+      "empty_ui_single_last_and_next_widget",
+      "particle_prefix_matches_edge_triangle_through_slide_turn_and_reflection",
+      "reject_disjoint_runs_and_corrupt_middle_before_any_insertion",
+      "same_cached_list_can_lose_and_regain_all_particles"
+    ],
+    "unchanged_controls": true
+  },
+  "controls": {
+    "grid": "physical pixels, top left, UI scale 1, Y flip once",
+    "yaw_turns": [
+      0,
+      0.125,
+      0.5,
+      0.72
+    ],
+    "reflected_x_with_opposite_test_yaw": true,
+    "view_z_m": [
+      2.5,
+      3.75,
+      5.0
+    ],
+    "screen_weights": [
+      0.25,
+      0.25,
+      0.5
+    ],
+    "face_w_m": 3.749999999999999,
+    "offsets_m": [
+      -0.125,
+      0,
+      0.125
+    ],
+    "expected_normalized_depth": [
+      0.997865044963447,
+      0.9979570564936419,
+      0.9980431317960823
+    ],
+    "thresholds": {
+      "xy_pixels": 0.003,
+      "depth": 2e-06
+    },
+    "results": [
+      {
+        "extent": [
+          1440,
+          810
+        ],
+        "viewport": [
+          0.0,
+          140.0,
+          450,
+          450
+        ],
+        "aim_x": [
+          0.5,
+          449.5
+        ],
+        "aim_y": [
+          259.5,
+          809.5
+        ],
+        "slide": [
+          0,
+          550.0
+        ],
+        "centers": 48,
+        "max_abs_xy_pixels": 9.16799073250596e-05,
+        "max_abs_depth": 1.1513855757705471e-07,
+        "min_abs_off_surface_depth_delta": 8.613136969104485e-05
+      },
+      {
+        "extent": [
+          3440,
+          1440
+        ],
+        "viewport": [
+          -185.0,
+          270.0,
+          820,
+          820
+        ],
+        "aim_x": [
+          0.5,
+          634.5
+        ],
+        "aim_y": [
+          389.5,
+          1439.5
+        ],
+        "slide": [
+          0,
+          1050.0
+        ],
+        "centers": 48,
+        "max_abs_xy_pixels": 0.00016753906334088242,
+        "max_abs_depth": 1.1349869843968463e-07,
+        "min_abs_off_surface_depth_delta": 8.61313738808045e-05
+      }
+    ]
+  },
+  "placement": {
+    "header_words": [
+      0,
+      1,
+      8,
+      9
+    ],
+    "tag_word": 11,
+    "tag_f32": -3,
+    "quad_capacity": 640,
+    "after_last_triangle": true,
+    "extra_walks": 0,
+    "run_bytes": 48,
+    "placement_bytes": 128
+  },
+  "meter": {
+    "passes": 2,
+    "frames_per_run": 1024,
+    "packets_per_run": 1054976,
+    "triangles_per_run": 1052928,
+    "valid_plans_per_run": 768,
+    "thread_allocation_calls": [
+      0,
+      0
+    ]
+  },
+  "not_run": [
+    "game and original visual comparison",
+    "device window and GPU validation",
+    "audio",
+    "local workspace suite"
+  ]
+}
