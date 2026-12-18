@@ -5,7 +5,7 @@
   "scope": "standalone CPU target only",
   "source_sha256_lf": {
     "crates/client/src/renderer/ground_particles.rs": "f9d9329ec71c119e75b948d38a2568590b3678f0d6efee87edc26b4e493afd64",
-    "crates/client/src/renderer/ground_particles/tests.rs": "6306a65766ba714aceec007d9d9944ee87c33e00a0a9b2e3ba03d000aa28b579",
+    "crates/client/src/renderer/ground_particles/tests.rs": "844c9ba69b04b75e66bf5bd2364f6d268ae1901f53e38fc57223bc2a00b02eba",
     "crates/client/tests/ground_particles.rs": "cdb9abb27a08932d26d616a369e55aed5c573bd1f222bb8803caf1f495cebef8"
   },
   "inputs": {
@@ -63,7 +63,7 @@
     "local_tools_sha256_lf": {
       "check.py": "eab73a40430f5c0b66b8bc366d04eaa727d6b4e0d3ac49e9fe7671b5ea065283",
       "probe_init.py": "530c82f9d48b2e5d794da732369cb5d52f4830a9ee277d1fabe1eb9d476991e5",
-      "main.txt": "4eff0aabb4d7624b49d3dca6b07be4ac5c8aa88938f1385c5d3a804d3d661121"
+      "main.txt": "0c393781e9aa731626ad02e29b23975bd3a3ff1b08a8afea0299019b384c034a"
     }
   },
   "provenance": {
@@ -102,12 +102,13 @@
     "platform": "Windows x64",
     "fmt": "PASS",
     "strict_clippy": "PASS",
-    "ordinary_passed": 20,
+    "ordinary_passed": 21,
     "ordinary_ignored": 7,
     "focused_passes": [
-      7,
-      7
+      8,
+      8
     ],
+    "single_pair_test_passed": true,
     "tests": [
       "ground_particles::tests::follows_published_body_during_drop_and_contact",
       "ground_particles::tests::invisible_groups_preserve_the_callers_key_masks_and_pose",
@@ -115,6 +116,7 @@
       "ground_particles::tests::no_fallback_or_role_substitution",
       "ground_particles::tests::pivot_correction_offset_and_axes_once",
       "ground_particles::tests::reject_invalid_local_and_frame_inputs",
+      "ground_particles::tests::same_definition_keeps_each_drops_pose_when_reordered_or_hidden",
       "ground_particles::tests::signed_axial_order_and_lod_ties"
     ],
     "unchanged_controls": true,
@@ -155,6 +157,34 @@
         1978
       ],
       "pose_bytes": 96
+    }
+  },
+  "pair_check": {
+    "shared_bindings": 1,
+    "keys": 2,
+    "shared_low_bits": 32,
+    "turns": [
+      "Y+90",
+      "Z+90"
+    ],
+    "orders": 2,
+    "visibility": [
+      "both",
+      "second",
+      "first",
+      "both"
+    ],
+    "synthetic_submissions": 8,
+    "local_collect": {
+      "kind": 1931,
+      "passes": 2,
+      "submissions_per_pass": 8,
+      "individual_quads": [
+        3,
+        3
+      ],
+      "combined_quads": 6,
+      "outputs_equal_to_separate_groups": true
     }
   },
   "per_run": {

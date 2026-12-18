@@ -698,3 +698,52 @@ fn local_controls() {
         "binding_bytes":size_of::<Binding>(),"pose_bytes":size_of::<Pose>(),"depth_bytes":size_of::<Depth>()})
     );
 }
+
+#[test]
+fn same_definition_keeps_each_drops_pose_when_reordered_or_hidden() {
+    use std::f32::consts::FRAC_PI_2;
+    let (item, e) = fixture();
+    let (_, binding) = bind(item, Some(e), local([0.1, 0.2, -0.3]))
+        .unwrap()
+        .unwrap();
+    let vp = Mat4::perspective_rh(1., 2., 0.125, 64.);
+    let (_, depth) = camera(vp, Projection::Perspective, [800., 400.]).unwrap();
+
+    // Two lifetimes of one definition. Even the low 32 bits of the keys agree.
+    let keys = [Key(7), Key(7 + (1 << 32))];
+    let a = binding
+        .pose(item.id, [-1., 0., -3.], Quat::from_rotation_y(FRAC_PI_2))
+        .unwrap();
+    let b = binding
+        .pose(item.id, [1., 0.25, -5.], Quat::from_rotation_z(FRAC_PI_2))
+        .unwrap();
+    // Rotate (0.37, 0.65, -0.54) and the pre-rotated axes (X, Z, -Y) by hand.
+    let expected = [
+        Mat4::from_cols(
+            -Vec4::Z,
+            Vec4::X,
+            -Vec4::Y,
+            Vec4::new(-1.54, 0.65, -3.37, 1.),
+        ),
+        Mat4::from_cols(Vec4::Y, Vec4::Z, Vec4::X, Vec4::new(0.35, 0.62, -5.54, 1.)),
+    ];
+    for order in [[0, 1], [1, 0]] {
+        for hidden in [None, Some(0), Some(1), None] {
+            let groups = order.map(|i| {
+                let v = Visibility {
+                    model_active: hidden != Some(i),
+                    ..VISIBLE
+                };
+                [a, b][i].group(keys[i], v, depth).unwrap()
+            });
+            let mut shown = groups.iter().filter(|g| g.visibility.model_active);
+            for i in order.into_iter().filter(|i| Some(*i) != hidden) {
+                let g = shown.next().unwrap();
+                assert_eq!(g.key, keys[i]);
+                assert!(g.world_from_node.abs_diff_eq(expected[i], 2e-6));
+                assert!((g.depth + expected[i].w_axis.z).abs() <= 2e-6);
+            }
+            assert!(shown.next().is_none());
+        }
+    }
+}
