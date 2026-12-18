@@ -53,17 +53,19 @@ def skeleton(path):
     return nodes
 
 
-def read_curves(path):
+def read_curves(path, action="Use", *, full_path=False):
     text = path.read_text(encoding="utf-8")
     if "m_Legacy: 1" not in text or re.search(r"weightedMode: [^0]", text):
         raise ValueError(f"Unsupported clip {path}")
-    if not re.search(r"^  m_Name: Use$", text, re.M):
-        raise ValueError("Expected self-use")
+    if not re.search(rf"^  m_Name: {re.escape(action)}$", text, re.M):
+        raise ValueError(f"Expected {action} in {path}")
     curves = {}
     for kind in ("Rotation", "Position", "Scale"):
         section = text.split(f"  m_{kind}Curves:", 1)[1].split("\n  m_", 1)[0]
         for track in section.split("  - curve:")[1:]:
-            joint = track.split("    path: ")[1].splitlines()[0].split("/")[-1]
+            joint = track.split("    path: ")[1].splitlines()[0]
+            if not full_path:
+                joint = joint.split("/")[-1]
             if (kind, joint) in curves:
                 raise ValueError(f"Ambiguous curve {kind} {joint}")
             keys = {}
@@ -72,7 +74,15 @@ def read_curves(path):
                 values = re.findall(r"^        (?:value|inSlope|outSlope): \{([^}]+)\}", key, re.M)
                 if len(values) != 3:
                     raise ValueError("Expected value and two tangents")
-                keys[t] = [[float(v.split(": ")[1]) for v in group.split(", ")] for group in values]
+                if not math.isfinite(t) or t < 0 or t in keys:
+                    raise ValueError(f"Invalid key time on {joint}")
+                axes = "xyzw" if kind == "Rotation" else "xyz"
+                groups = [group.split(", ") for group in values]
+                if any([v.split(": ")[0] for v in g] != list(axes) for g in groups):
+                    raise ValueError(f"Unexpected axes on {joint}")
+                keys[t] = [[float(v.split(": ")[1]) for v in g] for g in groups]
+                if not all(math.isfinite(x) for v in keys[t] for x in v):
+                    raise ValueError(f"Non-finite curve on {joint}")
             curves[kind, joint] = (sorted(keys), keys)
     return curves
 
@@ -95,11 +105,16 @@ def norm(values):
     return [x/length for x in values]
 
 
-def relative(bind, rotation):
+def rotation_delta(bind, rotation):
+    """Linear change of basis, also valid for quaternion component derivatives."""
     x, y, z, w = norm(bind)
     a, b, c, d = rotation
-    return norm([-(w*a-x*d-y*c+z*b), -(w*b+x*c-y*d-z*a),
-                 w*c-x*b+y*a-z*d, w*d+x*a+y*b+z*c])
+    return [-(w*a-x*d-y*c+z*b), -(w*b+x*c-y*d-z*a),
+            w*c-x*b+y*a-z*d, w*d+x*a+y*b+z*c]
+
+
+def relative(bind, rotation):
+    return norm(rotation_delta(bind, rotation))
 
 
 def compress(values):

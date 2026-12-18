@@ -95,5 +95,37 @@ impl VectorTrack {
     }
 }
 
+/// A visible part may shrink through zero. Keep this curve off the rig:
+/// signed factors are sampled for forward vertex transforms only.
+#[derive(Debug)]
+pub struct AttachmentScale {
+    duration: u32,
+    track: VectorTrack,
+}
+
+impl AttachmentScale {
+    pub fn new(node: usize, duration: u32, keys: Vec<VectorKey>) -> Result<Self, ClipError> {
+        // Signed vector interpolation has the same bounds as translation.
+        let track = VectorTrack {
+            node,
+            kind: VectorKind::Translation,
+            keys,
+        };
+        track.validate(duration, Playback::Once)?;
+        Ok(Self { duration, track })
+    }
+
+    pub fn node(&self) -> usize {
+        self.track.node
+    }
+
+    pub fn sample(&self, time: f32) -> Result<[f32; 3], ClipError> {
+        if !(0.0..=self.duration as f32).contains(&time) {
+            return Err(ClipError::VectorRange(self.node(), VectorKind::Scale));
+        }
+        self.track.sample(time)
+    }
+}
+
 #[cfg(test)]
 mod tests;

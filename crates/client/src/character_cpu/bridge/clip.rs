@@ -1,6 +1,7 @@
 //! Adapter for authored native curves. JSON and cache identities stop here.
 pub(super) mod ground;
 mod identity;
+pub(super) mod packed;
 mod rotation;
 mod vector;
 mod walk;

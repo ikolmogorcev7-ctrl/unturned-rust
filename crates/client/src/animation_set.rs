@@ -7,11 +7,12 @@ use native_engine::player::MotionState;
 use serde::Deserialize;
 use std::path::Path;
 
-// 68 KiB per encoded clip, at most 4.25 MiB of inputs. At most 32 base
+// Legacy inputs are limited to 68 KiB each. At most 32 base
 // contributions can remain active during interrupted crossfades.
 pub(crate) const MAX_CYCLES: usize = 32;
 // Gestures, action bodies and optional first-person variants share this budget.
-pub(crate) const MAX_OVERLAYS: usize = 32;
+// 78 unique consumable actions plus the previous 32 overlay slots.
+pub(crate) const MAX_OVERLAYS: usize = 112;
 
 // Derived struct deserializers also accept positional arrays. Require named
 // fields at every level and retain serde's duplicate-key checks.
@@ -106,6 +107,8 @@ struct Gesture {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Action {
+    #[serde(default)]
+    packed: bool,
     id: String,
     sha256: String,
     roots: Vec<u8>,
@@ -118,6 +121,8 @@ struct Action {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct HandClip {
+    #[serde(default)]
+    packed: bool,
     id: String,
     sha256: String,
     roots: Vec<u8>,
@@ -299,32 +304,41 @@ impl AnimationSet {
         }
         let choices = choices.map(|row| row.map(|x| x.expect("coverage checked")));
         let mut overlays = Vec::with_capacity(overlay_count);
-        let mut push =
-            |id: String, sha256: String, roots: Vec<u8>, role| -> Result<usize, String> {
-                if roots.is_empty() || roots.len() > 255 {
-                    return Err("Invalid overlay branch count".into());
-                }
-                let index = overlays.len();
-                overlays.push(OverlayClip {
-                    file: file(&id, &sha256)?,
-                    id,
-                    roots: roots.into_iter().map(u32::from).collect(),
-                    role,
-                });
-                Ok(index)
-            };
+        let mut push = |id: String,
+                        sha256: String,
+                        roots: Vec<u8>,
+                        role,
+                        packed: bool|
+         -> Result<usize, String> {
+            if roots.is_empty() || roots.len() > 255 {
+                return Err("Invalid overlay branch count".into());
+            }
+            let index = overlays.len();
+            let mut input = file(&id, &sha256)?;
+            if packed {
+                input.path.set_extension("bin");
+            }
+            overlays.push(OverlayClip {
+                file: input,
+                id,
+                roots: roots.into_iter().map(u32::from).collect(),
+                role,
+            });
+            Ok(index)
+        };
         for Named(g) in catalog.gestures {
             push(
                 g.id,
                 g.sha256,
                 g.roots,
                 OverlayRole::Gesture(g.hold.map(|h| h.0)),
+                false,
             )?;
         }
         for Named(a) in catalog.actions {
             let hands = a
                 .first_person
-                .map(|Named(h)| push(h.id, h.sha256, h.roots, OverlayRole::Hands))
+                .map(|Named(h)| push(h.id, h.sha256, h.roots, OverlayRole::Hands, h.packed))
                 .transpose()?;
             push(
                 a.id,
@@ -334,6 +348,7 @@ impl AnimationSet {
                     hands,
                     base: a.first_person_base,
                 },
+                a.packed,
             )?;
         }
         let mut controller = Controller {
@@ -471,6 +486,26 @@ mod tests {
             a[1].file.path,
             Path::new("root").join("anim_reach_view.json")
         );
+    }
+
+    #[test]
+    fn only_actions_and_views_can_opt_in_to_packed_data() {
+        let mut s = test_set();
+        let hash = "a3".repeat(32);
+        s["actions"] = json!([{"id":"inspect","sha256":hash,"roots":[1],"packed":true,
+            "first_person":{"id":"hand","sha256":hash,"roots":[2],"packed":true}}]);
+        let bank = parse(s.clone()).unwrap();
+        for name in ["hand", "inspect"] {
+            let a = bank.overlays.iter().find(|a| a.id == name).unwrap();
+            assert!(a.file.path.ends_with(format!("anim_{name}.bin")));
+        }
+        for field in ["gestures", "cycles"] {
+            let mut invalid = s.clone();
+            invalid[field][0]["packed"] = json!(true);
+            assert!(parse(invalid).is_err());
+        }
+        s["actions"][0]["packed"] = json!(1);
+        assert!(parse(s).is_err());
     }
 
     #[test]

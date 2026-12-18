@@ -8,6 +8,7 @@ use super::{
 #[derive(Debug)]
 pub(super) struct Gesture {
     clip: BoundClip,
+    pub(super) scales: Vec<native_engine::animation_clip::AttachmentScale>,
     fade_ticks: u8,
     // At most one sample slot per target. Missing slots stay in locomotion.
     slots: Box<[Option<u8>]>,
@@ -43,7 +44,12 @@ impl Gesture {
         {
             return Err("Invalid gesture node mask".into());
         }
-        let clip = bind(file, cache, definition)?;
+        use super::super::packed;
+        let (clip, scales) = if file.starts_with(packed::MAGIC) {
+            packed::bind(file, cache, definition, selected)?
+        } else {
+            (bind(file, cache, definition)?, Vec::new())
+        };
         let expected = if loop_fade.is_some() {
             Playback::Loop
         } else {
@@ -68,6 +74,7 @@ impl Gesture {
         }
         Ok(Self {
             clip,
+            scales,
             fade_ticks: loop_fade.unwrap_or_default(),
             slots: slots.into_boxed_slice(),
         })

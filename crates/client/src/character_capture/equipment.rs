@@ -31,12 +31,29 @@ pub(crate) struct Socket {
     rotation: [f32; 4],
 }
 impl Socket {
-    fn matrix(self, mesh: &CaptureMesh) -> Result<Affine> {
-        Ok(mesh.joint_in_mesh(self.joint)?.compose(Affine::from_trs(
-            self.offset,
-            self.rotation,
-            [1.; 3],
-        )?)?)
+    fn matrix(self, mesh: &CaptureMesh) -> Result<Forward> {
+        let joint = mesh.joint_in_mesh(self.joint)?;
+        let local = Affine::from_trs(self.offset, self.rotation, [1.; 3])?;
+        let scale = mesh.attachment_scale(self.joint)?;
+        Ok(Forward::new(joint, scale, local))
+    }
+}
+
+/// Visible parts only. A singular local transform never enters the skeleton.
+struct Forward(glam::Mat4);
+
+impl Forward {
+    fn new(joint: Affine, scale: [f32; 3], local: Affine) -> Self {
+        let matrix = |a: Affine| glam::Mat4::from_cols_array(&a.to_cols());
+        Self(matrix(joint) * glam::Mat4::from_scale(scale.into()) * matrix(local))
+    }
+
+    fn transform_point(&self, v: [f32; 3]) -> Result<[f32; 3]> {
+        let result = self.0.transform_point3(v.into());
+        if !result.is_finite() {
+            return Err("Invalid attachment position".into());
+        }
+        Ok(result.to_array())
     }
 }
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
@@ -180,5 +197,17 @@ impl Gear {
         }
         display.truncate(count);
         Ok(())
+    }
+}
+
+#[test]
+fn signed_scale_affects_socket_offset_before_joint_translation() {
+    let at = |x| Affine::from_trs([x, 0., 0.], [0., 0., 0., 1.], [1.; 3]).unwrap();
+    for x in [-1., 0., 0.5, 1.] {
+        let matrix = Forward::new(at(10.), [x, 1., 1.], at(3.));
+        assert_eq!(
+            matrix.transform_point([1., 2., 3.]).unwrap(),
+            [10. + 4. * x, 2., 3.]
+        );
     }
 }

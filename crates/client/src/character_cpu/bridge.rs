@@ -175,10 +175,24 @@ impl CaptureMesh {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Gestures require a ground preview".into());
         };
-        let bytes = files
-            .iter()
-            .map(|g| g.file.read(&g.id))
-            .collect::<Result<Vec<_>>>()?;
+        // The entire set is verified before replacing any installed pose.
+        // Debit the byte budget before each read, including legacy JSON.
+        let mut remaining = clip::packed::BANK_BYTES;
+        let mut bytes = Vec::with_capacity(files.len());
+        for g in files {
+            let packed = g.file.path.extension().is_some_and(|s| s == "bin");
+            let limit = if packed {
+                clip::packed::MAX_BYTES
+            } else {
+                clip::MAX_BYTES
+            };
+            let data = super::read_input(&g.file.path, &g.id, limit.min(remaining), g.file.sha256)?;
+            if data.starts_with(clip::packed::MAGIC) != packed {
+                return Err("Overlay encoding does not match manifest".into());
+            }
+            remaining -= data.len();
+            bytes.push(data);
+        }
         let data: Vec<_> = bytes.iter().map(Vec::as_slice).collect();
         let selection: Vec<_> = masks.iter().map(Vec::as_slice).collect();
         let fades: Vec<_> = files
@@ -247,6 +261,13 @@ impl CaptureMesh {
             world.inverse().and_then(|inv| inv.compose(joint)),
             "Joint in renderer",
         )
+    }
+
+    pub(crate) fn attachment_scale(&self, node: usize) -> Result<[f32; 3]> {
+        match &self.output {
+            MeshOutput::Ground(player) => player.attachment_scale(node),
+            _ => Ok([1.; 3]),
+        }
     }
 
     pub(crate) fn inspect_anchor(&self) -> Result<Affine> {

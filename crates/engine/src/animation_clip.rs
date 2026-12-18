@@ -11,10 +11,13 @@ pub use delta::JointDelta;
 pub use rotation::{RotationKey, RotationTrack};
 use serde::{Deserialize, Serialize};
 use std::{fmt, sync::Arc};
-pub use vector::{VectorKey, VectorKind, VectorTrack};
+pub use vector::{AttachmentScale, VectorKey, VectorKind, VectorTrack};
 
 pub const MAX_TRACKS: usize = 64;
 pub const MAX_KEYS: usize = 2048;
+// A single long hand action has 8,040 authored TRS keys. Only explicit
+// packed one-shots may use this budget. Ordinary clips keep their old cap.
+pub const MAX_ACTION_KEYS: usize = 8192;
 pub const MAX_DURATION: u32 = 60_000;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
@@ -144,6 +147,41 @@ impl BoundClip {
         skeleton: Arc<Skeleton>,
         duration_ticks: u32,
         playback: Playback,
+        tracks: Vec<Track>,
+        rotations: Vec<RotationTrack>,
+        vectors: Vec<VectorTrack>,
+    ) -> Result<Self, ClipError> {
+        Self::bind_limited::<MAX_KEYS>(
+            skeleton,
+            duration_ticks,
+            playback,
+            tracks,
+            rotations,
+            vectors,
+        )
+    }
+
+    /// Dense, non-looping authored actions carry grouped TRS keys only.
+    pub fn bind_action(
+        skeleton: Arc<Skeleton>,
+        duration_ticks: u32,
+        rotations: Vec<RotationTrack>,
+        vectors: Vec<VectorTrack>,
+    ) -> Result<Self, ClipError> {
+        Self::bind_limited::<MAX_ACTION_KEYS>(
+            skeleton,
+            duration_ticks,
+            Playback::Once,
+            Vec::new(),
+            rotations,
+            vectors,
+        )
+    }
+
+    fn bind_limited<const LIMIT: usize>(
+        skeleton: Arc<Skeleton>,
+        duration_ticks: u32,
+        playback: Playback,
         mut tracks: Vec<Track>,
         mut rotations: Vec<RotationTrack>,
         mut vectors: Vec<VectorTrack>,
@@ -166,7 +204,7 @@ impl BoundClip {
             }
             let keys = input.curve.keys();
             total += keys.len();
-            if total > MAX_KEYS {
+            if total > LIMIT {
                 return Err(ClipError::KeyBudget);
             }
             if keys.len() < 2
@@ -205,7 +243,7 @@ impl BoundClip {
             // The caller supplies owned buffers. Account for retained spare
             // capacity too, even for short tracks from non-JSON producers.
             total += rotation.keys.capacity();
-            if total > MAX_KEYS {
+            if total > LIMIT {
                 return Err(ClipError::KeyBudget);
             }
         }
@@ -219,7 +257,7 @@ impl BoundClip {
             }
             vector.validate(duration_ticks, playback)?;
             total += vector.keys.capacity();
-            if total > MAX_KEYS {
+            if total > LIMIT {
                 return Err(ClipError::KeyBudget);
             }
         }

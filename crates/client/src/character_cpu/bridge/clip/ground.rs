@@ -235,6 +235,22 @@ impl Player {
         Ok(())
     }
 
+    pub(in crate::character_cpu::bridge) fn attachment_scale(
+        &self,
+        node: usize,
+    ) -> Result<[f32; 3]> {
+        if let Some((slot, time)) = self.last.gesture
+            && let Some(curve) = self
+                .gestures
+                .as_ref()
+                .and_then(|bank| bank.get(slot))
+                .and_then(|gesture| gesture.scales.iter().find(|curve| curve.node() == node))
+        {
+            return curve.sample(time).map_err(|e| e.to_string());
+        }
+        Ok([1.; 3])
+    }
+
     pub(in crate::character_cpu::bridge) fn spine(&self) -> Option<usize> {
         self.look_rig
             .as_ref()
