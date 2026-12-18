@@ -183,26 +183,53 @@ impl Pipeline {
         command: vk::CommandBuffer,
         items: &[[u32; 32]],
         extent: vk::Extent2D,
-    ) {
+        portrait: Option<(usize, &super::particles::Prepared<'_>)>,
+    ) -> Result<()> {
         if items.is_empty() {
-            return;
+            return Ok(());
         }
         // SAFETY: the renderer calls this last inside its active compatible
         // subpass, with full viewport and scissor set. An initialized array of
         // u32 contains no padding. Vulkan copies the bytes during recording.
         unsafe {
-            self.device
-                .cmd_bind_pipeline(command, vk::PipelineBindPoint::GRAPHICS, self.handle);
-            self.device.cmd_bind_descriptor_sets(
-                command,
-                vk::PipelineBindPoint::GRAPHICS,
-                self.layout,
-                0,
-                &[self.atlas.set],
-                &[],
-            );
+            let bind_ui = || {
+                self.device.cmd_bind_pipeline(
+                    command,
+                    vk::PipelineBindPoint::GRAPHICS,
+                    self.handle,
+                );
+                self.device.cmd_bind_descriptor_sets(
+                    command,
+                    vk::PipelineBindPoint::GRAPHICS,
+                    self.layout,
+                    0,
+                    &[self.atlas.set],
+                    &[],
+                );
+            };
+            let viewport = |[x, y, width, height]: [f32; 4]| {
+                self.device.cmd_set_viewport(
+                    command,
+                    0,
+                    &[vk::Viewport {
+                        x,
+                        y,
+                        width,
+                        height,
+                        min_depth: 0.,
+                        max_depth: 1.,
+                    }],
+                );
+            };
+            let restore = || {
+                viewport([0., 0., extent.width as f32, extent.height as f32]);
+                self.device
+                    .cmd_set_scissor(command, 0, &[vk::Rect2D::default().extent(extent)]);
+                bind_ui();
+            };
+            bind_ui();
             let mut in_mesh = false;
-            for item in items {
+            for (index, item) in items.iter().enumerate() {
                 let triangle = item[11] == (-3f32).to_bits();
                 if triangle != in_mesh {
                     in_mesh = triangle;
@@ -222,40 +249,38 @@ impl Pipeline {
                             .layer_count(1);
                         self.device
                             .cmd_clear_attachments(command, &[clear], &[rect]);
-                    }
-                    // Mesh packets form one contiguous run per portrait.
-                    // XY may be negative during the UI slide. The original
-                    // full scissor is retained to clip against the window.
-                    let [x, y, width, height] = if triangle {
-                        [item[0], item[1], item[8], item[9]].map(f32::from_bits)
+                        // Retain the full square even as the panel slides partly off screen.
+                        viewport([item[0], item[1], item[8], item[9]].map(f32::from_bits));
+                        self.device.cmd_bind_pipeline(
+                            command,
+                            vk::PipelineBindPoint::GRAPHICS,
+                            self.mesh,
+                        );
                     } else {
-                        [0., 0., extent.width as f32, extent.height as f32]
-                    };
-                    self.device.cmd_set_viewport(
-                        command,
-                        0,
-                        &[vk::Viewport {
-                            x,
-                            y,
-                            width,
-                            height,
-                            min_depth: 0.,
-                            max_depth: 1.,
-                        }],
-                    );
-                    self.device.cmd_bind_pipeline(
-                        command,
-                        vk::PipelineBindPoint::GRAPHICS,
-                        if triangle { self.mesh } else { self.handle },
-                    );
+                        restore();
+                    }
                 }
                 let bytes = std::slice::from_raw_parts(item.as_ptr().cast::<u8>(), PUSH_BYTES);
                 self.device
                     .cmd_push_constants(command, self.layout, stages(), 0, bytes);
                 self.device
                     .cmd_draw(command, if triangle { 3 } else { 4 }, 1, 0, 0);
+                if let Some((end, batch)) = portrait
+                    && index + 1 == end
+                {
+                    debug_assert!(in_mesh);
+                    // Preserve the portrait depth, then restore the atlas and full
+                    // viewport. UI strips use vertex_index and no vertex bindings.
+                    batch.record_portrait(command)?;
+                    restore();
+                    in_mesh = false;
+                }
+            }
+            if in_mesh {
+                restore();
             }
         }
+        Ok(())
     }
 }
 

@@ -296,6 +296,37 @@ impl Preview {
             }
             quads.len()
         });
+        let held = gear.particle_quads().to_vec();
+        let camera =
+            crate::inspect_projection::Camera::new([20., 140., 410., 450.], 0., 0.95, true)
+                .unwrap();
+        let cam = crate::item_billboards::Camera::new(
+            camera.wgsl_matrix(),
+            crate::item_billboards::Projection::Perspective,
+            [450.; 2],
+        )
+        .unwrap();
+        let source = gear.inspect_source();
+        assert_eq!(source.is_some(), in_hand);
+        let pass = source.map(|s| (s, &cam));
+        gear.prepare_portrait(pass).unwrap();
+        let portrait = gear.portrait_quads().to_vec();
+        assert_eq!(gear.particle_quads(), held);
+        assert!(
+            portrait
+                .iter()
+                .flatten()
+                .all(|v| v.clip.iter().all(|p| p.is_finite()))
+        );
+        if !in_hand || tick == 0 {
+            assert!(portrait.is_empty());
+        } else if tick >= 90 {
+            assert!(!portrait.is_empty());
+        }
+        gear.prepare_portrait(None).unwrap();
+        assert!(gear.portrait_quads().is_empty());
+        gear.prepare_portrait(pass).unwrap();
+        assert_eq!(gear.portrait_quads(), portrait);
         assert_eq!(gear.particle_clocks(), before);
         counts
     }
@@ -364,6 +395,7 @@ impl Preview {
             .prepare_particles(first, projection, extent, None)
             .unwrap();
         assert!(!quads.is_empty());
+        outfit.gear.prepare_portrait(r.portrait_camera()).unwrap();
         let positions = [outfit.positions()];
         let visible = if enabled {
             outfit.gear.particle_quads()
@@ -384,7 +416,11 @@ impl Preview {
             .unwrap()
             .with_outfit_page(0, origin, 0)
             .unwrap()
-            .with_particles(visible, outfit.gear.particle_depth());
+            .with_particles(
+                visible,
+                outfit.gear.particle_depth(),
+                outfit.gear.portrait_quads(),
+            );
         if first {
             frame = frame.with_viewmodel(projection, vm.indices).unwrap();
         }

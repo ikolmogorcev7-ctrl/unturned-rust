@@ -348,7 +348,14 @@ impl Portrait {
     pub fn region(&self, name: &str) -> Region {
         self.art.regions[name]
     }
-    pub fn draw(&self, list: &mut Vec<[u32; 32]>, theme: &Theme, r: Rect, p: &Panel, face: usize) {
+    pub fn draw(
+        &self,
+        list: &mut Vec<[u32; 32]>,
+        theme: &Theme,
+        r: Rect,
+        p: &Panel,
+        face: usize,
+    ) -> Option<crate::renderer::inspect::PortraitRun> {
         let flags = |icon| p.state.worn().any(|(i, _)| p.catalog[&i.kind].icon == icon);
         let layer = |icon, name| {
             if flags(icon) {
@@ -359,7 +366,12 @@ impl Portrait {
         };
         let shirt = layer(Icon::Shirt, "layer_shirt");
         let pants = layer(Icon::Pants, "layer_pants");
-        let Some(camera) = camera(r, p) else { return };
+        let camera = camera(r, p)?;
+        let mut pass = crate::renderer::inspect::PortraitRun {
+            source: self.body.steam,
+            camera,
+            mesh: Default::default(),
+        };
         let [x, y, w, h] = camera.square();
         let projection = camera.wgsl_matrix();
         let face = theme.style.faces[face];
@@ -429,6 +441,7 @@ impl Portrait {
                         .copy_from_slice(&[point.x, point.y, point.w, u].map(f32::to_bits));
                     packet[24 + j] = v.to_bits();
                 }
+                pass.mesh.observe(list.len(), &packet);
                 list.push(packet);
             }
         };
@@ -457,6 +470,7 @@ impl Portrait {
                 emit(&part.vertices, &part.indices, Some(part), None);
             }
         }
+        Some(pass)
     }
 }
 

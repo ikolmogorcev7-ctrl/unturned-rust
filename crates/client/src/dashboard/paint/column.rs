@@ -13,7 +13,7 @@ pub(super) fn quality(value: u8) -> Ink {
     }))
 }
 impl Canvas<'_> {
-    pub(super) fn character_column(&mut self, p: &Panel, face: usize) {
+    pub(super) fn character_column(&mut self, p: &Panel, face: usize) -> Option<PortraitRun> {
         let s = self.s;
         let name = rect(20. * s, 80. * s, 410. * s, 50. * s);
         self.panel(name, false);
@@ -34,7 +34,7 @@ impl Canvas<'_> {
         self.shaded(rep, "Neutral [0]", WHITE, 1., 0.5);
         let image = p.layout.portrait();
         self.panel(image, false);
-        if let Some(model) = &p.portrait {
+        let portrait = if let Some(model) = &p.portrait {
             let profile = rect(name.x + 9. * s, name.y + 9. * s, 32. * s, 32. * s);
             self.fill(profile, self.theme.swatch, 3.);
             if let Some(&region) = self.theme.style.faces.get(face) {
@@ -62,10 +62,11 @@ impl Canvas<'_> {
                     foreground(),
                 );
             }
-            model.draw(self.list, self.theme, image, p, face);
+            model.draw(self.list, self.theme, image, p, face)
         } else {
             self.portrait(p, image, face);
-        }
+            None
+        };
         let cursor = p.inventory_cursor();
         for (i, key) in ["swap_cosmetics", "swap_skins", "swap_mythics"]
             .iter()
@@ -101,6 +102,7 @@ impl Canvas<'_> {
             item[20..24].fill((20. / crate::gesture_menu::theme::SIDE as f32).to_bits());
             self.list.push(item);
         }
+        portrait
     }
 
     pub(super) fn condition(&mut self, p: &Panel, value: Option<u8>, b: Rect, header: bool) {

@@ -1,6 +1,7 @@
 //! Optional held-model emitters. A model change owns creation and removal.
 //! Sampling time belongs to the character, never to the number of cameras.
 use super::{CaptureMesh, Gear, Result};
+use crate::renderer::inspect::InspectSource;
 use crate::{
     held_parts::{HeldBank, HeldItem, ParticlePose},
     item_billboards::{Camera, Light, Projection, Quad, Vertex},
@@ -69,6 +70,8 @@ impl Pins {
             active: None,
             quads: [[Vertex::default(); 4]; LIMIT],
             count: 0,
+            portrait: [[Vertex::default(); 4]; LIMIT],
+            portrait_count: 0,
             depth: 0.,
         })
     }
@@ -87,12 +90,16 @@ pub(super) struct Steam {
     active: Option<Active>,
     quads: [Quad; LIMIT],
     count: usize,
+    // Inspect is submitted in the same frame as the world or the hands.
+    portrait: [Quad; LIMIT],
+    portrait_count: usize,
     depth: f32,
 }
 
 impl Steam {
     fn select(&mut self, item: Option<&HeldItem>) -> Result<()> {
         self.count = 0;
+        self.portrait_count = 0;
         if let Some(old) = self.active.take() {
             for key in old.keys {
                 self.emitters.remove(key)?;
@@ -125,6 +132,7 @@ impl Steam {
     fn step(&mut self, time: f64, joint: Mat4, scale: Vec3, pose: ParticlePose) -> Result<()> {
         let active = self.active.as_mut().ok_or("Missing active emitter")?;
         self.count = 0;
+        self.portrait_count = 0;
         // Motion::bind requires an identity socket. Sign changes in the hook
         // and its children are part of the forward transform only.
         active.mesh_from_node = joint * Mat4::from_scale(scale) * pose.hook_from_node;
@@ -167,20 +175,10 @@ impl Steam {
         Ok(())
     }
 
-    fn prepare(&mut self, view: View, camera: &Camera, light: Light) -> Result<()> {
-        self.count = 0;
-        let Some(active) = &self.active else {
-            return Ok(());
-        };
-        let (i, layer_mask) = match view {
-            View::First => (0, 1 << 11),
-            View::Third => (1, 1 << 10),
-            View::Inspect => (2, 1 << 13),
-            _ => return Err("Expected held particle view".into()),
-        };
-        let group = Group {
-            key: active.keys[i],
-            world_from_node: active.mesh_from_node,
+    fn group(key: Key, mesh_from_node: Mat4, layer_mask: u32) -> Group {
+        Group {
+            key,
+            world_from_node: mesh_from_node,
             // The held renderer currently publishes LOD0 only. A single
             // model in this pass needs no depth ordering with other models.
             visibility: Visibility {
@@ -190,7 +188,20 @@ impl Steam {
                 lod: 0,
             },
             depth: 0.,
+        }
+    }
+
+    fn prepare(&mut self, first: bool, camera: &Camera, light: Light) -> Result<()> {
+        self.count = 0;
+        let Some(active) = &self.active else {
+            return Ok(());
         };
+        let (key, layer) = if first {
+            (active.keys[0], 11)
+        } else {
+            (active.keys[1], 10)
+        };
+        let group = Self::group(key, active.mesh_from_node, 1 << layer);
         self.count = self
             .emitters
             .collect(camera, light, &[group], &mut self.quads)?;
@@ -234,6 +245,47 @@ impl Gear {
         self.particles.as_ref()?.emitters.bank()
     }
 
+    pub(in crate::character_capture) fn inspect_source(&self) -> Option<InspectSource> {
+        let active = self.particles.as_ref()?.active.as_ref()?;
+        Some(InspectSource {
+            key: active.keys[2],
+            mesh_from_node: active.mesh_from_node,
+        })
+    }
+
+    pub(in crate::character_capture) fn prepare_portrait(
+        &mut self,
+        pass: Option<(InspectSource, &Camera)>,
+    ) -> Result<()> {
+        let Some(steam) = &mut self.particles else {
+            return Ok(());
+        };
+        steam.portrait_count = 0;
+        // A page may still slide out after a drop or a replacement with
+        // another copy of the same item. Never reuse that old emitter.
+        if let Some((pose, camera)) = pass
+            && steam.active.as_ref().is_some_and(|a| a.keys[2] == pose.key)
+        {
+            let group = Steam::group(pose.key, pose.mesh_from_node, 1 << 13);
+            let light = Light {
+                toward_light: Vec3::Y,
+                ambient: Vec3::ONE,
+                direct: Vec3::ZERO,
+            };
+            steam.portrait_count =
+                steam
+                    .emitters
+                    .collect(camera, light, &[group], &mut steam.portrait)?;
+        }
+        Ok(())
+    }
+
+    pub(in crate::character_capture) fn portrait_quads(&self) -> &[Quad] {
+        self.particles
+            .as_ref()
+            .map_or(&[], |s| &s.portrait[..s.portrait_count])
+    }
+
     pub(in crate::character_capture) fn particle_depth(&self) -> f32 {
         self.particles.as_ref().map_or(0., |s| s.depth)
     }
@@ -270,11 +322,7 @@ impl Gear {
         steam.depth = steam.active.as_ref().map_or(0., |active| {
             clip_from_mesh.row(3).dot(active.mesh_from_node.w_axis)
         });
-        steam.prepare(
-            if first { View::First } else { View::Third },
-            &camera,
-            light,
-        )?;
+        steam.prepare(first, &camera, light)?;
         Ok(&steam.quads[..steam.count])
     }
 }

@@ -5,7 +5,7 @@ use crate::{
         paint::{packet, sprite},
         theme::{Region, Theme},
     },
-    renderer::Renderer,
+    renderer::{Renderer, inspect::PortraitRun},
 };
 
 mod column;
@@ -303,7 +303,8 @@ impl Canvas<'_> {
         self.icon(b, entry, turn, opacity);
         self.condition(p, entry.quality(item), b, false);
     }
-    fn dashboard(&mut self, p: &Panel, face: usize) {
+    fn dashboard(&mut self, p: &Panel, face: usize) -> Option<PortraitRun> {
+        let mut portrait = None;
         let s = self.s;
         let [w, h] = self.size;
         for (i, &(_, name)) in motion::TABS.iter().enumerate() {
@@ -318,7 +319,7 @@ impl Canvas<'_> {
             }
             let start = self.list.len();
             if i == 0 {
-                self.inventory(p, face);
+                portrait = self.inventory(p, face);
             } else {
                 let b = rect(10. * s, 70. * s, w - 20. * s, h - 80. * s);
                 self.fill(b, [0., 0., 0., 0.2], 9.);
@@ -348,8 +349,9 @@ impl Canvas<'_> {
             self.fill(rect(0., 0., w, h), [0., 0., 0., 0.5], 0.);
             self.selection(p, id, pos);
         }
+        portrait
     }
-    fn inventory(&mut self, p: &Panel, face: usize) {
+    fn inventory(&mut self, p: &Panel, face: usize) -> Option<PortraitRun> {
         let s = self.s;
         let [w, h] = self.size;
         self.fill(
@@ -357,7 +359,7 @@ impl Canvas<'_> {
             [0., 0., 0., 0.13],
             9.,
         );
-        self.character_column(p, face);
+        let portrait = self.character_column(p, face);
         let hot = p.hover();
         let visible = |r: Rect| p.layout.visible(r);
         let cell = p.layout.cell;
@@ -489,6 +491,7 @@ impl Canvas<'_> {
                 self.item_name(c, entry);
             }
         }
+        portrait
     }
 }
 impl Dashboard {
@@ -516,9 +519,9 @@ impl Dashboard {
         menu: &mut Menu,
         face: usize,
         hint: Option<crate::interaction::Hint>,
-    ) -> bool {
+    ) -> Result<bool, Box<dyn std::error::Error>> {
         let Some((p, font)) = self.active.as_deref_mut() else {
-            return false;
+            return Ok(false);
         };
         let open = p.mode != Mode::Closed;
         let now = Instant::now();
@@ -545,10 +548,10 @@ impl Dashboard {
                 menu.invalidate();
                 self.owns_overlay = false;
             }
-            return false;
+            return Ok(false);
         }
         if !p.dirty && self.owns_overlay && self.last_hint == hint {
-            return true;
+            return Ok(true);
         }
         let theme = menu
             .theme()
@@ -585,13 +588,14 @@ impl Dashboard {
                 );
             }
         }
-        if dashboard {
-            canvas.dashboard(p, face);
+        let portrait = if dashboard {
+            canvas.dashboard(p, face)
         } else {
             if open || p.chat.until.is_some() {
                 canvas.chat(p);
             }
-        }
+            None
+        };
         let hud = !dashboard && !open && hint.is_none_or(|h| h.item.is_some());
         if let Some(message) = &p.message {
             if hud || message.scope == MessageScope::Inventory {
@@ -610,10 +614,13 @@ impl Dashboard {
                 [1., 0.245, 0.047, 1.],
             );
         }
+        if let Some(pass) = portrait {
+            r.set_portrait(pass, p.motion.offset(0, p.layout.size[1]))?;
+        }
         self.last_hint = hint;
         self.owns_overlay = true;
         p.dirty = false;
-        true
+        Ok(true)
     }
 }
 

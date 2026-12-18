@@ -77,7 +77,7 @@ pub(crate) fn held_frames(extent: [u32; 2]) -> (Vec<u8>, Vec<Vec<[u32; 32]>>) {
         p.portrait.as_mut().unwrap().update_pose(&preview).unwrap();
         let mut packets = Vec::new();
         let portrait = p.portrait.as_ref().unwrap();
-        portrait.draw(&mut packets, theme, layout::rect(0., 0., w, h), p, 0);
+        let _ = portrait.draw(&mut packets, theme, layout::rect(0., 0., w, h), p, 0);
         packets.retain(|p| p[27] >> 31 == 1);
         assert_eq!(packets.is_empty(), id == 0);
         if id != 0 {
@@ -185,7 +185,7 @@ pub(crate) fn inspect_can(r: &mut Renderer, mut capture: impl FnMut(&mut Rendere
         for &turn in angles {
             d.active.as_deref_mut().unwrap().0.turntable = turn;
             d.inspect(&preview, tick, Some(Stand), 0.25).unwrap();
-            assert!(d.draw(r, &mut menu, preview.face_index(), None));
+            assert!(d.draw(r, &mut menu, preview.face_index(), None).unwrap());
             let packets = r.overlay_items(true);
             let held = packets
                 .iter()
@@ -216,7 +216,7 @@ pub(crate) fn inspect_can(r: &mut Renderer, mut capture: impl FnMut(&mut Rendere
             p.mouse(Right, false);
             assert_eq!(p.context.unwrap().0, id);
             p.cursor = None;
-            assert!(d.draw(r, &mut menu, preview.face_index(), None));
+            assert!(d.draw(r, &mut menu, preview.face_index(), None).unwrap());
             capture(r);
             let p = &mut d.active.as_deref_mut().unwrap().0;
             p.cursor = Some([225., 365.]);
@@ -225,10 +225,50 @@ pub(crate) fn inspect_can(r: &mut Renderer, mut capture: impl FnMut(&mut Rendere
             assert!(p.context.is_none());
             assert_eq!(p.state.revision(), rev);
             p.cursor = None;
-            assert!(d.draw(r, &mut menu, preview.face_index(), None));
+            assert!(d.draw(r, &mut menu, preview.face_index(), None).unwrap());
             capture(r);
             frames += 2;
         }
     }
     assert_eq!(frames, 11);
+}
+
+/// Hold one pose while changing only the Inspect camera, page and marker.
+pub(crate) fn stew_frame(
+    d: &mut Dashboard,
+    r: &mut Renderer,
+    menu: &mut crate::gesture_menu::Menu,
+    preview: &crate::Preview,
+    scene: usize,
+    active: bool,
+) {
+    use native_engine::stance::PlayerStance::Stand;
+    let open = !matches!(scene, 0 | 6);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    p.set_mode(if open { Mode::Inventory } else { Mode::Closed });
+    p.motion = Default::default();
+    p.motion.bar = if open { 1. } else { 0. };
+    p.motion.pages[0] = if scene == 2 { 0.8 } else { p.motion.bar };
+    p.turntable = if scene == 3 { 0.25 } else { 0. };
+    p.context = None;
+    p.cursor = None;
+    p.dirty = true;
+    if scene == 4 {
+        let id = p.state.items().iter().find(|i| i.kind == 1931).unwrap().id;
+        p.context = Some((id, [490., 188.]));
+    }
+    p.orbit(Some(Stand), 0.25);
+    d.inspect_tick = None;
+    d.inspect(preview, 180, Some(Stand), 0.25).unwrap();
+    if open && !active {
+        // Simulate the cached triangles outliving the emitter that drew them.
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        let body = &mut p.portrait.as_mut().unwrap().body;
+        body.steam.as_mut().unwrap().key.0 += 1;
+    }
+    assert!(d.draw(r, menu, preview.face_index(), None).unwrap());
+    assert_eq!(r.portrait_camera().is_some(), open);
+    // Also take the cache hit without changing the model or the list.
+    assert!(d.draw(r, menu, preview.face_index(), None).unwrap());
+    assert_eq!(r.portrait_camera().is_some(), open);
 }

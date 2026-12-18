@@ -6,8 +6,12 @@ mod geometry_data;
 pub(crate) use geometry_data::Attachment;
 #[path = "renderer/ground.rs"]
 pub(crate) mod ground;
+#[path = "renderer/inspect.rs"]
+pub(crate) mod inspect;
 #[path = "renderer/particles.rs"]
 mod particles;
+#[path = "renderer/portrait_particles.rs"]
+mod portrait_particles;
 pub(crate) use ground::{GroundItem, GroundModels, GroundShape};
 #[path = "renderer/highlight.rs"]
 mod highlight;
@@ -261,6 +265,7 @@ struct DeviceContext {
     /// preserved legacy policy this is not capped to eight or silently clamped.
     sampler_anisotropy_limit: f32,
     storage_buffer_class: bool,
+    viewport_limits: inspect::ViewportLimits,
 }
 impl Drop for DeviceContext {
     fn drop(&mut self) {
@@ -407,6 +412,7 @@ impl DeviceContext {
                 family,
                 name,
                 storage_buffer_class,
+                viewport_limits: inspect::ViewportLimits::new(&props.limits),
                 texture_anisotropy,
                 sampler_anisotropy_limit: if anisotropy_enabled {
                     props.limits.max_sampler_anisotropy
@@ -473,6 +479,7 @@ pub struct Renderer {
     overlay: Option<overlay::Pipeline>,
     background: Option<blur::Background>,
     overlay_items: Vec<[u32; 32]>,
+    portrait: Option<inspect::Cached>,
     overlay_blur: bool,
     pool: vk::CommandPool,
     command: vk::CommandBuffer,
@@ -720,6 +727,7 @@ impl Renderer {
             overlay: None,
             background: None,
             overlay_items: Vec::new(),
+            portrait: None,
             overlay_blur: false,
             pool: vk::CommandPool::null(),
             command: vk::CommandBuffer::null(),
@@ -1199,12 +1207,16 @@ impl Renderer {
                 );
             }
         }
+        self.portrait = None;
         self.overlay_items.clear();
         self.overlay_items.try_reserve(capacity)?;
         Ok(())
     }
 
     pub(crate) fn overlay_items(&mut self, blur: bool) -> &mut Vec<[u32; 32]> {
+        // Any mutable access starts a different packet list, including
+        // gesture-menu frames that take over the dashboard's storage.
+        self.portrait = None;
         self.overlay_blur = blur;
         &mut self.overlay_items
     }
@@ -1928,6 +1940,8 @@ impl Renderer {
             // across a skipped frame or an out-of-date swapchain.
             let first = character_frame.is_some_and(|f| f.viewmodel_count().is_some());
             let held = character_frame.map_or(&[][..], |f| f.particles);
+            let portrait = character_frame.map_or(&[][..], |f| f.portrait);
+            let portrait_end = self.portrait_end(portrait.len())?;
             let (third, hands) = if first {
                 (&[][..], held)
             } else {
@@ -1946,12 +1960,12 @@ impl Renderer {
                 third
             };
             let ground_count = world.len() - third.len();
-            let particles = if !world.is_empty() || !hands.is_empty() {
+            let particles = if !world.is_empty() || !hands.is_empty() || !portrait.is_empty() {
                 let gpu = self
                     .particles
                     .as_ref()
                     .ok_or("Missing particle resources")?;
-                Some(gpu.stage(world, hands)?)
+                Some(gpu.stage(world, hands, portrait)?)
             } else {
                 None
             };
@@ -2203,7 +2217,6 @@ impl Renderer {
             if let Some(p) = &particles {
                 p.record(self.command, first)?;
             }
-            drop(particles);
             if let Some(bg) = background {
                 d.cmd_end_render_pass(self.command);
                 bg.make_readable(self.command);
@@ -2213,8 +2226,14 @@ impl Renderer {
             if let Some(overlay) = &self.overlay {
                 // Blur renders the scene at a reduced extent. The overlay always
                 // targets the final framebuffer, including its depth attachment.
-                overlay.record(self.command, &self.overlay_items, self.extent);
+                overlay.record(
+                    self.command,
+                    &self.overlay_items,
+                    self.extent,
+                    portrait_end.zip(particles.as_ref()),
+                )?;
             }
+            drop(particles);
             d.cmd_end_render_pass(self.command);
             if let Some(timing) = &self.gpu_timing {
                 timing.end(self.command);
@@ -2251,7 +2270,11 @@ impl Renderer {
                     .ok_or("No character installed")?
                     .note_submission(frame)?;
                 if let Some(gpu) = &mut self.particles {
-                    gpu.note_submission(frame.viewmodel_count().is_some(), frame.particles.len());
+                    gpu.note_submission(
+                        frame.viewmodel_count().is_some(),
+                        frame.particles.len(),
+                        portrait.len(),
+                    );
                 }
             }
             if let Some(timing) = &mut self.gpu_timing {
@@ -2408,6 +2431,7 @@ impl Renderer {
         self.outline_unavailable = false;
         self.background.take();
         self.overlay.take();
+        self.portrait = None;
         self.overlay_items.clear();
         if let Some(gpu) = &mut self.particles {
             gpu.release();

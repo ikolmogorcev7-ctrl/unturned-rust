@@ -6,6 +6,7 @@ mod ground_steam;
 mod icons;
 mod inspect;
 mod lit;
+mod portrait_steam;
 mod reference;
 mod selection;
 mod steam;

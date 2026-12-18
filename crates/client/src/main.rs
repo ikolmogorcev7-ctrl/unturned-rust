@@ -1333,7 +1333,7 @@ impl App {
             )?;
             if !self
                 .dashboard
-                .draw(r, &mut self.menu, preview.face_index(), hint)
+                .draw(r, &mut self.menu, preview.face_index(), hint)?
             {
                 self.menu
                     .draw(r, preview.gesture_ids(), hint, |list, theme| {

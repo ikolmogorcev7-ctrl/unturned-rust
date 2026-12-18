@@ -186,6 +186,7 @@ pub(crate) struct InspectMesh {
     pub spine: Affine,
     pub equipment: Vec<(u16, outfit::Attachment)>,
     pub hits: Vec<super::equipment::picking::Collider>,
+    pub steam: Option<crate::renderer::inspect::InspectSource>,
 }
 impl Preview {
     pub(crate) fn prepare_outfit(
@@ -297,6 +298,7 @@ impl Preview {
         if o.gear.models.is_empty() {
             return Ok(());
         }
+        body.steam = o.gear.inspect_source();
         body.positions.copy_from_slice(self.mesh.positions()?);
         body.spine = self.mesh.inspect_anchor()?;
         for (name, src) in ["vest", "pack"].into_iter().zip(&o.parts) {
@@ -330,6 +332,7 @@ impl Preview {
             spine: self.mesh.inspect_anchor()?,
             equipment: Vec::new(),
             hits: Vec::new(),
+            steam: None,
         })
     }
     pub(crate) fn check_window(window: &winit::window::Window) -> Result<()> {
@@ -765,20 +768,22 @@ impl Preview {
             o.gear
                 .prepare_particles(first, clip_from_mesh, extent, light)?;
         }
-        let (positions, particles, depth) = if let Some(o) = &mut self.outfit {
+        let (positions, particles, depth, portrait) = if let Some(o) = &mut self.outfit {
+            o.gear.prepare_portrait(renderer.portrait_camera())?;
             o.sample_pose(&self.mesh, first)?;
             (
                 [o.positions()],
                 o.gear.particle_quads(),
                 o.gear.particle_depth(),
+                o.gear.portrait_quads(),
             )
         } else {
-            ([self.mesh.positions()?], &[][..], 0.)
+            ([self.mesh.positions()?], &[][..], 0., &[][..])
         };
         let frame = handle
             .frame(self.mesh.revision()?, &positions, &worlds)?
             .with_held(held)?
-            .with_particles(particles, depth);
+            .with_particles(particles, depth, portrait);
         let frame = match &self.surface {
             Some(surface) => {
                 if let Some((page, origin)) = wardrobe {
