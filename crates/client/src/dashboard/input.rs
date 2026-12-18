@@ -28,15 +28,19 @@ impl Panel {
         if self.mode == Mode::Chat {
             self.chat.caret_origin = None;
         }
+        if self.mode == Mode::Inventory
+            && !repeat
+            && let Some(page) = motion::shortcut(key)
+        {
+            self.select(page);
+            return;
+        }
         match (self.mode, key) {
             (_, KeyCode::Escape) if !repeat => self.escape(),
             (Mode::Inventory, KeyCode::Tab) if !repeat => self.set_mode(Mode::Closed),
             (Mode::Inventory, KeyCode::Enter | KeyCode::NumpadEnter) if !repeat => {
                 self.set_mode(Mode::Chat)
             }
-            (Mode::Inventory, KeyCode::KeyY) if !repeat => self.select(1),
-            (Mode::Inventory, KeyCode::KeyU) if !repeat => self.select(2),
-            (Mode::Inventory, KeyCode::KeyM) if !repeat => self.select(3),
             (Mode::Inventory, key) if !repeat && details::digit(key).is_some() => {
                 if self.motion.selected == 0 && self.drag.is_none() {
                     let index = details::digit(key).unwrap();
@@ -281,11 +285,24 @@ impl Panel {
     }
 }
 
-pub(super) fn open_key(key: KeyCode) -> Option<Mode> {
-    match key {
-        KeyCode::Enter | KeyCode::NumpadEnter => Some(Mode::Chat),
-        KeyCode::Tab => Some(Mode::Inventory),
-        _ => None,
+impl Panel {
+    // PlayerUI.cs:1859–2058, PlayerDashboardUI.cs:19–90.
+    // Reopening with Tab preserves the active page. A direct shortcut
+    // must pick its own page even if the previous one is still sliding.
+    pub(super) fn open_key(&mut self, key: KeyCode) -> bool {
+        let mode = match key {
+            KeyCode::Enter | KeyCode::NumpadEnter => Mode::Chat,
+            KeyCode::Tab => Mode::Inventory,
+            _ => {
+                let Some(page) = motion::shortcut(key) else {
+                    return false;
+                };
+                self.motion.selected = page;
+                Mode::Inventory
+            }
+        };
+        self.set_mode(mode);
+        true
     }
 }
 
@@ -346,10 +363,13 @@ impl App {
                         panel.dirty = true;
                         return true;
                     }
-                    let Some(mode) = open_key(key) else {
+                    // Preserve explicit wheel/lean remaps (M, Y or U) in gameplay.
+                    if self.args.gesture_menu_key.is_some_and(|b| b.key() == key)
+                        || self.args.lean_keys.side(key).is_some()
+                        || !panel.open_key(key)
+                    {
                         return false;
-                    };
-                    panel.set_mode(mode);
+                    }
                     self.dashboard.restore = self.mouse_captured;
                     let p = panel.layout.size.map(|v| v * 0.5);
                     panel.cursor = Some(p);

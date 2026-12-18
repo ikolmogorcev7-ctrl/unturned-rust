@@ -119,12 +119,17 @@ fn header_takes_off_in_one_left_press_and_garment_can_be_worn_again() {
 
 #[test]
 fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
-    assert_eq!(input::open_key(Tab), Some(Mode::Inventory));
-    assert_eq!(input::open_key(Enter), Some(Mode::Chat));
-    for key in [KeyG, KeyJ, KeyK, KeyL, KeyC] {
-        assert_eq!(input::open_key(key), None);
-    }
     let mut p = panel();
+    p.set_mode(Mode::Closed);
+    for key in [KeyJ, KeyK, KeyL, KeyC] {
+        assert!(!p.open_key(key));
+        assert_eq!(p.mode, Mode::Closed);
+    }
+    assert!(p.open_key(Enter));
+    assert_eq!(p.mode, Mode::Chat);
+    p.set_mode(Mode::Closed);
+    assert!(p.open_key(Tab));
+    assert_eq!(p.mode, Mode::Inventory);
     p.key(Enter, None, false);
     for channel in [1, 2, 0] {
         press(&mut p, 50., 230.);
@@ -1012,6 +1017,7 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
     assert!(p.drag.is_none());
     assert_eq!(p.sounds.events.len(), 2);
     assert_eq!(p.quick.key(1), Some("1"));
+    assert_eq!(p.hotkey_hint(1), Some("1"));
     assert!(!p.bindable(1));
     p.quick.choose(Digit1);
     assert_eq!(p.quick.selected, Some(1));
@@ -1336,4 +1342,59 @@ fn drag_to_empty_image_takes_equips_and_dequips_only_after_equip() {
     assert_ne!(p.state.item(2).unwrap().place.unwrap().page, 8);
     assert_eq!(p.quick.selected, Some(2));
     assert!(p.mode == Mode::Inventory);
+}
+
+#[test]
+fn dashboard_remembers_a_page_but_inventory_has_its_own_shortcut() {
+    let mut p = panel();
+    assert_eq!(motion::TABS[0], (KeyG, "Inventory [G]"));
+    for (i, key) in [KeyG, KeyY, KeyU, KeyM].into_iter().enumerate() {
+        p.set_mode(Mode::Closed);
+        assert!(p.open_key(key));
+        assert_eq!(p.motion.selected, i);
+        p.key(key, None, true);
+        assert_eq!(p.mode, Mode::Inventory);
+        p.key(key, None, false);
+        assert_eq!(p.mode, Mode::Closed);
+        assert!(p.open_key(Tab));
+        assert_eq!(p.motion.selected, i);
+        p.key(KeyG, None, false);
+        assert_eq!(
+            p.mode,
+            if i == 0 {
+                Mode::Closed
+            } else {
+                Mode::Inventory
+            }
+        );
+        assert_eq!(p.motion.selected, 0);
+        if p.mode == Mode::Closed {
+            assert!(p.open_key(KeyM));
+        } else {
+            p.key(KeyM, None, false);
+        }
+        assert_eq!(p.motion.selected, 3);
+        p.set_mode(Mode::Closed);
+        assert!(p.open_key(KeyG));
+        assert_eq!(p.motion.selected, 0);
+    }
+    p.set_mode(Mode::Chat);
+    p.key(KeyG, Some("g"), false);
+    assert_eq!(p.chat.text, "g");
+    assert_eq!(p.mode, Mode::Chat);
+}
+
+#[test]
+fn english_unset_hint_preserves_the_working_zero_shortcut() {
+    let mut p = panel();
+    assert_eq!(p.hotkey_hint(3), None);
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    assert_eq!(p.hotkey_hint(2), Some("[3-9]"));
+    p.context = Some((2, [615., 175.]));
+    p.key(Digit0, None, false);
+    assert_eq!(p.hotkey_hint(2), Some("0"));
+    assert!(p.quick.choose(Digit0));
+    assert_eq!(p.quick.selected, Some(2));
+    p.key(Digit0, None, false);
+    assert_eq!(p.hotkey_hint(2), Some("[3-9]"));
 }

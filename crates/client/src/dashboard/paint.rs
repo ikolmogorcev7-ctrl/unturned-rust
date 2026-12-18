@@ -306,13 +306,13 @@ impl Canvas<'_> {
     fn dashboard(&mut self, p: &Panel, face: usize) {
         let s = self.s;
         let [w, h] = self.size;
-        for (i, name) in motion::TABS.iter().enumerate() {
+        for (i, &(_, name)) in motion::TABS.iter().enumerate() {
             let r = p.motion.button(i, &p.layout);
             self.panel(r, p.cursor.is_some_and(|c| r.contains(c)));
             self.title(r, name, GOLD);
             self.tab_icon(inset(rect(r.x, r.y, r.height, r.height), 5. * s), i);
         }
-        for (i, name) in motion::TABS.iter().enumerate() {
+        for (i, &(_, name)) in motion::TABS.iter().enumerate() {
             if p.motion.pages[i] == 0. {
                 continue;
             }

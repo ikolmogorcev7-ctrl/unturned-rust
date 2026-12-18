@@ -2,12 +2,20 @@
 //! SDK c8f74c43 SleekFullscreenOverlay.cs:15-27, GlazierElementBase.cs:480-541.
 use super::*;
 
-pub(super) const TABS: [&str; 4] = [
-    "Inventory [Tab]",
-    "Craft [Y]",
-    "Skills [U]",
-    "Information [M]",
+use winit::keyboard::KeyCode;
+
+// ControlsSettings.cs:417–421. Tab toggles the dashboard as a whole.
+// Each page has a separate shortcut, also used to switch while open.
+pub(super) const TABS: [(KeyCode, &str); 4] = [
+    (KeyCode::KeyG, "Inventory [G]"),
+    (KeyCode::KeyY, "Craft [Y]"),
+    (KeyCode::KeyU, "Skills [U]"),
+    (KeyCode::KeyM, "Information [M]"),
 ];
+
+pub(super) fn shortcut(key: KeyCode) -> Option<usize> {
+    TABS.iter().position(|&(binding, _)| binding == key)
+}
 const SPEED: f32 = 20.;
 const END: f32 = 0.999;
 
