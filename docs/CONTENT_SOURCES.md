@@ -186,6 +186,18 @@ Get-ChildItem -LiteralPath "$assets/Material" -Recurse -File -Filter '*.meta' |
 - В экспорте отсутствуют сцены `.unity` и определения `.dat`. По сверке №2 все 35 файлов шейдеров и 30 C#-файлов в экспорте являются заглушками, встречаются теги `unknown_*` и две неразрешённые ссылки на один GUID резервного атласа LiberationSans SDF. Поведение шейдеров проверять в Vulkan.
 - Эти измерения относятся к одному снимку основной поставки. Для Workshop, новой версии и других наборов необходимо повторное сопоставление.
 
+## Жизнь персонажа и травмы · 18 декабря 2026
+
+В дереве `<SDK>/Assets/Runtime/Assembly-CSharp/Unturned` сверять `Player/PlayerInput.cs` (RATE, порядок Life, Stance и Movement), `Player/PlayerLife.cs` (показатели, интервалы, порог кровотечения и onLanded), `Player/PlayerStance.cs` и `Player/PlayerMovement.cs` (бег, прыжок и скорость приземления). Стандартные поля PlayersConfigData в PlayConfigData.cs. Уровень определяется по ссылке из `<Game>/Maps/Tutorial/Config.json` на `<Game>/Bundles/Assets/Levels/Tutorial.asset`. В нём не переопределён порог скорости падения. Проверять заново при смене карты.
+
+Элементы PlayerLifeUI загружаются из `<C>/ui/player/icons/playerlife`. Шесть PNG по 20 × 20 — Health, Food, Water, Virus, Stamina, Oxygen. Файлы по 40 × 40 — Bleeding, Broken, Starved, Dehydrated, Infected, Drowned, AsphyxiatingStatus. Сверять с `UI/Player/PlayerLifeUI.cs` и оригинальной альфой, цвет уже в значках. [Упаковка](../tools/local-launch/life_hud.py) читает папку прежнего профиля и каталог значков. Выход — новая папка только для трёх изменённых файлов. В отдельной копии выпуска подменить эту тройку, проверить SHA-256 и обновить аргумент профиля. Повторить для Normal.
+
+```powershell
+python -B tools/local-launch/life_hud.py --source "$Kit/inventory" --icons "$C/ui/player/icons/playerlife" --output "$Staging/inventory"
+```
+
+Эффект Bones имеет ID 31 и GUID `663158e0a71346068947b29978818ef7`. От вызова breakLegs пройти по EffectAsset до `<C>/effects/general/bones/Effect.prefab`. AudioSource прямо указывает на Bones.ogg, GUID `a911bde12b9b82e4aa8a4fd05c58e844`. В архиве ключ имеет расширение mp3. Поле fracture в локальном interactions.json ссылается на отдельное определение. В исходной записи 21 888 кадров по два канала, 48 кГц, PCM F32LE 175 104 байта, SHA-256 `42ff22664eaea3154e1eefaf6a075cde52cca399a90238054659c5fdc25630d0`. Не заменять этим эффектом звук поверхности.
+
 ## Коллайдеры предметов в мире · 18 декабря 2026
 
 Для переносимого предмета источником формы служит активный компонент на корне `Item.prefab`. У текущих 19 это единственный BoxCollider слоя 13 с единичным масштабом, без триггера и явного физического материала. Проверять принадлежность по ссылке m_GameObject, списку компонентов и родителю Transform. Размеры и центр находятся в локальных координатах. В родной системе меняется знак Z центра, затем применяется общая ориентация. Исходная позиция корня и его поворот заменяются при создании. Визуальный материал, размеры слотов, Icon и размеры видимой сетки не задают форму столкновения.

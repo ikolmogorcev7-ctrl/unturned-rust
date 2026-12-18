@@ -296,6 +296,7 @@ struct Panel {
     chat: Chat,
     notice: Option<&'static str>,
     message: Option<HudMessage>,
+    vitals: Option<native_engine::life::Vitals>,
     dirty: bool,
 }
 impl Panel {
@@ -335,6 +336,7 @@ impl Panel {
             chat: Chat::default(),
             notice: None,
             message: None,
+            vitals: None,
             dirty: true,
         }
     }
@@ -753,6 +755,13 @@ impl Dashboard {
                 bank.map(|db| (db, ground.is_some())),
             )?);
         }
+        if panel
+            .portrait
+            .as_ref()
+            .is_some_and(portrait::Portrait::has_life)
+        {
+            panel.vitals = Some(Default::default());
+        }
         if let Some(key) = ground {
             let seed = args.loot_seed.or_else(|| args.player_smoke.then_some(0));
             panel.ground = Some(ground::Ground::load(path, &key, &mut panel, seed)?);
@@ -764,6 +773,20 @@ impl Dashboard {
             active: Some(Box::new((panel, font))),
             ..Self::default()
         })
+    }
+    pub fn update_vitals(&mut self, snapshot: native_engine::life::Vitals) {
+        if let Some((p, _)) = self.active.as_deref_mut() {
+            if snapshot.health == 0 && p.mode != Mode::Closed {
+                p.set_mode(Mode::Closed);
+                p.motion = motion::Motion::default();
+            }
+            if let Some(current) = &mut p.vitals
+                && *current != snapshot
+            {
+                *current = snapshot;
+                p.dirty = true;
+            }
+        }
     }
     pub fn inspect(
         &mut self,

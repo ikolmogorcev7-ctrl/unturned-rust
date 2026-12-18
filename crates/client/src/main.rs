@@ -426,6 +426,7 @@ struct MeshReport {
 
 #[derive(serde::Serialize)]
 struct PlayerReport {
+    vitals: native_engine::life::Vitals,
     audio: Option<audio::PlaybackReport>,
     audio_contacts: Option<audio::contacts::ContactReport>,
     audio_surface_override: Option<String>,
@@ -601,6 +602,7 @@ struct App {
     window: Option<Window>,
     keys: HashSet<KeyCode>,
     player: Player,
+    life: native_engine::life::Life,
     motion_sound: MotionSoundTracker,
     motion_sound_errors: u64,
     playback: Option<audio::Playback>,
@@ -685,6 +687,7 @@ impl App {
     }
     fn player_report(&self) -> PlayerReport {
         PlayerReport {
+            vitals: self.life.vitals(),
             audio: self.playback.as_ref().map(audio::Playback::report),
             audio_contacts: self
                 .contacts
@@ -770,6 +773,21 @@ impl App {
             }
         }
     }
+    // Local prototype respawn. Inventory and the static world stay in place.
+    fn respawn_local(&mut self) {
+        self.player = if let (Some(scene), Some(terrain)) = (&self.imported_scene, &self.terrain) {
+            Player::spawn_on_terrain(scene.spawn, terrain)
+        } else {
+            Player::spawn([0., 0., 10.])
+        };
+        self.life = Default::default();
+        self.dashboard.update_vitals(self.life.vitals());
+        self.stance_controls = Default::default();
+        self.camera_motion = CameraMotion::new(self.player.position);
+        self.camera_height = CameraHeight::new(self.player.eye_height());
+        self.source_ground = SourceGroundState::new();
+        self.interaction.cancel();
+    }
     fn step_player(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);
         let scripted_moving = if self.args.stance_smoke.is_some() {
@@ -833,6 +851,8 @@ impl App {
                 jump: std::mem::take(&mut self.jump_pending) || self.keys.contains(&KeyCode::Space),
             }
         };
+        // The current static Tutorial scene supplies no underwater or snow volumes.
+        let input = self.life.begin_tick(input, Default::default());
         let previous = self.player.position;
         let grounded = self.player.grounded;
         let was_climbing = self.player.is_climbing();
@@ -851,7 +871,7 @@ impl App {
                     - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32
             },
         };
-        if self.activate_focus(ladder_input.forward) {
+        if self.life.alive() && self.activate_focus(ladder_input.forward) {
             // The approach has already committed this tick's ladder movement.
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())
@@ -914,14 +934,35 @@ impl App {
         .sqrt();
         self.maximum_foot_height = self.maximum_foot_height.max(self.player.position[1]);
         let climbing = self.player.is_climbing();
-        self.jumps_started += u64::from(
-            input.jump
-                && !was_climbing
-                && !climbing
-                && grounded
-                && !self.player.grounded
-                && self.player.velocity[1] > 0.,
+        let jumped = input.jump
+            && !was_climbing
+            && !climbing
+            && grounded
+            && !self.player.grounded
+            && self.player.velocity[1] > 0.;
+        self.jumps_started += u64::from(jumped);
+        // Gameplay samples the controller, even on a machine without an audio device.
+        let motion = self.player.motion_state(input);
+        let fracture = self.life.finish_tick(
+            motion.sprinting && motion.requested_moving,
+            jumped,
+            if was_climbing || climbing {
+                None
+            } else {
+                self.player.landing_impact()
+            },
         );
+        if fracture && let Some(audio) = self.playback.as_mut() {
+            audio.fracture(self.player.eye_height());
+        }
+        self.dashboard.update_vitals(self.life.vitals());
+        if !self.life.alive() {
+            self.menu.close();
+            self.interaction.cancel();
+            self.jump_pending = false;
+            self.keys.clear();
+            self.stance_controls.cancel_keys();
+        }
         self.climb_ticks += u64::from(climbing);
         self.ladder_attachments += u64::from(!was_climbing && climbing);
         self.ladder_exits += u64::from(was_climbing && !climbing);
@@ -984,7 +1025,6 @@ impl App {
         };
         // Source material is retained from PRE or POST according to the old
         // source cache, while the event is emitted from the current player pose.
-        let motion = self.player.motion_state(input);
         if pose_request == Some(motion.stance) && !self.player.is_climbing() {
             self.stance_controls.adopt(motion.stance);
         }
@@ -1442,6 +1482,24 @@ impl ApplicationHandler for App {
         }
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if !self.life.alive() {
+            match &event {
+                WindowEvent::KeyboardInput { event, .. } => {
+                    if event.state == ElementState::Pressed && !event.repeat {
+                        match event.physical_key {
+                            PhysicalKey::Code(KeyCode::Escape) => event_loop.exit(),
+                            PhysicalKey::Code(KeyCode::Enter) if !self.args.player_smoke => {
+                                self.respawn_local()
+                            }
+                            _ => {}
+                        }
+                    }
+                    return;
+                }
+                WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } => return,
+                _ => {}
+            }
+        }
         if self.dashboard_input(&event) {
             return;
         }
@@ -1846,6 +1904,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         window: None,
         keys: HashSet::new(),
         player,
+        life: Default::default(),
         motion_sound: MotionSoundTracker::new(0.0)?,
         motion_sound_errors: 0,
         playback,

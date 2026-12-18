@@ -12,6 +12,7 @@ mod column;
 mod hotbar;
 mod icons;
 mod item_name;
+pub(super) mod life;
 mod selection;
 type Ink = [f32; 4];
 const GOLD: Ink = [1., 0.423, 0., 1.];
@@ -472,15 +473,18 @@ impl Dashboard {
     /// Keep the quick slots underneath the ring in the same overlay pass.
     pub fn draw_hotbar(&self, list: &mut Vec<[u32; 32]>, theme: &Theme) {
         if let Some((p, font)) = self.active.as_deref() {
-            Canvas {
+            let mut canvas = Canvas {
                 list,
                 art: p.portrait.as_ref(),
                 theme,
                 font,
                 size: p.layout.size,
                 s: p.layout.scale,
+            };
+            if let Some(stats) = p.vitals {
+                canvas.life(stats);
             }
-            .hotbar(p);
+            canvas.hotbar(p);
         }
     }
 
@@ -513,6 +517,7 @@ impl Dashboard {
                 && hint.is_none()
                 && p.chat.until.is_none()
                 && p.message.is_none()
+                && p.vitals.is_none()
                 && p.in_hand.is_none()
                 && p.quick.bindings().next().is_none())
         {
@@ -541,6 +546,9 @@ impl Dashboard {
             size: p.layout.size,
             s: p.layout.scale,
         };
+        if !dashboard && let Some(stats) = p.vitals {
+            canvas.life(stats);
+        }
         if let Some(hint) = hint
             && !open
             && !dashboard

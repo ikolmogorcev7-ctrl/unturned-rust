@@ -11,6 +11,7 @@ pub mod collision;
 pub mod ground;
 pub mod inventory;
 pub mod ladder;
+pub mod life;
 pub mod motion_audio;
 pub mod player;
 pub mod rig;

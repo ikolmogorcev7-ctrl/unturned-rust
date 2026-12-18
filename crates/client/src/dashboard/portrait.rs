@@ -131,6 +131,8 @@ impl Portrait {
                 return Err("Missing skillset icon".into());
             }
         }
+        paint::life::validate(&art.regions)
+            .map_err(|name| format!("Missing or malformed {name}"))?;
         let items = resolve_tiles(&art.regions, catalog)?;
         let mut parts = Vec::new();
         for name in ["vest", "pack"] {
@@ -274,6 +276,9 @@ impl Portrait {
         p.state
             .worn()
             .find_map(|(i, _)| (p.catalog[&i.kind].icon == icon).then_some(i.id))
+    }
+    pub fn has_life(&self) -> bool {
+        self.art.regions.contains_key("life_health")
     }
     pub fn region(&self, name: &str) -> Region {
         self.art.regions[name]

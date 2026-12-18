@@ -61,6 +61,7 @@ struct Manifest {
     definitions: Vec<Source>,
     items: Vec<Binding>,
     ui: BTreeMap<String, u16>,
+    fracture: Option<u16>,
 }
 
 #[derive(Clone, Copy, Debug, Default, serde::Serialize)]
@@ -74,6 +75,8 @@ pub(crate) struct Stats {
 pub(super) struct Sounds {
     items: BTreeMap<DefinitionId, Binding>,
     definitions: Vec<Definition>,
+    fracture: Option<u16>,
+    effect_rng: Rng,
     rng: Rng,
     pub stats: Stats,
 }
@@ -107,6 +110,9 @@ impl Sounds {
             || !(1..=256).contains(&data.definitions.len())
             || !(1..=256).contains(&data.items.len())
             || !data.ui.is_empty()
+            || data
+                .fracture
+                .is_some_and(|i| usize::from(i) >= data.definitions.len())
             || pcm.len() > MAX_BYTES
             || offset > usize::from(u16::MAX) - data.clips.len()
         {
@@ -166,6 +172,8 @@ impl Sounds {
                 items,
                 definitions,
                 rng: Rng::new(0x6974656D),
+                fracture: data.fracture,
+                effect_rng: Rng::new(0x426F6E65),
                 stats: Stats::default(),
             },
             clips,
@@ -200,11 +208,33 @@ impl Sounds {
                 self.rng.range(0.95, 1.05),
             ),
         };
-        let gain = (s.volume * level).clamp(0., 1.);
+        self.submit(s.clip, pitch, s.volume * level, submit);
+    }
+
+    // PlayerLife.breakLegs -> Bones. The effect belongs to the player, with
+    // its own random pitch stream and no item id or inventory dependency.
+    pub fn fracture(&mut self, distance: f32, submit: impl FnOnce(Play) -> bool) {
+        let Some(s) = self
+            .fracture
+            .and_then(|i| self.definitions[usize::from(i)].select(&mut self.effect_rng))
+        else {
+            self.stats.unavailable += 1;
+            return;
+        };
+        self.submit(
+            s.clip,
+            s.pitch,
+            s.volume * attenuation(distance, 0.5, 8.),
+            submit,
+        );
+    }
+
+    fn submit(&mut self, clip: ClipId, pitch: f32, gain: f32, submit: impl FnOnce(Play) -> bool) {
+        let gain = gain.clamp(0., 1.);
         if !gain.is_finite() || gain == 0. {
             self.stats.inaudible += 1;
         } else if submit(Play {
-            clip: s.clip,
+            clip,
             pitch,
             gain,
             pan: 0.,
@@ -265,6 +295,22 @@ mod tests {
             |_| false,
         );
         assert_eq!(sounds.stats.rejected, 1);
+    }
+    #[test]
+    fn fracture_binding_is_optional_checked_and_attenuated() {
+        let mut data = fixture();
+        data.fracture = Some(1);
+        assert!(Sounds::decode(data, &[0; 4], 17).is_err());
+        let mut data = fixture();
+        data.fracture = Some(0);
+        let (mut sounds, _) = Sounds::decode(data, &[0; 4], 17).unwrap();
+        sounds.fracture(4.25, |play| {
+            assert_eq!(play.gain, 0.25);
+            assert_eq!(play.clip, ClipId(17));
+            true
+        });
+        sounds.fracture(8., |_| panic!("out of range"));
+        assert_eq!((sounds.stats.scheduled, sounds.stats.inaudible), (1, 1));
     }
     #[test]
     fn rejects_bad_pcm_offsets_links_and_duplicate_kinds() {

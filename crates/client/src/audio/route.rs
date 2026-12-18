@@ -222,6 +222,14 @@ impl Playback {
             output.as_mut().is_some_and(|output| output.try_play(play))
         })
     }
+    pub(crate) fn fracture(&mut self, distance: f32) {
+        if let Some(sounds) = &mut self.sounds {
+            sounds.fracture(distance, |play| {
+                self.output.as_mut().is_some_and(|o| o.try_play(play))
+            });
+        }
+    }
+
     pub(crate) fn item(&mut self, event: super::ItemEvent, listener: [f32; 3], feet: [f32; 3]) {
         if let Some(sounds) = &mut self.sounds {
             sounds.dispatch(event, listener.into(), feet.into(), |play| {

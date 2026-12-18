@@ -305,7 +305,8 @@ impl App {
         // The dashboard hides the prompt and consumes interaction input.
         // On Yukon the aimed item still had its outline behind the inventory.
         let inventory = self.dashboard.inventory_open();
-        if self.interaction.suspended
+        if !self.life.alive()
+            || self.interaction.suspended
             || (self.dashboard.open() && !inventory)
             || self.resized
             || self.menu.is_open()
