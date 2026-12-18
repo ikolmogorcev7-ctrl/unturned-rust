@@ -1,10 +1,14 @@
 # Зависимости и восстановление рабочего окружения
 
+## Рабочее состояние — 18 декабря 2026
+
+[Передача №1](reports/2026-12-18-lead-handoff.md) содержит контрольные суммы, состав запуска, диагностические каталоги и откат. Действующий комплект `D:/UnturnedRust/releases/pickup-b80bbd5` содержит `native-client.exe`, `player`, `ui`, `inventory` и сценарии запуска. Вне него обязательны сцена и четыре файла звука из таблицы ниже. Откат — `tooltip-6aa0a26`. Для нового кода `5061272` зависимости Cargo не изменились, проверенный EXE из target отличается от установленного. Справочник локальных материалов [здесь](CONTENT_SOURCES.md#корни).
+
 ## Рабочее состояние — 17 декабря 2026
 
-Действующий запуск `D:\UnturnedRust\releases\equipment-870912c\play.cmd`. [Версия и контрольные суммы](reports/2026-12-17-equipment-uv.json). Сохранены equipment-fa686ff, inventory-7f98e1d, inventory-87494ec, inventory-1d50d2c, inventory-1a79375, inventory-005306d, inventory-6f0335d, inventory-7df9d1a, inventory-4277a5a и предыдущие выпуски. Обновлены клиент и inventory. Каталоги player и ui совпадают с equipment-fa686ff. Карта, банк звуков и таблицы поверхностей остаются на своих местах. Новых зависимостей Cargo нет.
+На этом этапе запускался `D:\UnturnedRust\releases\equipment-870912c\play.cmd`. [Версия и контрольные суммы](reports/2026-12-17-equipment-uv.json). Сохранены equipment-fa686ff, inventory-7f98e1d, inventory-87494ec, inventory-1d50d2c, inventory-1a79375, inventory-005306d, inventory-6f0335d, inventory-7df9d1a, inventory-4277a5a и предыдущие выпуски. Обновлены клиент и inventory. Каталоги player и ui совпадают с equipment-fa686ff. Карта, банк звуков и таблицы поверхностей остаются на своих местах. Новых зависимостей Cargo нет.
 
-Для восстановления [выпуска с предметами](reports/2026-12-17-equipment.md) сохранить весь каталог выпуска, inventory-7f98e1d и локальные материалы на D. Рецепт, преобразователь и проверочные данные находятся в `D:\UnturnedRust\agents\agent-1\outputs\holding-d82b57a`. Движения CONTENT-048 хранятся отдельно в `D:\UnturnedRust\agents\agent-2\outputs\motion-048-d82b57a`. При подготовке читается переданный core.masterbundle. Папка «Unturned Ассеты» используется для независимой проверки GLB. Для запуска достаточно готового выпуска и его зависимостей на D.
+Для восстановления [выпуска с предметами](reports/2026-12-17-equipment.md) сохранить весь каталог выпуска, inventory-7f98e1d и локальные материалы на D. Рецепт, преобразователь и проверочные данные находятся в `D:\UnturnedRust\agents\agent-1\outputs\holding-d82b57a`. Движения CONTENT-048 хранятся отдельно в `D:\UnturnedRust\agents\agent-2\outputs\motion-048-d82b57a`. При подготовке читается переданный core.masterbundle. Прежняя папка «Unturned Ассеты» использовалась для проверки GLB. Сейчас для поиска доступен экспорт Unity. Для запуска достаточно готового выпуска и его зависимостей на D.
 
 Базовый профиль версии 2 без equipment.json состоит из inventory.json, inventory.ttf, dashboard.json, dashboard.rgba, glyphs.json и glyphs.r8. [Подготовку шрифта](../tools/local-launch/new-dashboard-font.ps1) вызывает основной скрипт PowerShell 7. Используется альфа-канал из поставленного SDK. Старые профили без ссылки на эти метрики читаются с TTF. Собрать пример inventory_art из native-assets с import-bundles. Для [скрипта](../tools/local-launch/new-inventory-profile.ps1) указать `-Sdk`, `-Items`, новый каталог на D в `-Destination` и полный путь к inventory_art.exe в `-ArtBuilder`. Необязательные `-Name`, `-ProBadge` и `-Skillset` задают карточку. Для проверки присланного изображения использован набор 3. Метаданные Steam, core.masterbundle и файлы SDK только читаются при подготовке. Артефакты и рецепт остаются на D вне Git. При запуске привязать профиль и его SHA-256, как описано в [отчёте](reports/2026-12-17-inventory-items.md).
 
@@ -98,7 +102,8 @@ normal no-default dependency graph не включает engine/Unity decoder/lz
 | Сборки агента | `D:\UnturnedRust\agents\agent-N\target` |
 | Временная распаковка/тесты агента | `D:\UnturnedRust\agents\agent-N\temp` |
 | Изменяемый кэш и результаты агента | `D:\UnturnedRust\agents\agent-N\cache`, `outputs` |
-| Опубликованный проверенный прототип | `D:\UnturnedRust\releases\ladder-9702059` |
+| Проверенный локальный прототип | `D:\UnturnedRust\releases\pickup-b80bbd5` |
+| Сцена Tutorial | `D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json` |
 | Проверенные audio/surface companions запуска | `D:\UnturnedRust\cache\movement-contacts-d4dad7e` |
 | Локальный кэш оригинального контента | `D:\UnturnedRust\cache` |
 | Original Unturned, только чтение | `D:\SteamLibrary\steamapps\common\Unturned` |
@@ -140,11 +145,11 @@ Source mapping/attached3D границы — AUDIO; receipt original-audio-bank.
 Сверять этот раздел с TASKS/PROGRESS и реальным Git HEAD перед продолжением.
 Если факт неясен, читать указанный контракт/реализацию, не заполнять пропуск
 догадкой. Проверка документации не заменяет проверку кода; найденный drift
-исправлять в том же checkpoint. Все источники/outputs/cache остаются на D.
+исправлять в том же checkpoint. Рабочие кэши и outputs остаются на D. Исходные папки рабочего стола читаются на месте.
 
 | Работа | Что уже принято | Что ещё необходимо | Где восстановить точные детали |
 | --- | --- | --- | --- |
-| Персонаж и камера | Локальные player и ui, поколение 504f4a64, девять циклов, семь жестов, две камеры, руки, выбор лица, наклоны, наведение и вход по F | Отдельный комплект №2 не установлен. Управление длительными действиями вне меню ожидает соответствующей функции | [Передача](reports/2026-12-17-lead-handoff-after-ladders.md), [набор анимаций](contracts/ANIMATION_SET_V1.md) |
+| Персонаж и камера | Локальные player и ui, поколение 504f4a64, девять циклов, семь жестов, две камеры, руки, выбор лица, наклоны, наведение и вход по F | Взяты отдельные клипы №2, в том числе Pickup и данные CONTENT-048. Остальные действия и переходы проверять по мере подключения | [Передача](reports/2026-12-17-lead-handoff-after-ladders.md), [набор анимаций](contracts/ANIMATION_SET_V1.md) |
 | Original audio bank/playback | B1 366clips/29definitions/24surfaces; C4 ordinary contacts→source selection→native output, Desktop promoted | Moving attached3D/Unity DSP, remote/swim/vehicle и полный audio parity | AUDIO; client/audio/{route,selection,contacts}.rs; audio-contacts receipt |
 | Sound ground probe | B2A/B policies insideBVH; C4 source-filtered adapter и PRE/POST route | Nativef64 centre/sourcef32 addition, finite terrain/PhysX boundary; gameplay traces остальных original surfaces | AUDIO; COLLISION_SURFACES; motion_audio/ground.rs; client/audio/contacts.rs |
 | Physical surface import | CONTENT006/007; C4 strict6 GUID compiler, verified DAT/graph/identities,49effective records/29included/20excluded | Новые профили и mutable runtime states требуют verified inputs; не угадывать repairs/activation/external parents | cache/surfaces/runtime.rs; audio_inventory/surface_map/runtime{,/compiler}.rs; audio-contacts receipt |
@@ -290,7 +295,7 @@ SDK `[x,y,z]` → `[x,y,-z]`, строки высот и winding меняютс�
 New-player spawn использует `Provider.loadPlayerSpawn`: точка +0.5м по Y;
 это не общий offset для всех телепортаций/сохранений.
 Schema кэша 2 содержит Ladder trigger volumes и stable instance refs. Старый
-schema1 требует повторного импорта. Файл `C:\Users\User\Desktop\Запустить прототип.cmd` вызывает
+schema1 требует повторного импорта. В историческом выпуске 16 декабря команда рабочего стола вызывала
 `D:\UnturnedRust\releases\ladder-9702059\play.cmd` с `--uncapped`, `--character-live`,
 видом с правого плеча и проверкой хешей `player\preview.json` и `ui\player.json`. Нужны
 `D:\UnturnedRust\cache\tutorial-surface-fixes-v1.native-scene.json`, банк звуков

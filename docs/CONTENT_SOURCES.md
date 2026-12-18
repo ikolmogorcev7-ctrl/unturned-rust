@@ -162,6 +162,14 @@ Get-ChildItem -LiteralPath "$assets/Material" -Recurse -File -Filter '*.meta' |
 - Ориентированную коробку брать из BoxCollider на `Item.prefab`, учитывая положение дочернего узла. Для консервов использовать отдельную модель предмета на земле. Для материалов без Equip геометрия тоже берётся из предмета. Правила выбора цели и размещения см. в `Player/PlayerInteract.cs`, `Managers/ItemManager.cs`, `Player/PlayerInventory.cs` и `UI/Player/PlayerDashboardInventoryUI.cs`.
 - В каталоге результатов №2 у `base-motion-044/catalog.json` есть `anim_pickup.json`, действие правой руки на 28 тактов. Взаимодействие с действиями экипировки проверять по `Player/PlayerAnimator.cs` и `Managers/ItemManager.cs`.
 
+## Состояние, содержимое и контрольные записи
+
+От `<SDK>/Assets/Runtime/Assembly-CSharp/Unturned` в ревизии из таблицы корней сверять следующие участки.
+
+- `Inventory/Item.cs`, строки 88–111 и 180–211, и `Managers/ItemManager.cs`, 812 и 881, различают WORLD и выдачу. `Bundles/ItemAsset.cs`, 410–422 и 928–944, задаёт границы состояния. В `<Game>/Bundles/Items/Water/Box_Milk/Box_Milk.dat` строка 11 задаёт `Quality_Max 50`. В остальных 18 определениях локального набора переопределений диапазона не найдено.
+- `Settings/PlayConfigData.cs`, 594–682, задаёт шанс полного состояния, настройки категорий и множители. Выбор режима обучения проверять в `MenuPlayUI.cs` и `Provider.cs`. Содержимое смотреть отдельно в `Bundles/ItemFuelAsset.cs`, 27–37 и 61, `Bundles/ItemRefillAsset.cs`, 244–256, `Bundles/ItemGunAsset.cs`, 351–358. [Правило переноса в профиль](CONTENT_PIPELINE.md#состояние-предметов-на-карте).
+- В `<Port>/session/work/u3-sdk` сохранён проверочный Git SDK. Для сравнения движения автомата и покачивания рук владелец предоставил локальные видео `D:/Видео/2026-12-17 17-31-21.mp4` и `D:/Видео/2026-12-17 18-06-36.mp4`. Оба пути существуют на 18 декабря. Снимки из буфера обмена временны. Проверенные результаты на стороне порта перечислены в [передаче](reports/2026-12-18-lead-handoff.md).
+
 ## Проверки и ограничения снимка
 
 - SHA-256 `<Game>/Bundles/core.masterbundle` равен `a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf`. В `core.masterbundle.manifest` сверены 14 243 пути с учётом регистра, переносов длинных имён и замен расширений `.fbx → .prefab`, `.psd → .png`, `.wav/.mp3/.aiff → .ogg`. Это проверка наличия путей. Содержимое и поведение проверять отдельно.
