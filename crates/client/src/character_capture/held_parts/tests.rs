@@ -553,3 +553,38 @@ fn check_geometry(bank: &HeldBank) {
         "b56090fcedda148eed61b79a48c765c3b5e0c6c474a44f5c1a60135f259db85a"
     );
 }
+
+#[test]
+fn forward_pass_requires_matching_program_source_and_keyword() {
+    let mut pkg = fixture().write();
+    let m = &mut pkg.index["materials"][SURFACE];
+    m["shader"] = json!("{fileID: 4800000, guid: eac0bacdd4b6eae4aadd007a332fc67f, type: 3}");
+    m["mode"] = json!(1);
+    let enabled = |p: &Package| {
+        let bank = p.load(None).unwrap();
+        bank.item(77).unwrap().parts()[0].material.decal_cutout
+    };
+    assert!(!enabled(&pkg));
+    pkg.index["materials"][SURFACE]["forward"] = json!({
+        "shader_id":"2648795551334219967",
+        "shader_sha256":"9a4ab7bb4d73cf790077bdf6f4ec500bd0b27ff231e48503f32ea0ec8b865487",
+        "keywords":["_ALPHATEST_ON"], "source_sha256":"a".repeat(64)
+    });
+    assert!(enabled(&pkg));
+    for (field, bad) in [
+        ("/forward/shader_id", json!("1")),
+        ("/forward/shader_sha256", json!("1".repeat(64))),
+        ("/forward/source_sha256", json!("b".repeat(64))),
+        ("/forward/keywords", json!(["_EMISSION"])),
+        ("/forward/keywords", json!(["_ALPHATEST_ON", "_EMISSION"])),
+        ("/shader", json!("unrecognized")),
+        ("/texture", Value::Null),
+        ("/mode", json!(0)),
+    ] {
+        let path = format!("/materials/{SURFACE}{field}");
+        let good = std::mem::replace(pkg.index.pointer_mut(&path).unwrap(), bad);
+        assert!(pkg.load(None).is_err(), "{field}");
+        *pkg.index.pointer_mut(&path).unwrap() = good;
+    }
+    assert!(enabled(&pkg));
+}

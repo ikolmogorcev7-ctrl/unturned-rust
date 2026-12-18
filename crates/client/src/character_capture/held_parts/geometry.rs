@@ -33,6 +33,7 @@ pub struct Material {
     pub mode: u8,
     pub cutoff: f32,
     pub shader: String,
+    pub(crate) decal_cutout: bool,
 }
 pub struct Part {
     pub node: u8,
@@ -118,6 +119,7 @@ impl Loader<'_> {
             offset: m.offset,
             mode: m.mode,
             cutoff: m.cutoff,
+            decal_cutout: m.forward.is_some(),
             shader: m.shader.clone(),
         })?;
         self.materials[j] = Some(a.clone());

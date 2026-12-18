@@ -148,6 +148,33 @@ pub(super) struct Surface {
     pub cutoff: f32,
     pub shader: String,
     pub source_sha256: String,
+    pub forward: Option<ForwardCutout>,
+}
+
+/// Issued by the offline material audit. Bare shader names and export GUIDs
+/// cannot identify a program or its keyword variant.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct ForwardCutout {
+    pub shader_id: String,
+    pub shader_sha256: String,
+    pub keywords: [String; 1],
+    pub source_sha256: String,
+}
+
+impl ForwardCutout {
+    pub fn applies_to(&self, m: &Surface) -> bool {
+        // GPU-056 checked the serialized shader object and all 328 payloads.
+        // This permits only the Forward base-color and alpha-test operation.
+        self.shader_id == "2648795551334219967"
+            && self.shader_sha256
+                == "9a4ab7bb4d73cf790077bdf6f4ec500bd0b27ff231e48503f32ea0ec8b865487"
+            && self.keywords[0] == "_ALPHATEST_ON"
+            && self.source_sha256 == m.source_sha256
+            && m.shader == "{fileID: 4800000, guid: eac0bacdd4b6eae4aadd007a332fc67f, type: 3}"
+            && m.mode == 1
+            && m.texture.is_some()
+    }
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

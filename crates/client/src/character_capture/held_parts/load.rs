@@ -153,7 +153,8 @@ fn preflight(h: &Index, index_len: usize) -> Result<()> {
                 && m.mode <= 1
                 && (0.0..=1.0).contains(&m.cutoff)
                 && !m.shader.is_empty()
-                && m.shader.len() <= 256,
+                && m.shader.len() <= 256
+                && m.forward.as_ref().is_none_or(|f| f.applies_to(m)),
             "held surface",
         )?;
     }

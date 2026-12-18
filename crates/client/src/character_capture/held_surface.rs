@@ -59,6 +59,7 @@ pub struct SurfaceMaterial {
     pub cutoff: f32,
     /// Opaque source identity, including shaders without a known implementation.
     pub shader: String,
+    pub(crate) decal_cutout: bool,
 }
 
 /// Both offsets are relative to the owning item. The indices already
@@ -327,6 +328,7 @@ impl<'a> Plan<'a> {
                 offset: m.offset,
                 mode: m.mode,
                 cutoff: m.cutoff,
+                decal_cutout: m.decal_cutout,
                 shader,
             });
         }

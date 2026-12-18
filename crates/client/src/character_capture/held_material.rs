@@ -21,6 +21,10 @@ const HAS_MIPS: u32 = 32;
 const SPECULAR: &str = "{fileID: 45, guid: 0000000000000000f000000000000000, type: 0}";
 const METALLIC: &str = "{fileID: 46, guid: 0000000000000000f000000000000000, type: 0}";
 
+// Preserve the distinction from built-in Specular for future stencil passes.
+// The high bit of the low word belongs to our wire format, not a Unity fileID.
+pub(crate) const DECAL_CUTOUT: u32 = 0x802d;
+
 /// Storage buffer element. Family zero is unclassified, not a Standard fallback.
 /// The original shader reference and texture transform stay in HeldSurface.
 #[repr(C, align(16))]
@@ -108,6 +112,7 @@ impl HeldMaterial {
             family: match m.shader.as_str() {
                 SPECULAR => 45,
                 METALLIC => 46,
+                _ if m.decal_cutout => DECAL_CUTOUT,
                 _ => 0,
             },
         };

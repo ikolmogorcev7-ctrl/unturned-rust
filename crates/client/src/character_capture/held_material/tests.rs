@@ -89,7 +89,8 @@ impl Sheet<'_> {
     fn sample(&self, m: &HeldMaterial, uv: [f32; 2], vertex_color: [f32; 4]) -> Sample {
         let t = self.level_zero(m, uv);
         let rgba = std::array::from_fn(|i| t[i] * m.color[i]);
-        let known = matches!(m.family, 45 | 46);
+        let known = matches!(m.family, 45 | 46)
+            || (m.family == DECAL_CUTOUT && m.mode == 1 && m.flags & TEXTURED != 0);
         Sample {
             rgba,
             vertex_color,
@@ -116,6 +117,7 @@ fn material() -> SurfaceMaterial {
         mode: 0,
         cutoff: 0.5,
         shader: SPECULAR.into(),
+        decal_cutout: false,
     }
 }
 
@@ -532,6 +534,56 @@ fn local_material_reference() {
         for srgb_view in [false, true] {
             let report = audit(&surface, r, &control[8..], srgb_view);
             println!("side={side} srgb_view={srgb_view} {report:?}");
+        }
+    }
+}
+
+#[test]
+#[ignore = "audited local Forward material manifest and original textures"]
+fn local_forward_cutout_reference() {
+    let dir = std::env::var_os("NATIVE_FORWARD_BUNDLE").unwrap();
+    let bank = HeldBank::load(
+        &Path::new(&dir).join("held.json"),
+        "dafac643817ddc77169708d7f973f803fc67d8af36d426bb111236c453eb7397",
+        None,
+    )
+    .unwrap();
+    for side in [256, 512] {
+        let surface = HeldSurface::prepare(&bank, None, side).unwrap();
+        let table = HeldMaterials::prepare(&surface).unwrap();
+        let rows = table.records();
+        assert_eq!(surface.ranges().len(), 169);
+        assert!(rows.iter().all(|m| m.family != 0));
+        assert_eq!(rows.iter().filter(|m| m.family == DECAL_CUTOUT).count(), 1);
+        let object = surface.item(1708).unwrap();
+        let material = rows[object.parts[0].material as usize];
+        assert_eq!(
+            (material.family, material.mode, material.flags),
+            (DECAL_CUTOUT, 1, 35)
+        );
+        assert_eq!(material.cutoff, 0.5);
+        assert_eq!(material.rect[2..], [2, 2]);
+        for srgb_view in [true, false] {
+            let sheet = Sheet {
+                bytes: surface.rgba(),
+                side: side.into(),
+                srgb_view,
+            };
+            for uv in [[0.5, 0.5], [1.5, 0.5], [0.5, 1.5], [1.5, 1.5]] {
+                let v = sheet.sample(&material, uv, [0.; 4]);
+                assert!(v.known && !v.clipped);
+                assert_eq!(v.rgba[3], 1.);
+                if uv == [0.5, 0.5] {
+                    for (a, b) in v.rgba.into_iter().zip([0.194618, 0.114435, 0.084376, 1.]) {
+                        assert!((a - b).abs() < 0.000002, "{a} vs {b}");
+                    }
+                }
+                for alpha in [0.5, 0.5_f32.next_down()] {
+                    let mut edge = material;
+                    edge.color[3] = alpha;
+                    assert_eq!(sheet.sample(&edge, uv, [0.; 4]).clipped, alpha < 0.5);
+                }
+            }
         }
     }
 }

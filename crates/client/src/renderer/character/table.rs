@@ -131,7 +131,7 @@ pub(super) fn validate(data: &[u8], prefix: usize, count: usize) -> Result<()> {
             || (flags != 0 && (flags & !63 != 0 || flags & 3 != 3 || !rect(region)))
             || mode > 1
             || !(0.0..=1.0).contains(&f32::from_bits(cutoff))
-            || !matches!(family, 45 | 46)
+            || !matches!((family, mode, flags & 1), (45 | 46, _, _) | (0x802d, 1, 1))
             || words(&row[16..])
                 .iter()
                 .any(|&v| !(0.0..=1.0).contains(&f32::from_bits(v)))
@@ -197,6 +197,19 @@ mod tests {
             .flat_map(u32::to_ne_bytes)
             .collect()
     }
+    #[test]
+    fn decal_pass_requires_verified_family_texture_and_cutout() {
+        let mut bytes = stream();
+        let family = 0x802du32;
+        bytes[60..64].copy_from_slice(&family.to_ne_bytes());
+        validate(&bytes, 96, 3).unwrap();
+        for (word, value) in [(15, family + 1), (13, 0), (12, 0)] {
+            let mut bad = bytes.clone();
+            bad[word * 4..word * 4 + 4].copy_from_slice(&value.to_ne_bytes());
+            assert!(validate(&bad, 96, 3).is_err());
+        }
+    }
+
     #[test]
     fn validates_guarded_table_before_device_access() {
         let bytes = stream();

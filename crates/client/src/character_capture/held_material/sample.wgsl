@@ -70,6 +70,7 @@ fn held_level_zero(sheet: texture_2d<f32>, m: HeldMaterial, uv_px: vec2<f32>, sr
 fn held_sample(sheet: texture_2d<f32>, m: HeldMaterial, uv_px: vec2<f32>,
                vertex_color: vec4<f32>, srgb_view: bool) -> HeldSample {
     let rgba = held_level_zero(sheet, m, uv_px, srgb_view) * m.color;
-    let known = m.family == 45u || m.family == 46u;
+    let decal = m.family == 0x802du && m.mode == 1u && (m.flags & HELD_TEXTURED) != 0u;
+    let known = m.family == 45u || m.family == 46u || decal;
     return HeldSample(rgba, vertex_color, known, known && m.mode == 1u && rgba.a < m.cutoff);
 }
