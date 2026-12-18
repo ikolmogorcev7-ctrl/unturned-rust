@@ -29,6 +29,15 @@ struct Metrics {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+struct Typography {
+    line_height: f32,
+    source_padding: f32,
+    italic_shear: f32,
+    pairs: Vec<(char, char, f32)>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Face {
     schema: u8,
     sha256: String,
@@ -42,6 +51,7 @@ struct Face {
     shadow_dilate: f32,
     shadow_ratio: f32,
     glyphs: Vec<Metrics>,
+    typography: Option<Typography>,
 }
 
 impl Face {
@@ -76,6 +86,23 @@ impl Face {
                         && y.checked_add(h).is_some_and(|v| v <= ROWS)
                 }
         }) && (32..=126).all(|code| seen.contains(&code))
+            && self.typography.as_ref().is_none_or(|t| {
+                // Fixed 32 KiB manifest cap is enforced before deserializing. One
+                // unique record per ordered pair, referencing the loaded face only.
+                let mut keys = std::collections::BTreeSet::new();
+                let advances: std::collections::BTreeMap<_, _> =
+                    self.glyphs.iter().map(|g| (g.code, g.advance)).collect();
+                (0.5..=2.).contains(&(t.line_height / self.point_size))
+                    && (self.padding as f32..=128.).contains(&t.source_padding)
+                    && (0.0..=1.).contains(&t.italic_shear)
+                    && t.pairs.iter().all(|&(left, right, amount)| {
+                        keys.insert((left, right))
+                            && seen.contains(&u32::from(right))
+                            && advances.get(&u32::from(left)).is_some_and(|step| {
+                                amount.abs() <= self.point_size && amount + step > 0.
+                            })
+                    })
+            })
     }
 }
 
@@ -115,9 +142,25 @@ impl Font {
         let pad = face.padding as f32;
         self.baseline = baseline * unit;
         self.line_box = (face.ascent - face.descent) * unit;
-        // LiberationSans.asset, m_FaceInfo lineHeight / pointSize. The
-        // packed distance sheet predates storage of interline spacing.
+        // Legacy sheets store neither the line height nor ordered pairs.
         self.line_step = BASE_SIZE * (102.341_31 / 89.);
+        self.point_size = face.point_size;
+        self.spacing = face.spacing;
+        self.padding = pad;
+        self.pairs.clear();
+        self.italic_shear = 0.;
+        self.source_padding = pad;
+        if let Some(t) = face.typography {
+            self.line_step = t.line_height * unit;
+            self.italic_shear = t.italic_shear;
+            self.source_padding = t.source_padding;
+            self.pairs
+                .extend(t.pairs.into_iter().map(|(a, b, x)| ((a, b), x)));
+        }
+        // Keep the coverage fallback in the same point units for mixed runs.
+        for glyph in self.glyphs.values_mut() {
+            glyph.raw_advance = glyph.advance / unit;
+        }
         self.shadow_y = face.shadow_offset * face.shadow_ratio * face.gradient * unit;
         self.shadow_expand = face.shadow_dilate * face.shadow_ratio * 0.25;
         for m in face.glyphs {
@@ -127,6 +170,7 @@ impl Font {
                 Glyph {
                     region: [x, y + top, w, h],
                     // TMP normalSpacingOffset is in hundredths of an em.
+                    raw_advance: m.advance,
                     advance: m.advance * unit + face.spacing * BASE_SIZE * 0.01,
                     offset: [(m.bearing[0] - pad) * unit, (-m.bearing[1] - pad) * unit],
                     texel_size: unit,
@@ -165,6 +209,7 @@ mod tests {
             shadow_offset: 0.15,
             shadow_dilate: 0.15,
             shadow_ratio: 0.92,
+            typography: None,
             glyphs: (32..=126)
                 .map(|code| Metrics {
                     code,
@@ -175,6 +220,32 @@ mod tests {
                 .collect(),
         };
         assert!(face.valid());
+        let mut t = Typography {
+            line_height: 102.,
+            source_padding: 41.,
+            italic_shear: 0.35,
+            pairs: vec![('A', 'V', -3.)],
+        };
+        face.typography = Some(t);
+        assert!(face.valid());
+        t = face.typography.take().unwrap();
+        for bad in [
+            ('A', 'V', -1.),
+            ('A', 'B', -30.),
+            ('è', 'A', 1.),
+            ('X', 'è', 1.),
+            ('Z', 'X', f32::NAN),
+        ] {
+            t.pairs.push(bad);
+            face.typography = Some(t);
+            assert!(!face.valid());
+            t = face.typography.take().unwrap();
+            t.pairs.pop();
+        }
+        t.source_padding = 9.;
+        face.typography = Some(t);
+        assert!(!face.valid());
+        face.typography = None;
         face.glyphs[1].region[0] = u32::MAX;
         assert!(!face.valid());
         face.glyphs[1].region[0] = 0;

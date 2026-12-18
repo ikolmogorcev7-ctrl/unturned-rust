@@ -12,6 +12,7 @@ use crate::{
     },
 };
 
+mod card_label;
 mod column;
 mod hotbar;
 mod icons;
@@ -43,7 +44,7 @@ fn foreground() -> Ink {
 struct TextStyle {
     tracking: f32,
     outlined: bool,
-    fractional: bool,
+    italic: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -110,38 +111,56 @@ impl Canvas<'_> {
         // A single baseline and a fractional pen for the whole run. Rounding
         // the corner of each bounding box gives letters different baselines.
         let baseline = r.y + r.height * 0.5 + self.font.baseline * zoom;
-        let baseline = if style.fractional {
-            baseline
-        } else {
-            baseline.round()
-        };
+        let baseline = baseline.round();
         for c in msg.chars() {
             let g = self.font.get(c);
             if x + g.advance * zoom > r.x + r.width + 0.5 {
                 break;
             }
-            if g.region[2] > 0 {
-                let b = rect(
-                    x + g.offset[0] * zoom,
-                    baseline + g.offset[1] * zoom,
-                    g.region[2] as f32 * zoom * g.texel_size,
-                    g.region[3] as f32 * zoom * g.texel_size,
-                );
-                let mut draw = sprite(self.size, area(b), g.region, color, 0.);
-                if g.distance_scale > 0. {
-                    if style.outlined {
-                        // One source texel of baseline adjustment for the
-                        // outlined face, independent of resolution.
-                        draw[1] = (b.y - g.texel_size * zoom).to_bits();
-                        draw[11] = (-5f32).to_bits();
-                    } else {
-                        draw[11] = (-4f32).to_bits();
-                    }
-                    draw[10] = (g.distance_scale * zoom).to_bits();
-                }
-                self.list.push(draw);
-            }
+            self.letter(c, [x, baseline], color, zoom, style);
             x += g.advance * zoom + style.tracking;
+        }
+    }
+    fn letter(
+        &mut self,
+        c: char,
+        [x, baseline]: [f32; 2],
+        color: Ink,
+        zoom: f32,
+        style: TextStyle,
+    ) {
+        let g = self.font.get(c);
+        if g.region[2] > 0 {
+            let b = rect(
+                x + g.offset[0] * zoom,
+                baseline + g.offset[1] * zoom,
+                g.region[2] as f32 * zoom * g.texel_size,
+                g.region[3] as f32 * zoom * g.texel_size,
+            );
+            let mut draw = sprite(self.size, area(b), g.region, color, 0.);
+            if g.distance_scale > 0. {
+                if style.italic {
+                    // TMP shears around the source quad, while our atlas
+                    // stores only its inner SDF pixels (CONTENT-071).
+                    let unit = g.texel_size * zoom;
+                    let pivot = (g.region[3] as f32 * 0.5 - self.font.padding
+                        + self.font.source_padding)
+                        * unit;
+                    let shear = self.font.italic_shear;
+                    draw[0] = (b.x + shear * (-g.offset[1] * zoom - pivot)).to_bits();
+                    draw[17] = (-shear * b.height).to_bits();
+                }
+                if style.outlined {
+                    // One source texel of baseline adjustment for the
+                    // outlined face, independent of resolution.
+                    draw[1] = (b.y - g.texel_size * zoom).to_bits();
+                    draw[11] = (-5f32).to_bits();
+                } else {
+                    draw[11] = (-4f32).to_bits();
+                }
+                draw[10] = (g.distance_scale * zoom).to_bits();
+            }
+            self.list.push(draw);
         }
     }
     fn shaded(&mut self, r: Rect, msg: &str, ink: Ink, zoom: f32, align: f32) {

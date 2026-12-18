@@ -34,6 +34,8 @@ mod character;
 // off centre. Use the high end of the SDK slider (OptionsSettings.cs:90-127).
 pub(crate) const PLAYER_FOV: f32 = 100.;
 
+#[path = "renderer/card_text.rs"]
+pub(crate) mod card_text;
 #[cfg(test)]
 #[path = "renderer/character_gpu_tests.rs"]
 mod character_gpu_tests;

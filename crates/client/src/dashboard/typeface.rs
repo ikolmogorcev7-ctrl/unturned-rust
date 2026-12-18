@@ -9,6 +9,7 @@ pub(super) struct Glyph {
     pub region: Region,
     pub offset: [f32; 2],
     pub advance: f32,
+    raw_advance: f32,
     pub texel_size: f32,
     pub distance_scale: f32,
 }
@@ -21,6 +22,13 @@ pub(super) struct Font {
     pub line_step: f32,
     pub shadow_y: f32,
     pub shadow_expand: f32,
+    point_size: f32,
+    spacing: f32,
+    pairs: BTreeMap<(char, char), f32>,
+    // Packed and original SDF padding differ. Keep both in font units.
+    pub padding: f32,
+    pub source_padding: f32,
+    pub italic_shear: f32,
 }
 
 pub(super) fn item_letter(c: char) -> bool {
@@ -35,6 +43,20 @@ impl Font {
     pub fn get(&self, c: char) -> &Glyph {
         self.glyphs.get(&c).unwrap_or(&self.glyphs[&'?'])
     }
+    pub fn metrics(
+        &self,
+    ) -> crate::renderer::card_text::Metrics<
+        impl Fn(char) -> Option<f32> + '_,
+        impl Fn(char, char) -> f32 + '_,
+    > {
+        crate::renderer::card_text::Metrics {
+            point_size: self.point_size,
+            spacing: self.spacing,
+            advance: |c| Some(self.get(c).raw_advance),
+            pair: |l, r| self.pairs.get(&(l, r)).copied().unwrap_or_default(),
+        }
+    }
+
     pub fn width(&self, text: &str, scale: f32) -> f32 {
         text.chars().map(|c| self.get(c).advance * scale).sum()
     }
@@ -82,6 +104,7 @@ impl Font {
                 region: [0; 4],
                 offset: [0.; 2],
                 advance: font.h_advance(id) * 0.5,
+                raw_advance: font.h_advance(id) * 0.5,
                 texel_size: 0.5,
                 distance_scale: 0.,
             };
@@ -129,6 +152,12 @@ impl Font {
             line_step: 18.,
             shadow_y: 1.,
             shadow_expand: 0.,
+            point_size: 12.,
+            spacing: 0.,
+            pairs: BTreeMap::new(),
+            padding: 0.,
+            source_padding: 0.,
+            italic_shear: 0.,
         })
     }
 }

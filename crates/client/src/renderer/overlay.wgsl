@@ -61,6 +61,11 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
     }
     let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
     var p = item.rect.xy + corner * item.rect.zw;
+    // A slanted distance glyph has the same atlas bounds and advance.
+    // Word 17 is the horizontal top-to-bottom offset in screen pixels.
+    if item.settings.w == -4.0 {
+        p.x += corner.y * bitcast<f32>(item.glyphs[1].y);
+    }
     if item.settings.w == -5.0 {
         // The compact atlas keeps just the inner part of the SDF.
         // Expand only tooltip geometry, without changing its UV bounds.
@@ -252,7 +257,9 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
         return tooltip_color(offset_px);
     }
     if item.settings.w == -4.0 {
-        let distance = textureSampleLevel(atlas, atlas_sampler, sprite_uv(offset_px), 0, 0.0).a;
+        let skew = bitcast<f32>(item.glyphs[1].y) * (offset_px.y / item.rect.w);
+        let sample_px = vec2<f32>(offset_px.x - skew, offset_px.y);
+        let distance = textureSampleLevel(atlas, atlas_sampler, sprite_uv(sample_px), 0, 0.0).a;
         let edge = distance - 0.5 + bitcast<f32>(item.glyphs[1].x);
         let opacity = clamp(edge * item.settings.z + 0.5, 0.0, 1.0);
         return vec4<f32>(item.color.rgb, item.color.a * opacity);

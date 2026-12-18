@@ -4,9 +4,23 @@ use super::*;
 use layout::rect;
 use winit::keyboard::KeyCode;
 
+// Verified static description extensions. They never authorize an action
+// or modify simulated effects. Dynamic values still come from the item.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(super) struct CardNote {
+    pub text: String,
+    #[serde(default)]
+    pub warning: bool,
+    #[serde(default)]
+    pub gap_after: bool,
+}
+
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Details {
+    #[serde(default)]
+    pub notes: Vec<CardNote>,
     pub category: String,
     pub description: String,
     pub usable: bool,
@@ -98,7 +112,13 @@ impl Details {
             !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
         }) && self.fill_label.as_ref().is_none_or(|s| {
             !s.trim().is_empty() && s.len() <= 32 && !s.chars().any(char::is_control)
-        }) && self.category.len() <= 32
+        }) && self.notes.len() <= 16
+            && self.notes.iter().all(|note| {
+                !note.text.trim().is_empty()
+                    && note.text.len() <= 128
+                    && !note.text.chars().any(char::is_control)
+            })
+            && self.category.len() <= 32
             && self.description.len() <= 256
             && !self
                 .description
@@ -382,6 +402,31 @@ impl CardAction {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn supplemental_lines_are_bounded_and_display_only() {
+        let mut d = Details::default();
+        for _ in 0..16 {
+            d.notes.push(CardNote {
+                text: "A".repeat(128),
+                warning: true,
+                gap_after: false,
+            });
+        }
+        assert!(d.valid());
+        assert_eq!(d.stats(0).count(), 0);
+        d.notes.push(CardNote {
+            text: "line".into(),
+            warning: false,
+            gap_after: true,
+        });
+        assert!(!d.valid());
+        d.notes.pop();
+        for text in ["  ".into(), "x\ny".into(), "è".repeat(65)] {
+            d.notes[0].text = text;
+            assert!(!d.valid());
+        }
+    }
+
     #[test]
     fn card_order_and_mold_follow_the_definition_even_when_the_penalty_rounds_to_zero() {
         let mut d = Details {

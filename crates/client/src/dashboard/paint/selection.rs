@@ -1,5 +1,6 @@
 //! Layout and actions share the same rectangles in details::Card.
 use super::*;
+use card_label::{Label, Role};
 
 impl Canvas<'_> {
     pub(super) fn selection(
@@ -41,23 +42,7 @@ impl Canvas<'_> {
                 1.,
             );
         }
-        let name = rect(
-            b.x + 5. * s,
-            b.y + b.height - 70. * s,
-            b.width - 10. * s,
-            70. * s,
-        );
-        let zoom = (20. / 12_f32).min(name.width / self.font.width(&entry.name, s));
-        self.shaded(name, &entry.name, entry.rarity().ink(), zoom, 0.5);
-        if let Some(hotkey) = p.hotkey_hint(id) {
-            self.shaded(
-                rect(b.x + 5. * s, b.y + 5. * s, b.width - 15. * s, 20. * s),
-                &format!("Hotkey: {hotkey}"),
-                GOLD,
-                1.,
-                1.,
-            );
-        }
+        self.heading(b, entry, p.hotkey_hint(id));
         let [mut info, actions] = p.card_scroll.views;
         let start = self.list.len();
         let initial = info.area(card.info);
@@ -85,12 +70,33 @@ impl Canvas<'_> {
                     p.cursor
                         .is_some_and(|c| view.mask.contains(c) && b.contains(c)),
                 );
-                self.title(b, text.label(), GOLD);
+                let caption = Label::plain(format_args!("{}", text.label()), GOLD);
+                self.card_label(inset(b, 5. * s), &caption, Role::Action);
             }
         }
         clips.push(start..self.list.len(), area(view.mask), 0.)?;
         self.card_bar(view, p.cursor, p.card_scroll.bar_pressed(1));
         Ok(info)
+    }
+
+    fn heading(&mut self, b: Rect, entry: &Entry, hotkey: Option<&str>) {
+        let s = self.s;
+        let name = rect(
+            b.x + 5. * s,
+            b.y + b.height - 70. * s,
+            b.width - 10. * s,
+            70. * s,
+        );
+        let title = Label::plain(format_args!("{}", entry.name), entry.rarity().ink());
+        self.card_label(name, &title, Role::Name);
+        if let Some(hotkey) = hotkey {
+            let hint = Label::plain(format_args!("Hotkey: {hotkey}"), GOLD);
+            self.card_label(
+                rect(b.x + 10. * s, b.y + 8. * s, b.width - 20. * s, 24. * s),
+                &hint,
+                Role::Hint,
+            );
+        }
     }
 
     fn card_bar(&mut self, view: card_scroll::Area, cursor: Option<[f32; 2]>, pressed: bool) {
@@ -111,85 +117,75 @@ impl Canvas<'_> {
         }
     }
 
-    fn body_text(&mut self, line: Rect, text: &str, ink: Ink) {
-        self.shaded_run(
-            line,
-            text,
-            ink,
-            1.,
-            0.,
-            TextStyle {
-                fractional: true,
-                ..Default::default()
-            },
-        );
-    }
-
-    // Emit complete glyphs and shadows. Both passes share the same scissor.
+    // One label per logical paragraph. A single run spans the number and
+    // its qualifier, so changing the colour never restarts spacing.
     fn description(&mut self, info: Rect, entry: &Entry, item: Item) -> f32 {
         let d = &entry.details;
         let s = self.s;
         let step = self.font.line_step;
         let height = self.font.line_box;
-        let mut rows = 0;
+        let mut rows = 0usize;
         let mut skip = false;
-        let mut next = |separate: bool| {
-            rows += i32::from(skip);
-            let line = rect(
+        let mut next = |separate: bool, label: Label| {
+            rows += usize::from(skip);
+            let area = rect(
                 info.x + 5. * s,
                 info.y + (3. + rows as f32 * step) * s,
                 info.width - 10. * s,
                 height * s,
             );
-            rows += 1;
+            rows += self.card_label(area, &label, Role::Body);
             skip = separate;
-            line
         };
         if !d.category.is_empty() {
-            self.body_text(
-                next(true),
-                &format!("{:?} {}", entry.rarity(), d.category),
-                entry.rarity().ink(),
+            next(
+                true,
+                Label::plain(
+                    format_args!("{:?} {}", entry.rarity(), d.category),
+                    entry.rarity().ink(),
+                ),
             );
         }
         let neutral = portrait::ink([180; 3]);
         let positive = portrait::ink([255, 175, 0]);
         let negative = portrait::ink([191, 31, 31]);
-        let width = info.width - 10. * s;
-        let mut description = d.description.as_str();
-        while !description.is_empty() {
-            let (line, rest) = self.body_split(description, width);
-            self.body_text(next(rest.is_empty()), line, neutral);
-            description = rest;
+        if !d.description.is_empty() {
+            next(true, Label::rich(&d.description, neutral));
         }
         if let Some(value) = entry.quality(item) {
-            self.body_text(
-                next(true),
-                &format!("Quality: {value}%"),
-                column::quality(value),
+            next(
+                true,
+                Label::plain(format_args!("Quality: {value}%"), column::quality(value)),
             );
         }
         if let Some(label) = &d.fill_label {
             let percent = item.fill_percent;
-            self.body_text(next(true), &format!("{label}: {percent}%"), GOLD);
+            next(
+                true,
+                Label::plain(format_args!("{label}: {percent}%"), GOLD),
+            );
         }
         let drink = entry.definition.flask.and_then(|flask| {
-            self.body_text(
-                next(true),
-                &format!("Water: {}", refill::label(item.water)),
-                neutral,
+            next(
+                true,
+                Label::plain(
+                    format_args!("Water: {}", refill::label(item.water)),
+                    neutral,
+                ),
             );
             let mut water = item.water;
             water.take_drink(flask.clean_water)
         });
         let seconds = d.warmth_seconds();
         if seconds > 0 {
-            self.stat(
-                next(false),
-                "Provides Warmth: ",
-                &format!("{seconds} s"),
-                neutral,
-                positive,
+            next(
+                false,
+                Label::stat(
+                    "Provides Warmth: ",
+                    format_args!("{seconds} s"),
+                    neutral,
+                    positive,
+                ),
             );
         }
         let effects = drink
@@ -204,48 +200,22 @@ impl Canvas<'_> {
         for (label, value, harmful) in d.stats(item.quality).chain(effects) {
             let tint = if harmful { negative } else { positive };
             if value == 0 {
-                let mut rest = label;
-                while !rest.is_empty() {
-                    let (line, tail) = self.body_split(rest, width);
-                    self.body_text(next(false), line, tint);
-                    rest = tail;
-                }
+                next(false, Label::plain(format_args!("{label}"), tint));
             } else {
-                self.stat(next(false), label, &value.to_string(), neutral, tint);
+                next(
+                    false,
+                    Label::stat(label, format_args!("{value}"), neutral, tint),
+                );
             }
         }
-        6. + height + (rows - 1).max(0) as f32 * step
-    }
-
-    fn body_split<'a>(&self, text: &'a str, width: f32) -> (&'a str, &'a str) {
-        let mut end = 0;
-        let mut pen = 0.;
-        let mut space = None;
-        for (i, c) in text.char_indices() {
-            if c == ' ' && i > 0 {
-                space = Some(i);
-            }
-            pen += self.font.get(c).advance * self.s;
-            if pen > width && end > 0 {
-                end = space.unwrap_or(end);
-                break;
-            }
-            end = i + c.len_utf8();
+        for note in &d.notes {
+            let ink = if note.warning { negative } else { neutral };
+            next(
+                note.gap_after,
+                Label::plain(format_args!("{}", note.text), ink),
+            );
         }
-        (&text[..end], text[end..].trim_start())
-    }
-    fn stat(&mut self, line: Rect, label: &str, value: &str, neutral: Ink, tint: Ink) {
-        self.body_text(line, label, neutral);
-        let advance = self.font.width(label, self.s);
-        self.body_text(
-            Rect {
-                x: line.x + advance,
-                width: line.width - advance,
-                ..line
-            },
-            value,
-            tint,
-        );
+        6. + height + rows.saturating_sub(1) as f32 * step
     }
 }
 
@@ -378,3 +348,6 @@ fn local_card_rich_text_uses_the_captured_palette_for_each_run() {
         ],
     );
 }
+
+#[cfg(test)]
+mod geometry;
