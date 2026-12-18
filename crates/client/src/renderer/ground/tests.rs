@@ -115,7 +115,7 @@ fn item(id: u32, kind: u16, x: f32) -> GroundItem {
     GroundItem {
         id,
         kind,
-        yaw: 0.,
+        rotation: glam::Quat::IDENTITY,
         position: [x, 0., 0.5],
     }
 }

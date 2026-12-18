@@ -24,13 +24,10 @@ fn vs_main(
     @location(2) uv: vec2<f32>,
     @location(3) texture_index: f32,
     @location(4) origin: vec3<f32>,
-    @location(5) yaw: vec2<f32>,
+    @location(5) rotation: vec4<f32>,
 ) -> VertexOut {
-    let relative = vec3<f32>(
-        yaw.y * position.x + yaw.x * position.z,
-        position.y,
-        yaw.y * position.z - yaw.x * position.x,
-    );
+    let twice_cross = 2.0 * cross(rotation.xyz, position);
+    let relative = position + rotation.w * twice_cross + cross(rotation.xyz, twice_cross);
     let clip = camera.view_projection * vec4<f32>(origin + relative, 1.0);
     return VertexOut(clip, color, uv, i32(texture_index), relative, camera.light);
 }

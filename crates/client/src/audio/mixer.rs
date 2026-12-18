@@ -144,6 +144,22 @@ impl ClipBank {
             bytes,
         })
     }
+    /// Keep the movement bank's existing 32 MiB cap. The optional checked
+    /// interaction bank adds at most 16 MiB without a second output stream.
+    pub(super) fn with_interactions(self, extra: Vec<PcmClip>) -> Result<Self, String> {
+        let additional = Self::new(extra)?;
+        if additional.bytes > super::interactions::MAX_BYTES
+            || self.len() + additional.len() > MAX_CLIPS
+        {
+            return Err("Combined audio bank exceeds clip or interaction budget".into());
+        }
+        let mut clips = self.clips.into_vec();
+        clips.extend(additional.clips.into_vec());
+        Ok(Self {
+            bytes: self.bytes + additional.bytes,
+            clips: clips.into_boxed_slice(),
+        })
+    }
     pub(crate) fn len(&self) -> usize {
         self.clips.len()
     }

@@ -21,7 +21,9 @@ pub struct Shape {
 pub struct Body {
     pub id: ItemId,
     pub base: Vec3,
-    pub yaw: f32,
+    /// Immutable spawn anchor used by world audio, independent of the moving mesh.
+    pub anchor: Vec3,
+    pub rotation: Quat,
     pub pivot: Vec3,
     pub visual: Vec3,
     center: Vec3,
@@ -31,19 +33,26 @@ pub struct Body {
 
 impl Shape {
     pub fn at(self, id: ItemId, base: Vec3, yaw: f32) -> Body {
-        let turn = Quat::from_rotation_y(yaw);
+        self.placed(id, base, Quat::from_rotation_y(yaw))
+    }
+
+    fn placed(self, id: ItemId, base: Vec3, turn: Quat) -> Body {
         Body {
             id,
             base,
-            yaw,
+            anchor: base,
+            rotation: turn,
             pivot: base + turn * self.pivot,
-            visual: base + Vec3::Y * self.height,
+            visual: base + turn * Vec3::Y * self.height,
             center: base + turn * self.center,
             inverse: (turn * self.orientation).conjugate(),
             half: self.half,
         }
     }
 }
+
+mod fall;
+pub use fall::{DropModel, Fall};
 
 impl Body {
     pub fn nearby(self, eyes: Vec3, clear: impl FnOnce(Vec3, Vec3) -> bool) -> bool {

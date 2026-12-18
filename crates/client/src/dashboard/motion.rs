@@ -70,7 +70,7 @@ impl Panel {
         if index == self.motion.selected {
             self.set_mode(Mode::Closed);
         } else {
-            self.drag = None;
+            self.stop_drag();
             self.context = None;
             self.notice = None;
             self.rotating = false;

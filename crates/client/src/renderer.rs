@@ -1677,7 +1677,7 @@ impl Renderer {
                     vk::VertexInputAttributeDescription {
                         location: 5,
                         binding: 1,
-                        format: vk::Format::R32G32_SFLOAT,
+                        format: vk::Format::R32G32B32A32_SFLOAT,
                         offset: 12,
                     },
                 ];

@@ -14,10 +14,12 @@ impl Panel {
                 .footprint(d.turn)[1];
             d.grab = [height as f32 - d.grab[1], d.grab[0]];
             d.turn = (d.turn + 1) % 4;
+            self.sounds
+                .queue(self.state.item(d.id).unwrap().kind, Cue::Inventory);
         }
     }
     fn escape(&mut self) {
-        if self.drag.take().is_none() && self.context.take().is_none() {
+        if self.stop_drag().is_none() && self.context.take().is_none() {
             self.set_mode(Mode::Closed);
         }
     }
@@ -80,7 +82,24 @@ impl Panel {
     }
     fn finish_drag(&mut self) {
         let target = self.target();
-        if let Some(d) = self.drag.take() {
+        // PlayerDashboardInventoryUI.cs:1203-1313. A refused grid placement
+        // can leave the drag alive. No stop sound until a real completion.
+        if let (Some(d), Some((to, false))) = (self.drag, target)
+            && d.revision == self.state.revision()
+            && let Some(item) = self.state.item(d.id)
+            && let Some(from) = item.place
+        {
+            let slot_rejected =
+                to.page < 2 && !self.catalog[&item.kind].definition.slot.allows(to.page);
+            let held_in_grid = to.page >= 2
+                && to.page != self.state.nearby().page
+                && from.page != self.state.nearby().page;
+            if slot_rejected || held_in_grid {
+                self.notice = self.state.can_move(d.id, to).err().map(reason);
+                return;
+            }
+        }
+        if let Some(d) = self.stop_drag() {
             if self
                 .inventory_cursor()
                 .is_some_and(|c| self.layout.portrait().contains(c))
@@ -162,7 +181,7 @@ impl Panel {
             if button == MouseButton::Left {
                 self.finish_drag();
             } else {
-                self.drag = None;
+                self.stop_drag();
             }
             return;
         }
@@ -189,6 +208,7 @@ impl Panel {
                     (c[0] - r.x + s) / self.layout.cell,
                     (c[1] - r.y + s) / self.layout.cell,
                 ];
+                self.sounds.queue(item.kind, Cue::Inventory);
                 self.drag = Some(Drag {
                     id,
                     revision: self.state.revision(),

@@ -1,7 +1,9 @@
 //! Native playback of separately imported original PCM and explicit diagnostic tones.
 mod backend;
 pub(crate) mod contacts;
+mod interactions;
 mod mixer;
+pub(crate) use interactions::{Cue, Event as ItemEvent};
 mod route;
 mod selection;
 pub(crate) use route::{Playback, PlaybackReport};
@@ -17,7 +19,7 @@ use std::{
 /// Explicit original-clip output diagnostic, independent of Vulkan and physics.
 pub(crate) fn original_test(path: &Path, surface: &str) -> Result<PlaybackReport, String> {
     use native_engine::motion_audio::{MotionSoundEvent, MotionSoundKind};
-    let mut playback = Playback::load(path, 42)?;
+    let mut playback = Playback::load(path, 42, None)?;
     if let Some(error) = &playback.report().startup_error {
         return Err(error.clone());
     }

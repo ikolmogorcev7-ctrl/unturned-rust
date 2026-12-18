@@ -8,7 +8,9 @@ mod motion;
 mod paint;
 mod portrait;
 mod quality;
+mod sounds;
 mod typeface;
+use crate::audio::{Cue, ItemEvent};
 
 use crate::{
     Args,
@@ -263,6 +265,7 @@ struct HudMessage {
 
 struct Panel {
     ground: Option<ground::Ground>,
+    sounds: sounds::Pending,
     pickup_gesture: bool,
     climbing: bool,
     state: Inventory,
@@ -306,6 +309,7 @@ impl Panel {
             motion: motion::Motion::default(),
             portrait: None,
             ground: None,
+            sounds: Default::default(),
             pickup_gesture: false,
             climbing: false,
             display_name: "Survivor".into(),
@@ -376,7 +380,7 @@ impl Panel {
         self.mode = mode;
         self.item_hint = None;
         self.hint_visible = false;
-        self.drag = None;
+        self.stop_drag();
         self.context = None;
         self.notice = None;
         self.chat.text.clear();
@@ -389,11 +393,12 @@ impl Panel {
             let response = if let Some((id, quantity)) = item_command(raw) {
                 match self.state.give_or_drop(self.state.revision(), id, quantity) {
                     Ok(grant) => {
-                        if grant.dropped > 0
-                            && let Some(g) = self.ground.as_mut()
+                        if self
+                            .state
+                            .item(grant.first_id)
+                            .is_some_and(|i| i.place.is_none())
                         {
-                            let end = grant.first_id + u32::from(quantity);
-                            g.overflow.push(end - u32::from(grant.dropped)..end);
+                            self.sounds.queue(id, Cue::Wear);
                         }
                         self.quick.reconcile(&self.state);
                         if !self.climbing && !self.hands_busy() {
@@ -477,11 +482,29 @@ impl Panel {
                     })
                 {
                     if let Some(g) = self.ground.as_mut() {
-                        g.bodies.remove(&id);
+                        if let Some(body) = g.bodies.remove(&id) {
+                            self.sounds
+                                .queue(self.state.item(id).unwrap().kind, Cue::World(body.anchor));
+                        }
                         self.pickup_gesture = can_draw;
                     }
                     if draw {
                         self.draw_acquired(id);
+                    }
+                }
+                if revision != self.state.revision()
+                    && let Some(item) = self.state.item(id)
+                {
+                    if item.place.is_none() {
+                        self.sounds.queue(item.kind, Cue::Wear);
+                    } else if !from_ground
+                        && matches!(action, Action::Move(..) | Action::Transfer(..))
+                        && item
+                            .place
+                            .is_some_and(|place| place.page == self.state.nearby().page)
+                        && let Some(g) = self.ground.as_mut()
+                    {
+                        g.manual.insert(id);
                     }
                 }
                 None
@@ -533,6 +556,9 @@ impl Panel {
     fn commit_selection(&mut self, now: Instant) {
         if self.in_hand != self.quick.selected {
             self.in_hand = self.quick.selected;
+            if let Some(item) = self.in_hand.and_then(|id| self.state.item(id)) {
+                self.sounds.queue(item.kind, Cue::Equip);
+            }
             self.dismiss_message(MessageScope::Equipment);
             if let Some((label, percent)) = self.held_fill() {
                 let text = format!("{label}: {percent}%");
@@ -821,7 +847,7 @@ impl Dashboard {
             panel.rotating = false;
             panel.scrolling = None;
             panel.layout = Layout::new(size, scale, &panel.state);
-            panel.drag = None;
+            panel.stop_drag();
             panel.context = None;
             panel.dirty = true;
         }

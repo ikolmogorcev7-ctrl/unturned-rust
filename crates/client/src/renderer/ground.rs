@@ -1,5 +1,5 @@
 //! Inventory definitions own the shapes. World items only contribute a position,
-//! yaw and instance id. The renderer never moves items or decides eligibility.
+//! rotation and instance id. The renderer never moves items or decides eligibility.
 use super::{Attachment, Renderer, Result};
 use glam::{Quat, Vec3};
 use native_engine::inventory::{DefinitionId, ItemId};
@@ -17,9 +17,9 @@ pub(super) use visibility::Instance;
 pub(crate) struct GroundItem {
     pub id: ItemId,
     pub kind: DefinitionId,
-    /// Ground contact at the centre of the footprint, in native world metres.
+    /// Origin of the pre-rotated mesh, in native world metres.
     pub position: [f32; 3],
-    pub yaw: f32,
+    pub rotation: Quat,
 }
 
 #[derive(Deserialize)]

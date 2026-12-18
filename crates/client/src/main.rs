@@ -255,6 +255,11 @@ struct Args {
     /// Load a separately imported native movement PCM bank.
     #[arg(long, requires = "scene", conflicts_with_all = ["audio_self_test", "audio_bank_test", "headless"])]
     audio_bank: Option<PathBuf>,
+    /// Optional checked interactions.json next to interactions.pcm.
+    #[arg(long, requires_all=["audio_bank","inventory_profile","item_audio_sha256"])]
+    item_audio: Option<PathBuf>,
+    #[arg(long, requires = "item_audio")]
+    item_audio_sha256: Option<String>,
     /// Exact scene-bound authored collision companion for automatic sound routing.
     #[arg(long, requires_all = ["audio_bank", "effective_surfaces", "terrain_surfaces"], conflicts_with = "audio_surface")]
     collision_surfaces: Option<PathBuf>,
@@ -1029,6 +1034,7 @@ impl App {
                 preview.record_motion(&motion, previous);
             }
         }
+        self.dashboard.step_drops();
         self.player_ticks += 1;
         self.camera_motion.record_tick(motion.position);
         Ok(())
@@ -1157,6 +1163,11 @@ impl App {
         if let Some(preview) = &mut self.preview {
             self.dashboard.sync_equipment(preview, self.player_ticks)?;
         }
+        self.dashboard.drain_sounds(
+            self.playback.as_mut(),
+            self.audio_listener,
+            self.player.position,
+        );
         self.sync_menu_context();
         self.drive_menu_probe()?;
         self.geometry.update(&self.world)?;
@@ -1800,7 +1811,15 @@ fn run() -> Result<(), Box<dyn Error>> {
     let playback = args
         .audio_bank
         .as_deref()
-        .map(|path| audio::Playback::load(path, 42))
+        .map(|path| {
+            audio::Playback::load(
+                path,
+                42,
+                args.item_audio
+                    .as_deref()
+                    .zip(args.item_audio_sha256.as_deref()),
+            )
+        })
         .transpose()
         .map_err(std::io::Error::other)?;
     if let Some(error) = playback

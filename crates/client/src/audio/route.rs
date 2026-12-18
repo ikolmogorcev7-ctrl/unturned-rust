@@ -24,6 +24,7 @@ pub(crate) struct PlaybackReport {
     pub clips: usize,
     pub pcm_bytes: usize,
     pub routing: RouteStats,
+    pub interactions: Option<super::interactions::Stats>,
     pub startup_error: Option<String>,
     pub output: Option<AudioDiagnostics>,
 }
@@ -143,13 +144,18 @@ impl Router {
 }
 pub(crate) struct Playback {
     router: Router,
+    sounds: Option<super::interactions::Sounds>,
     output: Option<NativeAudio>,
     startup_error: Option<String>,
     clips: usize,
     pcm_bytes: usize,
 }
 impl Playback {
-    pub(crate) fn load(path: &Path, seed: u64) -> Result<Self, String> {
+    pub(crate) fn load(
+        path: &Path,
+        seed: u64,
+        interactions: Option<(&Path, &str)>,
+    ) -> Result<Self, String> {
         let bank = AudioBank::load(path)?;
         let (metadata, samples) = bank.into_parts();
         let BankMetadata {
@@ -178,16 +184,30 @@ impl Playback {
         // Startup conversion is bounded by two32MiB sample banks; release the
         // import representation before creating the callback and first frame.
         drop(samples);
-        let bank = Arc::new(ClipBank::new(native_clips)?);
+        let mut bank = ClipBank::new(native_clips)?;
+        let mut pcm_bytes = pcm_bytes;
+        let mut sounds = None;
+        if let Some((path, hash)) = interactions {
+            let (events, extra) = super::interactions::Sounds::load(path, hash, bank.len())?;
+            bank = bank.with_interactions(extra)?;
+            pcm_bytes = (0..bank.len())
+                .filter_map(|i| bank.clip_info(ClipId(i as u16)))
+                .map(|c| c.bytes)
+                .sum();
+            sounds = Some(events);
+        }
+        let clip_count = bank.len();
+        let bank = Arc::new(bank);
         let (output, startup_error) = match NativeAudio::start(bank) {
             Ok(output) => (Some(output), None),
             Err(error) => (None, Some(error)),
         };
         Ok(Self {
             router,
+            sounds,
             output,
             startup_error,
-            clips: clips.len(),
+            clips: clip_count,
             pcm_bytes,
         })
     }
@@ -202,11 +222,19 @@ impl Playback {
             output.as_mut().is_some_and(|output| output.try_play(play))
         })
     }
+    pub(crate) fn item(&mut self, event: super::ItemEvent, listener: [f32; 3], feet: [f32; 3]) {
+        if let Some(sounds) = &mut self.sounds {
+            sounds.dispatch(event, listener.into(), feet.into(), |play| {
+                self.output.as_mut().is_some_and(|o| o.try_play(play))
+            });
+        }
+    }
     pub(crate) fn report(&self) -> PlaybackReport {
         PlaybackReport {
             clips: self.clips,
             pcm_bytes: self.pcm_bytes,
             routing: self.router.stats.clone(),
+            interactions: self.sounds.as_ref().map(|s| s.stats),
             startup_error: self.startup_error.clone(),
             output: self.output.as_ref().map(NativeAudio::diagnostics),
         }

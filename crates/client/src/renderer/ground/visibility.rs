@@ -8,11 +8,11 @@ use native_engine::inventory::MAX_LOCAL_ITEMS;
 const MAX_DISTANCE: f32 = 64.;
 const CELL: f32 = 0.25;
 const PER_CELL: u8 = 4;
-/// 10 KiB of transforms, one upload at most per changed visibility set.
+/// 14 KiB of transforms, one upload at most per changed visibility set.
 /// Also limit the product of triangle count and instance count for large models.
 pub(super) const MAX_VISIBLE: usize = 512;
 const MAX_VERTEX_WORK: u32 = 2 * 1024 * 1024;
-pub(crate) type Instance = [f32; 5];
+pub(crate) type Instance = [f32; 7];
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Range {
@@ -71,7 +71,7 @@ impl Frame {
             let Some(&range) = self.ranges.get(&drop.kind) else {
                 continue;
             };
-            if !drop.yaw.is_finite() || !drop.position.into_iter().all(f32::is_finite) {
+            if !drop.rotation.is_normalized() || !drop.position.into_iter().all(f32::is_finite) {
                 continue;
             }
             let cell = drop.position.map(|x| (x / CELL).floor() as i32);
@@ -99,10 +99,9 @@ impl Frame {
             if dist > MAX_DISTANCE * MAX_DISTANCE {
                 continue;
             }
-            // Conservative under arbitrary yaw. No sin/cos until selected.
-            let r = mesh.half.x + mesh.half.z;
-            let half = Vec3::new(r, mesh.half.y, r);
-            let center = p + Vec3::Y * mesh.half.y;
+            // Enclose the same rotated box used by the mask and geometry.
+            let half = glam::Mat3::from_quat(drop.rotation).abs() * mesh.half;
+            let center = p + drop.rotation * Vec3::Y * mesh.half.y;
             if frustum.as_ref().is_some_and(|f| {
                 !f.visible([(center - half).to_array(), (center + half).to_array()])
             }) {
@@ -141,8 +140,8 @@ impl Frame {
             let (drop, range) = drops[i];
             let start = self.instances.len() as u32;
             let [x, y, z] = drop.position;
-            let (s, c) = drop.yaw.sin_cos();
-            self.instances.push([x, y, z, s, c]);
+            let [qx, qy, qz, qw] = drop.rotation.to_array();
+            self.instances.push([x, y, z, qx, qy, qz, qw]);
             let draw = Draw {
                 range,
                 start,

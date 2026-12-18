@@ -156,6 +156,11 @@ Get-ChildItem -LiteralPath "$assets/Material" -Recurse -File -Filter '*.meta' |
 
 Данные 046 и 047 требуют приведения к тому же базису, что и 048. За подготовку инвентарных материалов отвечает [inventory_art](../crates/assets/examples/inventory_art.rs). Покачивание камеры рук во время движения рассчитано в [sway.rs](../crates/client/src/viewmodel/sway.rs). Параметры камеры и подходящий игровой код брать из SDK.
 
+## Звуки предметов
+
+- Начать с `<Game>/Bundles/Items`, затем в `<SDK>/Assets/Runtime/Assembly-CSharp/Unturned/Bundles` проверить `ItemAsset.cs`, подкласс и порядок заполнения. Сопоставить явные ссылки и умолчания с GUID, локальным путём и PathID архива. Проверить `Sounds/Inventory`, `AudioClip`, связанные анимации, префабы и код вызова. Название файла не доказывает применимость. Например, Drop и Tick из `Unturned_Data/resources.assets` используются у косметического ящика, а единственный Equip из этой выборки источников относится к №116.
+- [CONTENT-049](assignments/CONTENT-049.md) подготовил локальный `D:/UnturnedRust/agents/agent-2/outputs/item-audio-049`. Пара `interactions.json` и `interactions.pcm` копируется вместе. Источники и смещения в `sources.json`, порядок повторения в README.md. Для воспроизведения исходного журнала брать справочник из `b7a1e10`. Материалы, локальный декодер и личный профиль в Git не помещать. [Параметры событий](AUDIO.md#звуки-предметов--18-декабря-2026).
+
 ## Предметы на земле
 
 - Для обучающей карты проверены `<Game>/Maps/Tutorial/Spawns/Items.dat` (таблицы) и соседний `Jars.dat` (точки по регионам). В этом снимке оба файла версии 4. Учитывать пустую таблицу. На входе 24 точки, совпадение проверять по определению. Правила генерации описаны в `Level/LevelItems.cs` и `Settings/PlayConfigData.cs` в дереве Unturned SDK.

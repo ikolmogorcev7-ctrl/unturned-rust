@@ -1,3 +1,4 @@
+mod local;
 use super::*;
 use winit::{event::MouseButton::*, keyboard::KeyCode::*};
 
@@ -82,7 +83,11 @@ fn invalid_cancel_and_close_never_move_or_duplicate() {
     press(&mut p, 465., 175.);
     press(&mut p, 565., 175.);
     assert_eq!(p.notice, Some("Space occupied"));
+    assert_eq!(p.drag.unwrap().id, 1);
+    assert_eq!(p.sounds.events.len(), 1);
     press(&mut p, 465., 175.);
+    assert!(p.drag.is_none());
+    assert_eq!(p.sounds.events.len(), 2);
     press(&mut p, 20., 488.);
     press(&mut p, 465., 175.);
     p.key(Escape, None, false);
@@ -1189,4 +1194,70 @@ fn picking_up_the_last_item_keeps_nearby_height_until_reopened() {
     p.set_mode(Mode::Closed);
     p.set_mode(Mode::Inventory);
     assert_eq!(rows(&p), 3);
+}
+
+#[test]
+fn sounds_track_drag_edges_even_on_cancel_but_ignore_repeat_and_release() {
+    let mut p = panel();
+    press(&mut p, 465., 175.);
+    p.mouse(Left, false);
+    p.key(KeyR, None, false);
+    p.key(KeyR, None, true);
+    p.key(Escape, None, false);
+    p.key(Escape, None, false);
+    assert_eq!(
+        p.sounds.events,
+        [ItemEvent {
+            kind: 21,
+            cue: Cue::Inventory
+        }; 3]
+    );
+    assert_eq!(p.state.revision(), 0);
+}
+
+#[test]
+fn clothing_sound_follows_actual_change_and_equip_is_not_replayed() {
+    let mut p = panel();
+    p.apply(0, Action::Remove(3));
+    assert!(p.sounds.events.is_empty());
+    p.apply(p.state.revision(), Action::Wear(3));
+    p.apply(p.state.revision(), Action::Wear(3));
+    p.quick.selected = Some(2);
+    p.commit_selection(Instant::now());
+    p.commit_selection(Instant::now());
+    assert_eq!(
+        p.sounds.events,
+        [
+            ItemEvent {
+                kind: 23,
+                cue: Cue::Wear
+            },
+            ItemEvent {
+                kind: 22,
+                cue: Cue::Equip
+            }
+        ]
+    );
+}
+
+#[test]
+fn explicit_and_saved_rolls_survive_failed_pickup_then_drop_and_reacquire() {
+    for fixed in [Some(0), Some(100), None] {
+        let mut p = panel();
+        let quality = p.catalog[&22]
+            .world_quality
+            .spawn(fixed, &mut quality::stream(Some(14)));
+        let id = p.state.spawn_ground(0, 22, quality, 0).unwrap();
+        p.commit_action(0, Action::Pickup(id), true);
+        assert!(p.sounds.events.is_empty());
+        for _ in 0..2 {
+            p.commit_action(p.state.revision(), Action::Pickup(id), true);
+            let item = p.state.item(id).unwrap();
+            assert_eq!((item.quality, item.fill_percent), (quality, 0));
+            p.apply(p.state.revision(), Action::Transfer(id, 8));
+            p.state.refresh_nearby(|_| false).unwrap();
+            p.state.refresh_nearby(|_| true).unwrap();
+            assert_eq!(p.state.ground_item(id).unwrap().quality, quality);
+        }
+    }
 }
