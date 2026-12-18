@@ -95,6 +95,7 @@ pub(super) fn check_sampler_limits(
 enum UploadSampling<'a> {
     Legacy,
     NearestV1,
+    Particle,
     Explicit(&'a Sampler),
 }
 
@@ -407,6 +408,22 @@ impl Textures {
         )
     }
 
+    /// A single sRGB plane. The shader uses textureLoad with explicit
+    /// integer clamping, so no sampler or array descriptor is needed.
+    pub(super) fn particle(ctx: &DeviceContext, size: [u32; 2], rgba: &[u8]) -> Result<Self> {
+        Self::from_rgba8_internal(
+            ctx,
+            size,
+            &[rgba],
+            TextureEncoding::SrgbColor,
+            UploadSampling::Particle,
+        )
+    }
+
+    pub(super) fn particle_view(&self) -> vk::ImageView {
+        self.view
+    }
+
     /// Exact GPU-004 sampler: nearest, clamp-to-edge, no mip sampling or AF.
     /// The complete owned mip chain still contributes to the upload budget.
     pub fn from_rgba8_nearest(
@@ -465,7 +482,7 @@ impl Textures {
         }
         let requested = match &sampling {
             UploadSampling::Explicit(sampler) => (*sampler).clone(),
-            UploadSampling::NearestV1 => Sampler {
+            UploadSampling::Particle | UploadSampling::NearestV1 => Sampler {
                 min: Filter::Nearest,
                 mag: Filter::Nearest,
                 mip: MipFilter::None,
@@ -491,7 +508,25 @@ impl Textures {
                 limits.max_sampler_lod_bias,
             )?;
         }
-        let mips = if matches!(sampling, UploadSampling::Explicit(_)) {
+        let particle = matches!(sampling, UploadSampling::Particle);
+        let mips = if particle {
+            if layers != 1
+                || !(1..=64).contains(&width)
+                || !(1..=64).contains(&height)
+                || source_layers[0].len() != (width * height * 4) as usize
+            {
+                return Err("Invalid particle plane".into());
+            }
+            RectMipChain {
+                levels: vec![RectMipLevel {
+                    width,
+                    height,
+                    offset: 0,
+                    layer_bytes: source_layers[0].len(),
+                }],
+                bytes: source_layers[0].to_vec(),
+            }
+        } else if matches!(sampling, UploadSampling::Explicit(_)) {
             build_rect_encoded_mips(width, height, source_layers, encoding)?
         } else {
             // Preserve the original square mip arithmetic and byte budget.
@@ -756,11 +791,18 @@ impl Textures {
             r.view = d.create_image_view(
                 &vk::ImageViewCreateInfo::default()
                     .image(r.image)
-                    .view_type(vk::ImageViewType::TYPE_2D_ARRAY)
+                    .view_type(if particle {
+                        vk::ImageViewType::TYPE_2D
+                    } else {
+                        vk::ImageViewType::TYPE_2D_ARRAY
+                    })
                     .format(format)
                     .subresource_range(range),
                 None,
             )?;
+            if particle {
+                return Ok(r);
+            }
             let sampler = vk::SamplerCreateInfo::default()
                 .mag_filter(filter(requested.mag))
                 .min_filter(filter(requested.min))

@@ -328,3 +328,84 @@ impl Preview {
         }
     }
 }
+
+// The same pose is submitted bare, with the live stream, then bare again.
+// This exercises both camera slots without a second clock or a world save.
+impl Preview {
+    pub(crate) fn draw_steam_probe(
+        &mut self,
+        r: &mut Renderer,
+        first: bool,
+        enabled: bool,
+        path: &std::path::Path,
+    ) -> usize {
+        let extent = r.dimensions();
+        let eye = Vec3::new(1.55, 1.65, -0.5);
+        let target = Vec3::new(0., 1.45, -0.3);
+        let vm = self.viewmodel.as_ref().unwrap();
+        let projection = if first {
+            vm.projection(&self.mesh, extent).unwrap()
+        } else {
+            // The unlit test scene uses draw_with_character's observer.
+            glam::Mat4::perspective_rh(
+                65_f32.to_radians(),
+                extent[0] as f32 / extent[1] as f32,
+                0.05,
+                300.,
+            ) * glam::Mat4::look_at_rh(eye, target, Vec3::Y)
+        };
+        let outfit = self.outfit.as_mut().unwrap();
+        outfit.sample_pose(&self.mesh, first).unwrap();
+        let slot = outfit.gear.draw_slot();
+        let origin = outfit.face_origin;
+        let quads = outfit
+            .gear
+            .prepare_particles(first, projection, extent, None)
+            .unwrap();
+        assert!(!quads.is_empty());
+        let positions = [outfit.positions()];
+        let visible = if enabled {
+            outfit.gear.particle_quads()
+        } else {
+            &[]
+        };
+        let mut frame = self
+            .handle
+            .as_ref()
+            .unwrap()
+            .frame(
+                self.mesh.revision().unwrap(),
+                &positions,
+                &[Affine::IDENTITY],
+            )
+            .unwrap()
+            .with_held(slot)
+            .unwrap()
+            .with_outfit_page(0, origin, 0)
+            .unwrap()
+            .with_particles(visible);
+        if first {
+            frame = frame.with_viewmodel(projection, vm.indices).unwrap();
+        }
+        if self.light.is_some() {
+            frame = frame.with_surface_light([0., 0., 1., 1.]).unwrap();
+        }
+        let result = r
+            .draw_with_character(None, eye, target, Some(path), &frame)
+            .unwrap();
+        assert!(result.presented && !result.needs_recreate);
+        r.finish_character().unwrap();
+        visible.len()
+    }
+    pub(crate) fn select_stew_for_probe(&mut self) {
+        use crate::character_capture::equipment::Loadout;
+        let loadout = Loadout {
+            held: Some((9, 1931)),
+            ..Default::default()
+        };
+        assert!(self.set_loadout(loadout, 0, false).unwrap());
+        for tick in 0..=180 {
+            self.sample_pose(tick, 1.).unwrap();
+        }
+    }
+}

@@ -981,4 +981,4 @@ impl Dashboard {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-pub(crate) use tests::local::held_test_preview;
+pub(crate) use tests::local::{held_test_preview, load_with_menu};

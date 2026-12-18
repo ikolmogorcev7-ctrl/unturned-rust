@@ -7,6 +7,7 @@ mod inspect;
 mod lit;
 mod reference;
 mod selection;
+mod steam;
 
 use crate::renderer::{
     CharacterHandle, CharacterMeshInput, CharacterPlan, CharacterSurfaceInput, Renderer,

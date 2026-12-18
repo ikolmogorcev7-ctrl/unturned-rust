@@ -506,6 +506,7 @@ impl Preview {
             )?,
             None => renderer.install_character(plan)?,
         });
+        renderer.install_particles(self.outfit.as_ref().and_then(|o| o.gear.particle_bank()))?;
         Ok(())
     }
 
@@ -760,14 +761,16 @@ impl Preview {
             o.gear
                 .prepare_particles(first, clip_from_mesh, extent, light)?;
         }
-        let positions = [if let Some(o) = &mut self.outfit {
-            o.pose(&self.mesh, self.view.is_some_and(|v| !v.show_body))?
+        let (positions, particles) = if let Some(o) = &mut self.outfit {
+            o.sample_pose(&self.mesh, first)?;
+            ([o.positions()], o.gear.particle_quads())
         } else {
-            self.mesh.positions()?
-        }];
+            ([self.mesh.positions()?], &[][..])
+        };
         let frame = handle
             .frame(self.mesh.revision()?, &positions, &worlds)?
-            .with_held(held)?;
+            .with_held(held)?
+            .with_particles(particles);
         let frame = match &self.surface {
             Some(surface) => {
                 if let Some((page, origin)) = wardrobe {
@@ -846,7 +849,11 @@ impl Preview {
         {
             return Err("Unexpected world mesh upload or completion counters".into());
         }
-        Ok(serde_json::to_value(stats)?)
+        let mut report = serde_json::to_value(stats)?;
+        if let Some(totals) = renderer.particle_submissions() {
+            report["item_particles"] = serde_json::to_value(totals)?;
+        }
+        Ok(report)
     }
 
     pub(crate) fn publish(self, stats: Value) -> Result<Value> {

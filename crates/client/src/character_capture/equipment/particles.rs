@@ -228,6 +228,14 @@ impl Gear {
         )
     }
 
+    pub(in crate::character_capture) fn particle_bank(&self) -> Option<&ParticleBank> {
+        self.particles.as_ref()?.emitters.bank()
+    }
+
+    pub(in crate::character_capture) fn particle_quads(&self) -> &[Quad] {
+        self.particles.as_ref().map_or(&[], |s| &s.quads[..s.count])
+    }
+
     pub(in crate::character_capture) fn has_particles(&self) -> bool {
         self.particles.as_ref().is_some_and(|s| s.active.is_some())
     }

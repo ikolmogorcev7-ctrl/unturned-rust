@@ -6,6 +6,8 @@ mod geometry_data;
 pub(crate) use geometry_data::Attachment;
 #[path = "renderer/ground.rs"]
 mod ground;
+#[path = "renderer/particles.rs"]
+mod particles;
 pub(crate) use ground::{GroundItem, GroundModels, GroundShape};
 #[path = "renderer/highlight.rs"]
 mod highlight;
@@ -463,6 +465,7 @@ pub struct Renderer {
     pipeline: vk::Pipeline,
     outline: vk::Pipeline,
     ground: Option<Box<ground::GroundGpu>>,
+    particles: Option<particles::ParticleGpu>,
     ground_pipeline: vk::Pipeline,
     ground_mask: vk::Pipeline,
     halo: Option<Halo>,
@@ -709,6 +712,7 @@ impl Renderer {
             pipeline: vk::Pipeline::null(),
             outline: vk::Pipeline::null(),
             ground: None,
+            particles: None,
             ground_pipeline: vk::Pipeline::null(),
             ground_mask: vk::Pipeline::null(),
             halo: None,
@@ -922,6 +926,9 @@ impl Renderer {
             self.ground
                 .as_deref()
                 .map_or(0, ground::GroundGpu::allocation_count),
+            self.particles
+                .as_ref()
+                .map_or(0, particles::ParticleGpu::allocations),
             u32::from(self.background.is_some()),
             if self.halo.is_some() {
                 Halo::ALLOCATION_COUNT
@@ -974,6 +981,7 @@ impl Renderer {
     pub(crate) fn remove_character(&mut self) -> Result<()> {
         self.finish_character()?;
         self.character.take();
+        self.particles.take();
         Ok(())
     }
     pub(crate) fn character_stats(&self) -> character::CharacterStats {
@@ -1060,6 +1068,9 @@ impl Renderer {
             self.ground
                 .as_deref()
                 .map_or(0, ground::GroundGpu::allocation_count),
+            self.particles
+                .as_ref()
+                .map_or(0, particles::ParticleGpu::allocations),
             u32::from(self.background.is_some()),
             if self.halo.is_some() {
                 Halo::ALLOCATION_COUNT
@@ -1431,6 +1442,9 @@ impl Renderer {
             self.create_pipeline()?;
             if let Some(gpu) = &mut self.character {
                 gpu.recreate_pipeline(&self.ctx, self.render_pass, self.format)?;
+            }
+            if let Some(gpu) = &mut self.particles {
+                gpu.recreate(&self.ctx.device, self.render_pass)?;
             }
             self.swapchain_builds += 1;
         }
@@ -1910,6 +1924,18 @@ impl Renderer {
             {
                 ground.upload()?;
             }
+            // The fence above covers all prior reads. No batch persists
+            // across a skipped frame or an out-of-date swapchain.
+            let particles = if let Some(frame) = character_frame.filter(|f| !f.particles.is_empty())
+            {
+                let gpu = self
+                    .particles
+                    .as_ref()
+                    .ok_or("Missing particle resources")?;
+                Some(gpu.stage(frame.particles, frame.viewmodel_count().is_some())?)
+            } else {
+                None
+            };
             let (index, suboptimal) = match self.ctx.swap_api.acquire_next_image(
                 self.swapchain,
                 u64::MAX,
@@ -1965,6 +1991,9 @@ impl Renderer {
                     .as_ref()
                     .ok_or("No character installed")?
                     .host_dependency(self.command);
+            }
+            if let Some(p) = &particles {
+                p.host_dependency(d, self.command);
             }
             if let Some(timing) = &self.gpu_timing {
                 timing.begin(self.command);
@@ -2148,7 +2177,11 @@ impl Renderer {
                     .as_ref()
                     .ok_or("No character installed")?
                     .record(self.command, view_projection, frame)?;
+                if let Some(p) = &particles {
+                    p.record(self.command)?;
+                }
             }
+            drop(particles);
             if let Some(bg) = background {
                 d.cmd_end_render_pass(self.command);
                 bg.make_readable(self.command);
@@ -2192,6 +2225,9 @@ impl Renderer {
                     .as_mut()
                     .ok_or("No character installed")?
                     .note_submission(frame)?;
+                if let Some(gpu) = &mut self.particles {
+                    gpu.note_submission(frame.viewmodel_count().is_some(), frame.particles.len());
+                }
             }
             if let Some(timing) = &mut self.gpu_timing {
                 timing.submitted();
@@ -2348,6 +2384,9 @@ impl Renderer {
         self.background.take();
         self.overlay.take();
         self.overlay_items.clear();
+        if let Some(gpu) = &mut self.particles {
+            gpu.release();
+        }
         if let Some(gpu) = &mut self.character {
             gpu.release_pipeline();
         }
@@ -2397,6 +2436,7 @@ impl Drop for Renderer {
         unsafe {
             character::idle_before_cleanup(self.ctx.device.device_wait_idle());
             self.character.take();
+            self.particles.take();
             self.destroy_swapchain();
             self.ground.take();
             self.textures.take();

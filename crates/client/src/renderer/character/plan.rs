@@ -389,6 +389,7 @@ impl CharacterHandle {
             surface_light: None,
             surface_layer: 0,
             viewmodel: None,
+            particles: &[],
             held: None,
         })
     }
@@ -410,8 +411,14 @@ pub(crate) struct CharacterFrame<'a> {
     surface_layer: u32,
     viewmodel: Option<(Mat4, u32)>,
     held: Option<held::Draw>,
+    pub(in crate::renderer) particles: &'a [crate::item_billboards::Quad],
 }
-impl CharacterFrame<'_> {
+impl<'a> CharacterFrame<'a> {
+    pub(crate) fn with_particles(mut self, quads: &'a [crate::item_billboards::Quad]) -> Self {
+        self.particles = quads;
+        self
+    }
+
     /// The subset shares the installed vertex streams and index prefix.
     pub(crate) fn with_viewmodel(mut self, mvp: Mat4, count: u32) -> Result<Self, CharacterError> {
         let meshes = self.handle.plan.meshes();

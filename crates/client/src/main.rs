@@ -29,6 +29,8 @@ pub mod item_billboards;
 pub mod item_emitters;
 #[path = "renderer/item_particle_draw.rs"]
 pub mod item_particle_draw;
+#[path = "renderer/item_particle_stream.rs"]
+pub mod item_particle_stream;
 #[path = "character_capture/item_particles.rs"]
 pub mod item_particles;
 mod locomotion_probe;

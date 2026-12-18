@@ -186,7 +186,17 @@ impl Outfit {
         let sizes = std::mem::take(&mut self.gear.sizes);
         (added, sizes)
     }
+    #[cfg(test)]
     pub fn pose(&mut self, mesh: &CaptureMesh, hands: bool) -> Result<&[[f32; 3]]> {
+        self.sample_pose(mesh, hands)?;
+        Ok(&self.positions)
+    }
+
+    pub(super) fn positions(&self) -> &[[f32; 3]] {
+        &self.positions
+    }
+
+    pub(super) fn sample_pose(&mut self, mesh: &CaptureMesh, hands: bool) -> Result<()> {
         let transform = mesh.inspect_anchor()?;
         self.positions.clear();
         self.positions.extend_from_slice(mesh.positions()?);
@@ -201,8 +211,7 @@ impl Outfit {
                     .resize(self.positions.len() + part.len(), [0.; 3]);
             }
         }
-        self.gear.sample(mesh, hands, &mut self.positions)?;
-        Ok(&self.positions)
+        self.gear.sample(mesh, hands, &mut self.positions)
     }
 }
 // Widen each body layer by one quadrant. The 512² material sheet is
