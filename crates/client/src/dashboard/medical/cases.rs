@@ -55,6 +55,14 @@ struct Expected {
     after: Snapshot,
     used: u8,
     threshold_s: Option<f64>,
+    reward: Option<ExpectedReward>,
+}
+
+#[derive(Deserialize)]
+struct ExpectedReward {
+    id: Option<DefinitionId>,
+    flag: Option<u16>,
+    value: Option<i16>,
 }
 #[derive(Deserialize)]
 struct Case {
@@ -114,13 +122,20 @@ fn local_baseline_use_outcomes() {
                 page: 8,
                 size: [8, 3],
             },
-            [panel.catalog[&c.id].definition],
+            std::iter::once(panel.catalog[&c.id].definition).chain(
+                c.expected
+                    .reward
+                    .as_ref()
+                    .and_then(|r| r.id)
+                    .map(|id| panel.catalog[&id].definition),
+            ),
             vec![item],
         )
         .unwrap();
         panel.quick.selected = Some(item.id);
         panel.in_hand = Some(item.id);
         panel.sounds = Default::default();
+        let updates = panel.flags.revision();
         let mut life = Life::default();
         let action = panel.treatment(0).unwrap().0;
         let expected_frame = (c.expected.threshold_s.unwrap() / 0.08).floor() as u64 + 1;
@@ -136,6 +151,8 @@ fn local_baseline_use_outcomes() {
             panel.advance_use(&mut life);
             assert!(panel.using.is_some());
             assert_eq!(panel.state.item(item.id), Some(item));
+            assert_eq!(panel.state.revision(), 0);
+            assert_eq!(panel.flags.revision(), updates);
         }
         // The reference specifies vitals just before the equipment call.
         // Set them after the last passive tick, without skipping any clocks.
@@ -156,6 +173,21 @@ fn local_baseline_use_outcomes() {
             c.id,
             c.quality
         );
+        // This fixture checks the kind, quality and number of grants in
+        // an empty pack. Exact layouts come from the separate returns suite.
+        let reward = c.expected.reward;
+        let returned = reward.as_ref().and_then(|r| r.id);
+        let flag = reward.as_ref().and_then(|r| r.flag);
+        assert_eq!(panel.state.items().len(), usize::from(returned.is_some()));
+        assert_eq!(
+            panel.state.item(2).map(|i| (i.kind, i.quality)),
+            returned.map(|id| (id, 100))
+        );
+        assert_eq!(panel.flags.revision(), updates + u64::from(flag.is_some()));
+        if let Some(id) = flag {
+            assert_eq!(panel.flags.get(id), reward.unwrap().value);
+        }
+        assert_eq!(panel.state.revision(), 1);
         assert_eq!(c.expected.used, 1);
         assert!(panel.using.is_none() && panel.state.item(item.id).is_none());
         assert_eq!(panel.sounds.events.len(), 1);
@@ -163,7 +195,9 @@ fn local_baseline_use_outcomes() {
         count += 1;
     }
     let timed = panel.catalog[&1129].details.treatment.is_some();
-    let expected = if timed {
+    let expected = if panel.catalog.contains_key(&1928) {
+        (1920, 164 * 4)
+    } else if timed {
         (1612, 155 * 4)
     } else {
         (1352, 142 * 4)

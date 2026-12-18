@@ -1,4 +1,5 @@
 """Join authored hand and item clips for local, baseline self-use profiles."""
+import item_rewards
 from item_world import indexed
 
 
@@ -33,7 +34,7 @@ def links(source, binding, model):
     return {"guid": source["guid"], "actions": actions}
 
 
-def bind(profile, catalog, bindings, held, warning, *, timed=False):
+def bind(profile, catalog, bindings, held, warning, *, timed=False, rewards=None):
     sources = {i["id"]: i for i in catalog["items"]}
     models = {i["id"]: i for i in held["items"]}
     if (len(sources) != len(catalog["items"]) or len(models) != len(held["items"])
@@ -41,7 +42,9 @@ def bind(profile, catalog, bindings, held, warning, *, timed=False):
         raise ValueError("ambiguous sources or missing spoilage text")
     parts = {}
     pending = []
-    for kind, row in indexed(profile["catalog"], True).items():
+    rows = indexed(profile["catalog"], True)
+    grants = item_rewards.resolve(rows, sources, rewards)
+    for kind, row in rows.items():
         if kind not in sources:
             continue
         item = sources[kind]
@@ -56,7 +59,8 @@ def bind(profile, catalog, bindings, held, warning, *, timed=False):
         details = row["details"]
         if (not use["remove_on_success"] or use["quantity"] != 1 or not use["can_equip"]
                 or effect["apply"] != "finish" or (not timed and (effect["vision"] or effect["warmth"]))
-                or effect.get("explosion") or use["self_rewards"] or effect["experience"]):
+                or effect.get("explosion") or (use["self_rewards"] and kind not in grants)
+                or effect["experience"]):
             if details.get("treatment"):
                 raise ValueError(f"{kind}: partial action would omit effects")
             pending.append(kind)
@@ -71,6 +75,8 @@ def bind(profile, catalog, bindings, held, warning, *, timed=False):
                 raise ValueError(f"{kind}: card and effect disagree for {key}")
         hand = binding["actions"]["Use"]
         action = {"action": hand["id"], "ticks": hand["ticks"]}
+        if kind in grants:
+            action["reward"] = grants[kind]
         for key in ("energy", "oxygen", "virus", "disinfectant", "vision", "warmth"):
             if effect[key]:
                 action[key] = effect[key]

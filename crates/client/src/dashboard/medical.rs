@@ -27,6 +27,32 @@ pub(super) struct Treatment {
     pub warmth: u32,
     #[serde(default)]
     pub oxygen: u8,
+    pub reward: Option<Reward>,
+}
+
+/// One authored, unconditional grant on successful self-use.
+/// Items are new instances. Flags are player state, never inventory items.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub(super) enum Reward {
+    Item(DefinitionId),
+    Flag { id: u16, value: bool },
+}
+
+pub(super) fn check_links(catalog: &Catalog) -> Result<(), String> {
+    for (&kind, source) in catalog {
+        let Some(t) = &source.details.treatment else {
+            continue;
+        };
+        if let Some(Reward::Item(id)) = t.reward
+            && !catalog.get(&id).is_some_and(|target| {
+                id != kind && target.definition.can_return() && target.details.treatment.is_none()
+            })
+        {
+            return Err(format!("Invalid item return for {kind}"));
+        }
+    }
+    Ok(())
 }
 
 #[derive(Clone, Copy)]
@@ -40,7 +66,7 @@ pub(super) struct Use {
 
 #[derive(Clone, Copy)]
 pub(super) enum Completion {
-    Consume(Consumable),
+    Consume(Consumable, Option<Reward>),
     Drink(native_engine::life::Effect),
     Transfer,
 }
@@ -73,19 +99,22 @@ impl Panel {
             kind: item.kind,
             finish_frame: frame.saturating_add(Life::use_frames(t.ticks)),
             fixed_pitch: t.fixed_pitch,
-            completion: Completion::Consume(Consumable {
-                health: d.health,
-                food: d.food,
-                water: d.water,
-                virus: t.virus,
-                disinfectant: t.disinfectant,
-                energy: t.energy,
-                vision: t.vision,
-                warmth: t.warmth,
-                oxygen: t.oxygen,
-                bleeding: d.bleeding.then_some(false),
-                broken: d.bones.then_some(false),
-            }),
+            completion: Completion::Consume(
+                Consumable {
+                    health: d.health,
+                    food: d.food,
+                    water: d.water,
+                    virus: t.virus,
+                    disinfectant: t.disinfectant,
+                    energy: t.energy,
+                    vision: t.vision,
+                    warmth: t.warmth,
+                    oxygen: t.oxygen,
+                    bleeding: d.bleeding.then_some(false),
+                    broken: d.bones.then_some(false),
+                },
+                t.reward,
+            ),
         };
         Some((action, &t.action))
     }
@@ -111,7 +140,7 @@ impl Panel {
             return;
         }
         self.using = None;
-        let changes = match action.completion {
+        let (changes, reward) = match action.completion {
             Completion::Drink(effect) => {
                 if valid
                     && self
@@ -124,18 +153,29 @@ impl Panel {
                 return;
             }
             Completion::Transfer => return,
-            Completion::Consume(changes) => changes,
+            Completion::Consume(changes, reward) => (changes, reward),
         };
         // Only a successful removal can grant the effect. Moving a similar
         // item to this cell, death or a forced dequip never spends a substitute.
         if current {
             self.quick.selected = None;
         }
-        if valid && let Ok((item, next)) = self.state.consume(action.id, action.kind) {
-            life.consume(changes, item.quality);
-            self.quick.selected = next;
-            if let Some(next) = next {
-                self.quick.replace_consumed(item.id, next);
+        let container = match reward {
+            Some(Reward::Item(kind)) => Some(kind),
+            _ => None,
+        };
+        if valid
+            && let Ok(spent) = self
+                .state
+                .consume_with_return(action.id, action.kind, container)
+        {
+            if let Some(Reward::Flag { id, value }) = reward {
+                self.flags.set(id, i16::from(value));
+            }
+            life.consume(changes, spent.item.quality);
+            self.quick.selected = spent.replacement;
+            if let Some(next) = spent.replacement {
+                self.quick.replace_consumed(spent.item.id, next);
             }
         }
         self.quick.reconcile(&self.state);
@@ -596,6 +636,73 @@ mod tests {
         let v = life.vitals();
         assert_eq!((v.food, v.water, v.immunity), (100, 22, 85));
         assert!(p.state.item(2).is_none());
+    }
+
+    fn with_reward(reward: Reward) -> Panel {
+        let mut p = setup(false);
+        let d = &mut p.catalog.get_mut(&22).unwrap().details;
+        d.treatment.as_mut().unwrap().reward = Some(reward);
+        p
+    }
+
+    #[test]
+    fn reward_bindings_reject_broken_self_and_wearable_links() {
+        for kind in [0, 22, 23, 24] {
+            let p = with_reward(Reward::Item(kind));
+            assert!(check_links(&p.catalog).is_err());
+        }
+        let p = with_reward(Reward::Item(21));
+        check_links(&p.catalog).unwrap();
+        for bad in [
+            r#"{"item":21,"flag":{"id":16,"value":true}}"#,
+            r#"{"item":65536}"#,
+            r#"{"flag":{"id":16,"value":1}}"#,
+            r#"{"flag":{"id":16,"value":true,"other":0}}"#,
+        ] {
+            assert!(serde_json::from_str::<Reward>(bad).is_err());
+        }
+    }
+
+    #[test]
+    fn returns_commit_at_completion_only_and_never_steal_a_shortcut() {
+        for reward in [
+            Reward::Item(21),
+            Reward::Flag {
+                id: 61,
+                value: true,
+            },
+        ] {
+            for complete in [true, false] {
+                let mut p = with_reward(reward);
+                let mut life = Life::default();
+                p.flags.set(61, -1);
+                let action = p.treatment(0).unwrap().0;
+                p.start_use(action);
+                for _ in 1..140 {
+                    advance(&mut p, &mut life);
+                    assert_eq!(p.flags.get(61), Some(-1));
+                    assert_eq!(p.state.revision(), 0);
+                }
+                if !complete {
+                    p.in_hand = None;
+                }
+                advance(&mut p, &mut life);
+                p.advance_use(&mut life);
+                assert!(p.using.is_none());
+                assert_eq!(p.state.revision(), u64::from(complete));
+                assert_eq!(p.sounds.events.len(), 1);
+                assert_eq!(p.state.item(2).is_none(), complete);
+                let flag = complete && matches!(reward, Reward::Flag { .. });
+                let returned = complete && !flag;
+                assert_eq!(p.flags.get(61), Some(if flag { 1 } else { -1 }));
+                assert_eq!(p.flags.revision(), 1 + u64::from(flag));
+                assert_eq!(
+                    p.state.item(4).map(|i| (i.kind, i.quality)),
+                    returned.then_some((21, 100))
+                );
+                assert!(p.quick.key(4).is_none() && p.quick.selected != Some(4));
+            }
+        }
     }
 
     #[test]

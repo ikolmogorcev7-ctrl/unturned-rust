@@ -13,6 +13,7 @@ fn flask(water: WaterKind) -> Inventory {
             storage: None,
             slot: Slot::None,
             flask: Some(Flask { clean_water: 35 }),
+            initial_state: Default::default(),
         }],
         vec![Item {
             id: 7,

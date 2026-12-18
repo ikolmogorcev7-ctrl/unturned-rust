@@ -38,6 +38,30 @@ pub struct Definition {
     #[serde(default)]
     pub slot: Slot,
     pub flask: Option<refill::Flask>,
+    #[serde(default)]
+    pub initial_state: InitialState,
+}
+
+/// Initial, unplaced storage payload (ItemStorageAsset.getState).
+/// These bytes are immutable until placement. Share them across every
+/// pristine instance, including copies dropped and picked up again.
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq)]
+#[serde(rename_all = "snake_case")]
+pub enum InitialState {
+    #[default]
+    Empty,
+    Storage,
+    Display,
+}
+
+impl InitialState {
+    pub fn bytes(self) -> &'static [u8] {
+        match self {
+            Self::Empty => &[],
+            Self::Storage => &[0; 17],
+            Self::Display => &[0; 21],
+        }
+    }
 }
 
 /// SDK Inventory/ESlotType. A slotted weapon can be stored in a bag but
@@ -66,6 +90,10 @@ fn pristine() -> u8 {
 }
 
 impl Definition {
+    pub fn can_return(self) -> bool {
+        self.storage.is_none() && self.slot == Slot::None && self.flask.is_none()
+    }
+
     pub fn footprint(self, turn: u8) -> Size {
         let [w, h] = self.size;
         if turn % 2 == 1 { [h, w] } else { [w, h] }
@@ -181,6 +209,7 @@ impl Inventory {
         for def in definitions {
             if def.id == 0
                 || !valid_size(def.size)
+                || (def.initial_state != InitialState::Empty && !def.can_return())
                 || this.definitions.insert(def.id, def).is_some()
             {
                 return Err(InvalidData);

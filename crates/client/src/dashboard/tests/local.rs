@@ -352,18 +352,21 @@ fn local_consumable_ground_and_font() {
         let profile: Profile = serde_json::from_slice(&data).unwrap();
         let key = profile.ground_sha256.clone().unwrap();
         let (state, catalog) = profile.build().unwrap();
-        assert_eq!(catalog.len(), 181);
+        let rewards = catalog.contains_key(&1928);
+        let definitions = if rewards { 183 } else { 181 };
+        assert_eq!(catalog.len(), definitions);
         assert!(catalog.values().all(|e| font.covers(&e.name)));
         assert_eq!(catalog[&1975].name, "Salmon Meunière");
         assert_eq!(catalog[&13].details.health, 10);
-        // All three fixture generations share the same world data. Check
-        // their exact action counts using the two additional sample bindings.
+        // Keep the earlier profiles valid while checking exact action
+        // counts for each generation of the local test data.
         let expected = match (
             catalog[&13].details.treatment.is_some(),
             catalog[&1129].details.treatment.is_some(),
         ) {
             (false, false) => 5,
             (true, false) => 142,
+            (true, true) if rewards => 164,
             (true, true) => 155,
             (false, true) => panic!("missing baseline food binding"),
         };
@@ -379,7 +382,7 @@ fn local_consumable_ground_and_font() {
         portrait.ground_models = panel.ground.as_mut().unwrap().models.take();
         combined.portrait = Some(portrait);
         let map = ground::Ground::load(&path, &key, &mut combined, Some(42)).unwrap();
-        assert_eq!(map.shapes.len(), 181);
+        assert_eq!(map.shapes.len(), definitions);
         assert_eq!(map.bodies.len(), 5);
         if name == "inventory" {
             check_static_drops(&map, None);

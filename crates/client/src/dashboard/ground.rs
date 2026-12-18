@@ -453,6 +453,73 @@ mod tests {
     }
 
     #[test]
+    fn automatic_return_falls_silently_once_and_preserves_its_anchor() {
+        let panel = crate::dashboard::tests::panel();
+        let original = panel.state.item(2).unwrap();
+        let mut state = Inventory::new(
+            Grid {
+                page: 2,
+                size: [1, 1],
+            },
+            Grid {
+                page: 8,
+                size: [8, 3],
+            },
+            panel.catalog.values().map(|e| e.definition),
+            vec![Item {
+                place: Some(Place {
+                    page: 2,
+                    cell: [0, 0],
+                    turn: 0,
+                }),
+                ..original
+            }],
+        )
+        .unwrap();
+        let reward = state
+            .consume_with_return(2, 22, Some(21))
+            .unwrap()
+            .reward
+            .unwrap();
+        let shape = Shape {
+            half: Vec3::splat(0.125),
+            orientation: glam::Quat::IDENTITY,
+            center: Vec3::ZERO,
+            pivot: Vec3::ZERO,
+            height: 0.125,
+        };
+        let mut ground = Ground {
+            models: None,
+            scene: String::new(),
+            waters: Vec::new(),
+            shapes: BTreeMap::from([(21, shape)]),
+            falling: Vec::new(),
+            bodies: BTreeMap::new(),
+            render: Vec::new(),
+            revision: None,
+            eyes: None,
+            manual: BTreeSet::new(),
+        };
+        let feet = Vec3::new(10., 4., -12.);
+        let mut sounds = sounds::Pending::default();
+        ground.reconcile(&state, &mut sounds, feet, 0., |base, offset, _| {
+            assert_eq!(base, feet);
+            assert_eq!(offset.y, 0.);
+            assert!(offset.abs().max_element() <= 0.75);
+            base + offset
+        });
+        let body = ground.bodies[&reward.id];
+        assert_eq!(body.base, body.anchor + Vec3::Y * 0.75);
+        assert!(state.refresh_nearby(|_| true).unwrap());
+        ground.reconcile(&state, &mut sounds, Vec3::ZERO, 1., |_, _, _| {
+            panic!("existing drop respawned")
+        });
+        assert_eq!(ground.bodies[&reward.id].anchor, body.anchor);
+        assert_eq!((ground.falling.len(), ground.render.len()), (1, 1));
+        assert!(sounds.events.is_empty());
+    }
+
+    #[test]
     fn new_kind_needs_its_own_collider_even_with_a_visible_mesh() {
         let shape = Shape {
             half: Vec3::ONE,

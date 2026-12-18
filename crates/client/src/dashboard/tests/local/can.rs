@@ -87,7 +87,13 @@ fn local_can_catalogue_excludes_partial_effects() {
         let bytes = read_input(&path, "self-use catalogue", MAX_INVENTORY_BYTES, None).unwrap();
         let profile: Profile = serde_json::from_slice(&bytes).unwrap();
         let (_, catalog) = profile.build().unwrap();
-        assert_eq!(catalog.len(), 181);
+        let rewards = catalog.contains_key(&1928);
+        assert_eq!(catalog.len(), if rewards { 183 } else { 181 });
+        if rewards {
+            assert_eq!(catalog[&1928].definition.initial_state.bytes(), &[0; 21]);
+            assert!(catalog[&1930].definition.initial_state.bytes().is_empty());
+            assert_eq!(catalog[&1938].details.warmth_seconds(), 6);
+        }
         let timed = catalog[&1129].details.treatment.is_some();
         assert_eq!(
             catalog[&1129].details.warmth_seconds(),
@@ -102,7 +108,13 @@ fn local_can_catalogue_excludes_partial_effects() {
                 .values()
                 .filter(|e| e.details.treatment.is_some())
                 .count(),
-            if timed { 155 } else { 142 }
+            if rewards {
+                164
+            } else if timed {
+                155
+            } else {
+                142
+            }
         );
         assert_eq!(
             catalog
@@ -111,8 +123,17 @@ fn local_can_catalogue_excludes_partial_effects() {
                 .count(),
             4
         );
-        for id in [1510, 1706, 1931, 1975] {
-            assert!(catalog[&id].details.treatment.is_none());
+        assert!(catalog[&1510].details.treatment.is_none());
+        for id in [1706, 1931, 1938, 1942, 1943, 1946, 1974, 1975, 1978] {
+            assert_eq!(
+                catalog[&id]
+                    .details
+                    .treatment
+                    .as_ref()
+                    .is_some_and(|t| t.reward.is_some()),
+                rewards
+            );
+            assert_eq!(catalog[&id].details.treatment.is_some(), rewards);
         }
     }
 }

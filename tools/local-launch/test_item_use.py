@@ -83,6 +83,70 @@ class JoinUseTest(unittest.TestCase):
                 self.join()
             target[key] = old
 
+    def reward_inputs(self):
+        self.profile["catalog"][0].update(name="Lunch", definition=dict(id=5, size=[1, 1]))
+        self.profile["catalog"][1].update(name="Dish", details={"usable": True})
+        self.source.update(dat_sha256="hash")
+        grant = dict(kind=6, guid="target", amount=1, quality=100, origin="CRAFT",
+                     auto_equip=False, play_effect=False, state=[0] * 21)
+        link = dict(id=5, guid="abc", name="Lunch", size=[1, 1], sha256="hash",
+                    stats=self.source["effects"].copy(), grant=grant.copy())
+        spec = dict(type="Item", id=6, guid="target", name="Dish", dat="dish",
+                    sha256="src", amount=1)
+        self.source["consumption"]["self_rewards"] = [spec]
+        record = dict(id=6, type="Storage", guid="target", dat="dish", dat_sha256="src",
+                      equippable=True, reward=grant.copy())
+        return (dict(by_id={"5": link}, by_guid={"abc": 5}, rewards={"6": grant}),
+                dict(by_id={"6": record}, by_guid={"target": 6}))
+
+    def test_return_preserves_initial_state_and_cannot_be_applied_twice(self):
+        ref = self.reward_inputs()
+        self.assertEqual(self.join()[1], [5])
+        self.assertEqual(self.join(rewards=ref)[1], [])
+        self.assertEqual(self.details["treatment"]["reward"], {"item": 6})
+        self.assertEqual(self.profile["catalog"][1]["definition"]["initial_state"], "display")
+        self.assertEqual(self.join(rewards=ref)[1], [])
+        with self.assertRaises(ValueError):
+            self.join()
+
+    def test_reject_foreign_definitions_and_non_pristine_or_ambiguous_grants(self):
+        table, index = self.reward_inputs()
+        target = self.profile["catalog"][1]["definition"]
+        link = table["by_id"]["5"]
+        grant = link["grant"]
+        spec, = self.source["consumption"]["self_rewards"]
+        for obj, field, invalid in [
+                (spec, "id", 5), (spec, "amount", 2), (spec, "guid", "other"),
+                (table["by_guid"], "abc", 90), (index["by_guid"], "target", 22),
+                (link, "stats", {}), (link, "set_flag", [12, 1]), (link, "sha256", "other"),
+                (target, "storage", {"page": 3}), (target, "initial_state", "empty"),
+                (grant, "quality", 1), (grant, "auto_equip", True), (grant, "play_effect", True),
+                (grant, "origin", "ADMIN"), (grant, "state", [1] * 21)]:
+            old = obj.get(field)
+            obj[field] = invalid
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                self.join(rewards=(table, index))
+            if old is None:
+                del obj[field]
+            else:
+                obj[field] = old
+        self.assertNotIn("initial_state", target)
+        self.assertNotIn("treatment", self.details)
+
+    def test_flag_is_independent_of_container_and_checks_type(self):
+        table, index = self.reward_inputs()
+        link = table["by_id"]["5"]
+        del link["grant"]
+        link["set_flag"] = [62, 1]
+        spec = dict(type="Flag_Bool", flag=62, value=1)
+        self.source["consumption"]["self_rewards"] = [spec]
+        with self.assertRaises(ValueError):
+            self.join(rewards=(table, index))
+        spec["value"] = True
+        self.join(rewards=(table, index))
+        self.assertEqual(self.details["treatment"]["reward"], {"flag": {"id": 62, "value": True}})
+        self.assertNotIn("initial_state", self.profile["catalog"][1]["definition"])
+
     def test_size_cap_uses_encoded_bytes(self):
         self.assertEqual(INVENTORY_LIMIT, 96 * 1024)
         fits = 'è' * (INVENTORY_LIMIT // 2 - 1)

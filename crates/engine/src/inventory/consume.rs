@@ -37,6 +37,7 @@ impl Inventory {
         let idx = self.index(id)?;
         let item = self.items[idx];
         if item.kind != kind
+            || return_kind == Some(kind)
             || self.definitions[&item.kind].flask.is_some()
             || !item
                 .place
@@ -84,7 +85,7 @@ impl Inventory {
     fn prepare_return(&self, kind: DefinitionId) -> Result<Item, Reject> {
         self.next_id.checked_add(1).ok_or(Reject::Full)?;
         let def = self.definition(kind).ok_or(Reject::UnknownDefinition)?;
-        if def.storage.is_some() || def.slot != Slot::None || def.flask.is_some() {
+        if !def.can_return() {
             return Err(Reject::InvalidData);
         }
         let mut counts = [0usize; 7];

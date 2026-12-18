@@ -173,13 +173,13 @@ impl Profile {
             self.items,
         )
         .map_err(|why| format!("Invalid inventory data: {why:?}"))?;
-        Ok((
-            state.with_growing_nearby(),
-            self.catalog
-                .into_iter()
-                .map(|e| (e.definition.id, e))
-                .collect(),
-        ))
+        let catalog = self
+            .catalog
+            .into_iter()
+            .map(|e| (e.definition.id, e))
+            .collect();
+        medical::check_links(&catalog)?;
+        Ok((state.with_growing_nearby(), catalog))
     }
 }
 
@@ -278,6 +278,7 @@ struct Panel {
     sounds: sounds::Pending,
     pickup_gesture: bool,
     climbing: bool,
+    flags: native_engine::quests::QuestFlags,
     state: Inventory,
     catalog: Catalog,
     mode: Mode,
@@ -316,6 +317,7 @@ impl Panel {
         quick.reconcile(&state);
         Self {
             state,
+            flags: Default::default(),
             catalog,
             mode: Mode::Closed,
             motion: motion::Motion::default(),

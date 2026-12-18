@@ -31,7 +31,9 @@ fn local_item_audio() {
     assert_eq!((base.clips, base.pcm_bytes), (366, 28_994_260));
     assert_eq!((playback.clips, playback.pcm_bytes), (482, 67_847_316));
     let mut sounds = playback.sounds.unwrap();
-    assert_eq!(expected.len(), 181);
+    let extended = expected.contains_key(&1928);
+    assert_eq!(expected.contains_key(&1930), extended);
+    assert_eq!(expected.len(), if extended { 183 } else { 181 });
     let mut cases = 0;
     for (kind, events) in expected {
         for (name, cue) in [

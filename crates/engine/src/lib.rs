@@ -14,6 +14,7 @@ pub mod ladder;
 pub mod life;
 pub mod motion_audio;
 pub mod player;
+pub mod quests;
 pub mod rig;
 pub mod stance;
 pub mod terrain;

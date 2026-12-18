@@ -95,7 +95,7 @@ fn return_rejects_bad_inputs_atomically_and_honors_the_page_item_cap() {
         items.push(entry(n + 3, 3, Some(at(2, n % 16, 2 + n / 16, 0))));
     }
     let mut inv = setup([16, 16], items);
-    for (id, kind, reward) in [(1, 1, 99), (1, 3, 2), (1, 1, 4), (2, 4, 2)] {
+    for (id, kind, reward) in [(1, 1, 1), (1, 1, 99), (1, 3, 2), (1, 1, 4), (2, 4, 2)] {
         let saved = inv.clone();
         assert!(inv.consume_with_return(id, kind, Some(reward)).is_err());
         assert_eq!(inv, saved);
@@ -110,6 +110,44 @@ fn return_rejects_bad_inputs_atomically_and_honors_the_page_item_cap() {
     assert_eq!(first.reward.unwrap().place, Some(at(3, 0, 0, 0)));
     assert_eq!(first.replacement, None);
     assert_eq!(inv.items.len(), inv.item_limit);
+}
+
+#[test]
+fn unplaced_state_survives_overflow_and_pickup_without_a_worn_page() {
+    for (state, size) in [
+        (InitialState::Empty, 0),
+        (InitialState::Storage, 17),
+        (InitialState::Display, 21),
+    ] {
+        let mut inv = Inventory::new(
+            grid(2, [1, 1]),
+            grid(8, [8, 3]),
+            [
+                def(1, [1, 1]),
+                Definition {
+                    initial_state: state,
+                    ..def(2, [1, 1])
+                },
+            ],
+            vec![entry(1, 1, Some(at(2, 0, 0, 0)))],
+        )
+        .unwrap();
+        let it = inv
+            .consume_with_return(1, 1, Some(2))
+            .unwrap()
+            .reward
+            .unwrap();
+        assert_eq!(inv.ground_item(it.id), Some(it));
+        inv.refresh_nearby(|_| true).unwrap();
+        inv.apply(inv.revision(), Action::Pickup(it.id)).unwrap();
+        let carried = inv.item(it.id).unwrap();
+        assert_eq!(carried.place, Some(at(2, 0, 0, 0)));
+        assert_eq!(
+            inv.definition(carried.kind).unwrap().initial_state.bytes(),
+            vec![0; size]
+        );
+        assert!(inv.grid(3).is_none());
+    }
 }
 
 #[test]

@@ -14,6 +14,7 @@ fn def(id: u16, size: Size) -> Definition {
         storage: None,
         slot: Slot::None,
         flask: None,
+        initial_state: InitialState::Empty,
     }
 }
 fn grid(page: Page, size: Size) -> Grid {
