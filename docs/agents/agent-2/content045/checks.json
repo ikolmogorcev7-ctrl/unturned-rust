@@ -1,0 +1,329 @@
+{
+  "task": "CONTENT-045",
+  "base": "175ae054406a88f0e6c6fbb6c3f36d3bda53c049ef2d45ad34c75db020c51aaf",
+  "previous_head": "6ea25ddb790654f20f2696608be5df574082a2ba1f44ca4f356a0f9907f6b5a2",
+  "mode": "local_metadata_only_no_playback",
+  "source": {
+    "bundle_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "manifest_sha256": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193",
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "serialized_version": 22,
+    "unity_version": "2022.3.62f3",
+    "excluded_base_slots": 28,
+    "excluded_workshop": true
+  },
+  "index": {
+    "schema": 1,
+    "generation": "e519f813ae4d7fb980d6b3573fae67ec191d36b939e06e1a632de81e587cede3",
+    "sha256": "b9e06764caadc77beaa854ad049c296633bc9c6fcb8ed30f0ab9f785668c3cf6",
+    "bytes": 1361686,
+    "local_checksums_sha256": "838dd1e8305f2874469f3d6f52248d2d3e3691687d63f9b9989a05070114023c",
+    "package_bytes": 1418483,
+    "files": 14,
+    "limits": {
+      "index_bytes": 2097152,
+      "clips": 1024,
+      "owners": 2048,
+      "layouts": 256,
+      "targets_per_layout": 128,
+      "channels_per_clip": 512,
+      "slots_per_component": 32,
+      "decoded_window_bytes": 6291456
+    }
+  },
+  "coverage": {
+    "expected": [
+      638,
+      44,
+      35
+    ],
+    "delta": [
+      0,
+      0,
+      0
+    ],
+    "by_group": {
+      "action": {
+        "channels": 32118,
+        "complete_paths_all": 560,
+        "components": 1021,
+        "distinct_clips": 610,
+        "empty_components": 0,
+        "folders": 1021,
+        "incomplete_paths_any": 50,
+        "incomplete_references": 150,
+        "layouts": 26,
+        "max_reuse": 128,
+        "max_slots": 11,
+        "no_dat": 11,
+        "owner_clip_pairs": 2589,
+        "prefabs": 1021,
+        "references": 2589,
+        "shared_clips": 238,
+        "signatures": 481,
+        "unique_lists": 133,
+        "wraps": {
+          "clamp_forever": 573,
+          "default": 36,
+          "loop": 1
+        }
+      },
+      "animal": {
+        "channels": 924,
+        "complete_paths_all": 44,
+        "components": 14,
+        "distinct_clips": 44,
+        "empty_components": 0,
+        "folders": 7,
+        "incomplete_paths_any": 0,
+        "incomplete_references": 0,
+        "layouts": 1,
+        "max_reuse": 4,
+        "max_slots": 8,
+        "no_dat": 0,
+        "owner_clip_pairs": 102,
+        "prefabs": 14,
+        "references": 102,
+        "shared_clips": 44,
+        "signatures": 44,
+        "unique_lists": 6,
+        "wraps": {
+          "default": 26,
+          "loop": 18
+        }
+      },
+      "environment": {
+        "channels": 312,
+        "complete_paths_all": 35,
+        "components": 28,
+        "distinct_clips": 35,
+        "empty_components": 1,
+        "folders": 27,
+        "incomplete_paths_any": 0,
+        "incomplete_references": 0,
+        "layouts": 6,
+        "max_reuse": 4,
+        "max_slots": 2,
+        "no_dat": 0,
+        "owner_clip_pairs": 53,
+        "prefabs": 27,
+        "references": 53,
+        "shared_clips": 10,
+        "signatures": 35,
+        "unique_lists": 18,
+        "wraps": {
+          "default": 34,
+          "loop": 1
+        }
+      },
+      "item_model": {
+        "channels": 369,
+        "complete_paths_all": 23,
+        "components": 34,
+        "distinct_clips": 26,
+        "empty_components": 0,
+        "folders": 33,
+        "incomplete_paths_any": 3,
+        "incomplete_references": 6,
+        "layouts": 11,
+        "max_reuse": 4,
+        "max_slots": 3,
+        "no_dat": 2,
+        "owner_clip_pairs": 59,
+        "prefabs": 33,
+        "references": 60,
+        "shared_clips": 14,
+        "signatures": 26,
+        "unique_lists": 17,
+        "wraps": {
+          "default": 14,
+          "loop": 12
+        }
+      },
+      "skin_override": {
+        "channels": 102,
+        "complete_paths_all": 2,
+        "components": 1,
+        "distinct_clips": 2,
+        "empty_components": 0,
+        "folders": 1,
+        "incomplete_paths_any": 0,
+        "incomplete_references": 0,
+        "layouts": 1,
+        "max_reuse": 1,
+        "max_slots": 2,
+        "no_dat": 0,
+        "owner_clip_pairs": 2,
+        "prefabs": 1,
+        "references": 2,
+        "shared_clips": 0,
+        "signatures": 2,
+        "unique_lists": 1,
+        "wraps": {
+          "clamp_forever": 2
+        }
+      }
+    },
+    "channels": {
+      "euler": 4,
+      "packed_quaternion": 5,
+      "position": 11276,
+      "quaternion": 11267,
+      "scale": 11273
+    },
+    "clips": 717,
+    "components": 1098,
+    "folders": 1062,
+    "folders_by_status": {
+      "no_directory": 13,
+      "single_guid_candidate": 1049
+    },
+    "item_missing_under_hand_hooks": true,
+    "item_view_absence_agrees": true,
+    "layouts": 42,
+    "max_channels": 84,
+    "names": 45,
+    "owners": 1096,
+    "references": 2806,
+    "same_animal_lists": 7,
+    "sample_hz": {
+      "24": 6,
+      "30": 708,
+      "60": 3
+    },
+    "sdk_layout_count": 26,
+    "shared": 306,
+    "source_paths_complete": 664,
+    "timing": {
+      "end_observed": 716,
+      "events": 0,
+      "max_nominal_ticks": 668,
+      "min_nominal_ticks": 2,
+      "other_start": 1,
+      "partial": 1,
+      "unequal_ends": 678
+    },
+    "unique_signatures": 587,
+    "wraps": {
+      "clamp_forever": 575,
+      "default": 110,
+      "loop": 32
+    }
+  },
+  "execution": {
+    "python": "3.13.14",
+    "os": "Windows",
+    "command": "-B -X utf8",
+    "repeat_equal": true,
+    "passes": [
+      {
+        "action": "stage",
+        "max_window_bytes": 3550885,
+        "peak_working_set_bytes": 79699968,
+        "seconds": 6.001595,
+        "sha256": "b9e06764caadc77beaa854ad049c296633bc9c6fcb8ed30f0ab9f785668c3cf6"
+      },
+      {
+        "action": "crosscheck",
+        "max_window_bytes": 3550885,
+        "peak_working_set_bytes": 80117760,
+        "seconds": 5.93504,
+        "sha256": "b9e06764caadc77beaa854ad049c296633bc9c6fcb8ed30f0ab9f785668c3cf6"
+      }
+    ],
+    "negative_count": 26,
+    "validation": {
+      "category_lookups": 5,
+      "direct_slots_missing_targets": {
+        "0": 209,
+        "2": 6
+      },
+      "ids_only_absent_directory": 2,
+      "ids_with_absent_directory": 12,
+      "index_digest": "b9e06764caadc77beaa854ad049c296633bc9c6fcb8ed30f0ab9f785668c3cf6",
+      "max_absent_actor_targets": 11,
+      "negative": [
+        "tamper_same_size",
+        "truncated",
+        "duplicate_key",
+        "size",
+        "bad_bundle",
+        "bad_count",
+        "bounds",
+        "other_schema",
+        "namespace",
+        "wrong_generation",
+        "source",
+        "untrusted_field",
+        "mode",
+        "rate",
+        "length",
+        "counts",
+        "missing_slot",
+        "dangling",
+        "repeat",
+        "wrong_default",
+        "key_mismatch",
+        "missing_view",
+        "target_drop",
+        "missing_owner",
+        "missing_prefab",
+        "packed_exact"
+      ],
+      "passed": true,
+      "path_or_time_issue": 54,
+      "paths_partial": 53,
+      "peak_working_set_bytes": 38141952,
+      "sdk_slot_views": {
+        "Client/Third": 2591,
+        "Server/Third": 2591,
+        "Server/Viewmodel": 2591
+      },
+      "seconds": 0.537676
+    },
+    "secondary": {
+      "all_paths_and_time": 663,
+      "all_paths_time_and_direct_candidate": 662,
+      "decoder_probes": [
+        "same_size",
+        "truncation",
+        "wrong_pin"
+      ],
+      "direct_dat_coverage": {
+        "action": 610,
+        "animal": 44,
+        "environment": 35,
+        "item_model": 24,
+        "skin_override": 2
+      },
+      "flag_intersections": {
+        "no_direct_dat": 1,
+        "no_direct_dat+time": 1,
+        "path": 53
+      },
+      "loop_entries": 32,
+      "pair_counts": {
+        "action": 2589,
+        "animal": 102,
+        "environment": 53,
+        "item_model": 59,
+        "skin_override": 2
+      },
+      "slot_counts": {
+        "action": 2589,
+        "animal": 102,
+        "environment": 53,
+        "item_model": 60,
+        "skin_override": 2
+      },
+      "unique_pin_intersections": 1
+    }
+  },
+  "limits_of_evidence": [
+    "static_target_paths_only",
+    "asset_registration_unverified",
+    "packed_rotation_timing_lower_bound",
+    "no_pose_or_gameplay_validation",
+    "no_native_clip_export"
+  ]
+}
