@@ -3,7 +3,8 @@ use super::*;
 
 impl Canvas<'_> {
     pub(super) fn selection(&mut self, p: &Panel, id: ItemId, pos: [f32; 2]) {
-        let entry = &p.catalog[&p.state.item(id).unwrap().kind];
+        let item = p.state.item(id).unwrap();
+        let entry = &p.catalog[&item.kind];
         let size = entry.definition.size;
         let card = p.selection_card(id, pos);
         let s = self.s;
@@ -51,8 +52,18 @@ impl Canvas<'_> {
                 1.,
             );
         }
+        self.description(card.info, entry, item);
+        for (b, action) in card.buttons.into_iter().zip(p.actions(id)) {
+            if let Some(text) = action {
+                self.panel(b, p.cursor.is_some_and(|c| b.contains(c)));
+                self.title(b, text.label(), GOLD);
+            }
+        }
+    }
+
+    fn description(&mut self, info: Rect, entry: &Entry, item: Item) {
         let d = &entry.details;
-        let info = card.info;
+        let s = self.s;
         let mut line = rect(info.x + 5. * s, info.y, info.width - 10. * s, 18. * s);
         if !d.category.is_empty() {
             self.shaded(
@@ -65,7 +76,11 @@ impl Canvas<'_> {
             line.y += 27. * s;
         }
         let mut description = d.description.as_str();
-        let gray = portrait::ink([166, 166, 166]);
+        // uGUI rich text defaults to gray. FormatStatColor wraps only the
+        // value (including units), or the entire line for status messages.
+        let neutral = portrait::ink([180; 3]);
+        let positive = portrait::ink([255, 175, 0]);
+        let negative = portrait::ink([191, 31, 31]);
         // Keep the remaining lines for condition and stat changes.
         for _ in 0..3 {
             if description.is_empty() {
@@ -83,12 +98,12 @@ impl Canvas<'_> {
             if end < description.len() {
                 end = description[..end].rfind(' ').unwrap_or(end);
             }
-            self.shaded(line, &description[..end], gray, 1., 0.);
+            self.shaded(line, &description[..end], neutral, 1., 0.);
             description = description[end..].trim_start();
             line.y += 15. * s;
         }
         line.y += 12. * s;
-        if let Some(value) = entry.quality(p.state.item(id).unwrap()) {
+        if let Some(value) = entry.quality(item) {
             self.shaded(
                 line,
                 &format!("Quality: {value}%"),
@@ -99,18 +114,15 @@ impl Canvas<'_> {
             line.y += 27. * s;
         }
         if let Some(label) = &d.fill_label {
-            let percent = p.state.item(id).unwrap().fill_percent;
+            let percent = item.fill_percent;
             self.shaded(line, &format!("{label}: {percent}%"), GOLD, 1., 0.);
             line.y += 27. * s;
         }
-        let font = portrait::ink([230, 230, 230]);
-        let bad = portrait::ink([191, 31, 31]);
-        let item = p.state.item(id).unwrap();
         let drink = entry.definition.flask.and_then(|flask| {
             self.shaded(
                 line,
                 &format!("Water: {}", refill::label(item.water)),
-                font,
+                neutral,
                 1.,
                 0.,
             );
@@ -120,7 +132,13 @@ impl Canvas<'_> {
         });
         let seconds = d.warmth_seconds();
         if seconds > 0 && line.y + line.height <= info.y + info.height {
-            self.shaded(line, &format!("Provides Warmth: {seconds} s"), font, 1., 0.);
+            self.stat(
+                line,
+                "Provides Warmth: ",
+                &format!("{seconds} s"),
+                neutral,
+                positive,
+            );
             line.y += 15. * s;
         }
         let effects = drink
@@ -133,7 +151,7 @@ impl Canvas<'_> {
             })
             .filter(|(_, value, _)| *value > 0);
         for (label, value, harmful) in d.stats(item.quality).chain(effects) {
-            let tint = if harmful { bad } else { font };
+            let tint = if harmful { negative } else { positive };
             if line.y + line.height > info.y + info.height {
                 break;
             }
@@ -153,27 +171,121 @@ impl Canvas<'_> {
                     line.y += 15. * s;
                 }
             } else {
-                self.shaded(line, label, font, 1., 0.);
-                let advance = self.font.width(label, s);
-                self.shaded(
-                    Rect {
-                        x: line.x + advance,
-                        width: line.width - advance,
-                        ..line
-                    },
-                    &value.to_string(),
-                    tint,
-                    1.,
-                    0.,
-                );
+                self.stat(line, label, &value.to_string(), neutral, tint);
                 line.y += 15. * s;
             }
         }
-        for (b, action) in card.buttons.into_iter().zip(p.actions(id)) {
-            if let Some(text) = action {
-                self.panel(b, p.cursor.is_some_and(|c| b.contains(c)));
-                self.title(b, text.label(), GOLD);
+    }
+    fn stat(&mut self, line: Rect, label: &str, value: &str, neutral: Ink, tint: Ink) {
+        self.shaded(line, label, neutral, 1., 0.);
+        let advance = self.font.width(label, self.s);
+        self.shaded(
+            Rect {
+                x: line.x + advance,
+                width: line.width - advance,
+                ..line
+            },
+            value,
+            tint,
+            1.,
+            0.,
+        );
+    }
+}
+
+#[test]
+#[ignore = "local extended item catalog and distance font"]
+fn local_card_rich_text_uses_the_captured_palette_for_each_run() {
+    use crate::dashboard::tests::local::load_with_menu;
+    use native_engine::life::WaterKind;
+
+    let (d, _, menu) = load_with_menu("inventory/inventory.json", 42);
+    let dir = std::path::PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
+    let bytes = read_input(
+        &dir.join("extended-inventory/inventory.json"),
+        "catalog",
+        MAX_INVENTORY_BYTES,
+        None,
+    )
+    .unwrap();
+    let profile: Profile = serde_json::from_slice(&bytes).unwrap();
+    let (_, catalog) = profile.build().unwrap();
+    let (p, font) = d.active.as_deref().unwrap();
+    let mut list = Vec::new();
+    let mut canvas = Canvas {
+        list: &mut list,
+        art: None,
+        theme: menu.theme().unwrap(),
+        font,
+        size: [1440., 810.],
+        s: 1.,
+    };
+    let mut check = |kind, water, runs: &[(&str, [u8; 3])]| {
+        let mut item = p.state.items()[0];
+        item.kind = kind;
+        item.quality = 100;
+        item.water = water;
+        canvas.list.clear();
+        canvas.description(rect(0., 0., 250., 150.), &catalog[&kind], item);
+        // Compare glyph UVs and linear tints, skipping the shadow pass.
+        let visible: Vec<_> = canvas
+            .list
+            .iter()
+            .filter(|packet| packet[7] == 1_f32.to_bits())
+            .map(|packet| (packet[12..16].to_vec(), packet[4..8].to_vec()))
+            .collect();
+        let mut expected = Vec::new();
+        for &(text, rgb) in runs {
+            for c in text.chars() {
+                let region = font.get(c).region;
+                if region[2] > 0 {
+                    let glyph = sprite(canvas.size, [0.; 4], region, portrait::ink(rgb), 0.);
+                    expected.push((glyph[12..16].to_vec(), glyph[4..8].to_vec()));
+                }
             }
         }
-    }
+        assert!(visible.ends_with(&expected), "card {kind}");
+    };
+    let neutral = [180; 3];
+    let positive = [255, 175, 0];
+    let negative = [191, 31, 31];
+    check(
+        14,
+        WaterKind::Empty,
+        &[
+            ("Overpriced tap water.", neutral),
+            ("Quality: 100%", [31, 135, 31]),
+            ("Restores Water: ", neutral),
+            ("55", positive),
+        ],
+    );
+    check(
+        15,
+        WaterKind::Empty,
+        &[
+            ("Fixes bones.Stops bleeding.", positive),
+            ("Restores Health: ", neutral),
+            ("75", positive),
+        ],
+    );
+    check(
+        1129,
+        WaterKind::Empty,
+        &[("Provides Warmth: ", neutral), ("20 s", positive)],
+    );
+    check(
+        75,
+        WaterKind::Empty,
+        &[("Infection Damage: ", neutral), ("100", negative)],
+    );
+    check(
+        337,
+        WaterKind::Salty,
+        &[
+            ("Water: SaltyRestores Water: ", neutral),
+            ("9", positive),
+            ("Infection Damage: ", neutral),
+            ("26", negative),
+        ],
+    );
 }
