@@ -29,14 +29,59 @@ struct Spawn {
     yaw: f32,
 }
 
+// Optional standalone world textures. The original shapes always use
+// equipment UVs, even when a separate page is present.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    sha256: String,
+    shapes: Vec<GroundShape>,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Map {
     schema: u8,
     scene_sha256: String,
+    page: Option<Page>,
     shapes: Vec<GroundShape>,
     colliders: Vec<Collider>,
     spawns: Vec<Spawn>,
+}
+
+impl Map {
+    fn install(
+        &self,
+        path: &std::path::Path,
+        catalog: &Catalog,
+        models: &mut GroundModels,
+    ) -> Result<()> {
+        let mut ids = BTreeSet::new();
+        let other = self.page.iter().flat_map(|p| p.shapes.iter());
+        for entry in self.shapes.iter().chain(other) {
+            if !catalog.contains_key(&entry.kind) || !ids.insert(entry.kind) {
+                return Err("Unknown or duplicate ground model".into());
+            }
+        }
+        models.extend(&self.shapes, &[])?;
+        if let Some(page) = &self.page {
+            if page.shapes.is_empty() {
+                return Err("Empty ground texture page".into());
+            }
+            const PAGE_BYTES: usize = 512 * 512 * 4;
+            let bytes = read_input(
+                &path.with_file_name("ground.rgba"),
+                "ground texture",
+                PAGE_BYTES,
+                Some(parse_generation(&page.sha256)?),
+            )?;
+            if bytes.len() != PAGE_BYTES {
+                return Err("Invalid ground texture length".into());
+            }
+            models.extend(&page.shapes, &bytes)?;
+        }
+        Ok(())
+    }
 }
 
 impl Collider {
@@ -115,7 +160,7 @@ impl Ground {
             .as_mut()
             .and_then(|p| p.ground_models.take())
             .ok_or("World items require inventory art")?;
-        models.extend(&map.shapes, &[])?;
+        map.install(path, &panel.catalog, &mut models)?;
         let mut shapes = BTreeMap::new();
         for c in map.colliders {
             if !panel.catalog.contains_key(&c.kind)
@@ -367,6 +412,39 @@ impl Dashboard {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn local_ground_page_is_pinned_and_must_not_shadow_the_primary_page() {
+        let panel = crate::dashboard::tests::panel();
+        let dir = tempfile::tempdir().unwrap();
+        let rgba = dir.path().join("ground.rgba");
+        let path = dir.path().join("ground.json");
+        let shape = serde_json::json!({"kind":21, "shape": {
+            "vertices": [[0.,0.,0.],[1.,0.,0.],[0.,1.,0.]],
+            "indices": [0,1,2], "uv": [[1.,1.],[2.,1.],[2.,2.]]
+        }});
+        let bytes = vec![255; 512 * 512 * 4];
+        let mut doc = serde_json::json!({
+            "schema": 1, "scene_sha256":"", "colliders":[], "spawns":[], "shapes":[],
+            "page": {"sha256":native_assets::source::sha256(&bytes),"shapes":[shape.clone()]}
+        });
+        let install = |source: &serde_json::Value| {
+            let map: Map = serde_json::from_value(source.clone()).unwrap();
+            map.install(&path, &panel.catalog, &mut GroundModels::default())
+        };
+        assert!(install(&doc).is_err());
+        std::fs::write(&rgba, &bytes).unwrap();
+        install(&doc).unwrap();
+        doc["shapes"] = serde_json::json!([shape]);
+        assert!(install(&doc).unwrap_err().to_string().contains("duplicate"));
+        doc["shapes"] = serde_json::json!([]);
+        std::fs::write(&rgba, &bytes[..4]).unwrap();
+        assert!(install(&doc).is_err());
+        doc["page"]["sha256"] = native_assets::source::sha256(&bytes[..4]).into();
+        assert!(install(&doc).unwrap_err().to_string().contains("length"));
+        doc["page"]["shapes"] = serde_json::json!([]);
+        assert!(install(&doc).unwrap_err().to_string().contains("Empty"));
+    }
+
     #[test]
     fn new_kind_needs_its_own_collider_even_with_a_visible_mesh() {
         let shape = Shape {

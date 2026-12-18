@@ -21,7 +21,15 @@ pub(super) struct Font {
     pub shadow_expand: f32,
 }
 
+pub(super) fn item_letter(c: char) -> bool {
+    c == ' ' || c.is_ascii_graphic() || c.is_alphanumeric()
+}
+
 impl Font {
+    pub(super) fn covers(&self, name: &str) -> bool {
+        name.chars().all(|c| self.glyphs.contains_key(&c))
+    }
+
     pub fn get(&self, c: char) -> &Glyph {
         self.glyphs.get(&c).unwrap_or(&self.glyphs[&'?'])
     }

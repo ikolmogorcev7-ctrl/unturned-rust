@@ -139,7 +139,7 @@ impl Profile {
                     || !e.details.valid()
                     || e.name.trim().is_empty()
                     || e.name.len() > 48
-                    || !e.name.bytes().all(|c| c.is_ascii_graphic() || c == b' ')
+                    || !e.name.chars().all(typeface::item_letter)
             })
         {
             return Err("Invalid inventory catalog".into());
@@ -777,6 +777,9 @@ impl Dashboard {
         }
         if let Some(key) = distance_font {
             font.install_distance(path, &key, menu.theme_mut().unwrap())?;
+        }
+        if panel.catalog.values().any(|e| !font.covers(&e.name)) {
+            return Err("Missing inventory item name glyph".into());
         }
         Ok(Self {
             active: Some(Box::new((panel, font))),

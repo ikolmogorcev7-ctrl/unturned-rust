@@ -274,6 +274,11 @@ fn local_interaction_static_world() {
     }
     let g = d.active.as_ref().unwrap().0.ground.as_ref().unwrap();
     assert_eq!(g.shapes.len(), 19);
+    check_static_drops(g, Some(world));
+}
+
+fn check_static_drops(g: &ground::Ground, table: Option<native_engine::ground::DropWorld<'_>>) {
+    use native_engine::{Aabb, ground::DropWorld};
     let run = |kind, id, p: Vec3, yaw, scene| {
         let m = g.shapes[&kind];
         let mut f = m.spawn(id, p, yaw, 0);
@@ -312,6 +317,9 @@ fn local_interaction_static_world() {
         }
         println!("floor {kind} 16 releases, asleep by tick {slowest}");
     }
+    let Some(world) = table else {
+        return;
+    };
     // Same physical Tutorial table as the gas can spawn. Move the anchor
     // across its front edge, with the can's wide axis facing out.
     for offset in [-0.12, 0.12] {
@@ -320,5 +328,55 @@ fn local_interaction_static_world() {
         println!("table offset {offset}, sleep {tick}, center {c:?}, bottom {bottom}");
         let expected = if offset < 0. { at.y } else { 33.82534 };
         assert!((bottom - expected).abs() < 0.002);
+    }
+}
+
+/// Load the intersection through the actual dashboard, then validate the
+/// complete static catalogue without claiming full UI art or held models.
+#[test]
+#[ignore = "requires NATIVE_INTERACTION_PROFILE with extended inventory overlays"]
+fn local_consumable_ground_and_font() {
+    let dir = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
+    for name in ["inventory", "normal"] {
+        let mut dashboard = load(&format!("{name}/inventory.json"), 42);
+        let (panel, font) = dashboard.active.as_deref_mut().unwrap();
+        let glyph = font.get('è');
+        assert!(font.covers("Salmon Meunière"));
+        assert!(glyph.distance_scale > 0.);
+        assert_eq!(glyph.region[2..], [63, 86]);
+        let path = dir.join(format!("extended-{name}/inventory.json"));
+        let data = read_input(&path, "test catalogue", 65536, None).unwrap();
+        let profile: Profile = serde_json::from_slice(&data).unwrap();
+        let key = profile.ground_sha256.clone().unwrap();
+        let (state, catalog) = profile.build().unwrap();
+        assert_eq!(catalog.len(), 181);
+        assert!(catalog.values().all(|e| font.covers(&e.name)));
+        assert_eq!(catalog[&1975].name, "Salmon Meunière");
+        assert_eq!(catalog[&13].details.health, 10);
+        assert_eq!(
+            catalog
+                .values()
+                .filter(|e| e.details.treatment.is_some())
+                .count(),
+            5
+        );
+        let mut combined = Panel::new(state, catalog);
+        let mut portrait = panel.portrait.take().unwrap();
+        portrait.ground_models = panel.ground.as_mut().unwrap().models.take();
+        combined.portrait = Some(portrait);
+        let map = ground::Ground::load(&path, &key, &mut combined, Some(42)).unwrap();
+        assert_eq!(map.shapes.len(), 181);
+        assert_eq!(map.bodies.len(), 5);
+        if name == "inventory" {
+            check_static_drops(&map, None);
+        }
+        assert!(map.shapes.values().all(|shape| {
+            shape.half.min_element() > 0. && shape.center.is_finite() && shape.pivot.is_finite()
+        }));
+        eprintln!(
+            "{name}: {} shapes, {} active map spawns",
+            map.shapes.len(),
+            map.bodies.len()
+        );
     }
 }

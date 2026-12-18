@@ -1,4 +1,4 @@
-//! Offline-packed TextMeshPro distances for Latin. Cyrillic keeps the TTF
+//! Offline-packed TextMeshPro distances for the item catalogue. Chat keeps the TTF
 //! fallback installed by Font. No asset parsing or rasterization in the frame.
 use super::{Font, Glyph, Region, SIDE, Theme};
 use crate::character_cpu::{parse_generation, read_input};
@@ -11,7 +11,7 @@ const ROWS: u32 = SIDE * 2;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Metrics {
-    code: u8,
+    code: u32,
     advance: f32,
     bearing: [f32; 2],
     region: Region,
@@ -37,7 +37,7 @@ struct Face {
 impl Face {
     fn valid(&self) -> bool {
         if self.schema != 1
-            || self.glyphs.len() != 95
+            || !(95..=256).contains(&self.glyphs.len())
             || !(32.0..=192.).contains(&self.point_size)
             || !(0.0..=256.).contains(&self.ascent)
             || !(-128.0..=0.).contains(&self.descent)
@@ -50,11 +50,11 @@ impl Face {
         {
             return false;
         }
-        let mut seen = [false; 95];
+        let mut seen = std::collections::BTreeSet::new();
         self.glyphs.iter().all(|g| {
             let [x, y, w, h] = g.region;
-            (32..=126).contains(&g.code)
-                && !std::mem::replace(&mut seen[(g.code - 32) as usize], true)
+            char::from_u32(g.code).is_some_and(super::item_letter)
+                && seen.insert(g.code)
                 && (1.0..=256.).contains(&g.advance)
                 && g.bearing.iter().all(|v| v.abs() <= 256.)
                 && if g.code == 32 {
@@ -65,7 +65,7 @@ impl Face {
                         && x.checked_add(w).is_some_and(|v| v <= SIDE)
                         && y.checked_add(h).is_some_and(|v| v <= ROWS)
                 }
-        })
+        }) && (32..=126).all(|code| seen.contains(&code))
     }
 }
 
@@ -110,7 +110,7 @@ impl Font {
         for m in face.glyphs {
             let [x, y, w, h] = m.region;
             self.glyphs.insert(
-                char::from(m.code),
+                char::from_u32(m.code).ok_or("Invalid dashboard character")?,
                 Glyph {
                     region: [x, y + top, w, h],
                     // TMP normalSpacingOffset is in hundredths of an em.
@@ -158,7 +158,20 @@ mod tests {
         face.glyphs[1].code = 32;
         assert!(!face.valid());
         face.glyphs[1].code = 33;
-        face.glyphs.pop();
-        assert!(!face.valid());
+        let last = face.glyphs.last_mut().unwrap();
+        last.code = u32::from('è');
+        assert!(!face.valid()); // Missing ASCII tilde, even with 95 glyphs.
+        face.glyphs.push(Metrics {
+            code: 126,
+            advance: 10.,
+            bearing: [1., 12.],
+            region: [0, 0, 34, 34],
+        });
+        assert!(face.valid());
+        face.glyphs.swap(94, 95);
+        for invalid in [126, 0, 127, 0xd800, 0x202e, u32::MAX] {
+            face.glyphs[95].code = invalid;
+            assert!(!face.valid());
+        }
     }
 }

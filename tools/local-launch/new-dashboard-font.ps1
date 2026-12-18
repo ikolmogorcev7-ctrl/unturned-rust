@@ -1,7 +1,7 @@
-# Package the printable Latin subset of the supplied TextMeshPro atlas.
+# Package printable ASCII plus the letters used by this local item catalogue.
 # Source stays in the SDK. No font files are needed from Steam at runtime.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$Sdk,[Parameter(Mandatory)][string]$Destination)
+param([Parameter(Mandatory)][string]$Sdk,[Parameter(Mandatory)][string]$Destination,[string]$Catalog)
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $ui = Join-Path $Sdk 'Assets/Resources/UI/Glazier_uGUI'
@@ -26,9 +26,23 @@ $definitions = @{}
 foreach ($part in [regex]::Matches($source,'(?m)^  - m_Index: (\d+)\r?\n((?:    .*\r?\n)+)')) {
     $definitions.Add($part.Groups[1].Value,$part.Groups[2].Value)
 }
-$latin = foreach ($pair in [regex]::Matches($source,'m_Unicode: (\d+)\s+m_GlyphIndex: (\d+)')) {
+$requested = [Collections.Generic.HashSet[int]]::new()
+foreach ($code in 32..126) { [void]$requested.Add($code) }
+if ($Catalog) {
+    $items = (Get-Content -LiteralPath $Catalog -Raw -Encoding utf8 | ConvertFrom-Json).catalog
+    foreach ($entry in $items) {
+        foreach ($letter in $entry.name.ToCharArray()) {
+            if (!$requested.Contains([int]$letter) -and ![char]::IsLetterOrDigit($letter)) {
+                throw "Unsupported item glyph $([int]$letter)"
+            }
+            [void]$requested.Add([int]$letter)
+        }
+    }
+}
+if ($requested.Count -gt 256) { throw 'Too many glyphs in local catalogue' }
+$letters = foreach ($pair in [regex]::Matches($source,'m_Unicode: (\d+)\s+m_GlyphIndex: (\d+)')) {
     $cp = [int]$pair.Groups[1].Value
-    if ($cp -lt 32 -or $cp -gt 126) { continue }
+    if (!$requested.Remove($cp)) { continue }
     $def = $definitions[$pair.Groups[2].Value]
     $rect = ($def -split 'm_GlyphRect:')[1]
     [pscustomobject]@{
@@ -38,13 +52,13 @@ $latin = foreach ($pair in [regex]::Matches($source,'m_Unicode: (\d+)\s+m_GlyphI
         w=[int](Read-FontNumber $rect m_Width); h=[int](Read-FontNumber $rect m_Height)
     }
 }
-if ($latin.Count -ne 95) { throw 'Incomplete Latin repertoire' }
+if ($requested.Count -ne 0) { throw 'Missing required glyphs in source atlas' }
 $side = 512
 $packed = [byte[]]::new($side*$side*2)
 $x = 0
 $y = 0
 $row = 0
-$glyphs = foreach ($g in ($latin | Sort-Object -Property @{Expression='h';Descending=$true},code)) {
+$glyphs = foreach ($g in ($letters | Sort-Object -Property @{Expression='h';Descending=$true},code)) {
     $tile = @(0,0,0,0)
     if ($g.code -ne 32) {
         $sx = $g.x-$padding
