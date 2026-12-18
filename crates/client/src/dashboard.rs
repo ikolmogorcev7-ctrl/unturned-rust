@@ -293,7 +293,8 @@ struct Panel {
     show_outfit: bool,
     turntable: f32,
     yaw: f32,
-    last_yaw: Option<Instant>,
+    inspect_height: f32,
+    next_height: f32,
     rotating: bool,
     scrolling: Option<(usize, f32)>,
     layout: Layout,
@@ -335,7 +336,8 @@ impl Panel {
             show_outfit: true,
             turntable: 0.,
             yaw: 0.,
-            last_yaw: None,
+            inspect_height: 0.,
+            next_height: 0.,
             rotating: false,
             scrolling: None,
             layout: Layout::default(),
@@ -369,19 +371,24 @@ impl Panel {
         }
         active
     }
-    fn orbit(&mut self, now: Instant) {
-        if self.turntable == self.yaw {
-            self.last_yaw = None;
-            return;
+    // PlayerLook updates yaw before placing the camera, then advances the
+    // anchor for the next frame. Both continue while the inventory is closed.
+    fn orbit(&mut self, stance: Option<native_engine::stance::PlayerStance>, dt: f32) {
+        use native_engine::stance::PlayerStance;
+        let t = (4. * dt).clamp(0., 1.);
+        let yaw = self.yaw + (self.turntable - self.yaw) * t;
+        if self.mode == Mode::Inventory {
+            self.dirty |= self.yaw != yaw || self.inspect_height != self.next_height;
         }
-        let dt = now
-            .saturating_duration_since(self.last_yaw.replace(now).unwrap_or(now))
-            .as_secs_f32();
-        self.yaw += (self.turntable - self.yaw) * (dt * 4.).min(1.);
-        if (self.turntable - self.yaw).abs() < 0.0001 {
-            self.yaw = self.turntable;
-        }
-        self.dirty = true;
+        self.yaw = yaw;
+        self.inspect_height = self.next_height;
+        let target = match stance {
+            Some(PlayerStance::Stand) => 1.05,
+            Some(PlayerStance::Crouch) => 0.95,
+            Some(PlayerStance::Prone) => 0.3,
+            None => return,
+        };
+        self.next_height += (target - self.next_height) * t;
     }
     fn set_mode(&mut self, mode: Mode) {
         if mode == Mode::Chat {
@@ -850,9 +857,14 @@ impl Dashboard {
         &mut self,
         preview: &crate::Preview,
         tick: u64,
+        stance: Option<native_engine::stance::PlayerStance>,
+        dt: f32,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some((p, _)) = self.active.as_deref_mut()
-            && p.mode == Mode::Inventory
+        let Some((p, _)) = self.active.as_deref_mut() else {
+            return Ok(());
+        };
+        p.orbit(stance, dt);
+        if p.mode == Mode::Inventory
             && p.motion.selected == 0
             && let Some(view) = &mut p.portrait
         {

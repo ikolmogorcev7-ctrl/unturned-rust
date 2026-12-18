@@ -3,6 +3,7 @@
 //! bounded even if a driver stalls during presentation or teardown.
 mod equipped;
 mod icons;
+mod inspect;
 mod lit;
 mod reference;
 mod selection;
@@ -111,8 +112,7 @@ fn second() -> Surface {
     )
 }
 
-#[derive(Default)]
-struct TestWindow(Option<Window>);
+struct TestWindow(Option<Window>, [u32; 2]);
 
 impl ApplicationHandler for TestWindow {
     fn resumed(&mut self, events: &ActiveEventLoop) {
@@ -121,7 +121,7 @@ impl ApplicationHandler for TestWindow {
                 .with_title("Automated test")
                 .with_active(false)
                 .with_resizable(false)
-                .with_inner_size(PhysicalSize::new(EXTENT[0], EXTENT[1]));
+                .with_inner_size(PhysicalSize::new(self.1[0], self.1[1]));
             self.0 = Some(events.create_window(attributes).unwrap());
         }
     }
@@ -129,7 +129,7 @@ impl ApplicationHandler for TestWindow {
     fn window_event(&mut self, _: &ActiveEventLoop, _: WindowId, _: WindowEvent) {}
 }
 
-fn create_window() -> (EventLoop<()>, TestWindow) {
+fn create_window(extent: [u32; 2]) -> (EventLoop<()>, TestWindow) {
     let mut builder = EventLoop::builder();
     #[cfg(target_os = "windows")]
     {
@@ -142,7 +142,7 @@ fn create_window() -> (EventLoop<()>, TestWindow) {
         builder.with_any_thread(true);
     }
     let mut events = builder.build().unwrap();
-    let mut window = TestWindow::default();
+    let mut window = TestWindow(None, extent);
     let deadline = Instant::now() + Duration::from_secs(5);
     while window.0.is_none() {
         events.pump_app_events(Some(Duration::from_millis(5)), &mut window);
@@ -378,6 +378,10 @@ fn validation() -> [usize; 3] {
 }
 
 fn validated_renderer(backend: &str) -> (EventLoop<()>, TestWindow, Renderer) {
+    renderer_at(backend, EXTENT)
+}
+
+fn renderer_at(backend: &str, extent: [u32; 2]) -> (EventLoop<()>, TestWindow, Renderer) {
     for name in ["VK_LAYER_VALIDATE_SYNC", "VK_VALIDATION_VALIDATE_SYNC"] {
         assert_eq!(std::env::var(name).as_deref(), Ok("1"), "set {name}=1");
     }
@@ -387,7 +391,7 @@ fn validated_renderer(backend: &str) -> (EventLoop<()>, TestWindow, Renderer) {
         }
     }
     assert_eq!(validation(), [0; 3]);
-    let (events, window) = create_window();
+    let (events, window) = create_window(extent);
     let r = Renderer::new(window.0.as_ref().unwrap(), true, true, true, None, false).unwrap();
     let device = r.character_device_for_test();
     let expected = if backend == "rtx" {

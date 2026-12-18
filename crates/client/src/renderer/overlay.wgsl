@@ -40,7 +40,7 @@ fn inspect_sample(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> HeldSample {
     return held_sample_level(atlas, mat, inspect_rect(level), uv, vec4<f32>(1.0), true);
 }
 
-// A dashboard mesh uses three [pixel x, pixel y, depth, u] vertices,
+// A dashboard mesh uses three [clip x, clip y, clip w, u] vertices,
 // one vector of v coordinates and the selected face region. This separate
 // depth-tested draw shares the overlay atlas and the existing 128-byte ABI.
 struct Vertex {
@@ -50,34 +50,26 @@ struct Vertex {
 
 @vertex
 fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
-    var p:vec2<f32>;
-    var tex = vec2<f32>(0.0);
-    var depth = 0.0;
     if item.settings.w == -3.0 {
-        let v = bitcast<vec4<f32>>(item.glyphs[min(index,2u)]);
-        p = item.rect.xy + v.xy;
-        depth = v.z;
-        tex = vec2<f32>(v.w,bitcast<vec4<f32>>(item.glyphs[3])[min(index,2u)]);
-    } else {
-        let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
-        p = item.rect.xy + corner * item.rect.zw;
-        if item.settings.w == -5.0 {
-            // The compact atlas keeps just the inner part of the SDF.
-            // Expand only tooltip geometry, without changing its UV bounds.
-            let margin = item.settings.z * 0.75;
-            p += (2.0 * corner - vec2<f32>(1.0)) * margin;
-        }
+        // Camera::wgsl_matrix and a square viewport. No division on the
+        // host, even for an edge crossing the eye. Naga negates Y once.
+        let i = min(index,2u);
+        let v = bitcast<vec4<f32>>(item.glyphs[i]);
+        let uv = vec2<f32>(v.w,bitcast<vec4<f32>>(item.glyphs[3])[i]);
+        let w = v.z;
+        return Vertex(vec4<f32>(v.xy, (w - 0.01) * (16.0 / 15.99), w), uv);
+    }
+    let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
+    var p = item.rect.xy + corner * item.rect.zw;
+    if item.settings.w == -5.0 {
+        // The compact atlas keeps just the inner part of the SDF.
+        // Expand only tooltip geometry, without changing its UV bounds.
+        let margin = item.settings.z * 0.75;
+        p += (2.0 * corner - vec2<f32>(1.0)) * margin;
     }
     let uv = p / item.settings.xy;
-    // Naga flips clip-space Y when emitting SPIR-V for the positive-height viewport.
     let xy = vec2<f32>(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y);
-    if item.settings.w == -3.0 {
-        // Restore clip W from the CPU's eye distance / 16. The same
-        // perspective interpolation applies to the body and attachments.
-        let w = 16.0 * depth;
-        return Vertex(vec4<f32>(xy * w, (w - 0.01) * (16.0 / 15.99), w), tex);
-    }
-    return Vertex(vec4<f32>(xy, depth, 1.0), tex);
+    return Vertex(vec4<f32>(xy, 0.0, 1.0), vec2<f32>(0.0));
 }
 
 fn glyph_coverage(offset_px: vec2<f32>, scale: f32) -> f32 {

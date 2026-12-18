@@ -4,6 +4,7 @@
 pub(crate) mod icon_probe;
 mod icons;
 use super::*;
+use crate::inspect_projection::{Camera, Ray};
 use crate::{
     character_capture::{
         equipment::{InspectParts, Section},
@@ -11,7 +12,7 @@ use crate::{
     },
     gesture_menu::theme::{Region, SIDE, Theme},
 };
-use glam::{Quat, Vec3};
+use glam::Vec3;
 use std::path::Path;
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
@@ -269,41 +270,19 @@ impl Portrait {
             return None;
         }
         let equipped = p.equipped();
-        let camera = Camera::new(p.layout.portrait(), p.yaw);
-        let mut nearest = 1.;
+        let ray = camera(p.layout.portrait(), p)?.ray(point.into())?;
+        let mut nearest = 8.;
         let mut hit = None;
         let mut test = |vertices: &[[f32; 3]], indices: &[u32], icon: Option<Icon>| {
             for ids in indices.as_chunks::<3>().0 {
-                let [a, b, c] = ids.map(|i| camera.project(Vec3::from(vertices[i as usize])));
-                let u = (b - a).truncate();
-                let v = (c - a).truncate();
-                let area = u.perp_dot(v);
-                if area.abs() < 0.0001 {
+                let triangle = ids.map(|i| Vec3::from(vertices[i as usize]));
+                let Some((depth, weights)) = intersect(&ray, triangle, nearest) else {
                     continue;
-                }
-                let e = glam::Vec2::from(point) - a.truncate();
-                let s = e.perp_dot(v) / area;
-                let t = u.perp_dot(e) / area;
-                if s < 0. || t < 0. || s + t > 1. {
-                    continue;
-                }
-                // Match overlay clip W. Screen barycentrics alone give the
-                // wrong mask texel on an oblique sleeve.
-                if [a, b, c]
-                    .iter()
-                    .any(|p| !p.is_finite() || p.z <= 0. || p.z >= 1.)
-                {
-                    continue;
-                }
-                let weights = Vec3::new((1. - s - t) / a.z, s / b.z, t / c.z);
-                let depth = weights.element_sum().recip();
-                if !depth.is_finite() || depth < 0.01 / 16. || depth >= nearest {
-                    continue;
-                }
+                };
                 nearest = depth;
                 hit = icon.or_else(|| {
                     let [a, b, c] = ids.map(|i| glam::Vec2::from(self.body.uv[i as usize]));
-                    let uv = ((a * weights.x + b * weights.y + c * weights.z) * depth)
+                    let uv = (a * weights.x + b * weights.y + c * weights.z)
                         .clamp(glam::Vec2::ZERO, glam::Vec2::splat(0.99999))
                         * 128.;
                     let mask = self.masks[uv.y as usize * 128 + uv.x as usize];
@@ -353,14 +332,17 @@ impl Portrait {
         };
         let shirt = layer(Icon::Shirt, "layer_shirt");
         let pants = layer(Icon::Pants, "layer_pants");
-        let camera = Camera::new(r, p.yaw);
+        let Some(camera) = camera(r, p) else { return };
+        let [x, y, w, h] = camera.square();
+        let projection = camera.wgsl_matrix();
         let face = theme.style.faces[face];
         let mut packet = [0u32; 32];
         packet[2] = (shirt[0] as f32).to_bits();
         packet[3] = (shirt[1] as f32).to_bits();
         packet[7] = (pants[0] as f32).to_bits();
         packet[27] = (pants[1] as f32).to_bits();
-        packet[8..10].copy_from_slice(&p.layout.size.map(f32::to_bits));
+        packet[0..2].copy_from_slice(&[x, y].map(f32::to_bits));
+        packet[8..10].copy_from_slice(&[w, h].map(f32::to_bits));
         packet[11] = (-3f32).to_bits();
         packet[28..30].copy_from_slice(&theme.face_origin);
         packet[30..].copy_from_slice(&face[..2]);
@@ -380,11 +362,10 @@ impl Portrait {
             for ids in indices.as_chunks::<3>().0 {
                 let ids = [ids[0], ids[1], ids[2]].map(|i| i as usize);
                 let world = ids.map(|i| Vec3::from(vertices[i]));
-                let screen = world.map(|v| camera.project(v));
-                if screen
-                    .iter()
-                    .any(|v| !v.is_finite() || v.z <= 0. || v.z >= 1.)
-                {
+                // Keep homogeneous coordinates. Vulkan clips partially
+                // visible triangles against all six planes before division.
+                let screen = world.map(|v| projection * v.extend(1.));
+                if !screen.iter().all(|v| v.is_finite()) {
                     continue;
                 }
                 let normal = (world[1] - world[0])
@@ -418,7 +399,7 @@ impl Portrait {
                     };
                     let start = 12 + j * 4;
                     packet[start..start + 4]
-                        .copy_from_slice(&[point.x, point.y, point.z, u].map(f32::to_bits));
+                        .copy_from_slice(&[point.x, point.y, point.w, u].map(f32::to_bits));
                     packet[24 + j] = v.to_bits();
                 }
                 list.push(packet);
@@ -452,31 +433,82 @@ impl Portrait {
     }
 }
 
-struct Camera {
-    center: glam::Vec2,
-    lens: f32,
-    view: Quat,
+fn camera(r: Rect, p: &Panel) -> Option<Camera> {
+    Camera::new([r.x, r.y, r.width, r.height], p.yaw, p.inspect_height, true)
 }
-impl Camera {
-    fn new(r: Rect, yaw: f32) -> Self {
-        let side = r.height.min(r.width * 2.);
-        Self {
-            center: glam::Vec2::new(r.x + r.width * 0.5, r.y + r.height * 0.5),
-            lens: 0.5 * side / (22.5f32.to_radians()).tan(),
-            view: Quat::from_rotation_x(-20f32.to_radians())
-                * Quat::from_rotation_y(yaw * std::f32::consts::TAU),
-        }
+
+// Until the authored Inspect colliders are installed this is the clothing
+// mesh fallback. Work in model space so a triangle crossing the near plane
+// remains selectable and UVs have the same perspective as the rasterizer.
+fn intersect(ray: &Ray, [a, b, c]: [Vec3; 3], nearest: f32) -> Option<(f32, Vec3)> {
+    let edge1 = b - a;
+    let edge2 = c - a;
+    let normal = ray.direction().cross(edge2);
+    let det = edge1.dot(normal);
+    if det.abs() <= f32::EPSILON * edge1.length() * edge2.length() {
+        return None;
     }
-    fn project(&self, v: Vec3) -> Vec3 {
-        let p = self.view * (v - Vec3::Y * 1.05);
-        let depth = 3.5 + p.z;
-        let screen = self.center - p.truncate() * (self.lens / depth);
-        screen.extend(depth / 16.)
-    }
+    let from = ray.origin() - a;
+    let side = from.cross(edge1);
+    let u = normal.dot(from) / det;
+    let v = ray.direction().dot(side) / det;
+    let distance = edge2.dot(side) / det;
+    (u >= 0. && v >= 0. && u + v <= 1. && (0. ..=nearest).contains(&distance))
+        .then_some((distance, Vec3::new(1. - u - v, u, v)))
 }
+
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn orbit_advances_offscreen_and_uses_previous_height() {
+        use native_engine::stance::PlayerStance::*;
+        let mut p = super::super::tests::panel();
+        p.mode = Mode::Closed;
+        p.turntable = 1.;
+        p.dirty = false;
+        p.orbit(Some(Stand), 0.125);
+        assert_eq!((p.yaw, p.inspect_height), (0.5, 0.));
+        assert!(!p.dirty);
+        p.orbit(Some(Crouch), 0.25);
+        assert_eq!((p.yaw, p.inspect_height), (1., 0.525));
+        p.mode = Mode::Inventory;
+        p.turntable = 0.;
+        p.orbit(Some(Prone), 0.125);
+        assert_eq!((p.yaw, p.inspect_height), (0.5, 0.95));
+        assert!(p.dirty);
+        p.orbit(None, 0.25);
+        assert!((p.inspect_height - 0.625).abs() < 1e-6);
+        p.dirty = false;
+        p.orbit(Some(Stand), 0.);
+        assert!(!p.dirty);
+        assert_eq!(p.inspect_height, p.next_height);
+    }
+
+    #[test]
+    fn pointer_matches_interpolated_uv_even_with_one_corner_behind_eye() {
+        let camera = Camera::new([20., 140., 410., 1080.], 0., 1.05, true).unwrap();
+        let pointer = glam::Vec2::new(220., 690.);
+        let ray = camera.ray(pointer).unwrap();
+        let point = ray.origin() + ray.direction() * 2.;
+        let right = Vec3::X;
+        let up = ray.direction().cross(right);
+        let tri = [
+            point - right - up - 3. * ray.direction(),
+            point + right - up,
+            point + up + 1.5 * ray.direction(),
+        ];
+        assert!(camera.project(tri[0]).is_none());
+        let (distance, weights) = intersect(&ray, tri, 8.).unwrap();
+        assert!((distance - 2.).abs() < 1e-5);
+        assert!(weights.distance(Vec3::new(0.25, 0.25, 0.5)) < 1e-5);
+        assert!(intersect(&ray, tri, 1.99).is_none());
+        assert!(intersect(&ray, [point; 3], 8.).is_none());
+        assert!(intersect(&ray, tri.map(|a| a + 7. * ray.direction()), 8.).is_none());
+        assert!(intersect(&ray, tri.map(|a| a - 3. * ray.direction()), 8.).is_none());
+        assert!(camera.ray(glam::Vec2::new(225., 269.9)).is_none());
+    }
+
     #[test]
     fn unknown_item_uses_its_catalog_id_and_validated_region() {
         let entry:Entry=serde_json::from_str(r#"{"definition":{"id":4222,"size":[2,1]},"name":"New fruit","icon":"fruit","rarity":"rare"}"#).unwrap();
@@ -492,11 +524,17 @@ mod tests {
     }
     #[test]
     fn orbit_returns_and_invalid_tiles_are_rejected() {
-        let r = layout::rect(20., 140., 410., 1080.);
-        let a = Camera::new(r, 0.);
-        let b = Camera::new(r, 1.);
-        assert!(a.project(Vec3::Y).distance(b.project(Vec3::Y)) < 0.01);
-        assert!(a.project(Vec3::Y).y < a.project(Vec3::ZERO).y);
+        let r = [20., 140., 410., 1080.];
+        let a = Camera::new(r, 0., 1.05, true).unwrap();
+        let b = Camera::new(r, 1., 1.05, true).unwrap();
+        assert!(
+            a.project(Vec3::Y)
+                .unwrap()
+                .pixel
+                .distance(b.project(Vec3::Y).unwrap().pixel)
+                < 0.01
+        );
+        assert!(a.project(Vec3::Y).unwrap().pixel.y < a.project(Vec3::ZERO).unwrap().pixel.y);
         assert!(fits([0, 512, 512, 512], SIDE));
         for bad in [
             [0, 511, 1, 1],

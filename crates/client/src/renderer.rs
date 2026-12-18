@@ -2156,7 +2156,9 @@ impl Renderer {
                 bg.draw(self.command);
             }
             if let Some(overlay) = &self.overlay {
-                overlay.record(self.command, &self.overlay_items);
+                // Blur renders the scene at a reduced extent. The overlay always
+                // targets the final framebuffer, including its depth attachment.
+                overlay.record(self.command, &self.overlay_items, self.extent);
             }
             d.cmd_end_render_pass(self.command);
             if let Some(timing) = &self.gpu_timing {

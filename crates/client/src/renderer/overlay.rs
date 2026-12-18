@@ -178,7 +178,12 @@ impl Pipeline {
         self.atlas.live_memory_allocation_count()
     }
 
-    pub(super) fn record(&self, command: vk::CommandBuffer, items: &[[u32; 32]]) {
+    pub(super) fn record(
+        &self,
+        command: vk::CommandBuffer,
+        items: &[[u32; 32]],
+        extent: vk::Extent2D,
+    ) {
         if items.is_empty() {
             return;
         }
@@ -212,16 +217,32 @@ impl Pipeline {
                                     stencil: 0,
                                 },
                             });
-                        let extent = vk::Extent2D {
-                            width: f32::from_bits(item[8]) as u32,
-                            height: f32::from_bits(item[9]) as u32,
-                        };
                         let rect = vk::ClearRect::default()
                             .rect(vk::Rect2D::default().extent(extent))
                             .layer_count(1);
                         self.device
                             .cmd_clear_attachments(command, &[clear], &[rect]);
                     }
+                    // Mesh packets form one contiguous run per portrait.
+                    // XY may be negative during the UI slide. The original
+                    // full scissor is retained to clip against the window.
+                    let [x, y, width, height] = if triangle {
+                        [item[0], item[1], item[8], item[9]].map(f32::from_bits)
+                    } else {
+                        [0., 0., extent.width as f32, extent.height as f32]
+                    };
+                    self.device.cmd_set_viewport(
+                        command,
+                        0,
+                        &[vk::Viewport {
+                            x,
+                            y,
+                            width,
+                            height,
+                            min_depth: 0.,
+                            max_depth: 1.,
+                        }],
+                    );
                     self.device.cmd_bind_pipeline(
                         command,
                         vk::PipelineBindPoint::GRAPHICS,

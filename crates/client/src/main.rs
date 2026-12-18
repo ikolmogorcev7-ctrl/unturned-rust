@@ -21,6 +21,7 @@ pub mod held_surface;
 #[path = "character_capture/held_upload.rs"]
 pub mod held_upload;
 mod highlight;
+pub mod inspect_projection;
 mod interaction;
 mod locomotion_probe;
 mod look_pose;
@@ -1310,7 +1311,12 @@ impl App {
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         let outcome = if let Some(preview) = &mut self.preview {
             preview.sample_pose(self.player_ticks, alpha as f32)?;
-            self.dashboard.inspect(preview, self.player_ticks)?;
+            self.dashboard.inspect(
+                preview,
+                self.player_ticks,
+                self.life.alive().then(|| self.player.stance()),
+                camera_dt,
+            )?;
             if !self
                 .dashboard
                 .draw(r, &mut self.menu, preview.face_index(), hint)

@@ -1,7 +1,7 @@
 //! Test fixture for the overlay supervisor. The catalog is deliberately
 //! loaded independently of equipment while held models are being integrated.
 use super::*;
-use crate::gesture_menu::paint::sprite;
+use crate::{gesture_menu::paint::sprite, renderer::Renderer};
 use std::{fs, path::PathBuf};
 
 pub(crate) const SAMPLES: [(u16, [u32; 2]); 3] =
@@ -57,6 +57,7 @@ pub(crate) fn held_frames(extent: [u32; 2]) -> (Vec<u8>, Vec<Vec<[u32; 32]>>) {
     let (mut d, mut preview, mut menu) =
         super::super::tests::local::load_with_menu("inventory/inventory.json", 42);
     let p = &mut d.active.as_deref_mut().unwrap().0;
+    p.inspect_height = 1.05;
     p.layout.size = extent.map(|v| v as f32);
     let [w, h] = p.layout.size;
     let theme = menu.theme_mut().unwrap();
@@ -81,7 +82,8 @@ pub(crate) fn held_frames(extent: [u32; 2]) -> (Vec<u8>, Vec<Vec<[u32; 32]>>) {
         assert_eq!(packets.is_empty(), id == 0);
         if id != 0 {
             let at = |q: &[u32; 32], j: usize| {
-                glam::Vec2::new(f32::from_bits(q[j]), f32::from_bits(q[j + 1]))
+                let clip = glam::Vec2::new(f32::from_bits(q[j]), f32::from_bits(q[j + 1]));
+                clip * glam::Vec2::new(1., -1.) / f32::from_bits(q[j + 2])
             };
             let mut lo = glam::Vec2::splat(f32::MAX);
             let mut hi = glam::Vec2::splat(-f32::MAX);
@@ -98,13 +100,102 @@ pub(crate) fn held_frames(extent: [u32; 2]) -> (Vec<u8>, Vec<Vec<[u32; 32]>>) {
             let zoom = (size / (hi - lo)).min_element() * fraction;
             assert!(zoom.is_finite() && zoom > 0.);
             for q in &mut packets {
+                q[0..2].fill(0);
+                q[8..10].copy_from_slice(&[w, h].map(f32::to_bits));
                 for j in [12, 16, 20] {
-                    let xy = (at(q, j) - (lo + hi) * 0.5) * zoom + size * 0.5;
-                    q[j..j + 2].copy_from_slice(&xy.to_array().map(f32::to_bits));
+                    let xy = (at(q, j) - (lo + hi) * 0.5) * zoom;
+                    let clip = xy * glam::Vec2::new(2., -2.) / size * f32::from_bits(q[j + 2]);
+                    q[j..j + 2].copy_from_slice(&clip.to_array().map(f32::to_bits));
                 }
             }
         }
         frames.push(packets);
     }
     (std::mem::take(&mut theme.rgba), frames)
+}
+
+/// Present the real dashboard at the start, during and after a complete Use.
+/// Keep the pose fixed across the yaw sweep so only the camera can change.
+pub(crate) fn inspect_can(r: &mut Renderer, mut capture: impl FnMut(&mut Renderer)) {
+    use native_engine::{
+        life::{Effect, Life},
+        stance::PlayerStance::Stand,
+    };
+    let (mut d, mut preview, mut menu) =
+        super::super::tests::local::load_with_menu("inventory/inventory.json", 42);
+    menu.prepare(r, preview.gesture_ids(), true).unwrap();
+    d.resize(r.dimensions(), 1.);
+    let mut life = Life::default();
+    life.apply(Effect {
+        food: -80,
+        health: -60,
+        ..Default::default()
+    });
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    let id = p
+        .state
+        .items()
+        .iter()
+        .find(|e| e.kind == 13 && e.place.is_some_and(|s| s.page < 8))
+        .unwrap()
+        .id;
+    // Settle vertical motion before sampling a fixed-height revolution.
+    p.orbit(Some(Stand), 0.25);
+    p.quick.selected = Some(id);
+    d.sync_equipment(&mut preview, 0, &life).unwrap();
+    let mut started = None;
+    let mut frames = 0;
+    for tick in 1..=410u64 {
+        if tick == 61 {
+            d.active.as_deref_mut().unwrap().0.set_mode(Mode::Closed);
+            d.primary_button(true, &life);
+        }
+        life.begin_tick(Default::default(), Default::default());
+        life.finish_tick(false, false, None);
+        d.advance_use(&mut life, tick, false, None, Some(&mut preview))
+            .unwrap();
+        if started.is_none() && d.using_item() {
+            started = Some(tick);
+            d.primary_button(false, &life);
+        }
+        d.sync_equipment(&mut preview, tick, &life).unwrap();
+        let elapsed = started.map(|s| tick - s);
+        let sample = tick == 60 || matches!(elapsed, Some(60 | 240 | 340));
+        if sample {
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            p.set_mode(Mode::Inventory);
+            p.motion
+                .advance(Instant::now() + std::time::Duration::from_secs(1), true);
+        }
+        preview.sample_pose(tick, 1.).unwrap();
+        d.inspect(&preview, tick, Some(Stand), 1. / 60.).unwrap();
+        if !sample {
+            continue;
+        }
+        let done = elapsed == Some(340);
+        assert_eq!(life.vitals().food, if done { 75 } else { 20 });
+        assert_eq!(life.vitals().health, if done { 50 } else { 40 });
+        let p = &d.active.as_deref().unwrap().0;
+        assert_eq!(p.state.item(id).is_none(), done);
+        let angles: &[f32] = if tick == 60 {
+            &[0., 0.25, 0.5, 0.75, 1., 0.]
+        } else {
+            &[0.]
+        };
+        for &turn in angles {
+            d.active.as_deref_mut().unwrap().0.turntable = turn;
+            d.inspect(&preview, tick, Some(Stand), 0.25).unwrap();
+            assert!(d.draw(r, &mut menu, preview.face_index(), None));
+            let packets = r.overlay_items(true);
+            let held = packets
+                .iter()
+                .filter(|v| v[11] == (-3f32).to_bits() && v[27] >> 31 == 1)
+                .count();
+            assert_eq!(held == 0, done);
+            assert!(packets.len() > held + 100);
+            capture(r);
+            frames += 1;
+        }
+    }
+    assert_eq!(frames, 9);
 }

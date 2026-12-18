@@ -142,7 +142,9 @@ fn selects_inventory_surfaces() {
         "INSPECT",
         &test,
         |dir, backend| {
-            let (image, frames) = icon_probe::held_frames(EXTENT);
+            let (image, mut frames) = icon_probe::held_frames(EXTENT);
+            assert_eq!(frames.len(), 10);
+            frames.extend(clip_frames());
             for (i, frame) in frames.iter().enumerate() {
                 let bytes: Vec<_> = frame
                     .iter()
@@ -173,8 +175,67 @@ fn selects_inventory_surfaces() {
             }
             assert_eq!(hashes[0], hashes[6]);
             assert_eq!(hashes[1], hashes[7]);
+            check_clipping(dir);
             assert_ne!(hashes[2], hashes[3]);
             println!("captures {}", dir.display());
         },
     );
+}
+
+// A shifted square with its left edge outside the window. Oversized
+// triangles would bleed onto other controls if projected in the full viewport.
+fn clip_frames() -> Vec<Vec<[u32; 32]>> {
+    let size = EXTENT.map(|v| v as f32);
+    let after = packet(size, [210., 2., 16., 16.], [0., 1., 0., 1.], 0., 0.);
+    let flat = |w: f32| [[-w, -w, w], [3. * w, -w, w], [-w, 3. * w, w]];
+    [
+        flat(1.),
+        flat(0.009),
+        flat(16.1),
+        [
+            [-0.005, -0.005, 0.005],
+            [0.12, -0.04, 0.04],
+            [-0.04, 0.12, 0.04],
+        ],
+        [[-1., -1., 1.], [1., -1., 1.], [0., 2., -1.]],
+    ]
+    .map(|tri| {
+        let mut mesh = packet([120.; 2], [-20., 20., 0., 0.], [1., 0., 0., 1.], -1., -3.);
+        for (i, p) in tri.into_iter().enumerate() {
+            mesh[12 + 4 * i..15 + 4 * i].copy_from_slice(&p.map(f32::to_bits));
+        }
+        vec![mesh, after]
+    })
+    .into()
+}
+
+fn check_clipping(dir: &Path) {
+    for frame in 10..15 {
+        let (_, rgba) = read_capture(&dir.join(format!("overlay-{frame}.png")));
+        let mut red = 0;
+        for (i, p) in rgba.as_chunks::<4>().0.iter().enumerate() {
+            let x = i % EXTENT[0] as usize;
+            let y = i / EXTENT[0] as usize;
+            let inside = x < 100 && (20..140).contains(&y);
+            let restored = (210..226).contains(&x) && (2..18).contains(&y);
+            let rgb = if restored {
+                [0, 255, 0]
+            } else if inside
+                && match frame {
+                    10 | 14 => true,
+                    // 1/W = 200*a + 25*(1-a), a = 1-(x+20.5+139.5-y)/240.
+                    // W >= 0.01 iff x-y >= -22.857 (integer centres).
+                    13 => x as isize - y as isize >= -22,
+                    _ => false,
+                }
+            {
+                red += 1;
+                [255, 0, 0]
+            } else {
+                [0; 3]
+            };
+            assert_eq!(p[..3], rgb, "frame {frame}, ({x},{y})");
+        }
+        println!("clip {frame} pixels {red}");
+    }
 }
