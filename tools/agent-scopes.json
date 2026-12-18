@@ -18,12 +18,12 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-060"
+        "CONTENT-061"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-060.md",
-        "docs/agents/agent-2/content060/checks.json"
+        "docs/agents/agent-2/CONTENT-061.md",
+        "docs/agents/agent-2/content061/checks.json"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -97,7 +97,8 @@
         "docs/agents/agent-2/CONTENT-056.md",
         "docs/agents/agent-2/CONTENT-057.md",
         "docs/agents/agent-2/CONTENT-058.md",
-        "docs/agents/agent-2/CONTENT-059.md"
+        "docs/agents/agent-2/CONTENT-059.md",
+        "docs/agents/agent-2/CONTENT-060.md"
       ],
       "denied_prefixes": [
         "crates/assets/src/cache/",
@@ -156,7 +157,8 @@
         "docs/agents/agent-2/content056/",
         "docs/agents/agent-2/content057/",
         "docs/agents/agent-2/content058/",
-        "docs/agents/agent-2/content059/"
+        "docs/agents/agent-2/content059/",
+        "docs/agents/agent-2/content060/"
       ]
     },
     {
@@ -164,12 +166,14 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-057"
+        "GPU-058"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-057.md",
-        "docs/agents/agent-3/gpu057/checks.json"
+        "docs/agents/agent-3/GPU-058.md",
+        "docs/agents/agent-3/gpu058/checks.json",
+        "crates/client/src/inspect_projection.rs",
+        "crates/client/tests/inspect_projection.rs"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
@@ -307,7 +311,8 @@
         "crates/client/tests/held_upload.rs",
         "crates/client/src/character_capture/held_upload/tests.rs",
         "crates/client/src/character_capture/held_upload/vertex.wgsl",
-        "docs/agents/agent-3/GPU-056.md"
+        "docs/agents/agent-3/GPU-056.md",
+        "docs/agents/agent-3/GPU-057.md"
       ],
       "denied_prefixes": [
         "docs/agents/agent-3/gpu012/",
@@ -368,7 +373,8 @@
         "docs/agents/agent-3/gpu053/",
         "docs/agents/agent-3/gpu054/",
         "docs/agents/agent-3/gpu055/",
-        "docs/agents/agent-3/gpu056/"
+        "docs/agents/agent-3/gpu056/",
+        "docs/agents/agent-3/gpu057/"
       ]
     }
   ]
