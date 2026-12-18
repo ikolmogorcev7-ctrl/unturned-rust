@@ -1,0 +1,76 @@
+{
+  "task": "CONTENT-073",
+  "base": "37af79c6d23ddfc96028730312f8bfa04330dab91b23740d70c7a43f40995720",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "inputs": [
+    "CONTENT-050",
+    "CONTENT-051",
+    "CONTENT-055",
+    "CONTENT-066",
+    "CONTENT-072"
+  ],
+  "sources": {
+    "sdk_files": 23,
+    "rust_files": 10,
+    "installed_methods": 30,
+    "ordered_markers": 204,
+    "definitions": 169,
+    "profile_entries": 183,
+    "heating_ids": [
+      1129,
+      1931,
+      1938,
+      1978
+    ]
+  },
+  "coverage": {
+    "bindings": 19,
+    "temperatures": 6,
+    "temperature_pixels": 9600,
+    "rgba_pixels": 23200,
+    "rgba_mismatches": 0,
+    "additional_resources": 0,
+    "original_only_tail_roles": 4
+  },
+  "examples": {
+    "clients": [
+      [
+        1440,
+        810
+      ],
+      [
+        3440,
+        1440
+      ]
+    ],
+    "scales": [
+      1,
+      1.25
+    ],
+    "layouts": 4,
+    "named_states": 18,
+    "visible": 4536,
+    "hidden": 4536,
+    "meter_layouts": 256,
+    "nutrition": 64,
+    "with_prior_or_ambient": 64,
+    "environment": 29,
+    "motion": 3
+  },
+  "local": {
+    "files": 9,
+    "bytes": 31888,
+    "manifest_sha256": "b4f62a1afcc3432cb780fbfca99d6b5b5af0e71f9c1791f9ad00a4f8f0b8a636",
+    "layouts_sha256": "afb907258b3baaf3ddb4e6083c7b66a03ad6a8b6e7379653ac51c46adec00d96",
+    "regions_sha256": "d346ff5718d1d6746eba71a706c2bce74dd4142a380b1b709a68fe426b4fbc69",
+    "matching_builds": 2,
+    "matched_recomputation": true,
+    "rejected_mutations": 64
+  },
+  "model_and_source_checks": true,
+  "live_comparison": false,
+  "personal_settings_read": false,
+  "profile_changed": false,
+  "client_changed": false,
+  "assets_in_git": false
+}
