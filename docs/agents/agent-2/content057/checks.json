@@ -1,0 +1,220 @@
+{
+  "task": "CONTENT-057",
+  "base": "b25f12b37ba769460ccb9cdb9feec2ab3a358fb1c01c655d8f1bc7046c2a6a5a",
+  "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "scope": "Normal, no skills, static sources and CPU test fixtures only",
+  "sample": 1931,
+  "bindings": {
+    "bowl": {
+      "id": 1930,
+      "parents": [
+        1931,
+        1938,
+        1942,
+        1943,
+        1946,
+        1974,
+        1978
+      ],
+      "size": [
+        2,
+        1
+      ],
+      "state_bytes": 0,
+      "inventory_definition": 3
+    },
+    "plate": {
+      "id": 1928,
+      "parents": [
+        1975
+      ],
+      "size": [
+        1,
+        1
+      ],
+      "state_bytes": 21,
+      "inventory_definition": 0
+    },
+    "flag": {
+      "id": 341,
+      "parents": [
+        1706
+      ],
+      "set": 1
+    }
+  },
+  "cases_bytes": 451897,
+  "local_files": {
+    "budget.json": {
+      "bytes": 575,
+      "sha256": "8301d0fba67802bb74a6086fdb7c24856c1b71c3e60975bd89f7f6baa4995f94"
+    },
+    "delta/ground.json": {
+      "bytes": 6945,
+      "sha256": "ae74df878b311d3eb241a7e2be6ff1c5a6ec5a9d02ab23a903c0c62a7e5a11bf"
+    },
+    "delta/index.json": {
+      "bytes": 12493,
+      "sha256": "62d3b19d8d0da21b84749502e57de626e9db497b4bb46281b04e0ec7b8f9b370"
+    },
+    "delta/interface.json": {
+      "bytes": 2208,
+      "sha256": "f0721b8333258a95f132949b4aca215bffa9c661a8aca3b4f76e8e78b42c0f9a"
+    },
+    "delta/inventory.json": {
+      "bytes": 686,
+      "sha256": "64a274789c5ba3d04aeea93efb151d2380b596f1de0345c2a81901f005096d2b"
+    },
+    "delta/sounds.json": {
+      "bytes": 2666,
+      "sha256": "56ad07489b04aa497a527eb53a3085395c5a5559eb1c7262adf00db3be71179a"
+    },
+    "ground.json": {
+      "bytes": 1280439,
+      "sha256": "8cffee8c854f3791470925d98d07264b1d56f079b5ae08f98830e6e76f573c98"
+    },
+    "ground.rgba": {
+      "bytes": 1048576,
+      "sha256": "9b11af332e85092d7b2bbedcd9ef98fc590f3208b52c5aba9d372ef919343322"
+    },
+    "index.json": {
+      "bytes": 1197915,
+      "sha256": "707eb4b7f6121f677bcb63a4d8b1e40c0686a90e3c10d5a8e19b3ece3296ab58"
+    },
+    "interactions.json": {
+      "bytes": 29045,
+      "sha256": "4e57828eaebf8b4351375017a700bfaee72815626d72d0b866a401900d5587bf"
+    },
+    "inventory.json": {
+      "bytes": 55566,
+      "sha256": "76141484cf4c0b57974e0687a6e618e22552a505875359edda24991ec2f76aaa"
+    },
+    "rewards.json": {
+      "bytes": 14439,
+      "sha256": "038a0d7da1aa8c928b2875fa0c1febf69bb2dbbcf279d55b26d5f50b481b2396"
+    },
+    "files.json": {
+      "bytes": 1317,
+      "sha256": "02e1d2235b807edc3c860d8236d0c93874c53c08c71e6f433f1b0587783089fb"
+    }
+  },
+  "local_tools": {
+    "run.ps1": "4bd3743985f951eaca788238e5a65920718c494fd735c7eac3ed38ec1b11d488",
+    "archive.py": "94c44e88fa154763116981786829c18c9cee16ffabf2d936ce128e47199443af",
+    "make.py": "6a43b5d25594e64af7173046917bdfc95e75bfd64f835178b61ed16ad39b6524",
+    "simulate.py": "20de6431c84c4b34908a0e36a9f061da773521ad6b71158dab0e63176bd89791",
+    "audit.py": "ef31e5be06b2448a34c40d70bff41461b9b4970d1d59d0dfd5f366173c87ff5a",
+    "audit.json": "dabf02fd7dbdc5ac2af18ab66829d851470bbde3dbb57aaa9d8ebfa2761d901c",
+    "cases.json": "11e84c10d38674d49dbea2d57763e5030928633f3ded7c35ca1d1ba45b357b68",
+    "cases-repeat.json": "11e84c10d38674d49dbea2d57763e5030928633f3ded7c35ca1d1ba45b357b68",
+    "archive-first.json": "190a539bdaf27673e937727c4409264186716d1b1d397c0fe253721c321be0ed",
+    "archive-second.json": "190a539bdaf27673e937727c4409264186716d1b1d397c0fe253721c321be0ed"
+  },
+  "budget": {
+    "added_icons": 0,
+    "added_pcm": 0,
+    "additional_page_bytes": 0,
+    "appended_regions": [
+      [
+        0,
+        79,
+        68,
+        68
+      ]
+    ],
+    "area": 4624,
+    "audio_items": 183,
+    "base_page_hash": "5939eb1b899bed0a5c10e6e58b88662eda82d240fdc52e5d5a49244cc80cd6be",
+    "bytes": 1048576,
+    "clip_count": 116,
+    "definitions": 58,
+    "expanded_vertex_bytes": 14688,
+    "indices": 408,
+    "inventory_input_bytes": 55566,
+    "max_seconds": 11.23265306122449,
+    "merged_audio": 29045,
+    "merged_ground": 1295313,
+    "merged_ids": 183,
+    "merged_profile": 60333,
+    "page_hash": "9b11af332e85092d7b2bbedcd9ef98fc590f3208b52c5aba9d372ef919343322",
+    "pcm": 38853056,
+    "vertices": 120,
+    "world_inputs": 171
+  },
+  "validation": {
+    "archive_sha256": "190a539bdaf27673e937727c4409264186716d1b1d397c0fe253721c321be0ed",
+    "assembly_bytes": 3652870,
+    "assets_sha256": "02e1d2235b807edc3c860d8236d0c93874c53c08c71e6f433f1b0587783089fb",
+    "by_id": {
+      "1706": 26,
+      "1931": 43,
+      "1938": 41,
+      "1942": 40,
+      "1943": 40,
+      "1946": 40,
+      "1974": 40,
+      "1975": 40,
+      "1978": 40
+    },
+    "cases": 350,
+    "cases_sha256": "11e84c10d38674d49dbea2d57763e5030928633f3ded7c35ca1d1ba45b357b68",
+    "copy_attempts": 63,
+    "flag_calls": 22,
+    "life_sample_expanded_vertices": 36840,
+    "live": false,
+    "masks": 1024,
+    "negative": [
+      "collider",
+      "definition",
+      "mesh",
+      "winding",
+      "uv",
+      "length",
+      "material",
+      "trs",
+      "kind",
+      "json_keys",
+      "previous_pixels",
+      "page_size",
+      "owner",
+      "grant",
+      "flag_definition",
+      "source_audio",
+      "binding",
+      "pcm",
+      "order",
+      "order",
+      "order",
+      "order",
+      "reward",
+      "hands",
+      "inventory",
+      "aborted",
+      "death",
+      "one_finish",
+      "stats",
+      "flag",
+      "flag_event",
+      "cue",
+      "sound",
+      "drop"
+    ],
+    "outcomes": {
+      "denied": 8,
+      "dropped": 54,
+      "invalid_region": 8,
+      "manager_unavailable": 8,
+      "stored": 214
+    },
+    "placed": {
+      "2": 156,
+      "3": 17,
+      "4": 9,
+      "5": 8,
+      "6": 24
+    },
+    "rebuild": "exact",
+    "sdk_files": 22,
+    "steps": 377
+  }
+}
