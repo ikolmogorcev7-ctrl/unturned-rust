@@ -1,0 +1,91 @@
+{
+  "task": "CONTENT-072",
+  "base": "4460c28b84dc76f77cdba15c2906c05c4a77a1827ad508c30b89c905f39da2fb",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "inputs": [
+    "CONTENT-067",
+    "CONTENT-068",
+    "CONTENT-069",
+    "CONTENT-070",
+    "CONTENT-071"
+  ],
+  "coverage": {
+    "themes": 2,
+    "resource_manager_bindings": 8,
+    "declared_regions": {
+      "theme": 64,
+      "dashboard": 102,
+      "items": 342
+    },
+    "existing_exact": {
+      "theme": 3,
+      "dashboard": 0,
+      "items": 0
+    },
+    "additional": 5,
+    "source_pixels": 2528,
+    "sidecar_pixels_used": 1328,
+    "png_mismatches": 0,
+    "installed_bc3_decoders": 2,
+    "decoder_mismatches": 0,
+    "bc3_vs_png_rgba_mismatches": 1072,
+    "bc3_vs_png_alpha_mismatches": 432,
+    "maximum_alpha_delta": 14,
+    "maximum_premultiplied_rgb_delta": 25.156863
+  },
+  "examples": {
+    "ids": [
+      14,
+      337,
+      1510,
+      1931
+    ],
+    "scales": [
+      1,
+      1.25
+    ],
+    "clients": [
+      [
+        1440,
+        810
+      ],
+      [
+        3440,
+        1440
+      ]
+    ],
+    "scenes": 25,
+    "states": 45,
+    "bars": 32,
+    "no_bar": 13,
+    "buttons": 135,
+    "partially_visible": 8,
+    "selectable_input_combinations": 16,
+    "repair": {
+      "tested": 30,
+      "normal": 16,
+      "dim_clickable": 8,
+      "hidden": 6
+    }
+  },
+  "local": {
+    "files": 8,
+    "bytes": 49731,
+    "manifest_sha256": "c540a49f5a705223fbf5a0b4e5e165b426b88252ed427f36b94a2fddf986562c",
+    "index_bytes": 1990,
+    "index_sha256": "afa21643154dbabc92f293f820c552e6ca68f78af72c2ad6389522a46542e5e6",
+    "rgba_bytes": 8192,
+    "rgba_size": [
+      64,
+      32
+    ],
+    "rgba_sha256": "e231004ce20b9c759345c339c1bf88a0f256f395dbe442f350dc54ae6cba78b7",
+    "matching_builds": 2,
+    "matched_recomputation": true,
+    "rejected_mutations": 52
+  },
+  "user_settings_read": false,
+  "live_comparison": false,
+  "client_changed": false,
+  "assets_in_git": false
+}
