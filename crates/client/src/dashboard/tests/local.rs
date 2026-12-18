@@ -284,8 +284,22 @@ fn local_interaction_static_world() {
             assert!((body.rotation * Vec3::Y).y > 0.999);
         }
     }
-    let g = d.active.as_ref().unwrap().0.ground.as_ref().unwrap();
-    assert_eq!(g.shapes.len(), 19);
+    let panel = &d.active.as_ref().unwrap().0;
+    let g = panel.ground.as_ref().unwrap();
+    // Pin the original fixture and both full catalogue generations. An
+    // extra shape cannot stand in for a missing definition with another ID.
+    let expected = if panel.catalog.contains_key(&1928) {
+        183
+    } else if panel.catalog.contains_key(&1975) {
+        181
+    } else {
+        19
+    };
+    assert_eq!(panel.catalog.len(), expected);
+    assert_eq!(g.shapes.len(), expected);
+    for kind in panel.catalog.keys() {
+        assert!(g.shapes.contains_key(kind), "missing ground shape {kind}");
+    }
     check_static_drops(g, Some(world));
 }
 
