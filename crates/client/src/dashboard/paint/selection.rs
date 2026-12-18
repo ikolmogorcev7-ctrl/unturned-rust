@@ -37,12 +37,12 @@ impl Canvas<'_> {
         }
         let name = rect(
             b.x + 5. * s,
-            b.y + b.height - 49. * s,
+            b.y + b.height - 70. * s,
             b.width - 10. * s,
-            30. * s,
+            70. * s,
         );
         let zoom = (20. / 12_f32).min(name.width / self.font.width(&entry.name, s));
-        self.shaded(name, &entry.name, WHITE, zoom, 0.5);
+        self.shaded(name, &entry.name, entry.rarity().ink(), zoom, 0.5);
         if let Some(hotkey) = p.hotkey_hint(id) {
             self.shaded(
                 rect(b.x + 5. * s, b.y + 5. * s, b.width - 15. * s, 20. * s),
@@ -220,6 +220,37 @@ fn local_card_rich_text_uses_the_captured_palette_for_each_run() {
         size: [1440., 810.],
         s: 1.,
     };
+    // Check the actual selection packets, including a change of rarity at
+    // the same address. An icon tint or category label cannot satisfy this.
+    let mut sample = crate::dashboard::tests::panel();
+    let pos = [490., 188.];
+    let b = sample.selection_card(2, pos).preview;
+    let first = sprite(canvas.size, [0.; 4], font.get('B').region, WHITE, 0.);
+    for (rarity, rgb) in [
+        (Rarity::Epic, [150, 75, 250]),
+        (Rarity::Rare, [75, 100, 250]),
+        (Rarity::Common, [255; 3]),
+        (Rarity::Uncommon, [31, 135, 31]),
+        (Rarity::Legendary, [200, 50, 250]),
+        (Rarity::Mythical, [250, 50, 25]),
+    ] {
+        sample.catalog.get_mut(&22).unwrap().rarity = Some(rarity);
+        canvas.list.clear();
+        canvas.selection(&sample, 2, pos);
+        let letter = canvas
+            .list
+            .iter()
+            .find(|packet| {
+                let x = f32::from_bits(packet[0]);
+                let y = f32::from_bits(packet[1]);
+                packet[7] == 1_f32.to_bits()
+                    && packet[12..16] == first[12..16]
+                    && (b.x..b.x + b.width).contains(&x)
+                    && (b.y + b.height - 70. ..b.y + b.height).contains(&y)
+            })
+            .unwrap();
+        assert_eq!(letter[4..8], portrait::ink(rgb).map(f32::to_bits));
+    }
     let mut check = |kind, water, runs: &[(&str, [u8; 3])]| {
         let mut item = p.state.items()[0];
         item.kind = kind;
