@@ -1,0 +1,78 @@
+{
+  "task": "GPU-065",
+  "base": "321a2a59e56970ceba03b964d81f322ef42e6a0dc23d61987813456f24540629",
+  "source_sha256_lf": {
+    "crates/client/src/renderer/item_particle_stream.rs": "88d4f33659b9e6e64c147a3bb1f911e43500d5b609e8ba0ad3c498ae6b54813a",
+    "crates/client/src/renderer/item_particle_stream/tests.rs": "23d00e4dc866792f57fb04e664c0f090de3eaaef9314787f68db468e133213ed",
+    "crates/client/tests/item_particle_stream.rs": "118874ea0d5ac974b0fde7f28f9c12834c4ead2892e33fc5a3830b9aaa0f996a"
+  },
+  "inputs": {
+    "receipts_sha256_lf": {
+      "docs/agents/agent-3/gpu061/checks.json": "4e9e21bde86b0c09434055b2d10f9c1a4e5ded1ca0035e287a7a14d46dee061e",
+      "docs/agents/agent-3/gpu062/checks.json": "164f04abf28b0fe477d15389e6db79d1d163497cbf1b25e774b76cf537e6a489",
+      "docs/agents/agent-3/gpu063/checks.json": "b21b34582f08919f5e81246b705ffa86fb7af278887e597ec0720bb9e3fcc0be",
+      "docs/agents/agent-3/gpu064/checks.json": "07146800e090df66e9e47f1d3e15b29f9b439d4ca29c06c3e9c7b46c9b3a8a69"
+    },
+    "prior_sources_verified": 14,
+    "renderer_policy_lines_checked": 25
+  },
+  "layout": {
+    "in_flight": 1,
+    "buffers": 1,
+    "device_allocations": 1,
+    "vertex_bytes": 40,
+    "quad_bytes": 160,
+    "index_bytes": 1536,
+    "window_bytes": 102400,
+    "logical_bytes": 308736,
+    "offsets": [
+      1536,
+      103936,
+      206336
+    ],
+    "allocation_bytes": "VkMemoryRequirements.size at setup, unmeasured on device"
+  },
+  "cpu": {
+    "environment": "pass",
+    "fmt": "pass",
+    "clippy_deny_warnings": "pass",
+    "ordinary_passed": 32,
+    "ordinary_ignored": 7,
+    "focused_passes": [
+      8,
+      8
+    ],
+    "release_frontiers": 6
+  },
+  "synthetic": {
+    "runs": 2,
+    "groups": 64,
+    "depths": 28,
+    "inputs_sha256": [
+      "a00ea4e45c0c877ee377708558e1ec79d8478865561cf8b535fc1c0fcc46c16f",
+      "c3a396df9550df17b4ae52dd057f031b850d4acf8a9099ce407920fbf8bdd85c",
+      "cb9b1f04ec44ec4b1f57f04f81d4c0bb1d19280ba0d7ca6f468730dd77da410c"
+    ],
+    "frames_per_run": 645,
+    "lengths_per_camera": [
+      0,
+      640
+    ],
+    "quads_per_run": 617538,
+    "planned_draws_per_run": 5779,
+    "allocation_calls": [
+      0,
+      0
+    ],
+    "guard_bytes_per_side": 32,
+    "snapshots_checked_per_run": 9,
+    "snapshot_digest": "b5e1525bd4cacec2c2b94479303f56ee8386469811b6a9d4b7377375e09f8a9b",
+    "trace_sha256": "48dbd242330036cfabe0d5517c2a31df3e2931dc863825bd9373b24b3c7814b1"
+  },
+  "not_run": [
+    "Vulkan device, memory type availability, fences, validation or synchronization",
+    "production integration, game, display or audio",
+    "full workspace locally",
+    "performance and visual parity"
+  ]
+}
