@@ -141,7 +141,9 @@ mod tests {
         let mut life = Life::default();
         assert!(worn.explosion(80., 8., 8.).is_none());
         let blast = worn.explosion(80., 4., 8.).unwrap();
-        assert_eq!(life.hit(blast).unwrap().lost, 54);
+        // SDK uses float at every step. 0.75f * 0.9f * 80f is
+        // 53.999996 before FloorToInt, even though the decimal result is 54.
+        assert_eq!(life.hit(blast).unwrap().lost, 53);
         assert_eq!(worn, gear());
         let hit = worn.swipe(20, Swipe::Normal);
         assert_eq!(life.hit(hit).unwrap().lost, 13);
