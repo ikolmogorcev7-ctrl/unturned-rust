@@ -83,7 +83,7 @@
         "LightClothEquipment": [184, 214],
         "LargeGunAttachment": [363],
         "MediumClothEquipment": [1169],
-        "MediumMetalEquipment": [1185]
+        "LightMetalEquipment": [1185]
       },
       "wear": {"Sleeve": [184, 214], "Zipper": [1169, 1185]},
       "use": {"EatCanL": [13], "DrinkSwallow": [14, 337, 462, 463], "local Use": [15, 28, 95, 259]},
@@ -91,7 +91,29 @@
       "otherPrefabAudioMarkers": [],
       "definitionSlots": 78,
       "enabledNonTriggerLayer13Root": 19,
-      "prefabsScanned": 39
+      "prefabsScanned": 39,
+      "slotsPerSelectedDefinition": {
+        "LargeGunAttachment": 7,
+        "LightCloth": 12,
+        "LightClothEquipment": 11,
+        "LightGrab": 7,
+        "LightMetalEquipment": 8,
+        "MediumClothEquipment": 10,
+        "RoughGrab": 6,
+        "SmallGunAttachment": 7,
+        "SmallMetal": 10
+      },
+      "firstLoadBackpack": {
+        "id": 1185,
+        "datSha256": "83051ffc9cac6b13149edd55a64a3288d132da8e52b09137ff815015a5479e19",
+        "explicitInventoryAudio": false,
+        "atVirtualCall": [0, 0],
+        "afterBase": [7, 4],
+        "selected": "LightMetalEquipment",
+        "rejectedLateLookup": "MediumMetalEquipment",
+        "rejectedSlots": 8,
+        "independentWear": "Zipper"
+      }
     },
     "serialized": {
       "version": "2022.3.62f3",
@@ -146,9 +168,11 @@
       "Assets/Resources/Characters/Player_Server.prefab": "406204c13dc40e947653114b4a7694a87f400addf17804cd28082808db2410aa",
       "Assets/Runtime/Assembly-CSharp/Glazier_uGUI/GlazierButton_uGUI.cs": "728c73c83047711efa545def5f0a2a59f9e5feed69b4fea9a07a5f2956a3704c",
       "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/Asset.cs": "a13e7977fd41cf9e7a125b69d92ec15900190e971c7f1394b574203ae3c15ce0",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/Assets.cs": "da277e475ae312bce900e683cb0d72e1c49d668bc3e3d2a6efd9cb73cf295449",
       "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/AudioReference.cs": "79b8f7d2035516ee9762ffcb2dd5869e62830ddb9d40011a4aef3ebe46fe52cc",
       "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemAsset.cs": "c0814fd7ea14efa52e75c876e7d31f3cf5a7c1effe7d3ef27261afa37accd595",
       "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemBackpackAsset.cs": "81e75a268f794ab5085205157e4e0241f1f99bee3c1af65444cd3c60210278b0",
+      "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemBagAsset.cs": "020b5a82939f2bb42db66a0822c71f5ccef78cf3feadbe7f5a35284c2b6c72d2",
       "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemClothingAsset.cs": "4ca6033482b11b484cff377cc934f6f234d463afc366c7f00e8bfa21fa1805b2",
       "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemConsumeableAsset.cs": "33ba7d5d3a99b6d34e6605cbbf8cd112beb5fac28557e6752ee7d121fa1b9a69",
       "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemFuelAsset.cs": "0b4a75aa43d7003cf16053389fe420e0d35fedb0e8def47d0302fa01f0f5af18",
@@ -225,6 +249,11 @@
     }
   },
   "anchors": {
+    "Assets.cs asset = System\\.Activator\\.CreateInstance\\(assetType\\)|asset\\.PopulateAsset\\(populateAssetParameters\\)": [1439, 1500],
+    "ItemBackpackAsset.cs base\\.PopulateAsset|if \\(width <= 3 \\|\\| height <= 3\\)|LightMetalEquipment\\.asset": [16, 33, 35],
+    "ItemBagAsset.cs base\\.PopulateAsset|_width\\s*=|_height\\s*=": [30, 34, 35],
+    "ItemClothingAsset.cs base\\.PopulateAsset": [182],
+    "ItemAsset.cs inventoryAudio\\s*=": [1021, 1025],
     "PlayerDashboardInventoryUI.cs ^\\s*PlayInventoryAudio\\(": [220, 232, 436, 448, 887, 899, 2434],
     "PlayerDashboardInventoryUI.cs ItemManager\\.takeItem\\(": [403, 424, 876, 973, 1040, 1103, 1240],
     "ItemManager.cs ^\\s*PlayInventoryAudio\\(": [271, 514],
