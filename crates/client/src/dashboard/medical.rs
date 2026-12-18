@@ -84,6 +84,34 @@ impl Use {
 }
 
 impl Panel {
+    // PlayerInventory 700–719, 802–823, 986–992 and PlayerClothing
+    // 381–388. Refuse changes to the occupied instance or its container
+    // at command time. Other items on the page remain interactive.
+    pub(super) fn blocked_by_use(&self, action: Action) -> bool {
+        let Some(active) = self.using else {
+            return false;
+        };
+        match action {
+            Action::Move(id, _)
+            | Action::Transfer(id, _)
+            | Action::SlotWeapon(id)
+            | Action::Pickup(id) => id == active.id,
+            Action::Swap { moving, other, .. } => moving == active.id || other == active.id,
+            Action::Wear(id) | Action::Remove(id) => {
+                let storage = self
+                    .state
+                    .item(id)
+                    .and_then(|i| self.catalog[&i.kind].definition.storage);
+                let using = self.state.item(active.id).and_then(|i| i.place);
+                id == active.id
+                    || storage
+                        .zip(using)
+                        .is_some_and(|(slot, place)| slot.page == place.page)
+            }
+            Action::Give(_) => false,
+        }
+    }
+
     fn treatment(&self, frame: u64) -> Option<(Use, &str)> {
         if self.mode != Mode::Closed || self.changing || self.climbing || self.using.is_some() {
             return None;
@@ -164,6 +192,7 @@ impl Panel {
             Some(Reward::Item(kind)) => Some(kind),
             _ => None,
         };
+        let revision = self.state.revision();
         if valid
             && let Ok(spent) = self
                 .state
@@ -174,14 +203,28 @@ impl Panel {
             }
             life.consume(changes, spent.item.quality);
             self.quick.selected = spent.replacement;
+            // Completion can remove the dragged item or relocate a spare.
+            // Only keep a prior gesture on a completely unrelated instance.
+            let affected = |id| id == spent.item.id || Some(id) == spent.replacement;
+            self.context = self.context.filter(|(id, _)| !affected(*id));
+            if let Some(drag) = &mut self.drag {
+                if affected(drag.id) || drag.revision != revision {
+                    self.stop_drag();
+                } else {
+                    drag.revision = self.state.revision();
+                }
+            }
             if let Some(next) = spent.replacement {
                 self.quick.replace_consumed(spent.item.id, next);
             }
         }
         self.quick.reconcile(&self.state);
-        self.context = None;
         self.item_hint = None;
-        self.layout.rebuild(&self.state);
+        if self.mode == Mode::Inventory {
+            self.layout.refresh_open(&self.state);
+        } else {
+            self.layout.rebuild(&self.state);
+        }
         self.dirty = true;
     }
 }

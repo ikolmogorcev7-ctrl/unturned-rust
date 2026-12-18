@@ -137,3 +137,80 @@ fn local_can_catalogue_excludes_partial_effects() {
         }
     }
 }
+
+#[test]
+#[ignore = "extended inventory with can, water and a free Hands cell"]
+fn local_busy_can_allows_moving_water_during_use() {
+    for profile in ["inventory/inventory.json", "normal/inventory.json"] {
+        let (mut d, mut preview) = load_with_preview(profile, 42);
+        let mut life = Life::default();
+        life.apply(Effect {
+            food: -80,
+            health: -60,
+            water: -50,
+            ..Default::default()
+        });
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        p.layout = Layout::new([1440, 810], 1., &p.state);
+        let [can, water] = [13, 14].map(|kind| {
+            *p.state
+                .items()
+                .iter()
+                .find(|i| {
+                    i.kind == kind && i.place.is_some_and(|at| at.page == p.state.hands().page)
+                })
+                .unwrap()
+        });
+        let rev = p.state.revision();
+        p.set_mode(Mode::Closed);
+        p.quick.selected = Some(can.id);
+        d.sync_equipment(&mut preview, 0, &life).unwrap();
+        d.primary_button(true, &life);
+        for tick in 1..=380 {
+            life.begin_tick(Default::default(), Default::default());
+            life.finish_tick(false, false, None);
+            d.advance_use(&mut life, tick, false, None, Some(&mut preview))
+                .unwrap();
+            d.sync_equipment(&mut preview, tick, &life).unwrap();
+            if tick == 60 {
+                d.primary_button(false, &life);
+            }
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            match tick {
+                70 => {
+                    assert!(p.using.is_some());
+                    assert!(p.open_key(KeyG));
+                    p.motion
+                        .advance(Instant::now() + Duration::from_secs(2), true);
+                }
+                130 => click(p, 615., 175.),
+                165 => {
+                    assert_eq!(p.drag.unwrap().id, water.id);
+                    click(p, 565., 175.);
+                    assert_eq!(p.state.revision(), rev + 1);
+                    assert_eq!(p.state.item(water.id).unwrap().place.unwrap().cell, [2, 0]);
+                }
+                210 => {
+                    click(p, 665., 175.);
+                    click(p, 565., 175.);
+                    assert_eq!(p.state.revision(), rev + 1);
+                    assert!(p.drag.is_none());
+                }
+                _ => {}
+            }
+            if tick >= 70 {
+                let spent = life.input_frame() >= 76;
+                assert_eq!(p.mode, Mode::Inventory);
+                assert_eq!(p.state.item(can.id).is_none(), spent);
+                assert_eq!(p.using.is_none(), spent);
+                assert_eq!(life.vitals().food, if spent { 75 } else { 20 });
+                assert_eq!(life.vitals().health, if spent { 50 } else { 40 });
+                assert_eq!(life.vitals().water, 50);
+            }
+        }
+        let p = &d.active.as_deref().unwrap().0;
+        assert_eq!(p.state.revision(), rev + 2);
+        assert_eq!(p.state.item(water.id).unwrap().place.unwrap().cell, [2, 0]);
+        assert_eq!(p.quick.selected, None);
+    }
+}

@@ -159,7 +159,7 @@ impl Panel {
             }
             return;
         }
-        if self.mode != Mode::Inventory || self.using.is_some() {
+        if self.mode != Mode::Inventory {
             return;
         }
         let revision = self.state.revision();
@@ -191,7 +191,7 @@ impl Panel {
         match (widget, button) {
             (Widget::Dismiss(_), _) => self.context = None,
             (Widget::Action(id, _), Left) => {
-                if let Some((_, origin)) = self.context.take() {
+                if let Some((_, origin)) = self.context {
                     self.card_click(id, origin, screen);
                 }
             }
@@ -221,7 +221,8 @@ impl Panel {
 
     fn header_click(&mut self, page: u8) {
         if page == self.state.hands().page {
-            if self.in_hand.is_some()
+            if self.using.is_none()
+                && self.in_hand.is_some()
                 && self.in_hand == self.quick.selected
                 && self.equip_complete
                 && !self.changing

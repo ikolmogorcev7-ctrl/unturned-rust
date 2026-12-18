@@ -317,16 +317,27 @@ impl Panel {
         let Some(n) = card.buttons.iter().position(|b| b.contains(cursor)) else {
             return;
         };
+        // A carried item closes its card on removal, not on request.
+        // Nearby closes the card even when a pickup fails.
+        let revision = self.state.revision();
         match self.actions(id)[n] {
-            Some(CardAction::Equip | CardAction::Dequip) => {
-                self.quick.selected = (self.quick.selected != Some(id)).then_some(id);
-                self.set_mode(Mode::Closed);
+            Some(CardAction::Equip) => self.try_draw(id),
+            Some(CardAction::Dequip) => {
+                self.check_action(id);
+                if self.quick.selected != Some(id) {
+                    self.context = None;
+                }
             }
-            Some(CardAction::Wear) => self.apply(self.state.revision(), Action::Wear(id)),
-            Some(CardAction::Take | CardAction::Drop) => {
-                self.apply(self.state.revision(), self.quick_transfer(id))
+            Some(CardAction::Wear) => self.apply(revision, Action::Wear(id)),
+            Some(CardAction::Take) => {
+                self.context = None;
+                self.apply(revision, self.quick_transfer(id));
             }
+            Some(CardAction::Drop) => self.apply(revision, self.quick_transfer(id)),
             None => {}
+        }
+        if self.state.revision() != revision {
+            self.context = None;
         }
     }
 }

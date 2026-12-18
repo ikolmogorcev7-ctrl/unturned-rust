@@ -487,6 +487,9 @@ impl Panel {
         self.commit_action(revision, action, !self.climbing);
     }
     fn commit_action(&mut self, revision: u64, action: Action, can_draw: bool) {
+        if self.blocked_by_use(action) {
+            return;
+        }
         let from_ground = match action {
             Action::Pickup(_) => true,
             Action::Move(id, _) | Action::Wear(id) | Action::Transfer(id, _) => self

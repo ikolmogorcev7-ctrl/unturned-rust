@@ -43,7 +43,8 @@ impl Panel {
                 self.set_mode(Mode::Chat)
             }
             (Mode::Inventory, key) if !repeat && details::digit(key).is_some() => {
-                if self.motion.selected == 0 && self.drag.is_none() {
+                // PlayerEquipment.bindHotkey checks the selected card, not the drag.
+                if self.motion.selected == 0 {
                     let index = details::digit(key).unwrap();
                     if let Some((id, _)) = self.context {
                         if self.bindable(id) {
@@ -143,8 +144,7 @@ impl Panel {
             self.quick.unbind(d.id);
         }
         if to.page < 2 {
-            self.quick.selected = Some(d.id);
-            self.set_mode(Mode::Closed);
+            self.try_draw(d.id);
         } else if let Action::Swap { other, .. } = action
             && from.page < 2
         {
@@ -169,7 +169,11 @@ impl Panel {
             self.apply(revision, Action::Wear(id));
         } else if entry.details.usable {
             if self.quick.selected == Some(id) {
-                if self.in_hand == Some(id) && self.equip_complete && !self.changing {
+                if self.using.is_none()
+                    && self.in_hand == Some(id)
+                    && self.equip_complete
+                    && !self.changing
+                {
                     self.quick.selected = None;
                 }
                 return;
@@ -180,16 +184,24 @@ impl Panel {
                     return;
                 }
             }
-            self.quick.selected = Some(id);
-            self.set_mode(Mode::Closed);
+            self.try_draw(id);
         }
+    }
+
+    // The dashboard closes on a different equip request even when the
+    // equipment component is busy and refuses to switch the held item.
+    pub(super) fn try_draw(&mut self, id: ItemId) {
+        if self.using.is_none() {
+            self.quick.selected = Some(id);
+        }
+        self.set_mode(Mode::Closed);
     }
 
     pub(super) fn inspect_click(&mut self) {
         let Some(c) = self.inventory_cursor() else {
             return;
         };
-        if self.context.is_some() || self.using.is_some() || !self.on_image(c) {
+        if self.context.is_some() || !self.on_image(c) {
             return;
         }
         if let Some(drag) = self.stop_drag() {
@@ -199,7 +211,11 @@ impl Panel {
         } else if let Some(action) = self.portrait.as_ref().and_then(|model| model.pick(self, c)) {
             match action {
                 portrait::Pick::Remove(id) => self.apply(self.state.revision(), Action::Remove(id)),
-                portrait::Pick::Dequip => self.quick.selected = None,
+                portrait::Pick::Dequip => {
+                    if self.using.is_none() {
+                        self.quick.selected = None;
+                    }
+                }
             }
         }
     }
