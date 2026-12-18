@@ -69,7 +69,11 @@ impl Panel {
         if let Some((id, pos)) = self.context {
             self.state.item(id)?;
             let card = self.selection_card(id, pos);
-            if let Some(i) = card.buttons.iter().position(|r| r.contains(screen))
+            if self.card_scroll.views[1]
+                .area(card.actions)
+                .mask
+                .contains(screen)
+                && let Some(i) = card.buttons.iter().position(|r| r.contains(screen))
                 && self.actions(id)[i].is_some()
             {
                 return Some(Widget::Action(id, i));
@@ -146,6 +150,7 @@ impl Panel {
         };
         let pending = self.pointer.pending[index].take();
         if button == Left && !pressed {
+            self.card_scroll.release();
             self.rotating = false;
             self.scrolling = None;
         }
@@ -169,8 +174,17 @@ impl Panel {
         if pressed {
             self.item_hint = None;
             self.notice = None;
-            if button == Left && self.context.is_none() && self.begin_slide() {
-                return;
+            if button == Left {
+                if let Some((id, pos)) = self.context {
+                    if self
+                        .card_scroll
+                        .press(&self.selection_card(id, pos), screen)
+                    {
+                        return;
+                    }
+                } else if self.begin_slide() {
+                    return;
+                }
             }
             self.pointer.pending[index] = self.widget(screen).map(|widget| Press {
                 widget,
@@ -255,6 +269,10 @@ impl Panel {
                 self.check_action(id);
             }
         } else if button == Right {
+            self.scrolling = None;
+            self.rotating = false;
+            self.card_scroll
+                .open(self.actions(id).iter().flatten().count());
             self.context = Some((id, screen));
         } else if let Some(c) = self.inventory_cursor()
             && let Some(item) = self.state.item(id)

@@ -218,6 +218,7 @@ pub(super) struct Card {
     pub panel: Rect,
     pub preview: Rect,
     pub info: Rect,
+    pub actions: Rect,
     pub buttons: [Rect; 2],
 }
 impl Card {
@@ -248,6 +249,7 @@ impl Card {
             panel: make(0., 0., w, h),
             preview,
             info,
+            actions: make(bx, by, w - 280., 150.),
             // The action column keeps its 280-unit width offset in both layouts.
             buttons: [by, by + 40.].map(|top| make(bx, top, w - 280., 30.)),
         }
@@ -311,10 +313,24 @@ impl Panel {
     }
     pub(super) fn selection_card(&self, id: ItemId, pos: [f32; 2]) -> Card {
         let e = &self.catalog[&self.state.item(id).unwrap().kind];
-        Card::new(&self.layout, pos, e.definition.size)
+        let mut card = Card::new(&self.layout, pos, e.definition.size);
+        let actions = self.card_scroll.views[1];
+        let width = actions.area(card.actions).mask.width;
+        for button in &mut card.buttons {
+            button.width = width;
+            button.y -= actions.offset * self.layout.scale;
+        }
+        card
     }
     pub(super) fn card_click(&mut self, id: ItemId, pos: [f32; 2], cursor: [f32; 2]) {
         let card = self.selection_card(id, pos);
+        if !self.card_scroll.views[1]
+            .area(card.actions)
+            .mask
+            .contains(cursor)
+        {
+            return;
+        }
         let Some(n) = card.buttons.iter().position(|b| b.contains(cursor)) else {
             return;
         };

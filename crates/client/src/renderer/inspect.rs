@@ -53,20 +53,34 @@ impl ViewportLimits {
 }
 
 impl Renderer {
-    pub(crate) fn set_portrait(&mut self, pass: PortraitRun, dy: f32) -> Result<()> {
-        self.portrait = None;
-        if let Some(place) =
-            pass.mesh
-                .finish(&self.overlay_items, &pass.camera, dy, self.dimensions())?
-        {
-            if !self.ctx.viewport_limits.accepts(place.viewport()) {
-                return Err("Inspect viewport beyond device limits".into());
+    pub(crate) fn finish_dashboard(
+        &mut self,
+        pass: Option<PortraitRun>,
+        dy: f32,
+        clips: super::overlay_clip::Clips,
+    ) -> Result<()> {
+        // overlay_items() invalidated both caches. Publish them together
+        // only after checking ranges against this list and target extent.
+        let mut portrait = None;
+        let mut triangles = None;
+        if let Some(pass) = pass {
+            let place =
+                pass.mesh
+                    .finish(&self.overlay_items, &pass.camera, dy, self.dimensions())?;
+            triangles = pass.mesh.triangles();
+            if let Some(place) = place {
+                if !self.ctx.viewport_limits.accepts(place.viewport()) {
+                    return Err("Inspect viewport beyond device limits".into());
+                }
+                portrait = Some(Cached {
+                    source: pass.source,
+                    place,
+                });
             }
-            self.portrait = Some(Cached {
-                source: pass.source,
-                place,
-            });
         }
+        let plan = clips.prepare(self.overlay_items.len(), self.dimensions(), triangles)?;
+        self.overlay_plan = Some(plan);
+        self.portrait = portrait;
         Ok(())
     }
 

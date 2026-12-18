@@ -77,6 +77,8 @@ mod material_v2_gpu_tests;
 mod materials;
 #[path = "renderer/overlay.rs"]
 mod overlay;
+#[path = "renderer/overlay_clip.rs"]
+pub(crate) mod overlay_clip;
 #[cfg(test)]
 #[path = "renderer/skin_draw_gpu.rs"]
 mod skin_draw_gpu;
@@ -480,6 +482,7 @@ pub struct Renderer {
     background: Option<blur::Background>,
     overlay_items: Vec<[u32; 32]>,
     portrait: Option<inspect::Cached>,
+    overlay_plan: Option<overlay_clip::Plan>,
     overlay_blur: bool,
     pool: vk::CommandPool,
     command: vk::CommandBuffer,
@@ -728,6 +731,7 @@ impl Renderer {
             background: None,
             overlay_items: Vec::new(),
             portrait: None,
+            overlay_plan: None,
             overlay_blur: false,
             pool: vk::CommandPool::null(),
             command: vk::CommandBuffer::null(),
@@ -1208,6 +1212,7 @@ impl Renderer {
             }
         }
         self.portrait = None;
+        self.overlay_plan = None;
         self.overlay_items.clear();
         self.overlay_items.try_reserve(capacity)?;
         Ok(())
@@ -1217,6 +1222,7 @@ impl Renderer {
         // Any mutable access starts a different packet list, including
         // gesture-menu frames that take over the dashboard's storage.
         self.portrait = None;
+        self.overlay_plan = None;
         self.overlay_blur = blur;
         &mut self.overlay_items
     }
@@ -2231,6 +2237,7 @@ impl Renderer {
                     &self.overlay_items,
                     self.extent,
                     portrait_end.zip(particles.as_ref()),
+                    self.overlay_plan.as_ref(),
                 )?;
             }
             drop(particles);
@@ -2432,6 +2439,7 @@ impl Renderer {
         self.background.take();
         self.overlay.take();
         self.portrait = None;
+        self.overlay_plan = None;
         self.overlay_items.clear();
         if let Some(gpu) = &mut self.particles {
             gpu.release();

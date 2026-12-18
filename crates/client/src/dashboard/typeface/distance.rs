@@ -114,6 +114,10 @@ impl Font {
         let baseline = (face.ascent + face.descent) * 0.5;
         let pad = face.padding as f32;
         self.baseline = baseline * unit;
+        self.line_box = (face.ascent - face.descent) * unit;
+        // LiberationSans.asset, m_FaceInfo lineHeight / pointSize. The
+        // packed distance sheet predates storage of interline spacing.
+        self.line_step = BASE_SIZE * (102.341_31 / 89.);
         self.shadow_y = face.shadow_offset * face.shadow_ratio * face.gradient * unit;
         self.shadow_expand = face.shadow_dilate * face.shadow_ratio * 0.25;
         for m in face.glyphs {

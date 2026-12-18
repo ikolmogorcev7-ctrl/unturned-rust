@@ -1,4 +1,5 @@
 //! One four-vertex strip per item, in painter's order. The atlas stays resident between frames.
+use super::overlay_clip::{Batch, Clip, Plan};
 use super::{DeviceContext, Result, TextureEncoding, Textures};
 use ash::vk;
 use native_assets::cache::materials::resources::{Filter, MipFilter, Sampler, Wrap};
@@ -184,6 +185,7 @@ impl Pipeline {
         items: &[[u32; 32]],
         extent: vk::Extent2D,
         portrait: Option<(usize, &super::particles::Prepared<'_>)>,
+        plan: Option<&Plan>,
     ) -> Result<()> {
         if items.is_empty() {
             return Ok(());
@@ -229,54 +231,87 @@ impl Pipeline {
             };
             bind_ui();
             let mut in_mesh = false;
-            for (index, item) in items.iter().enumerate() {
-                let triangle = item[11] == (-3f32).to_bits();
-                if triangle != in_mesh {
-                    in_mesh = triangle;
-                    if triangle {
-                        // Only the foreground preview uses depth in this last pass.
-                        // Preserve all previously drawn colour and begin with empty depth.
-                        let clear = vk::ClearAttachment::default()
-                            .aspect_mask(vk::ImageAspectFlags::DEPTH)
-                            .clear_value(vk::ClearValue {
-                                depth_stencil: vk::ClearDepthStencilValue {
-                                    depth: 1.,
-                                    stencil: 0,
-                                },
-                            });
-                        let rect = vk::ClearRect::default()
-                            .rect(vk::Rect2D::default().extent(extent))
-                            .layer_count(1);
-                        self.device
-                            .cmd_clear_attachments(command, &[clear], &[rect]);
-                        // Retain the full square even as the panel slides partly off screen.
-                        viewport([item[0], item[1], item[8], item[9]].map(f32::from_bits));
-                        self.device.cmd_bind_pipeline(
-                            command,
-                            vk::PipelineBindPoint::GRAPHICS,
-                            self.mesh,
-                        );
-                    } else {
-                        restore();
-                    }
+            let whole = [Batch {
+                packets: 0..items.len(),
+                clip: Clip::Full,
+            }];
+            let mut active = Clip::Full;
+            for batch in plan.map_or(whole.as_slice(), Plan::batches) {
+                if batch.clip == Clip::Skip {
+                    continue;
                 }
-                let bytes = std::slice::from_raw_parts(item.as_ptr().cast::<u8>(), PUSH_BYTES);
-                self.device
-                    .cmd_push_constants(command, self.layout, stages(), 0, bytes);
-                self.device
-                    .cmd_draw(command, if triangle { 3 } else { 4 }, 1, 0, 0);
-                if let Some((end, batch)) = portrait
-                    && index + 1 == end
-                {
-                    debug_assert!(in_mesh);
-                    // Preserve the portrait depth, then restore the atlas and full
-                    // viewport. UI strips use vertex_index and no vertex bindings.
-                    batch.record_portrait(command)?;
+                // A mesh run cannot share a batch with a constrained scissor.
+                // Restore the UI before setting a possible following mask.
+                if in_mesh {
                     restore();
                     in_mesh = false;
                 }
+                if active != batch.clip {
+                    let scissor = match batch.clip {
+                        Clip::Full => vk::Rect2D::default().extent(extent),
+                        Clip::Scissor {
+                            offset: [x, y],
+                            extent: [width, height],
+                        } => vk::Rect2D {
+                            offset: vk::Offset2D { x, y },
+                            extent: vk::Extent2D { width, height },
+                        },
+                        Clip::Skip => unreachable!(),
+                    };
+                    self.device.cmd_set_scissor(command, 0, &[scissor]);
+                    active = batch.clip;
+                }
+                for index in batch.packets.clone() {
+                    let item = &items[index];
+                    let triangle = item[11] == (-3f32).to_bits();
+                    debug_assert!(!triangle || active == Clip::Full);
+                    if triangle != in_mesh {
+                        in_mesh = triangle;
+                        if triangle {
+                            // Only the foreground preview uses depth in this last pass.
+                            // Preserve all previously drawn colour and begin with empty depth.
+                            let clear = vk::ClearAttachment::default()
+                                .aspect_mask(vk::ImageAspectFlags::DEPTH)
+                                .clear_value(vk::ClearValue {
+                                    depth_stencil: vk::ClearDepthStencilValue {
+                                        depth: 1.,
+                                        stencil: 0,
+                                    },
+                                });
+                            let rect = vk::ClearRect::default()
+                                .rect(vk::Rect2D::default().extent(extent))
+                                .layer_count(1);
+                            self.device
+                                .cmd_clear_attachments(command, &[clear], &[rect]);
+                            // Retain the full square even as the panel slides partly off screen.
+                            viewport([item[0], item[1], item[8], item[9]].map(f32::from_bits));
+                            self.device.cmd_bind_pipeline(
+                                command,
+                                vk::PipelineBindPoint::GRAPHICS,
+                                self.mesh,
+                            );
+                        } else {
+                            restore();
+                        }
+                    }
+                    let bytes = std::slice::from_raw_parts(item.as_ptr().cast::<u8>(), PUSH_BYTES);
+                    self.device
+                        .cmd_push_constants(command, self.layout, stages(), 0, bytes);
+                    self.device
+                        .cmd_draw(command, if triangle { 3 } else { 4 }, 1, 0, 0);
+                    if let Some((end, batch)) = portrait
+                        && index + 1 == end
+                    {
+                        debug_assert!(in_mesh);
+                        // Preserve the portrait depth, then restore the atlas and full
+                        // viewport. UI strips use vertex_index and no vertex bindings.
+                        batch.record_portrait(command)?;
+                        restore();
+                        in_mesh = false;
+                    }
+                }
             }
-            if in_mesh {
+            if in_mesh || active != Clip::Full {
                 restore();
             }
         }

@@ -17,6 +17,8 @@ pub(super) struct Font {
     pub cell: Region,
     pub send: Region,
     pub baseline: f32,
+    pub line_box: f32,
+    pub line_step: f32,
     pub shadow_y: f32,
     pub shadow_expand: f32,
 }
@@ -123,6 +125,8 @@ impl Font {
             cell,
             send,
             baseline: baseline * 0.5,
+            line_box: 18.,
+            line_step: 18.,
             shadow_y: 1.,
             shadow_expand: 0.,
         })

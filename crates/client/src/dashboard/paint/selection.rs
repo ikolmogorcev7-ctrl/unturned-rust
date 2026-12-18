@@ -2,7 +2,13 @@
 use super::*;
 
 impl Canvas<'_> {
-    pub(super) fn selection(&mut self, p: &Panel, id: ItemId, pos: [f32; 2]) {
+    pub(super) fn selection(
+        &mut self,
+        p: &Panel,
+        id: ItemId,
+        pos: [f32; 2],
+        clips: &mut Clips,
+    ) -> Result<card_scroll::View, ClipError> {
         let item = p.state.item(id).unwrap();
         let entry = &p.catalog[&item.kind];
         let size = entry.definition.size;
@@ -52,94 +58,139 @@ impl Canvas<'_> {
                 1.,
             );
         }
-        self.description(card.info, entry, item);
+        let [mut info, actions] = p.card_scroll.views;
+        let start = self.list.len();
+        let initial = info.area(card.info);
+        let height = self.description(initial.mask, entry, item);
+        info.resize(height);
+        let mut view = info.area(card.info);
+        if view.mask.width != initial.mask.width {
+            // Auto-expand removes the scrollbar and its gap for short text.
+            // Reflow only when its visibility changes.
+            self.list.truncate(start);
+            info.resize(self.description(view.mask, entry, item));
+            view = info.area(card.info);
+        }
+        if info.offset > 0. {
+            crate::gesture_menu::paint::translate_y(&mut self.list[start..], -info.offset * s);
+        }
+        clips.push(start..self.list.len(), area(view.mask), 0.)?;
+        self.card_bar(view, p.cursor, p.card_scroll.bar_pressed(0));
+        let start = self.list.len();
+        let view = actions.area(card.actions);
         for (b, action) in card.buttons.into_iter().zip(p.actions(id)) {
             if let Some(text) = action {
-                self.panel(b, p.cursor.is_some_and(|c| b.contains(c)));
+                self.panel(
+                    b,
+                    p.cursor
+                        .is_some_and(|c| view.mask.contains(c) && b.contains(c)),
+                );
                 self.title(b, text.label(), GOLD);
             }
         }
+        clips.push(start..self.list.len(), area(view.mask), 0.)?;
+        self.card_bar(view, p.cursor, p.card_scroll.bar_pressed(1));
+        Ok(info)
     }
 
-    fn description(&mut self, info: Rect, entry: &Entry, item: Item) {
+    fn card_bar(&mut self, view: card_scroll::Area, cursor: Option<[f32; 2]>, pressed: bool) {
+        if let Some((track, thumb)) = view.bar {
+            self.fill(track, [0., 0., 0., 0.72], 2.);
+            let index = if pressed {
+                2
+            } else {
+                usize::from(cursor.is_some_and(|c| thumb.contains(c)))
+            };
+            self.list.push(sprite(
+                self.size,
+                area(thumb),
+                self.theme.style.buttons[index],
+                foreground(),
+                9. * self.s,
+            ));
+        }
+    }
+
+    fn body_text(&mut self, line: Rect, text: &str, ink: Ink) {
+        self.shaded_run(
+            line,
+            text,
+            ink,
+            1.,
+            0.,
+            TextStyle {
+                fractional: true,
+                ..Default::default()
+            },
+        );
+    }
+
+    // Emit complete glyphs and shadows. Both passes share the same scissor.
+    fn description(&mut self, info: Rect, entry: &Entry, item: Item) -> f32 {
         let d = &entry.details;
         let s = self.s;
-        let mut line = rect(info.x + 5. * s, info.y, info.width - 10. * s, 18. * s);
+        let step = self.font.line_step;
+        let height = self.font.line_box;
+        let mut rows = 0;
+        let mut skip = false;
+        let mut next = |separate: bool| {
+            rows += i32::from(skip);
+            let line = rect(
+                info.x + 5. * s,
+                info.y + (3. + rows as f32 * step) * s,
+                info.width - 10. * s,
+                height * s,
+            );
+            rows += 1;
+            skip = separate;
+            line
+        };
         if !d.category.is_empty() {
-            self.shaded(
-                line,
+            self.body_text(
+                next(true),
                 &format!("{:?} {}", entry.rarity(), d.category),
                 entry.rarity().ink(),
-                1.,
-                0.,
             );
-            line.y += 27. * s;
         }
-        let mut description = d.description.as_str();
-        // uGUI rich text defaults to gray. FormatStatColor wraps only the
-        // value (including units), or the entire line for status messages.
         let neutral = portrait::ink([180; 3]);
         let positive = portrait::ink([255, 175, 0]);
         let negative = portrait::ink([191, 31, 31]);
-        // Keep the remaining lines for condition and stat changes.
-        for _ in 0..3 {
-            if description.is_empty() {
-                break;
-            }
-            let mut end = 0;
-            let mut width = 0.;
-            for (offset, c) in description.char_indices() {
-                width += self.font.get(c).advance * s;
-                if width > line.width {
-                    break;
-                }
-                end = offset + c.len_utf8();
-            }
-            if end < description.len() {
-                end = description[..end].rfind(' ').unwrap_or(end);
-            }
-            self.shaded(line, &description[..end], neutral, 1., 0.);
-            description = description[end..].trim_start();
-            line.y += 15. * s;
+        let width = info.width - 10. * s;
+        let mut description = d.description.as_str();
+        while !description.is_empty() {
+            let (line, rest) = self.body_split(description, width);
+            self.body_text(next(rest.is_empty()), line, neutral);
+            description = rest;
         }
-        line.y += 12. * s;
         if let Some(value) = entry.quality(item) {
-            self.shaded(
-                line,
+            self.body_text(
+                next(true),
                 &format!("Quality: {value}%"),
                 column::quality(value),
-                1.,
-                0.,
             );
-            line.y += 27. * s;
         }
         if let Some(label) = &d.fill_label {
             let percent = item.fill_percent;
-            self.shaded(line, &format!("{label}: {percent}%"), GOLD, 1., 0.);
-            line.y += 27. * s;
+            self.body_text(next(true), &format!("{label}: {percent}%"), GOLD);
         }
         let drink = entry.definition.flask.and_then(|flask| {
-            self.shaded(
-                line,
+            self.body_text(
+                next(true),
                 &format!("Water: {}", refill::label(item.water)),
                 neutral,
-                1.,
-                0.,
             );
-            line.y += 27. * s;
             let mut water = item.water;
             water.take_drink(flask.clean_water)
         });
         let seconds = d.warmth_seconds();
-        if seconds > 0 && line.y + line.height <= info.y + info.height {
+        if seconds > 0 {
             self.stat(
-                line,
+                next(false),
                 "Provides Warmth: ",
                 &format!("{seconds} s"),
                 neutral,
                 positive,
             );
-            line.y += 15. * s;
         }
         let effects = drink
             .into_iter()
@@ -152,34 +203,41 @@ impl Canvas<'_> {
             .filter(|(_, value, _)| *value > 0);
         for (label, value, harmful) in d.stats(item.quality).chain(effects) {
             let tint = if harmful { negative } else { positive };
-            if line.y + line.height > info.y + info.height {
-                break;
-            }
             if value == 0 {
-                // Non-numeric status lines, including a long localized warning.
                 let mut rest = label;
-                while !rest.is_empty() && line.y + line.height <= info.y + info.height {
-                    let mut end = rest.len();
-                    while end > 0 && self.font.width(&rest[..end], s) > line.width {
-                        end = rest[..end].rfind(' ').unwrap_or(0);
-                    }
-                    if end == 0 {
-                        break;
-                    }
-                    self.shaded(line, &rest[..end], tint, 1., 0.);
-                    rest = rest[end..].trim_start();
-                    line.y += 15. * s;
+                while !rest.is_empty() {
+                    let (line, tail) = self.body_split(rest, width);
+                    self.body_text(next(false), line, tint);
+                    rest = tail;
                 }
             } else {
-                self.stat(line, label, &value.to_string(), neutral, tint);
-                line.y += 15. * s;
+                self.stat(next(false), label, &value.to_string(), neutral, tint);
             }
         }
+        6. + height + (rows - 1).max(0) as f32 * step
+    }
+
+    fn body_split<'a>(&self, text: &'a str, width: f32) -> (&'a str, &'a str) {
+        let mut end = 0;
+        let mut pen = 0.;
+        let mut space = None;
+        for (i, c) in text.char_indices() {
+            if c == ' ' && i > 0 {
+                space = Some(i);
+            }
+            pen += self.font.get(c).advance * self.s;
+            if pen > width && end > 0 {
+                end = space.unwrap_or(end);
+                break;
+            }
+            end = i + c.len_utf8();
+        }
+        (&text[..end], text[end..].trim_start())
     }
     fn stat(&mut self, line: Rect, label: &str, value: &str, neutral: Ink, tint: Ink) {
-        self.shaded(line, label, neutral, 1., 0.);
+        self.body_text(line, label, neutral);
         let advance = self.font.width(label, self.s);
-        self.shaded(
+        self.body_text(
             Rect {
                 x: line.x + advance,
                 width: line.width - advance,
@@ -187,8 +245,6 @@ impl Canvas<'_> {
             },
             value,
             tint,
-            1.,
-            0.,
         );
     }
 }
@@ -236,7 +292,9 @@ fn local_card_rich_text_uses_the_captured_palette_for_each_run() {
     ] {
         sample.catalog.get_mut(&22).unwrap().rarity = Some(rarity);
         canvas.list.clear();
-        canvas.selection(&sample, 2, pos);
+        canvas
+            .selection(&sample, 2, pos, &mut Clips::default())
+            .unwrap();
         let letter = canvas
             .list
             .iter()

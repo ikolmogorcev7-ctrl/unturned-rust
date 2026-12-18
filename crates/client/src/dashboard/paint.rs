@@ -5,7 +5,11 @@ use crate::{
         paint::{packet, sprite},
         theme::{Region, Theme},
     },
-    renderer::{Renderer, inspect::PortraitRun},
+    renderer::{
+        Renderer,
+        inspect::PortraitRun,
+        overlay_clip::{Clips, Error as ClipError},
+    },
 };
 
 mod column;
@@ -39,6 +43,7 @@ fn foreground() -> Ink {
 struct TextStyle {
     tracking: f32,
     outlined: bool,
+    fractional: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -104,7 +109,12 @@ impl Canvas<'_> {
     fn glyphs(&mut self, r: Rect, msg: &str, color: Ink, zoom: f32, mut x: f32, style: TextStyle) {
         // A single baseline and a fractional pen for the whole run. Rounding
         // the corner of each bounding box gives letters different baselines.
-        let baseline = (r.y + r.height * 0.5 + self.font.baseline * zoom).round();
+        let baseline = r.y + r.height * 0.5 + self.font.baseline * zoom;
+        let baseline = if style.fractional {
+            baseline
+        } else {
+            baseline.round()
+        };
         for c in msg.chars() {
             let g = self.font.get(c);
             if x + g.advance * zoom > r.x + r.width + 0.5 {
@@ -343,12 +353,6 @@ impl Canvas<'_> {
                 crate::gesture_menu::paint::translate_y(&mut self.list[start..], dy);
             }
         }
-        // PlayerDashboardInventoryUI creates selectionFrame last, outside
-        // both the moving inventory and the tabs. Its backdrop covers both.
-        if let Some((id, pos)) = p.context {
-            self.fill(rect(0., 0., w, h), [0., 0., 0., 0.5], 0.);
-            self.selection(p, id, pos);
-        }
         portrait
     }
     fn inventory(&mut self, p: &Panel, face: usize) -> Option<PortraitRun> {
@@ -527,6 +531,7 @@ impl Dashboard {
         let now = Instant::now();
         p.dirty |= p.motion.advance(now, p.mode == Mode::Inventory);
         p.pointer.frame(p.cursor);
+        p.card_frame();
         p.update_deadlines(now);
         p.update_hint(now);
         let dashboard = p.mode == Mode::Inventory || p.motion.visible();
@@ -596,6 +601,13 @@ impl Dashboard {
             }
             None
         };
+        let mut clips = Clips::default();
+        // The modal and both masks are stationary even while the page slides.
+        if dashboard && let Some((id, pos)) = p.context {
+            let [w, h] = canvas.size;
+            canvas.fill(rect(0., 0., w, h), [0., 0., 0., 0.5], 0.);
+            p.card_scroll.views[0] = canvas.selection(p, id, pos, &mut clips)?;
+        }
         let hud = !dashboard && !open && hint.is_none_or(|h| h.item.is_some());
         if let Some(message) = &p.message {
             if hud || message.scope == MessageScope::Inventory {
@@ -614,9 +626,7 @@ impl Dashboard {
                 [1., 0.245, 0.047, 1.],
             );
         }
-        if let Some(pass) = portrait {
-            r.set_portrait(pass, p.motion.offset(0, p.layout.size[1]))?;
-        }
+        r.finish_dashboard(portrait, p.motion.offset(0, p.layout.size[1]), clips)?;
         self.last_hint = hint;
         self.owns_overlay = true;
         p.dirty = false;

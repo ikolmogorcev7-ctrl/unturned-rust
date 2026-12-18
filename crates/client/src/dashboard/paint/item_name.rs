@@ -30,6 +30,7 @@ impl Canvas<'_> {
         let style = TextStyle {
             tracking,
             outlined: text.chars().all(|c| self.font.get(c).distance_scale > 0.),
+            ..Default::default()
         };
         if !style.outlined {
             // Coverage-only fallback (including Cyrillic).

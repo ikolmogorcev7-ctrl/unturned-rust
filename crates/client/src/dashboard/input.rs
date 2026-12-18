@@ -2,7 +2,7 @@ use super::*;
 use crate::App;
 use winit::{
     dpi::PhysicalPosition,
-    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
+    event::{ElementState, MouseButton, WindowEvent},
     keyboard::{KeyCode, PhysicalKey},
 };
 
@@ -343,6 +343,7 @@ impl App {
             WindowEvent::CursorLeft { .. } if open => {
                 panel.cursor = None;
                 panel.pointer.clear();
+                panel.card_scroll.release();
                 panel.item_hint = None;
                 panel.rotating = false;
                 panel.scrolling = None;
@@ -357,18 +358,7 @@ impl App {
             WindowEvent::MouseInput { button, state, .. } if open => {
                 panel.mouse(*button, *state == ElementState::Pressed);
             }
-            WindowEvent::MouseWheel { delta, .. } if open => {
-                if let Some(p) = panel.inventory_cursor() {
-                    let lines = match delta {
-                        MouseScrollDelta::LineDelta(_, y) => *y,
-                        MouseScrollDelta::PixelDelta(v) => v.y as f32 / panel.layout.cell,
-                    };
-                    panel.scrolling = None;
-                    panel.layout.wheel(p[0], lines);
-                    panel.context = None;
-                    panel.dirty = true;
-                }
-            }
+            WindowEvent::MouseWheel { delta, .. } if open => panel.wheel(*delta),
             _ => return false,
         }
         if inventory && panel.mode == Mode::Chat {

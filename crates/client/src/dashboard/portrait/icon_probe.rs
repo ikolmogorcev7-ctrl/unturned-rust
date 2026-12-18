@@ -253,7 +253,8 @@ pub(crate) fn stew_frame(
     p.context = None;
     p.cursor = None;
     p.dirty = true;
-    if scene == 4 {
+    if matches!(scene, 4 | 7) {
+        p.card_scroll.open(2);
         let id = p.state.items().iter().find(|i| i.kind == 1931).unwrap().id;
         p.context = Some((id, [490., 188.]));
     }
@@ -268,6 +269,20 @@ pub(crate) fn stew_frame(
     }
     assert!(d.draw(r, menu, preview.face_index(), None).unwrap());
     assert_eq!(r.portrait_camera().is_some(), open);
+    if scene == 7 {
+        let panel = &mut d.active.as_deref_mut().unwrap().0;
+        panel.cursor = Some([490., 188.]);
+        panel.wheel(winit::event::MouseScrollDelta::LineDelta(0., -1.));
+        panel.cursor = Some([500., 55.]);
+        panel.card_frame();
+        panel.cursor = None;
+        assert!(
+            (panel.card_scroll.views[0].offset - 7.394_531_3).abs() < 0.001,
+            "height change {:?}",
+            panel.card_scroll.views[0]
+        );
+        assert!(d.draw(r, menu, preview.face_index(), None).unwrap());
+    }
     // Also take the cache hit without changing the model or the list.
     assert!(d.draw(r, menu, preview.face_index(), None).unwrap());
     assert_eq!(r.portrait_camera().is_some(), open);

@@ -87,6 +87,15 @@ impl Run {
         }
     }
 
+    /// Reserve these indices for depth-tested triangles even if the entire
+    /// viewport is outside the framebuffer. Call only after finish succeeds.
+    pub fn triangles(&self) -> Option<Range<usize>> {
+        match &self.state {
+            State::Mesh { range, .. } => Some(range.clone()),
+            _ => None,
+        }
+    }
+
     /// Finalize before upload or command recording. Only appends and one
     /// uniform page shift are allowed after emission. Inspect the two ends
     /// and adjacent tags in O(1), without rescanning or copying mesh packets.

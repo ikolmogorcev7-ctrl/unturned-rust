@@ -1,5 +1,6 @@
 //! Local dashboard. No file reads during input or painting. The window owns
 //! pointer capture, the engine owns committed placements.
+mod card_scroll;
 mod details;
 mod ground;
 mod input;
@@ -305,6 +306,7 @@ struct Panel {
     hint_visible: bool,
     drag: Option<Drag>,
     context: Option<(ItemId, [f32; 2])>,
+    card_scroll: card_scroll::Scroll,
     control: bool,
     quick: details::QuickSlots,
     in_hand: Option<ItemId>,
@@ -349,6 +351,7 @@ impl Panel {
             hint_visible: false,
             drag: None,
             context: None,
+            card_scroll: Default::default(),
             control: false,
             quick,
             in_hand: None,
