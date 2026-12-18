@@ -1,0 +1,349 @@
+{
+  "schema": "gpu056-held-color-audit-v1",
+  "task": "GPU-056",
+  "base": "efcd9680052bc23a9b3232fc7ca6de04b20efc357d518dcb3478a823bba4db15",
+  "scope": "source audit and CPU controls only",
+  "sources": {
+    "unity": "2022.3.62f3",
+    "core_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "cab": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+    "cab_sha256": "7b38081cbd45f0ec94566c1f0cadb6dd1aa608e601fa4a5188da671fcc6a843b",
+    "manifest_sha256": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193",
+    "path_map_sha256": "77c2d19615b802ad04261787deec4804d01603e59f2c2732fe427017d5cc8dd5",
+    "held050_sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+    "sdk_commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_blobs": 17,
+    "sdk_shader_guid": "771b0dfb50c873a4c8a89b3889ab1581",
+    "sdk_shader_sha256": "221b6a7495d66e6f0a8da852afd0e7551d8189e490316c1ff56c98a63a6ca5c5",
+    "export_stub_guid": "eac0bacdd4b6eae4aadd007a332fc67f",
+    "export_stub_sha256": "f74521a98baa2ae8d664e157b8e527b1334da8bdf94b8ae8e230984f154d3369",
+    "matching_gpu008_files": 9,
+    "fallback": {
+      "file_id": 2,
+      "path_id": "6",
+      "class_id": 48,
+      "external_sha256": "2053fdd0045d9b48e98e42264c1363be41541cf4993b3a5971d7a4c2a5d56ca7",
+      "object_sha256": "bb102eb82cb57dcf936cd2530f85736b24090ba77b0ec299b97131ae9b149f32",
+      "name": "Legacy Shaders/VertexLit",
+      "type_hash": "ea424a5fc1e48db62144df956f9e1005"
+    }
+  },
+  "links": {
+    "1708": {
+      "material_export_guid": "712b723d22794e04aba790a2789255a3",
+      "material_path_id": "-2168225573148639019",
+      "material_sha256": "6b18774e1247f63f2f30ff71696dd515b63b20aaefba180428252888a9a56ccf",
+      "shader_path_id": "2648795551334219967",
+      "texture_path_id": "-1072089463209142957",
+      "texture_export_guid": "e8ea1f0fbf8c8814eb89f7cd2286f38a",
+      "mode": 1,
+      "cutoff": 0.5,
+      "custom_queue": -1
+    },
+    "13_body": {
+      "material_export_guid": "2f8ac42df4757e84fbf5d9a3d489dcc0",
+      "material_path_id": "7335583652140194307",
+      "material_sha256": "2e825d60c0fa6e9c30aed74ab951f2d6ba28ba502eb7f68fb6abc59c1b273390",
+      "shader_path_id": "-2083139636872610279",
+      "texture_path_id": "-6968181879206913427",
+      "texture_export_guid": "3e5bccd691bb01f408a348371d10443c",
+      "mode": 0,
+      "cutoff": null,
+      "custom_queue": -1
+    },
+    "13_filling": {
+      "material_export_guid": "162bca881f5158b459435e0d7a3a48d5",
+      "material_path_id": "-1637294137960752872",
+      "material_sha256": "d1be0cadd515532e670d63bca36df6361c5b813ef84afce6195cada899329bcc",
+      "shader_path_id": "-4850512016903265157",
+      "texture_path_id": "-1857766679631885685",
+      "texture_export_guid": "4fc0f28c2955246419640ca3aa68c7f3",
+      "mode": 1,
+      "cutoff": 0.125,
+      "custom_queue": 2450
+    }
+  },
+  "shaders": [
+    {
+      "path_id": "2648795551334219967",
+      "name": "Standard (Specular setup) (Decalable)",
+      "object_sha256": "9a4ab7bb4d73cf790077bdf6f4ec500bd0b27ff231e48503f32ea0ec8b865487",
+      "records": 328
+    },
+    {
+      "path_id": "-2083139636872610279",
+      "name": "Standard (Specular setup)",
+      "object_sha256": "1a7923c1f968387b3d6eb0ec07799580518b4699656ed1922770aaf1351cc853",
+      "records": 816
+    },
+    {
+      "path_id": "-4850512016903265157",
+      "name": "Standard",
+      "object_sha256": "641e48371d42338ae653ef61ecca6f86dde1c9820b22536873e4d1a720144178",
+      "records": 816
+    }
+  ],
+  "programs": {
+    "decalable_entries": 328,
+    "identical_program_payload": 328,
+    "identical_parameter_blob": 308,
+    "glossiness_offset_140_common_vs_local": 20,
+    "decalable_by_program_type": {
+      "15": 86,
+      "17": 70,
+      "6": 86,
+      "25": 86
+    },
+    "decalable_by_lod_pass": {
+      "300 FORWARD": 56,
+      "300 FORWARD_DELTA": 104,
+      "300 ShadowCaster": 8,
+      "300 DEFERRED": 16,
+      "150 FORWARD": 56,
+      "150 FORWARD_DELTA": 80,
+      "150 ShadowCaster": 8
+    },
+    "forward_300_directional_lightprobe_sh_cutout": {
+      "15": {
+        "index": 7,
+        "parameter_index": 1,
+        "code_sha256": "1b1e225c1a65e7821ab68d62c9b4540552287f4ecd534375dd99e5bd221aa40d"
+      },
+      "6": {
+        "index": 61,
+        "parameter_index": 1,
+        "code_sha256": "883497b1d7697ced425f514925d5b189bd5f41a8bca5d9fe910257f699c591a9"
+      },
+      "25": {
+        "index": 61,
+        "parameter_index": 1,
+        "code_sha256": "f20c73434e904bc130b4ab583ed33c85ee0c301b57d560c0ac0ed62e928efe3a"
+      },
+      "17": {
+        "index": 127,
+        "parameter_index": 87,
+        "code_sha256": "1919322092cb68b17945692f04e6bf0dbbfd8a83708bce80f74dd7a8b9a004e3"
+      }
+    }
+  },
+  "coverage": {
+    "definitions": 169,
+    "models": 168,
+    "meshes": 291,
+    "materials": 140,
+    "textures": 119,
+    "mesh_renderer_refs": 605,
+    "layerer": {
+      "lod": 596,
+      "root": 9
+    },
+    "particle_exclusions": [
+      1931,
+      1938,
+      1978
+    ],
+    "lod0": {
+      "ids": 169,
+      "references": 481,
+      "unique_renderers": 475,
+      "materials": 136,
+      "textures": 115
+    },
+    "lod1": {
+      "ids": 116,
+      "references": 124,
+      "unique_renderers": 123,
+      "materials": 84,
+      "textures": 74
+    },
+    "material_sets": {
+      "multiple_at_lod0": 19,
+      "set_changed_at_lod1": 32
+    },
+    "branch_sets": {
+      "multiple_at_lod0": 16,
+      "set_changed_at_lod1": 28
+    },
+    "branches": {
+      "decal-texture-cut0.5": {
+        "lod0": {
+          "materials": 1,
+          "ids": 1,
+          "refs": 1
+        },
+        "lod1": {
+          "materials": 1,
+          "ids": 1,
+          "refs": 1
+        }
+      },
+      "spec-texture-opaque": {
+        "lod0": {
+          "materials": 84,
+          "ids": 89,
+          "refs": 195
+        },
+        "lod1": {
+          "materials": 68,
+          "ids": 78,
+          "refs": 78
+        }
+      },
+      "spec-tint-opaque": {
+        "lod0": {
+          "materials": 19,
+          "ids": 26,
+          "refs": 26
+        },
+        "lod1": {
+          "materials": 8,
+          "ids": 22,
+          "refs": 22
+        }
+      },
+      "standard-texture-cut0.125": {
+        "lod0": {
+          "materials": 4,
+          "ids": 4,
+          "refs": 18
+        },
+        "lod1": {
+          "materials": 0,
+          "ids": 0,
+          "refs": 0
+        }
+      },
+      "standard-texture-cut0.2": {
+        "lod0": {
+          "materials": 1,
+          "ids": 4,
+          "refs": 12
+        },
+        "lod1": {
+          "materials": 1,
+          "ids": 2,
+          "refs": 2
+        }
+      },
+      "standard-texture-cut0.4": {
+        "lod0": {
+          "materials": 2,
+          "ids": 2,
+          "refs": 8
+        },
+        "lod1": {
+          "materials": 0,
+          "ids": 0,
+          "refs": 0
+        }
+      },
+      "standard-texture-cut0.5": {
+        "lod0": {
+          "materials": 6,
+          "ids": 38,
+          "refs": 131
+        },
+        "lod1": {
+          "materials": 2,
+          "ids": 15,
+          "refs": 15
+        }
+      },
+      "standard-texture-opaque": {
+        "lod0": {
+          "materials": 18,
+          "ids": 19,
+          "refs": 88
+        },
+        "lod1": {
+          "materials": 3,
+          "ids": 3,
+          "refs": 3
+        }
+      },
+      "standard-tint-opaque": {
+        "lod0": {
+          "materials": 1,
+          "ids": 2,
+          "refs": 2
+        },
+        "lod1": {
+          "materials": 1,
+          "ids": 3,
+          "refs": 3
+        }
+      }
+    }
+  },
+  "cpu": {
+    "samples_by_material": 27922,
+    "conditional_white_texture_samples": 20,
+    "discard": 17776,
+    "keep": 10146,
+    "saved_examples": 155,
+    "worst": {
+      "abs": 4.440892098500626e-16,
+      "material": "e941bf35cbd7b2645b54a0522ae0e122",
+      "texel_index": 3290
+    },
+    "abs_tolerance": 1e-14,
+    "threshold_cases": 12,
+    "opaque_alpha_zero_discard": false,
+    "reference": "PNG plus Decimal(60) vs local RGBA plus f64",
+    "repeat_equal": 5,
+    "changed_reference_rejections": 16,
+    "mutation_checks": {
+      "cutoff": "cutout",
+      "dep.m_FileID": "dependency",
+      "dep.m_PathID": "dependency",
+      "file": "root",
+      "guid": "guid",
+      "hash": "digest",
+      "kw": "cutout",
+      "material": "renderer",
+      "n": "range",
+      "pre": "range",
+      "root": "root",
+      "shader.m_FileID": "shader",
+      "shader.m_PathID": "shader",
+      "stencil": "deferred",
+      "tex.m_FileID": "texture",
+      "tex.m_PathID": "texture"
+    }
+  },
+  "local_files": {
+    "bindings.json": {
+      "bytes": 521574,
+      "sha256": "d091de72e3fc3147bb50a0a889767dd717c36a7b32ae034829be7a75d127cb43"
+    },
+    "controls.json": {
+      "bytes": 56490,
+      "sha256": "1bfe1f4057e8267a8819a98d89c1adf475239fff3779c983d34bbe0289b01835"
+    },
+    "guards.json": {
+      "bytes": 357,
+      "sha256": "3017a8b2e6f7ab0307c7bbea1e76c7cbeda21bc13b40acf156b8607132c8335f"
+    },
+    "sources.json": {
+      "bytes": 5070,
+      "sha256": "dd13f425f5f445db4c8adc673b373ecb65c9eac598ac9f95ceb25def869e6f6e"
+    },
+    "variants.json": {
+      "bytes": 771211,
+      "sha256": "3cd1ebeefdfa94863dc564da587de7444ee5101d143f41f2ad0888269064facb"
+    }
+  },
+  "unconfirmed": [
+    "runtime selection / fallback",
+    "untextured saved color to uniform",
+    "live _Color overrides / skins",
+    "runtime texture selection and filtering",
+    "render path, lighting, probes, shadows and decal intersection",
+    "final display and runtime parity"
+  ],
+  "not_run_locally": [
+    "client and original game",
+    "GPU and audio",
+    "Cargo (documentation only)"
+  ]
+}
