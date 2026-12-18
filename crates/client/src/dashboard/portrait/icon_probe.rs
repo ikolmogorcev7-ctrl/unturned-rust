@@ -48,3 +48,63 @@ pub(crate) fn frames(extent: [u32; 2]) -> (Vec<u8>, Vec<[u32; 32]>) {
     }
     (image, frames)
 }
+
+/// Use the actual pose, material packets and atlas. Enlarge the projected
+/// item, keeping vertex depths, UVs and lighting, so even small parts are
+/// visible on the 240x160 validation surface.
+pub(crate) fn held_frames(extent: [u32; 2]) -> (Vec<u8>, Vec<Vec<[u32; 32]>>) {
+    use crate::character_capture::equipment::Loadout;
+    let (mut d, mut preview, mut menu) =
+        super::super::tests::local::load_with_menu("inventory/inventory.json", 42);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    p.layout.size = extent.map(|v| v as f32);
+    let [w, h] = p.layout.size;
+    let theme = menu.theme_mut().unwrap();
+    assert_eq!(theme.width, 1024);
+    let mut frames = Vec::new();
+    for (i, id) in [0, 13, 462, 463, 1708, 1928, 0, 13, 13, 1928]
+        .into_iter()
+        .enumerate()
+    {
+        let tick = 100 * i as u64;
+        let loadout = Loadout {
+            held: (id != 0).then_some((i as u32 + 1, id)),
+            ..Default::default()
+        };
+        assert!(preview.set_loadout(loadout, tick, false).unwrap());
+        preview.sample_pose(tick + 60, 1.).unwrap();
+        p.portrait.as_mut().unwrap().update_pose(&preview).unwrap();
+        let mut packets = Vec::new();
+        let portrait = p.portrait.as_ref().unwrap();
+        portrait.draw(&mut packets, theme, layout::rect(0., 0., w, h), p, 0);
+        packets.retain(|p| p[27] >> 31 == 1);
+        assert_eq!(packets.is_empty(), id == 0);
+        if id != 0 {
+            let at = |q: &[u32; 32], j: usize| {
+                glam::Vec2::new(f32::from_bits(q[j]), f32::from_bits(q[j + 1]))
+            };
+            let mut lo = glam::Vec2::splat(f32::MAX);
+            let mut hi = glam::Vec2::splat(-f32::MAX);
+            for q in &packets {
+                for j in [12, 16, 20] {
+                    let xy = at(q, j);
+                    lo = lo.min(xy);
+                    hi = hi.max(xy);
+                }
+            }
+            let size = glam::Vec2::new(w, h);
+            // The final two draws deliberately select smaller authored levels.
+            let fraction = if i >= 8 { 0.14 } else { 0.8 };
+            let zoom = (size / (hi - lo)).min_element() * fraction;
+            assert!(zoom.is_finite() && zoom > 0.);
+            for q in &mut packets {
+                for j in [12, 16, 20] {
+                    let xy = (at(q, j) - (lo + hi) * 0.5) * zoom + size * 0.5;
+                    q[j..j + 2].copy_from_slice(&xy.to_array().map(f32::to_bits));
+                }
+            }
+        }
+        frames.push(packets);
+    }
+    (std::mem::take(&mut theme.rgba), frames)
+}

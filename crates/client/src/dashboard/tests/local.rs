@@ -17,6 +17,11 @@ fn load(profile: &str, seed: u64) -> Dashboard {
 }
 
 fn load_with_preview(profile: &str, seed: u64) -> (Dashboard, crate::Preview) {
+    let (dashboard, preview, _) = load_with_menu(profile, seed);
+    (dashboard, preview)
+}
+
+pub(crate) fn load_with_menu(profile: &str, seed: u64) -> (Dashboard, crate::Preview, Menu) {
     let dir = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
     let mut argv = vec![
         "check".to_owned(),
@@ -44,7 +49,7 @@ fn load_with_preview(profile: &str, seed: u64) -> (Dashboard, crate::Preview) {
     let mut preview = crate::Preview::prepare(&args).unwrap();
     let mut menu = Menu::load(&args, preview.as_mut()).unwrap();
     let dashboard = Dashboard::load(&args, &mut menu, preview.as_mut()).unwrap();
-    (dashboard, preview.unwrap())
+    (dashboard, preview.unwrap(), menu)
 }
 
 #[test]

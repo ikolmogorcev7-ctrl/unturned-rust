@@ -192,7 +192,7 @@ impl Preview {
         source: outfit::Clothing,
         bank: Option<super::equipment::Bank>,
         profile: &std::path::Path,
-    ) -> Result<()> {
+    ) -> Result<Option<super::equipment::InspectParts>> {
         let mut gear = super::equipment::Gear::default();
         if let Some(bank) = bank {
             bank.validate(&self.mesh)?;
@@ -213,13 +213,14 @@ impl Preview {
                 Ok((index, controls.layer.duration(index)))
             })?;
         }
+        let inspect = super::equipment::InspectParts::prepare(&gear)?;
         self.outfit = Some(
             self.surface
                 .as_mut()
                 .ok_or("Missing clothing surface")?
                 .outfit(source, gear)?,
         );
-        Ok(())
+        Ok(inspect)
     }
     pub(crate) fn validate_use(&self, action: &str, duration: u32) -> Result<()> {
         let control = self
@@ -276,7 +277,7 @@ impl Preview {
                 control.layer.equip(None, tick, 0, None)?;
             }
         }
-        o.gear.selected = selected;
+        o.gear.select(selected)?;
         o.gear.active.held = loadout.held;
         Ok(true)
     }

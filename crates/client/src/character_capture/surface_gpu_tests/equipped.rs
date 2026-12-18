@@ -2,13 +2,22 @@
 //! the remaining shared clips, then the original selection after a rebuild.
 use super::*;
 
-const KINDS: [u16; 12] = [0, 13, 14, 95, 97, 0, 15, 337, 462, 463, 13, 0];
+fn kinds() -> &'static [u16] {
+    if std::env::var_os("NATIVE_FULL_CATALOGUE").is_some() {
+        &[
+            0, 13, 14, 95, 97, 0, 15, 337, 462, 463, 13, 0, 1708, 1928, 79, 471, 1431, 1975, 573,
+            1076, 1928, 0,
+        ]
+    } else {
+        &[0, 13, 14, 95, 97, 0, 15, 337, 462, 463, 13, 0]
+    }
+}
 
 fn exercise(dir: &Path, backend: &str) {
     let mut preview = crate::dashboard::held_test_preview();
     let (mut events, mut window, mut renderer) = validated_renderer(backend);
     preview.install(&mut renderer).unwrap();
-    for (i, kind) in KINDS.into_iter().enumerate() {
+    for (i, kind) in kinds().iter().copied().enumerate() {
         if i == 6 {
             recreate(&mut renderer, window.0.as_ref().unwrap())
         }
@@ -21,10 +30,10 @@ fn exercise(dir: &Path, backend: &str) {
         (stats.texture_uploads, stats.uv_uploads, stats.index_uploads),
         (1, 1, 1)
     );
-    assert_eq!(stats.completed_frames, KINDS.len() as u64);
+    assert_eq!(stats.completed_frames, kinds().len() as u64);
     assert_eq!(
         stats.held_draws,
-        KINDS.iter().filter(|&&id| id != 0).count() as u64
+        kinds().iter().filter(|&&id| id != 0).count() as u64
     );
     // The four-layer array also uploads its complete generated mip chain.
     let texels: u64 = (0..10)
@@ -43,7 +52,7 @@ fn exercise(dir: &Path, backend: &str) {
 fn verify(dir: &Path, _: &str) {
     let clear = read_capture(&dir.join("item-0.png")).1;
     let mut seen = std::collections::BTreeMap::new();
-    for (i, id) in KINDS.into_iter().enumerate() {
+    for (i, id) in kinds().iter().copied().enumerate() {
         let rgba = read_capture(&dir.join(format!("item-{i}.png"))).1;
         let visible = rgba
             .as_chunks::<4>()
@@ -68,7 +77,7 @@ fn verify(dir: &Path, _: &str) {
 }
 
 #[test]
-#[ignore = "local NATIVE_INTERACTION_PROFILE with schema 3 equipment and EQUIPPED_BACKEND, tools/dev.ps1 -Gpu"]
+#[ignore = "local NATIVE_INTERACTION_PROFILE with schema 3 or 4 equipment and EQUIPPED_BACKEND, tools/dev.ps1 -Gpu"]
 fn selects_packed_and_legacy_items() {
     let test = format!(
         "{}::selects_packed_and_legacy_items",

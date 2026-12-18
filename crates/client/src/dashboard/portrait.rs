@@ -5,7 +5,10 @@ pub(crate) mod icon_probe;
 mod icons;
 use super::*;
 use crate::{
-    character_capture::world::InspectMesh,
+    character_capture::{
+        equipment::{InspectParts, Section},
+        world::InspectMesh,
+    },
     gesture_menu::theme::{Region, SIDE, Theme},
 };
 use glam::{Quat, Vec3};
@@ -24,6 +27,7 @@ struct Art {
 }
 use crate::character_capture::outfit::{self, Attachment as Garment};
 pub(super) struct Portrait {
+    held: Option<InspectParts>,
     icons: Option<icons::Sheet>,
     pub(super) ground_models: Option<crate::renderer::GroundModels>,
     body: InspectMesh,
@@ -69,7 +73,10 @@ impl Portrait {
     pub fn update_pose(&mut self, preview: &crate::Preview) -> Result<()> {
         preview.inspect_pose(&mut self.body, &mut self.art.attachments)
     }
-    pub(super) fn install_icons(&self, path: &Path, theme: &mut Theme) -> Result<()> {
+    pub(super) fn install_icons(&mut self, path: &Path, theme: &mut Theme) -> Result<()> {
+        if let Some(parts) = &mut self.held {
+            parts.install(&mut theme.rgba)?;
+        }
         if let Some(sheet) = &self.icons {
             sheet.extend(path, &mut theme.rgba)?;
             theme.width = SIDE * 2;
@@ -226,13 +233,16 @@ impl Portrait {
             .collect();
         let ground_models = match &equipment {
             Some((db, true)) => Some(crate::renderer::GroundModels::new(
-                db.models.iter().map(|m| (m.kind, &m.shape)),
+                db.models
+                    .iter()
+                    .filter(|m| db.schema != 4 || m.parts.is_none())
+                    .map(|m| (m.kind, &m.shape)),
                 sheet.as_deref().unwrap_or_default(),
             )?),
             _ => None,
         };
         let bank = equipment.map(|(db, _)| db);
-        preview.prepare_outfit(
+        let held = preview.prepare_outfit(
             outfit::Clothing {
                 layers,
                 sheet,
@@ -244,6 +254,7 @@ impl Portrait {
         )?;
         Ok(Self {
             ground_models,
+            held,
             icons,
             body,
             masks,
@@ -276,14 +287,23 @@ impl Portrait {
                 if s < 0. || t < 0. || s + t > 1. {
                     continue;
                 }
-                let depth = a.z * (1. - s - t) + b.z * s + c.z * t;
-                if depth <= 0. || depth >= nearest {
+                // Match overlay clip W. Screen barycentrics alone give the
+                // wrong mask texel on an oblique sleeve.
+                if [a, b, c]
+                    .iter()
+                    .any(|p| !p.is_finite() || p.z <= 0. || p.z >= 1.)
+                {
+                    continue;
+                }
+                let weights = Vec3::new((1. - s - t) / a.z, s / b.z, t / c.z);
+                let depth = weights.element_sum().recip();
+                if !depth.is_finite() || depth < 0.01 / 16. || depth >= nearest {
                     continue;
                 }
                 nearest = depth;
                 hit = icon.or_else(|| {
                     let [a, b, c] = ids.map(|i| glam::Vec2::from(self.body.uv[i as usize]));
-                    let uv = (a * (1. - s - t) + b * s + c * t)
+                    let uv = ((a * weights.x + b * weights.y + c * weights.z) * depth)
                         .clamp(glam::Vec2::ZERO, glam::Vec2::splat(0.99999))
                         * 128.;
                     let mask = self.masks[uv.y as usize * 128 + uv.x as usize];
@@ -345,7 +365,18 @@ impl Portrait {
         packet[28..30].copy_from_slice(&theme.face_origin);
         packet[30..].copy_from_slice(&face[..2]);
         let skin = Vec3::new(theme.swatch[0], theme.swatch[1], theme.swatch[2]);
-        let mut emit = |vertices: &[[f32; 3]], indices: &[u32], worn: Option<&Garment>| {
+        let mut emit = |vertices: &[[f32; 3]],
+                        indices: &[u32],
+                        worn: Option<&Garment>,
+                        held: Option<(&Section, usize)>| {
+            let mut packet = packet;
+            if let Some((part, row)) = held {
+                packet[2] = part.material.cutoff.to_bits();
+                packet[3] = (row as f32).to_bits();
+                packet[4..8].copy_from_slice(&part.material.color.map(f32::to_bits));
+                packet[27] = part.address;
+                packet[28..].copy_from_slice(&part.material.rect);
+            }
             for ids in indices.as_chunks::<3>().0 {
                 let ids = [ids[0], ids[1], ids[2]].map(|i| i as usize);
                 let world = ids.map(|i| Vec3::from(vertices[i]));
@@ -360,15 +391,24 @@ impl Portrait {
                     .cross(world[2] - world[0])
                     .normalize_or_zero();
                 let lighting = 0.57 + 0.30 * normal.z.abs() + 0.13 * normal.y.abs();
-                packet[10] = if worn.is_some() { -lighting } else { lighting }.to_bits();
+                packet[10] = if worn.is_some() || held.is_some() {
+                    -lighting
+                } else {
+                    lighting
+                }
+                .to_bits();
                 let textured = worn.filter(|part| !part.uv.is_empty());
                 let rgb = worn.filter(|part| part.uv.is_empty()).map_or(skin, |part| {
                     let [a, b, c, _] = part.colors[ids[0]];
                     Vec3::new(linear(a), linear(b), linear(c))
                 });
-                packet[4..7].copy_from_slice(&rgb.to_array().map(f32::to_bits));
+                if held.is_none() {
+                    packet[4..7].copy_from_slice(&rgb.to_array().map(f32::to_bits));
+                }
                 for (j, point) in screen.into_iter().enumerate() {
-                    let [u, v] = if let Some(part) = textured {
+                    let [u, v] = if let Some((part, _)) = held {
+                        part.uv(ids[j])
+                    } else if let Some(part) = textured {
                         let [x, y] = part.uv[ids[j]];
                         [x, y + self.art.height as f32]
                     } else if worn.is_some() {
@@ -384,14 +424,29 @@ impl Portrait {
                 list.push(packet);
             }
         };
-        emit(&self.body.positions, &self.body.indices, None);
-        for (_, part) in &self.body.equipment {
-            emit(&part.vertices, &part.indices, Some(part));
+        emit(&self.body.positions, &self.body.indices, None, None);
+        for (kind, part) in &self.body.equipment {
+            if let Some(sheet) = &self.held
+                && let Some(parts) = sheet.items.get(kind)
+            {
+                for piece in parts {
+                    let vertices =
+                        &part.vertices[piece.first..piece.first + piece.mesh.vertices.len()];
+                    emit(
+                        vertices,
+                        &piece.mesh.indices,
+                        None,
+                        Some((piece, sheet.row)),
+                    );
+                }
+            } else {
+                emit(&part.vertices, &part.indices, Some(part), None);
+            }
         }
         for (icon, name) in [(Icon::Vest, "vest"), (Icon::Pack, "pack")] {
             if flags(icon) {
                 let part = &self.art.attachments[name];
-                emit(&part.vertices, &part.indices, Some(part));
+                emit(&part.vertices, &part.indices, Some(part), None);
             }
         }
     }

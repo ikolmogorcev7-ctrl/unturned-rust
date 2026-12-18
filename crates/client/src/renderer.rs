@@ -258,6 +258,7 @@ struct DeviceContext {
     /// Full enabled hardware limit for explicit material requests. Unlike the
     /// preserved legacy policy this is not capped to eight or silently clamped.
     sampler_anisotropy_limit: f32,
+    storage_buffer_class: bool,
 }
 impl Drop for DeviceContext {
     fn drop(&mut self) {
@@ -351,7 +352,13 @@ impl DeviceContext {
                             base.surface,
                         )?
                     {
-                        selected = Some((physical, i as u32));
+                        // Naga declares SPV_KHR_storage_buffer_storage_class for
+                        // the held material table. This instance requests Vulkan 1.0.
+                        let storage_buffer_class = exts.iter().any(|e| {
+                            CStr::from_ptr(e.extension_name.as_ptr())
+                                == ash::khr::storage_buffer_storage_class::NAME
+                        });
+                        selected = Some((physical, i as u32, storage_buffer_class));
                         break;
                     }
                 }
@@ -359,13 +366,16 @@ impl DeviceContext {
                     break;
                 }
             }
-            let (physical, family) =
+            let (physical, family, storage_buffer_class) =
                 selected.ok_or("No Vulkan GPU supports graphics and presentation on one queue")?;
             let priorities = [1.0];
             let queues = [vk::DeviceQueueCreateInfo::default()
                 .queue_family_index(family)
                 .queue_priorities(&priorities)];
-            let extensions = [ash::khr::swapchain::NAME.as_ptr()];
+            let mut extensions = vec![ash::khr::swapchain::NAME.as_ptr()];
+            if storage_buffer_class {
+                extensions.push(ash::khr::storage_buffer_storage_class::NAME.as_ptr());
+            }
             let supported = base.instance.get_physical_device_features(physical);
             let anisotropy_enabled = supported.sampler_anisotropy == vk::TRUE;
             let features =
@@ -394,6 +404,7 @@ impl DeviceContext {
                 queue,
                 family,
                 name,
+                storage_buffer_class,
                 texture_anisotropy,
                 sampler_anisotropy_limit: if anisotropy_enabled {
                     props.limits.max_sampler_anisotropy

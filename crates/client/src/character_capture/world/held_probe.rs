@@ -58,19 +58,13 @@ impl Preview {
             }
             assert!(slot < sizes.len());
             assert!(model.kind > 0);
-            let shape = &model.shape;
-            let size = [shape.vertices.len(), shape.indices.len()];
+            let size = model.size();
             assert_eq!(sizes[slot], size);
             assert_eq!(*unique.entry(slot).or_insert(size[0]), size[0]);
         }
         assert_eq!(unique.len(), sizes.len());
         let all: usize = unique.values().sum();
-        let max = gear
-            .models
-            .iter()
-            .map(|m| m.shape.vertices.len())
-            .max()
-            .unwrap();
+        let max = gear.models.iter().map(|m| m.size()[0]).max().unwrap();
         let base =
             self.mesh.positions().unwrap().len() + outfit.parts.iter().map(Vec::len).sum::<usize>();
         let tail = base + gear.hand_offset();
@@ -81,6 +75,8 @@ impl Preview {
         let mut allocation = None;
         let mut display = Vec::new();
         let mut tick = 0;
+        let every = gear.models.iter().map(|m| m.kind).collect::<Vec<_>>();
+        let mut scratch = None;
         for held in [
             None,
             Some((1, 13)),
@@ -91,7 +87,14 @@ impl Preview {
             None,
             Some((1, 13)),
             None,
-        ] {
+        ]
+        .into_iter()
+        .chain(
+            every
+                .into_iter()
+                .enumerate()
+                .map(|(i, k)| Some((100 + i as u32, k))),
+        ) {
             tick += 90;
             let loadout = Loadout {
                 held,
@@ -102,9 +105,22 @@ impl Preview {
             let outfit = self.outfit.as_mut().unwrap();
             let slot = outfit.gear.selected;
             let draw = outfit.gear.draw_slot();
+            for (i, m) in outfit.gear.models.iter().enumerate() {
+                if m.shape.indices.is_empty() {
+                    if Some(i) == slot {
+                        assert_eq!(m.shape.vertices.len(), m.size()[0]);
+                        let ptr = m.shape.vertices.as_ptr();
+                        assert_eq!(*scratch.get_or_insert(ptr), ptr);
+                    } else {
+                        assert_eq!(m.shape.vertices.capacity(), 0);
+                    }
+                }
+            }
             assert_eq!(slot.map(|s| outfit.gear.models[s].kind), held.map(|p| p.1));
             outfit.gear.inspect(&self.mesh, &mut display).unwrap();
-            let stowed = if matches!(held, Some((_, 97))) { 1 } else { 2 };
+            // The sweep includes a third copy of the holstered weapon.
+            // Only a matching instance leaves its slot.
+            let stowed = loadout.weapons.iter().filter(|w| **w != held).count();
             assert_eq!(display.len(), stowed + usize::from(held.is_some()));
             assert!(
                 display[usize::from(held.is_some())..]

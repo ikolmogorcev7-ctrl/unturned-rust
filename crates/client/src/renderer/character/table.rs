@@ -14,6 +14,9 @@ pub(super) struct Table {
 
 impl Table {
     pub(super) fn new(ctx: &DeviceContext, buffer: &Buffer, len: usize) -> Result<Self> {
+        if !ctx.storage_buffer_class {
+            return Err("Held material table requires VK_KHR_storage_buffer_storage_class".into());
+        }
         let range = (GUARD + len) as u64;
         // SAFETY: immutable capabilities of this live renderer's physical device.
         let limits = unsafe {

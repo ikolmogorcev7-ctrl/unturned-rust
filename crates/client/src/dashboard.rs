@@ -821,7 +821,7 @@ impl Dashboard {
             font.install_distance(path, &key, menu.theme_mut().unwrap())?;
         }
         // The face, clothing and font loaders use the original 512-pixel stride.
-        if let Some(art) = &panel.portrait {
+        if let Some(art) = &mut panel.portrait {
             art.install_icons(path, menu.theme_mut().unwrap())?;
         }
         if panel.catalog.values().any(|e| !font.covers(&e.name)) {

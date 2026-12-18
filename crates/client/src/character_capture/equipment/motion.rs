@@ -31,12 +31,12 @@ impl Parts {
 }
 
 pub(super) struct Motion {
-    bank: HeldBank,
+    pub(super) bank: HeldBank,
     // No strings, file reads, hierarchy search or allocations while drawing.
     slots: BTreeMap<(DefinitionId, usize), Action>,
 }
 
-fn check_mesh(model: &Model, item: &HeldItem) -> Result<()> {
+fn check_mesh(model: &Model, item: &HeldItem, compact: bool) -> Result<Option<[usize; 2]>> {
     let joint = match item.hook {
         Hook::LeftHook => 28,
         Hook::RightHook => 29,
@@ -48,7 +48,7 @@ fn check_mesh(model: &Model, item: &HeldItem) -> Result<()> {
         || model.hand.rotation != [0., 0., 0., 1.]
         || model.stow.iter().any(Option::is_some)
         || model.sprint.is_some()
-        || model.shape.vertices.len() != item.vertex_count()
+        || (!compact && model.shape.vertices.len() != item.vertex_count())
     {
         return Err("Invalid moving item attachment".into());
     }
@@ -58,10 +58,16 @@ fn check_mesh(model: &Model, item: &HeldItem) -> Result<()> {
             .iter()
             .map(move |i| *i + part.first_vertex as u32)
     });
+    if compact {
+        return Ok(Some([
+            item.vertex_count(),
+            item.parts().iter().map(|p| p.mesh.indices.len()).sum(),
+        ]));
+    }
     if !indices.eq(model.shape.indices.iter().copied()) {
         return Err("Moving item index order mismatch".into());
     }
-    Ok(())
+    Ok(None)
 }
 
 impl Motion {
@@ -115,7 +121,7 @@ impl Motion {
         for m in &mut bank.models {
             let Some(parts) = &m.parts else { continue };
             let item = held.item(m.kind).ok_or("Missing moving item")?;
-            check_mesh(m, item)?;
+            m.compact = check_mesh(m, item, m.uses_bank_mesh(bank.schema)?)?;
             if parts.guid != item.guid
                 || parts.actions.len() > 4
                 || parts.actions.len() != item.actions().iter().filter(|a| a.enabled).count()
@@ -136,9 +142,15 @@ impl Motion {
                     return Err("Moving item clip mismatch".into());
                 }
             }
-            item.sample(Action::Rest, 0., &mut m.shape.vertices)?;
+            if m.compact.is_none() {
+                item.sample(Action::Rest, 0., &mut m.shape.vertices)?;
+            }
         }
         Ok(Some(Self { bank: held, slots }))
+    }
+
+    pub(super) fn rest(&self, kind: DefinitionId, out: &mut [[f32; 3]]) -> Result<()> {
+        Ok(self.bank.sample(kind, Action::Rest, 0., out)?)
     }
 
     pub(super) fn sample(&self, model: &mut Model, phase: Option<(usize, f32)>) -> Result<()> {
@@ -195,12 +207,22 @@ fn local_can_rejects_mismatched_clocks_identity_mesh_and_mount() {
             json!([0, 0, 0.70710677, 0.70710677]),
         ),
         ("/models/0/hand/joint", json!(28)),
-        ("/models/0/shape/indices/0", json!(9999)),
+        (
+            "/models/0/stow/0",
+            json!({"joint":29,"rotation":[0,0,0,1],"offset":[0,0,0]}),
+        ),
     ] {
         let mut altered = raw.clone();
         *altered.pointer_mut(path).unwrap() = replacement;
         assert!(resolve(&altered, 322, 1).is_err(), "{path}");
     }
+    let mut altered = raw.clone();
+    if raw["schema"] == 4 {
+        altered["models"][0]["shape"] = json!({"vertices":[],"indices":[9999]});
+    } else {
+        altered["models"][0]["shape"]["indices"][0] = json!(9999);
+    }
+    assert!(resolve(&altered, 322, 1).is_err());
     raw["models"][0]["parts"]["actions"]
         .as_array_mut()
         .unwrap()

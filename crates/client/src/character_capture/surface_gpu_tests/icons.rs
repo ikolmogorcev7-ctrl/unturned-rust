@@ -5,9 +5,24 @@ use crate::{dashboard::icon_probe, gesture_menu::paint::packet};
 
 fn exercise(dir: &Path, backend: &str) {
     let (image, frames) = icon_probe::frames(EXTENT);
+    draw_frames(
+        dir,
+        backend,
+        image,
+        frames.into_iter().map(|p| vec![p]).collect(),
+    );
+}
+
+fn draw_frames(dir: &Path, backend: &str, image: Vec<u8>, frames: Vec<Vec<[u32; 32]>>) {
     let (mut events, mut window, mut renderer) = validated_renderer(backend);
     renderer
-        .prepare_overlay(2, 1024, 5471, &image, false)
+        .prepare_overlay(
+            1 + frames.iter().map(Vec::len).max().unwrap(),
+            1024,
+            (image.len() / 4096) as u32,
+            &image,
+            false,
+        )
         .unwrap();
     let plan = CharacterPlan::new(
         GENERATION,
@@ -25,7 +40,8 @@ fn exercise(dir: &Path, backend: &str) {
         events.pump_app_events(Some(Duration::ZERO), &mut window);
         let list = renderer.overlay_items(false);
         list.clear();
-        list.extend([bg, *item]);
+        list.push(bg);
+        list.extend_from_slice(item);
         let frame = handle
             .frame(1 + i as u64, &[&QUAD], &[Affine::IDENTITY])
             .unwrap();
@@ -113,4 +129,52 @@ fn lossless_overlay_cards() {
         module_path!().split_once("::").unwrap().1
     );
     supervise("ICONS", &test, exercise, verify);
+}
+
+#[test]
+#[ignore = "local schema 4 NATIVE_INTERACTION_PROFILE and INSPECT_BACKEND, tools/dev.ps1 -Gpu"]
+fn selects_inventory_surfaces() {
+    let test = format!(
+        "{}::selects_inventory_surfaces",
+        module_path!().split_once("::").unwrap().1
+    );
+    supervise(
+        "INSPECT",
+        &test,
+        |dir, backend| {
+            let (image, frames) = icon_probe::held_frames(EXTENT);
+            for (i, frame) in frames.iter().enumerate() {
+                let bytes: Vec<_> = frame
+                    .iter()
+                    .flatten()
+                    .flat_map(|x| x.to_le_bytes())
+                    .collect();
+                fs::write(dir.join(format!("packets-{i}.bin")), bytes).unwrap();
+            }
+            draw_frames(dir, backend, image, frames);
+        },
+        |dir, _| {
+            let mut hashes = Vec::new();
+            for i in 0..10 {
+                let (_, rgba) = read_capture(&dir.join(format!("overlay-{i}.png")));
+                let count = rgba
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .filter(|v| v[..3] != [0; 3])
+                    .count();
+                if i == 0 || i == 6 {
+                    assert_eq!(count, 0)
+                } else {
+                    assert!(count > 32, "frame {i} only {count} pixels")
+                }
+                println!("portrait {i} {count} pixels");
+                hashes.push(sha256(&rgba));
+            }
+            assert_eq!(hashes[0], hashes[6]);
+            assert_eq!(hashes[1], hashes[7]);
+            assert_ne!(hashes[2], hashes[3]);
+            println!("captures {}", dir.display());
+        },
+    );
 }

@@ -5,7 +5,7 @@ fn main() {
     compile("src/renderer/outline.wgsl", "outline_");
     compile("src/renderer/ground.wgsl", "ground_");
     compile("src/renderer/halo.wgsl", "halo_");
-    compile("src/renderer/overlay.wgsl", "overlay_");
+    compile_held(&["src/renderer/overlay.wgsl"], "overlay_");
     compile("src/renderer/blur.wgsl", "blur_");
     compile("src/renderer/material.wgsl", "material_");
     compile("src/renderer/lambert.wgsl", "lambert_");
@@ -13,7 +13,13 @@ fn main() {
     compile_raster("src/renderer/brdf_raster.wgsl");
     compile_skin_compute("src/renderer/skin_probe.wgsl");
     compile_skin_draw("src/renderer/skin_draw.wgsl");
-    compile_equipment();
+    compile_held(
+        &[
+            "src/character_capture/held_upload/vertex.wgsl",
+            "src/renderer/character_equipped.wgsl",
+        ],
+        "character_equipped_",
+    );
     compile("src/renderer/character.wgsl", "character_");
     compile("src/renderer/character_surface.wgsl", "character_surface_");
     compile(
@@ -153,15 +159,16 @@ fn compile_raster(path: &str) {
 }
 
 // GPU-053/054/055 are also compiled against a standalone 2D sheet in
-// tests. Here the same functions address four quadrants of an array.
-fn compile_equipment() {
+// tests. Scene and inventory provide their own texture addressing.
+fn compile_held(entries: &[&str], prefix: &str) {
     let mut source = String::new();
     for path in [
         "src/character_capture/held_material/sample.wgsl",
         "src/character_capture/held_mips/level.wgsl",
-        "src/character_capture/held_upload/vertex.wgsl",
-        "src/renderer/character_equipped.wgsl",
-    ] {
+    ]
+    .into_iter()
+    .chain(entries.iter().copied())
+    {
         println!("cargo:rerun-if-changed={path}");
         source.push_str(&fs::read_to_string(path).expect("equipment shader"));
         source.push('\n');
@@ -171,7 +178,7 @@ fn compile_equipment() {
     let source = source
         .replace("texture_2d<f32>", "texture_2d_array<f32>")
         .replace(fetch, "item_texel(sheet, xy)");
-    compile_source(&source, "character_equipped_");
+    compile_source(&source, prefix);
 }
 
 fn compile(path: &str, prefix: &str) {

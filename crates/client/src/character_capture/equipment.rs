@@ -1,7 +1,9 @@
 //! Rigid equipment is addressed by inventory kind and animation action.
 //! Authoring coordinates are right handed, in meters relative to a rig joint.
+mod inspect;
 mod motion;
 use super::{CaptureMesh, Result, outfit::Attachment};
+pub(crate) use inspect::{InspectParts, Section};
 use native_engine::{
     inventory::{DefinitionId, ItemId},
     rig::Affine,
@@ -21,12 +23,37 @@ pub(crate) struct Bank {
 pub(crate) struct Model {
     pub kind: DefinitionId,
     pub action: String,
+    #[serde(default)]
     pub shape: Attachment,
+    #[serde(skip)]
+    compact: Option<[usize; 2]>,
     pub hand: Socket,
     pub parts: Option<motion::Parts>,
     pub sprint: Option<[String; 2]>,
     pub stow: [Option<Socket>; 2],
 }
+impl Model {
+    fn uses_bank_mesh(&self, schema: u8) -> Result<bool> {
+        if schema != 4 || self.parts.is_none() {
+            return Ok(false);
+        }
+        let s = &self.shape;
+        if !s.vertices.is_empty()
+            || !s.indices.is_empty()
+            || !s.uv.is_empty()
+            || !s.colors.is_empty()
+        {
+            return Err("Compact model cannot override held geometry".into());
+        }
+        Ok(true)
+    }
+
+    pub(super) fn size(&self) -> [usize; 2] {
+        self.compact
+            .unwrap_or([self.shape.vertices.len(), self.shape.indices.len()])
+    }
+}
+
 #[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Socket {
@@ -71,6 +98,8 @@ pub(crate) struct Gear {
     pub models: Vec<Model>,
     pub(super) selected: Option<usize>,
     capacity: usize,
+    // Schema 4 borrows this single buffer only while its model is active.
+    scratch: Vec<[f32; 3]>,
     stowed: Vec<(usize, usize, Socket)>,
     motion: Option<motion::Motion>,
     pub(super) packed: Option<crate::held_upload::HeldUpload>,
@@ -80,10 +109,10 @@ pub(crate) struct Gear {
 impl Bank {
     // All UVs and indices are resident. Per frame only the holsters and
     // one item can be visible, so budget each stream independently.
-    fn fits_budget(&self, len: fn(&Attachment) -> usize, live: usize, resident: usize) -> bool {
+    fn fits_budget(&self, axis: usize, live: usize, resident: usize) -> bool {
         let (mut holsters, mut largest, mut total) = (0usize, 0usize, 0usize);
         for m in &self.models {
-            let count = len(&m.shape);
+            let count = m.size()[axis];
             largest = largest.max(count);
             holsters =
                 holsters.saturating_add(count.saturating_mul(m.stow.iter().flatten().count()));
@@ -100,33 +129,36 @@ impl Bank {
                 self.held_sha256.is_some(),
                 self.levels_sha256.is_some()
             ),
-            (1, false, false) | (2, true, false) | (3, true, true)
+            (1, false, false) | (2, true, false) | (3 | 4, true, true)
         ) || self.models.is_empty()
             || self.models.len() > 256
-            || !self.fits_budget(|s| s.vertices.len(), 8192, 65_536)
-            || !self.fits_budget(|s| s.indices.len(), 24_576, 150_000)
+            || !self.fits_budget(0, 8192, 65_536)
+            || !self.fits_budget(1, 24_576, 150_000)
         {
             return Err("Invalid equipment budget or schema".into());
         }
         let mut kinds = std::collections::BTreeSet::new();
         for m in &self.models {
             let s = &m.shape;
-            if !kinds.insert(m.kind)
-                || s.vertices.is_empty()
-                || if s.uv.is_empty() {
-                    s.colors.len() != s.vertices.len()
-                } else {
-                    !s.colors.is_empty()
-                        || s.uv.len() != s.vertices.len()
-                        || s.uv.iter().flatten().any(|v| !(0.0..512.).contains(v))
-                }
-                || s.vertices
-                    .iter()
-                    .flatten()
-                    .any(|v| !v.is_finite() || v.abs() > 4.)
-                || s.indices.is_empty()
-                || !s.indices.len().is_multiple_of(3)
-                || s.indices.iter().any(|&i| i as usize >= s.vertices.len())
+            if !kinds.insert(m.kind) {
+                return Err("Duplicate equipment model".into());
+            }
+            if !m.uses_bank_mesh(self.schema)?
+                && (s.vertices.is_empty()
+                    || if s.uv.is_empty() {
+                        s.colors.len() != s.vertices.len()
+                    } else {
+                        !s.colors.is_empty()
+                            || s.uv.len() != s.vertices.len()
+                            || s.uv.iter().flatten().any(|v| !(0.0..512.).contains(v))
+                    }
+                    || s.vertices
+                        .iter()
+                        .flatten()
+                        .any(|v| !v.is_finite() || v.abs() > 4.)
+                    || s.indices.is_empty()
+                    || !s.indices.len().is_multiple_of(3)
+                    || s.indices.iter().any(|&i| i as usize >= s.vertices.len()))
             {
                 return Err("Invalid equipment mesh".into());
             }
@@ -158,12 +190,36 @@ impl Gear {
         slot: impl Fn(&str) -> Result<(usize, u32)>,
     ) -> Result<()> {
         self.motion = motion::Motion::bind(&mut bank, profile, slot)?;
-        self.capacity = bank
+        // The compact manifest carries no untrusted counts. Charge the real
+        // vertex and index ranges from the checked part bank before allocating.
+        if !bank.fits_budget(0, 8192, 65_536) || !bank.fits_budget(1, 24_576, 150_000) {
+            return Err("Resolved equipment exceeds budget".into());
+        }
+        self.capacity = bank.models.iter().map(|m| m.size()[0]).max().unwrap_or(0);
+        let compact = bank
             .models
             .iter()
-            .map(|m| m.shape.vertices.len())
+            .filter_map(|m| m.compact.map(|v| v[0]))
             .max()
             .unwrap_or(0);
+        self.scratch.try_reserve_exact(compact)?;
+        if let Some(motion) = &self.motion {
+            for model in &bank.models {
+                if let Some([count, _]) = model.compact {
+                    self.scratch.resize(count, [0.; 3]);
+                    motion.rest(model.kind, &mut self.scratch)?;
+                    if self
+                        .scratch
+                        .iter()
+                        .flatten()
+                        .any(|v| !v.is_finite() || v.abs() > 4.)
+                    {
+                        return Err("Invalid compact rest position".into());
+                    }
+                }
+            }
+            self.scratch.clear();
+        }
         self.stowed = bank
             .models
             .iter()
@@ -201,7 +257,7 @@ impl Gear {
         for model in &bank.models {
             let draw = if let (Some(pack), Some(_)) = (&self.packed, &model.parts) {
                 let slot = base + pack.slot(model.kind)?;
-                if self.sizes[slot] != [model.shape.vertices.len(), model.shape.indices.len()] {
+                if self.sizes[slot] != model.size() {
                     return Err("Held material range and pose disagree".into());
                 }
                 slot
@@ -212,6 +268,30 @@ impl Gear {
             self.draw_slots.push(draw);
         }
         self.models = bank.models;
+        Ok(())
+    }
+
+    pub(super) fn select(&mut self, selected: Option<usize>) -> Result<()> {
+        if self.selected == selected {
+            return Ok(());
+        }
+        if let Some(i) = self.selected
+            && self.models[i].compact.is_some()
+        {
+            self.scratch = std::mem::take(&mut self.models[i].shape.vertices);
+        }
+        if let Some(i) = selected
+            && let Some([count, _]) = self.models[i].compact
+        {
+            self.scratch.resize(count, [0.; 3]);
+            let model = &mut self.models[i];
+            self.motion
+                .as_ref()
+                .ok_or("Missing compact item pose")?
+                .rest(model.kind, &mut self.scratch)?;
+            model.shape.vertices = std::mem::take(&mut self.scratch);
+        }
+        self.selected = selected;
         Ok(())
     }
 
@@ -311,4 +391,27 @@ fn signed_scale_affects_socket_offset_before_joint_translation() {
             [10. + 4. * x, 2., 3.]
         );
     }
+}
+
+#[test]
+fn compact_models_resolve_trusted_sizes_before_the_stream_is_allocated() {
+    let mut db: Bank = serde_json::from_value(serde_json::json!({
+        "schema":4, "models":[{"kind":8, "action":"equip", "parts":{"guid":"test","actions":[]},
+        "hand":{"joint":29,"offset":[0,0,0],"rotation":[0,0,0,1]},"stow":[null,null]}]
+    }))
+    .unwrap();
+    let m = &mut db.models[0];
+    assert!(m.uses_bank_mesh(4).unwrap());
+    assert!(!m.uses_bank_mesh(3).unwrap());
+    m.shape.indices.push(1);
+    assert!(m.uses_bank_mesh(4).is_err());
+    m.shape.indices.clear();
+    m.shape.uv.push([0., 0.]);
+    assert!(m.uses_bank_mesh(4).is_err());
+    m.shape.uv.clear();
+    m.compact = Some([8192, 24_576]);
+    assert!(db.fits_budget(0, 8192, 65_536) && db.fits_budget(1, 24_576, 150_000));
+    db.models[0].compact = Some([8193, 24_579]);
+    assert!(!db.fits_budget(0, 8192, 65_536));
+    assert!(!db.fits_budget(1, 24_576, 150_000));
 }

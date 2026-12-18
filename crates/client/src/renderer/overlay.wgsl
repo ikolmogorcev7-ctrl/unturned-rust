@@ -9,6 +9,37 @@ var<push_constant> item: Item;
 @group(0) @binding(0) var atlas: texture_2d_array<f32>;
 @group(0) @binding(1) var atlas_sampler: sampler;
 
+// The static page follows the dashboard and font on the left of the atlas.
+// Coordinates inside it are identical to the hand material page.
+fn item_texel(sheet: texture_2d_array<f32>, xy: vec2<i32>) -> vec4<f32> {
+    return textureLoad(sheet, xy + vec2<i32>(0, i32(item.rect.w)), 0, 0);
+}
+
+fn inspect_rect(index: u32) -> vec4<u32> {
+    if index == 0u {
+        return vec4<u32>(0u);
+    }
+    let base = vec2<i32>(i32(index % 64u) * 8, i32(item.rect.w) + 512 + i32(index / 64u));
+    var rect: vec4<u32>;
+    for (var i = 0; i < 4; i++) {
+        let p = base + vec2<i32>(2 * i, 0);
+        let lo = u32(round(textureLoad(atlas, p, 0, 0).a * 255.0));
+        let hi = u32(round(textureLoad(atlas, p + vec2<i32>(1, 0), 0, 0).a * 255.0));
+        rect[i] = lo + 256u * hi;
+    }
+    return rect;
+}
+
+fn inspect_sample(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> HeldSample {
+    let code = item.glyphs[3].w;
+    let group = (code >> 25u) & 3u;
+    let family = select(45u + group, 0x802du, group == 2u);
+    let mat = HeldMaterial(item.glyphs[4], item.color, code & 63u, (code >> 24u) & 1u, item.rect.z, family);
+    let header = vec4<u32>((code >> 6u) & 16383u, (code >> 20u) & 15u, 0u, 0u);
+    let level = held_mip_index(header, dx, dy);
+    return held_sample_level(atlas, mat, inspect_rect(level), uv, vec4<f32>(1.0), true);
+}
+
 // A dashboard mesh uses three [pixel x, pixel y, depth, u] vertices,
 // one vector of v coordinates and the selected face region. This separate
 // depth-tested draw shares the overlay atlas and the existing 128-byte ABI.
@@ -39,7 +70,14 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
     }
     let uv = p / item.settings.xy;
     // Naga flips clip-space Y when emitting SPIR-V for the positive-height viewport.
-    return Vertex(vec4<f32>(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y, depth, 1.0),tex);
+    let xy = vec2<f32>(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y);
+    if item.settings.w == -3.0 {
+        // Restore clip W from the CPU's eye distance / 16. The same
+        // perspective interpolation applies to the body and attachments.
+        let w = 16.0 * depth;
+        return Vertex(vec4<f32>(xy * w, (w - 0.01) * (16.0 / 15.99), w), tex);
+    }
+    return Vertex(vec4<f32>(xy, depth, 1.0), tex);
 }
 
 fn glyph_coverage(offset_px: vec2<f32>, scale: f32) -> f32 {
@@ -173,7 +211,11 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
     if item.settings.w == -3.0 {
         var rgb = item.color.rgb;
         // Rigid equipment uses sheet pixels. Legacy solid attachments use (0,0).
-        if item.settings.z < 0.0 && input.uv.y >= 512.0 {
+        if (item.glyphs[3].w & 0x80000000u) != 0u {
+            let held = inspect_sample(input.uv, dpdx(input.uv), dpdy(input.uv));
+            if !held.known || held.clipped { discard; }
+            rgb = held.rgba.rgb;
+        } else if item.settings.z < 0.0 && input.uv.y >= 512.0 {
             let sample = textureLoad(atlas, vec2<i32>(input.uv), 0, 0);
             if sample.a < 0.5 { discard; }
             rgb = sample.rgb;
