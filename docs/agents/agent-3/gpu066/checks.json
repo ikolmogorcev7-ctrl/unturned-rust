@@ -1,0 +1,178 @@
+{
+  "task": "GPU-066",
+  "base": "fcb8e246602a2e94054ed196b742d805c61869761154e25b908c74339f98661f",
+  "date": "2026-12-19",
+  "scope": "standalone CPU target only",
+  "source_sha256_lf": {
+    "crates/client/src/renderer/ground_particles.rs": "f9d9329ec71c119e75b948d38a2568590b3678f0d6efee87edc26b4e493afd64",
+    "crates/client/src/renderer/ground_particles/tests.rs": "6306a65766ba714aceec007d9d9944ee87c33e00a0a9b2e3ba03d000aa28b579",
+    "crates/client/tests/ground_particles.rs": "cdb9abb27a08932d26d616a369e55aed5c573bd1f222bb8803caf1f495cebef8"
+  },
+  "inputs": {
+    "receipts_sha256_lf": {
+      "docs/agents/agent-3/gpu061/checks.json": "4e9e21bde86b0c09434055b2d10f9c1a4e5ded1ca0035e287a7a14d46dee061e",
+      "docs/agents/agent-3/gpu062/checks.json": "164f04abf28b0fe477d15389e6db79d1d163497cbf1b25e774b76cf537e6a489",
+      "docs/agents/agent-3/gpu063/checks.json": "b21b34582f08919f5e81246b705ffa86fb7af278887e597ec0720bb9e3fcc0be"
+    },
+    "prior_files_checked": 11,
+    "prior_sources_matching": 10,
+    "base_additions": {
+      "crates/client/src/character_capture/item_particles/profile.rs": {
+        "original": "f31b9acf749d54dd1313c47f7e191cb1dcb6992eddb3e1a60562bda3c2b23be3",
+        "current": "957eff93fb9675a8f00341be224313cdbf6e3aaed0d13100c7f2ff49e0dfff7f",
+        "addition": "ParticleBank::definitions",
+        "commit": "c303a3070a5db369bd303aafafbcbb9df0df9f61e3a5a2480a875473ae32887e"
+      }
+    },
+    "source_passes": 2,
+    "source": {
+      "archive": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "content": {
+        "archive.json": "20862ef77b0ff8d3fa912e4fd4dce9a6fb38ba53bc911b552c75846f4efc4609",
+        "coverage.json": "bd7203f19599ca7b47f0cae6ebe8f2a8eceb5844ae698c5a8192135cbbaea546",
+        "early-1931.json": "7b8e7b0e889f06769cf676ae6015ca4e5662bba0ea2373420b5d7afa321ace85",
+        "emitters.json": "8cea35d6b4f5150108a79291434c73976c5710a617340b08b7defd5d06232258",
+        "independent.json": "cbdfa0e507d34a4404c8e78a2b757542750bbdae9da3db74abb037a35cf0415d",
+        "samples.json": "9e7e47c22bc1b1072ce9fc900d35349821ab9d9cb6f391ca3cc79971616bbdb0",
+        "states.json": "17a3449e5e5fb82a48d604da0f60039d84b8ab1a21ccae4fcadf6a7c6503589d",
+        "steam.json": "e85a14b25e8e75913cade300d2d8c24e43fcc71c2f0e56cc1131c1d1161fd48d",
+        "steam.rgba": "671a399da31e15c34dd16be08e02eec0d0099703116a76cf9a5dfea5979e575b"
+      },
+      "controls": "b4f1ff224db15f06d6a1f18675bd0ebf896689a3819082267de429fbf8489d66",
+      "hand": 170,
+      "hand_emitters": 3,
+      "hashes": {
+        "inventory": {
+          "ground": "f954576ef0b3240d0beeea96cc9632a32e529277c7b0f78e51bc583d2153dc25",
+          "inventory": "9ac35e2328d1b51652c5af7a9bc0b4c1fc82ecfe6f9e2a448ad32dce87acd8a3",
+          "rgba": "9b11af332e85092d7b2bbedcd9ef98fc590f3208b52c5aba9d372ef919343322"
+        },
+        "normal": {
+          "ground": "0f95db8adb8ce1d27af36281c93f312fc607c92e93c07f2681fd5309b5c776fc",
+          "inventory": "970e86b23c061f195e29be818ae53701682f2a4d922fddef5a3c5ae0eee4ba4d",
+          "rgba": "9b11af332e85092d7b2bbedcd9ef98fc590f3208b52c5aba9d372ef919343322"
+        }
+      },
+      "item": 171,
+      "item_emitters": 3,
+      "items": 171,
+      "manager": "769ca8e857ca5826df5e3bad99126ef19dfe68ecc5ed23b5aa3710ecd2c2c7b6",
+      "manifest": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193",
+      "shared": 96
+    },
+    "local_tools_sha256_lf": {
+      "check.py": "eab73a40430f5c0b66b8bc366d04eaa727d6b4e0d3ac49e9fe7671b5ea065283",
+      "probe_init.py": "530c82f9d48b2e5d794da732369cb5d52f4830a9ee277d1fabe1eb9d476991e5",
+      "main.txt": "4eff0aabb4d7624b49d3dca6b07be4ac5c8aa88938f1385c5d3a804d3d661121"
+    }
+  },
+  "provenance": {
+    "definitions": 171,
+    "ground_effects": 3,
+    "absent": 168,
+    "distinct_transform_ids_rejected": 3,
+    "crossed_ground_profiles_rejected": 6,
+    "identity": "GameObject PathID, complete Item path and root, definition and prefab GUIDs, Ground",
+    "local_zero_turn": [
+      {
+        "kind": 1931,
+        "index_count": 510,
+        "pivot_y_m": 0.100147016,
+        "node_y_m": 0.2701470177881393,
+        "lod_y_m": 0.13759822736307717
+      },
+      {
+        "kind": 1938,
+        "index_count": 546,
+        "pivot_y_m": 0.100147016,
+        "node_y_m": 0.2701470177881393,
+        "lod_y_m": 0.12924856285378075
+      },
+      {
+        "kind": 1978,
+        "index_count": 330,
+        "pivot_y_m": 0.100147016,
+        "node_y_m": 0.2701470177881393,
+        "lod_y_m": 0.12924856285378075
+      }
+    ]
+  },
+  "cpu": {
+    "environment_probe": "PASS",
+    "platform": "Windows x64",
+    "fmt": "PASS",
+    "strict_clippy": "PASS",
+    "ordinary_passed": 20,
+    "ordinary_ignored": 7,
+    "focused_passes": [
+      7,
+      7
+    ],
+    "tests": [
+      "ground_particles::tests::follows_published_body_during_drop_and_contact",
+      "ground_particles::tests::invisible_groups_preserve_the_callers_key_masks_and_pose",
+      "ground_particles::tests::local_controls",
+      "ground_particles::tests::no_fallback_or_role_substitution",
+      "ground_particles::tests::pivot_correction_offset_and_axes_once",
+      "ground_particles::tests::reject_invalid_local_and_frame_inputs",
+      "ground_particles::tests::signed_axial_order_and_lod_ties"
+    ],
+    "unchanged_controls": true,
+    "synthetic_fall_ticks": 120,
+    "baseline": "f64 independent axes, camera and clip coordinates, local live centers from GPU-061",
+    "extent": [
+      3440,
+      1440
+    ],
+    "poses_per_model": 8,
+    "projections": [
+      "perspective",
+      "orthographic"
+    ],
+    "hidden_groups_per_run": 240,
+    "max_and_counts": {
+      "axis": 3.1781675191753546e-07,
+      "clip": 8.829026114653971e-07,
+      "depth": 5.782050660485538e-07,
+      "pixels": 8.757854760815809e-05,
+      "quads": 144,
+      "spatial": 6.298348043110025e-08,
+      "views": 48
+    },
+    "tolerance": {
+      "spatial": 2e-06,
+      "axis": 2e-06,
+      "depth": 1e-05,
+      "clip": 1e-05,
+      "pixels": 0.01
+    },
+    "layout_and_ids": {
+      "binding_bytes": 48,
+      "depth_bytes": 16,
+      "kinds": [
+        1931,
+        1938,
+        1978
+      ],
+      "pose_bytes": 96
+    }
+  },
+  "per_run": {
+    "frames": 1024,
+    "poses": 3072,
+    "cameras": 2048,
+    "groups": 6144,
+    "quads": 18432,
+    "allocation_calls": [
+      0,
+      0
+    ],
+    "measured": "Rust allocator on calling thread, pose and camera through collect with prewarmed slots, no simulation stepping"
+  },
+  "not_run": [
+    "game and live original comparison",
+    "GPU and validation",
+    "window and audio",
+    "local workspace suite"
+  ]
+}
