@@ -45,7 +45,7 @@ impl SurfaceLight {
 
     /// Floats 16..20 of the lit shader's push block. Use the same yaw in
     /// radians as world::placement, sampled once for the current draw.
-    pub(super) fn for_yaw(self, yaw: f32) -> Result<[f32; 4], &'static str> {
+    pub(crate) fn for_yaw(self, yaw: f32) -> Result<[f32; 4], &'static str> {
         if !yaw.is_finite() {
             return Err("Surface light needs a finite model yaw");
         }

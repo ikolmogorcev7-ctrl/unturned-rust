@@ -145,20 +145,16 @@ impl PoseControls {
         Ok(())
     }
 
-    pub(super) fn equipment_slot(&self, id: &str) -> Result<usize> {
+    pub(super) fn action_slot(&self, id: &str) -> Result<usize> {
         self.names
             .iter()
             .position(|v| v == id)
             .filter(|&i| self.layer.is_action(i))
-            .ok_or_else(|| "Unknown equipment action".into())
+            .ok_or_else(|| "Unknown action id".into())
     }
 
     pub(super) fn play_action(&mut self, id: &str, ticks: u64) -> Result<bool> {
-        let slot = self
-            .names
-            .iter()
-            .position(|name| name == id)
-            .ok_or("Unknown action id")?;
+        let slot = self.action_slot(id)?;
         Ok(self.layer.play_action(slot, ticks)?)
     }
 

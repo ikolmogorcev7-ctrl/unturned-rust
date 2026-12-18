@@ -284,7 +284,7 @@ impl Background {
             let push = [vk::PushConstantRange {
                 stage_flags: vk::ShaderStageFlags::FRAGMENT,
                 offset: 0,
-                size: 16,
+                size: 32,
             }];
             let info = vk::PipelineLayoutCreateInfo::default();
             let info = match effect {
@@ -380,7 +380,7 @@ impl Background {
         &self,
         command: vk::CommandBuffer,
         sets: &[vk::DescriptorSet],
-        params: Option<[f32; 4]>,
+        params: Option<[f32; 8]>,
     ) {
         // SAFETY: the owner has made the image readable and begun the full
         // presentation pass with the swapchain viewport and scissor.

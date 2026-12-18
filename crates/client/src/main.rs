@@ -1149,6 +1149,7 @@ impl App {
             self.gpu = Some(GpuInfo::from_renderer(r, window));
             self.resized = false;
         }
+        self.sync_drops()?;
         if let Some(preview) = &mut self.preview {
             self.dashboard.sync_equipment(preview, self.player_ticks)?;
         }
@@ -1186,12 +1187,20 @@ impl App {
             )?;
         }
         let hint = self.update_focus(self.preview.as_ref().and_then(Preview::current_view));
+        let selected = self.interaction.selected_item();
         self.geometry.highlight.update(
-            self.geometry.outlined_object,
+            selected
+                .map(|i| i.id as usize)
+                .or(self.geometry.outlined_object),
             self.args.outline_quality,
             camera_dt,
         );
         let r = self.renderer.as_mut().unwrap();
+        r.set_ground(
+            self.dashboard.ground_instances(),
+            self.player.position,
+            selected.map(|i| (i.id, self.dashboard.highlight(i.kind))),
+        );
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
         let outcome = if let Some(preview) = &mut self.preview {
             preview.sample_pose(self.player_ticks, alpha as f32)?;
@@ -1371,6 +1380,20 @@ impl ApplicationHandler for App {
             self.args.gpu_timing,
         ) {
             Ok(mut r) => {
+                if let Some(mut models) = self.dashboard.take_models() {
+                    models.light =
+                        match self.args.character_light.map(|l| l.for_yaw(0.)).transpose() {
+                            Ok(light) => light,
+                            Err(err) => {
+                                self.fail(event_loop, err);
+                                return;
+                            }
+                        };
+                    if let Err(err) = r.install_ground(models) {
+                        self.fail(event_loop, err);
+                        return;
+                    }
+                }
                 if let Some(preview) = &mut self.preview
                     && let Err(error) = preview.install(&mut r)
                 {
@@ -1661,6 +1684,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     if args.audio_bank.is_some() && args.audio_surface.is_none() && contacts.is_none() {
         return Err("Movement audio requires scene-bound surface caches; import and pass --collision-surfaces, --effective-surfaces and --terrain-surfaces".into());
     }
+    dashboard.verify_map(scene_bytes.as_deref())?;
     drop(scene_bytes);
     let mut world = if let Some(scene) = &imported_scene {
         let mut world = World::demo(42, 0);

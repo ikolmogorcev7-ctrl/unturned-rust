@@ -533,3 +533,159 @@ fn reservoir_is_independent_of_condition_and_grants_are_full_even_on_the_ground(
     item.quality = 101;
     assert_eq!(create(item), Err(Reject::InvalidData));
 }
+
+#[test]
+fn world_ray_and_nearby_transfer_use_identical_placement_for_mixed_items() {
+    let mut inv = Inventory::new(
+        grid(2, [3, 2]),
+        grid(8, [8, 3]),
+        [
+            Definition {
+                slot: Slot::Secondary,
+                ..def(101, [2, 1])
+            },
+            Definition {
+                slot: Slot::Primary,
+                ..def(102, [3, 1])
+            },
+            Definition {
+                storage: Some(grid(3, [1, 2])),
+                ..def(103, [2, 2])
+            },
+            def(104, [2, 1]),
+        ],
+        vec![],
+    )
+    .unwrap()
+    .with_growing_nearby();
+    // Secondary, primary, clothing, spare clothing, supplies, then a
+    // slotted weapon stored rotated in the bag because both slots are full.
+    for (kind, page) in [
+        (101, Some(1)),
+        (102, Some(0)),
+        (103, None),
+        (103, Some(2)),
+        (104, Some(2)),
+        (101, Some(3)),
+    ] {
+        let id = inv.spawn_ground(inv.revision(), kind, 53, 12).unwrap();
+        let mut ray = inv.clone();
+        ray.apply(ray.revision(), Action::Pickup(id)).unwrap();
+        assert!(inv.refresh_nearby(|_| true).unwrap());
+        let mut visible_ray = inv.clone();
+        visible_ray
+            .apply(inv.revision(), Action::Pickup(id))
+            .unwrap();
+        inv.apply(inv.revision(), Action::Transfer(id, 2)).unwrap();
+        assert_eq!(visible_ray, inv);
+        assert_eq!(ray.items(), inv.items());
+        assert_eq!(inv.ground_items().count(), 0);
+        let item = inv.item(id).unwrap();
+        assert_eq!(item.place.map(|p| p.page), page);
+        assert_eq!((item.quality, item.fill_percent), (53, 12));
+        reject(&mut inv, Action::Pickup(id), Reject::InvalidData);
+    }
+    assert_eq!(inv.item(6).unwrap().place, Some(at(3, 0, 0, 1)));
+    let id = inv.spawn_ground(inv.revision(), 104, 7, 0).unwrap();
+    reject(&mut inv, Action::Pickup(id), Reject::Full);
+    assert_eq!(inv.ground_items().next().unwrap().id, id);
+    assert!(inv.refresh_nearby(|_| true).unwrap());
+    reject(&mut inv, Action::Pickup(id), Reject::Full);
+    reject(&mut inv, Action::Transfer(id, 2), Reject::Full);
+}
+
+#[test]
+fn visibility_changes_keep_identity_and_reject_stale_drag_or_replayed_pickup() {
+    let mut inv = seed([8, 3]);
+    let id = inv.spawn_ground(0, 1, 36, 61).unwrap();
+    assert!(inv.item(id).is_none());
+    reject(&mut inv, Action::Transfer(id, 2), Reject::UnknownItem);
+    reject(&mut inv, Action::Pickup(100), Reject::UnknownItem);
+    inv.refresh_nearby(|_| true).unwrap();
+    let target = at(8, 7, 1, 3);
+    inv.apply(2, Action::Move(id, target)).unwrap();
+    let old = inv.clone();
+    assert!(!inv.refresh_nearby(|_| true).unwrap());
+    assert_eq!(inv, old);
+    let other = inv.spawn_ground(3, 2, 51, 92).unwrap();
+    inv.refresh_nearby(|_| true).unwrap();
+    assert_eq!(inv.item(id).unwrap().place, Some(target));
+    inv.refresh_nearby(|n| n == other).unwrap();
+    let before = inv.clone();
+    assert_eq!(inv.apply(5, Action::Transfer(id, 2)), Err(Reject::Stale));
+    assert_eq!(inv, before);
+    assert!(inv.item(id).is_none());
+    assert_eq!(inv.ground_items().count(), 2);
+    inv.apply(6, Action::Pickup(id)).unwrap();
+    let carried = inv.item(id).unwrap();
+    assert_eq!((carried.quality, carried.fill_percent), (36, 61));
+    assert_eq!(inv.ground_items().next().unwrap().id, other);
+    assert_eq!(inv.apply(6, Action::Pickup(id)), Err(Reject::Stale));
+    inv.apply(7, Action::Transfer(id, 8)).unwrap();
+    assert_eq!(inv.ground_items().count(), 2);
+    assert!(!inv.refresh_nearby(|_| true).unwrap());
+    assert_eq!(inv.item(id).unwrap().quality, 36);
+}
+
+#[test]
+fn invalid_spawn_and_failed_projection_preserve_both_sides_and_counters() {
+    let mut inv = seed([1, 1]);
+    let before = inv.clone();
+    for (revision, kind, quality, fill, reason) in [
+        (1, 1, 1, 1, Reject::Stale),
+        (0, 4, 1, 1, Reject::UnknownDefinition),
+        (0, 1, 101, 1, Reject::InvalidData),
+        (0, 1, 1, 101, Reject::InvalidData),
+    ] {
+        assert_eq!(inv.spawn_ground(revision, kind, quality, fill), Err(reason));
+        assert_eq!(inv, before);
+    }
+    let old = inv.spawn_ground(0, 2, 99, 100).unwrap();
+    inv.refresh_nearby(|_| true).unwrap();
+    let new = inv.spawn_ground(2, 2, 100, 0).unwrap();
+    let extra = inv.spawn_ground(3, 2, 75, 0).unwrap();
+    let before = inv.clone();
+    assert_eq!(inv.refresh_nearby(|id| id != old), Err(Reject::Full));
+    assert_eq!(inv, before);
+    assert!(inv.refresh_nearby(|id| id == new).unwrap());
+    assert_eq!(inv.item(new).unwrap().place, Some(at(8, 0, 0, 0)));
+    assert!(inv.item(old).is_none() && inv.item(extra).is_none());
+    assert_eq!(inv.ground_items().count(), 3);
+}
+
+#[test]
+fn leaving_and_returning_with_sixteen_thousand_items_respects_shared_budget() {
+    let mut inv = Inventory::new(
+        grid(2, [1, 1]),
+        grid(8, [1, 3]),
+        [def(1, [1, MAX_SIDE]), def(2, [1, MAX_SIDE])],
+        vec![],
+    )
+    .unwrap()
+    .with_growing_nearby();
+    for i in 0..MAX_LOCAL_ITEMS {
+        let kind = if i % 2 == 0 { 1 } else { 2 };
+        inv.spawn_ground(inv.revision(), kind, 48, 37).unwrap();
+    }
+    let rev = inv.revision();
+    assert_eq!(inv.give_or_drop(rev, 1, 1), Err(Reject::Full));
+    assert_eq!(inv.spawn_ground(rev, 1, 0, 0), Err(Reject::Full));
+    for visible in [true, false, true] {
+        let mut queries = 0;
+        assert!(
+            inv.refresh_nearby(|_| {
+                queries += 1;
+                visible
+            })
+            .unwrap()
+        );
+        assert_eq!(queries, MAX_LOCAL_ITEMS);
+        assert_eq!(inv.ground_items().count(), MAX_LOCAL_ITEMS);
+        assert_eq!(inv.items().len(), if visible { MAX_LOCAL_ITEMS } else { 0 });
+    }
+    for (n, item) in inv.items().iter().enumerate() {
+        assert_eq!(item.place, Some(at(8, 0, n as u32 * MAX_SIDE, 0)));
+        assert_eq!(item.id, n as u32 + 1);
+        assert_eq!((item.quality, item.fill_percent), (48, 37));
+    }
+}

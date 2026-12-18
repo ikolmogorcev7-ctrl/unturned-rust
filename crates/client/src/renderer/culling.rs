@@ -4,7 +4,7 @@ use crate::scene::SceneGeometry;
 use glam::{DMat4, Mat4};
 use std::ops::Range;
 
-struct Frustum {
+pub(super) struct Frustum {
     planes: [Plane; 6],
 }
 
@@ -15,7 +15,7 @@ struct Plane {
 }
 
 impl Frustum {
-    fn new(matrix: Mat4) -> Option<Self> {
+    pub(super) fn new(matrix: Mat4) -> Option<Self> {
         if !matrix.is_finite() {
             return None;
         }
@@ -52,7 +52,7 @@ impl Frustum {
         Some(Self { planes })
     }
 
-    fn visible(&self, bounds: [[f32; 3]; 2]) -> bool {
+    pub(super) fn visible(&self, bounds: [[f32; 3]; 2]) -> bool {
         if (0..3).any(|axis| {
             !bounds[0][axis].is_finite()
                 || !bounds[1][axis].is_finite()

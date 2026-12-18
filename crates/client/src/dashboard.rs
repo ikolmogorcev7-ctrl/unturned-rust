@@ -1,6 +1,7 @@
 //! Local dashboard. No file reads during input or painting. The window owns
 //! pointer capture, the engine owns committed placements.
 mod details;
+mod ground;
 mod input;
 mod layout;
 mod motion;
@@ -85,6 +86,8 @@ struct Profile {
     shortcuts: [Option<ItemId>; 8],
     #[serde(default)]
     equipment_sha256: Option<String>,
+    #[serde(default)]
+    ground_sha256: Option<String>,
     hands: Grid,
     nearby: Grid,
     catalog: Vec<Entry>,
@@ -255,6 +258,9 @@ struct HudMessage {
 }
 
 struct Panel {
+    ground: Option<ground::Ground>,
+    pickup_gesture: bool,
+    climbing: bool,
     state: Inventory,
     catalog: Catalog,
     mode: Mode,
@@ -295,6 +301,9 @@ impl Panel {
             mode: Mode::Closed,
             motion: motion::Motion::default(),
             portrait: None,
+            ground: None,
+            pickup_gesture: false,
+            climbing: false,
             display_name: "Survivor".into(),
             pro_badge: false,
             skillset: None,
@@ -357,6 +366,9 @@ impl Panel {
         }
         self.rotating = false;
         self.scrolling = None;
+        if mode == Mode::Inventory && self.mode != Mode::Inventory {
+            self.layout.rebuild(&self.state);
+        }
         self.mode = mode;
         self.item_hint = None;
         self.hint_visible = false;
@@ -373,7 +385,21 @@ impl Panel {
             let response = if let Some((id, quantity)) = item_command(raw) {
                 match self.state.give_or_drop(self.state.revision(), id, quantity) {
                     Ok(grant) => {
+                        if grant.dropped > 0
+                            && let Some(g) = self.ground.as_mut()
+                        {
+                            let end = grant.first_id + u32::from(quantity);
+                            g.overflow.push(end - u32::from(grant.dropped)..end);
+                        }
                         self.quick.reconcile(&self.state);
+                        if !self.climbing && !self.hands_busy() {
+                            for n in 0..grant.carried {
+                                self.draw_acquired(grant.first_id + u32::from(n));
+                                if self.hands_busy() {
+                                    break;
+                                }
+                            }
+                        }
                         self.layout.rebuild(&self.state);
                         self.dismiss_message(MessageScope::Inventory);
                         let name = &self.catalog[&id].name;
@@ -406,18 +432,53 @@ impl Panel {
         self.quick.selected.is_some() || self.in_hand.is_some()
     }
 
+    // Only usable items in a compatible page can go straight into a free
+    // hand. In particular a spare weapon in a backpack stays packed.
+    fn draw_acquired(&mut self, id: ItemId) {
+        if let Some(item) = self.state.item(id)
+            && self.catalog[&item.kind].details.usable
+            && item
+                .place
+                .is_some_and(|place| self.catalog[&item.kind].definition.slot.allows(place.page))
+        {
+            self.quick.selected = Some(id);
+        }
+    }
+
     fn apply(&mut self, revision: u64, action: Action) {
+        self.commit_action(revision, action, !self.climbing);
+    }
+    fn commit_action(&mut self, revision: u64, action: Action, can_draw: bool) {
+        let from_ground = match action {
+            Action::Pickup(_) => true,
+            Action::Move(id, _) | Action::Wear(id) | Action::Transfer(id, _) => self
+                .state
+                .item(id)
+                .and_then(|i| i.place)
+                .is_some_and(|p| p.page == self.state.nearby().page),
+            _ => false,
+        };
+        let auto = from_ground
+            && (matches!(action, Action::Pickup(_))
+                || matches!(action,Action::Transfer(_,page) if page==self.state.hands().page));
+        let draw = auto && can_draw && !self.hands_busy();
         let result = self.state.apply(revision, action);
         self.quick.reconcile(&self.state);
         self.notice = match result {
             Ok(id) => {
-                // PlayerInventory.tryAddItemEquip. Only a successful automatic
-                // pickup into a weapon slot can draw the picked instance.
-                if matches!(action, Action::Transfer(_, to) if to == self.state.hands().page)
-                    && let Some(item) = self.state.item(id)
-                    && self.catalog[&item.kind].details.usable
+                if from_ground
+                    && self.state.item(id).is_some_and(|item| {
+                        item.place
+                            .is_none_or(|place| place.page != self.state.nearby().page)
+                    })
                 {
-                    self.quick.draw_picked_weapon(id);
+                    if let Some(g) = self.ground.as_mut() {
+                        g.bodies.remove(&id);
+                        self.pickup_gesture = can_draw;
+                    }
+                    if draw {
+                        self.draw_acquired(id);
+                    }
                 }
                 None
             }
@@ -427,7 +488,11 @@ impl Panel {
             }
             Err(other) => Some(reason(other)),
         };
-        self.layout.rebuild(&self.state);
+        if self.mode == Mode::Inventory {
+            self.layout.refresh_open(&self.state);
+        } else {
+            self.layout.rebuild(&self.state);
+        }
         self.dirty = true;
     }
     // PlayerUI.message uses real time and survives pointer motion or closing Tab.
@@ -585,6 +650,7 @@ impl Dashboard {
         }
         let shortcuts = profile.shortcuts;
         let equipment = profile.equipment_sha256.take();
+        let ground = profile.ground_sha256.take();
         let name = profile.display_name.take();
         if profile.skillset > 10 {
             return Err("Unknown skillset badge".into());
@@ -654,8 +720,11 @@ impl Dashboard {
                 mesh,
                 preview,
                 &panel.catalog,
-                bank,
+                bank.map(|db| (db, ground.is_some())),
             )?);
+        }
+        if let Some(key) = ground {
+            panel.ground = Some(ground::Ground::load(path, &key, &mut panel)?);
         }
         if let Some(key) = distance_font {
             font.install_distance(path, &key, menu.theme_mut().unwrap())?;
@@ -725,9 +794,17 @@ impl Dashboard {
             }
             panel.changing = false;
             panel.commit_selection(Instant::now());
+            if std::mem::take(&mut panel.pickup_gesture) && !panel.hands_busy() {
+                preview.pickup_gesture(ticks)?;
+            }
             self.equipped_revision = Some((panel.state.revision(), panel.quick.selected));
         }
         Ok(())
+    }
+    pub fn inventory_open(&self) -> bool {
+        self.active
+            .as_ref()
+            .is_some_and(|a| a.0.mode == Mode::Inventory)
     }
     pub fn open(&self) -> bool {
         self.active

@@ -92,7 +92,16 @@ impl Halo {
             self.work[0].sample(
                 cmd,
                 &[source, self.mask.set],
-                Some([size.width as f32, size.height as f32, offset, f.intensity]),
+                Some([
+                    size.width as f32,
+                    size.height as f32,
+                    offset,
+                    f.intensity,
+                    0.,
+                    0.,
+                    0.,
+                    0.,
+                ]),
             );
             // SAFETY: begin entered this compatible pass on the same command buffer.
             unsafe {
@@ -116,12 +125,22 @@ impl Halo {
         extent: vk::Extent2D,
         blurred: vk::DescriptorSet,
         alpha: f32,
+        [r, g, b]: [f32; 3],
     ) {
         let size = reduced(extent, self.filter.factor);
         self.mask.sample(
             cmd,
             &[blurred, self.mask.set],
-            Some([size.width as f32, size.height as f32, -1., alpha]),
+            Some([
+                size.width as f32,
+                size.height as f32,
+                -1.,
+                alpha,
+                r,
+                g,
+                b,
+                0.,
+            ]),
         );
     }
 }

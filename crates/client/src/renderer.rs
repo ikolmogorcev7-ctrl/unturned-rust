@@ -1,6 +1,12 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
 #[path = "renderer/blur.rs"]
 mod blur;
+#[path = "renderer/geometry_data.rs"]
+mod geometry_data;
+pub(crate) use geometry_data::Attachment;
+#[path = "renderer/ground.rs"]
+mod ground;
+pub(crate) use ground::{GroundItem, GroundModels, GroundShape};
 #[path = "renderer/highlight.rs"]
 mod highlight;
 use highlight::{Halo, Pass};
@@ -105,6 +111,16 @@ use textures::Textures;
 use winit::window::Window;
 
 type Result<T> = std::result::Result<T, Box<dyn Error>>;
+
+/// Convert an authored sRGB channel before multiplying by lighting or tint.
+pub(crate) fn linear_channel(c: u8) -> f32 {
+    let v = f32::from(c) / 255.;
+    if v <= 0.04045 {
+        v / 12.92
+    } else {
+        ((v + 0.055) / 1.055).powf(2.4)
+    }
+}
 
 /// A single, prevalidated sRGB surface, borrowed only during installation.
 /// The renderer is independent of asset identities and the cache parser.
@@ -434,6 +450,9 @@ pub struct Renderer {
     pipeline_layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
     outline: vk::Pipeline,
+    ground: Option<Box<ground::GroundGpu>>,
+    ground_pipeline: vk::Pipeline,
+    ground_mask: vk::Pipeline,
     halo: Option<Halo>,
     outline_unavailable: bool,
     overlay: Option<overlay::Pipeline>,
@@ -677,6 +696,9 @@ impl Renderer {
             pipeline_layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
             outline: vk::Pipeline::null(),
+            ground: None,
+            ground_pipeline: vk::Pipeline::null(),
+            ground_mask: vk::Pipeline::null(),
             halo: None,
             outline_unavailable: false,
             overlay: None,
@@ -885,6 +907,9 @@ impl Renderer {
             self.overlay
                 .as_ref()
                 .map_or(0, overlay::Pipeline::live_memory_allocation_count),
+            self.ground
+                .as_deref()
+                .map_or(0, ground::GroundGpu::allocation_count),
             u32::from(self.background.is_some()),
             if self.halo.is_some() {
                 Halo::ALLOCATION_COUNT
@@ -1020,6 +1045,9 @@ impl Renderer {
             self.overlay
                 .as_ref()
                 .map_or(0, overlay::Pipeline::live_memory_allocation_count),
+            self.ground
+                .as_deref()
+                .map_or(0, ground::GroundGpu::allocation_count),
             u32::from(self.background.is_some()),
             if self.halo.is_some() {
                 Halo::ALLOCATION_COUNT
@@ -1528,7 +1556,16 @@ impl Renderer {
         }
         let scene_vertex = include_bytes!(concat!(env!("OUT_DIR"), "/vs_main.spv"));
         let scene_fragment = include_bytes!(concat!(env!("OUT_DIR"), "/fs_main.spv"));
-        self.create_scene_pipeline(scene_vertex, scene_fragment, None)
+        self.create_scene_pipeline(scene_vertex, scene_fragment, None, false)
+    }
+
+    fn create_ground_pipeline(&mut self, pass: Option<vk::RenderPass>) -> Result<()> {
+        self.create_scene_pipeline(
+            include_bytes!(concat!(env!("OUT_DIR"), "/ground_vs_main.spv")),
+            include_bytes!(concat!(env!("OUT_DIR"), "/ground_fs_main.spv")),
+            pass,
+            true,
+        )
     }
 
     fn create_scene_pipeline(
@@ -1536,6 +1573,7 @@ impl Renderer {
         vs: &[u8],
         fs: &[u8],
         mask_pass: Option<vk::RenderPass>,
+        instanced: bool,
     ) -> Result<()> {
         let outline = mask_pass.is_some();
         let vertex_code = ash::util::read_spv(&mut std::io::Cursor::new(vs))?;
@@ -1543,7 +1581,7 @@ impl Renderer {
         #[cfg(test)]
         let fragment_code = self
             .texture_probe_lod
-            .filter(|_| !outline)
+            .filter(|_| !outline && !instanced)
             .map_or(fragment_code, texture_probe::fragment_spirv);
         // SAFETY: production bytecode is generated/validated by Naga. The test-only
         // sampling probe is synthetic SPIR-V checked by Vulkan validation tests.
@@ -1565,11 +1603,12 @@ impl Renderer {
                 }
             };
             let result = (|| -> Result<()> {
-                if !outline {
+                if !outline && !instanced {
                     let ranges = [vk::PushConstantRange {
                         stage_flags: vk::ShaderStageFlags::VERTEX,
                         offset: 0,
-                        size: 64,
+                        // Camera matrix and optional world lighting for item instances.
+                        size: 80,
                     }];
                     self.pipeline_layout = d.create_pipeline_layout(
                         &vk::PipelineLayoutCreateInfo::default()
@@ -1592,11 +1631,18 @@ impl Renderer {
                         .module(fragment)
                         .name(c"fs_main"),
                 ];
-                let bindings = [vk::VertexInputBindingDescription {
-                    binding: 0,
-                    stride: mem::size_of::<Vertex>() as u32,
-                    input_rate: vk::VertexInputRate::VERTEX,
-                }];
+                let bindings = [
+                    vk::VertexInputBindingDescription {
+                        binding: 0,
+                        stride: mem::size_of::<Vertex>() as u32,
+                        input_rate: vk::VertexInputRate::VERTEX,
+                    },
+                    vk::VertexInputBindingDescription {
+                        binding: 1,
+                        stride: mem::size_of::<ground::Instance>() as u32,
+                        input_rate: vk::VertexInputRate::INSTANCE,
+                    },
+                ];
                 let attrs = [
                     vk::VertexInputAttributeDescription {
                         location: 0,
@@ -1622,10 +1668,23 @@ impl Renderer {
                         format: vk::Format::R32_SFLOAT,
                         offset: 32,
                     },
+                    vk::VertexInputAttributeDescription {
+                        location: 4,
+                        binding: 1,
+                        format: vk::Format::R32G32B32_SFLOAT,
+                        offset: 0,
+                    },
+                    vk::VertexInputAttributeDescription {
+                        location: 5,
+                        binding: 1,
+                        format: vk::Format::R32G32_SFLOAT,
+                        offset: 12,
+                    },
                 ];
+                let (nb, na) = if instanced { (2, 6) } else { (1, 4) };
                 let input = vk::PipelineVertexInputStateCreateInfo::default()
-                    .vertex_binding_descriptions(&bindings)
-                    .vertex_attribute_descriptions(&attrs);
+                    .vertex_binding_descriptions(&bindings[..nb])
+                    .vertex_attribute_descriptions(&attrs[..na]);
                 let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
                     .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
                 let viewport = vk::PipelineViewportStateCreateInfo::default()
@@ -1635,7 +1694,11 @@ impl Renderer {
                     .polygon_mode(vk::PolygonMode::FILL)
                     // All currently imported Standard/Decalable passes use
                     // Back culling. Naga flips clip Y; native front winding is CCW.
-                    .cull_mode(vk::CullModeFlags::BACK)
+                    .cull_mode(if instanced {
+                        vk::CullModeFlags::NONE
+                    } else {
+                        vk::CullModeFlags::BACK
+                    })
                     .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
                     .line_width(1.0);
                 let msaa = vk::PipelineMultisampleStateCreateInfo::default()
@@ -1664,10 +1727,11 @@ impl Renderer {
                     .subpass(0);
                 match d.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None) {
                     Ok(p) => {
-                        if outline {
-                            self.outline = p[0];
-                        } else {
-                            self.pipeline = p[0];
+                        match (instanced, outline) {
+                            (true, true) => self.ground_mask = p[0],
+                            (true, false) => self.ground_pipeline = p[0],
+                            (false, true) => self.outline = p[0],
+                            (false, false) => self.pipeline = p[0],
                         }
                         Ok(())
                     }
@@ -1767,8 +1831,33 @@ impl Renderer {
         if capture.is_some() && !self.capture_enabled {
             return Err("Renderer was not initialized for frame capture".into());
         }
-        let selected = geometry.and_then(|g| g.outline_range().map(|range| (range, &g.highlight)));
-        if let Some((_, style)) = &selected
+        // Naga's SPIR-V backend flips clip Y; glam uses Vulkan's 0..1 depth convention.
+        let view_projection = checked_vp.unwrap_or_else(|| {
+            Mat4::perspective_rh(
+                65_f32.to_radians(),
+                self.extent.width as f32 / self.extent.height as f32,
+                0.05,
+                300.,
+            ) * Mat4::look_at_rh(eye, target, Vec3::Y)
+        });
+        let ground_color = if let (Some(_), Some(gpu)) = (geometry, &mut self.ground) {
+            let color = gpu.prepare(view_projection);
+            if self.ground_pipeline == vk::Pipeline::null() {
+                self.create_ground_pipeline(None)?;
+            }
+            color
+        } else {
+            None
+        };
+        let selected = geometry.and_then(|g| {
+            if let Some(color) = ground_color {
+                Some((None, &g.highlight, color))
+            } else {
+                g.outline_range()
+                    .map(|range| (Some(range), &g.highlight, [0., 1., 0.]))
+            }
+        });
+        if let Some((_, style, _)) = &selected
             && self.halo.is_none()
             && !self.outline_unavailable
         {
@@ -1777,12 +1866,19 @@ impl Renderer {
                     include_bytes!(concat!(env!("OUT_DIR"), "/outline_vs_main.spv")),
                     include_bytes!(concat!(env!("OUT_DIR"), "/outline_fs_main.spv")),
                     Some(halo.mask.pass),
+                    false,
                 )?;
                 self.halo = Some(halo);
             } else {
                 eprintln!("Outline targets unsupported. Keeping interaction and prompt.");
                 self.outline_unavailable = true;
             }
+        }
+        if ground_color.is_some()
+            && self.ground_mask == vk::Pipeline::null()
+            && let Some(halo) = &self.halo
+        {
+            self.create_ground_pipeline(Some(halo.mask.pass))?;
         }
         let mut character_guard =
             character_input.map(|_| character::FrameGuard::new(&self.character_submission_failed));
@@ -1796,6 +1892,11 @@ impl Renderer {
             }
             if let Some(timing) = &mut self.gpu_timing {
                 timing.collect_completed()?;
+            }
+            if geometry.is_some()
+                && let Some(ground) = &mut self.ground
+            {
+                ground.upload()?;
             }
             let (index, suboptimal) = match self.ctx.swap_api.acquire_next_image(
                 self.swapchain,
@@ -1939,15 +2040,6 @@ impl Renderer {
             if self.material.is_none() {
                 d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
             }
-            // Naga's SPIR-V backend flips clip Y; glam uses Vulkan's 0..1 depth convention.
-            let view_projection = checked_vp.unwrap_or_else(|| {
-                Mat4::perspective_rh(
-                    65_f32.to_radians(),
-                    self.extent.width as f32 / self.extent.height as f32,
-                    0.05,
-                    300.,
-                ) * Mat4::look_at_rh(eye, target, Vec3::Y)
-            });
             let matrix = view_projection.to_cols_array();
             if let Some(material) = &self.material {
                 material.record(self.command, self.pipeline_layout, &matrix);
@@ -1984,21 +2076,40 @@ impl Renderer {
                 {
                     self.culling_stats = _stats;
                 }
-                if let Some(((range, style), halo)) = effect {
+                if let Some(ground) = &self.ground {
+                    ground.record(self, false);
+                }
+                if let Some(((range, style, color), halo)) = effect {
                     // Preserve scene colour and depth. Only visible fragments
                     // contribute to the mask. Hands and HUD are drawn later.
                     d.cmd_end_render_pass(self.command);
                     begin(halo.mask.pass, halo.mask.framebuffer, extent, [0.; 4]);
-                    d.cmd_bind_pipeline(
-                        self.command,
-                        vk::PipelineBindPoint::GRAPHICS,
-                        self.outline,
-                    );
-                    d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0);
+                    if let Some(range) = range {
+                        d.cmd_bind_pipeline(
+                            self.command,
+                            vk::PipelineBindPoint::GRAPHICS,
+                            self.outline,
+                        );
+                        if self.ground.is_some() {
+                            // The item draw uses its own atlas and two input streams.
+                            d.cmd_bind_descriptor_sets(
+                                self.command,
+                                vk::PipelineBindPoint::GRAPHICS,
+                                self.pipeline_layout,
+                                0,
+                                &[self.textures.as_ref().ok_or("Missing scene textures")?.set],
+                                &[],
+                            );
+                            d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
+                        }
+                        d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0);
+                    } else if let Some(ground) = &self.ground {
+                        ground.record(self, true);
+                    }
                     d.cmd_end_render_pass(self.command);
                     let blurred = halo.blur(self.command, extent, begin);
                     begin(halo.resume(background.is_some()), framebuffer, extent, sky);
-                    halo.composite(self.command, extent, blurred, style.alpha);
+                    halo.composite(self.command, extent, blurred, style.alpha, color);
                 }
             }
             if let Some(frame) = character_frame {
@@ -2236,6 +2347,10 @@ impl Renderer {
             for fb in self.framebuffers.drain(..) {
                 d.destroy_framebuffer(fb, None);
             }
+            d.destroy_pipeline(self.ground_pipeline, None);
+            d.destroy_pipeline(self.ground_mask, None);
+            self.ground_pipeline = vk::Pipeline::null();
+            self.ground_mask = vk::Pipeline::null();
             d.destroy_pipeline(self.outline, None);
             self.outline = vk::Pipeline::null();
             d.destroy_pipeline(self.pipeline, None);
@@ -2269,6 +2384,7 @@ impl Drop for Renderer {
             character::idle_before_cleanup(self.ctx.device.device_wait_idle());
             self.character.take();
             self.destroy_swapchain();
+            self.ground.take();
             self.textures.take();
             self.material.take();
             self.gpu_timing.take();

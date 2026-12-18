@@ -95,11 +95,6 @@ impl QuickSlots {
             })
         });
     }
-    pub fn draw_picked_weapon(&mut self, id: ItemId) {
-        if self.selected.is_none() && self.weapons.contains(&Some(id)) {
-            self.selected = Some(id);
-        }
-    }
     pub fn choose(&mut self, key: KeyCode) -> bool {
         let item = match key {
             KeyCode::Digit1 => self.weapons[0],

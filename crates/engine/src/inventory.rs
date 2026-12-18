@@ -110,6 +110,8 @@ pub enum Reject {
 pub enum Action {
     Move(ItemId, Place),
     Transfer(ItemId, Page),
+    /// Take a ground instance after the caller validates reach and line of sight.
+    Pickup(ItemId),
     Wear(ItemId),
     Remove(ItemId),
     Give(DefinitionId),
@@ -132,6 +134,9 @@ pub struct Inventory {
     weapon_pages: bool,
     definitions: BTreeMap<DefinitionId, Definition>,
     items: Vec<Item>,
+    // Outside Nearby. These instances count against the same budget and
+    // cannot be moved, bound or equipped through a stale inventory cell.
+    distant: BTreeMap<ItemId, Item>,
     revision: u64,
     next_id: ItemId,
 }
@@ -162,6 +167,7 @@ impl Inventory {
             weapon_pages: false,
             definitions: BTreeMap::new(),
             items: Vec::with_capacity(items.len()),
+            distant: BTreeMap::new(),
             revision: 0,
             next_id: 1,
         };
@@ -239,6 +245,8 @@ impl Inventory {
     pub fn nearby(&self) -> Grid {
         self.nearby
     }
+    /// Carried, worn and visible Nearby instances. For the entire ground
+    /// set, including items outside this view, use `ground_items`.
     pub fn items(&self) -> &[Item] {
         &self.items
     }
@@ -325,7 +333,7 @@ impl Inventory {
 
     fn space(&self, kind: DefinitionId, page: Page) -> Result<Place, Reject> {
         if page == self.nearby.page {
-            return GroundSlots::new(self, kind).take();
+            return GroundSlots::new(self, &self.items).take(self.definitions[&kind]);
         }
         if self.weapon_pages && page < 2 {
             let at = Place {
@@ -374,7 +382,7 @@ impl Inventory {
     }
 
     // Change the grid owner before testing its contents. No partial change
-    // escapes when the local Nearby stand-in has no room for an overflow item.
+    // escapes when the ground grid has no room for an overflow item.
     fn replace_garment(
         &mut self,
         old: ItemId,
@@ -450,26 +458,32 @@ impl Inventory {
         Ok(grant)
     }
 
-    fn insert_items(
-        &mut self,
-        kind: DefinitionId,
-        quantity: u16,
-        drop_overflow: bool,
-    ) -> Result<Grant, Reject> {
+    // Validate the entire ID range before changing state. Walking away
+    // from a drop must not make its ID or its share of the budget reusable.
+    fn checked_end(&self, kind: DefinitionId, quantity: u16) -> Result<ItemId, Reject> {
         if quantity == 0 {
             return Err(Reject::InvalidData);
         }
         if self.definition(kind).is_none() {
             return Err(Reject::UnknownDefinition);
         }
-        let start = self.items.len();
-        if usize::from(quantity) > self.item_limit - start {
+        if usize::from(quantity) > self.item_limit - self.items.len() - self.distant.len() {
             return Err(Reject::Full);
         }
-        let first_id = self.next_id;
-        let end = first_id
+        self.next_id
             .checked_add(u32::from(quantity))
-            .ok_or(Reject::Full)?;
+            .ok_or(Reject::Full)
+    }
+
+    fn insert_items(
+        &mut self,
+        kind: DefinitionId,
+        quantity: u16,
+        drop_overflow: bool,
+    ) -> Result<Grant, Reject> {
+        let start = self.items.len();
+        let first_id = self.next_id;
+        let end = self.checked_end(kind, quantity)?;
         let mut dropped = 0;
         let mut ground = None;
         let result = (first_id..end).try_for_each(|id| {
@@ -495,8 +509,8 @@ impl Inventory {
                 return Err(Reject::Full);
             }
             let place = ground
-                .get_or_insert_with(|| GroundSlots::new(self, kind))
-                .take()?;
+                .get_or_insert_with(|| GroundSlots::new(self, &self.items))
+                .take(self.definitions[&kind])?;
             self.items.push(Item {
                 id,
                 kind,
@@ -533,6 +547,10 @@ impl Inventory {
                 self.items[idx].place = Some(to);
                 id
             }
+            Action::Pickup(id) => {
+                self.pickup(id, self.index(id).ok())?;
+                id
+            }
             Action::Transfer(id, page) => {
                 let idx = self.index(id)?;
                 let item = self.items[idx];
@@ -540,14 +558,11 @@ impl Inventory {
                 if from.page == page {
                     return Ok(id);
                 }
-                // Automatic pickup may fill an empty clothing slot, but never
-                // replaces worn gear. Explicit Move still targets a specific cell.
-                let to = if page == self.hands.page && from.page == self.nearby.page {
-                    self.auto_place(item.kind)?
+                if page == self.hands.page && from.page == self.nearby.page {
+                    self.pickup(id, Some(idx))?;
                 } else {
-                    Some(self.space(item.kind, page)?)
-                };
-                self.items[idx].place = to;
+                    self.items[idx].place = Some(self.space(item.kind, page)?);
+                }
                 id
             }
             Action::Give(kind) => self.insert_items(kind, 1, false)?.first_id,
@@ -572,8 +587,7 @@ impl Inventory {
                 id
             }
             Action::Remove(id) => {
-                // Resize-to-zero discards displaced contents in the SDK. Until
-                // world drops exist, stage them in Nearby with all-or-none commit.
+                // Displaced contents become ground instances in the same commit.
                 let idx = self.index(id)?;
                 let item = self.items[idx];
                 if item.place.is_some() {

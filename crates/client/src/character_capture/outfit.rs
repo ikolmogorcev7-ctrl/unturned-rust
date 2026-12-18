@@ -1,8 +1,8 @@
 //! Static clothing surfaces and rigid attachments evaluated against the current spine.
 //! The existing first-person index prefix remains intact. No I/O during play.
 use super::{CaptureMesh, Result, equipment::Gear};
+pub(crate) use crate::renderer::Attachment;
 use native_engine::rig::Affine;
-use serde::Deserialize;
 
 #[derive(Default, Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Equipped {
@@ -15,16 +15,6 @@ impl Equipped {
     pub fn variant(self) -> usize {
         usize::from(self.shirt) + 2 * usize::from(self.pants)
     }
-}
-#[derive(Clone, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Attachment {
-    pub vertices: Vec<[f32; 3]>,
-    #[serde(default)]
-    pub colors: Vec<[u8; 4]>,
-    #[serde(default)]
-    pub uv: Vec<[f32; 2]>,
-    pub indices: Vec<u32>,
 }
 pub(crate) struct Clothing {
     pub layers: [Vec<u8>; 2],

@@ -43,6 +43,9 @@ impl Binding {
     }
 }
 
+mod items;
+use items::Candidate;
+use native_engine::inventory::Item;
 mod prompt;
 use prompt::Target;
 pub(crate) use prompt::{Hint, Label};
@@ -60,12 +63,17 @@ struct Focus {
     index: usize,
 }
 
+#[derive(Clone, Copy)]
+enum Choice {
+    Ladder(Focus),
+    Item { view: View, item: Item },
+}
 #[derive(Default)]
 pub(crate) struct Interaction {
-    focus: Option<Focus>,
-    held: bool,
-    pending: Option<Focus>,
-    hovered: Option<Hover>,
+    focus: Option<Choice>,
+    held: Option<Instant>,
+    pending: Option<Choice>,
+    hovered: Option<Candidate>,
     sampled: Option<Instant>,
     suspended: bool,
 }
@@ -73,13 +81,29 @@ impl Interaction {
     // PlayerInteract:410-487 uses the focus at release, even if the
     // player started holding the key before pointing at the ladder.
     pub fn key_event(&mut self, pressed: bool) {
-        if self.held && !pressed && !self.suspended {
-            self.pending = self.focus;
+        self.key_at(pressed, Instant::now());
+    }
+    fn key_at(&mut self, pressed: bool, now: Instant) {
+        if self.suspended {
+            return;
         }
-        self.held = pressed;
+        if pressed {
+            self.held.get_or_insert(now);
+        } else if let Some(start) = self.held.take() {
+            // Single-player hold is reserved for salvage, never repeat pickup.
+            self.pending = (now.saturating_duration_since(start) <= Duration::from_secs(1))
+                .then_some(self.focus)
+                .flatten();
+        }
+    }
+    pub fn selected_item(&self) -> Option<Item> {
+        match self.focus {
+            Some(Choice::Item { item, .. }) => Some(item),
+            _ => None,
+        }
     }
     pub fn cancel_press(&mut self) {
-        self.held = false;
+        self.held = None;
         self.pending = None;
         self.focus = None;
     }
@@ -92,7 +116,10 @@ impl Interaction {
             .is_none_or(|t| now.saturating_duration_since(t) > Duration::from_millis(100))
     }
     pub fn cancel(&mut self) {
-        *self = Self::default();
+        *self = Self {
+            suspended: self.suspended,
+            ..Self::default()
+        };
     }
 }
 
@@ -108,7 +135,7 @@ struct Entry {
     yaw: f32,
 }
 const RAY_RADIUS: f64 = 0.00001;
-const REACH: f32 = 4.;
+use native_engine::ground::{REACH, THIRD_PERSON_REACH};
 const RADIUS: f64 = PLAYER_HALF_WIDTH as f64;
 
 impl Scene<'_> {
@@ -136,7 +163,11 @@ impl Scene<'_> {
             self.ladders,
             view.eye.to_array(),
             (view.target - view.eye).to_array(),
-            if view.show_body { 6. } else { REACH },
+            if view.show_body {
+                THIRD_PERSON_REACH
+            } else {
+                REACH
+            },
         )?;
         self.clear(view.eye, Vec3::from_array(focus.point), RAY_RADIUS)
             .then_some(focus)
@@ -271,11 +302,13 @@ impl App {
     pub(crate) fn update_focus(&mut self, view: Option<View>) -> Option<Hint> {
         let now = Instant::now();
         self.interaction.focus = None;
+        // The dashboard hides the prompt and consumes interaction input.
+        // On Yukon the aimed item still had its outline behind the inventory.
+        let inventory = self.dashboard.inventory_open();
         if self.interaction.suspended
-            || self.dashboard.open()
+            || (self.dashboard.open() && !inventory)
             || self.resized
-            || self.player.is_climbing()
-            || self.ladders.is_empty()
+            || self.menu.is_open()
         {
             self.interaction.sampled = None;
             self.interaction.hovered = None;
@@ -291,30 +324,40 @@ impl App {
         // PlayerInteract refreshes focus at >100 ms intervals. Stance,
         // cursor and physical reach can change between those samples.
         if self.interaction.sample_due(now) {
-            self.interaction.hovered = scene.sample(&self.player, view);
+            self.interaction.hovered = scene.select(&self.player, view, self.dashboard.drops());
             self.interaction.sampled = Some(now);
         }
-        let Hover {
-            view: sampled_view,
-            hit,
-            center,
-        } = self.interaction.hovered?;
-        if !self.interaction_enabled() {
-            return None;
+        let size = self.renderer.as_ref()?.dimensions();
+        match self.interaction.hovered? {
+            Candidate::Ladder(_) if inventory => None,
+            Candidate::Ladder(Hover {
+                view: sampled_view,
+                hit,
+                center,
+            }) => {
+                let index = scene.approach(&self.player, hit)?.index;
+                self.interaction.focus = Some(Choice::Ladder(Focus {
+                    view: sampled_view,
+                    index,
+                }));
+                Hint::project(self.args.interact_key.climb_label(), center, view, size)
+            }
+            Candidate::Item {
+                view: sampled_view,
+                id,
+            } => {
+                let body = self.dashboard.drop_body(id)?;
+                let item = self.dashboard.ground_item(id)?;
+                let mut hint =
+                    Hint::project(self.args.interact_key.pickup(), body.pivot, view, size)?;
+                hint.item = Some(item);
+                self.interaction.focus = Some(Choice::Item {
+                    view: sampled_view,
+                    item,
+                });
+                (!inventory).then_some(hint)
+            }
         }
-        let index = scene.approach(&self.player, hit)?.index;
-        // Preserve the sampled ray for activation. A prompt never requests
-        // a silhouette, and visibility on screen does not grant physical access.
-        self.interaction.focus = Some(Focus {
-            view: sampled_view,
-            index,
-        });
-        Hint::project(
-            self.args.interact_key.climb_label(),
-            center,
-            view,
-            self.renderer.as_ref()?.dimensions(),
-        )
     }
 
     pub(crate) fn activate_focus(&mut self, forward: f32) -> bool {
@@ -332,6 +375,27 @@ impl App {
             boxes: &self.world.obstacles,
             terrain,
             triangles,
+        };
+        let focus = match focus {
+            Choice::Ladder(f) => f,
+            Choice::Item { view, item } => {
+                self.interaction.cancel();
+                // Recheck identity, obstruction, and reach at the next tick.
+                // The release never falls through to a newly uncovered item.
+                if let Some(Candidate::Item { id, .. }) =
+                    scene.select(&self.player, view, self.dashboard.drops())
+                    && id == item.id
+                    && self.dashboard.ground_item(id) == Some(item)
+                    && self.dashboard.drop_body(id).is_some_and(|b| {
+                        b.visual
+                            .distance_squared(Vec3::from_array(self.player.position))
+                            <= 20. * 20.
+                    })
+                {
+                    self.dashboard.pickup(id, !self.player.is_climbing());
+                }
+                return false;
+            }
         };
         let Some(yaw) = scene.activate(&mut self.player, focus, forward) else {
             return false;
@@ -355,7 +419,7 @@ mod tests {
         )
         .unwrap()
     }
-    fn view(eye: Vec3, dir: Vec3, third: bool) -> View {
+    pub(super) fn view(eye: Vec3, dir: Vec3, third: bool) -> View {
         View {
             eye,
             target: eye + dir,
@@ -447,7 +511,7 @@ mod tests {
             assert_eq!(center, Vec3::new(3., (6. + 2.5) * 0.5, 5.));
         }
     }
-    fn setup() -> (HeightField, StaticTriangleScene, [LadderVolume; 1]) {
+    pub(super) fn setup() -> (HeightField, StaticTriangleScene, [LadderVolume; 1]) {
         (
             HeightField::new([-10.; 2], 1., [21, 21], vec![0.; 441]).unwrap(),
             StaticTriangleScene::new(vec![]).unwrap(),
@@ -601,10 +665,10 @@ mod tests {
         };
         assert!(!i.sample_due(start + Duration::from_millis(100)));
         assert!(i.sample_due(start + Duration::from_millis(100) + Duration::from_nanos(1)));
-        i.focus = Some(Focus {
+        i.focus = Some(Choice::Ladder(Focus {
             view: view(Vec3::Z, -Vec3::Z, false),
             index: 0,
-        });
+        }));
         i.key_event(true);
         i.set_focused(false);
         i.key_event(false);
@@ -635,20 +699,72 @@ mod tests {
     }
 
     #[test]
+    fn pickup_targets_the_release_only_and_respects_salvage_and_cancel() {
+        let start = Instant::now();
+        let choice = Choice::Item {
+            view: view(Vec3::Z, -Vec3::Z, false),
+            item: Item {
+                id: 8,
+                kind: 2,
+                quality: 48,
+                fill_percent: 36,
+                place: None,
+            },
+        };
+        let mut i = Interaction::default();
+        for (elapsed, expected) in [(999, true), (1000, true), (1001, false)] {
+            i.key_at(true, start);
+            i.key_at(true, start + Duration::from_millis(750));
+            i.focus = Some(choice);
+            i.key_at(false, start + Duration::from_millis(elapsed));
+            assert_eq!(
+                matches!(
+                    i.pending.take(),
+                    Some(Choice::Item {
+                        item: Item { id: 8, .. },
+                        ..
+                    })
+                ),
+                expected
+            );
+            i.key_at(false, start + Duration::from_millis(elapsed));
+            assert!(i.pending.is_none());
+            i.cancel();
+        }
+        i.focus = Some(choice);
+        i.key_at(true, start);
+        i.set_focused(false);
+        i.cancel();
+        i.key_at(true, start);
+        i.set_focused(true);
+        i.focus = Some(choice);
+        i.key_at(false, start);
+        assert!(i.pending.is_none());
+        assert_eq!(Binding::P.pickup().text, "P");
+        assert_eq!(Binding::F.pickup().text, "F");
+    }
+
+    #[test]
     fn cancel_drops_the_pending_press_and_rebinding_changes_the_hint() {
         let mut i = Interaction {
-            focus: Some(Focus {
+            focus: Some(Choice::Ladder(Focus {
                 view: view(Vec3::Z, -Vec3::Z, false),
                 index: 0,
-            }),
+            })),
             ..Default::default()
         };
         i.key_event(true);
         assert!(i.pending.is_none());
         // While F is held, the player can point at a different section.
-        i.focus.as_mut().unwrap().index = 1;
+        let Some(Choice::Ladder(current)) = i.focus.as_mut() else {
+            panic!()
+        };
+        current.index = 1;
         i.key_event(false);
-        assert_eq!(i.pending.map(|f| f.index), Some(1));
+        assert!(matches!(
+            i.pending,
+            Some(Choice::Ladder(Focus { index: 1, .. }))
+        ));
         i.cancel();
         i.key_event(true);
         i.cancel_press();

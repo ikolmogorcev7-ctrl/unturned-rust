@@ -316,6 +316,7 @@ mod tests {
                     &mut out,
                     size,
                     Hint {
+                        item: None,
                         label,
                         center_px: [25., 160.],
                     },
@@ -340,6 +341,7 @@ mod tests {
             &mut out,
             [800, 600],
             Hint {
+                item: None,
                 label,
                 center_px: [920., 300.],
             },

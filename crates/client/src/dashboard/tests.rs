@@ -186,12 +186,14 @@ fn chat_caret_blinks_only_while_open_and_resets_on_input() {
 #[test]
 fn chat_auto_wear_updates_geometry_before_reopening() {
     let mut p = panel();
+    p.catalog.get_mut(&23).unwrap().details.usable = true;
     p.apply(0, Action::Remove(3));
     p.set_mode(Mode::Chat);
     p.chat.append("/i 23 2");
     p.submit();
     assert_eq!(p.layout.sections[1].owner, Some(4));
     assert!(p.state.item(5).unwrap().place.is_some());
+    assert_eq!(p.quick.selected, Some(5));
     assert_eq!(p.chat.history.back().unwrap(), "Received Bag [23] x2");
 }
 
@@ -361,7 +363,7 @@ fn no_hint_on_worn_header_but_a_loose_garment_is_an_item() {
 }
 
 #[test]
-fn nearby_grows_for_a_full_garment_and_shrinks_after_pickup() {
+fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
     let mut p = panel();
     let mut items = p.state.items().to_vec();
     for x in 0..8 {
@@ -409,6 +411,9 @@ fn nearby_grows_for_a_full_garment_and_shrinks_after_pickup() {
     assert_eq!(p.state.item(40).unwrap().place.unwrap().cell, [0, 3]);
     p.apply(p.state.revision(), Action::Transfer(40, 2));
     assert!(p.notice.is_none());
+    assert_eq!(rows(&p), 8);
+    p.set_mode(Mode::Closed);
+    p.set_mode(Mode::Inventory);
     assert_eq!(rows(&p), 6);
 }
 
@@ -441,6 +446,9 @@ fn empty_ground_has_three_rows_and_rotated_drop_uses_its_actual_height() {
     );
     assert_eq!(rows(&p), 4);
     p.apply(1, Action::Transfer(1, 2));
+    assert_eq!(rows(&p), 4);
+    p.set_mode(Mode::Closed);
+    p.set_mode(Mode::Inventory);
     assert_eq!(rows(&p), 3);
 }
 
@@ -993,4 +1001,192 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
     click(&mut p, origin);
     assert_eq!(p.quick.key(1), None);
     assert_eq!(p.quick.selected, None);
+}
+
+#[test]
+fn world_and_ctrl_pickup_preserve_condition_and_only_draw_usable_items() {
+    for nearby in [false, true] {
+        for usable in [false, true] {
+            let mut p = panel();
+            p.catalog.get_mut(&22).unwrap().details.usable = usable;
+            let id = p.state.spawn_ground(0, 22, 37, 24).unwrap();
+            if nearby {
+                p.state.refresh_nearby(|_| true).unwrap();
+                p.layout.rebuild(&p.state);
+                ctrl_click(&mut p, id);
+            } else {
+                p.set_mode(Mode::Closed);
+                p.commit_action(p.state.revision(), Action::Pickup(id), true);
+            }
+            let item = p.state.item(id).unwrap();
+            assert_eq!(item.place.unwrap().page, 2);
+            assert_eq!((item.quality, item.fill_percent), (37, 24));
+            assert_eq!(p.state.ground_items().count(), 0);
+            assert_eq!(p.quick.selected, usable.then_some(id));
+            assert_eq!(p.quick.key(id), None);
+        }
+    }
+}
+
+#[test]
+fn world_pickup_respects_drawing_holding_and_stowing_another_instance() {
+    for (selected, held) in [(Some(2), None), (Some(2), Some(2)), (None, Some(2))] {
+        let mut p = panel();
+        p.catalog.get_mut(&22).unwrap().details.usable = true;
+        p.quick.selected = selected;
+        p.in_hand = held;
+        let id = p.state.spawn_ground(0, 22, 61, 100).unwrap();
+        p.commit_action(p.state.revision(), Action::Pickup(id), true);
+        assert_eq!(p.state.item(id).unwrap().place.unwrap().page, 2);
+        assert_eq!((p.quick.selected, p.in_hand), (selected, held));
+    }
+}
+
+#[test]
+fn ladders_allow_weapon_pickup_and_slot_binding_but_block_draw() {
+    for (kind, page, key) in [(21, 0, "1"), (22, 1, "2")] {
+        for climbing in [false, true] {
+            for nearby in [false, true] {
+                let mut p = weapon_panel();
+                p.climbing = climbing;
+                let id = p.state.spawn_ground(0, kind, 53, 100).unwrap();
+                if nearby {
+                    p.state.refresh_nearby(|_| true).unwrap();
+                    p.apply(p.state.revision(), p.quick_transfer(id));
+                } else {
+                    p.commit_action(p.state.revision(), Action::Pickup(id), !climbing);
+                }
+                assert_eq!(p.state.weapon(page).unwrap().id, id);
+                assert_eq!(p.quick.key(id), Some(key));
+                assert_eq!(p.quick.selected, (!climbing).then_some(id));
+            }
+        }
+    }
+}
+
+#[test]
+fn placing_a_ground_weapon_in_a_specific_slot_does_not_draw_it() {
+    let mut p = weapon_panel();
+    let id = p.state.spawn_ground(0, 21, 76, 100).unwrap();
+    p.state.refresh_nearby(|_| true).unwrap();
+    let target = Place {
+        page: 0,
+        cell: [0, 0],
+        turn: 0,
+    };
+    p.apply(p.state.revision(), Action::Move(id, target));
+    assert_eq!(p.state.item(id).unwrap().place, Some(target));
+    assert_eq!(p.quick.key(id), Some("1"));
+    assert!(!p.hands_busy());
+}
+
+#[test]
+fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
+    let mut p = panel();
+    p.catalog.get_mut(&23).unwrap().details.usable = true;
+    p.apply(0, Action::Remove(3));
+    let first = p
+        .state
+        .spawn_ground(p.state.revision(), 23, 38, 100)
+        .unwrap();
+    p.commit_action(p.state.revision(), Action::Pickup(first), true);
+    assert_eq!(p.state.item(first).unwrap().place, None);
+    assert!(!p.hands_busy());
+    let spare = p
+        .state
+        .spawn_ground(p.state.revision(), 23, 62, 100)
+        .unwrap();
+    p.commit_action(p.state.revision(), Action::Pickup(spare), true);
+    assert_eq!(p.layout.sections[1].owner, Some(first));
+    assert_eq!(p.state.worn().count(), 1);
+    assert_eq!(p.state.item(spare).unwrap().place.unwrap().page, 2);
+    assert_eq!(p.quick.selected, Some(spare));
+}
+
+#[test]
+fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    assert_eq!(p.state.give_or_drop(0, 22, 40).unwrap().dropped, 0);
+    let id = p
+        .state
+        .spawn_ground(p.state.revision(), 22, 37, 25)
+        .unwrap();
+    let full = p.state.clone();
+    p.commit_action(full.revision(), Action::Pickup(id), true);
+    assert_eq!(p.state, full);
+    assert!(p.notice.is_none());
+    assert!(
+        p.message
+            .as_ref()
+            .is_some_and(|m| { m.scope == MessageScope::Inventory && m.text == "Missing Space" })
+    );
+    assert!(!p.hands_busy());
+
+    p.apply(p.state.revision(), Action::Transfer(2, 8));
+    let available = p.state.clone();
+    p.commit_action(full.revision(), Action::Pickup(id), true);
+    assert_eq!(p.state, available);
+    assert!(!p.hands_busy());
+    p.commit_action(p.state.revision(), Action::Pickup(id), true);
+    let item = p.state.item(id).unwrap();
+    assert_eq!((item.quality, item.fill_percent), (37, 25));
+    assert_eq!(p.quick.selected, Some(id));
+    assert_eq!(
+        p.state.ground_items().map(|i| i.id).collect::<Vec<_>>(),
+        [2]
+    );
+}
+
+#[test]
+fn chat_draws_only_the_first_usable_carried_grant_and_never_its_overflow() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    p.set_mode(Mode::Chat);
+    p.chat.append("/i 22 42");
+    p.submit();
+    assert_eq!(p.quick.selected, Some(4));
+    assert_eq!(p.state.item(4).unwrap().quality, 100);
+    assert_eq!(p.state.ground_items().count(), 2);
+    p.quick.selected = None;
+    p.set_mode(Mode::Chat);
+    p.chat.append("/i 22");
+    p.submit();
+    assert_eq!(p.state.ground_items().count(), 3);
+    assert!(!p.hands_busy());
+}
+
+#[test]
+fn chat_binds_both_weapon_slots_without_interrupting_a_hold_or_climb() {
+    for climbing in [false, true] {
+        let mut p = weapon_panel();
+        p.climbing = climbing;
+        for command in ["/i 22", "/i 21"] {
+            p.set_mode(Mode::Chat);
+            p.chat.append(command);
+            p.submit();
+            assert_eq!(p.quick.selected, (!climbing).then_some(4));
+        }
+        assert_eq!(p.quick.key(4), Some("2"));
+        assert_eq!(p.quick.key(5), Some("1"));
+    }
+}
+
+#[test]
+fn picking_up_the_last_item_keeps_nearby_height_until_reopened() {
+    let mut p = weapon_panel();
+    p.state = p.state.with_growing_nearby();
+    p.set_mode(Mode::Closed);
+    let id = p.state.spawn_ground(0, 22, 53, 100).unwrap();
+    p.state.refresh_nearby(|_| true).unwrap();
+    p.set_mode(Mode::Inventory);
+    let rows = |p: &Panel| p.layout.sections.last().unwrap().grid.size[1];
+    let full = rows(&p);
+    assert!(full > 3);
+    p.apply(p.state.revision(), p.quick_transfer(id));
+    assert_eq!(p.state.ground_items().count(), 0);
+    assert_eq!(rows(&p), full);
+    p.set_mode(Mode::Closed);
+    p.set_mode(Mode::Inventory);
+    assert_eq!(rows(&p), 3);
 }

@@ -198,10 +198,10 @@ impl Preview {
                 .as_ref()
                 .ok_or("Equipment requires animations")?;
             for m in &bank.models {
-                controls.equipment_slot(&m.action)?;
+                controls.action_slot(&m.action)?;
                 if let Some(pair) = &m.sprint {
                     for id in pair {
-                        controls.equipment_slot(id)?;
+                        controls.action_slot(id)?;
                     }
                 }
             }
@@ -238,10 +238,10 @@ impl Preview {
                 .and_then(|(_, k)| o.gear.models.iter().find(|m| m.kind == k));
             if let Some(model) = next {
                 let sprint = match &model.sprint {
-                    Some([a, b]) => Some([control.equipment_slot(a)?, control.equipment_slot(b)?]),
+                    Some([a, b]) => Some([control.action_slot(a)?, control.action_slot(b)?]),
                     None => None,
                 };
-                let slot = control.equipment_slot(&model.action)?;
+                let slot = control.action_slot(&model.action)?;
                 control
                     .layer
                     .equip(Some(slot), tick, model.hand.joint, sprint)?;
@@ -490,6 +490,16 @@ impl Preview {
         }
         if let Some(layer) = &mut self.controls {
             layer.press(code, ticks)?;
+        }
+        Ok(())
+    }
+
+    /// Only dispatch the cosmetic action after a successful transaction.
+    pub(crate) fn pickup_gesture(&mut self, ticks: u64) -> Result<()> {
+        if let Some(layer) = &mut self.controls
+            && layer.action_slot("pickup").is_ok()
+        {
+            layer.play_action("pickup", ticks)?;
         }
         Ok(())
     }

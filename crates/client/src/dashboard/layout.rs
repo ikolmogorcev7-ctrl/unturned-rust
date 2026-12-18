@@ -95,6 +95,15 @@ impl Layout {
         self.size[1] - 20. * self.scale
     }
     pub fn rebuild(&mut self, inv: &Inventory) {
+        self.rebuild_with_margin(inv, 0);
+    }
+    // PlayerDashboardInventoryUI preserves the grid and scroll position
+    // while taking items. Only reopening Nearby resets the spare rows.
+    pub fn refresh_open(&mut self, inv: &Inventory) {
+        let rows = self.sections.last().map_or(0, |s| s.grid.size[1]);
+        self.rebuild_with_margin(inv, rows);
+    }
+    fn rebuild_with_margin(&mut self, inv: &Inventory, previous: u32) {
         self.sections.clear();
         let s = self.scale;
         let width = if self.split {
@@ -137,7 +146,7 @@ impl Layout {
             })
             .max()
             .unwrap_or(0);
-        nearby.size[1] = nearby.size[1].min(used.saturating_add(3));
+        nearby.size[1] = nearby.size[1].min(used.saturating_add(3).max(previous));
         push(nearby, None, usize::from(self.split));
         self.limit = cursor.map(|y| (y - self.bottom() - 30. * s).max(0.));
         for n in 0..2 {

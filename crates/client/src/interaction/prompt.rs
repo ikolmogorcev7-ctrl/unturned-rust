@@ -12,6 +12,7 @@ pub(crate) struct Label {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Hint {
     pub label: Label,
+    pub item: Option<native_engine::inventory::Item>,
     pub center_px: [f32; 2],
 }
 
@@ -69,6 +70,10 @@ impl Hint {
             (1. + clip.x / clip.w) * w * 0.5,
             (1. - clip.y / clip.w) * h * 0.5,
         ];
-        Some(Self { label, center_px })
+        Some(Self {
+            label,
+            center_px,
+            item: None,
+        })
     }
 }

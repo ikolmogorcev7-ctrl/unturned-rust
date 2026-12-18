@@ -20,19 +20,13 @@ struct Art {
 }
 use crate::character_capture::outfit::{self, Attachment as Garment};
 pub(super) struct Portrait {
+    pub(super) ground_models: Option<crate::renderer::GroundModels>,
     body: InspectMesh,
     masks: Vec<u8>,
     art: Art,
     items: BTreeMap<DefinitionId, Region>,
 }
-fn linear(c: u8) -> f32 {
-    let s = f32::from(c) / 255.;
-    if s <= 0.04045 {
-        s / 12.92
-    } else {
-        ((s + 0.055) / 1.055).powf(2.4)
-    }
-}
+use crate::renderer::linear_channel as linear;
 pub(super) fn ink(rgb: [u8; 3]) -> [f32; 4] {
     let [r, g, b] = rgb.map(linear);
     [r, g, b, 1.]
@@ -90,7 +84,7 @@ impl Portrait {
         body: InspectMesh,
         preview: &mut crate::Preview,
         catalog: &Catalog,
-        bank: Option<crate::character_capture::equipment::Bank>,
+        equipment: Option<(crate::character_capture::equipment::Bank, bool)>,
     ) -> Result<Self> {
         let mut art: Art = serde_json::from_slice(&read_input(
             &path.with_file_name("dashboard.json"),
@@ -195,6 +189,14 @@ impl Portrait {
                 u8::from(layers[0][i * 4 + 3] != 0) | (u8::from(layers[1][i * 4 + 3] != 0) << 1)
             })
             .collect();
+        let ground_models = match &equipment {
+            Some((db, true)) => Some(crate::renderer::GroundModels::new(
+                db.models.iter().map(|m| (m.kind, &m.shape)),
+                sheet.as_deref().unwrap_or_default(),
+            )?),
+            _ => None,
+        };
+        let bank = equipment.map(|(db, _)| db);
         preview.prepare_outfit(
             outfit::Clothing {
                 layers,
@@ -205,6 +207,7 @@ impl Portrait {
             bank,
         )?;
         Ok(Self {
+            ground_models,
             body,
             masks,
             art,

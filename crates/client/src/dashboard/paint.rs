@@ -176,6 +176,43 @@ impl Canvas<'_> {
         );
         self.text(b, text, ink, 1.1, 0.);
     }
+    // PlayerUI.hint(ITEM): the target is ten pixels above the top edge.
+    fn pickup_hint(&mut self, p: &Panel, item: Item, key: &str, [x, y]: [f32; 2]) {
+        let s = self.s;
+        let b = rect(
+            (x - 150. * s).round(),
+            (y + 10. * s).round(),
+            300. * s,
+            70. * s,
+        );
+        let entry = &p.catalog[&item.kind];
+        self.panel(b, false);
+        let label = format!("Pickup {} [{key}]", entry.name);
+        let zoom = (14_f32 / 12.).min(290. / self.font.width(&label, 1.).max(1.));
+        self.shaded(
+            rect(b.x + 5. * s, b.y + 5. * s, 290. * s, 40. * s),
+            &label,
+            entry.rarity().ink(),
+            zoom,
+            0.5,
+        );
+        if let (Some(model), Some(value)) = (self.art, entry.quality(item)) {
+            let ink = column::quality(value);
+            self.image(
+                rect(b.x + 270. * s, b.y + 40. * s, 20. * s, 20. * s),
+                model.region("quality_0"),
+                ink,
+            );
+            self.shaded(
+                rect(b.x + 10. * s, b.y + 45. * s, 100. * s, 15. * s),
+                &format!("{value}%"),
+                ink,
+                1.,
+                0.,
+            );
+        }
+    }
+
     fn tooltip(&mut self, point: [f32; 2], text: &str) {
         let s = self.s;
         let w = (self.font.width(text, s) + 22. * s).min(self.size[0]);
@@ -473,6 +510,7 @@ impl Dashboard {
         if menu.is_open()
             || (!dashboard
                 && !open
+                && hint.is_none()
                 && p.chat.until.is_none()
                 && p.message.is_none()
                 && p.in_hand.is_none()
@@ -495,12 +533,6 @@ impl Dashboard {
         // Only an open inventory or chat should blur the scene.
         let list = r.overlay_items(open);
         list.clear();
-        if let Some(hint) = hint
-            && !open
-            && !dashboard
-        {
-            crate::gesture_menu::paint::hint(list, size, hint, p.layout.scale, Some(theme));
-        }
         let mut canvas = Canvas {
             list,
             art: p.portrait.as_ref(),
@@ -509,6 +541,22 @@ impl Dashboard {
             size: p.layout.size,
             s: p.layout.scale,
         };
+        if let Some(hint) = hint
+            && !open
+            && !dashboard
+        {
+            if let Some(item) = hint.item {
+                canvas.pickup_hint(p, item, hint.label.text, hint.center_px);
+            } else {
+                crate::gesture_menu::paint::hint(
+                    canvas.list,
+                    size,
+                    hint,
+                    p.layout.scale,
+                    Some(theme),
+                );
+            }
+        }
         if dashboard {
             canvas.dashboard(p, face);
         } else {
@@ -516,7 +564,7 @@ impl Dashboard {
                 canvas.chat(p);
             }
         }
-        let hud = !dashboard && !open && hint.is_none();
+        let hud = !dashboard && !open && hint.is_none_or(|h| h.item.is_some());
         if let Some(message) = &p.message {
             if hud || message.scope == MessageScope::Inventory {
                 let b = p.layout.message();
