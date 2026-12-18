@@ -112,8 +112,15 @@ impl Panel {
         }
     }
 
+    // PlayerEquipment 3085–3164, 3324–3353. The cursor gates the
+    // sample, not the action already queued for the next input frame.
+    pub(super) fn use_target(&self) -> Option<ItemId> {
+        self.in_hand
+            .filter(|id| self.mode == Mode::Closed && self.quick.selected == Some(*id))
+    }
+
     fn treatment(&self, frame: u64) -> Option<(Use, &str)> {
-        if self.mode != Mode::Closed || self.changing || self.climbing || self.using.is_some() {
+        if self.changing || self.climbing || self.using.is_some() {
             return None;
         }
         let item = self.state.item(self.in_hand?)?;
@@ -271,14 +278,20 @@ impl Primary {
         life.alive() && life.input_frame() >= self.ready_frame
     }
 
+    pub(super) fn release_latches(&mut self) {
+        self.primary_latched = false;
+        self.secondary_latched = false;
+    }
+
     fn sample(&mut self, panel: &Panel, life: &Life) {
-        if self.ready(life) {
-            let item = panel.in_hand.filter(|id| panel.quick.selected == Some(*id));
+        if self.ready(life)
+            && let Some(item) = panel.use_target()
+        {
             if self.held && !self.primary_latched {
-                self.pending = item;
+                self.pending = Some(item);
             }
             if self.secondary_held && !self.secondary_latched {
-                self.secondary_pending = item;
+                self.secondary_pending = Some(item);
             }
         }
     }
@@ -327,12 +340,13 @@ impl Primary {
                             &mut play,
                         )?
                     {
-                        self.primary_latched = self.held;
+                        self.primary_latched = self.held && panel.mode == Mode::Closed;
                     }
                     if secondary && panel.using.is_none() {
                         let next = aim.and_then(|a| a.hit(panel));
                         if panel.try_flask(Button::Secondary, next, life, &mut play)? {
-                            self.secondary_latched = self.secondary_held;
+                            self.secondary_latched =
+                                self.secondary_held && panel.mode == Mode::Closed;
                         }
                     }
                 } else if primary
@@ -372,13 +386,18 @@ impl Dashboard {
         }
     }
 
+    pub(super) fn resume_buttons(&mut self, life: &Life) {
+        if let Some((panel, _)) = self.active.as_deref() {
+            self.primary.sample(panel, life);
+        }
+    }
+
     pub fn cancel_primary(&mut self) {
+        self.primary.release_latches();
         self.primary.held = false;
         self.primary.pending = None;
-        self.primary.primary_latched = false;
         self.primary.secondary_held = false;
         self.primary.secondary_pending = None;
-        self.primary.secondary_latched = false;
     }
 
     pub fn using_item(&self) -> bool {
@@ -558,6 +577,41 @@ mod tests {
         }
         assert!(p.using.is_some());
         assert_eq!(p.sounds.events.len(), 1);
+    }
+
+    #[test]
+    fn opening_inventory_keeps_only_the_press_sampled_before_the_cursor() {
+        for before in [true, false] {
+            let mut p = setup(false);
+            let mut life = Life::default();
+            let mut input = Primary::default();
+            input.equip(&life, 0, Some(30));
+            for tick in 1..=34 {
+                assert!(!equipment_step(&mut p, &mut life, &mut input, tick));
+            }
+            assert_eq!(life.input_frame(), 7);
+            if before {
+                input.input(true, &p, &life);
+            }
+            p.set_mode(Mode::Inventory);
+            input.release_latches();
+            input.input(false, &p, &life);
+            if !before {
+                input.input(true, &p, &life);
+                input.input(false, &p, &life);
+            }
+            for tick in 35..=200 {
+                let start = equipment_step(&mut p, &mut life, &mut input, tick);
+                assert_eq!(start, before && tick == 39);
+                assert_eq!(p.mode, Mode::Inventory);
+                assert_eq!(
+                    p.state.item(2).is_none(),
+                    before && life.input_frame() >= 37
+                );
+            }
+            assert_eq!(p.sounds.events.len(), usize::from(before));
+            assert!(input.pending.is_none() && !input.held);
+        }
     }
 
     #[test]

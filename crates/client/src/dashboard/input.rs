@@ -2,7 +2,7 @@ use super::*;
 use crate::App;
 use winit::{
     dpi::PhysicalPosition,
-    event::{ElementState, MouseScrollDelta, WindowEvent},
+    event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent},
     keyboard::{KeyCode, PhysicalKey},
 };
 
@@ -255,6 +255,18 @@ impl App {
         if self.menu.is_open() {
             return false;
         }
+        // Record even the release that closes the inventory. The cursor
+        // prevents this event from also starting an equipment action.
+        let inventory = self.dashboard.inventory_open();
+        if inventory
+            && let WindowEvent::MouseInput {
+                button: button @ (MouseButton::Left | MouseButton::Right),
+                state,
+                ..
+            } = event
+        {
+            self.use_button(*button, *state == ElementState::Pressed);
+        }
         let Some((panel, _)) = self.dashboard.active.as_deref_mut() else {
             return false;
         };
@@ -311,7 +323,14 @@ impl App {
                     self.interaction.cancel();
                     self.keys.clear();
                     self.stance_controls.cancel_keys();
-                    self.capture_mouse(false);
+                    if panel.mode == Mode::Inventory {
+                        // Logical Stop for both buttons. Keep the physical holds
+                        // and the Start already sampled before opening the bag.
+                        self.dashboard.primary.release_latches();
+                        self.set_cursor_grab(false);
+                    } else {
+                        self.capture_mouse(false);
+                    }
                     if let Some(w) = &self.window {
                         w.set_cursor_visible(false);
                         let _ = w.set_cursor_position(PhysicalPosition::new(p[0], p[1]));
@@ -352,10 +371,20 @@ impl App {
             }
             _ => return false,
         }
-        if open && panel.mode == Mode::Closed {
+        if inventory && panel.mode == Mode::Chat {
+            self.dashboard.cancel_primary();
+        } else if open && panel.mode == Mode::Closed {
             self.menu.invalidate();
             let restore = std::mem::take(&mut self.dashboard.restore);
             self.capture_mouse(restore);
+            if !self.mouse_captured
+                || self.player.is_climbing()
+                || matches!(event, WindowEvent::Resized(_))
+            {
+                self.dashboard.cancel_primary();
+            } else if inventory {
+                self.dashboard.resume_buttons(&self.life);
+            }
         }
         consume
     }

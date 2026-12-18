@@ -750,10 +750,20 @@ impl App {
                 .then_some(self.maximum_horizontal_stall_ticks),
         }
     }
+    fn use_button(&mut self, button: MouseButton, pressed: bool) {
+        if (button == MouseButton::Left) != self.vision.controls.swap {
+            self.dashboard.primary_button(pressed, &self.life);
+        } else {
+            self.dashboard.secondary_button(pressed, &self.life);
+        }
+    }
     fn capture_mouse(&mut self, capture: bool) {
         if !capture {
             self.dashboard.cancel_primary();
         }
+        self.set_cursor_grab(capture);
+    }
+    fn set_cursor_grab(&mut self, capture: bool) {
         if let Some(window) = &self.window {
             if capture {
                 self.mouse_captured = window
@@ -1592,11 +1602,7 @@ impl ApplicationHandler for App {
                         self.capture_mouse(true);
                     }
                 } else if !pressed || !self.player.is_climbing() {
-                    if (button == MouseButton::Left) != self.vision.controls.swap {
-                        self.dashboard.primary_button(pressed, &self.life);
-                    } else {
-                        self.dashboard.secondary_button(pressed, &self.life);
-                    }
+                    self.use_button(button, pressed);
                 }
             }
             WindowEvent::KeyboardInput {

@@ -111,8 +111,7 @@ impl Panel {
         life: &Life,
         play: impl FnOnce(&str) -> Result<bool, E>,
     ) -> Result<bool, E> {
-        if self.mode != Mode::Closed
-            || self.changing
+        if self.changing
             || self.climbing
             || self.using.is_some()
             || !life.alive()

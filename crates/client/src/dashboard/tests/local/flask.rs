@@ -34,7 +34,11 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
         terrain: Some(&field),
         triangles: Some(&triangles),
     };
-    for profile in ["inventory/inventory.json", "normal/inventory.json"] {
+    for (profile, with_cursor) in [
+        ("inventory/inventory.json", false),
+        ("normal/inventory.json", false),
+        ("inventory/inventory.json", true),
+    ] {
         let (mut d, mut preview) = load_with_preview(profile, 42);
         d.verify_map(Some(&bytes)).unwrap();
         let p = &mut d.active.as_deref_mut().unwrap().0;
@@ -91,6 +95,7 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
         let mut starts = Vec::new();
         let mut previous = 0;
         let mut drinking = false;
+        let mut opened = false;
         for tick in 1..=310 {
             life.begin_tick(Default::default(), Default::default());
             life.finish_tick(false, false, None);
@@ -143,9 +148,24 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
                 starts.push(f);
             }
             previous = f;
+            if with_cursor && !opened && f == 8 {
+                // Secondary has already sampled a retry after missing.
+                assert!(d.active.as_deref_mut().unwrap().0.open_key(KeyG));
+                d.primary.release_latches();
+                opened = true;
+            }
             if f == 26 && !drinking {
                 d.secondary_button(false, &life);
+                if with_cursor {
+                    d.active.as_deref_mut().unwrap().0.key(KeyG, None, false);
+                    assert!(!d.open());
+                    d.resume_buttons(&life);
+                }
                 d.primary_button(true, &life);
+                if with_cursor {
+                    assert!(d.active.as_deref_mut().unwrap().0.open_key(KeyG));
+                    d.primary.release_latches();
+                }
                 drinking = true;
             }
             if f == 27 {

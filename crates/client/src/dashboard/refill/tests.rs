@@ -172,8 +172,8 @@ fn check(row: &Value, reference: &Value, both: bool) {
             submerged: WaterKind::try_from(t["volume"].as_u64().unwrap_or(0) as u8).unwrap(),
             reserve: tank.as_mut(),
         });
-        let accepted = p
-            .try_flask(b, hit, &life, |name| {
+        let accepted = p.use_target().is_some()
+            && p.try_flask(b, hit, &life, |name| {
                 assert!(animation.is_null());
                 animation = json!(name);
                 Ok::<_, ()>(true)

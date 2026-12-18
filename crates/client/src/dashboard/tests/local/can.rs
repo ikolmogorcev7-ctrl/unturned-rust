@@ -79,6 +79,91 @@ fn local_can_uses_hand_clock_then_consumes_once() {
 }
 
 #[test]
+#[ignore = "CONTENT-066 input order with the real can and hand animations"]
+fn local_can_only_starts_from_a_gameplay_press() {
+    // At frame 7 the can has just become usable. Each sequence fits
+    // between this point and the next equipment frame.
+    for (sequence, starts) in [
+        ("captured-before-menu", true),
+        ("menu-first", false),
+        ("held-menu-close", true),
+        ("focus-lost", false),
+    ] {
+        let (mut d, mut preview) = load_with_preview("inventory/inventory.json", 42);
+        let mut life = Life::default();
+        life.apply(Effect {
+            food: -80,
+            water: -80,
+            health: -80,
+            ..Default::default()
+        });
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        let id = p
+            .state
+            .items()
+            .iter()
+            .find(|i| i.kind == 13 && i.place.is_some_and(|at| at.page < 8))
+            .unwrap()
+            .id;
+        p.set_mode(Mode::Closed);
+        p.quick.selected = Some(id);
+        d.sync_equipment(&mut preview, 0, &life).unwrap();
+        for tick in 1..=380 {
+            life.begin_tick(Default::default(), Default::default());
+            life.finish_tick(false, false, None);
+            d.advance_use(&mut life, tick, false, None, Some(&mut preview))
+                .unwrap();
+            d.sync_equipment(&mut preview, tick, &life).unwrap();
+            let frame = life.input_frame();
+            if tick == 34 {
+                assert_eq!(frame, 7);
+                if matches!(sequence, "captured-before-menu" | "focus-lost") {
+                    d.primary_button(true, &life);
+                }
+                assert!(d.active.as_deref_mut().unwrap().0.open_key(KeyG));
+                d.primary.release_latches();
+                match sequence {
+                    "menu-first" => {
+                        d.primary_button(true, &life);
+                        d.primary_button(false, &life);
+                    }
+                    "held-menu-close" => {
+                        d.primary_button(true, &life);
+                        d.active.as_deref_mut().unwrap().0.key(KeyG, None, false);
+                        assert!(!d.open());
+                        d.resume_buttons(&life);
+                    }
+                    "focus-lost" => d.cancel_primary(),
+                    _ => {}
+                }
+            }
+            let p = &d.active.as_deref().unwrap().0;
+            let spent = starts && frame >= 76;
+            assert_eq!(
+                d.using_item(),
+                starts && (8..76).contains(&frame),
+                "{sequence} frame {frame}"
+            );
+            assert_eq!(p.state.item(id).is_none(), spent, "{sequence}");
+            let v = life.vitals();
+            assert_eq!(
+                (v.health, v.food, v.water),
+                if spent { (30, 75, 20) } else { (20, 20, 20) }
+            );
+        }
+        let p = &d.active.as_deref().unwrap().0;
+        assert_eq!(
+            p.sounds
+                .events
+                .iter()
+                .filter(|e| matches!(e.cue, Cue::Use { .. }))
+                .count(),
+            usize::from(starts)
+        );
+    }
+}
+
+#[test]
 #[ignore = "local extended profiles with ordinary baseline use bindings"]
 fn local_can_catalogue_excludes_partial_effects() {
     let dir = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
