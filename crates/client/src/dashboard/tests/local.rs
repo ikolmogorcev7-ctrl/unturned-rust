@@ -356,12 +356,23 @@ fn local_consumable_ground_and_font() {
         assert!(catalog.values().all(|e| font.covers(&e.name)));
         assert_eq!(catalog[&1975].name, "Salmon Meunière");
         assert_eq!(catalog[&13].details.health, 10);
+        // All three fixture generations share the same world data. Check
+        // their exact action counts using the two additional sample bindings.
+        let expected = match (
+            catalog[&13].details.treatment.is_some(),
+            catalog[&1129].details.treatment.is_some(),
+        ) {
+            (false, false) => 5,
+            (true, false) => 142,
+            (true, true) => 155,
+            (false, true) => panic!("missing baseline food binding"),
+        };
         assert_eq!(
             catalog
                 .values()
                 .filter(|e| e.details.treatment.is_some())
                 .count(),
-            5
+            expected
         );
         let mut combined = Panel::new(state, catalog);
         let mut portrait = panel.portrait.take().unwrap();
