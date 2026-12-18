@@ -21,18 +21,7 @@ pub mod held_surface;
 #[path = "character_capture/held_upload.rs"]
 pub mod held_upload;
 mod highlight;
-pub mod inspect_projection;
 mod interaction;
-#[path = "renderer/item_billboards.rs"]
-pub mod item_billboards;
-#[path = "renderer/item_emitters.rs"]
-pub mod item_emitters;
-#[path = "renderer/item_particle_draw.rs"]
-pub mod item_particle_draw;
-#[path = "renderer/item_particle_stream.rs"]
-pub mod item_particle_stream;
-#[path = "character_capture/item_particles.rs"]
-pub mod item_particles;
 mod locomotion_probe;
 mod look_pose;
 mod pose_layer;
@@ -51,6 +40,10 @@ use fps_counter::FpsCounter;
 use glam::Vec3;
 use locomotion_probe::StanceProbe;
 use native_assets::cache::SceneCache;
+pub use native_client::{
+    inspect_projection, item_billboards, item_emitters, item_particle_draw, item_particle_stream,
+    item_particles,
+};
 use native_engine::collision::StaticTriangleScene;
 use native_engine::ladder::{LadderInput, LadderVolume, MAX_CLIMB_PITCH, MIN_CLIMB_PITCH};
 use native_engine::motion_audio::{
