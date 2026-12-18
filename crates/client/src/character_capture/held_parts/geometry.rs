@@ -51,6 +51,8 @@ pub(super) struct Node {
 /// the path of local rotations, in child-to-root order, alongside the mesh.
 pub struct ParticleAnchor {
     pub model_guid: String,
+    /// Prefab path before the runtime root is renamed for animation.
+    pub prefab_path: String,
     pub node: u8,
     pub parent: u8,
     pub(super) chain: Vec<(u8, Quat)>,
@@ -226,9 +228,16 @@ impl Loader<'_> {
                     chain.push((index, local_rotations[j]));
                     cursor = nodes[j].parent;
                 }
-                self.budget.charge(key.len())?;
+                let mut prefab_path = String::new();
+                for &(index, _) in chain[1..].iter().rev() {
+                    prefab_path.push_str(&nodes[usize::from(index)].name);
+                    prefab_path.push('/');
+                }
+                prefab_path.push_str(&n.name);
+                self.budget.charge(key.len() + prefab_path.capacity())?;
                 anchor = Some(self.budget.shared(ParticleAnchor {
                     model_guid: key.to_owned(),
+                    prefab_path,
                     node: i as u8,
                     parent,
                     chain,

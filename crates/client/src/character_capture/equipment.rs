@@ -2,6 +2,7 @@
 //! Authoring coordinates are right handed, in meters relative to a rig joint.
 mod inspect;
 mod motion;
+mod particles;
 pub(crate) mod picking;
 use super::{CaptureMesh, Result, outfit::Attachment};
 pub(crate) use inspect::{InspectParts, Section};
@@ -18,6 +19,7 @@ pub(crate) struct Bank {
     inspect: Option<Vec<picking::Anchor>>,
     pub models: Vec<Model>,
     held_sha256: Option<String>,
+    particles: Option<particles::Pins>,
     pub(super) levels_sha256: Option<String>,
 }
 #[derive(Deserialize)]
@@ -107,6 +109,7 @@ pub(crate) struct Gear {
     scratch: Vec<[f32; 3]>,
     stowed: Vec<(usize, usize, Socket)>,
     motion: Option<motion::Motion>,
+    particles: Option<Box<particles::Steam>>,
     pub(super) packed: Option<crate::held_upload::HeldUpload>,
     pub(super) draw_slots: Vec<usize>,
     pub(super) sizes: Vec<[usize; 2]>,
@@ -196,6 +199,10 @@ impl Gear {
         slot: impl Fn(&str) -> Result<(usize, u32)>,
     ) -> Result<()> {
         self.motion = motion::Motion::bind(&mut bank, profile, slot)?;
+        if let Some(pins) = &bank.particles {
+            let motion = self.motion.as_ref().ok_or("Missing emitter models")?;
+            self.particles = Some(Box::new(pins.install(profile, &motion.bank)?));
+        }
         // The compact manifest carries no untrusted counts. Charge the real
         // vertex and index ranges from the checked part bank before allocating.
         if !bank.fits_budget(0, 8192, 65_536) || !bank.fits_budget(1, 24_576, 150_000) {

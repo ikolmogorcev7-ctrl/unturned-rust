@@ -556,6 +556,10 @@ impl ParticleBank {
         check(bank.retained_bytes() <= MAX_BANK, Error::Limit)?;
         Ok(Some(bank))
     }
+    /// Pair every recipe with a live catalog entry at installation.
+    pub fn definitions(&self) -> impl ExactSizeIterator<Item = u16> + '_ {
+        self.entries.iter().map(|e| e.id)
+    }
     pub fn size(&self) -> [u32; 2] {
         self.size
     }

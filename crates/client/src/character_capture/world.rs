@@ -278,6 +278,7 @@ impl Preview {
                 control.layer.equip(None, tick, 0, None)?;
             }
         }
+        o.gear.select_particles(loadout.held)?;
         o.gear.select(selected)?;
         o.gear.active.held = loadout.held;
         Ok(true)
@@ -704,6 +705,7 @@ impl Preview {
                 Some((owner, time))
             });
             o.gear.sample_parts(phase)?;
+            o.gear.step_particles(&self.mesh, ticks, alpha)?;
         }
         Ok(())
     }
@@ -730,12 +732,39 @@ impl Preview {
             .as_ref()
             .map(|o| (o.active.variant(), o.face_origin));
         let held = self.outfit.as_ref().and_then(|o| o.gear.draw_slot());
+        let worlds = [placement(feet, yaw)?];
+        let first = self.view.is_some_and(|v| !v.show_body);
+        let hands = self
+            .viewmodel
+            .as_ref()
+            .filter(|_| first)
+            .map(|vm| vm.projection(&self.mesh, extent).map(|p| (p, vm.indices)))
+            .transpose()?;
+        let light = self.light.map(|l| l.for_yaw(yaw)).transpose()?;
+        if let Some(view) = self.view
+            && let Some(o) = &mut self.outfit
+            && o.gear.has_particles()
+            && (view.show_body || hands.is_some())
+        {
+            let clip_from_mesh = if let Some((projection, _)) = hands {
+                projection
+            } else {
+                let clip = crate::renderer::validate_player_camera(
+                    view.eye,
+                    view.target,
+                    view.up,
+                    extent,
+                )?;
+                clip * glam::Mat4::from_cols_array(&worlds[0].to_cols())
+            };
+            o.gear
+                .prepare_particles(first, clip_from_mesh, extent, light)?;
+        }
         let positions = [if let Some(o) = &mut self.outfit {
             o.pose(&self.mesh, self.view.is_some_and(|v| !v.show_body))?
         } else {
             self.mesh.positions()?
         }];
-        let worlds = [placement(feet, yaw)?];
         let frame = handle
             .frame(self.mesh.revision()?, &positions, &worlds)?
             .with_held(held)?;
@@ -749,8 +778,8 @@ impl Preview {
             }
             None => frame,
         };
-        let frame = match self.light {
-            Some(light) => frame.with_surface_light(light.for_yaw(yaw)?)?,
+        let frame = match light {
+            Some(light) => frame.with_surface_light(light)?,
             None => frame,
         };
         let capture = self
@@ -760,10 +789,9 @@ impl Preview {
             .map(|sink| sink.file.staged.as_path());
         let outcome = if self.follow.is_some() {
             let view = self.view.ok_or("Missing follow camera update")?;
-            let hands = self.viewmodel.as_ref().filter(|_| !view.show_body);
             let visible = view.show_body || hands.is_some();
-            let frame = if let Some(vm) = hands {
-                frame.with_viewmodel(vm.projection(&self.mesh, extent)?, vm.indices)?
+            let frame = if let Some((projection, indices)) = hands {
+                frame.with_viewmodel(projection, indices)?
             } else {
                 frame
             };

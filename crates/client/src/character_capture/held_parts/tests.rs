@@ -606,6 +606,7 @@ fn emitter_follows_geometry_through_negative_and_zero_scale_without_flipping_for
     let item = bank.item(77).unwrap();
     let a = item.particle_anchor().unwrap();
     assert_eq!((a.model_guid.as_str(), a.parent, a.node), (MODEL, 1, 4));
+    assert_eq!(a.prefab_path, "Equipable/A/Steam");
     let mut xyz = [[0.; 3]; 6];
     for (action, tick, x, turn_z) in [
         (Action::Use, 1., [0., -0.125, 0.], Vec3::X),
@@ -672,6 +673,8 @@ fn local_particle_anchor_positions() {
         }
         let anchor = item.particle_anchor().unwrap();
         assert_eq!((anchor.parent, anchor.node), (5, 6));
+        assert_eq!(anchor.prefab_path, "Equipable/Bone_1/Effect");
+        assert_eq!(item.node_name(0), Some("1931"));
         assert_eq!(item.node_name(6), Some("Effect"));
         let mut xyz = vec![[0.; 3]; item.vertex_count()];
         for row in samples["motion"]

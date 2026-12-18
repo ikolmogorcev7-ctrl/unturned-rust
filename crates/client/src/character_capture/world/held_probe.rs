@@ -246,3 +246,85 @@ impl Preview {
         r.finish_character().unwrap();
     }
 }
+
+impl Preview {
+    pub(crate) fn check_steam_pose(&mut self, tick: u64, in_hand: bool) -> [usize; 2] {
+        let extent = [1440, 810];
+        let first = self
+            .viewmodel
+            .as_ref()
+            .unwrap()
+            .projection(&self.mesh, extent)
+            .unwrap();
+        let third = crate::renderer::validate_player_camera(
+            Vec3::new(0.35, 1.75, 2.),
+            Vec3::new(0.35, 1.75, 0.),
+            Vec3::Y,
+            extent,
+        )
+        .unwrap();
+        let gear = &mut self.outfit.as_mut().unwrap().gear;
+        assert_eq!(gear.has_particles(), in_hand);
+        let before = gear.particle_clocks();
+        if let Some(clocks) = before {
+            assert_ne!(clocks[0].0, clocks[1].0);
+            assert_ne!(clocks[1].0, clocks[2].0);
+            for (_, t, live) in clocks {
+                assert!((t - tick as f64 / 60.).abs() < 1e-8, "{tick}: {t}");
+                if tick >= 90 {
+                    assert!(live > 0);
+                }
+            }
+        }
+        let counts = [(true, first), (false, third)].map(|(hands, m)| {
+            let quads = gear
+                .prepare_particles(hands, m, extent, None)
+                .unwrap()
+                .to_vec();
+            assert_eq!(
+                quads,
+                gear.prepare_particles(hands, m, extent, None).unwrap()
+            );
+            assert!(
+                quads
+                    .iter()
+                    .flatten()
+                    .all(|v| v.clip.iter().all(|p| p.is_finite()))
+            );
+            if !in_hand || tick == 0 {
+                assert!(quads.is_empty());
+            }
+            quads.len()
+        });
+        assert_eq!(gear.particle_clocks(), before);
+        counts
+    }
+    pub(crate) fn check_new_steam_instances(&mut self, mut tick: u64) {
+        use crate::character_capture::equipment::Loadout;
+        let mut last_key = 0;
+        for (uid, id) in [
+            (12, 1931),
+            (13, 1931),
+            (14, 1938),
+            (15, 1978),
+            (16, 1129),
+            (17, 14),
+        ] {
+            let loadout = Loadout {
+                held: Some((uid, id)),
+                ..Default::default()
+            };
+            assert!(self.set_loadout(loadout, tick, false).unwrap());
+            self.sample_pose(tick, 1.).unwrap();
+            let active = matches!(id, 1931 | 1938 | 1978);
+            self.check_steam_pose(0, active);
+            tick += 120;
+            self.sample_pose(tick, 1.).unwrap();
+            if let Some(clocks) = self.outfit.as_ref().unwrap().gear.particle_clocks() {
+                assert!(clocks[0].0 > last_key);
+                last_key = clocks[2].0;
+            }
+            self.check_steam_pose(120, active);
+        }
+    }
+}

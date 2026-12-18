@@ -299,3 +299,61 @@ fn local_busy_can_allows_moving_water_during_use() {
         assert_eq!(p.quick.selected, None);
     }
 }
+
+#[test]
+#[ignore = "isolated CONTENT-063 stew profile with a matching animated character"]
+fn local_steam_use_tracks_the_hand_and_stops_before_warmth_expires() {
+    let path = PathBuf::from(std::env::var_os("NATIVE_STEAM_PROFILE").unwrap())
+        .join("inventory/inventory.json");
+    let (mut d, mut preview) = load_with_preview(path.to_str().unwrap(), 42);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    let id = p.state.items().iter().find(|e| e.kind == 1931).unwrap().id;
+    let mut life = Life::default();
+    p.set_mode(Mode::Closed);
+    p.quick.selected = Some(id);
+    d.sync_equipment(&mut preview, 0, &life).unwrap();
+    d.primary_button(true, &life);
+    let mut start = None;
+    let mut seen = [0usize; 2];
+    let mut critical = 0;
+    for tick in 0..800 {
+        if tick > 0 {
+            life.begin_tick(Default::default(), Default::default());
+            life.finish_tick(false, false, None);
+            let using = d.using_item();
+            d.advance_use(&mut life, tick, false, None, Some(&mut preview))
+                .unwrap();
+            if !using && d.using_item() {
+                assert!(start.replace(tick).is_none());
+                d.primary_button(false, &life);
+            }
+            d.sync_equipment(&mut preview, tick, &life).unwrap();
+        }
+        for alpha in [0.5, 1., 1.] {
+            if tick == 0 && alpha < 1. {
+                continue;
+            }
+            preview.sample_pose(tick, alpha).unwrap();
+        }
+        let p = &d.active.as_deref().unwrap().0;
+        let active = p.state.item(id).is_some();
+        let counts = preview.check_steam_pose(tick, active);
+        for (n, q) in seen.iter_mut().zip(counts) {
+            *n += q;
+        }
+        if start.is_some_and(|s| matches!(tick - s, 600 | 608..=610)) {
+            assert!(active);
+            critical += 1;
+        }
+        if !active {
+            assert_eq!(life.warmth(), 75);
+            assert_eq!(p.state.items().iter().filter(|e| e.kind == 1930).count(), 1);
+            assert_eq!(critical, 4);
+            assert!(seen.iter().all(|q| *q > 0));
+            eprintln!("stew started {start:?}, removed {tick}, projected quads {seen:?}");
+            preview.check_new_steam_instances(tick + 1);
+            return;
+        }
+    }
+    panic!("still using the stew")
+}
