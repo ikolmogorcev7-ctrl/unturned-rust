@@ -191,6 +191,7 @@ impl PreviewSurface {
             CharacterSurfaceInput {
                 generation: *view.generation,
                 uv0_native_bytes: uv,
+                table_bytes: outfit.as_ref().map_or(0, |u| u.table_bytes),
                 width,
                 height,
                 pixels,

@@ -1,5 +1,6 @@
 //! Static clothing surfaces and rigid attachments evaluated against the current spine.
 //! The existing first-person index prefix remains intact. No I/O during play.
+mod packed;
 use super::{CaptureMesh, Result, equipment::Gear};
 pub(crate) use crate::renderer::Attachment;
 use native_engine::rig::Affine;
@@ -33,6 +34,7 @@ pub(super) struct Outfit {
 }
 
 pub(super) struct Upload {
+    pub table_bytes: usize,
     pub pixels: Vec<u8>,
     pub width: u32,
     pub uv: Vec<u8>,
@@ -46,7 +48,7 @@ const PAGE: usize = 2 * IMAGE;
 impl Outfit {
     // Each 128x256 page has body, a bank of 32 face tiles, and material swatches.
     // Four body combinations use 512 KiB independent of the number of faces.
-    pub fn new(source: Clothing, base: &[u8], body_uv: &[u8], gear: Gear) -> Result<Self> {
+    pub fn new(source: Clothing, base: &[u8], body_uv: &[u8], mut gear: Gear) -> Result<Self> {
         let [fx, fy] = source.face_origin.map(|n| n as usize);
         if base.is_empty()
             || !base.len().is_multiple_of(IMAGE)
@@ -96,7 +98,12 @@ impl Outfit {
             .parts
             .iter()
             .chain(gear.holsters(false).map(|(m, _)| &m.shape))
-            .chain(gear.models.iter().map(|m| &m.shape))
+            .chain(
+                gear.models
+                    .iter()
+                    .filter(|m| gear.packed.is_none() || m.parts.is_none())
+                    .map(|m| &m.shape),
+            )
             .enumerate()
         {
             let offset = (uv.len() / 8) as u32;
@@ -154,29 +161,29 @@ impl Outfit {
             width += 256;
         }
         let positions = Vec::with_capacity(body_uv.len() / 8 + added);
+        let mut upload = Upload {
+            pixels,
+            width,
+            uv,
+            indices,
+            table_bytes: 0,
+        };
+        if let Some(pack) = gear.packed.take() {
+            upload.append_held(pack)?;
+        }
         Ok(Self {
             active: Equipped::default(),
             face_origin: source.face_origin,
             parts: source.parts.map(|a| a.vertices),
             positions,
             gear,
-            upload: Some(Upload {
-                pixels,
-                width,
-                uv,
-                indices,
-            }),
+            upload: Some(upload),
         })
     }
     pub fn extend_indices(&mut self, indices: &mut Vec<u32>) -> (usize, Vec<[usize; 2]>) {
         indices.append(&mut self.upload.as_mut().expect("before installation").indices);
         let added = self.parts.iter().map(Vec::len).sum::<usize>() + self.gear.pose_vertices();
-        let sizes = self
-            .gear
-            .models
-            .iter()
-            .map(|m| [m.shape.vertices.len(), m.shape.indices.len()])
-            .collect();
+        let sizes = std::mem::take(&mut self.gear.sizes);
         (added, sizes)
     }
     pub fn pose(&mut self, mesh: &CaptureMesh, hands: bool) -> Result<&[[f32; 3]]> {

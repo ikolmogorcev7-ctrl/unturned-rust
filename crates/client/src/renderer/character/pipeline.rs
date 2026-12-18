@@ -26,6 +26,7 @@ impl CharacterPipeline {
         pass: vk::RenderPass,
         format: vk::Format,
         surface_layout: Option<vk::DescriptorSetLayout>,
+        table_layout: Option<vk::DescriptorSetLayout>,
         lit_surface: bool,
         cull_body: bool,
     ) -> Result<Self> {
@@ -45,7 +46,12 @@ impl CharacterPipeline {
         if lit_surface && !textured {
             return Err("Lit character pipeline requires a texture layout".into());
         }
+        let equipped = table_layout.is_some();
+        if equipped && !textured {
+            return Err("Missing equipment texture".into());
+        }
         let inputs = if textured { 2 } else { 1 };
+        let attributes_needed = if equipped { 4 } else { inputs };
         // SAFETY: this physical device and instance belong to the existing live
         // context; no optional feature, extension or API-version request changes.
         let limits = unsafe {
@@ -56,7 +62,10 @@ impl CharacterPipeline {
         .limits;
         if limits.max_push_constants_size < 80
             || limits.max_vertex_input_binding_stride < 12
-            || limits.max_vertex_input_attributes < inputs
+            || limits.max_vertex_input_attributes < attributes_needed
+            || (equipped
+                && (limits.max_vertex_input_attribute_offset < 12
+                    || limits.max_vertex_input_binding_stride < 16))
             || limits.max_vertex_input_bindings < inputs
             || limits.max_draw_indexed_index_value < 49999
         {
@@ -80,7 +89,7 @@ impl CharacterPipeline {
             },
             vk::VertexInputBindingDescription {
                 binding: 1,
-                stride: 8,
+                stride: if equipped { 16 } else { 8 },
                 input_rate: vk::VertexInputRate::VERTEX,
             },
         ];
@@ -97,9 +106,21 @@ impl CharacterPipeline {
                 format: vk::Format::R32G32_SFLOAT,
                 offset: 0,
             },
+            vk::VertexInputAttributeDescription {
+                location: 2,
+                binding: 1,
+                format: vk::Format::R8G8B8A8_UNORM,
+                offset: 8,
+            },
+            vk::VertexInputAttributeDescription {
+                location: 3,
+                binding: 1,
+                format: vk::Format::R32_UINT,
+                offset: 12,
+            },
         ];
         let bindings = &bindings[..inputs as usize];
-        let attributes = &attributes[..inputs as usize];
+        let attributes = &attributes[..attributes_needed as usize];
         for attribute in attributes {
             // SAFETY: this is a read-only query on the live physical device.
             let features = unsafe {
@@ -116,7 +137,12 @@ impl CharacterPipeline {
                 );
             }
         }
-        let (vertex_bytes, fragment_bytes): (&[u8], &[u8]) = if lit_surface {
+        let (vertex_bytes, fragment_bytes): (&[u8], &[u8]) = if equipped {
+            (
+                include_bytes!(concat!(env!("OUT_DIR"), "/character_equipped_vs_main.spv")),
+                include_bytes!(concat!(env!("OUT_DIR"), "/character_equipped_fs_main.spv")),
+            )
+        } else if lit_surface {
             (
                 include_bytes!(concat!(
                     env!("OUT_DIR"),
@@ -172,9 +198,14 @@ impl CharacterPipeline {
                 offset: 0,
                 size: 80,
             }];
+            let layouts = [
+                surface_layout.unwrap_or_default(),
+                table_layout.unwrap_or_default(),
+            ];
+            let sets = usize::from(textured) + usize::from(equipped);
             owner.layout = device.create_pipeline_layout(
                 &vk::PipelineLayoutCreateInfo::default()
-                    .set_layouts(surface_layout.as_slice())
+                    .set_layouts(&layouts[..sets])
                     .push_constant_ranges(&range),
                 None,
             )?;

@@ -8,6 +8,10 @@ use clap::Parser;
 use glam::Vec3;
 use std::path::PathBuf;
 
+pub(crate) fn held_test_preview() -> crate::Preview {
+    load_with_preview("inventory/inventory.json", 42).1
+}
+
 fn load(profile: &str, seed: u64) -> Dashboard {
     load_with_preview(profile, seed).0
 }

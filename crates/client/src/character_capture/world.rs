@@ -725,7 +725,7 @@ impl Preview {
             .outfit
             .as_ref()
             .map(|o| (o.active.variant(), o.face_origin));
-        let held = self.outfit.as_ref().and_then(|o| o.gear.selected);
+        let held = self.outfit.as_ref().and_then(|o| o.gear.draw_slot());
         let positions = [if let Some(o) = &mut self.outfit {
             o.pose(&self.mesh, self.view.is_some_and(|v| !v.show_body))?
         } else {

@@ -30,6 +30,7 @@ fn mesh() -> CharacterMeshInput<'static> {
 
 fn texture() -> CharacterSurfaceInput<'static> {
     CharacterSurfaceInput {
+        table_bytes: 0,
         generation: GENERATION,
         uv0_native_bytes: UV.as_flattened(),
         width: 1,

@@ -14,6 +14,7 @@ pub(crate) struct Bank {
     pub schema: u8,
     pub models: Vec<Model>,
     held_sha256: Option<String>,
+    pub(super) levels_sha256: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -72,6 +73,9 @@ pub(crate) struct Gear {
     capacity: usize,
     stowed: Vec<(usize, usize, Socket)>,
     motion: Option<motion::Motion>,
+    pub(super) packed: Option<crate::held_upload::HeldUpload>,
+    pub(super) draw_slots: Vec<usize>,
+    pub(super) sizes: Vec<[usize; 2]>,
 }
 impl Bank {
     // All UVs and indices are resident. Per frame only the holsters and
@@ -91,8 +95,12 @@ impl Bank {
     pub fn validate(&self, mesh: &CaptureMesh) -> Result<()> {
         // Keep the fixed position stream within 96 KiB beyond clothing.
         if !matches!(
-            (self.schema, self.held_sha256.is_some()),
-            (1, false) | (2, true)
+            (
+                self.schema,
+                self.held_sha256.is_some(),
+                self.levels_sha256.is_some()
+            ),
+            (1, false, false) | (2, true, false) | (3, true, true)
         ) || self.models.is_empty()
             || self.models.len() > 256
             || !self.fits_budget(|s| s.vertices.len(), 8192, 65_536)
@@ -167,10 +175,49 @@ impl Gear {
                     .filter_map(move |(slot, s)| s.map(|socket| (i, slot, socket)))
             })
             .collect();
+        self.packed = match bank.levels_sha256 {
+            Some(pin) => Some(
+                self.motion
+                    .as_ref()
+                    .ok_or("Missing motion bank")?
+                    .pack(profile, &pin)?,
+            ),
+            None => None,
+        };
+        // Old attachments and rigid equipment precede the deduplicated item ranges.
+        // Animation selection stays in definition order even when two IDs share one mesh.
+        let legacy = |m: &&Model| self.packed.is_none() || m.parts.is_none();
+        self.sizes = bank
+            .models
+            .iter()
+            .filter(legacy)
+            .map(|m| [m.shape.vertices.len(), m.shape.indices.len()])
+            .collect();
+        let base = self.sizes.len();
+        if let Some(pack) = &self.packed {
+            self.sizes.extend_from_slice(pack.sizes());
+        }
+        let mut next = 0;
+        for model in &bank.models {
+            let draw = if let (Some(pack), Some(_)) = (&self.packed, &model.parts) {
+                let slot = base + pack.slot(model.kind)?;
+                if self.sizes[slot] != [model.shape.vertices.len(), model.shape.indices.len()] {
+                    return Err("Held material range and pose disagree".into());
+                }
+                slot
+            } else {
+                next += 1;
+                next - 1
+            };
+            self.draw_slots.push(draw);
+        }
         self.models = bank.models;
         Ok(())
     }
 
+    pub(super) fn draw_slot(&self) -> Option<usize> {
+        self.selected.map(|i| self.draw_slots[i])
+    }
     pub(super) fn sample_parts(&mut self, phase: Option<(usize, f32)>) -> Result<()> {
         if let Some(motion) = &self.motion
             && let Some(i) = self.selected

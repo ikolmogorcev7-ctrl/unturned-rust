@@ -10,8 +10,16 @@ mod gesture_mask;
 mod gesture_menu;
 mod ground_motion;
 mod held_actions;
+#[path = "character_capture/held_material.rs"]
+pub mod held_material;
+#[path = "character_capture/held_mips.rs"]
+pub mod held_mips;
 #[path = "character_capture/held_parts.rs"]
 pub mod held_parts;
+#[path = "character_capture/held_surface.rs"]
+pub mod held_surface;
+#[path = "character_capture/held_upload.rs"]
+pub mod held_upload;
 mod highlight;
 mod interaction;
 mod locomotion_probe;

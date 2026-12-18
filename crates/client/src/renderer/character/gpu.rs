@@ -4,6 +4,8 @@
 mod pipeline;
 #[path = "surface.rs"]
 mod surface;
+#[path = "table.rs"]
+mod table;
 use super::super::{CharacterSurfaceInput, DeviceContext, Result};
 use super::{CharacterFrame, CharacterHandle, CharacterPlan};
 use ash::vk;
@@ -284,6 +286,10 @@ impl CharacterGpu {
                 pass,
                 format,
                 surface.as_ref().map(|s| s.texture.layout),
+                surface
+                    .as_ref()
+                    .and_then(|s| s.table.as_ref())
+                    .map(|t| t.layout),
                 plan.lit_surface(),
                 plan.cull_body,
             )?;
@@ -457,8 +463,14 @@ impl CharacterGpu {
             depend(&mesh.position, vk::AccessFlags::VERTEX_ATTRIBUTE_READ);
             depend(&mesh.index, vk::AccessFlags::INDEX_READ);
         }
+        let mut destinations = vk::PipelineStageFlags::VERTEX_INPUT;
         if let Some(surface) = &self.surface {
-            depend(&surface.uv, vk::AccessFlags::VERTEX_ATTRIBUTE_READ);
+            let mut access = vk::AccessFlags::VERTEX_ATTRIBUTE_READ;
+            if surface.table.is_some() {
+                access |= vk::AccessFlags::SHADER_READ;
+                destinations |= vk::PipelineStageFlags::FRAGMENT_SHADER;
+            }
+            depend(&surface.uv, access);
         }
         // SAFETY: Renderer owns serial command recording on this device and
         // retained buffers remain live until its submitted fence completes.
@@ -466,7 +478,7 @@ impl CharacterGpu {
             self.device.cmd_pipeline_barrier(
                 command,
                 vk::PipelineStageFlags::HOST,
-                vk::PipelineStageFlags::VERTEX_INPUT,
+                destinations,
                 vk::DependencyFlags::empty(),
                 &[],
                 &barriers[..count],
@@ -506,11 +518,26 @@ impl CharacterGpu {
                     &[surface.texture.set],
                     &[],
                 );
+                if let Some(table) = &surface.table {
+                    self.device.cmd_bind_descriptor_sets(
+                        command,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        pipeline.layout,
+                        1,
+                        &[table.set],
+                        &[],
+                    );
+                }
             }
             for (i, mesh) in self.meshes.iter().flatten().enumerate() {
                 let mut push = [0.0f32; 20];
                 push[..16].copy_from_slice(&frame.mvp(i, vp));
                 push[16..].copy_from_slice(&frame.push_tail(i));
+                if self.surface.as_ref().is_some_and(|s| s.table.is_some())
+                    && !self.handle.plan().lit_surface()
+                {
+                    push[16..].copy_from_slice(&[0., 0., 0., 1.]);
+                }
                 let bytes = std::slice::from_raw_parts(push.as_ptr().cast::<u8>(), 80);
                 self.device.cmd_push_constants(
                     command,
@@ -531,6 +558,10 @@ impl CharacterGpu {
                 // can only name a slot in this exact immutable plan.
                 if let Some(surface) = &self.surface {
                     let buffers = [mesh.position.buffer, surface.uv.buffer];
+                    let (start, stride) = surface
+                        .table
+                        .as_ref()
+                        .map_or((GUARD as u64, 8), |t| (t.vertex_start, 16));
                     if let Some(draw) = frame.held_draw() {
                         self.device.cmd_bind_vertex_buffers(
                             command,
@@ -538,7 +569,7 @@ impl CharacterGpu {
                             &buffers,
                             &[
                                 GUARD as u64 + u64::from(draw.first_position) * 12,
-                                GUARD as u64 + u64::from(draw.first_uv) * 8,
+                                start + u64::from(draw.first_uv) * stride,
                             ],
                         );
                         self.device.cmd_draw_indexed(
@@ -551,8 +582,12 @@ impl CharacterGpu {
                         );
                     }
                     // Restore both streams for the body or first-person prefix.
-                    self.device
-                        .cmd_bind_vertex_buffers(command, 0, &buffers, &[GUARD as u64; 2]);
+                    self.device.cmd_bind_vertex_buffers(
+                        command,
+                        0,
+                        &buffers,
+                        &[GUARD as u64, start],
+                    );
                 } else {
                     self.device.cmd_bind_vertex_buffers(
                         command,
@@ -615,6 +650,10 @@ impl CharacterGpu {
             pass,
             format,
             self.surface.as_ref().map(|s| s.texture.layout),
+            self.surface
+                .as_ref()
+                .and_then(|s| s.table.as_ref())
+                .map(|t| t.layout),
             self.handle.plan().lit_surface(),
             self.handle.plan().cull_body,
         )?;

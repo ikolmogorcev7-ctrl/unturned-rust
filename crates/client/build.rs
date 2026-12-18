@@ -13,6 +13,7 @@ fn main() {
     compile_raster("src/renderer/brdf_raster.wgsl");
     compile_skin_compute("src/renderer/skin_probe.wgsl");
     compile_skin_draw("src/renderer/skin_draw.wgsl");
+    compile_equipment();
     compile("src/renderer/character.wgsl", "character_");
     compile("src/renderer/character_surface.wgsl", "character_surface_");
     compile(
@@ -151,10 +152,35 @@ fn compile_raster(path: &str) {
     }
 }
 
+// GPU-053/054/055 are also compiled against a standalone 2D sheet in
+// tests. Here the same functions address four quadrants of an array.
+fn compile_equipment() {
+    let mut source = String::new();
+    for path in [
+        "src/character_capture/held_material/sample.wgsl",
+        "src/character_capture/held_mips/level.wgsl",
+        "src/character_capture/held_upload/vertex.wgsl",
+        "src/renderer/character_equipped.wgsl",
+    ] {
+        println!("cargo:rerun-if-changed={path}");
+        source.push_str(&fs::read_to_string(path).expect("equipment shader"));
+        source.push('\n');
+    }
+    let fetch = "textureLoad(sheet, xy, 0)";
+    assert_eq!(source.matches(fetch).count(), 1);
+    let source = source
+        .replace("texture_2d<f32>", "texture_2d_array<f32>")
+        .replace(fetch, "item_texel(sheet, xy)");
+    compile_source(&source, "character_equipped_");
+}
+
 fn compile(path: &str, prefix: &str) {
     println!("cargo:rerun-if-changed={path}");
     let source = fs::read_to_string(path).expect("read shader");
-    let module = naga::front::wgsl::parse_str(&source).expect("parse scene WGSL");
+    compile_source(&source, prefix)
+}
+fn compile_source(source: &str, prefix: &str) {
+    let module = naga::front::wgsl::parse_str(source).expect("parse scene WGSL");
     let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::PUSH_CONSTANT,

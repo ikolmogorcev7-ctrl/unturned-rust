@@ -1,6 +1,7 @@
 //! GPU-029. One live Renderer, one immutable mesh plan, three installations.
 //! Only the ignored test opens a window. Its supervisor keeps the GPU lock
 //! bounded even if a driver stalls during presentation or teardown.
+mod equipped;
 mod icons;
 mod lit;
 mod reference;
@@ -70,6 +71,7 @@ impl Surface {
 
     fn input(&self) -> CharacterSurfaceInput<'_> {
         CharacterSurfaceInput {
+            table_bytes: 0,
             generation: GENERATION,
             uv0_native_bytes: self.uv.as_flattened(),
             width: self.width,

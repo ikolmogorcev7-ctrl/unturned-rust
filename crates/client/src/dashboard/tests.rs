@@ -1,4 +1,4 @@
-mod local;
+pub(crate) mod local;
 use super::*;
 use winit::{event::MouseButton::*, keyboard::KeyCode::*};
 

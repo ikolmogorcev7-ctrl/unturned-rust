@@ -127,6 +127,7 @@ pub(crate) fn linear_channel(c: u8) -> f32 {
 pub(crate) struct CharacterSurfaceInput<'a> {
     pub generation: [u8; 32],
     pub uv0_native_bytes: &'a [u8],
+    pub table_bytes: usize,
     pub width: u32,
     pub height: u32,
     pub pixels: &'a [u8],

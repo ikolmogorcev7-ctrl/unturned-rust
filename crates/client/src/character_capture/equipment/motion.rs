@@ -65,6 +65,30 @@ fn check_mesh(model: &Model, item: &HeldItem) -> Result<()> {
 }
 
 impl Motion {
+    pub(super) fn pack(&self, profile: &Path, pin: &str) -> Result<crate::held_upload::HeldUpload> {
+        use crate::{
+            character_cpu::{parse_generation, read_input},
+            held_mips::MAX_PACK_BYTES,
+            held_upload::{HeldUpload, Levels},
+        };
+        let path = profile.with_file_name("held").join("levels.bin");
+        let bytes = read_input(
+            &path,
+            "held texture levels",
+            MAX_PACK_BYTES,
+            Some(parse_generation(pin)?),
+        )?;
+        Ok(HeldUpload::prepare(
+            &self.bank,
+            None,
+            512,
+            Levels::Packed {
+                bytes: &bytes,
+                sha256: pin,
+            },
+        )?)
+    }
+
     pub(super) fn bind(
         bank: &mut Bank,
         profile: &Path,

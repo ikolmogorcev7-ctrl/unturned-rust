@@ -41,13 +41,30 @@ impl Preview {
     /// Exercise the actual loadout, hand and portrait samplers without a window.
     pub(crate) fn check_equipment_switches(&mut self) {
         use crate::character_capture::equipment::Loadout;
+        // The plan takes ownership of the lengths during installation.
+        let sizes = self.outfit.as_ref().unwrap().gear.sizes.clone();
         let (plan, _) =
             build_outfitted_plan(&mut self.mesh, self.light.is_some(), self.outfit.as_mut())
                 .unwrap();
         let handle = CharacterHandle::installed(plan.clone());
         let outfit = self.outfit.as_ref().unwrap();
         let gear = &outfit.gear;
-        let all: usize = gear.models.iter().map(|m| m.shape.vertices.len()).sum();
+        let upload = outfit.upload.as_ref().unwrap();
+        let mut unique = std::collections::BTreeMap::new();
+        for (i, model) in gear.models.iter().enumerate() {
+            let slot = gear.draw_slots[i];
+            if upload.table_bytes == 0 {
+                assert_eq!(i, slot)
+            }
+            assert!(slot < sizes.len());
+            assert!(model.kind > 0);
+            let shape = &model.shape;
+            let size = [shape.vertices.len(), shape.indices.len()];
+            assert_eq!(sizes[slot], size);
+            assert_eq!(*unique.entry(slot).or_insert(size[0]), size[0]);
+        }
+        assert_eq!(unique.len(), sizes.len());
+        let all: usize = unique.values().sum();
         let max = gear
             .models
             .iter()
@@ -59,7 +76,8 @@ impl Preview {
         let tail = base + gear.hand_offset();
         assert_eq!(gear.pose_vertices(), gear.hand_offset() + max);
         assert!(all > max);
-        assert_eq!(outfit.upload.as_ref().unwrap().uv.len(), (tail + all) * 8);
+        let stride = if upload.table_bytes == 0 { 8 } else { 16 };
+        assert_eq!(upload.uv.len(), upload.table_bytes + (tail + all) * stride);
         let mut allocation = None;
         let mut display = Vec::new();
         let mut tick = 0;
@@ -83,6 +101,7 @@ impl Preview {
             self.sample_pose(tick, 1.).unwrap();
             let outfit = self.outfit.as_mut().unwrap();
             let slot = outfit.gear.selected;
+            let draw = outfit.gear.draw_slot();
             assert_eq!(slot.map(|s| outfit.gear.models[s].kind), held.map(|p| p.1));
             outfit.gear.inspect(&self.mesh, &mut display).unwrap();
             let stowed = if matches!(held, Some((_, 97))) { 1 } else { 2 };
@@ -113,7 +132,7 @@ impl Preview {
                         &[Affine::IDENTITY],
                     )
                     .unwrap()
-                    .with_held(slot)
+                    .with_held(draw)
                     .unwrap();
                 if hands {
                     frame
@@ -126,5 +145,75 @@ impl Preview {
             }
         }
         eprintln!("equipment position vertices {tail}+{max}, previously {tail}+{all}");
+    }
+}
+
+impl Preview {
+    /// Isolate the actual hand range against the clear color. The normal
+    /// pose sampler, index order, UV stream and descriptor bindings are live.
+    pub(crate) fn draw_held_probe(
+        &mut self,
+        r: &mut Renderer,
+        id: Option<u16>,
+        i: usize,
+        dir: &std::path::Path,
+    ) {
+        use crate::character_capture::equipment::Loadout;
+        let tick = 100 * i as u64;
+        let loadout = Loadout {
+            held: id.map(|v| (i as u32 + 1, v)),
+            ..Default::default()
+        };
+        assert!(self.set_loadout(loadout, tick, false).unwrap());
+        self.sample_pose(tick + 60, 1.).unwrap();
+        let outfit = self.outfit.as_mut().unwrap();
+        let slot = outfit.gear.draw_slot();
+        let offset = self.mesh.positions().unwrap().len()
+            + outfit.parts.iter().map(Vec::len).sum::<usize>()
+            + outfit.gear.hand_offset();
+        let count = outfit
+            .gear
+            .selected
+            .map_or(0, |idx| outfit.gear.models[idx].shape.vertices.len());
+        let origin = outfit.face_origin;
+        let mut xyz = outfit.pose(&self.mesh, true).unwrap().to_vec();
+        xyz[..offset].fill([0.; 3]);
+        let obj = &mut xyz[offset..offset + count];
+        if id.is_some() {
+            assert!(count >= 3 && slot.is_some());
+            let mut lo = Vec3::splat(f32::MAX);
+            let mut hi = Vec3::splat(f32::MIN);
+            for &p in obj.iter() {
+                lo = lo.min(p.into());
+                hi = hi.max(p.into())
+            }
+            let scale = 1.7 / (hi - lo).max_element();
+            for p in obj.iter_mut() {
+                let v = (Vec3::from(*p) - (hi + lo) * 0.5) * scale;
+                *p = [v.x * 2. / 3., -v.y, 0.5 - v.z * 0.5];
+            }
+        }
+        let bytes: Vec<_> = obj.iter().flatten().flat_map(|x| x.to_le_bytes()).collect();
+        std::fs::write(dir.join(format!("xyz-{i}.bin")), bytes).unwrap();
+        let streams = [xyz.as_slice()];
+        let handle = self.handle.as_ref().unwrap();
+        let mut frame = handle
+            .frame(self.mesh.revision().unwrap(), &streams, &[Affine::IDENTITY])
+            .unwrap()
+            .with_held(slot)
+            .unwrap()
+            .with_outfit_page(0, origin, 0)
+            .unwrap()
+            .with_viewmodel(glam::Mat4::IDENTITY, 3)
+            .unwrap();
+        if self.light.is_some() {
+            frame = frame.with_surface_light([0., 0., 1., 1.]).unwrap()
+        }
+        let path = dir.join(format!("item-{i}.png"));
+        let result = r
+            .draw_with_character(None, Vec3::new(0., 0., 3.), Vec3::ZERO, Some(&path), &frame)
+            .unwrap();
+        assert!(result.presented && !result.needs_recreate);
+        r.finish_character().unwrap();
     }
 }

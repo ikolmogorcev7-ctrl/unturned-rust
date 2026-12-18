@@ -4,11 +4,13 @@ use super::super::super::{
     CharacterSurfaceInput, TextureEncoding, Textures, check_allocation_allowance,
     checked_live_allocation_count,
 };
+use super::table::Table;
 use super::{Buffer, BufferBudget, CharacterPlan, DeviceContext, Result};
 use ash::vk;
 use native_assets::cache::materials::resources::{Filter, MipFilter, Sampler, Wrap};
 
 pub(super) struct Surface {
+    pub(super) table: Option<Table>,
     pub(super) uv: Buffer,
     pub(super) texture: Textures,
     pub(super) image_bytes: u64,
@@ -21,19 +23,29 @@ fn validate(plan: &CharacterPlan, input: &CharacterSurfaceInput<'_>) -> Result<(
     if plan.content_generation() != &input.generation {
         return Err("Character surface generation mismatch".into());
     }
-    let expected = plan
-        .uv_count()
-        .checked_mul(size_of::<[f32; 2]>())
-        .ok_or("Character UV byte size overflow")?;
-    if input.uv0_native_bytes.len() != expected
-        || input
-            .uv0_native_bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .any(|b| !f32::from_ne_bytes(*b).is_finite())
-    {
-        return Err("Character surface needs one finite native UV pair per vertex".into());
+    if input.table_bytes != 0 {
+        if !plan.has_selections()
+            || plan.surface_layers() != 4
+            || (input.width, input.height) != (640, 256)
+        {
+            return Err("Invalid equipped character layout".into());
+        }
+        super::table::validate(input.uv0_native_bytes, input.table_bytes, plan.uv_count())?;
+    } else {
+        let expected = plan
+            .uv_count()
+            .checked_mul(size_of::<[f32; 2]>())
+            .ok_or("Character UV byte size overflow")?;
+        if input.uv0_native_bytes.len() != expected
+            || input
+                .uv0_native_bytes
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .any(|b| !f32::from_ne_bytes(*b).is_finite())
+        {
+            return Err("Character surface needs one finite native UV pair per vertex".into());
+        }
     }
     let bytes = (input.width as usize)
         .checked_mul(input.height as usize)
@@ -53,9 +65,12 @@ fn validate(plan: &CharacterPlan, input: &CharacterSurfaceInput<'_>) -> Result<(
             .enumerate()
             .any(|(i, rgba)| {
                 let cutout = plan.surface_layers() == 4
-                    && input.width == 384
+                    && (input.width == 384 || input.table_bytes != 0)
                     && input.height == 256
-                    && i % 384 >= 128;
+                    && (128..384).contains(&(i % input.width as usize));
+                if input.table_bytes != 0 && i % 640 >= 384 {
+                    return false;
+                }
                 rgba[3] != 255 && !(cutout && rgba[3] == 0)
             })
     {
@@ -117,14 +132,17 @@ impl Surface {
             budget.old.other_live_allocations,
             usage.image.allocations,
         ])?;
-        let uv = Buffer::new(
-            ctx,
-            input.uv0_native_bytes.len(),
-            vk::BufferUsageFlags::VERTEX_BUFFER,
-            budget,
-        )?;
+        let mut usage_flags = vk::BufferUsageFlags::VERTEX_BUFFER;
+        if input.table_bytes != 0 {
+            usage_flags |= vk::BufferUsageFlags::STORAGE_BUFFER;
+        }
+        let uv = Buffer::new(ctx, input.uv0_native_bytes.len(), usage_flags, budget)?;
         uv.initialize(Some(input.uv0_native_bytes))?;
+        let table = (input.table_bytes != 0)
+            .then(|| Table::new(ctx, &uv, input.table_bytes))
+            .transpose()?;
         Ok(Self {
+            table,
             uv,
             texture,
             image_bytes: usage.image.bytes,
@@ -150,6 +168,7 @@ mod tests {
         };
         let mut plan = CharacterPlan::new([1; 32], &[triangle]).unwrap();
         let mut input = CharacterSurfaceInput {
+            table_bytes: 0,
             generation: [1; 32],
             uv0_native_bytes: &[0; 24],
             width: 3,
@@ -188,6 +207,7 @@ mod tests {
         let plan = CharacterPlan::new([1; 32], &[triangle()]).unwrap();
         let uv = [-0.5_f32, 0., 1., 0., 0., 1.5].map(f32::to_ne_bytes);
         let mut input = CharacterSurfaceInput {
+            table_bytes: 0,
             generation: [1; 32],
             uv0_native_bytes: uv.as_flattened(),
             width: 3,
