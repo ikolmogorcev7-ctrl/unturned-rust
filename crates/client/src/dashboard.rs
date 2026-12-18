@@ -4,6 +4,7 @@ mod details;
 mod ground;
 mod input;
 mod layout;
+mod medical;
 mod motion;
 mod paint;
 mod portrait;
@@ -293,6 +294,7 @@ struct Panel {
     quick: details::QuickSlots,
     in_hand: Option<ItemId>,
     changing: bool,
+    using: Option<medical::Use>,
     chat: Chat,
     notice: Option<&'static str>,
     message: Option<HudMessage>,
@@ -333,6 +335,7 @@ impl Panel {
             quick,
             in_hand: None,
             changing: false,
+            using: None,
             chat: Chat::default(),
             notice: None,
             message: None,
@@ -722,6 +725,11 @@ impl Dashboard {
         let mut font = Font::install(&bytes, menu.theme_mut().ok_or("Inventory needs a theme")?)?;
         if let Some(key) = art {
             let preview = preview.ok_or("Inventory needs the player preview")?;
+            for entry in panel.catalog.values() {
+                if let Some(t) = &entry.details.treatment {
+                    preview.validate_use(&t.action, t.ticks)?;
+                }
+            }
             let mesh = preview.inspect_mesh()?;
             let bank = if let Some(key) = equipment {
                 let db: crate::character_capture::equipment::Bank =

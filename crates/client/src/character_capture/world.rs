@@ -215,6 +215,23 @@ impl Preview {
         );
         Ok(())
     }
+    pub(crate) fn validate_use(&self, action: &str, duration: u32) -> Result<()> {
+        let control = self
+            .controls
+            .as_ref()
+            .ok_or("Use requires equipment controls")?;
+        if control.layer.duration(control.action_slot(action)?) != duration {
+            return Err("Use duration does not match clip".into());
+        }
+        Ok(())
+    }
+    pub(crate) fn use_held(&mut self, action: &str, tick: u64) -> Result<bool> {
+        let Some(control) = &mut self.controls else {
+            return Ok(false);
+        };
+        let slot = control.action_slot(action)?;
+        Ok(control.layer.use_held(slot, tick))
+    }
     pub(crate) fn set_loadout(
         &mut self,
         loadout: super::equipment::Loadout,

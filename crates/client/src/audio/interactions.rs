@@ -19,6 +19,7 @@ pub(crate) enum Cue {
     World(Vec3),
     Wear,
     Equip,
+    Use,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -193,6 +194,7 @@ impl Sounds {
             Cue::Inventory | Cue::World(_) => b.inventory,
             Cue::Wear => b.wear,
             Cue::Equip => b.equip,
+            Cue::Use => b.use_clip,
         });
         let Some(s) = binding.and_then(|i| self.definitions[usize::from(i)].select(&mut self.rng))
         else {
@@ -203,6 +205,10 @@ impl Sounds {
             Cue::Inventory => (0.2, s.pitch),
             Cue::World(p) => (0.25 * attenuation(listener.distance(p), 0.5, 8.), s.pitch),
             Cue::Wear => (attenuation(listener.distance(feet), 1., 32.), s.pitch),
+            Cue::Use => (
+                0.5 * attenuation(listener.distance(feet), 1., 32.),
+                self.rng.range(0.9, 1.1),
+            ),
             Cue::Equip => (
                 attenuation(listener.distance(feet), 1., 32.),
                 self.rng.range(0.95, 1.05),

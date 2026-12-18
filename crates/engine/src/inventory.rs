@@ -534,6 +534,24 @@ impl Inventory {
         })
     }
 
+    /// Consume exactly the carried instance whose action started earlier.
+    /// Unrelated pickup revisions cannot redirect this to another copy.
+    pub fn consume(&mut self, id: ItemId, kind: DefinitionId) -> Result<(), Reject> {
+        let idx = self.index(id)?;
+        let item = self.items[idx];
+        if item.kind != kind
+            || !item
+                .place
+                .is_some_and(|p| p.page >= 2 && p.page != self.nearby.page)
+        {
+            return Err(Reject::InvalidData);
+        }
+        let next = self.next_revision(self.revision)?;
+        self.items.remove(idx);
+        self.revision = next;
+        Ok(())
+    }
+
     /// Validate first. An identical placement is an acknowledged no-op.
     pub fn apply(&mut self, expected: u64, action: Action) -> Result<ItemId, Reject> {
         let next = self.next_revision(expected)?;

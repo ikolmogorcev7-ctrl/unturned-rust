@@ -207,6 +207,22 @@ impl PoseLayer {
         Ok(())
     }
 
+    /// Switch both cameras to the same use clip, retaining the prop socket
+    /// and existing arm blend. Never interrupt drawing or releasing a prop.
+    pub(super) fn use_held(&mut self, slot: usize, tick: u64) -> bool {
+        let Some(e) = self.equipment.as_mut() else {
+            return false;
+        };
+        if e.release.is_some() || tick.saturating_sub(e.since) <= u64::from(self.durations[e.slot])
+        {
+            return false;
+        }
+        e.slot = slot;
+        e.since = tick;
+        e.sprint = None;
+        true
+    }
+
     pub(super) fn releasing(&mut self, tick: u64) -> bool {
         let Some(e) = &mut self.equipment else {
             return false;
@@ -266,7 +282,6 @@ impl PoseLayer {
         Ok(time)
     }
 
-    #[cfg(test)]
     pub(super) fn duration(&self, i: usize) -> u32 {
         self.durations[i]
     }

@@ -18,10 +18,16 @@ pub(super) struct Details {
     pub food: u8,
     pub bleeding: bool,
     pub bones: bool,
+    pub treatment: Option<medical::Treatment>,
 }
 impl Details {
     pub fn valid(&self) -> bool {
-        self.fill_label.as_ref().is_none_or(|s| {
+        self.treatment.as_ref().is_none_or(|t| {
+            self.usable
+                && !t.action.is_empty()
+                && t.ticks > 0
+                && (self.health > 0 || self.bleeding || self.bones)
+        }) && self.fill_label.as_ref().is_none_or(|s| {
             !s.trim().is_empty() && s.len() <= 32 && !s.chars().any(char::is_control)
         }) && self.category.len() <= 32
             && self.description.len() <= 256

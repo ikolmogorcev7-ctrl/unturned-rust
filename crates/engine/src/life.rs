@@ -1,7 +1,11 @@
 //! PlayerLife.cs 955–985, 1750–2055, 2390–2460 and PlayersConfigData
 //! (U3 SDK c8f74c43). Normal survival, no skills or equipment modifiers.
 //! All timers belong to the simulation. UI and equipment consume snapshots.
+mod clothing;
+mod damage;
 use crate::PlayerInput;
+pub use clothing::{Clothing, Protection, Region, Swipe};
+pub use damage::{Bleeding, Cause, Hit, Impact};
 use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -203,18 +207,15 @@ impl Life {
                 ..Effect::default()
             });
         }
-        if let Some(velocity) = landing
-            && velocity.is_finite()
-            && velocity < -22.
-        {
-            let new_break = !self.stats.broken;
-            self.damage((-velocity).min(101.).round_ties_even() as u8, true);
-            // The SDK breaks legs independently, even when damage is lethal.
-            self.stats.broken = true;
-            self.last.fracture = self.frame;
-            return new_break;
-        }
-        false
+        landing
+            .and_then(Hit::landing)
+            .and_then(|hit| self.hit(hit))
+            .is_some_and(|impact| impact.new_fracture)
+    }
+
+    /// True on the native step where Life and then equipment are simulated.
+    pub fn equipment_frame(&self) -> bool {
+        self.frame > 0 && self.phase < 5 && self.alive()
     }
 
     fn simulate(&mut self, env: Environment) {

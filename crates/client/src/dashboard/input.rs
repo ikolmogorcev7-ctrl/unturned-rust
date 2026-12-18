@@ -286,6 +286,12 @@ impl App {
                 if open {
                     panel.key(key, event.text.as_deref(), event.repeat);
                 } else if !event.repeat {
+                    if panel.using.is_some()
+                        && (details::digit(key).is_some()
+                            || matches!(key, KeyCode::Digit1 | KeyCode::Digit2))
+                    {
+                        return true;
+                    }
                     if panel.quick.choose(key) {
                         panel.dirty = true;
                         return true;
@@ -325,7 +331,9 @@ impl App {
                 panel.dirty = true;
             }
             WindowEvent::MouseInput { button, state, .. } if open => {
-                panel.mouse(*button, *state == ElementState::Pressed)
+                if panel.using.is_none() {
+                    panel.mouse(*button, *state == ElementState::Pressed)
+                }
             }
             WindowEvent::MouseWheel { delta, .. } if open => {
                 if let Some(p) = panel.inventory_cursor() {

@@ -874,7 +874,8 @@ impl App {
                     - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32
             },
         };
-        if self.life.alive() && self.activate_focus(ladder_input.forward) {
+        let busy = self.dashboard.using_item();
+        if self.life.alive() && !busy && self.activate_focus(ladder_input.forward) {
             // The approach has already committed this tick's ladder movement.
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())
@@ -886,7 +887,7 @@ impl App {
                 &self.world.obstacles,
                 terrain,
                 triangles,
-                &self.ladders,
+                if busy { &[] } else { &self.ladders },
             );
         } else {
             self.player.step(input, &self.world.obstacles);
@@ -958,6 +959,8 @@ impl App {
         if fracture && let Some(audio) = self.playback.as_mut() {
             audio.fracture(self.player.eye_height());
         }
+        self.dashboard
+            .advance_use(&mut self.life, self.player_ticks);
         self.dashboard.update_vitals(self.life.vitals());
         if !self.life.alive() {
             self.menu.close();
@@ -1535,7 +1538,16 @@ impl ApplicationHandler for App {
                 state: ElementState::Pressed,
                 button: MouseButton::Left,
                 ..
-            } if !self.args.player_smoke => self.capture_mouse(true),
+            } if !self.args.player_smoke => {
+                if !self.mouse_captured {
+                    self.capture_mouse(true);
+                } else if !self.player.is_climbing()
+                    && let Some(preview) = &mut self.preview
+                    && let Err(e) = self.dashboard.primary(preview, self.player_ticks)
+                {
+                    self.fail(event_loop, e);
+                }
+            }
             WindowEvent::KeyboardInput {
                 event,
                 is_synthetic,

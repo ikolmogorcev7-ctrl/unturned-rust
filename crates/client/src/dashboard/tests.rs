@@ -2,7 +2,7 @@ mod local;
 use super::*;
 use winit::{event::MouseButton::*, keyboard::KeyCode::*};
 
-fn panel() -> Panel {
+pub(super) fn panel() -> Panel {
     let source = r#"{
         "schema":1, "font_sha256":"test",
         "hands":{"page":2,"size":[5,3]}, "nearby":{"page":8,"size":[8,3]},
