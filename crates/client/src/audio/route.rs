@@ -156,6 +156,19 @@ impl Playback {
         seed: u64,
         interactions: Option<(&Path, &str)>,
     ) -> Result<Self, String> {
+        let (mut playback, bank) = Self::prepare(path, seed, interactions)?;
+        match NativeAudio::start(bank) {
+            Ok(output) => playback.output = Some(output),
+            Err(error) => playback.startup_error = Some(error),
+        }
+        Ok(playback)
+    }
+
+    fn prepare(
+        path: &Path,
+        seed: u64,
+        interactions: Option<(&Path, &str)>,
+    ) -> Result<(Self, Arc<ClipBank>), String> {
         let bank = AudioBank::load(path)?;
         let (metadata, samples) = bank.into_parts();
         let BankMetadata {
@@ -165,7 +178,6 @@ impl Playback {
             ..
         } = metadata;
         let router = Router::new(&definitions, &surfaces, seed)?;
-        let pcm_bytes = samples.len() * 4;
         let mut native_clips = Vec::new();
         for clip in &clips {
             let start = usize::try_from(clip.pcm_offset / 4).map_err(|_| "PCM offset overflow")?;
@@ -181,35 +193,26 @@ impl Playback {
                 .ok_or("PCM range outside validated bank")?;
             native_clips.push(PcmClip::new(clip.channels, clip.sample_rate, pcm.to_vec())?);
         }
-        // Startup conversion is bounded by two32MiB sample banks; release the
-        // import representation before creating the callback and first frame.
+        // Release source movement PCM before loading any interaction PCM.
         drop(samples);
         let mut bank = ClipBank::new(native_clips)?;
-        let mut pcm_bytes = pcm_bytes;
         let mut sounds = None;
         if let Some((path, hash)) = interactions {
             let (events, extra) = super::interactions::Sounds::load(path, hash, bank.len())?;
             bank = bank.with_interactions(extra)?;
-            pcm_bytes = (0..bank.len())
-                .filter_map(|i| bank.clip_info(ClipId(i as u16)))
-                .map(|c| c.bytes)
-                .sum();
             sounds = Some(events);
         }
-        let clip_count = bank.len();
-        let bank = Arc::new(bank);
-        let (output, startup_error) = match NativeAudio::start(bank) {
-            Ok(output) => (Some(output), None),
-            Err(error) => (None, Some(error)),
-        };
-        Ok(Self {
-            router,
-            sounds,
-            output,
-            startup_error,
-            clips: clip_count,
-            pcm_bytes,
-        })
+        Ok((
+            Self {
+                router,
+                sounds,
+                output: None,
+                startup_error: None,
+                clips: bank.len(),
+                pcm_bytes: bank.pcm_bytes(),
+            },
+            Arc::new(bank),
+        ))
     }
     pub(crate) fn handle(
         &mut self,
@@ -360,3 +363,6 @@ mod tests {
         assert_eq!(router.stats.not_scheduled, 1);
     }
 }
+
+#[cfg(test)]
+mod local_item_audio;

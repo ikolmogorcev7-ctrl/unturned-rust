@@ -10,7 +10,7 @@ use native_engine::inventory::DefinitionId;
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
 
-pub(super) const MAX_BYTES: usize = 16 * 1024 * 1024;
+pub(super) const MAX_BYTES: usize = 40 * 1024 * 1024;
 const MAX_CLIPS: usize = 128;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -43,6 +43,14 @@ struct Source {
     min_pitch: f32,
     max_pitch: f32,
 }
+// The same clip can be played with different gain by a flask and a bottle.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct UseSettings {
+    gain: f32,
+    fixed_pitch: bool,
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Binding {
@@ -52,6 +60,7 @@ struct Binding {
     wear: Option<u16>,
     #[serde(rename = "use")]
     use_clip: Option<u16>,
+    use_settings: Option<UseSettings>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -106,7 +115,7 @@ impl Sounds {
         mut pcm: &[u8],
         offset: usize,
     ) -> Result<(Self, Vec<PcmClip>), String> {
-        if data.schema != 1
+        if !matches!(data.schema, 1 | 2)
             || !(1..=MAX_CLIPS).contains(&data.clips.len())
             || !(1..=256).contains(&data.definitions.len())
             || !(1..=256).contains(&data.items.len())
@@ -115,7 +124,7 @@ impl Sounds {
                 .fracture
                 .is_some_and(|i| usize::from(i) >= data.definitions.len())
             || pcm.len() > MAX_BYTES
-            || offset > usize::from(u16::MAX) - data.clips.len()
+            || offset > native_assets::cache::audio::MAX_CLIPS.saturating_sub(data.clips.len())
         {
             return Err("Invalid item audio catalog or unsupported UI bindings".into());
         }
@@ -127,14 +136,11 @@ impl Sounds {
                 .ok_or("PCM length overflow")?;
             let (src, remaining) = pcm.split_at_checked(bytes).ok_or("Truncated item PCM")?;
             pcm = remaining;
-            let samples = src
-                .as_chunks::<4>()
-                .0
-                .iter()
-                .copied()
-                .map(f32::from_le_bytes)
-                .collect();
-            clips.push(PcmClip::new(c.channels, c.sample_rate, samples)?);
+            clips.push(PcmClip::from_interaction_pcm(
+                c.channels,
+                c.sample_rate,
+                src,
+            )?);
         }
         if !pcm.is_empty() {
             return Err("Trailing item PCM".into());
@@ -159,6 +165,9 @@ impl Sounds {
         let mut items = BTreeMap::new();
         for b in data.items {
             if b.kind == 0
+                || b.use_settings.is_some() != (data.schema == 2 && b.use_clip.is_some())
+                || b.use_settings
+                    .is_some_and(|s| !(0.0..=1.0).contains(&s.gain))
                 || [b.inventory, b.wear, b.equip, b.use_clip]
                     .into_iter()
                     .flatten()
@@ -190,7 +199,8 @@ impl Sounds {
         feet: Vec3,
         submit: impl FnOnce(Play) -> bool,
     ) {
-        let binding = self.items.get(&event.kind).and_then(|b| match event.cue {
+        let item = self.items.get(&event.kind);
+        let binding = item.and_then(|b| match event.cue {
             Cue::Inventory | Cue::World(_) => b.inventory,
             Cue::Wear => b.wear,
             Cue::Equip => b.equip,
@@ -205,14 +215,22 @@ impl Sounds {
             Cue::Inventory => (0.2, s.pitch),
             Cue::World(p) => (0.25 * attenuation(listener.distance(p), 0.5, 8.), s.pitch),
             Cue::Wear => (attenuation(listener.distance(feet), 1., 32.), s.pitch),
-            Cue::Use { fixed_pitch } => (
-                0.5 * attenuation(listener.distance(feet), 1., 32.),
-                if fixed_pitch {
+            Cue::Use { fixed_pitch } => {
+                // Older profiles only specified pitch on the treatment.
+                let settings = item.and_then(|b| b.use_settings).unwrap_or(UseSettings {
+                    gain: 0.5,
+                    fixed_pitch,
+                });
+                let pitch = if settings.fixed_pitch {
                     1.
                 } else {
                     self.rng.range(0.9, 1.1)
-                },
-            ),
+                };
+                (
+                    settings.gain * attenuation(listener.distance(feet), 1., 32.),
+                    pitch,
+                )
+            }
             Cue::Equip => (
                 attenuation(listener.distance(feet), 1., 32.),
                 self.rng.range(0.95, 1.05),
@@ -288,6 +306,70 @@ mod tests {
                 assert_eq!(play.pitch, 1.);
             }
         }
+    }
+
+    #[test]
+    fn use_call_parameters_belong_to_item_even_when_clip_is_shared() {
+        let mut data = fixture();
+        data.schema = 2;
+        data.items[0].use_settings = Some(UseSettings {
+            gain: 0.5,
+            fixed_pitch: true,
+        });
+        data.items[1].use_clip = Some(0);
+        data.items[1].use_settings = Some(UseSettings {
+            gain: 1.,
+            fixed_pitch: false,
+        });
+        let (mut sounds, _) = Sounds::decode(data, &[0; 4], 20).unwrap();
+        let mut play = |kind, fixed_pitch, distance| {
+            let mut heard = None;
+            let event = Event {
+                kind,
+                cue: Cue::Use { fixed_pitch },
+            };
+            sounds.dispatch(event, Vec3::ZERO, Vec3::X * distance, |p| {
+                heard = Some(p);
+                true
+            });
+            heard
+        };
+        let first = play(93, false, 1.).unwrap();
+        let second = play(94, true, 1.).unwrap();
+        assert_eq!(first.clip, second.clip);
+        assert_eq!((first.gain, first.pitch), (0.25, 1.));
+        assert_eq!(second.gain, 0.5);
+        assert!((0.9..=1.1).contains(&second.pitch));
+        assert_ne!(second.pitch, 1.);
+        assert_eq!(play(94, false, 16.5).unwrap().gain, 0.25);
+        assert!(play(94, false, 32.).is_none());
+    }
+
+    #[test]
+    fn new_schema_requires_exactly_one_setting_per_use_binding() {
+        for (schema, gain, index) in [
+            (1, Some(1.), 0),
+            (2, None, 0),
+            (2, Some(-0.1), 0),
+            (2, Some(1.1), 0),
+            (2, Some(f32::NAN), 0),
+            (2, Some(1.), 1),
+        ] {
+            let mut d = fixture();
+            d.schema = schema;
+            d.items[0].use_settings = Some(UseSettings {
+                gain: 1.,
+                fixed_pitch: false,
+            });
+            d.items[index].use_settings = gain.map(|gain| UseSettings {
+                gain,
+                fixed_pitch: false,
+            });
+            assert!(Sounds::decode(d, &[0; 4], 0).is_err());
+        }
+        let max = native_assets::cache::audio::MAX_CLIPS;
+        assert!(Sounds::decode(fixture(), &[0; 4], max - 1).is_ok());
+        assert!(Sounds::decode(fixture(), &[0; 4], max).is_err());
     }
 
     #[test]

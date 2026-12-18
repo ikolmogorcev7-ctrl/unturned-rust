@@ -5,14 +5,15 @@
 use std::{fmt, sync::Arc};
 
 pub(crate) const MAX_VOICES: usize = 32;
-// The complete verified movement catalogue has366 clips/~28MiB. Preserve every
-// authored slot while keeping the existing32MiB PCM limit and32voice budget.
+// Movement and local interactions share one bank and the same voice pool.
 const MAX_CLIPS: usize = native_assets::cache::audio::MAX_CLIPS;
 const MAX_CLIP_BYTES: usize = 16 * 1024 * 1024;
 const MAX_BANK_BYTES: usize = 32 * 1024 * 1024;
 const MIN_SAMPLE_RATE: u32 = 8_000;
 const MAX_SAMPLE_RATE: u32 = 192_000;
 const MAX_SECONDS: usize = 10;
+// Two original food clips run for 495,360 frames at 44,100 Hz.
+const MAX_INTERACTION_SECONDS: usize = 12;
 
 pub(crate) struct PcmClip {
     channels: u16,
@@ -32,29 +33,62 @@ impl fmt::Debug for PcmClip {
 
 impl PcmClip {
     pub(crate) fn new(channels: u16, sample_rate: u32, samples: Vec<f32>) -> Result<Self, String> {
+        let frames = Self::check_length(channels, sample_rate, samples.len(), MAX_SECONDS)?;
+        Self::from_frames(channels, sample_rate, frames, samples)
+    }
+
+    pub(super) fn from_interaction_pcm(
+        channels: u16,
+        sample_rate: u32,
+        src: &[u8],
+    ) -> Result<Self, String> {
+        let (words, tail) = src.as_chunks::<4>();
+        if !tail.is_empty() {
+            return Err("Partial item PCM sample".into());
+        }
+        let frames =
+            Self::check_length(channels, sample_rate, words.len(), MAX_INTERACTION_SECONDS)?;
+        let samples = words.iter().copied().map(f32::from_le_bytes).collect();
+        Self::from_frames(channels, sample_rate, frames, samples)
+    }
+
+    fn check_length(
+        channels: u16,
+        sample_rate: u32,
+        sample_count: usize,
+        seconds: usize,
+    ) -> Result<usize, String> {
         if !matches!(channels, 1 | 2) {
             return Err("PCM supports only mono or stereo".into());
         }
         if !(MIN_SAMPLE_RATE..=MAX_SAMPLE_RATE).contains(&sample_rate) {
             return Err("PCM sample rate must be 8000..192000 Hz".into());
         }
-        if samples.is_empty() || !samples.len().is_multiple_of(usize::from(channels)) {
+        if sample_count == 0 || !sample_count.is_multiple_of(usize::from(channels)) {
             return Err("PCM must contain complete, nonempty interleaved frames".into());
         }
-        let bytes = samples
-            .len()
+        let bytes = sample_count
             .checked_mul(size_of::<f32>())
             .ok_or("PCM byte count overflow")?;
         if bytes > MAX_CLIP_BYTES {
             return Err("PCM clip exceeds 16 MiB".into());
         }
-        let frames = samples.len() / usize::from(channels);
+        let frames = sample_count / usize::from(channels);
         let frame_limit = (sample_rate as usize)
-            .checked_mul(MAX_SECONDS)
+            .checked_mul(seconds)
             .ok_or("PCM duration overflow")?;
         if frames > frame_limit {
-            return Err("PCM clip exceeds ten seconds".into());
+            return Err(format!("PCM clip exceeds {seconds} seconds"));
         }
+        Ok(frames)
+    }
+
+    fn from_frames(
+        channels: u16,
+        sample_rate: u32,
+        frames: usize,
+        samples: Vec<f32>,
+    ) -> Result<Self, String> {
         if samples
             .iter()
             .any(|sample| !sample.is_finite() || sample.abs() > 16.0)
@@ -114,6 +148,7 @@ pub(crate) struct ClipInfo {
 
 pub(crate) struct ClipBank {
     clips: Box<[PcmClip]>,
+    has_interactions: bool,
     bytes: usize,
 }
 impl fmt::Debug for ClipBank {
@@ -125,41 +160,50 @@ impl fmt::Debug for ClipBank {
             .finish()
     }
 }
+fn checked_payload(offset: usize, clips: &[PcmClip], limit: usize) -> Result<usize, String> {
+    if clips.len() > MAX_CLIPS.saturating_sub(offset) {
+        return Err("PCM bank exceeds 512 clips".into());
+    }
+    let bytes = clips
+        .iter()
+        .try_fold(0usize, |n, clip| n.checked_add(clip.info().bytes))
+        .ok_or("PCM bank byte count overflow")?;
+    if bytes > limit {
+        return Err("PCM bank exceeds byte budget".into());
+    }
+    Ok(bytes)
+}
+
 impl ClipBank {
     pub(crate) fn new(clips: Vec<PcmClip>) -> Result<Self, String> {
-        if clips.len() > MAX_CLIPS {
-            return Err("PCM bank exceeds 512 clips".into());
-        }
-        let mut bytes = 0usize;
-        for clip in &clips {
-            bytes = bytes
-                .checked_add(clip.info().bytes)
-                .ok_or("PCM bank byte count overflow")?;
-            if bytes > MAX_BANK_BYTES {
-                return Err("PCM bank exceeds 32 MiB".into());
-            }
-        }
+        let bytes = checked_payload(0, &clips, MAX_BANK_BYTES)
+            .map_err(|why| format!("Movement PCM bank (32 MiB): {why}"))?;
         Ok(Self {
             clips: clips.into_boxed_slice(),
             bytes,
+            has_interactions: false,
         })
     }
-    /// Keep the movement bank's existing 32 MiB cap. The optional checked
-    /// interaction bank adds at most 16 MiB without a second output stream.
+
+    /// The optional item bank gets a separate budget, attached exactly once.
     pub(super) fn with_interactions(self, extra: Vec<PcmClip>) -> Result<Self, String> {
-        let additional = Self::new(extra)?;
-        if additional.bytes > super::interactions::MAX_BYTES
-            || self.len() + additional.len() > MAX_CLIPS
-        {
-            return Err("Combined audio bank exceeds clip or interaction budget".into());
+        if self.has_interactions {
+            return Err("Item audio already attached".into());
         }
+        let bytes = checked_payload(self.len(), &extra, super::interactions::MAX_BYTES)?;
         let mut clips = self.clips.into_vec();
-        clips.extend(additional.clips.into_vec());
+        clips.extend(extra);
         Ok(Self {
-            bytes: self.bytes + additional.bytes,
+            bytes: self.bytes + bytes,
             clips: clips.into_boxed_slice(),
+            has_interactions: true,
         })
     }
+
+    pub(super) fn pcm_bytes(&self) -> usize {
+        self.bytes
+    }
+
     pub(crate) fn len(&self) -> usize {
         self.clips.len()
     }
@@ -310,7 +354,7 @@ impl Mixer {
 /// Exact duration for the validated normal-positive f32 pitch domain 0.25..4.
 /// pitch = mantissa / 2^(150-exponent); source/output rates are integers.
 /// Ceil uses u128, never a rounded float endpoint. Existing clip/rate bounds
-/// keep all intermediates in u128 and the result at most 7_680_000 frames.
+/// keep all intermediates in u128 and the result at most 9_216_000 frames.
 fn output_frame_budget(clip: &PcmClip, output_rate: u32, pitch: f32) -> u64 {
     let bits = pitch.to_bits();
     let exponent = (bits >> 23) & 0xff;
@@ -361,7 +405,7 @@ mod tests {
         assert!(
             PcmClip::new(1, 8000, vec![0.0; 80001])
                 .unwrap_err()
-                .contains("ten seconds")
+                .contains("10 seconds")
         );
         assert!(
             PcmClip::new(2, 192000, vec![0.0; MAX_CLIP_BYTES / 4 + 2])
@@ -423,6 +467,43 @@ mod tests {
         let mut clips = make_clips();
         clips.push(clip(1, 8000, &[0.0]));
         assert!(ClipBank::new(clips).unwrap_err().contains("32 MiB"));
+    }
+
+    #[test]
+    fn longer_clips_only_allowed_for_item_pcm() {
+        let raw = vec![0u8; 12 * 8_000 * 4 + 4];
+        let exact = &raw[..raw.len() - 4];
+        let sound = PcmClip::from_interaction_pcm(1, 8000, exact).unwrap();
+        assert_eq!(sound.info().frames, 96_000);
+        assert!(PcmClip::new(1, 8000, vec![0.; 96_000]).is_err());
+        assert!(PcmClip::from_interaction_pcm(1, 8000, &raw).is_err());
+        assert!(PcmClip::from_interaction_pcm(2, 8000, &raw).is_err());
+        assert!(PcmClip::from_interaction_pcm(1, 8000, &[0; 5]).is_err());
+        assert_eq!(output_frame_budget(&sound, 192_000, 0.25), 9_216_000);
+    }
+
+    #[test]
+    fn shared_bank_keeps_separate_payload_limits_and_one_clip_id_space() {
+        let item_bytes = super::super::interactions::MAX_BYTES;
+        let mut items = (0..10)
+            .map(|_| PcmClip::new(1, 192_000, vec![0.; item_bytes / 40]).unwrap())
+            .collect::<Vec<_>>();
+        let single = || clip(1, 8000, &[0.]);
+        items.push(single());
+        assert!(checked_payload(1, &items, item_bytes).is_err());
+        items.pop();
+        let bank = ClipBank::new(vec![single()])
+            .unwrap()
+            .with_interactions(items)
+            .unwrap();
+        assert_eq!(bank.pcm_bytes(), item_bytes + 4);
+        assert!(bank.with_interactions(vec![single()]).is_err());
+        let make = || ClipBank::new((1..MAX_CLIPS).map(|_| single()).collect()).unwrap();
+        assert_eq!(
+            make().with_interactions(vec![single()]).unwrap().len(),
+            MAX_CLIPS
+        );
+        assert!(make().with_interactions(vec![single(), single()]).is_err());
     }
 
     #[test]
