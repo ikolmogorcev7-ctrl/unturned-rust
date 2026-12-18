@@ -248,7 +248,8 @@ impl Card {
             panel: make(0., 0., w, h),
             preview,
             info,
-            buttons: [make(bx, by, 210., 30.), make(bx, by + 40., 210., 30.)],
+            // The action column keeps its 280-unit width offset in both layouts.
+            buttons: [by, by + 40.].map(|top| make(bx, top, w - 280., 30.)),
         }
     }
 }

@@ -668,11 +668,9 @@ fn card_and_backdrop_both_intercept_tabs_until_dismissed() {
     assert!(p.motion.button(1, &p.layout).contains(covered));
     assert!(p.selection_card(id, origin).panel.contains(covered));
     click(&mut p, covered[0], covered[1]);
-    assert!(p.context.is_none());
+    assert_eq!(p.context, Some((id, origin)));
     assert_eq!(p.motion.selected, 0);
     assert_eq!(p.mode, Mode::Inventory);
-    p.cursor = Some(origin);
-    right_click(&mut p);
     // The full-screen outsideSelectionInvisibleButton dismisses the card.
     click(&mut p, 1140., 35.);
     assert_eq!(p.motion.selected, 0);

@@ -187,6 +187,46 @@ fn background_drop_and_cancellation_require_the_matching_handler() {
 }
 
 #[test]
+fn card_content_intercepts_both_buttons_but_background_dismisses() {
+    for button in [Left, Right] {
+        let mut p = panel();
+        p.cursor = Some([615., 175.]);
+        right_click(&mut p);
+        let (id, origin) = p.context.unwrap();
+        let card = p.selection_card(id, origin);
+        assert!(p.actions(id)[1].is_none());
+        for r in [card.panel, card.info, card.preview, card.buttons[1]] {
+            p.cursor = Some([r.x + 2., r.y + 2.]);
+            p.mouse(button, true);
+            p.mouse(button, false);
+            assert_eq!(p.context, Some((id, origin)));
+            assert_eq!(p.state.revision(), 0);
+            assert!(p.drag.is_none());
+        }
+        p.cursor = Some([card.panel.x - 1., card.panel.y + 2.]);
+        p.mouse(button, true);
+        p.mouse(button, false);
+        assert!(p.context.is_none());
+    }
+}
+
+#[test]
+fn actions_follow_card_width_in_both_layouts() {
+    let mut p = panel();
+    for scale in [0.75, 1., 1.5] {
+        p.layout = Layout::new([1440, 810], scale, &p.state);
+        for (size, width) in [([1, 1], 210.), ([1, 2], 210.), ([2, 1], 250.)] {
+            let card = details::Card::new(&p.layout, [465., 175.], size);
+            for b in card.buttons {
+                assert_eq!(b.width, width * scale);
+                assert!(b.contains([b.x + b.width - 1., b.y + 2.]));
+                assert!(!b.contains([b.x + b.width + 1., b.y + 2.]));
+            }
+        }
+    }
+}
+
+#[test]
 fn card_press_cannot_trigger_another_action_or_click_through() {
     let mut p = panel();
     p.catalog.get_mut(&22).unwrap().details.usable = true;

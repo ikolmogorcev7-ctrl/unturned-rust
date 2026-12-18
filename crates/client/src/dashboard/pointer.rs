@@ -74,7 +74,9 @@ impl Panel {
             {
                 return Some(Widget::Action(id, i));
             }
-            return Some(Widget::Dismiss(id));
+            // The card itself intercepts both buttons. Only the dimmed
+            // backdrop around it owns a click-to-dismiss handler.
+            return (!card.panel.contains(screen)).then_some(Widget::Dismiss(id));
         }
         if let Some(i) =
             (0..motion::TABS.len()).find(|&i| self.motion.button(i, &self.layout).contains(screen))
