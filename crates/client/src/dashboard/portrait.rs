@@ -94,7 +94,7 @@ impl Portrait {
         )?)?;
         if art.schema != 1
             || art.regions.len() > 320
-            || !(SIDE..=7 * SIDE).contains(&art.height)
+            || !(SIDE..=super::MAX_ART_ROWS).contains(&art.height)
             || !art.height.is_multiple_of(SIDE)
             || !art.regions.values().copied().all(|r| fits(r, art.height))
             || art.attachments.len() > 4
@@ -131,7 +131,14 @@ impl Portrait {
                 return Err("Missing skillset icon".into());
             }
         }
-        paint::life::validate(&art.regions)
+        let heating = catalog.values().any(|entry| {
+            entry
+                .details
+                .treatment
+                .as_ref()
+                .is_some_and(|t| t.warmth > 0)
+        });
+        paint::life::validate(&art.regions, heating)
             .map_err(|name| format!("Missing or malformed {name}"))?;
         let items = resolve_tiles(&art.regions, catalog)?;
         let mut parts = Vec::new();
@@ -280,6 +287,9 @@ impl Portrait {
     }
     pub fn has_life(&self) -> bool {
         self.art.regions.contains_key("life_health")
+    }
+    pub(super) fn optional_region(&self, name: &str) -> Option<Region> {
+        self.art.regions.get(name).copied()
     }
     pub fn region(&self, name: &str) -> Region {
         self.art.regions[name]

@@ -19,7 +19,6 @@ struct Snapshot {
 }
 impl Snapshot {
     fn vitals(&self) -> Vitals {
-        assert_eq!((self.vision, self.warmth), (0, 0));
         Vitals {
             health: self.health,
             food: self.food,
@@ -30,9 +29,11 @@ impl Snapshot {
             bleeding: self.bleeding,
             broken: self.broken,
             asphyxiating: false,
+            temperature: Default::default(),
         }
     }
     fn apply(&self, life: &mut Life) {
+        assert_eq!((self.vision, self.warmth), (0, 0));
         let v = life.vitals();
         let delta = |a, b| i16::from(a) - i16::from(b);
         life.apply(Effect {
@@ -148,11 +149,24 @@ fn local_baseline_use_outcomes() {
             c.id,
             c.quality
         );
+        assert_eq!(
+            (life.vision().remaining, life.warmth()),
+            (c.expected.after.vision, c.expected.after.warmth),
+            "id={} quality={}",
+            c.id,
+            c.quality
+        );
         assert_eq!(c.expected.used, 1);
         assert!(panel.using.is_none() && panel.state.item(item.id).is_none());
         assert_eq!(panel.sounds.events.len(), 1);
         seen.insert((item.kind, item.quality));
         count += 1;
     }
-    assert_eq!((count, seen.len()), (1352, 142 * 4));
+    let timed = panel.catalog[&1129].details.treatment.is_some();
+    let expected = if timed {
+        (1612, 155 * 4)
+    } else {
+        (1352, 142 * 4)
+    };
+    assert_eq!((count, seen.len()), expected);
 }

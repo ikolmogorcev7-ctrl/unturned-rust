@@ -33,7 +33,7 @@ def links(source, binding, model):
     return {"guid": source["guid"], "actions": actions}
 
 
-def bind(profile, catalog, bindings, held, warning):
+def bind(profile, catalog, bindings, held, warning, *, timed=False):
     sources = {i["id"]: i for i in catalog["items"]}
     models = {i["id"]: i for i in held["items"]}
     if (len(sources) != len(catalog["items"]) or len(models) != len(held["items"])
@@ -55,7 +55,7 @@ def bind(profile, catalog, bindings, held, warning):
         use = item["consumption"]
         details = row["details"]
         if (not use["remove_on_success"] or use["quantity"] != 1 or not use["can_equip"]
-                or effect["apply"] != "finish" or effect["vision"] or effect["warmth"]
+                or effect["apply"] != "finish" or (not timed and (effect["vision"] or effect["warmth"]))
                 or effect.get("explosion") or use["self_rewards"] or effect["experience"]):
             if details.get("treatment"):
                 raise ValueError(f"{kind}: partial action would omit effects")
@@ -71,7 +71,7 @@ def bind(profile, catalog, bindings, held, warning):
                 raise ValueError(f"{kind}: card and effect disagree for {key}")
         hand = binding["actions"]["Use"]
         action = {"action": hand["id"], "ticks": hand["ticks"]}
-        for key in ("energy", "oxygen", "virus", "disinfectant"):
+        for key in ("energy", "oxygen", "virus", "disinfectant", "vision", "warmth"):
             if effect[key]:
                 action[key] = effect[key]
         if item["audio"]["pitch"] == [1, 1]:

@@ -15,6 +15,9 @@ mod sounds;
 mod typeface;
 use crate::audio::{Cue, ItemEvent};
 
+// Dashboard pages, excluding the theme and the distance field appended to it.
+const MAX_ART_ROWS: u32 = 7 * crate::gesture_menu::theme::SIDE;
+
 use crate::{
     Args,
     character_cpu::{parse_generation, read_input},

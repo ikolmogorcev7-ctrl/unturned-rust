@@ -1,7 +1,7 @@
 //! PlayerLifeUI.cs:681–887 and 2064–2175 (SDK c8f74c43).
 //! Regions share the dashboard atlas. No textures are created during play.
 use super::*;
-use native_engine::life::Vitals;
+use native_engine::life::{Temperature, Vitals};
 
 const BARS: [(&str, [u8; 3]); 6] = [
     ("life_health", [191, 31, 31]),
@@ -21,8 +21,18 @@ const STATUS: [&str; 7] = [
     "life_asphyxiatingstatus",
 ];
 
+const TEMPERATURES: [(Temperature, &str); 6] = [
+    (Temperature::Warm, "life_warm"),
+    (Temperature::Cold, "life_cold"),
+    (Temperature::Covered, "life_covered"),
+    (Temperature::Freezing, "life_freezing"),
+    (Temperature::Burning, "life_burning"),
+    (Temperature::Acid, "life_acid"),
+];
+
 pub(in crate::dashboard) fn validate(
     regions: &BTreeMap<String, Region>,
+    heating_items: bool,
 ) -> Result<(), &'static str> {
     if regions.keys().any(|k| k.starts_with("life_")) {
         for (name, n) in BARS
@@ -31,6 +41,14 @@ pub(in crate::dashboard) fn validate(
             .chain(STATUS.map(|k| (k, 40)))
         {
             if regions.get(name).is_none_or(|r| r[2..] != [n, n]) {
+                return Err(name);
+            }
+        }
+    }
+    // A previous profile can contain all the original bars and no temperature art.
+    if heating_items || TEMPERATURES.iter().any(|(_, k)| regions.contains_key(*k)) {
+        for (_, name) in TEMPERATURES {
+            if regions.get(name).is_none_or(|r| r[2..] != [40, 40]) {
                 return Err(name);
             }
         }
@@ -66,6 +84,28 @@ fn visible(status: Vitals) -> [bool; 7] {
         status.oxygen == 0,
         status.oxygen > 0 && status.asphyxiating,
     ]
+}
+
+// Temperatures share one slot between injuries and hunger. Missing legacy
+// regions are skipped without leaving a gap or indexing a missing key.
+fn icons(stats: Vitals) -> impl Iterator<Item = &'static str> {
+    let v = visible(stats);
+    let temperature = TEMPERATURES
+        .into_iter()
+        .find_map(|(t, key)| (t == stats.temperature).then_some(key));
+    let active = |i: usize| v[i].then_some(STATUS[i]);
+    [
+        active(0),
+        active(1),
+        temperature,
+        active(2),
+        active(3),
+        active(4),
+        active(5),
+        active(6),
+    ]
+    .into_iter()
+    .flatten()
 }
 
 impl Canvas<'_> {
@@ -121,11 +161,11 @@ impl Canvas<'_> {
             );
         }
         let mut x = panel.x;
-        for (name, show) in STATUS.into_iter().zip(visible(stats)) {
-            if show {
+        for name in icons(stats) {
+            if let Some(region) = model.optional_region(name) {
                 let r = rect(x, panel.y - 60. * s, 50. * s, 50. * s);
                 self.panel(r, false);
-                self.image(inset(r, 5. * s), model.region(name), WHITE);
+                self.image(inset(r, 5. * s), region, WHITE);
                 x += 60. * s;
             }
         }
@@ -159,8 +199,43 @@ mod tests {
         v.oxygen = 0;
         assert_eq!(visible(v), [false, false, false, false, false, true, false]);
         let mut atlas = BTreeMap::new();
-        assert!(validate(&atlas).is_ok());
+        assert!(validate(&atlas, false).is_ok());
+        assert!(validate(&atlas, true).is_err());
         atlas.insert("life_health".into(), [1, 515, 20, 20]);
-        assert!(validate(&atlas).is_err());
+        assert!(validate(&atlas, false).is_err());
+    }
+
+    #[test]
+    fn one_temperature_between_injuries_and_hunger() {
+        let mut atlas = BTreeMap::new();
+        for (name, _) in BARS {
+            atlas.insert(name.to_owned(), [1, 515, 20, 20]);
+        }
+        for name in STATUS {
+            atlas.insert(name.to_owned(), [1, 515, 40, 40]);
+        }
+        assert!(validate(&atlas, false).is_ok());
+        assert!(validate(&atlas, true).is_err());
+        let mut v = Vitals {
+            bleeding: true,
+            broken: true,
+            food: 0,
+            ..Default::default()
+        };
+        assert_eq!(
+            icons(v).collect::<Vec<_>>(),
+            ["life_bleeding", "life_broken", "life_starved"]
+        );
+        for (temperature, name) in TEMPERATURES {
+            v.temperature = temperature;
+            assert_eq!(
+                icons(v).collect::<Vec<_>>(),
+                ["life_bleeding", "life_broken", name, "life_starved"]
+            );
+            atlas.insert(name.to_owned(), [1, 515, 40, 40]);
+        }
+        assert!(validate(&atlas, true).is_ok());
+        atlas.remove("life_cold");
+        assert_eq!(validate(&atlas, false), Err("life_cold"));
     }
 }

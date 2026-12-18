@@ -12,6 +12,8 @@ pub struct Consumable {
     pub virus: u8,
     pub disinfectant: u8,
     pub energy: u8,
+    pub vision: u8,
+    pub warmth: u32,
     pub oxygen: u8,
     pub bleeding: Option<bool>,
     pub broken: Option<bool>,
@@ -22,6 +24,7 @@ impl Life {
         if !self.alive() {
             return;
         }
+        self.dose(item.vision, item.warmth);
         let q = f32::from(quality.min(100));
         let scale = q / 100.;
         let food = ((f32::from(item.food) * scale) as u8).min(100 - self.stats.food);

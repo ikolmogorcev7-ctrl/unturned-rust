@@ -22,6 +22,10 @@ pub(super) struct Treatment {
     #[serde(default)]
     pub energy: u8,
     #[serde(default)]
+    pub vision: u8,
+    #[serde(default)]
+    pub warmth: u32,
+    #[serde(default)]
     pub oxygen: u8,
 }
 
@@ -76,6 +80,8 @@ impl Panel {
                 virus: t.virus,
                 disinfectant: t.disinfectant,
                 energy: t.energy,
+                vision: t.vision,
+                warmth: t.warmth,
                 oxygen: t.oxygen,
                 bleeding: d.bleeding.then_some(false),
                 broken: d.bones.then_some(false),
@@ -165,6 +171,17 @@ impl Primary {
         self.ready_frame = duration.map_or(u64::MAX, |ticks| {
             life.input_frame().saturating_add(Life::equip_frames(ticks))
         });
+    }
+
+    fn swap_held(&mut self, panel: &Panel, life: &Life) {
+        if self.held != self.secondary_held {
+            std::mem::swap(&mut self.held, &mut self.secondary_held);
+            self.primary_latched = false;
+            self.secondary_latched = false;
+            self.pending = None;
+            self.secondary_pending = None;
+            self.sample(panel, life);
+        }
     }
 
     fn sample(&mut self, panel: &Panel, life: &Life) {
@@ -262,6 +279,12 @@ impl Dashboard {
         }
     }
 
+    pub fn swap_held_buttons(&mut self, life: &Life) {
+        if let Some((panel, _)) = self.active.as_deref() {
+            self.primary.swap_held(panel, life);
+        }
+    }
+
     pub fn cancel_primary(&mut self) {
         self.primary.held = false;
         self.primary.pending = None;
@@ -324,6 +347,31 @@ mod tests {
         p.quick.selected = Some(2);
         p.in_hand = Some(2);
         p
+    }
+
+    #[test]
+    fn changed_mapping_tracks_physical_holds_without_stale_actions() {
+        let panel = setup(false);
+        let life = Life::default();
+        let mut p = Primary::default();
+        p.input(true, &panel, &life);
+        assert_eq!(p.pending, Some(2));
+        p.swap_held(&panel, &life);
+        assert_eq!((p.held, p.secondary_held), (false, true));
+        assert_eq!((p.pending, p.secondary_pending), (None, Some(2)));
+        p.swap_held(&panel, &life);
+        assert_eq!((p.pending, p.secondary_pending), (Some(2), None));
+        p.input(false, &panel, &life);
+        p.pending = None;
+        p.swap_held(&panel, &life);
+        assert!(
+            !p.held && !p.secondary_held && p.pending.is_none() && p.secondary_pending.is_none()
+        );
+        p.held = true;
+        p.secondary_held = true;
+        p.primary_latched = true;
+        p.swap_held(&panel, &life);
+        assert!(p.primary_latched && p.held && p.secondary_held);
     }
 
     fn advance(p: &mut Panel, life: &mut Life) {

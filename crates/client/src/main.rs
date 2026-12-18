@@ -23,6 +23,7 @@ mod renderer;
 mod scene;
 mod stance_controls;
 mod viewmodel;
+mod vision;
 
 use camera::{CameraHeight, CameraMotion, camera_overlaps_solids, eye_position};
 use character_capture::world::{Observer, Preview};
@@ -605,6 +606,7 @@ struct App {
     keys: HashSet<KeyCode>,
     player: Player,
     life: native_engine::life::Life,
+    vision: vision::VisionInput,
     motion_sound: MotionSoundTracker,
     motion_sound_errors: u64,
     playback: Option<audio::Playback>,
@@ -786,6 +788,8 @@ impl App {
             Player::spawn([0., 0., 10.])
         };
         self.life = Default::default();
+        self.vision.update(self.life.vision());
+        self.dashboard.cancel_primary();
         self.dashboard.update_vitals(self.life.vitals());
         self.stance_controls = Default::default();
         self.camera_motion = CameraMotion::new(self.player.position);
@@ -837,8 +841,9 @@ impl App {
                 jump: self.args.stance_smoke.is_none() && self.player_ticks == 30,
             }
         } else {
-            let forward = Vec3::new(self.yaw.sin(), 0., -self.yaw.cos());
-            let right = Vec3::new(self.yaw.cos(), 0., self.yaw.sin());
+            let forward =
+                Vec3::new(self.yaw.sin(), 0., -self.yaw.cos()) * self.vision.controls.forward;
+            let right = Vec3::new(self.yaw.cos(), 0., self.yaw.sin()) * self.vision.controls.right;
             let mut wish = Vec3::ZERO;
             for (key, direction) in [
                 (KeyCode::KeyW, forward),
@@ -875,8 +880,9 @@ impl App {
             } else if self.args.player_smoke {
                 if scripted_moving { 1. } else { 0. }
             } else {
-                u8::from(self.keys.contains(&KeyCode::KeyW)) as f32
-                    - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32
+                (u8::from(self.keys.contains(&KeyCode::KeyW)) as f32
+                    - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32)
+                    * self.vision.controls.forward
             },
         };
         let busy = self.dashboard.using_item();
@@ -973,6 +979,9 @@ impl App {
                 triangles: self.triangle_scene.as_ref(),
             },
         };
+        // This frame's input was sampled before Life. Observe expiry and
+        // a possible new dose separately, even on the same equipment frame.
+        let expired_swap = self.vision.update(self.life.vision());
         self.dashboard.advance_use(
             &mut self.life,
             self.player_ticks + 1,
@@ -980,6 +989,10 @@ impl App {
             Some(aim),
             self.preview.as_mut(),
         )?;
+        let dose_swap = self.vision.update(self.life.vision());
+        if expired_swap != dose_swap {
+            self.dashboard.swap_held_buttons(&self.life);
+        }
         self.dashboard.update_vitals(self.life.vitals());
         if !self.life.alive() {
             self.menu.close();
@@ -1130,16 +1143,16 @@ impl App {
             dt
         };
         if self.keys.contains(&KeyCode::ArrowLeft) {
-            self.yaw -= look_dt;
+            self.yaw -= look_dt * self.vision.controls.yaw;
         }
         if self.keys.contains(&KeyCode::ArrowRight) {
-            self.yaw += look_dt;
+            self.yaw += look_dt * self.vision.controls.yaw;
         }
         if self.keys.contains(&KeyCode::ArrowUp) {
-            self.pitch += look_dt;
+            self.pitch += look_dt * self.vision.controls.pitch;
         }
         if self.keys.contains(&KeyCode::ArrowDown) {
-            self.pitch -= look_dt;
+            self.pitch -= look_dt * self.vision.controls.pitch;
         }
         self.pitch = self.pitch.clamp(-1.569, 1.569);
         if self.args.player_smoke && !self.args.realtime_player_smoke {
@@ -1565,7 +1578,7 @@ impl ApplicationHandler for App {
                         self.capture_mouse(true);
                     }
                 } else if !pressed || !self.player.is_climbing() {
-                    if button == MouseButton::Left {
+                    if (button == MouseButton::Left) != self.vision.controls.swap {
                         self.dashboard.primary_button(pressed, &self.life);
                     } else {
                         self.dashboard.secondary_button(pressed, &self.life);
@@ -1680,8 +1693,9 @@ impl ApplicationHandler for App {
             && !self.dashboard.open()
             && let DeviceEvent::MouseMotion { delta } = event
         {
-            self.yaw += delta.0 as f32 * 0.002;
-            self.pitch = (self.pitch - delta.1 as f32 * 0.002).clamp(-1.569, 1.569);
+            self.yaw += delta.0 as f32 * 0.002 * self.vision.controls.yaw;
+            self.pitch = (self.pitch - delta.1 as f32 * 0.002 * self.vision.controls.pitch)
+                .clamp(-1.569, 1.569);
         }
     }
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
@@ -1935,6 +1949,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         -0.12
     };
     let mut app = App {
+        vision: vision::VisionInput::new(args.loot_seed.or_else(|| args.player_smoke.then_some(0))),
         args,
         world,
         simulator,

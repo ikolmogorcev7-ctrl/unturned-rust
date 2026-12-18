@@ -8,6 +8,16 @@ use std::path::Path;
 const BASE_SIZE: f32 = 12.;
 const ROWS: u32 = SIDE * 2;
 
+// One initial theme, the dashboard (including equipment), then two glyph
+// pages. Compute the offset from bounded full pages, before narrowing.
+fn glyph_top(bytes: usize) -> Option<u32> {
+    let page = (SIDE * SIDE * 4) as usize;
+    let count = bytes / page;
+    (bytes.is_multiple_of(page)
+        && (1..=1 + (crate::dashboard::MAX_ART_ROWS / SIDE) as usize).contains(&count))
+    .then(|| count as u32 * SIDE)
+}
+
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Metrics {
@@ -82,9 +92,8 @@ impl Font {
             32768,
             Some(parse_generation(key)?),
         )?)?;
-        let top = (theme.rgba.len() / (4 * SIDE as usize)) as u32;
-        // One more 512² page is shared by all textured equipment.
-        if !face.valid() || top + ROWS > 9 * SIDE {
+        let top = glyph_top(theme.rgba.len()).ok_or("Invalid dashboard page count")?;
+        if !face.valid() {
             return Err("Invalid dashboard font metrics".into());
         }
         let len = (SIDE * ROWS) as usize;
@@ -128,6 +137,16 @@ impl Font {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn theme_and_seven_art_pages_leave_space_for_both_glyph_pages() {
+        let page = (SIDE * SIDE * 4) as usize;
+        assert_eq!(glyph_top(page * 7), Some(SIDE * 7));
+        assert_eq!(glyph_top(page * 8).unwrap() + ROWS, SIDE * 10);
+        for size in [0, page - 1, page * 8 + 1, page * 9, usize::MAX] {
+            assert_eq!(glyph_top(size), None);
+        }
+    }
+
     #[test]
     fn rejects_missing_duplicate_or_out_of_bounds_glyphs_before_upload() {
         let mut face = Face {

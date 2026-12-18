@@ -2,6 +2,7 @@
 //! No private profile data or application window needed by regular CI.
 mod can;
 mod flask;
+mod timed;
 use super::*;
 use clap::Parser;
 use glam::Vec3;

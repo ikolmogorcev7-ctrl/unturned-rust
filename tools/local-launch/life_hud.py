@@ -13,6 +13,7 @@ from PIL import Image
 BARS = ("Health", "Food", "Water", "Virus", "Stamina", "Oxygen")
 STATUS = ("Bleeding", "Broken", "Starved", "Dehydrated", "Infected", "Drowned",
           "AsphyxiatingStatus")
+TEMPERATURE = ("Warm", "Cold", "Covered", "Freezing", "Burning", "Acid")
 SIDE = 512
 
 
@@ -33,8 +34,11 @@ def pack(source, icons, output):
             or len(pixels) != SIDE * art["height"] * 4 or art["height"] > 7 * SIDE):
         raise ValueError("Mismatched input dashboard")
     regions = art["regions"]
-    if any(key.startswith("life_") for key in regions):
-        raise ValueError("Use the profile before HUD packing")
+    existing = {key for key in regions if key.startswith("life_")}
+    base = STATUS + BARS
+    if existing and existing != {"life_" + name.lower() for name in base}:
+        raise ValueError("Partial or already upgraded HUD")
+    names = TEMPERATURE if existing else base + TEMPERATURE
     # Row bitsets make placement deterministic, including two texels of
     # clearance from other art for linear filtering.
     rows = [0] * art["height"]
@@ -47,7 +51,7 @@ def pack(source, icons, output):
 
     for r in regions.values():
         reserve(*r)
-    for name in STATUS + BARS:
+    for name in names:
         n = 20 if name in BARS else 40
         with Image.open(icons / (name + ".png")) as im:
             if im.size != (n, n) or im.mode != "RGBA" or im.getextrema()[3] != (0, 255):

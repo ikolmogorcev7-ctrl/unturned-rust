@@ -4,10 +4,12 @@
 mod clothing;
 mod consumable;
 mod damage;
+mod exposure;
 use crate::PlayerInput;
 pub use clothing::{Clothing, Protection, Region, Swipe};
 pub use consumable::{Consumable, WaterKind};
 pub use damage::{Bleeding, Cause, Hit, Impact};
+pub use exposure::{Exposure, HeatSource, Temperature, Vision};
 use serde::Serialize;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
@@ -21,6 +23,7 @@ pub struct Vitals {
     pub bleeding: bool,
     pub broken: bool,
     pub asphyxiating: bool,
+    pub temperature: Temperature,
 }
 
 impl Default for Vitals {
@@ -35,6 +38,7 @@ impl Default for Vitals {
             bleeding: false,
             broken: false,
             asphyxiating: false,
+            temperature: Temperature::None,
         }
     }
 }
@@ -59,6 +63,7 @@ pub struct Effect {
 pub struct Environment {
     pub breathability: f32,
     pub in_snow: bool,
+    pub exposure: Exposure,
 }
 
 impl Default for Environment {
@@ -66,6 +71,7 @@ impl Default for Environment {
         Self {
             breathability: 1.,
             in_snow: false,
+            exposure: Exposure::default(),
         }
     }
 }
@@ -104,6 +110,7 @@ pub struct Life {
     phase: u8,
     frame: u64,
     last: Times,
+    timers: exposure::Timers,
     sprinting: bool,
 }
 
@@ -311,6 +318,9 @@ impl Life {
                     s.oxygen += 1;
                 }
             }
+        }
+        if self.alive() {
+            self.advance_exposure(env);
         }
     }
 }

@@ -88,12 +88,21 @@ fn local_can_catalogue_excludes_partial_effects() {
         let profile: Profile = serde_json::from_slice(&bytes).unwrap();
         let (_, catalog) = profile.build().unwrap();
         assert_eq!(catalog.len(), 181);
+        let timed = catalog[&1129].details.treatment.is_some();
+        assert_eq!(
+            catalog[&1129].details.warmth_seconds(),
+            if timed { 20 } else { 0 }
+        );
+        assert_eq!(
+            catalog[&70].details.treatment.as_ref().map(|t| t.vision),
+            timed.then_some(10)
+        );
         assert_eq!(
             catalog
                 .values()
                 .filter(|e| e.details.treatment.is_some())
                 .count(),
-            142
+            if timed { 155 } else { 142 }
         );
         assert_eq!(
             catalog
@@ -102,7 +111,7 @@ fn local_can_catalogue_excludes_partial_effects() {
                 .count(),
             4
         );
-        for id in [70, 1129, 1510, 1706, 1931, 1975] {
+        for id in [1510, 1706, 1931, 1975] {
             assert!(catalog[&id].details.treatment.is_none());
         }
     }

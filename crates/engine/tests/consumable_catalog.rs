@@ -30,6 +30,8 @@ fn compare_immediate_effects_to_local_catalog() {
             virus: value("virus"),
             disinfectant: value("disinfectant"),
             energy: value("energy"),
+            warmth: fields["warmth"].as_str().unwrap_or("0").parse().unwrap(),
+            vision: value("vision"),
             oxygen: value("oxygen"),
             bleeding: (fields["bleeding_modifier"] == "Heal").then_some(false),
             broken: (fields["bones_modifier"] == "Heal").then_some(false),

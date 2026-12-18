@@ -25,9 +25,9 @@ class JoinUseTest(unittest.TestCase):
         self.profile = dict(catalog=[dict(definition=dict(id=5), details=self.details),
                                      dict(definition=dict(id=6), details={})])
 
-    def join(self):
+    def join(self, **kwargs):
         return bind(self.profile, dict(items=[self.source]), dict(items={'5': self.motion}),
-                    dict(items=[self.model]), 'warning')
+                    dict(items=[self.model]), 'warning', **kwargs)
 
     def test_self_use_preserves_clip_identity_and_ignores_disabled_aid(self):
         parts, pending = self.join()
@@ -51,6 +51,18 @@ class JoinUseTest(unittest.TestCase):
         self.source['consumption']['self_rewards'] = ['flag']
         self.assertEqual(self.join()[1], [5])
         self.details['treatment'] = dict(action='legacy')
+        with self.assertRaises(ValueError):
+            self.join()
+
+    def test_timed_actions_keep_both_clocks_and_still_require_rewards(self):
+        self.source['effects'].update(vision=20, warmth=75)
+        self.source['consumption']['self_rewards'] = ['bowl']
+        self.assertEqual(self.join(timed=True)[1], [5])
+        self.assertNotIn('treatment', self.details)
+        self.source['consumption']['self_rewards'] = []
+        self.assertEqual(self.join(timed=True)[1], [])
+        self.assertEqual(self.details['treatment']['vision'], 20)
+        self.assertEqual(self.details['treatment']['warmth'], 75)
         with self.assertRaises(ValueError):
             self.join()
 

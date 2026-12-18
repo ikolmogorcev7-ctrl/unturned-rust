@@ -23,6 +23,12 @@ pub(super) struct Details {
     pub refill: Option<refill::Actions>,
 }
 impl Details {
+    pub(super) fn warmth_seconds(&self) -> u32 {
+        self.treatment
+            .as_ref()
+            .map_or(0, |t| (t.warmth as f32 / 12.5).round_ties_even() as u32)
+    }
+
     // The automatic English card sorts within the beneficial and harmful
     // groups. It shows definition values, never the projected change.
     pub(super) fn stats(&self, quality: u8) -> impl Iterator<Item = (&str, u8, bool)> {
@@ -85,6 +91,8 @@ impl Details {
                     || t.virus > 0
                     || t.disinfectant > 0
                     || t.energy > 0
+                    || t.vision > 0
+                    || t.warmth > 0
                     || t.oxygen > 0)
         }) && self.spoilage_warning.as_ref().is_none_or(|s| {
             !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)

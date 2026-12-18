@@ -114,6 +114,11 @@ impl Canvas<'_> {
             let mut water = item.water;
             water.take_drink(flask.clean_water)
         });
+        let seconds = d.warmth_seconds();
+        if seconds > 0 && line.y + line.height <= info.y + info.height {
+            self.shaded(line, &format!("Provides Warmth: {seconds} s"), font, 1., 0.);
+            line.y += 15. * s;
+        }
         let effects = drink
             .into_iter()
             .flat_map(|e| {

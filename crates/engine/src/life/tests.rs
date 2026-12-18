@@ -9,7 +9,7 @@ fn ticks(l: &mut Life, n: usize, sprint: bool, submerged: bool) {
             },
             Environment {
                 breathability: if submerged { -1. } else { 1. },
-                in_snow: false,
+                ..Default::default()
             },
         );
         l.finish_tick(input.sprint, false, None);

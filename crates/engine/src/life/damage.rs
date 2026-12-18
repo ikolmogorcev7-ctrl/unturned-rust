@@ -13,6 +13,8 @@ pub enum Cause {
     Animal,
     Vehicle,
     Fire,
+    Acid,
+    Freezing,
     Other,
 }
 

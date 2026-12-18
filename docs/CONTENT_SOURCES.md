@@ -10,6 +10,8 @@
 
 Для [частей предмета](reports/2026-12-18-consumables.md#движение-частей-предмета--после-8b4b1933) сопоставить catalog.json из CONTENT-051, bindings.json из сборки рук и held.json из [GPU-050](agents/agent-3/GPU-050.md). Например, для №13 проверить RightHook, экземпляр 13, Equip_24 и Use_27 по PathID, затем пройти от модели к частям LOD0. Порядок вершин для контроля брать из [GPU-051](agents/agent-3/GPU-051.md). Статичная форма на земле остаётся отдельной.
 
+Для [тепла и зрения](reports/2026-12-18-consumables.md#тепло-и-зрение--после-6d8f1aff) проверить поля Warmth и Vision в определениях, UseableConsumeable.cs 399–466, PlayerLife.cs 1266–1279, 1333–1348, 1383–1404, 2058–2070 и 2187–2364. Ввод проверять по onVisionUpdated в PlayerMovement, PlayerLook и PlayerEquipment. Значки Warm, Cold, Covered, Freezing, Burning и Acid брать из coremasterbundle/ui/player/icons/playerlife. Для карточки единицы переводятся в секунды по ItemConsumeableAsset.cs 221–225.
+
 ## Корни
 
 | Обозначение | Путь | Назначение |
