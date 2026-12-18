@@ -31,6 +31,9 @@ use std::{
 };
 use typeface::Font;
 
+// The two 181-definition profiles with baseline actions measure 82,531 bytes.
+const MAX_INVENTORY_BYTES: usize = 96 * 1024;
+
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 enum Icon {
@@ -682,8 +685,12 @@ impl Dashboard {
                 .as_deref()
                 .ok_or("Inventory requires SHA-256")?,
         )?;
-        let mut profile: Profile =
-            serde_json::from_slice(&read_input(path, "inventory", 65536, Some(digest))?)?;
+        let mut profile: Profile = serde_json::from_slice(&read_input(
+            path,
+            "inventory",
+            MAX_INVENTORY_BYTES,
+            Some(digest),
+        )?)?;
         let key = parse_generation(&profile.font_sha256)?;
         let schema = profile.schema;
         let art = profile.art_sha256.take();
@@ -760,6 +767,23 @@ impl Dashboard {
                     })
                 {
                     return Err("Equipment does not match usable catalog".into());
+                }
+                for model in &db.models {
+                    if let Some(parts) = &model.parts {
+                        use crate::held_parts::Action;
+                        let details = &panel.catalog[&model.kind].details;
+                        if details
+                            .treatment
+                            .as_ref()
+                            .is_some_and(|t| !parts.matches(Action::Use, &t.action))
+                            || details.refill.as_ref().is_some_and(|clips| {
+                                !parts.matches(Action::Use, &clips.drink.action)
+                                    || !parts.matches(Action::Refill, &clips.refill.action)
+                            })
+                        {
+                            return Err("Item use and held parts disagree".into());
+                        }
+                    }
                 }
                 Some(db)
             } else {

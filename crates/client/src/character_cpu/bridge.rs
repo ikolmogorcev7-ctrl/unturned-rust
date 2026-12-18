@@ -263,6 +263,14 @@ impl CaptureMesh {
         )
     }
 
+    /// The actual interpolated overlay phase, also used by attachment_scale.
+    pub(crate) fn overlay_phase(&self) -> Option<(usize, f32)> {
+        match &self.output {
+            MeshOutput::Ground(player) => player.overlay_phase(),
+            _ => None,
+        }
+    }
+
     pub(crate) fn attachment_scale(&self, node: usize) -> Result<[f32; 3]> {
         match &self.output {
             MeshOutput::Ground(player) => player.attachment_scale(node),

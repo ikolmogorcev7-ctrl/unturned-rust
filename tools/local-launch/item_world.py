@@ -5,6 +5,8 @@ import hashlib
 import json
 from pathlib import Path
 
+INVENTORY_LIMIT = 96 * 1024
+
 
 def checked(path, digest, limit):
     with path.open("rb") as f:
@@ -89,7 +91,7 @@ def build(base, inventory_sha256, source, files_sha256, font, font_sha256, targe
             raise ValueError(f"{name}: wrong length")
         return data
 
-    profile = json.loads(checked(base / "inventory.json", inventory_sha256, 64 * 1024))
+    profile = json.loads(checked(base / "inventory.json", inventory_sha256, INVENTORY_LIMIT))
     ground = json.loads(checked(base / "ground.json", profile["ground_sha256"], 4 * 1024**2))
     tile = asset("ground.rgba", 512**2 * 4)
     if len(tile) != 512**2 * 4:
@@ -106,7 +108,7 @@ def build(base, inventory_sha256, source, files_sha256, font, font_sha256, targe
         raise ValueError("item name missing from dashboard font")
     raw = encode(scene, 4 * 1024**2)
     info.update(ground_sha256=hashlib.sha256(raw).hexdigest(), distance_font_sha256=font_sha256)
-    inventory = encode(info, 64 * 1024)
+    inventory = encode(info, INVENTORY_LIMIT)
     target.mkdir(parents=True, exist_ok=False)
     for name, blob in (("ground.rgba", tile), ("ground.json", raw), ("glyphs.r8", atlas),
                        ("glyphs.json", metrics), ("inventory.json", inventory)):

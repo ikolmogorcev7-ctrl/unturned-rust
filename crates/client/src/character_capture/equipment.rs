@@ -1,5 +1,6 @@
 //! Rigid equipment is addressed by inventory kind and animation action.
 //! Authoring coordinates are right handed, in meters relative to a rig joint.
+mod motion;
 use super::{CaptureMesh, Result, outfit::Attachment};
 use native_engine::{
     inventory::{DefinitionId, ItemId},
@@ -12,6 +13,7 @@ use serde::Deserialize;
 pub(crate) struct Bank {
     pub schema: u8,
     pub models: Vec<Model>,
+    held_sha256: Option<String>,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -20,6 +22,7 @@ pub(crate) struct Model {
     pub action: String,
     pub shape: Attachment,
     pub hand: Socket,
+    pub parts: Option<motion::Parts>,
     pub sprint: Option<[String; 2]>,
     pub stow: [Option<Socket>; 2],
 }
@@ -66,6 +69,7 @@ pub(crate) struct Gear {
     pub active: Loadout,
     pub models: Vec<Model>,
     pub hand_indices: Vec<u32>,
+    motion: Option<motion::Motion>,
 }
 impl Model {
     pub fn copies(&self) -> usize {
@@ -75,8 +79,10 @@ impl Model {
 impl Bank {
     pub fn validate(&self, mesh: &CaptureMesh) -> Result<()> {
         // Keep the fixed position stream within 96 KiB beyond clothing.
-        if self.schema != 1
-            || self.models.is_empty()
+        if !matches!(
+            (self.schema, self.held_sha256.is_some()),
+            (1, false) | (2, true)
+        ) || self.models.is_empty()
             || self.models.len() > 256
             || self
                 .models
@@ -136,6 +142,30 @@ impl Bank {
     }
 }
 impl Gear {
+    pub(super) fn install(
+        &mut self,
+        mut bank: Bank,
+        profile: &std::path::Path,
+        slot: impl Fn(&str) -> Result<(usize, u32)>,
+    ) -> Result<()> {
+        self.motion = motion::Motion::bind(&mut bank, profile, slot)?;
+        self.models = bank.models;
+        Ok(())
+    }
+
+    pub(super) fn sample_parts(&mut self, phase: Option<(usize, f32)>) -> Result<()> {
+        if let Some(motion) = &self.motion
+            && let Some((_, kind)) = self.active.held
+            && let Some(model) = self
+                .models
+                .iter_mut()
+                .find(|m| m.kind == kind && m.parts.is_some())
+        {
+            motion.sample(model, phase)?;
+        }
+        Ok(())
+    }
+
     /// Hand geometry precedes holsters in the index stream. A weapon present
     /// twice has two independent holsters. Only the drawn instance leaves its slot.
     pub fn placements(&self, hands: bool) -> impl Iterator<Item = (&Model, Option<Socket>)> {

@@ -1,5 +1,6 @@
 //! Opt-in end-to-end check with the local launch kit and a real audio output.
 //! No private profile data or application window needed by regular CI.
+mod can;
 mod flask;
 use super::*;
 use clap::Parser;
@@ -346,7 +347,7 @@ fn local_consumable_ground_and_font() {
         assert!(glyph.distance_scale > 0.);
         assert_eq!(glyph.region[2..], [63, 86]);
         let path = dir.join(format!("extended-{name}/inventory.json"));
-        let data = read_input(&path, "test catalogue", 65536, None).unwrap();
+        let data = read_input(&path, "test catalogue", MAX_INVENTORY_BYTES, None).unwrap();
         let profile: Profile = serde_json::from_slice(&data).unwrap();
         let key = profile.ground_sha256.clone().unwrap();
         let (state, catalog) = profile.build().unwrap();

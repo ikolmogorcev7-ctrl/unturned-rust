@@ -235,6 +235,10 @@ impl Player {
         Ok(())
     }
 
+    pub(in crate::character_cpu::bridge) fn overlay_phase(&self) -> Option<(usize, f32)> {
+        self.last.gesture
+    }
+
     pub(in crate::character_cpu::bridge) fn attachment_scale(
         &self,
         node: usize,

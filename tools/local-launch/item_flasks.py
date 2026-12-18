@@ -4,7 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from item_world import checked, encode, indexed
+from item_world import INVENTORY_LIMIT, checked, encode, indexed
 
 
 def bind(inventory, ground, reference, bindings):
@@ -57,14 +57,14 @@ def bind(inventory, ground, reference, bindings):
 
 
 def build(base, inventory_sha256, cases, cases_sha256, bindings, bindings_sha256, target):
-    inventory = json.loads(checked(base / "inventory.json", inventory_sha256, 64 * 1024))
+    inventory = json.loads(checked(base / "inventory.json", inventory_sha256, INVENTORY_LIMIT))
     ground = json.loads(checked(base / "ground.json", inventory["ground_sha256"], 4 * 1024**2))
     reference = json.loads(checked(cases, cases_sha256, 1024**2))
     hand = json.loads(checked(bindings, bindings_sha256, 256 * 1024))
     count = bind(inventory, ground, reference, hand)
     raw = encode(ground, 4 * 1024**2)
     inventory["ground_sha256"] = hashlib.sha256(raw).hexdigest()
-    data = encode(inventory, 64 * 1024)
+    data = encode(inventory, INVENTORY_LIMIT)
     target.mkdir(parents=True, exist_ok=False)
     (target / "ground.json").write_bytes(raw)
     (target / "inventory.json").write_bytes(data)

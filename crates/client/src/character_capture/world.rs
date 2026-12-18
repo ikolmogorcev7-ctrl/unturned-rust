@@ -5,6 +5,8 @@ mod action_probe;
 #[cfg(test)]
 mod contact_probe;
 mod gestures;
+#[cfg(test)]
+mod held_probe;
 use gestures::PoseControls;
 mod inputs;
 use super::{
@@ -189,6 +191,7 @@ impl Preview {
         &mut self,
         source: outfit::Clothing,
         bank: Option<super::equipment::Bank>,
+        profile: &std::path::Path,
     ) -> Result<()> {
         let mut gear = super::equipment::Gear::default();
         if let Some(bank) = bank {
@@ -205,7 +208,10 @@ impl Preview {
                     }
                 }
             }
-            gear.models = bank.models;
+            gear.install(bank, profile, |id| {
+                let index = controls.action_slot(id)?;
+                Ok((index, controls.layer.duration(index)))
+            })?;
         }
         self.outfit = Some(
             self.surface
@@ -691,6 +697,13 @@ impl Preview {
             blend.sample(&mut self.mesh, self.controls.as_ref(), hands, ticks, alpha)?;
         } else {
             self.mesh.sample_pose(ticks, alpha)?;
+        }
+        if let Some(o) = &mut self.outfit {
+            let phase = self.mesh.overlay_phase().and_then(|(slot, time)| {
+                let owner = self.controls.as_ref()?.layer.action_owner(slot)?;
+                Some((owner, time))
+            });
+            o.gear.sample_parts(phase)?;
         }
         Ok(())
     }

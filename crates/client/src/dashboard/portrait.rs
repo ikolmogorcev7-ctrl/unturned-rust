@@ -207,6 +207,7 @@ impl Portrait {
                 face_origin: theme.face_origin,
             },
             bank,
+            path,
         )?;
         Ok(Self {
             ground_models,
