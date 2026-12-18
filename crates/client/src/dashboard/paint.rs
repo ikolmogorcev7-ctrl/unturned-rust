@@ -135,21 +135,37 @@ impl Canvas<'_> {
         }
     }
     fn shaded(&mut self, r: Rect, msg: &str, ink: Ink, zoom: f32, align: f32) {
+        self.shaded_run(r, msg, ink, zoom, align, TextStyle::default());
+    }
+    fn shaded_run(
+        &mut self,
+        r: Rect,
+        msg: &str,
+        ink: Ink,
+        zoom: f32,
+        align: f32,
+        style: TextStyle,
+    ) {
+        let scale = self.s * zoom;
+        let gaps = msg.chars().count().saturating_sub(1);
+        let width = self.font.width(msg, scale) + style.tracking * gaps as f32;
+        let x = r.x + (r.width - width).max(0.) * align;
         let start = self.list.len();
-        self.text(
+        self.glyphs(
             Rect {
-                y: r.y + self.font.shadow_y * self.s * zoom,
+                y: r.y + self.font.shadow_y * scale,
                 ..r
             },
             msg,
             [0., 0., 0., 0.75],
-            zoom,
-            align,
+            scale,
+            x,
+            style,
         );
         for packet in &mut self.list[start..] {
             packet[16] = self.font.shadow_expand.to_bits();
         }
-        self.text(r, msg, ink, zoom, align);
+        self.glyphs(r, msg, ink, scale, x, style);
     }
     fn title(&mut self, r: Rect, msg: &str, ink: Ink) {
         let zoom = if r.height >= 45. * self.s || (r.height - 22. * self.s).abs() < 0.1 {

@@ -8,7 +8,7 @@ fn ticks(l: &mut Life, n: usize, sprint: bool, submerged: bool) {
                 ..Default::default()
             },
             Environment {
-                submerged,
+                breathability: if submerged { -1. } else { 1. },
                 in_snow: false,
             },
         );
@@ -125,6 +125,9 @@ fn injury_respects_threshold_and_prevents_jump_and_sprint_until_recovery() {
     assert!(l.stats.broken && l.stats.bleeding);
     until(&mut l, 751);
     assert!(!l.stats.broken && !l.stats.bleeding);
+    assert_eq!(l.stats.health, 9);
+    until(&mut l, 752);
+    assert_eq!(l.stats.health, 10);
     let i = l.begin_tick(raw, Environment::default());
     assert!(i.jump && i.sprint);
 }
@@ -266,4 +269,29 @@ fn measured_controller_landings_trigger_once_without_sound_or_renderer() {
         assert_eq!(l.vitals().broken, injury);
         assert_eq!(l.vitals().health < 100, injury);
     }
+}
+
+#[test]
+fn altitude_delays_oxygen_and_neutral_air_preserves_the_previous_flag() {
+    let mut l = Life::default();
+    for (n, height, oxygen, warning) in [
+        (2, 989., 100, true),
+        (3, 989., 99, true),
+        (4, 512., 99, true),
+        (5, 35., 100, false),
+    ] {
+        l.frame = n;
+        l.simulate(Environment::from_height(height, 0.));
+        assert_eq!((l.stats.oxygen, l.stats.asphyxiating), (oxygen, warning));
+    }
+    l.apply(Effect {
+        oxygen: -5,
+        ..Default::default()
+    });
+    for (n, oxygen) in [(6, 95), (7, 95), (8, 96)] {
+        l.frame = n;
+        l.simulate(Environment::from_height(35., 0.));
+        assert_eq!(l.stats.oxygen, oxygen);
+    }
+    assert_eq!(Environment::from_height(35., 36.), Environment::default());
 }

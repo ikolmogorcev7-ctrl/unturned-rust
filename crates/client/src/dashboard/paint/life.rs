@@ -107,7 +107,18 @@ impl Canvas<'_> {
                     0.,
                 );
             }
-            self.shaded(b, &format!("{value}%"), WHITE, 1., 0.5);
+            // GlazierUtils_uGUI.GetCharacterSpacing: 10 hundredths of an em.
+            self.shaded_run(
+                b,
+                &format!("{value}%"),
+                WHITE,
+                1.,
+                0.5,
+                TextStyle {
+                    tracking: 12. * 0.10 * s,
+                    ..Default::default()
+                },
+            );
         }
         let mut x = panel.x;
         for (name, show) in STATUS.into_iter().zip(visible(stats)) {

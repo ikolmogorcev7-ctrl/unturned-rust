@@ -851,8 +851,11 @@ impl App {
                 jump: std::mem::take(&mut self.jump_pending) || self.keys.contains(&KeyCode::Space),
             }
         };
-        // The current static Tutorial scene supplies no underwater or snow volumes.
-        let input = self.life.begin_tick(input, Default::default());
+        // Tutorial enables legacy oxygen height with default water elevation 0.
+        // Imported static geometry currently supplies no water or weather volumes.
+        let environment =
+            native_engine::life::Environment::from_height(self.player.position[1], 0.);
+        let input = self.life.begin_tick(input, environment);
         let previous = self.player.position;
         let grounded = self.player.grounded;
         let was_climbing = self.player.is_climbing();

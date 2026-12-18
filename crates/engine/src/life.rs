@@ -47,10 +47,33 @@ pub struct Effect {
     pub broken: Option<bool>,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+/// Resolved by the world before each step. Water and oxygen volumes
+/// can override the height rule. Zero breathability preserves the old flag.
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Environment {
-    pub submerged: bool,
+    pub breathability: f32,
     pub in_snow: bool,
+}
+
+impl Default for Environment {
+    fn default() -> Self {
+        Self {
+            breathability: 1.,
+            in_snow: false,
+        }
+    }
+}
+
+impl Environment {
+    /// PlayerLife.SimulateOxygenFrame on Survival maps using legacy height.
+    pub fn from_height(y: f32, water: f32) -> Self {
+        const LEVEL_HEIGHT: f32 = 1024.;
+        let height = ((y - water) / (LEVEL_HEIGHT - water)).clamp(0., 1.);
+        Self {
+            breathability: 1. - 2. * height,
+            ..Default::default()
+        }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -244,17 +267,25 @@ impl Life {
         if s.stamina < 100 && now - t.tire > 32 && due(now, &mut t.rest, 1) {
             s.stamina += 1;
         }
-        s.asphyxiating = env.submerged;
-        if env.submerged {
+        let air = env.breathability.clamp(-1., 1.);
+        if air < 0. {
+            s.asphyxiating = true;
             if s.oxygen > 0 {
-                if due(now, &mut t.suffocate, 1) {
+                let interval = 1 + ((1. + air) * 10.).ceil() as u64;
+                if due(now, &mut t.suffocate, interval) {
                     s.oxygen -= 1;
                 }
             } else if due(now, &mut t.suffocate, 10) {
                 s.health = s.health.saturating_sub(10);
             }
-        } else if s.oxygen < 100 && due(now, &mut t.breath, 1) {
-            s.oxygen += 1;
+        } else if air > 0. {
+            s.asphyxiating = false;
+            if s.oxygen < 100 {
+                let interval = 1 + ((1. - air) * 10.).ceil() as u64;
+                if due(now, &mut t.breath, interval) {
+                    s.oxygen += 1;
+                }
+            }
         }
     }
 }
