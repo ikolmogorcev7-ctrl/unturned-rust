@@ -99,13 +99,30 @@ impl Canvas<'_> {
             self.shaded(line, &format!("{label}: {percent}%"), GOLD, 1., 0.);
             line.y += 27. * s;
         }
-        for (label, value) in [
-            ("Restores Water: ", d.water),
-            ("Restores Health: ", d.health),
-            ("Restores Food: ", d.food),
-        ] {
-            if value != 0 {
-                self.shaded(line, label, gray, 1., 0.);
+        let font = portrait::ink([230, 230, 230]);
+        let bad = portrait::ink([191, 31, 31]);
+        for (label, value, harmful) in d.stats(p.state.item(id).unwrap().quality) {
+            let tint = if harmful { bad } else { font };
+            if line.y + line.height > info.y + info.height {
+                break;
+            }
+            if value == 0 {
+                // Non-numeric status lines, including a long localized warning.
+                let mut rest = label;
+                while !rest.is_empty() && line.y + line.height <= info.y + info.height {
+                    let mut end = rest.len();
+                    while end > 0 && self.font.width(&rest[..end], s) > line.width {
+                        end = rest[..end].rfind(' ').unwrap_or(0);
+                    }
+                    if end == 0 {
+                        break;
+                    }
+                    self.shaded(line, &rest[..end], tint, 1., 0.);
+                    rest = rest[end..].trim_start();
+                    line.y += 15. * s;
+                }
+            } else {
+                self.shaded(line, label, font, 1., 0.);
                 let advance = self.font.width(label, s);
                 self.shaded(
                     Rect {
@@ -114,20 +131,11 @@ impl Canvas<'_> {
                         ..line
                     },
                     &value.to_string(),
-                    GOLD,
+                    tint,
                     1.,
                     0.,
                 );
-                line.y += 16. * s;
-            }
-        }
-        for (enabled, label) in [
-            (d.bleeding, "Stops Bleeding"),
-            (d.bones, "Heals Broken Bones"),
-        ] {
-            if enabled && line.y + line.height <= info.y + info.height {
-                self.shaded(line, label, gray, 1., 0.);
-                line.y += 16. * s;
+                line.y += 15. * s;
             }
         }
         for (b, action) in card.buttons.into_iter().zip(p.actions(id)) {

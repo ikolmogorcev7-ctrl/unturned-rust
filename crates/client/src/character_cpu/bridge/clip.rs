@@ -25,7 +25,8 @@ use serde_json::{Value, json};
 use std::marker::PhantomData;
 use walk::Walk;
 
-pub(in crate::character_cpu) const MAX_BYTES: usize = 64 * 1024;
+// The stock 178-tick drink uses 67,234 bytes. Keep track and key caps unchanged.
+pub(in crate::character_cpu) const MAX_BYTES: usize = 68 * 1024;
 
 // Derived struct deserializers also accept positional tuples. Require
 // named records so swapped fields cannot silently change the target.

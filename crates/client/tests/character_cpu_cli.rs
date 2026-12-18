@@ -589,10 +589,14 @@ fn joint_clip_is_bounded_generation_locked_and_validated_before_the_window() {
     );
     assert!(failure(run("."), 1).contains("regular file"));
     assert!(failure(run(name), 1).contains("Inspecting character clip"));
-    for length in [0, 65537] {
+    const LIMIT: usize = 68 * 1024;
+    for length in [0, LIMIT + 1] {
         fs::write(&path, vec![b' '; length]).unwrap();
         assert!(failure(run(name), 1).contains("clip file length"));
     }
+    // At the limit the parser must read the file and reject its syntax.
+    fs::write(&path, vec![b' '; LIMIT]).unwrap();
+    assert!(failure(run(name), 1).contains("Invalid joint clip"));
 
     let track = json!({"node":1,"channel":"tx","keys":[[0,0,0,0],[4,2,0,0],[8,0,0,0]]});
     let valid =

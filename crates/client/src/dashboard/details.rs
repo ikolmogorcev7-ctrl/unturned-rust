@@ -18,15 +18,64 @@ pub(super) struct Details {
     pub food: u8,
     pub bleeding: bool,
     pub bones: bool,
+    pub spoilage_warning: Option<String>,
     pub treatment: Option<medical::Treatment>,
 }
 impl Details {
+    // The automatic English card sorts within the beneficial and harmful
+    // groups. It shows definition values, never the projected change.
+    pub(super) fn stats(&self, quality: u8) -> impl Iterator<Item = (&str, u8, bool)> {
+        let t = self.treatment.as_ref();
+        let mold = quality < 50 && (self.food > 0 || self.water > 0);
+        [
+            ("Fixes bones.", 0, false, self.bones),
+            ("Stops bleeding.", 0, false, self.bleeding),
+            ("Restores Food: ", self.food, false, false),
+            ("Restores Health: ", self.health, false, false),
+            (
+                "Restores Immunity: ",
+                t.map_or(0, |t| t.disinfectant),
+                false,
+                false,
+            ),
+            ("Restores Oxygen: ", t.map_or(0, |t| t.oxygen), false, false),
+            (
+                "Restores Stamina: ",
+                t.map_or(0, |t| t.energy),
+                false,
+                false,
+            ),
+            ("Restores Water: ", self.water, false, false),
+            (
+                self.spoilage_warning.as_deref().unwrap_or(""),
+                0,
+                true,
+                mold,
+            ),
+            ("Infection Damage: ", t.map_or(0, |t| t.virus), true, false),
+        ]
+        .into_iter()
+        .filter_map(|(label, value, bad, enabled)| {
+            (!label.is_empty() && (value > 0 || enabled)).then_some((label, value, bad))
+        })
+    }
+
     pub fn valid(&self) -> bool {
         self.treatment.as_ref().is_none_or(|t| {
             self.usable
                 && !t.action.is_empty()
                 && t.ticks > 0
-                && (self.health > 0 || self.bleeding || self.bones)
+                && (self.health > 0
+                    || self.bleeding
+                    || self.bones
+                    || self.food > 0
+                    || self.water > 0
+                    || t.virus > 0
+                    || t.disinfectant > 0
+                    || t.energy > 0
+                    || t.oxygen > 0)
+        }) && self.spoilage_warning.as_ref().is_none_or(|s| {
+            !s.trim().is_empty() && s.len() <= 256 && !s.chars().any(char::is_control)
         }) && self.fill_label.as_ref().is_none_or(|s| {
             !s.trim().is_empty() && s.len() <= 32 && !s.chars().any(char::is_control)
         }) && self.category.len() <= 32
@@ -78,6 +127,11 @@ impl QuickSlots {
             }
         }
         self.items[index] = Some(id);
+    }
+    pub(super) fn replace_consumed(&mut self, spent: ItemId, replacement: ItemId) {
+        if let Some(index) = self.items.iter().position(|v| *v == Some(spent)) {
+            self.assign(index, replacement);
+        }
     }
     pub fn clear(&mut self, index: usize) {
         self.items[index] = None;
@@ -245,5 +299,40 @@ impl CardAction {
             Self::Equip => "Equip",
             Self::Dequip => "Dequip",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn card_order_and_mold_follow_the_definition_even_when_the_penalty_rounds_to_zero() {
+        let mut d = Details {
+            food: 55,
+            health: 10,
+            spoilage_warning: Some("warning".into()),
+            ..Default::default()
+        };
+        assert_eq!(
+            d.stats(49).collect::<Vec<_>>(),
+            [
+                ("Restores Food: ", 55, false),
+                ("Restores Health: ", 10, false),
+                ("warning", 0, true)
+            ]
+        );
+        assert_eq!(d.stats(50).count(), 2);
+        d.food = 0;
+        d.health = 75;
+        d.bones = true;
+        d.bleeding = true;
+        assert_eq!(
+            d.stats(0).collect::<Vec<_>>(),
+            [
+                ("Fixes bones.", 0, false),
+                ("Stops bleeding.", 0, false),
+                ("Restores Health: ", 75, false)
+            ]
+        );
     }
 }

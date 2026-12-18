@@ -228,6 +228,12 @@ python -B tools/local-launch/test_item_colliders.py
 
 Урон и броня в том же SDK, Tools/DamageTool.cs 332–464 и 469–580, Player/Player.cs 1989–1999, Zombies/Zombie.cs 2504–2673, Useable/UseableGun.cs 2013. Взрыв использует среднее четырёх коэффициентов защиты и квадрат отношения расстояния к радиусу. У обычной атаки область тела определяет защищающую одежду. Пример свежих Tee Black и Vest Spec Ops даёт множители 0,9505 и 0,6535 после первого износа. У зомби особый порядок выбора одного слоя и целая треть рассчитанного удара по иммунитету.
 
+## Расходники · 18 декабря 2026
+
+В локальном `<Port>/agents/agent-2/outputs/consumables-051/` лежат `catalog.json` (SHA-256 `f0545516c739dc4c7801c731724961ab3b37b774ec796e284951d816c0b336b9`) и `interface.json` (`b923a454648d7bbb78ae74b38bfcca1ba6642bc567db63d2f8698aa1ddf37f0f`). Найти ID в `items`, затем клип по `clips[str(path_id)]`, звуки по `sounds[audio.use]` и `inventory_audio[audio.inventory]`. Для карточки №13 использовать `by_id["13"]`, для GUID — `by_id[by_guid[guid]]`. Исключения и сценарии находятся в `exceptions.json` и `live.md`. У банки №13 модель для рук отличается от предмета на земле. Узлы и контрольные позы проверены отдельно в `<Port>/agents/agent-3/outputs/can-048/`.
+
+В SDK сверить `UseableConsumeable.cs` 399–490, `ItemConsumeableAsset.cs` 168–258 и 300, `UseableRefill.cs` 468–655 и `ItemRefillAsset.cs` 373–399. Замена предмета после использования проверяется по `PlayerEquipment.cs` 2058–2082 и `PlayerInventory.cs` 252–274, 354–388. Для предупреждения используется `<Game>/Localization/English/Player/PlayerDashboardInventory.dat`. [Результаты и границы проверки](reports/2026-12-18-consumables.md).
+
 ## Оружие, режимы и эффекты выстрела · 18 декабря 2026
 
 Это сверка данных перед боевой системой. Стрельба в прототипе ещё не реализована. Локально выполнить `python -B tools/local-launch/weapon_audit.py <Bundles/Items> <ExportedProject/Assets/coremasterbundle>`. Перенаправлять результат за пределы Git. Нужна также соседняя папка Bundles/Spawns/Items. Повторный запуск дал идентичный JSON. Срез штатных определений без Workshop, Pro и карт содержит 61 Gun, 59 Magazine, 48 Sight, 5 Tactical, 3 Grip и 14 Barrel. Две проверки по спискам и по пересечению множеств совпали для 7 869 пар, включая 2 542 формально совместимые. Это список типов, без гарантии появления в добыче. Записи без локализованного названия, включая встроенные детали, сохранены отдельно от вопроса их доступности. У трёх турелей 1300, 1394, 1471 нет крепления Magazine в Item. Их модель в машине проверять отдельно.

@@ -19,7 +19,7 @@ pub(crate) enum Cue {
     World(Vec3),
     Wear,
     Equip,
-    Use,
+    Use { fixed_pitch: bool },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -194,7 +194,7 @@ impl Sounds {
             Cue::Inventory | Cue::World(_) => b.inventory,
             Cue::Wear => b.wear,
             Cue::Equip => b.equip,
-            Cue::Use => b.use_clip,
+            Cue::Use { .. } => b.use_clip,
         });
         let Some(s) = binding.and_then(|i| self.definitions[usize::from(i)].select(&mut self.rng))
         else {
@@ -205,9 +205,13 @@ impl Sounds {
             Cue::Inventory => (0.2, s.pitch),
             Cue::World(p) => (0.25 * attenuation(listener.distance(p), 0.5, 8.), s.pitch),
             Cue::Wear => (attenuation(listener.distance(feet), 1., 32.), s.pitch),
-            Cue::Use => (
+            Cue::Use { fixed_pitch } => (
                 0.5 * attenuation(listener.distance(feet), 1., 32.),
-                self.rng.range(0.9, 1.1),
+                if fixed_pitch {
+                    1.
+                } else {
+                    self.rng.range(0.9, 1.1)
+                },
             ),
             Cue::Equip => (
                 attenuation(listener.distance(feet), 1., 32.),
@@ -264,6 +268,28 @@ mod tests {
           "definitions":[{"clips":[0],"volume":0.5,"min_pitch":1,"max_pitch":1}],
           "items":[{"kind":93,"inventory":0,"wear":0,"equip":null,"use":0},{"kind":94,"inventory":0,"equip":0}],"ui":{}}"#).unwrap()
     }
+    #[test]
+    fn consume_honors_fixed_pitch_and_uses_player_position() {
+        let (mut sounds, _) = Sounds::decode(fixture(), &0.3_f32.to_le_bytes(), 17).unwrap();
+        for fixed_pitch in [true, false] {
+            let event = Event {
+                kind: 93,
+                cue: Cue::Use { fixed_pitch },
+            };
+            let mut heard = None;
+            sounds.dispatch(event, Vec3::ZERO, Vec3::X * 16.5, |p| {
+                heard = Some(p);
+                true
+            });
+            let play = heard.unwrap();
+            assert_eq!(play.gain, 0.125);
+            assert!((0.9..=1.1).contains(&play.pitch));
+            if fixed_pitch {
+                assert_eq!(play.pitch, 1.);
+            }
+        }
+    }
+
     #[test]
     fn one_definition_serves_multiple_items_and_respects_the_origin() {
         let (mut sounds, _) = Sounds::decode(fixture(), &0.3_f32.to_le_bytes(), 17).unwrap();

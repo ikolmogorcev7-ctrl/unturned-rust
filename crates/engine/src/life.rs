@@ -2,9 +2,11 @@
 //! (U3 SDK c8f74c43). Normal survival, no skills or equipment modifiers.
 //! All timers belong to the simulation. UI and equipment consume snapshots.
 mod clothing;
+mod consumable;
 mod damage;
 use crate::PlayerInput;
 pub use clothing::{Clothing, Protection, Region, Swipe};
+pub use consumable::{Consumable, WaterKind};
 pub use damage::{Bleeding, Cause, Hit, Impact};
 use serde::Serialize;
 

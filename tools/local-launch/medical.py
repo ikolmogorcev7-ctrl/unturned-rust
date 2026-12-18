@@ -13,9 +13,13 @@ def load(path):
     return json.loads(path.read_bytes())
 
 
+def encode(data):
+    return json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
+
+
 def save(path, data):
-    raw = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False).encode()
-    if path.name.startswith("anim_") and len(raw) > 65536:
+    raw = encode(data)
+    if path.name.startswith("anim_") and len(raw) > 68 * 1024:
         raise ValueError(f"Oversize clip {path.name} ({len(raw)})")
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(raw)
@@ -60,6 +64,8 @@ def read_curves(path):
         section = text.split(f"  m_{kind}Curves:", 1)[1].split("\n  m_", 1)[0]
         for track in section.split("  - curve:")[1:]:
             joint = track.split("    path: ")[1].splitlines()[0].split("/")[-1]
+            if (kind, joint) in curves:
+                raise ValueError(f"Ambiguous curve {kind} {joint}")
             keys = {}
             for key in track.split("        time: ")[1:]:
                 t = float(key.splitlines()[0])
@@ -136,10 +142,49 @@ def pack(nodes, generation, curves):
                 tracks=[], rotations=rotations, vectors=vectors)
 
 
+def dat_fields(path):
+    fields = {}
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        value = line.partition("//")[0].rstrip()
+        if value and value[0].isalpha():
+            key, *rest = value.split(maxsplit=1)
+            fields[key] = rest[0] if rest else ""
+    return fields
+
+
+def describe(profiles, dat, fields):
+    """Refresh visible values from the local definition, even for an unbound action."""
+    kind = int(fields["ID"])
+    if fields["Type"] not in ("Medical", "Food", "Water") or fields["Useable"] != "Consumeable":
+        raise ValueError(f"Unknown consumption type for {kind}")
+    if any(fields.get(k, "None") not in ("None", "Heal") for k in ("Bones_Modifier", "Bleeding_Modifier")):
+        raise ValueError("Unsupported injury modifier")
+    text = dat_fields(dat.parent / "English.dat")
+    warning = None
+    if int(fields.get("Food", 0)) + int(fields.get("Water", 0)) > 0:
+        bundles = next(p for p in dat.parents if p.name.lower() == "bundles")
+        labels = dat_fields(bundles.parent / "Localization/English/Player/PlayerDashboardInventory.dat")
+        warning = labels["ItemDescription_ConsumeableMoldy"]
+    for profile in profiles.values():
+        entry = next(e for e in profile["catalog"] if e["definition"]["id"] == kind)
+        if entry["name"] != text["Name"] or entry["definition"]["size"] != [int(fields["Size_X"]), int(fields["Size_Y"])]:
+            raise ValueError(f"Catalog identity mismatch for {kind}")
+        details = entry["details"]
+        details["description"] = text["Description"]
+        for key in ("Health", "Food", "Water"):
+            details[key.lower()] = int(fields.get(key, 0))
+        details["bleeding"] = fields.get("Bleeding_Modifier") == "Heal"
+        details["bones"] = fields.get("Bones_Modifier") == "Heal"
+        if warning:
+            details["spoilage_warning"] = warning
+    return kind
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--kit", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--describe", type=Path, action="append", default=[], metavar="DAT")
     parser.add_argument("--bind", type=Path, nargs=3, action="append", required=True,
                         metavar=("DAT", "ANIMATIONS_PREFAB", "USE_CLIP"))
     args = parser.parse_args()
@@ -149,27 +194,52 @@ def main():
     preview = load(args.kit/"player/preview.json")
     bank = load(args.kit/"player/animations.json")
     profiles = {p: load(args.kit/p/"inventory.json") for p in ("inventory", "normal")}
+    actions = {a["sha256"]: a["id"] for a in bank["actions"]
+               if a["id"].startswith("use_") and a["roots"] == [12, 13, 18]
+               and a.get("first_person_base") == "idle" and "first_person" not in a}
+    seen = set()
+    for dat in args.describe:
+        describe(profiles, dat, dat_fields(dat))
     for dat, prefab, clip in args.bind:
-        fields = dict(re.findall(r"^(\w+)\s+(\w+)$", dat.read_text(encoding="utf-8-sig"), re.M))
+        fields = dat_fields(dat)
         guid = re.search(r"^guid: (\w+)$", Path(str(clip)+".meta").read_text(), re.M)[1]
-        if f"guid: {guid}," not in prefab.read_text() or fields["Type"] != "Medical":
-            raise ValueError("Invalid medical binding")
-        kind = int(fields["ID"])
-        action = f"use_{kind}"
-        anim = pack(nodes, preview["generation"], read_curves(clip))
-        digest = save(args.output/f"player/anim_{action}.json", anim)
-        if any(a["id"] == action for a in bank["actions"]):
-            raise ValueError("Duplicate use action")
-        bank["actions"].append(dict(id=action, sha256=digest, roots=[12, 13, 18], first_person_base="idle"))
+        if (f"guid: {guid}," not in prefab.read_text() or dat.parent.name.lower() != prefab.parent.name.lower()
+                or prefab.name.lower() != "animations.prefab"):
+            raise ValueError("Invalid self-use binding")
+        kind = describe(profiles, dat, fields)
+        if kind in seen:
+            raise ValueError("Repeated item")
+        seen.add(kind)
+        curves = read_curves(clip)
+        if len(curves) != 51 or any(k in fields for k in (
+                "Vision", "Warmth", "Experience", "Explosion", "Rewards", "Quest_Rewards",
+                "EquipablePrefab", "Instantiated_Item_Name_Override", "EquipableModelParent", "LeftHook")):
+            raise ValueError(f"Item {kind} needs additional behaviour or animated parts")
+        anim = pack(nodes, preview["generation"], curves)
+        digest = hashlib.sha256(encode(anim)).hexdigest()
+        action = actions.get(digest)
+        if action is None:
+            action = f"use_{kind}"
+            if any(a["id"] == action for a in bank["actions"]):
+                raise ValueError("Duplicate use action")
+            save(args.output/f"player/anim_{action}.json", anim)
+            bank["actions"].append(dict(id=action, sha256=digest, roots=[12, 13, 18], first_person_base="idle"))
+            actions[digest] = action
         for profile in profiles.values():
             entry = next(e for e in profile["catalog"] if e["definition"]["id"] == kind)
             d = entry["details"]
-            if (d["health"], d["bleeding"], d["bones"]) != (
-                    int(fields["Health"]), fields.get("Bleeding_Modifier") == "Heal",
-                    fields.get("Bones_Modifier") == "Heal"):
-                raise ValueError("Catalog disagrees with source")
-            d["treatment"] = dict(action=action, ticks=anim["duration_ticks"])
-        print(action, anim["duration_ticks"], digest)
+            if not d["usable"] or d.get("treatment") is not None:
+                raise ValueError(f"Unexpected binding on {kind}")
+            t = dict(action=action, ticks=anim["duration_ticks"])
+            for key in ("Virus", "Disinfectant", "Oxygen", "Energy"):
+                if key in fields:
+                    t[key.lower()] = int(fields[key])
+            if fields.get("Randomize_Consume_Audio_Pitch", "true").lower() == "false":
+                t["fixed_pitch"] = True
+            d["treatment"] = t
+        print(kind, action, anim["duration_ticks"], digest)
+    if len(bank["gestures"]) + sum(1 + ("first_person" in a) for a in bank["actions"]) > 32:
+        raise ValueError("Too many overlay clips")
     preview["animation_set_sha256"] = save(args.output/"player/animations.json", bank)
     print("preview", save(args.output/"player/preview.json", preview))
     for name, profile in profiles.items():

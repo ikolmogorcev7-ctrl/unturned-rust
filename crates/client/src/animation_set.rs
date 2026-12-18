@@ -7,7 +7,7 @@ use native_engine::player::MotionState;
 use serde::Deserialize;
 use std::path::Path;
 
-// 64 KiB per encoded clip, at most 4 MiB of inputs. At most 32 base
+// 68 KiB per encoded clip, at most 4.25 MiB of inputs. At most 32 base
 // contributions can remain active during interrupted crossfades.
 pub(crate) const MAX_CYCLES: usize = 32;
 // Gestures, action bodies and optional first-person variants share this budget.

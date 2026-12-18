@@ -182,7 +182,7 @@ Add `--character-step-sync` to a pinned preview with both loops and [two known c
 
 ### Optional run loop
 
-Schema 1 accepts an optional `run_sha256` for the fixed sibling `run.json`. For the three-clip mode it requires both earlier clips, loop playback and `--character-step-sync`. The selection digest covers all three file digests. The same 64 KiB, channel and key limits apply independently to each file. Omit the field for the existing two-clip path.
+Schema 1 accepts an optional `run_sha256` for the fixed sibling `run.json`. For the three-clip mode it requires both earlier clips, loop playback and `--character-step-sync`. The selection digest covers all three file digests. The same 68 KiB, channel and key limits apply independently to each file. Omit the field for the existing two-clip path.
 
 Generate a test set with `python -B tools/qa/run_fixture.py NEW_DIRECTORY`. Use the printed preview key with the live command above and add `--character-step-sync`. Hold Shift while moving to sprint. See [measurements](../reports/2026-12-15-sprint.json) for the limits of the straight-line support check.
 

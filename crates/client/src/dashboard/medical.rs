@@ -1,13 +1,23 @@
 //! Self-use is attached to one instance, independently of inventory layout.
 //! The simulation owns completion. Neither a sound nor a rendered pose commits it.
 use super::*;
-use native_engine::life::{Effect, Life};
+use native_engine::life::{Consumable, Life};
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Treatment {
     pub action: String,
     pub ticks: u32,
+    #[serde(default)]
+    pub fixed_pitch: bool,
+    #[serde(default)]
+    pub virus: u8,
+    #[serde(default)]
+    pub disinfectant: u8,
+    #[serde(default)]
+    pub energy: u8,
+    #[serde(default)]
+    pub oxygen: u8,
 }
 
 #[derive(Clone, Copy)]
@@ -16,7 +26,8 @@ pub(super) struct Use {
     kind: DefinitionId,
     started: u64,
     duration: u32,
-    effect: Effect,
+    changes: Consumable,
+    fixed_pitch: bool,
 }
 
 impl Panel {
@@ -35,11 +46,17 @@ impl Panel {
             kind: item.kind,
             started: tick,
             duration: t.ticks,
-            effect: Effect {
-                health: i16::from(d.health),
+            fixed_pitch: t.fixed_pitch,
+            changes: Consumable {
+                health: d.health,
+                food: d.food,
+                water: d.water,
+                virus: t.virus,
+                disinfectant: t.disinfectant,
+                energy: t.energy,
+                oxygen: t.oxygen,
                 bleeding: d.bleeding.then_some(false),
                 broken: d.bones.then_some(false),
-                ..Default::default()
             },
         };
         Some((action, &t.action))
@@ -47,7 +64,12 @@ impl Panel {
 
     fn start_use(&mut self, action: Use) {
         self.using = Some(action);
-        self.sounds.queue(action.kind, Cue::Use);
+        self.sounds.queue(
+            action.kind,
+            Cue::Use {
+                fixed_pitch: action.fixed_pitch,
+            },
+        );
     }
 
     fn advance_use(&mut self, life: &mut Life, tick: u64) {
@@ -63,11 +85,15 @@ impl Panel {
         self.using = None;
         // Only a successful removal can grant the effect. Moving a similar
         // item to this cell, death or a forced dequip never spends a substitute.
-        if valid && self.state.consume(action.id, action.kind).is_ok() {
-            life.apply(action.effect);
-        }
         if current {
             self.quick.selected = None;
+        }
+        if valid && let Ok((item, next)) = self.state.consume(action.id, action.kind) {
+            life.consume(action.changes, item.quality);
+            self.quick.selected = next;
+            if let Some(next) = next {
+                self.quick.replace_consumed(item.id, next);
+            }
         }
         self.quick.reconcile(&self.state);
         self.context = None;
@@ -110,7 +136,7 @@ impl Dashboard {
 mod tests {
     use super::*;
     use native_engine::PlayerInput;
-    use native_engine::life::{Cause, Hit};
+    use native_engine::life::{Cause, Effect, Hit};
 
     fn setup(bones: bool) -> Panel {
         let mut p = super::super::tests::panel();
@@ -123,6 +149,7 @@ mod tests {
         d.treatment = Some(Treatment {
             action: "apply".into(),
             ticks: if bones { 98 } else { 138 },
+            ..Default::default()
         });
         p.quick.assign(0, 2);
         p.quick.selected = Some(2);
@@ -191,6 +218,102 @@ mod tests {
             assert!(p.using.is_none() && p.state.item(2).is_some());
             assert_eq!(life.vitals().health, if death { 0 } else { 90 });
         }
+    }
+
+    #[test]
+    fn use_takes_quality_from_the_spent_instance_and_caps_water_at_completion() {
+        let mut p = setup(false);
+        let mut items = p.state.items().to_vec();
+        items.iter_mut().find(|i| i.id == 2).unwrap().quality = 25;
+        p.state = Inventory::new(
+            p.state.hands(),
+            Grid {
+                page: 8,
+                size: [8, 3],
+            },
+            p.catalog.values().map(|e| e.definition),
+            items,
+        )
+        .unwrap();
+        let d = &mut p.catalog.get_mut(&22).unwrap().details;
+        d.health = 0;
+        d.bleeding = false;
+        d.food = 40;
+        d.water = 20;
+        d.treatment.as_mut().unwrap().fixed_pitch = true;
+        assert!(d.valid());
+        let mut life = Life::default();
+        life.apply(Effect {
+            food: -80,
+            water: -80,
+            ..Default::default()
+        });
+        let action = p.treatment(0).unwrap().0;
+        p.start_use(action);
+        for tick in 1..=138 {
+            advance(&mut p, &mut life, tick);
+        }
+        assert_eq!(life.vitals().water, 20);
+        life.apply(Effect {
+            food: 78,
+            ..Default::default()
+        });
+        for tick in 139..=140 {
+            advance(&mut p, &mut life, tick);
+        }
+        let v = life.vitals();
+        assert_eq!((v.food, v.water, v.immunity), (100, 22, 85));
+        assert!(p.state.item(2).is_none());
+    }
+
+    #[test]
+    fn replacement_uses_page_order_and_preserves_the_spares_quality() {
+        let mut p = setup(false);
+        let mut items = p.state.items().to_vec();
+        let original = p.state.item(2).unwrap();
+        for (id, page, quality, x) in [(4, 8, 100, 1), (5, 3, 60, 0), (6, 2, 45, 4), (7, 2, 90, 2)]
+        {
+            items.push(Item {
+                id,
+                quality,
+                place: Some(Place {
+                    page,
+                    cell: [x, 0],
+                    turn: 1,
+                }),
+                ..original
+            });
+        }
+        p.state = Inventory::new(
+            p.state.hands(),
+            Grid {
+                page: 8,
+                size: [8, 3],
+            },
+            p.catalog.values().map(|e| e.definition),
+            items,
+        )
+        .unwrap();
+        let mut life = Life::default();
+        for (id, expected) in [(2, Some(6)), (6, Some(7)), (7, Some(5)), (5, None)] {
+            p.in_hand = Some(id);
+            let action = p.treatment(0).unwrap().0;
+            p.start_use(action);
+            for tick in 1..=144 {
+                advance(&mut p, &mut life, tick);
+            }
+            assert!(p.state.item(id).is_none());
+            assert_eq!(p.quick.selected, expected);
+            if let Some(next) = expected {
+                assert_eq!(p.state.item(next).unwrap().place, original.place);
+                assert_eq!(p.quick.key(next), Some("3"));
+                if next == 6 {
+                    assert_eq!(p.state.item(next).unwrap().quality, 45);
+                }
+            }
+        }
+        assert_eq!(p.state.revision(), 4);
+        assert_eq!(p.state.item(4).unwrap().place.unwrap().page, 8);
     }
 
     #[test]
