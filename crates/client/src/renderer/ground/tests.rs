@@ -18,12 +18,13 @@ fn shape(kind: DefinitionId, size: [f32; 3]) -> GroundShape {
 }
 
 #[test]
-fn resting_pose_agrees_with_bounds_and_interaction_basis() {
+fn mesh_keeps_source_basis_even_for_tall_or_narrow_objects() {
     for size in [[1., 1., 1.], [0.1, 2., 0.5], [2., 0.1, 0.5]] {
         let mut models = GroundModels::default();
         let data = [shape(40001, size)];
         models.extend(&data, &[]).unwrap();
         let (rotation, offset) = models.local_pose(40001).unwrap();
+        assert!((rotation * Vec3::Z).abs_diff_eq(-Vec3::Y, 1e-6));
         let mut lo = Vec3::splat(f32::INFINITY);
         let mut hi = Vec3::splat(f32::NEG_INFINITY);
         let half = Vec3::from_array(models.half_extents(40001).unwrap());

@@ -39,7 +39,7 @@ impl Scene<'_> {
     }
 
     /// The drop starts half a metre in front of the player. Clamp its path
-    /// before a wall, then settle it onto the nearest static support below.
+    /// before a wall, then find its initial anchor. Contact is solved separately.
     pub(super) fn settle(&self, feet: Vec3, offset: Vec3, radius: f32) -> Vec3 {
         let start = feet + Vec3::Y;
         let clearance = radius.clamp(0.1, 0.5);
@@ -69,7 +69,7 @@ impl Scene<'_> {
             0.1,
         );
         if travel <= 0. || travel >= depth {
-            return feet;
+            return above - Vec3::Y;
         }
         above - Vec3::Y * (travel + 0.102)
     }

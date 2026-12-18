@@ -143,8 +143,8 @@ impl Mesh {
         }
 
         // ItemManager.spawnItem uses Unity -90 X before rigid body motion.
-        // Native +90 X maps (x,y,z) to (x,-z,y). Approximate the resting
-        // pose of narrow, unstable shapes by supporting their broad side.
+        // Bake only the common coordinate basis. The rigid body determines
+        // which face actually rests on the scene.
         let mut min = Vec3::splat(f32::INFINITY);
         let mut max = Vec3::splat(f32::NEG_INFINITY);
         for &idx in &shape.indices {
@@ -154,34 +154,15 @@ impl Mesh {
             max = max.max(p);
         }
         let size = max - min;
-        let edge = size.x.min(size.z);
-        let on_side =
-            size.y > 1.5 * edge && (size.x.max(size.z) > 1.35 * edge || size.y > 3. * edge);
-        let roll = |p: Vec3| {
-            if !on_side {
-                p
-            } else if size.x < size.z {
-                Vec3::new(-p.y, p.x, p.z)
-            } else {
-                Vec3::new(p.x, p.z, -p.y)
-            }
-        };
         let center = 0.5 * (min + max);
-        let half = roll(size).abs() * 0.5;
-        let pivot = Vec3::Y * half.y - roll(center);
-        let turn = std::f32::consts::FRAC_PI_2;
-        let rotation = if !on_side {
-            Quat::from_rotation_x(turn)
-        } else if size.x < size.z {
-            Quat::from_rotation_z(turn) * Quat::from_rotation_x(turn)
-        } else {
-            Quat::IDENTITY
-        };
+        let half = size * 0.5;
+        let pivot = Vec3::Y * half.y - center;
+        let rotation = Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
         let mut vertices = Vec::with_capacity(shape.indices.len());
         for &index in &shape.indices {
             let i = index as usize;
             let [x, y, z] = shape.vertices[i];
-            let p = roll(Vec3::new(x, -z, y)) + pivot;
+            let p = Vec3::new(x, -z, y) + pivot;
             let (rgb, uv, texture) = if textured {
                 (
                     [1.; 3],

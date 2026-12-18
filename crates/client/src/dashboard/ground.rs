@@ -3,7 +3,7 @@
 use super::*;
 use crate::renderer::{GroundItem, GroundModels, GroundShape};
 use glam::Vec3;
-use native_engine::ground::{Body, DropModel, Fall, Shape, scatter};
+use native_engine::ground::{Body, DropWorld, Fall, Shape, scatter};
 use std::collections::{BTreeSet, HashMap};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -66,10 +66,22 @@ impl Collider {
     }
 }
 
+fn require_colliders(
+    ids: impl Iterator<Item = DefinitionId>,
+    shapes: &BTreeMap<DefinitionId, Shape>,
+) -> Result<()> {
+    for id in ids {
+        if !shapes.contains_key(&id) {
+            return Err(format!("Missing prefab collider for ground item {id}").into());
+        }
+    }
+    Ok(())
+}
+
 pub(super) struct Ground {
     pub models: Option<GroundModels>,
     scene: String,
-    shapes: BTreeMap<DefinitionId, DropModel>,
+    pub(super) shapes: BTreeMap<DefinitionId, Shape>,
     // Indices into render, remapped by ID only on a committed change.
     falling: Vec<(usize, Fall)>,
     pub bodies: BTreeMap<ItemId, Body>,
@@ -112,39 +124,9 @@ impl Ground {
                 return Err("Unknown or duplicate ground collider".into());
             }
         }
-        // New compatible definitions can start with the mesh bounds. Only
-        // supply a collider when the source has authored a different shape.
-        for &kind in panel.catalog.keys() {
-            if let std::collections::btree_map::Entry::Vacant(slot) = shapes.entry(kind) {
-                let half = Vec3::from_array(models.half_extents(kind).ok_or("Missing item model")?)
-                    .max(Vec3::splat(0.01));
-                let (_, pivot) = models.local_pose(kind).ok_or("Missing item pose")?;
-                slot.insert(Shape {
-                    half,
-                    orientation: glam::Quat::IDENTITY,
-                    center: Vec3::Y * half.y,
-                    pivot: Vec3::from_array(pivot),
-                    height: half.y,
-                });
-            }
-        }
-        let shapes = shapes
-            .into_iter()
-            .map(|(kind, shape)| {
-                let (baked, pivot) = models.local_pose(kind).ok_or("Missing drop pose")?;
-                let half =
-                    Vec3::from_array(models.half_extents(kind).ok_or("Missing drop bounds")?);
-                Ok((
-                    kind,
-                    DropModel {
-                        shape,
-                        half,
-                        baked,
-                        pivot: Vec3::from_array(pivot),
-                    },
-                ))
-            })
-            .collect::<Result<BTreeMap<_, _>>>()?;
+        // A missing physical shape is a content error. The visible mesh can
+        // include attachments and often has different bounds from the prefab.
+        require_colliders(panel.catalog.keys().copied(), &shapes)?;
         let mut rng = quality::stream(seed);
         let mut render = Vec::new();
         let mut falling = Vec::new();
@@ -253,9 +235,9 @@ fn instance(kind: DefinitionId, body: &Body) -> GroundItem {
 }
 
 impl Dashboard {
-    /// Advance only airborne instances, once per simulation tick. The last
+    /// Advance only awake instances, once per simulation tick. The last
     /// published transform is shared by picking, Nearby, silhouette and mesh.
-    pub fn step_drops(&mut self) {
+    pub fn step_drops(&mut self, world: DropWorld<'_>) {
         let Some(g) = self
             .active
             .as_deref_mut()
@@ -272,7 +254,7 @@ impl Dashboard {
                 return false;
             };
             let model = g.shapes[&slot.kind];
-            let asleep = fall.step(model);
+            let asleep = fall.step(model, world);
             *body = fall.body(slot.id, model);
             *slot = instance(slot.kind, body);
             !asleep
@@ -379,5 +361,30 @@ impl Dashboard {
             }
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn new_kind_needs_its_own_collider_even_with_a_visible_mesh() {
+        let shape = Shape {
+            half: Vec3::ONE,
+            orientation: glam::Quat::IDENTITY,
+            center: Vec3::ZERO,
+            pivot: Vec3::ZERO,
+            height: 1.,
+        };
+        let mut shapes = BTreeMap::from([(1001, shape)]);
+        let required = [1001, 40001];
+        assert!(
+            require_colliders(required.into_iter(), &shapes)
+                .unwrap_err()
+                .to_string()
+                .contains("40001")
+        );
+        shapes.insert(40001, shape);
+        require_colliders(required.into_iter(), &shapes).unwrap();
     }
 }

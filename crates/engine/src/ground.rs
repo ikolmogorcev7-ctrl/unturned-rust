@@ -51,8 +51,10 @@ impl Shape {
     }
 }
 
+mod contact;
 mod fall;
-pub use fall::{DropModel, Fall};
+pub use contact::DropWorld;
+pub use fall::Fall;
 
 impl Body {
     pub fn nearby(self, eyes: Vec3, clear: impl FnOnce(Vec3, Vec3) -> bool) -> bool {
@@ -95,7 +97,7 @@ pub fn scatter(id: ItemId, revision: u64, yaw: f32, overflow: bool) -> (Vec3, f3
     let (offset, radius) = if overflow { (0., 0.75) } else { (0.5, 0.125) };
     // Share support samples in large batches. One slot per 12.5 cm.
     let sample = |n: u64| ((n % 13) as f32 - 6.) * (radius / 6.);
-    let angle = ((bits >> 32) as u32) as f32 * (std::f32::consts::TAU / u32::MAX as f32);
+    let angle = (((bits >> 32) % 360) as f32).to_radians();
     (
         forward * offset + Vec3::new(sample(bits), 0., sample(bits >> 16)),
         angle,
@@ -142,7 +144,8 @@ mod tests {
         for id in 1..=16_384 {
             let (p, a) = scatter(id, 12, 0., false);
             assert!((p + Vec3::Z * 0.5).abs().max_element() <= 0.125);
-            assert!(a.is_finite());
+            let degrees = a.to_degrees();
+            assert!((0.0..360.).contains(&degrees) && (degrees.round() - degrees).abs() < 0.001);
             let (p, _) = scatter(id, 12, 0., true);
             assert!(p.abs().max_element() <= 0.75);
         }

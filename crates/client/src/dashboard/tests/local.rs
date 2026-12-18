@@ -81,8 +81,16 @@ fn local_interaction_round_trip() {
     assert_eq!(audio.report().interactions.unwrap().scheduled, 0);
     let start = d.drop_body(id).unwrap().pivot.y - feet.y;
     assert!((start - 0.75).abs() < 0.001, "pivot {start}");
+    let floor = [native_engine::Aabb {
+        min: [-100., feet.y - 1., -100.],
+        max: [100., feet.y, 100.],
+    }];
+    let world = native_engine::ground::DropWorld {
+        boxes: &floor,
+        ..Default::default()
+    };
     for _ in 0..10 {
-        d.step_drops();
+        d.step_drops(world);
     }
     assert!(d.drop_body(id).unwrap().pivot.y - feet.y < start);
     d.pickup(id, true);
@@ -99,16 +107,15 @@ fn local_interaction_round_trip() {
     sync(&mut d, feet);
     let body = *d.drop_body(id).unwrap();
     assert!((body.pivot.y - body.anchor.y - 0.75).abs() < 0.001);
-    for _ in 0..60 {
-        d.step_drops();
+    for _ in 0..180 {
+        d.step_drops(world);
         sync(&mut d, feet);
     }
-    assert!(
-        d.drop_body(id)
-            .unwrap()
-            .base
-            .abs_diff_eq(body.anchor, 0.001)
-    );
+    let rest = d.drop_body(id).unwrap();
+    println!("canister after release {rest:?}");
+    assert!((rest.rotation * Vec3::Y).y > 0.999);
+    assert!((rest.base.y - feet.y).abs() < 0.002);
+    assert!(rest.base.distance(body.anchor) < 0.25);
     sync(&mut d, feet + Vec3::X * 10.);
     sync(&mut d, feet);
     let item = d.ground_item(id).unwrap();
@@ -147,4 +154,92 @@ fn local_interaction_round_trip() {
         output.backend_errors + output.queue_overflows + output.mixer_rejected_commands,
         0
     );
+}
+
+#[test]
+#[ignore = "requires local interaction kit and its Tutorial collision scene"]
+fn local_interaction_static_world() {
+    use native_engine::{
+        Aabb, collision::StaticTriangleScene, ground::DropWorld, terrain::HeightField,
+    };
+    let mut d = load("normal/inventory.json", 42);
+    let bytes = std::fs::read(std::env::var_os("NATIVE_INTERACTION_SCENE").unwrap()).unwrap();
+    d.verify_map(Some(&bytes)).unwrap();
+    let cache = native_assets::cache::SceneCache::from_json(&bytes).unwrap();
+    let boxes: Vec<_> = cache
+        .box_colliders
+        .iter()
+        .map(|b| Aabb {
+            min: b[0],
+            max: b[1],
+        })
+        .collect();
+    let t = cache.terrain;
+    let terrain = HeightField::new(t.origin, t.spacing, t.dimensions, t.heights).unwrap();
+    let triangles = StaticTriangleScene::new(cache.triangle_colliders).unwrap();
+    let world = DropWorld {
+        boxes: &boxes,
+        terrain: Some(&terrain),
+        triangles: Some(&triangles),
+    };
+    for _ in 0..240 {
+        d.step_drops(world);
+    }
+    for body in d.drops() {
+        let kind = d.ground_item(body.id).unwrap().kind;
+        println!("spawn {kind} {body:?}");
+        assert!((body.base.y - body.anchor.y).abs() < 0.01);
+        if kind == 28 {
+            assert!((body.rotation * Vec3::Y).y > 0.999);
+        }
+    }
+    let g = d.active.as_ref().unwrap().0.ground.as_ref().unwrap();
+    assert_eq!(g.shapes.len(), 19);
+    let run = |kind, id, p: Vec3, yaw, scene| {
+        let m = g.shapes[&kind];
+        let mut f = m.spawn(id, p, yaw, 0);
+        let mut tick = 0;
+        while tick < 360 && !f.step(m, scene) {
+            tick += 1;
+        }
+        let b = f.body(id, m);
+        assert!(tick < 360, "{kind} {id} {f:?}");
+        let h = ((b.rotation * m.orientation).conjugate() * Vec3::Y)
+            .abs()
+            .dot(m.half);
+        let center = b.base + b.rotation * m.center;
+        assert!(b.hit(center + Vec3::Y * 2., -Vec3::Y, 3.).is_some());
+        (tick, center, center.y - h)
+    };
+    let floor = [Aabb {
+        min: [-10., -1., -10.],
+        max: [10., 0., 10.],
+    }];
+    for &kind in g.shapes.keys() {
+        let mut slowest = 0;
+        for id in 1..=16 {
+            let (ticks, _, bottom) = run(
+                kind,
+                id,
+                Vec3::ZERO,
+                id as f32 * 0.72,
+                DropWorld {
+                    boxes: &floor,
+                    ..Default::default()
+                },
+            );
+            assert!(bottom.abs() < 0.002, "{kind} {id} {bottom}");
+            slowest = slowest.max(ticks);
+        }
+        println!("floor {kind} 16 releases, asleep by tick {slowest}");
+    }
+    // Same physical Tutorial table as the gas can spawn. Move the anchor
+    // across its front edge, with the can's wide axis facing out.
+    for offset in [-0.12, 0.12] {
+        let at = Vec3::new(4.325, 35.012836, 4.039206 + offset);
+        let (tick, c, bottom) = run(28, 17, at, 4.68, world);
+        println!("table offset {offset}, sleep {tick}, center {c:?}, bottom {bottom}");
+        let expected = if offset < 0. { at.y } else { 33.82534 };
+        assert!((bottom - expected).abs() < 0.002);
+    }
 }

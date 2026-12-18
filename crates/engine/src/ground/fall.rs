@@ -1,176 +1,143 @@
-//! One dynamic drop against its queried static support plane. Source spawn
-//! and drag: ItemManager.cs:475-515, LevelInfo.cs:200 (SDK c8f74c43).
-//! The angular contact response is native, not a PhysX solver.
-use super::{Body, ItemId, Quat, Shape, Vec3};
+//! A free box against the static world. Spawn and drag from ItemManager.cs
+//! (SDK c8f74c43). Contacts and sleeping are native approximations.
+use super::{Body, DropWorld, ItemId, Quat, Shape, Vec3, contact::Contact};
 use crate::FIXED_DT;
+use glam::Mat3;
 
-#[derive(Clone, Copy, Debug)]
-pub struct DropModel {
-    pub shape: Shape,
-    /// Mesh bounds and transform in its precomputed stable orientation.
-    pub half: Vec3,
-    pub baked: Quat,
-    pub pivot: Vec3,
-}
+const QUIET_TICKS: u8 = 18;
+const FRICTION: f32 = 0.6;
+// ProjectSettings/DynamicsManager.asset. Clamp spin before integrating,
+// allowing the current contact impulses to modify it for the next step.
+const MAX_SPIN: f32 = 7.;
+const MAX_SEPARATION_SPEED: f32 = 10.;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Fall {
-    floor: Vec3,
-    yaw: Quat,
-    tilt: Quat,
-    height: f32,
-    speed: f32,
-    angular_speed: f32,
-    at_rest: bool,
+    anchor: Vec3,
+    center: Vec3,
+    turn: Quat,
+    velocity: Vec3,
+    spin: Vec3,
+    quiet: u8,
 }
 
-impl DropModel {
-    pub fn spawn(self, id: ItemId, floor: Vec3, yaw: f32, generation: u64) -> Fall {
-        // Original rotation is YXZ in native coordinates. Undo the offline
-        // broad-side roll first. Never draw from audio or quality streams.
+impl Shape {
+    pub fn spawn(self, id: ItemId, anchor: Vec3, yaw: f32, generation: u64) -> Fall {
+        // Integer overloads [-15, 15). The mesh already has the source -90 X
+        // basis (reflected Z). The last local axis now points down native Y.
         let mut x = (u64::from(id) ^ generation.rotate_left(31)).wrapping_mul(0x9E3779B97F4A7C15);
         x ^= x >> 29;
-        // Both Random.Range calls use the integer overload [-15, 15).
-        // Reflection of the source Z axis reverses the signed X rotation.
         let jitter = |v: u64| ((v % 30) as f32 - 15.).to_radians();
-        let tilt = (Quat::from_rotation_x(std::f32::consts::FRAC_PI_2 - jitter(x))
-            * Quat::from_rotation_z(jitter(x >> 32))
-            * self.baked.conjugate())
+        let turn = (Quat::from_rotation_y(yaw)
+            * Quat::from_rotation_x(-jitter(x))
+            * Quat::from_rotation_y(-jitter(x >> 32)))
         .normalize();
-        let height = 0.75 + (tilt * (Vec3::Y * self.half.y - self.pivot)).y;
         Fall {
-            floor,
-            yaw: Quat::from_rotation_y(yaw),
-            tilt,
-            height: height.max(self.support(tilt)),
-            speed: 0.,
-            angular_speed: 0.,
-            at_rest: false,
+            anchor,
+            center: anchor + Vec3::Y * 0.75 + turn * (self.center - self.pivot),
+            turn,
+            velocity: Vec3::ZERO,
+            spin: Vec3::ZERO,
+            quiet: 0,
         }
     }
 
-    fn support(self, tilt: Quat) -> f32 {
-        // Project the whole oriented mesh box onto the support normal.
-        (tilt.conjugate() * Vec3::Y).abs().dot(self.half)
+    /// Uniform box of unit mass, inertia about the authored collider centre.
+    fn inverse_inertia(self) -> Vec3 {
+        let q = self.half * self.half;
+        Vec3::splat(3.) / Vec3::new(q.y + q.z, q.z + q.x, q.x + q.y).max(Vec3::splat(1e-8))
     }
 }
 
 impl Fall {
-    pub fn body(&self, id: ItemId, model: DropModel) -> Body {
-        let turn = self.yaw * self.tilt;
-        let base = self.floor + Vec3::Y * self.height - turn * Vec3::Y * model.half.y;
-        let mut body = model.shape.placed(id, base, turn);
-        body.anchor = self.floor;
+    pub fn body(&self, id: ItemId, shape: Shape) -> Body {
+        let mut body = shape.placed(id, self.center - self.turn * shape.center, self.turn);
+        body.anchor = self.anchor;
         body
     }
 
-    /// Advance exactly one simulation tick. Returns true once asleep.
-    pub fn step(&mut self, model: DropModel) -> bool {
-        if self.at_rest {
+    /// Advance exactly one simulation tick. Only supported bodies can sleep.
+    pub fn step(&mut self, shape: Shape, world: DropWorld<'_>) -> bool {
+        if self.quiet >= QUIET_TICKS {
             return true;
         }
-        let h = model.support(self.tilt);
-        self.speed = (self.speed + 9.81 * FIXED_DT) * (1. - 0.5 * FIXED_DT);
-        self.height -= self.speed * FIXED_DT;
-        if self.height > h {
-            return false;
+        let radius = shape.half.length();
+        let movement = (self.velocity.length() + self.spin.length() * radius) * FIXED_DT;
+        // Limit travel between narrow-phase tests for long falls and thin boxes.
+        let steps =
+            ((movement / (0.5 * shape.half.min_element()).max(0.005)).ceil() as u32).clamp(4, 16);
+        let dt = FIXED_DT / steps as f32;
+        let principal = Mat3::from_diagonal(shape.inverse_inertia());
+        let mut supported = false;
+        for _ in 0..steps {
+            self.velocity.y -= 9.81 * dt;
+            self.velocity *= 1. - 0.5 * dt;
+            self.spin = self.spin.clamp_length_max(MAX_SPIN) * (1. - 0.1 * dt);
+            self.center += self.velocity * dt;
+            self.turn = (Quat::from_scaled_axis(self.spin * dt) * self.turn).normalize();
+            let frame = Mat3::from_quat(self.turn * shape.orientation);
+            let mut contacts = world.contacts(self.center, frame, shape.half);
+            let points = contacts.all();
+            if points.is_empty() {
+                continue;
+            }
+            let inverse = frame * principal * frame.transpose();
+            // Split positional correction from momentum. A deep initial
+            // intersection must not launch the item into the air.
+            let mut correction = Vec3::ZERO;
+            for p in points.iter() {
+                correction += p.normal * (p.depth - correction.dot(p.normal)).max(0.);
+            }
+            self.center += correction.clamp_length_max(MAX_SEPARATION_SPEED * dt);
+            // Near a lip, a fast flat landing has to redistribute the load
+            // across a short lever before angular velocity is integrated.
+            let passes = if self.velocity.length_squared() > 0.25 && points.len() >= 3 {
+                24
+            } else {
+                8
+            };
+            for _ in 0..passes {
+                for p in points.iter_mut() {
+                    self.resolve(inverse, p);
+                }
+            }
+            supported |= points.iter().any(|p| p.impulse.y > 0.);
         }
-        // Inelastic normal contact. Tip toward the stable face under gravity,
-        // keeping the lowest corner on the plane. No extra bounce or impact cue.
-        self.speed = 0.;
-        let angle = self.tilt.angle_between(Quat::IDENTITY);
-        let radius = model.half.length().max(0.01);
-        self.angular_speed =
-            ((self.angular_speed + 9.81 / radius * FIXED_DT) * (1. - 0.1 * FIXED_DT)).min(7.);
-        let delta = FIXED_DT * self.angular_speed;
-        if angle <= delta {
-            self.tilt = Quat::IDENTITY;
-            self.at_rest = true;
-        } else {
-            self.tilt = self.tilt.slerp(Quat::IDENTITY, delta / angle).normalize();
-        }
-        self.height = model.support(self.tilt);
-        self.at_rest
+        let quiet = supported
+            && self.velocity.length_squared() < 0.012_f32.powi(2)
+            && self.spin.length_squared() < 0.035_f32.powi(2);
+        self.quiet = if quiet { self.quiet + 1 } else { 0 };
+        self.quiet >= QUIET_TICKS
+    }
+
+    fn resolve(&mut self, inverse: Mat3, p: &mut Contact) {
+        let r = p.arm;
+        let n = p.normal;
+        let at_contact = |v: Vec3, w: Vec3| v + w.cross(r);
+        let effective_mass = |axis: Vec3| {
+            let torque = r.cross(axis);
+            (1. + torque.dot(inverse * torque)).recip()
+        };
+        // Accumulated impulses can be reduced in later passes, but the
+        // surface cannot pull a tipping box back onto a tabletop.
+        let previous = p.impulse.dot(n);
+        let approach = n.dot(at_contact(self.velocity, self.spin));
+        let load = (previous - approach * effective_mass(n)).max(0.);
+        let delta = n * (load - previous);
+        self.velocity += delta;
+        self.spin += inverse * r.cross(delta);
+
+        let speed = at_contact(self.velocity, self.spin);
+        let slip = speed - n * speed.dot(n);
+        let old = p.impulse - n * previous;
+        let friction = (old - slip * effective_mass(slip.normalize_or_zero()))
+            .clamp_length_max(FRICTION * load);
+        self.velocity += friction - old;
+        self.spin += inverse * r.cross(friction - old);
+        p.impulse = n * load + friction;
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn sample() -> DropModel {
-        let half = Vec3::new(0.12, 0.05, 0.18);
-        let pivot = Vec3::Y * half.y;
-        DropModel {
-            half,
-            pivot,
-            baked: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
-            shape: Shape {
-                half,
-                orientation: Quat::IDENTITY,
-                center: pivot,
-                pivot,
-                height: half.y,
-            },
-        }
-    }
-
-    #[test]
-    fn airborne_target_and_contact_share_one_pose() {
-        let m = sample();
-        let floor = Vec3::new(-1., 3., -2.);
-        let mut fall = m.spawn(23, floor, 0.45, 99);
-        let start = fall.body(23, m);
-        assert!((start.pivot.y - 3.75).abs() < 1e-5);
-        assert!(start.hit(start.visual + Vec3::Z, -Vec3::Z, 2.).is_some());
-        assert_eq!(start.hit(floor + Vec3::Z, -Vec3::Z, 2.), None);
-        let mut last = start.visual.y;
-        for tick in 1..=90 {
-            let done = fall.step(m);
-            let b = fall.body(23, m);
-            assert!(b.visual.y >= floor.y + m.support(fall.tilt) - 1e-5);
-            if tick < 20 {
-                assert!(b.visual.y < last);
-                last = b.visual.y;
-            }
-            if done {
-                assert!((22..=40).contains(&tick));
-                assert!(b.base.abs_diff_eq(floor, 1e-5));
-                assert_eq!(b.id, 23);
-                assert!(fall.step(m));
-                assert_eq!(fall.body(23, m).base, b.base);
-                return;
-            }
-        }
-        panic!("did not sleep");
-    }
-
-    #[test]
-    fn baked_side_and_initial_pitch_do_not_accumulate() {
-        let mut m = sample();
-        m.baked = Quat::IDENTITY;
-        for id in 1..=128 {
-            let mut a = m.spawn(id, Vec3::ZERO, 1.1, 0);
-            let b = a.body(id, m);
-            let local = Quat::from_rotation_y(-1.1) * b.rotation;
-            let right = local * Vec3::X;
-            let forward = local * Vec3::Z;
-            let pitch = forward.y.atan2(forward.z).to_degrees() + 90.;
-            let roll = (right.z * (-forward.y) + right.y * forward.z)
-                .atan2(right.x)
-                .to_degrees();
-            for degrees in [pitch, roll] {
-                assert!((-15.01..=14.01).contains(&degrees), "{degrees}");
-                assert!((degrees - degrees.round()).abs() < 0.001);
-            }
-            for _ in 0..60 {
-                a.step(m);
-            }
-            assert!(a.at_rest);
-            assert!(
-                a.body(id, m)
-                    .rotation
-                    .abs_diff_eq(Quat::from_rotation_y(1.1), 1e-5)
-            );
-        }
-    }
-}
+#[path = "tests.rs"]
+mod tests;

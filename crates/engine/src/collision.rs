@@ -137,6 +137,43 @@ impl StaticTriangleScene {
         self.nodes.first().map(|node| &node.bounds)
     }
 
+    /// Visit nearby candidates in deterministic BVH order. The caller tests
+    /// individual faces against its actual shape, including grazing contact.
+    pub(crate) fn visit_bounds(
+        &self,
+        lo: [f32; 3],
+        hi: [f32; 3],
+        mut visit: impl FnMut([[f32; 3]; 3]),
+    ) {
+        if self.nodes.is_empty() {
+            return;
+        }
+        // Median splits of MAX_STATIC_TRIANGLES need fewer than 18 entries.
+        let mut stack = [0_usize; 32];
+        let mut len = 1;
+        while len > 0 {
+            len -= 1;
+            let node = &self.nodes[stack[len]];
+            if (0..3)
+                .any(|axis| hi[axis] < node.bounds.min[axis] || lo[axis] > node.bounds.max[axis])
+            {
+                continue;
+            }
+            match node.kind {
+                NodeKind::Leaf { start, end } => {
+                    for triangle in &self.triangles[start..end] {
+                        visit(triangle.vertices);
+                    }
+                }
+                NodeKind::Branch { left, right } => {
+                    stack[len] = right;
+                    stack[len + 1] = left;
+                    len += 2;
+                }
+            }
+        }
+    }
+
     /// Strict intersection for validating a spawn. Merely touching a triangle
     /// is permitted; a triangle passing through the box interior is rejected.
     /// Returns the smallest source index, independent of the BVH's traversal.

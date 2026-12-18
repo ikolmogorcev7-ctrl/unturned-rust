@@ -1034,7 +1034,11 @@ impl App {
                 preview.record_motion(&motion, previous);
             }
         }
-        self.dashboard.step_drops();
+        self.dashboard.step_drops(native_engine::ground::DropWorld {
+            boxes: &self.world.obstacles,
+            terrain: self.terrain.as_ref(),
+            triangles: self.triangle_scene.as_ref(),
+        });
         self.player_ticks += 1;
         self.camera_motion.record_tick(motion.position);
         Ok(())
