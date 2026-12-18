@@ -2194,13 +2194,30 @@ impl Renderer {
                     halo.composite(self.command, extent, blurred, style.alpha, color);
                 }
             }
-            if let Some(frame) = character_frame {
-                if frame.viewmodel_count().is_some() {
-                    if let Some(p) = &particles {
-                        p.record(self.command, false)?;
-                    }
-                    // Independent foreground camera. Preserve scene colour,
-                    // reset only depth, and retain self-occlusion between arms.
+            // Only the base camera has menu depth of field. Body and world
+            // particles belong to that camera, even in a first-person frame.
+            let draw_model = |frame| {
+                self.character
+                    .as_ref()
+                    .ok_or("No character installed")?
+                    .record(self.command, view_projection, frame)
+            };
+            if let Some(body) = character_frame.filter(|_| !first) {
+                draw_model(body)?;
+            }
+            if let Some(p) = &particles {
+                p.record(self.command, false)?;
+            }
+            if let Some(bg) = background {
+                d.cmd_end_render_pass(self.command);
+                bg.make_readable(self.command);
+                // Presentation clears full-size depth. The filter only writes colour.
+                present();
+                bg.draw(self.command);
+            }
+            if let Some(hands) = character_frame.filter(|_| first) {
+                if background.is_none() {
+                    // Without a pass boundary, discard world depth explicitly.
                     let clear = vk::ClearAttachment::default()
                         .aspect_mask(vk::ImageAspectFlags::DEPTH)
                         .clear_value(vk::ClearValue {
@@ -2210,26 +2227,14 @@ impl Renderer {
                             },
                         });
                     let rect = vk::ClearRect::default()
-                        .rect(
-                            vk::Rect2D::default()
-                                .extent(background.map_or(self.extent, |bg| bg.extent)),
-                        )
+                        .rect(vk::Rect2D::default().extent(self.extent))
                         .layer_count(1);
                     d.cmd_clear_attachments(self.command, &[clear], &[rect]);
                 }
-                self.character
-                    .as_ref()
-                    .ok_or("No character installed")?
-                    .record(self.command, view_projection, frame)?;
-            }
-            if let Some(p) = &particles {
-                p.record(self.command, first)?;
-            }
-            if let Some(bg) = background {
-                d.cmd_end_render_pass(self.command);
-                bg.make_readable(self.command);
-                present();
-                bg.draw(self.command);
+                draw_model(hands)?;
+                if let Some(p) = &particles {
+                    p.record(self.command, true)?;
+                }
             }
             if let Some(overlay) = &self.overlay {
                 // Blur renders the scene at a reduced extent. The overlay always

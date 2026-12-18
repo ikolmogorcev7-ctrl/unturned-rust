@@ -252,6 +252,10 @@ fn resident(renderer: &mut Renderer, appearance: Appearance, draws: u64, pipelin
 }
 
 fn recreate(renderer: &mut Renderer, window: &Window) {
+    recreate_with(renderer, window, |_| {});
+}
+
+fn recreate_with(renderer: &mut Renderer, window: &Window, prepare: impl FnOnce(&mut Renderer)) {
     let builds = renderer.swapchain_builds();
     let mut expected = renderer.character_stats();
     expected.pipeline_generation += 1;
@@ -259,6 +263,7 @@ fn recreate(renderer: &mut Renderer, window: &Window) {
         .character_live_allocation_counts_for_test()
         .unwrap();
     renderer.recreate(window).unwrap();
+    prepare(renderer);
     assert_eq!(renderer.dimensions(), EXTENT);
     assert_eq!(renderer.swapchain_builds(), builds + 1);
     assert_eq!(renderer.character_stats(), expected);
