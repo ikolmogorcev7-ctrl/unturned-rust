@@ -1,5 +1,6 @@
 pub(crate) mod local;
 mod pointer;
+mod swap;
 use super::*;
 use winit::{event::MouseButton::*, keyboard::KeyCode::*};
 
@@ -56,7 +57,7 @@ fn two_completed_clicks_move_an_item_once() {
         cell: [1, 0],
         turn: 1,
     };
-    assert_eq!(p.target(), Some((goal, true)));
+    assert_eq!(p.target(), Some((goal, Ok(Action::Move(1, goal)))));
     p.mouse(Left, true);
     assert_eq!(p.state, before);
     p.mouse(Left, false);

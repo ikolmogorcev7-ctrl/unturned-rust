@@ -93,39 +93,65 @@ impl Panel {
         }
         // A rotated footprint may be wider or taller than this grid.
         // Leave the item on the cursor so another turn or grid is possible.
-        let Some((to, available)) = self.target() else {
+        let Some((to, plan)) = self.target() else {
             return;
         };
         let Some(item) = self.state.item(d.id) else {
             return;
         };
         let Some(from) = item.place else { return };
-        // PlayerDashboardInventoryUI.cs:1203-1313. A refused grid placement
-        // can leave the drag alive. No stop sound until a real completion.
-        if !available {
-            let slot_rejected =
-                to.page < 2 && !self.catalog[&item.kind].definition.slot.allows(to.page);
-            let held_in_grid = to.page >= 2
-                && to.page != self.state.nearby().page
-                && from.page != self.state.nearby().page;
-            if slot_rejected || held_in_grid {
-                self.notice = self.state.can_move(d.id, to).err().map(reason);
+        let nearby = self.state.nearby().page;
+        let slot = self.catalog[&item.kind].definition.slot;
+        // PlayerDashboardInventoryUI.cs:1203–1319. A refused grid
+        // placement retains the cursor. An eligible slot finishes the
+        // drag first and checks the original selection before replacing.
+        if to.page < 2 {
+            if !slot.allows(to.page) {
+                return;
+            }
+            if from != to
+                && from.page != nearby
+                && self.state.weapon(to.page).is_some()
+                && slot.allows(from.page)
+            {
+                self.stop_drag();
+                self.check_action(d.id);
                 return;
             }
         }
+        let action = match plan {
+            Ok(action) => action,
+            Err(why) => {
+                if to.page < 2 || from.page == nearby {
+                    self.stop_drag();
+                } else {
+                    self.notice = Some(reason(why));
+                }
+                return;
+            }
+        };
         self.stop_drag();
-        if from == to {
+        self.apply(d.revision, action);
+        if d.revision == self.state.revision() || from.page == nearby {
             return;
         }
-        self.apply(d.revision, Action::Move(d.id, to));
-        // A successful explicit placement into a weapon slot draws it.
-        // Taking a nearby item has its own path and leaves the panel open.
-        if to.page < 2
-            && from.page != self.state.nearby().page
-            && self.state.weapon(to.page).is_some_and(|i| i.id == d.id)
+        // The shortcut refers to the previous cell. Turning in place
+        // keeps that address, moving to a free cell invalidates it.
+        if let Action::Move(_, dest) = action
+            && (from.page != dest.page || from.cell != dest.cell)
         {
+            self.quick.unbind(d.id);
+        }
+        if to.page < 2 {
             self.quick.selected = Some(d.id);
             self.set_mode(Mode::Closed);
+        } else if let Action::Swap { other, .. } = action
+            && from.page < 2
+        {
+            self.check_action(other);
+        } else if self.quick.selected == Some(d.id) {
+            // A successful explicit grid drag also stows a held item.
+            self.quick.selected = None;
         }
     }
     // PlayerDashboardInventoryUI.checkAction operates on the original item

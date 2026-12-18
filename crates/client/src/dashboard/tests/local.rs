@@ -1,6 +1,7 @@
 //! Opt-in end-to-end check with the local launch kit and a real audio output.
 //! No private profile data or application window needed by regular CI.
 mod can;
+mod exchanges;
 mod flask;
 mod timed;
 use super::*;
@@ -427,5 +428,56 @@ fn local_equipment_switches_reuse_the_hand_stream() {
     for name in ["inventory", "normal"] {
         let (_, mut preview) = load_with_preview(&format!("{name}/inventory.json"), 42);
         preview.check_equipment_switches();
+    }
+}
+
+// Local views of the same swap as the Alpha Valley inventory check.
+// Resolve the cells from the actual loadout, independent of the item order.
+#[test]
+#[ignore = "local Tutorial + Normal catalogue with beans and bottled water in Hands"]
+fn local_food_water_swap_preserves_both_instances() {
+    for profile in ["inventory/inventory.json", "normal/inventory.json"] {
+        let mut d = load(profile, 42);
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        p.layout = Layout::new([1440, 810], 1., &p.state);
+        p.set_mode(Mode::Inventory);
+        p.motion
+            .advance(Instant::now() + Duration::from_secs(2), true);
+        let [can, water] = [13, 14].map(|kind| {
+            *p.state
+                .items()
+                .iter()
+                .find(|i| i.kind == kind && i.place.is_some_and(|a| a.page == p.state.hands().page))
+                .unwrap()
+        });
+        let positions = [can, water].map(|item| {
+            let r = p.layout.item(item, &p.catalog).unwrap();
+            (r.x + r.width * 0.5, r.y + r.height * 0.5)
+        });
+        p.in_hand = Some(can.id);
+        p.quick.selected = Some(can.id);
+        p.equip_complete = true;
+        let count = p.state.items().len();
+        let rev = p.state.revision();
+        for step in 1..=2 {
+            for (x, y) in positions {
+                click(p, x, y);
+            }
+            assert!(p.drag.is_none());
+            assert_eq!(p.mode, Mode::Inventory);
+            assert_eq!(p.state.revision(), rev + step);
+            assert_eq!(p.state.items().len(), count);
+            assert_eq!(p.quick.selected, None);
+            let [a, b] = if step == 1 {
+                [water.place, can.place]
+            } else {
+                [can.place, water.place]
+            };
+            assert_eq!(p.state.item(can.id), Some(Item { place: a, ..can }));
+            assert_eq!(p.state.item(water.id), Some(Item { place: b, ..water }));
+            assert_eq!(p.sounds.events.len(), 2 * step as usize);
+            p.commit_selection(Instant::now());
+            assert_eq!(p.in_hand, None);
+        }
     }
 }

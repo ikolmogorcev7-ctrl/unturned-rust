@@ -457,7 +457,7 @@ impl Canvas<'_> {
         {
             let item = p.state.item(d.id).unwrap();
             let span = p.catalog[&item.kind].definition.footprint(d.turn);
-            if let Some((dest, false)) = p.target()
+            if let Some((dest, Err(_))) = p.target()
                 && let Some(b) = p.layout.area(dest, span)
                 && visible(b)
             {

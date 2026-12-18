@@ -2,6 +2,7 @@
 //! Rectangle and rotation rules: U3 SDK c8f74c43, Inventory/Items.cs:396-521,
 //! Player/PlayerInventory.cs:701-791,1468-1533. See LICENSE.txt and THIRDPARTYNOTICES.txt.
 pub mod refill;
+mod swap;
 use crate::life::WaterKind;
 use serde::Deserialize;
 use std::collections::BTreeMap;
@@ -143,6 +144,12 @@ pub enum Reject {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Action {
     Move(ItemId, Place),
+    /// Exchange two carried instances at their respective origins.
+    Swap {
+        moving: ItemId,
+        other: ItemId,
+        turn: u8,
+    },
     /// From a carried grid, try the weapon's preferred slot and swap in place if occupied.
     SlotWeapon(ItemId),
     Transfer(ItemId, Page),
@@ -365,9 +372,7 @@ impl Inventory {
                 continue;
             }
             let bounds = self.definitions[&item.kind].footprint(other.turn);
-            if (0..2).all(|a| {
-                p.cell[a] < other.cell[a] + bounds[a] && other.cell[a] < p.cell[a] + size[a]
-            }) {
+            if swap::overlaps(p, size, other, bounds) {
                 return Err(Reject::Occupied);
             }
         }
@@ -602,17 +607,10 @@ impl Inventory {
         };
         for &page in pages {
             if let Some(previous) = self.weapon(page) {
-                let def = self.definitions[&previous.kind];
-                let turn = previous.place.ok_or(Reject::InvalidData)?.turn;
-                let Some(to) = [turn, (turn + 1) % 4]
-                    .into_iter()
-                    .map(|turn| Place { turn, ..from })
-                    .find(|&to| self.check(Some(id), def, to).is_ok())
-                else {
-                    continue;
-                };
-                let old = self.index(previous.id)?;
-                self.items[old].place = Some(to);
+                if self.swap_items(id, previous.id, 0).is_ok() {
+                    return Ok(());
+                }
+                continue;
             }
             self.items[idx].place = Some(Place {
                 page,
@@ -634,8 +632,20 @@ impl Inventory {
                 if self.items[idx].place == Some(to) {
                     return Ok(id);
                 }
-                self.items[idx].place = Some(to);
+                // ReceiveDragItem appends to the destination list. Order
+                // matters when a rotated drag temporarily covers a neighbour.
+                let mut moved = self.items.remove(idx);
+                moved.place = Some(to);
+                self.items.push(moved);
                 id
+            }
+            Action::Swap {
+                moving,
+                other,
+                turn,
+            } => {
+                self.swap_items(moving, other, turn)?;
+                moving
             }
             Action::SlotWeapon(id) => {
                 self.slot_weapon(id)?;

@@ -501,6 +501,11 @@ impl Panel {
                 || matches!(action,Action::Transfer(_,page) if page==self.state.hands().page));
         let draw = auto && can_draw && !self.hands_busy();
         let result = self.state.apply(revision, action);
+        if result.is_ok()
+            && let Action::Swap { moving, other, .. } = action
+        {
+            self.quick.swapped(&self.state, moving, other);
+        }
         self.quick.reconcile(&self.state);
         self.notice = match result {
             Ok(id) => {
@@ -618,7 +623,7 @@ impl Panel {
             self.dirty = true;
         }
     }
-    fn target(&self) -> Option<(Place, bool)> {
+    fn target(&self) -> Option<(Place, Result<Action, Reject>)> {
         let d = self.drag?;
         let cursor = self.inventory_cursor()?;
         let size = self.catalog[&self.state.item(d.id)?.kind]
@@ -634,7 +639,13 @@ impl Panel {
             } else {
                 self.layout.placement(cursor, size, d.grab, d.turn)?
             };
-        Some((placement, self.state.can_move(d.id, placement).is_ok()))
+        let action = if placement.page == self.state.nearby().page {
+            // The ground section requests a drop, never an exchange.
+            Ok(Action::Transfer(d.id, placement.page))
+        } else {
+            self.state.drag_action(d.id, placement)
+        };
+        Some((placement, action))
     }
     // Glazier_uGUI.UpdateTooltip measures real time on the same target.
     // Recheck hit testing only on input or layout changes. The single deadline

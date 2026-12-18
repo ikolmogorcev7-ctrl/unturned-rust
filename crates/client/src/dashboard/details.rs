@@ -141,12 +141,15 @@ impl QuickSlots {
             .map(|n| KEYS[n])
     }
     pub fn assign(&mut self, index: usize, id: ItemId) {
+        self.unbind(id);
+        self.items[index] = Some(id);
+    }
+    pub(super) fn unbind(&mut self, id: ItemId) {
         for slot in &mut self.items {
             if *slot == Some(id) {
                 *slot = None;
             }
         }
-        self.items[index] = Some(id);
     }
     pub(super) fn replace_consumed(&mut self, spent: ItemId, replacement: ItemId) {
         if let Some(index) = self.items.iter().position(|v| *v == Some(spent)) {
@@ -155,6 +158,24 @@ impl QuickSlots {
     }
     pub fn clear(&mut self, index: usize) {
         self.items[index] = None;
+    }
+    pub(super) fn swapped(&mut self, state: &Inventory, a: ItemId, b: ItemId) {
+        // SDK hotkeys 3–0 refer to a definition at an address. After
+        // exchanging identical copies that address contains the other ID.
+        let same = state
+            .item(a)
+            .zip(state.item(b))
+            .is_some_and(|(x, y)| x.kind == y.kind);
+        for key in &mut self.items {
+            if *key == Some(a) {
+                *key = same.then_some(b);
+            } else if *key == Some(b) {
+                *key = same.then_some(a);
+            }
+        }
+        if self.selected == Some(a) || self.selected == Some(b) {
+            self.selected = None;
+        }
     }
     pub fn reconcile(&mut self, state: &Inventory) {
         self.weapons = std::array::from_fn(|i| state.weapon(i as u8).map(|w| w.id));
