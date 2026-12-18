@@ -1,0 +1,157 @@
+{
+  "task": "CONTENT-050",
+  "base": "94e53032c07be5472823cfdb3eaea6612557b3a0f07ba19d0e490a3acd20787f",
+  "scope": "local-source-audit",
+  "skills_included": false,
+  "source": {
+    "bundle_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "manifest_sha256": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193",
+    "path_map_sha256": "77c2d19615b802ad04261787deec4804d01603e59f2c2732fe427017d5cc8dd5",
+    "player_life_paths": 42,
+    "decoded_rgba_matches": 42,
+    "roles_checked": 23,
+    "other_status_names": [
+      "Acid",
+      "Arrest",
+      "AsphyxiatingStatus",
+      "Burning",
+      "Cold",
+      "Covered",
+      "Deadzone",
+      "Dehydrated",
+      "Drowned",
+      "Freezing",
+      "Infected",
+      "Moon",
+      "Safe",
+      "Starved",
+      "Warm"
+    ]
+  },
+  "local_png": {
+    "encoding": "RGBA8",
+    "row_order": "top-down",
+    "alpha_values": [
+      0,
+      255
+    ],
+    "file_bytes": 2736,
+    "decoded_bytes": 22400,
+    "files": [
+      {
+        "name": "health.png",
+        "size": "20x20",
+        "sha256": "05e96c230d89edcc72ae721123f91faba0cae301551cc74358607f2f2e81b69b"
+      },
+      {
+        "name": "food.png",
+        "size": "20x20",
+        "sha256": "9ef4ff6189fd0545054eee16d1876dc228cf7acf4525c080255d7f7ca5593cb7"
+      },
+      {
+        "name": "water.png",
+        "size": "20x20",
+        "sha256": "f5b6028a1cfe04430893503d4e34886e7127a6d0c2a3d31ce68fdcc3ef16f536"
+      },
+      {
+        "name": "virus.png",
+        "size": "20x20",
+        "sha256": "d0696515be5de700da00481e9b1078958c84971dc60863333fa9e73d2f8fe2a8"
+      },
+      {
+        "name": "stamina.png",
+        "size": "20x20",
+        "sha256": "da689ac1c5f17918a221b75803b8f4e4f8f782f401b815d85d85ae6236b6dabf"
+      },
+      {
+        "name": "oxygen.png",
+        "size": "20x20",
+        "sha256": "ba24ae1c378b21006a2d35d53335dde81e40d702fccf0b6c384a43bc7a6cef37"
+      },
+      {
+        "name": "bleeding.png",
+        "size": "40x40",
+        "sha256": "43f3053a73630c7fa221bbc5c62f8e0a8fcac21dddada9786cbc9af624259a86"
+      },
+      {
+        "name": "broken.png",
+        "size": "40x40",
+        "sha256": "cb212441808c56fc50bc367de69fa59266f4c7a17c9dea08258beab6e8fe8bc3"
+      }
+    ]
+  },
+  "frame_check": {
+    "canvas_assumed": [
+      3440,
+      1440
+    ],
+    "image_size": [
+      3440,
+      1439
+    ],
+    "scale": 1,
+    "channel_tolerance": 5,
+    "icon_mask_pixels": 2400,
+    "opaque_matches": 651,
+    "bar_widths": [
+      644,
+      219,
+      84,
+      644,
+      644,
+      644
+    ],
+    "bar_y": [
+      1260,
+      1290,
+      1320,
+      1350,
+      1380,
+      1410
+    ],
+    "bar_height": 10
+  },
+  "local_models": {
+    "meter_mask_cases": 192,
+    "percent_byte_cases": 256,
+    "fall_cases": 16,
+    "steady_aim_steps_until_empty_by_start_phase": [
+      22,
+      23
+    ],
+    "bleed_damage_step": 11,
+    "recovery_step": 751
+  },
+  "bones": {
+    "asset_guid": "663158e0a71346068947b29978818ef7",
+    "id": 31,
+    "clip_path_id": "-1518161071274515405",
+    "clip_guid": "a911bde12b9b82e4aa8a4fd05c58e844",
+    "format": "f32le interleaved",
+    "channels": 2,
+    "sample_rate": 48000,
+    "frames": 21888,
+    "bytes": 175104,
+    "seconds": 0.456,
+    "peak": 0.8912900686264038,
+    "decoder": "libsndfile-1.2.2",
+    "ogg_sha256": "20ced038f391e059379a8e023a12c6461e1e6797ddc293a97d53512ff1ef121c",
+    "pcm_sha256": "42ff22664eaea3154e1eefaf6a075cde52cca399a90238054659c5fdc25630d0"
+  },
+  "repeat": {
+    "passes": 2,
+    "matched": true,
+    "sha256": {
+      "sources.json": "80f2e6a5167bff437bd3546e715b1cb8a69337a9ab42795439d31c4a36ba326c",
+      "archive.json": "88d3f385ee8d784eec5ba1a853a48227e34938927d107bc4aefa0857dbf2f27b",
+      "bones.json": "2d68aed382367c94ede34b7d87719295ab957be69e1887b69a83ba738d4c5af2",
+      "checks-local.json": "861de782c6318f14c9c92d17041d9ae5ec9b75a41de97bc5b66058f0042ac61f"
+    }
+  },
+  "runtime": {
+    "game_started": false,
+    "gpu_used": false,
+    "sound_played": false,
+    "client_integration": false
+  }
+}
