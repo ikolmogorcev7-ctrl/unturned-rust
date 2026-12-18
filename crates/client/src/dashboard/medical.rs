@@ -1,5 +1,7 @@
 //! Self-use is attached to one instance, independently of inventory layout.
 //! The simulation owns completion. Neither a sound nor a rendered pose commits it.
+#[cfg(test)]
+mod cases;
 use super::*;
 use native_engine::{
     inventory::refill::Button,
