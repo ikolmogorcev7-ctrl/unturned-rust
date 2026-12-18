@@ -2173,11 +2173,11 @@ impl Renderer {
                 .signal_semaphores(&signal);
             d.reset_fences(&[self.fence])?;
             d.queue_submit(self.ctx.queue, &[submit], self.fence)?;
-            if character_frame.is_some() {
+            if let Some(frame) = character_frame {
                 self.character
                     .as_mut()
                     .ok_or("No character installed")?
-                    .note_submission()?;
+                    .note_submission(frame)?;
             }
             if let Some(timing) = &mut self.gpu_timing {
                 timing.submitted();

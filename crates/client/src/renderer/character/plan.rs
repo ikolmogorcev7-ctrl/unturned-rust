@@ -1,6 +1,8 @@
 //! Bounded native character inputs. This module owns no Vulkan objects.
 //! Source identities, basis conversion and SkinOutput binding joins belong to
 //! the caller; an opaque generation is evidence, never authentication here.
+#[path = "plan/held.rs"]
+mod held;
 use glam::{Mat4, Vec3};
 use native_engine::rig::Affine;
 use std::{fmt, sync::Arc};
@@ -162,6 +164,7 @@ pub(crate) struct CharacterPlan {
     lit_surface: bool,
     pub(super) cull_body: bool,
     surface_layers: usize,
+    held: Option<held::Selections>,
 }
 impl CharacterPlan {
     pub(crate) const MAX_SURFACE_LAYERS: usize = 32;
@@ -246,6 +249,7 @@ impl CharacterPlan {
             lit_surface: false,
             cull_body: false,
             surface_layers: 1,
+            held: None,
         })
     }
     fn preflight(inputs: &[CharacterMeshInput<'_>]) -> Result<CharacterPlanBytes, CharacterError> {
@@ -385,6 +389,7 @@ impl CharacterHandle {
             surface_light: None,
             surface_layer: 0,
             viewmodel: None,
+            held: None,
         })
     }
 }
@@ -404,6 +409,7 @@ pub(crate) struct CharacterFrame<'a> {
     surface_light: Option<[f32; 4]>,
     surface_layer: u32,
     viewmodel: Option<(Mat4, u32)>,
+    held: Option<held::Draw>,
 }
 impl CharacterFrame<'_> {
     /// The subset shares the installed vertex streams and index prefix.
@@ -412,7 +418,7 @@ impl CharacterFrame<'_> {
         if meshes.len() != 1
             || count == 0
             || !count.is_multiple_of(3)
-            || count as usize > meshes[0].indices().len()
+            || count as usize > self.handle.plan.primary_indices(0)
         {
             return Err(CharacterError::IndexCount { mesh: 0 });
         }

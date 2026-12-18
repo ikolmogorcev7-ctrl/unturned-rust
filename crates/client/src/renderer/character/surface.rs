@@ -15,14 +15,14 @@ pub(super) struct Surface {
 }
 
 fn validate(plan: &CharacterPlan, input: &CharacterSurfaceInput<'_>) -> Result<()> {
-    let [mesh] = plan.meshes() else {
+    let [_] = plan.meshes() else {
         return Err("A character surface requires exactly one selected mesh".into());
     };
     if plan.content_generation() != &input.generation {
         return Err("Character surface generation mismatch".into());
     }
-    let expected = mesh
-        .vertex_count()
+    let expected = plan
+        .uv_count()
         .checked_mul(size_of::<[f32; 2]>())
         .ok_or("Character UV byte size overflow")?;
     if input.uv0_native_bytes.len() != expected

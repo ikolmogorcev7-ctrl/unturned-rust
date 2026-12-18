@@ -394,3 +394,12 @@ fn local_consumable_ground_and_font() {
         );
     }
 }
+
+#[test]
+#[ignore = "local character profile with a can, bandage, pistol and rifle"]
+fn local_equipment_switches_reuse_the_hand_stream() {
+    for name in ["inventory", "normal"] {
+        let (_, mut preview) = load_with_preview(&format!("{name}/inventory.json"), 42);
+        preview.check_equipment_switches();
+    }
+}

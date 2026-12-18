@@ -84,6 +84,7 @@ pub(crate) struct CharacterStats {
     pub position_upload_bytes: u64,
     pub submitted_frames: u64,
     pub submitted_draws: u64,
+    pub held_draws: u64,
     pub completed_frames: u64,
     pub completed_draws: u64,
     pub pipeline_generation: u64,
@@ -212,7 +213,7 @@ impl CharacterGpu {
         if plan.lit_surface() && options.surface.is_none() {
             return Err("Lit character plan requires a texture".into());
         }
-        if plan.surface_layers() > 1 && options.surface.is_none() {
+        if (plan.surface_layers() > 1 || plan.has_selections()) && options.surface.is_none() {
             return Err("Character variants require a texture array".into());
         }
         *report = CandidateReport {
@@ -318,7 +319,7 @@ impl CharacterGpu {
                 meshes[i] = Some(MeshGpu {
                     position,
                     index,
-                    index_count: mesh.indices().len() as u32,
+                    index_count: plan.primary_indices(i) as u32,
                 });
             }
             (surface, pipeline)
@@ -419,7 +420,7 @@ impl CharacterGpu {
             .ok_or("GPU014 submit counter overflow")?;
         self.stats
             .submitted_draws
-            .checked_add(u64::from(self.stats.mesh_count))
+            .checked_add(u64::from(self.stats.mesh_count) + u64::from(frame.held_draw().is_some()))
             .ok_or("GPU014 draw counter overflow")?;
         Ok(())
     }
@@ -505,12 +506,6 @@ impl CharacterGpu {
                     &[surface.texture.set],
                     &[],
                 );
-                self.device.cmd_bind_vertex_buffers(
-                    command,
-                    1,
-                    &[surface.uv.buffer],
-                    &[GUARD as u64],
-                );
             }
             for (i, mesh) in self.meshes.iter().flatten().enumerate() {
                 let mut push = [0.0f32; 20];
@@ -524,20 +519,48 @@ impl CharacterGpu {
                     0,
                     bytes,
                 );
-                self.device.cmd_bind_vertex_buffers(
-                    command,
-                    0,
-                    &[mesh.position.buffer],
-                    &[GUARD as u64],
-                );
                 self.device.cmd_bind_index_buffer(
                     command,
                     mesh.index.buffer,
                     GUARD as u64,
                     vk::IndexType::UINT32,
                 );
-                // The single direct draw's firstInstance is the validated
-                // array layer. Both vertex streams advance per vertex.
+                // Draw the selected model first, preserving the original
+                // depth order. Its indices are local to both bound slices.
+                // All ranges are verified before installation, and a frame
+                // can only name a slot in this exact immutable plan.
+                if let Some(surface) = &self.surface {
+                    let buffers = [mesh.position.buffer, surface.uv.buffer];
+                    if let Some(draw) = frame.held_draw() {
+                        self.device.cmd_bind_vertex_buffers(
+                            command,
+                            0,
+                            &buffers,
+                            &[
+                                GUARD as u64 + u64::from(draw.first_position) * 12,
+                                GUARD as u64 + u64::from(draw.first_uv) * 8,
+                            ],
+                        );
+                        self.device.cmd_draw_indexed(
+                            command,
+                            draw.count,
+                            1,
+                            draw.first_index,
+                            0,
+                            frame.surface_layer(),
+                        );
+                    }
+                    // Restore both streams for the body or first-person prefix.
+                    self.device
+                        .cmd_bind_vertex_buffers(command, 0, &buffers, &[GUARD as u64; 2]);
+                } else {
+                    self.device.cmd_bind_vertex_buffers(
+                        command,
+                        0,
+                        &[mesh.position.buffer],
+                        &[GUARD as u64],
+                    );
+                }
                 self.device.cmd_draw_indexed(
                     command,
                     frame.viewmodel_count().unwrap_or(mesh.index_count),
@@ -550,19 +573,21 @@ impl CharacterGpu {
         }
         Ok(())
     }
-    pub(crate) fn note_submission(&mut self) -> Result<()> {
+    pub(crate) fn note_submission(&mut self, frame: &CharacterFrame<'_>) -> Result<()> {
         let frames = self
             .stats
             .submitted_frames
             .checked_add(1)
             .ok_or("GPU014 submit counter overflow")?;
+        let extra = u64::from(frame.held_draw().is_some());
         let draws = self
             .stats
             .submitted_draws
-            .checked_add(u64::from(self.stats.mesh_count))
+            .checked_add(u64::from(self.stats.mesh_count) + extra)
             .ok_or("GPU014 draw counter overflow")?;
         self.stats.submitted_frames = frames;
         self.stats.submitted_draws = draws;
+        self.stats.held_draws += extra;
         Ok(())
     }
     /// Called only after the actual preceding-frame fence has signaled.

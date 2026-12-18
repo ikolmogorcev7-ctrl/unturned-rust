@@ -52,7 +52,7 @@ fn build_outfitted_plan(
     outfit: Option<&mut outfit::Outfit>,
 ) -> Result<(Arc<CharacterPlan>, usize)> {
     let mut indices = mesh.take_indices();
-    let added = outfit.map_or(0, |o| o.extend_indices(&mut indices));
+    let (added, sizes) = outfit.map_or_else(Default::default, |o| o.extend_indices(&mut indices));
     let index_count = indices.len();
     let vertices = mesh.positions()?.len() + added;
     let create = if lit {
@@ -60,15 +60,16 @@ fn build_outfitted_plan(
     } else {
         CharacterPlan::new
     };
-    let plan = Arc::new(create(
+    let mut plan = create(
         mesh.generation,
         &[CharacterMeshInput {
             vertex_count: vertices,
             indices: &indices,
             tint: TINT,
         }],
-    )?);
-    Ok((plan, index_count))
+    )?;
+    plan.set_held_ranges(&sizes)?;
+    Ok((Arc::new(plan), index_count))
 }
 
 pub(crate) fn run(mut mesh: CaptureMesh, destination: &Path, validation: bool) -> Result<Value> {

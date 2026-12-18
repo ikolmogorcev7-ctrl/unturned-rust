@@ -46,7 +46,7 @@ const PAGE: usize = 2 * IMAGE;
 impl Outfit {
     // Each 128x256 page has body, a bank of 32 face tiles, and material swatches.
     // Four body combinations use 512 KiB independent of the number of faces.
-    pub fn new(source: Clothing, base: &[u8], body_uv: &[u8], mut gear: Gear) -> Result<Self> {
+    pub fn new(source: Clothing, base: &[u8], body_uv: &[u8], gear: Gear) -> Result<Self> {
         let [fx, fy] = source.face_origin.map(|n| n as usize);
         if base.is_empty()
             || !base.len().is_multiple_of(IMAGE)
@@ -89,12 +89,14 @@ impl Outfit {
         let mut uv = body_uv.to_vec();
         let mut indices = Vec::new();
         let mut palette = std::collections::BTreeMap::new();
-        let n = gear.models.len();
-        let mut hand_indices = Vec::new();
+        let fixed = source.parts.len() + gear.holsters(false).count();
+        let added =
+            source.parts.iter().map(|p| p.vertices.len()).sum::<usize>() + gear.pose_vertices();
         for (i, part) in source
             .parts
             .iter()
-            .chain(gear.placements(false).map(|(m, _)| &m.shape))
+            .chain(gear.holsters(false).map(|(m, _)| &m.shape))
+            .chain(gear.models.iter().map(|m| &m.shape))
             .enumerate()
         {
             let offset = (uv.len() / 8) as u32;
@@ -102,8 +104,9 @@ impl Outfit {
             for &[a, b, c] in part.indices.as_chunks::<3>().0 {
                 if i < source.parts.len() {
                     indices.extend([a + offset, c + offset, b + offset]);
-                } else if i < source.parts.len() + n {
-                    hand_indices.extend([a + offset, b + offset, c + offset]);
+                } else if i >= fixed {
+                    // Local indices for a model bound to the shared position range.
+                    indices.extend([a, b, c]);
                 } else {
                     indices.extend([a + offset, b + offset, c + offset]);
                 }
@@ -150,8 +153,7 @@ impl Outfit {
             pixels = join_sheet(&pixels, &sheet)?;
             width += 256;
         }
-        gear.hand_indices = hand_indices;
-        let positions = Vec::with_capacity(uv.len() / 8);
+        let positions = Vec::with_capacity(body_uv.len() / 8 + added);
         Ok(Self {
             active: Equipped::default(),
             face_origin: source.face_origin,
@@ -166,16 +168,16 @@ impl Outfit {
             }),
         })
     }
-    pub fn extend_indices(&mut self, indices: &mut Vec<u32>) -> usize {
+    pub fn extend_indices(&mut self, indices: &mut Vec<u32>) -> (usize, Vec<[usize; 2]>) {
         indices.append(&mut self.upload.as_mut().expect("before installation").indices);
-        indices.splice(..0, self.gear.hand_indices.drain(..));
-        self.parts.iter().map(Vec::len).sum::<usize>()
-            + self
-                .gear
-                .models
-                .iter()
-                .map(|m| m.shape.vertices.len() * m.copies())
-                .sum::<usize>()
+        let added = self.parts.iter().map(Vec::len).sum::<usize>() + self.gear.pose_vertices();
+        let sizes = self
+            .gear
+            .models
+            .iter()
+            .map(|m| [m.shape.vertices.len(), m.shape.indices.len()])
+            .collect();
+        (added, sizes)
     }
     pub fn pose(&mut self, mesh: &CaptureMesh, hands: bool) -> Result<&[[f32; 3]]> {
         let transform = mesh.inspect_anchor()?;

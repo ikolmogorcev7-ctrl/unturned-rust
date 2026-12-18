@@ -254,15 +254,16 @@ impl Preview {
         if o.gear.active.held == loadout.held && !can_release {
             return Ok(true);
         }
+        let selected = loadout
+            .held
+            .and_then(|(_, k)| o.gear.models.iter().position(|m| m.kind == k));
         if let Some(control) = &mut self.controls {
             let layer = &mut control.layer;
             if can_release && layer.releasing(tick) {
                 return Ok(false);
             }
-            let next = loadout
-                .held
-                .and_then(|(_, k)| o.gear.models.iter().find(|m| m.kind == k));
-            if let Some(model) = next {
+            if let Some(i) = selected {
+                let model = &o.gear.models[i];
                 let sprint = match &model.sprint {
                     Some([a, b]) => Some([control.action_slot(a)?, control.action_slot(b)?]),
                     None => None,
@@ -275,6 +276,7 @@ impl Preview {
                 control.layer.equip(None, tick, 0, None)?;
             }
         }
+        o.gear.selected = selected;
         o.gear.active.held = loadout.held;
         Ok(true)
     }
@@ -483,12 +485,6 @@ impl Preview {
     pub(crate) fn install(&mut self, renderer: &mut Renderer) -> Result<()> {
         if self.capture.is_some() {
             check_extent(renderer.dimensions())?;
-        }
-        if let (Some(vm), Some(o)) = (&mut self.viewmodel, &self.outfit) {
-            vm.indices = vm
-                .indices
-                .checked_add(o.gear.hand_indices.len() as u32)
-                .ok_or("Too many hand triangles")?;
         }
         let (mut plan, _) =
             build_outfitted_plan(&mut self.mesh, self.light.is_some(), self.outfit.as_mut())?;
@@ -729,13 +725,16 @@ impl Preview {
             .outfit
             .as_ref()
             .map(|o| (o.active.variant(), o.face_origin));
+        let held = self.outfit.as_ref().and_then(|o| o.gear.selected);
         let positions = [if let Some(o) = &mut self.outfit {
             o.pose(&self.mesh, self.view.is_some_and(|v| !v.show_body))?
         } else {
             self.mesh.positions()?
         }];
         let worlds = [placement(feet, yaw)?];
-        let frame = handle.frame(self.mesh.revision()?, &positions, &worlds)?;
+        let frame = handle
+            .frame(self.mesh.revision()?, &positions, &worlds)?
+            .with_held(held)?;
         let frame = match &self.surface {
             Some(surface) => {
                 if let Some((page, origin)) = wardrobe {
@@ -808,8 +807,9 @@ impl Preview {
             || stats.completed_frames < presented - (self.hidden_frames - self.viewmodel_frames)
             || stats.completed_frames > self.attempts - self.hidden_attempts
             || stats.submitted_frames != stats.completed_frames
-            || stats.submitted_draws != stats.completed_frames
-            || stats.completed_draws != stats.completed_frames
+            || stats.held_draws > stats.submitted_frames
+            || stats.submitted_draws != stats.completed_frames + stats.held_draws
+            || stats.completed_draws != stats.submitted_draws
             || stats.position_frame_uploads != stats.completed_frames
         {
             return Err("Unexpected world mesh upload or completion counters".into());

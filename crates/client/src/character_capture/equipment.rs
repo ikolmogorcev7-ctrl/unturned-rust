@@ -68,15 +68,26 @@ pub(crate) struct Loadout {
 pub(crate) struct Gear {
     pub active: Loadout,
     pub models: Vec<Model>,
-    pub hand_indices: Vec<u32>,
+    pub(super) selected: Option<usize>,
+    capacity: usize,
+    stowed: Vec<(usize, usize, Socket)>,
     motion: Option<motion::Motion>,
 }
-impl Model {
-    pub fn copies(&self) -> usize {
-        1 + self.stow.iter().flatten().count()
-    }
-}
 impl Bank {
+    // All UVs and indices are resident. Per frame only the holsters and
+    // one item can be visible, so budget each stream independently.
+    fn fits_budget(&self, len: fn(&Attachment) -> usize, live: usize, resident: usize) -> bool {
+        let (mut holsters, mut largest, mut total) = (0usize, 0usize, 0usize);
+        for m in &self.models {
+            let count = len(&m.shape);
+            largest = largest.max(count);
+            holsters =
+                holsters.saturating_add(count.saturating_mul(m.stow.iter().flatten().count()));
+            total = total.saturating_add(count);
+        }
+        holsters.saturating_add(largest) <= live && holsters.saturating_add(total) <= resident
+    }
+
     pub fn validate(&self, mesh: &CaptureMesh) -> Result<()> {
         // Keep the fixed position stream within 96 KiB beyond clothing.
         if !matches!(
@@ -84,18 +95,8 @@ impl Bank {
             (1, false) | (2, true)
         ) || self.models.is_empty()
             || self.models.len() > 256
-            || self
-                .models
-                .iter()
-                .map(|m| m.shape.vertices.len() * m.copies())
-                .sum::<usize>()
-                > 8192
-            || self
-                .models
-                .iter()
-                .map(|m| m.shape.indices.len() * m.copies())
-                .sum::<usize>()
-                > 24576
+            || !self.fits_budget(|s| s.vertices.len(), 8192, 65_536)
+            || !self.fits_budget(|s| s.indices.len(), 24_576, 150_000)
         {
             return Err("Invalid equipment budget or schema".into());
         }
@@ -149,50 +150,68 @@ impl Gear {
         slot: impl Fn(&str) -> Result<(usize, u32)>,
     ) -> Result<()> {
         self.motion = motion::Motion::bind(&mut bank, profile, slot)?;
+        self.capacity = bank
+            .models
+            .iter()
+            .map(|m| m.shape.vertices.len())
+            .max()
+            .unwrap_or(0);
+        self.stowed = bank
+            .models
+            .iter()
+            .enumerate()
+            .flat_map(|(i, m)| {
+                m.stow
+                    .into_iter()
+                    .enumerate()
+                    .filter_map(move |(slot, s)| s.map(|socket| (i, slot, socket)))
+            })
+            .collect();
         self.models = bank.models;
         Ok(())
     }
 
     pub(super) fn sample_parts(&mut self, phase: Option<(usize, f32)>) -> Result<()> {
         if let Some(motion) = &self.motion
-            && let Some((_, kind)) = self.active.held
-            && let Some(model) = self
-                .models
-                .iter_mut()
-                .find(|m| m.kind == kind && m.parts.is_some())
+            && let Some(i) = self.selected
+            && self.models[i].parts.is_some()
         {
-            motion.sample(model, phase)?;
+            motion.sample(&mut self.models[i], phase)?;
         }
         Ok(())
     }
 
-    /// Hand geometry precedes holsters in the index stream. A weapon present
-    /// twice has two independent holsters. Only the drawn instance leaves its slot.
-    pub fn placements(&self, hands: bool) -> impl Iterator<Item = (&Model, Option<Socket>)> {
-        self.models
+    pub(super) fn hand_offset(&self) -> usize {
+        self.stowed
             .iter()
-            .map(|m| {
-                (
-                    m,
-                    self.active
-                        .held
-                        .filter(|(_, k)| *k == m.kind)
-                        .map(|_| m.hand),
-                )
-            })
-            .chain(self.models.iter().flat_map(move |m| {
-                m.stow.iter().enumerate().filter_map(move |(slot, s)| {
-                    let socket = (*s)?;
-                    let weapon = self.active.weapons[slot];
-                    let visible = !hands
-                        && weapon != self.active.held
-                        && weapon.is_some_and(|(_, k)| k == m.kind);
-                    Some((m, visible.then_some(socket)))
-                })
-            }))
+            .map(|&(i, _, _)| self.models[i].shape.vertices.len())
+            .sum()
     }
+    pub(super) fn pose_vertices(&self) -> usize {
+        self.hand_offset() + self.capacity
+    }
+
+    /// A weapon present twice has two independent holsters.
+    /// Only the drawn instance leaves its slot.
+    pub(super) fn holsters(&self, hands: bool) -> impl Iterator<Item = (&Model, Option<Socket>)> {
+        self.stowed.iter().map(move |&(i, slot, socket)| {
+            let m = &self.models[i];
+            let weapon = self.active.weapons[slot];
+            let visible =
+                !hands && weapon != self.active.held && weapon.is_some_and(|(_, k)| k == m.kind);
+            (m, visible.then_some(socket))
+        })
+    }
+
+    fn hand(&self) -> Option<(&Model, Option<Socket>)> {
+        self.selected.map(|i| {
+            let m = &self.models[i];
+            (m, Some(m.hand))
+        })
+    }
+
     pub fn sample(&self, mesh: &CaptureMesh, hands: bool, out: &mut Vec<[f32; 3]>) -> Result<()> {
-        for (m, socket) in self.placements(hands) {
+        for (m, socket) in self.holsters(hands).chain(self.hand()) {
             if let Some(socket) = socket {
                 let matrix = socket.matrix(mesh)?;
                 for &v in &m.shape.vertices {
@@ -202,6 +221,11 @@ impl Gear {
                 out.resize(out.len() + m.shape.vertices.len(), [0.; 3]);
             }
         }
+        // A shorter model never inherits positions from the previous one.
+        let written = self
+            .selected
+            .map_or(0, |i| self.models[i].shape.vertices.len());
+        out.resize(out.len() + (self.capacity - written), [0.; 3]);
         Ok(())
     }
 
@@ -211,7 +235,7 @@ impl Gear {
         display: &mut Vec<(DefinitionId, Attachment)>,
     ) -> Result<()> {
         let mut count = 0;
-        for (m, socket) in self.placements(false) {
+        for (m, socket) in self.hand().into_iter().chain(self.holsters(false)) {
             let Some(socket) = socket else { continue };
             let matrix = socket.matrix(mesh)?;
             if display.len() <= count {

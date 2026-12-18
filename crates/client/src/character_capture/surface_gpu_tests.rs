@@ -3,6 +3,7 @@
 //! bounded even if a driver stalls during presentation or teardown.
 mod lit;
 mod reference;
+mod selection;
 
 use crate::renderer::{
     CharacterHandle, CharacterMeshInput, CharacterPlan, CharacterSurfaceInput, Renderer,
