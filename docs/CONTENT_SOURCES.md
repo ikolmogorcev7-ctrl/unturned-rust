@@ -156,6 +156,12 @@ Get-ChildItem -LiteralPath "$assets/Material" -Recurse -File -Filter '*.meta' |
 
 Данные 046 и 047 требуют приведения к тому же базису, что и 048. За подготовку инвентарных материалов отвечает [inventory_art](../crates/assets/examples/inventory_art.rs). Покачивание камеры рук во время движения рассчитано в [sway.rs](../crates/client/src/viewmodel/sway.rs). Параметры камеры и подходящий игровой код брать из SDK.
 
+## Предметы на земле
+
+- Для обучающей карты проверены `<Game>/Maps/Tutorial/Spawns/Items.dat` (таблицы) и соседний `Jars.dat` (точки по регионам). В этом снимке оба файла версии 4. Учитывать пустую таблицу. На входе 24 точки, совпадение проверять по определению. Правила генерации описаны в `Level/LevelItems.cs` и `Settings/PlayConfigData.cs` в дереве Unturned SDK.
+- Ориентированную коробку брать из BoxCollider на `Item.prefab`, учитывая положение дочернего узла. Для консервов использовать отдельную модель предмета на земле. Для материалов без Equip геометрия тоже берётся из предмета. Правила выбора цели и размещения см. в `Player/PlayerInteract.cs`, `Managers/ItemManager.cs`, `Player/PlayerInventory.cs` и `UI/Player/PlayerDashboardInventoryUI.cs`.
+- В каталоге результатов №2 у `base-motion-044/catalog.json` есть `anim_pickup.json`, действие правой руки на 28 тактов. Взаимодействие с действиями экипировки проверять по `Player/PlayerAnimator.cs` и `Managers/ItemManager.cs`.
+
 ## Проверки и ограничения снимка
 
 - SHA-256 `<Game>/Bundles/core.masterbundle` равен `a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf`. В `core.masterbundle.manifest` сверены 14 243 пути с учётом регистра, переносов длинных имён и замен расширений `.fbx → .prefab`, `.psd → .png`, `.wav/.mp3/.aiff → .ogg`. Это проверка наличия путей. Содержимое и поведение проверять отдельно.
