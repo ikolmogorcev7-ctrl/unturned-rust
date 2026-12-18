@@ -73,7 +73,7 @@ fn authenticated_bounds_flags_and_chain() {
     );
 }
 
-fn synthetic(pixels: &[u8]) -> HeldBank {
+fn synthetic(pixels: &[u8], wrap: u8) -> HeldBank {
     let dir = tempfile::tempdir().unwrap();
     let guid = |k: u16| format!("{k:032x}");
     let digest = "a".repeat(64);
@@ -86,7 +86,7 @@ fn synthetic(pixels: &[u8]) -> HeldBank {
     let mut tex = blob("textures", 1, "rgba", pixels);
     tex.as_object_mut().unwrap().extend(
         json!({"width":4,"height":2,"sRGBTexture":1,"filterMode":0,
-        "enableMipMap":1,"wrapU":0,"wrapV":0})
+        "enableMipMap":1,"wrapU":wrap,"wrapV":wrap})
         .as_object()
         .unwrap()
         .clone(),
@@ -245,7 +245,7 @@ fn sample(
 fn shared_chain_old_path_rejection_and_negative_repeat() {
     let base = [19; 32];
     let bytes = file(&base);
-    let surface = HeldSurface::prepare(&synthetic(&base), None, 256).unwrap();
+    let surface = HeldSurface::prepare(&synthetic(&base, 0), None, 256).unwrap();
     let materials = HeldMaterials::prepare(&surface).unwrap();
     let old = HeldMips::base_only(&materials).unwrap();
     assert_eq!(old.uploads().len(), 0);
@@ -277,6 +277,44 @@ fn shared_chain_old_path_rejection_and_negative_repeat() {
         Some(Error::Surface(0))
     );
     assert_eq!(upload(&surface, &mips), image);
+}
+
+#[test]
+fn point_clamp_preserves_edge_texels_and_requires_a_complete_chain() {
+    let base: Vec<u8> = (0..32).collect();
+    let surface = HeldSurface::prepare(&synthetic(&base, 1), None, 256).unwrap();
+    let materials = HeldMaterials::prepare(&surface).unwrap();
+    let mut bytes = file(&base);
+    // Same pixels with a different addressing mode are not interchangeable.
+    let prepare = |data: &[u8]| HeldMips::prepare(&surface, &materials, data, &sha256(data)).err();
+    assert_eq!(prepare(&bytes), Some(Error::Surface(0)));
+    for flags in [43, 51, 63] {
+        bytes[52] = flags;
+        assert_eq!(prepare(&bytes), Some(Error::Flags));
+    }
+    bytes[52] = 59;
+    bytes[53] = 2;
+    assert_eq!(prepare(&bytes), Some(Error::Dimensions));
+    bytes[53] = 3;
+    let mips = HeldMips::prepare(&surface, &materials, &bytes, &sha256(&bytes)).unwrap();
+    let records = mips.records();
+    let m = &materials.records()[0];
+    assert_eq!(m.flags, 59);
+    let image = upload(&surface, &mips);
+    let at = |i, p| sample(&image, 256, m, records[i], p);
+    // Check both axes at level zero, then the 2x1 and 1x1 levels.
+    assert_eq!(at(0, [-0.25, -0.5])[3], 3. / 255.);
+    assert_eq!(at(0, [4., 2.])[3], 31. / 255.);
+    assert_eq!(at(2, [-0.25, 2.]), [1., 0., 0., 1.]);
+    assert_eq!(at(2, [4., -1.]), [0., 0., 1., 0.]);
+    assert_eq!(at(3, [4., -1.])[3], 128. / 255.);
+    let mut single = bytes[..64].to_vec();
+    single[48..54].copy_from_slice(&[1, 0, 1, 0, 59, 1]);
+    single[60] = 0;
+    assert_eq!(
+        Pack::parse(&single, &sha256(&single)).err(),
+        Some(Error::Dimensions)
+    );
 }
 
 // Prefix every level with its dimensions and every occurrence with ID,
@@ -460,4 +498,55 @@ fn local_mip_reference() {
             Some(Error::Header)
         );
     }
+}
+
+#[test]
+#[ignore = "requires NATIVE_PLATE_BUNDLE pointing to the local CONTENT-060 bundle"]
+fn local_plate_mip_reference() {
+    let dir = std::path::PathBuf::from(std::env::var_os("NATIVE_PLATE_BUNDLE").unwrap());
+    let bank = HeldBank::load(
+        &dir.join("held.json"),
+        "998d54cb5b6c5a81461bae572cfbeac2ff840993525b2f487ca09c0ff3be00e5",
+        None,
+    )
+    .unwrap();
+    let pack = fs::read(dir.join("levels.bin")).unwrap();
+    let surface = HeldSurface::prepare(&bank, None, 512).unwrap();
+    let materials = HeldMaterials::prepare(&surface).unwrap();
+    let mips = HeldMips::prepare(
+        &surface,
+        &materials,
+        &pack,
+        "3871f9f9cac68b1b675b5f204e8c6564d9266f31eb4beb514fc91d375ecf12e8",
+    )
+    .unwrap();
+    let image = upload(&surface, &mips);
+    let [m] = materials.records() else {
+        panic!("expected the held plate material")
+    };
+    assert_eq!((m.flags, m.family, m.mode, m.cutoff), (59, 46, 1, 0.5));
+    assert_eq!(mips.records()[0].0, [1, 6, 0, 0]);
+    let mut at = 64;
+    for (i, &record) in mips.records().iter().enumerate() {
+        let [x, y, w, h] = if i == 0 { m.rect } else { record.0 };
+        assert_eq!((w, h), (64 >> i, 64 >> i));
+        let mut bytes = Vec::new();
+        for row in y..y + h {
+            let from = 4 * (row * 512 + x) as usize;
+            bytes.extend_from_slice(&image[from..from + 4 * w as usize]);
+        }
+        if i == 0 {
+            assert_eq!(
+                sha256(&bytes),
+                "a8adff4cd882842f1f3be5b2e41541cb83f5b638a68452494018fadc1511f142"
+            );
+        } else {
+            assert_eq!(bytes, pack[at..at + bytes.len()]);
+            at += bytes.len();
+        }
+        let edge = |uv| sample(&image, 512, m, record, uv);
+        assert_eq!(edge([-0.25, 64.]), edge([0., 63.99]));
+        assert_eq!(edge([64., -0.25]), edge([63.99, 0.]));
+    }
+    assert_eq!(at, pack.len());
 }

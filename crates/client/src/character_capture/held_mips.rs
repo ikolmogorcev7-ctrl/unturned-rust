@@ -117,14 +117,14 @@ impl<'a> Pack<'a> {
             if !size.iter().all(|v| v.is_power_of_two() && *v <= 256) {
                 return Err(Error::Dimensions);
             }
-            // GPU-053 bits. The observed mip profile is sRGB, point,
-            // repeat on both axes. Single levels are clamp, point or bilinear.
+            // The authored point-filtered chains use either repeat or clamp
+            // on both axes. Sampling at every level retains these flags.
             let last = match row[36] {
-                35 => size[0].max(size[1]).ilog2(),
+                35 | 59 => size[0].max(size[1]).ilog2(),
                 27 | 31 => 0,
                 _ => return Err(Error::Flags),
             };
-            if row[37] as u32 != last + 1 || (row[36] == 35 && last == 0) {
+            if row[37] as u32 != last + 1 || (row[36] & 32 != 0 && last == 0) {
                 return Err(Error::Dimensions);
             }
             if row[38..40] != [0, 0] {
