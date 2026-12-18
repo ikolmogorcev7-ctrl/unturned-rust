@@ -962,10 +962,20 @@ impl App {
         if fracture && let Some(audio) = self.playback.as_mut() {
             audio.fracture(self.player.eye_height());
         }
+        let aim = dashboard::Aim {
+            origin: Vec3::from_array(self.player.position) + Vec3::Y * self.player.eye_height(),
+            direction: self.forward(),
+            world: native_engine::ground::DropWorld {
+                boxes: &self.world.obstacles,
+                terrain: self.terrain.as_ref(),
+                triangles: self.triangle_scene.as_ref(),
+            },
+        };
         self.dashboard.advance_use(
             &mut self.life,
             self.player_ticks + 1,
             climbing,
+            Some(aim),
             self.preview.as_mut(),
         )?;
         self.dashboard.update_vitals(self.life.vitals());
@@ -1544,14 +1554,20 @@ impl ApplicationHandler for App {
             }
             WindowEvent::MouseInput {
                 state,
-                button: MouseButton::Left,
+                button: button @ (MouseButton::Left | MouseButton::Right),
                 ..
             } if !self.args.player_smoke => {
                 let pressed = state == ElementState::Pressed;
                 if !self.mouse_captured && pressed {
-                    self.capture_mouse(true);
+                    if button == MouseButton::Left {
+                        self.capture_mouse(true);
+                    }
                 } else if !pressed || !self.player.is_climbing() {
-                    self.dashboard.primary_button(pressed, &self.life);
+                    if button == MouseButton::Left {
+                        self.dashboard.primary_button(pressed, &self.life);
+                    } else {
+                        self.dashboard.secondary_button(pressed, &self.life);
+                    }
                 }
             }
             WindowEvent::KeyboardInput {

@@ -1,5 +1,6 @@
 //! Opt-in end-to-end check with the local launch kit and a real audio output.
 //! No private profile data or application window needed by regular CI.
+mod flask;
 use super::*;
 use clap::Parser;
 use glam::Vec3;
@@ -76,7 +77,7 @@ fn local_consumable_clips_start_and_finish_on_input_frames() {
                 life.begin_tick(Default::default(), Default::default());
                 life.finish_tick(false, false, None);
                 let before = d.using_item();
-                d.advance_use(&mut life, tick, false, Some(&mut preview))
+                d.advance_use(&mut life, tick, false, None, Some(&mut preview))
                     .unwrap();
                 if !before && d.using_item() {
                     starts.push(life.input_frame());

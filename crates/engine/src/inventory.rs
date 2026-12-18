@@ -1,6 +1,8 @@
 //! Inventory state is independent of input, rendering and the player camera.
 //! Rectangle and rotation rules: U3 SDK c8f74c43, Inventory/Items.cs:396-521,
 //! Player/PlayerInventory.cs:701-791,1468-1533. See LICENSE.txt and THIRDPARTYNOTICES.txt.
+pub mod refill;
+use crate::life::WaterKind;
 use serde::Deserialize;
 use std::collections::BTreeMap;
 
@@ -35,6 +37,7 @@ pub struct Definition {
     pub storage: Option<Grid>,
     #[serde(default)]
     pub slot: Slot,
+    pub flask: Option<refill::Flask>,
 }
 
 /// SDK Inventory/ESlotType. A slotted weapon can be stored in a bag but
@@ -86,7 +89,10 @@ pub struct Item {
     /// Per-instance condition. Independent of durability display and fill level.
     #[serde(default = "pristine")]
     pub quality: u8,
-    /// Percentage of contents for refillable items, independent of wear.
+    /// ItemRefillAsset uses a single typed byte. It is not a percentage.
+    #[serde(default)]
+    pub water: WaterKind,
+    /// Separate continuous fill level, for example fuel.
     #[serde(default = "pristine")]
     pub fill_percent: u8,
     /// None is reserved for worn clothing. Each slot has a single owner.
@@ -179,6 +185,9 @@ impl Inventory {
             {
                 return Err(InvalidData);
             }
+            if def.flask.is_some() && (def.storage.is_some() || def.slot != Slot::None) {
+                return Err(InvalidData);
+            }
             if def.slot != Slot::None {
                 if def.storage.is_some() {
                     return Err(InvalidData);
@@ -214,6 +223,9 @@ impl Inventory {
             let def = this
                 .definition(item.kind)
                 .ok_or(Reject::UnknownDefinition)?;
+            if item.water != WaterKind::Empty && def.flask.is_none() {
+                return Err(InvalidData);
+            }
             if let Some(p) = item.place {
                 this.check(None, def, p)?;
             } else {
@@ -484,6 +496,12 @@ impl Inventory {
         let start = self.items.len();
         let first_id = self.next_id;
         let end = self.checked_end(kind, quantity)?;
+        // Both normal and overflow admin grants start with clean water.
+        let water = if self.definitions[&kind].flask.is_some() {
+            WaterKind::Clean
+        } else {
+            WaterKind::Empty
+        };
         let mut dropped = 0;
         let mut ground = None;
         let result = (first_id..end).try_for_each(|id| {
@@ -497,6 +515,7 @@ impl Inventory {
                             kind,
                             place,
                             quality: pristine(),
+                            water,
                             fill_percent: pristine(),
                         });
                         return Ok(());
@@ -516,6 +535,7 @@ impl Inventory {
                 kind,
                 place: Some(place),
                 quality: pristine(),
+                water,
                 fill_percent: pristine(),
             });
             dropped += 1;
@@ -547,6 +567,7 @@ impl Inventory {
         let idx = self.index(id)?;
         let item = self.items[idx];
         if item.kind != kind
+            || self.definitions[&item.kind].flask.is_some()
             || !item
                 .place
                 .is_some_and(|p| p.page >= 2 && p.page != self.nearby.page)

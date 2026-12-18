@@ -101,7 +101,29 @@ impl Canvas<'_> {
         }
         let font = portrait::ink([230, 230, 230]);
         let bad = portrait::ink([191, 31, 31]);
-        for (label, value, harmful) in d.stats(p.state.item(id).unwrap().quality) {
+        let item = p.state.item(id).unwrap();
+        let drink = entry.definition.flask.and_then(|flask| {
+            self.shaded(
+                line,
+                &format!("Water: {}", refill::label(item.water)),
+                font,
+                1.,
+                0.,
+            );
+            line.y += 27. * s;
+            let mut water = item.water;
+            water.take_drink(flask.clean_water)
+        });
+        let effects = drink
+            .into_iter()
+            .flat_map(|e| {
+                [
+                    ("Restores Water: ", e.water as u8, false),
+                    ("Infection Damage: ", (-e.immunity) as u8, true),
+                ]
+            })
+            .filter(|(_, value, _)| *value > 0);
+        for (label, value, harmful) in d.stats(item.quality).chain(effects) {
             let tint = if harmful { bad } else { font };
             if line.y + line.height > info.y + info.height {
                 break;

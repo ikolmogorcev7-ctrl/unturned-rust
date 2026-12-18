@@ -47,6 +47,8 @@ struct Map {
     shapes: Vec<GroundShape>,
     colliders: Vec<Collider>,
     spawns: Vec<Spawn>,
+    #[serde(default)]
+    waters: Vec<refill::WaterVolume>,
 }
 
 impl Map {
@@ -126,6 +128,7 @@ fn require_colliders(
 pub(super) struct Ground {
     pub models: Option<GroundModels>,
     scene: String,
+    pub(super) waters: Vec<refill::WaterVolume>,
     pub(super) shapes: BTreeMap<DefinitionId, Shape>,
     // Indices into render, remapped by ID only on a committed change.
     falling: Vec<(usize, Fall)>,
@@ -152,6 +155,9 @@ impl Ground {
             Some(parse_generation(checksum)?),
         )?;
         let map: Map = serde_json::from_slice(&data)?;
+        if map.waters.len() > 256 || !map.waters.iter().all(refill::WaterVolume::valid) {
+            return Err("Invalid water volumes".into());
+        }
         if map.schema != 1 || map.spawns.len() > native_engine::inventory::MAX_LOCAL_ITEMS {
             return Err("Invalid ground item profile".into());
         }
@@ -213,6 +219,7 @@ impl Ground {
         Ok(Self {
             models: Some(models),
             scene: map.scene_sha256,
+            waters: map.waters,
             shapes,
             bodies,
             render,

@@ -20,6 +20,7 @@ pub(super) struct Details {
     pub bones: bool,
     pub spoilage_warning: Option<String>,
     pub treatment: Option<medical::Treatment>,
+    pub refill: Option<refill::Actions>,
 }
 impl Details {
     // The automatic English card sorts within the beneficial and harmful
@@ -61,7 +62,18 @@ impl Details {
     }
 
     pub fn valid(&self) -> bool {
-        self.treatment.as_ref().is_none_or(|t| {
+        self.refill.as_ref().is_none_or(|clips| {
+            self.usable
+                && self.treatment.is_none()
+                && self.fill_label.is_none()
+                && self.show_quality != Some(true)
+                && self.water == 0
+                && self.food == 0
+                && self.health == 0
+                && !self.bleeding
+                && !self.bones
+                && clips.valid()
+        }) && self.treatment.as_ref().is_none_or(|t| {
             self.usable
                 && !t.action.is_empty()
                 && t.ticks > 0

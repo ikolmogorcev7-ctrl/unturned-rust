@@ -708,6 +708,7 @@ mod tests {
                 id: 8,
                 kind: 2,
                 quality: 48,
+                water: Default::default(),
                 fill_percent: 36,
                 place: None,
             },

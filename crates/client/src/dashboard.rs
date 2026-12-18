@@ -9,6 +9,8 @@ mod motion;
 mod paint;
 mod portrait;
 mod quality;
+mod refill;
+pub(crate) use refill::Aim;
 mod sounds;
 mod typeface;
 use crate::audio::{Cue, ItemEvent};
@@ -137,6 +139,7 @@ impl Profile {
                 (self.schema == 1 && e.icon == Icon::Other)
                     || !e.world_quality.valid()
                     || !e.details.valid()
+                    || e.definition.flask.is_some() != e.details.refill.is_some()
                     || e.name.trim().is_empty()
                     || e.name.len() > 48
                     || !e.name.chars().all(typeface::item_letter)
@@ -565,7 +568,11 @@ impl Panel {
                 self.sounds.queue(item.kind, Cue::Equip);
             }
             self.dismiss_message(MessageScope::Equipment);
-            if let Some((label, percent)) = self.held_fill() {
+            if let Some(item) = self.in_hand.and_then(|id| self.state.item(id))
+                && self.flask_equipped()
+            {
+                self.show_message(MessageScope::Equipment, refill::label(item.water), now);
+            } else if let Some((label, percent)) = self.held_fill() {
                 let text = format!("{label}: {percent}%");
                 self.show_message(MessageScope::Equipment, text, now);
             }
@@ -729,6 +736,10 @@ impl Dashboard {
             for entry in panel.catalog.values() {
                 if let Some(t) = &entry.details.treatment {
                     preview.validate_use(&t.action, t.ticks)?;
+                }
+                if let Some(clips) = &entry.details.refill {
+                    preview.validate_use(&clips.drink.action, clips.drink.ticks)?;
+                    preview.validate_use(&clips.refill.action, clips.refill.ticks)?;
                 }
             }
             let mesh = preview.inspect_mesh()?;

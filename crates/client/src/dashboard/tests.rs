@@ -375,6 +375,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
         for y in 0..3 {
             items.push(Item {
                 quality: 100,
+                water: Default::default(),
                 fill_percent: 100,
                 id: 10 + x * 3 + y,
                 kind: 22,
@@ -388,6 +389,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
     }
     items.push(Item {
         quality: 100,
+        water: Default::default(),
         fill_percent: 100,
         id: 40,
         kind: 21,

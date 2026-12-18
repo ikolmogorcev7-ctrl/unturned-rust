@@ -53,6 +53,7 @@ impl Shape {
 
 mod contact;
 mod fall;
+mod ray;
 pub use contact::DropWorld;
 pub use fall::Fall;
 

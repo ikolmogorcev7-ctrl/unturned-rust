@@ -1,7 +1,10 @@
 //! Self-use is attached to one instance, independently of inventory layout.
 //! The simulation owns completion. Neither a sound nor a rendered pose commits it.
 use super::*;
-use native_engine::life::{Consumable, Life};
+use native_engine::{
+    inventory::refill::Button,
+    life::{Consumable, Life},
+};
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -25,8 +28,27 @@ pub(super) struct Use {
     id: ItemId,
     kind: DefinitionId,
     finish_frame: u64,
-    changes: Consumable,
+    completion: Completion,
     fixed_pitch: bool,
+}
+
+#[derive(Clone, Copy)]
+pub(super) enum Completion {
+    Consume(Consumable),
+    Drink(native_engine::life::Effect),
+    Transfer,
+}
+
+impl Use {
+    pub(super) fn flask(item: Item, life: &Life, ticks: u32, completion: Completion) -> Self {
+        Self {
+            id: item.id,
+            kind: item.kind,
+            completion,
+            fixed_pitch: false,
+            finish_frame: life.input_frame().saturating_add(Life::use_frames(ticks)),
+        }
+    }
 }
 
 impl Panel {
@@ -45,7 +67,7 @@ impl Panel {
             kind: item.kind,
             finish_frame: frame.saturating_add(Life::use_frames(t.ticks)),
             fixed_pitch: t.fixed_pitch,
-            changes: Consumable {
+            completion: Completion::Consume(Consumable {
                 health: d.health,
                 food: d.food,
                 water: d.water,
@@ -55,13 +77,16 @@ impl Panel {
                 oxygen: t.oxygen,
                 bleeding: d.bleeding.then_some(false),
                 broken: d.bones.then_some(false),
-            },
+            }),
         };
         Some((action, &t.action))
     }
 
-    fn start_use(&mut self, action: Use) {
+    pub(super) fn start_use(&mut self, action: Use) {
         self.using = Some(action);
+        if matches!(action.completion, Completion::Transfer) {
+            return;
+        }
         self.sounds.queue(
             action.kind,
             Cue::Use {
@@ -70,7 +95,7 @@ impl Panel {
         );
     }
 
-    fn advance_use(&mut self, life: &mut Life) {
+    pub(super) fn advance_use(&mut self, life: &mut Life) {
         let Some(action) = self.using else { return };
         let current = self.quick.selected == Some(action.id) && self.in_hand == Some(action.id);
         let valid = current && life.alive() && !self.climbing;
@@ -78,13 +103,28 @@ impl Panel {
             return;
         }
         self.using = None;
+        let changes = match action.completion {
+            Completion::Drink(effect) => {
+                if valid
+                    && self
+                        .state
+                        .item(action.id)
+                        .is_some_and(|i| i.kind == action.kind)
+                {
+                    life.apply(effect);
+                }
+                return;
+            }
+            Completion::Transfer => return,
+            Completion::Consume(changes) => changes,
+        };
         // Only a successful removal can grant the effect. Moving a similar
         // item to this cell, death or a forced dequip never spends a substitute.
         if current {
             self.quick.selected = None;
         }
         if valid && let Ok((item, next)) = self.state.consume(action.id, action.kind) {
-            life.consume(action.changes, item.quality);
+            life.consume(changes, item.quality);
             self.quick.selected = next;
             if let Some(next) = next {
                 self.quick.replace_consumed(item.id, next);
@@ -105,6 +145,10 @@ impl Panel {
 pub(super) struct Primary {
     held: bool,
     pending: Option<ItemId>,
+    secondary_held: bool,
+    secondary_pending: Option<ItemId>,
+    primary_latched: bool,
+    secondary_latched: bool,
     ready_frame: u64,
     drawn: u64,
 }
@@ -113,19 +157,31 @@ impl Primary {
     pub(super) fn equip(&mut self, life: &Life, tick: u64, duration: Option<u32>) {
         self.drawn = tick;
         self.pending = None;
+        self.secondary_pending = None;
+        self.primary_latched = false;
+        self.secondary_latched = false;
         self.ready_frame = duration.map_or(u64::MAX, |ticks| {
             life.input_frame().saturating_add(Life::equip_frames(ticks))
         });
     }
 
     fn sample(&mut self, panel: &Panel, life: &Life) {
-        if self.held && life.alive() && life.input_frame() >= self.ready_frame {
-            self.pending = panel.in_hand.filter(|id| panel.quick.selected == Some(*id));
+        if life.alive() && life.input_frame() >= self.ready_frame {
+            let item = panel.in_hand.filter(|id| panel.quick.selected == Some(*id));
+            if self.held && !self.primary_latched {
+                self.pending = item;
+            }
+            if self.secondary_held && !self.secondary_latched {
+                self.secondary_pending = item;
+            }
         }
     }
 
     fn input(&mut self, down: bool, panel: &Panel, life: &Life) {
         self.held = down;
+        if !down {
+            self.primary_latched = false;
+        }
         self.sample(panel, life);
     }
 
@@ -134,20 +190,51 @@ impl Primary {
         panel: &mut Panel,
         life: &mut Life,
         tick: u64,
-        play: impl FnOnce(&str) -> Result<bool, E>,
+        aim: Option<Aim<'_>>,
+        mut play: impl FnMut(&str) -> Result<bool, E>,
     ) -> Result<(), E> {
         if !life.alive() {
             *self = Self::default();
         } else if life.equipment_frame() {
             // Capture before resolving a previous use. A second press in
             // the completion frame cannot spend or start its replacement.
-            if let Some(id) = self.pending.take()
-                && panel.in_hand == Some(id)
-                && tick.saturating_sub(self.drawn) >= 6 // 0.1 s, PlayerEquipment.cs 2756
-                && let Some((action, name)) = panel.treatment(life.input_frame())
-                && play(name)?
+            let primary = self
+                .pending
+                .take()
+                .is_some_and(|id| panel.in_hand == Some(id));
+            let secondary = self
+                .secondary_pending
+                .take()
+                .is_some_and(|id| panel.in_hand == Some(id));
+            if (primary || secondary)
+                && tick.saturating_sub(self.drawn) >= 6
+                && panel.using.is_none()
             {
-                panel.start_use(action);
+                if panel.flask_equipped() {
+                    // Primary can acknowledge an empty flask without starting a clip.
+                    // Retry a rejected secondary while held, latch only successful starts.
+                    if primary
+                        && panel.try_flask(
+                            Button::Primary,
+                            aim.and_then(|a| a.hit(panel)),
+                            life,
+                            &mut play,
+                        )?
+                    {
+                        self.primary_latched = self.held;
+                    }
+                    if secondary && panel.using.is_none() {
+                        let next = aim.and_then(|a| a.hit(panel));
+                        if panel.try_flask(Button::Secondary, next, life, &mut play)? {
+                            self.secondary_latched = self.secondary_held;
+                        }
+                    }
+                } else if primary
+                    && let Some((action, name)) = panel.treatment(life.input_frame())
+                    && play(name)?
+                {
+                    panel.start_use(action);
+                }
             }
             self.sample(panel, life);
         }
@@ -163,9 +250,23 @@ impl Dashboard {
         }
     }
 
+    pub fn secondary_button(&mut self, down: bool, life: &Life) {
+        if let Some((panel, _)) = self.active.as_deref() {
+            self.primary.secondary_held = down;
+            if !down {
+                self.primary.secondary_latched = false;
+            }
+            self.primary.sample(panel, life);
+        }
+    }
+
     pub fn cancel_primary(&mut self) {
         self.primary.held = false;
         self.primary.pending = None;
+        self.primary.primary_latched = false;
+        self.primary.secondary_held = false;
+        self.primary.secondary_pending = None;
+        self.primary.secondary_latched = false;
     }
 
     pub fn using_item(&self) -> bool {
@@ -179,17 +280,19 @@ impl Dashboard {
         life: &mut Life,
         tick: u64,
         climbing: bool,
-        preview: Option<&mut crate::Preview>,
+        aim: Option<Aim<'_>>,
+        mut preview: Option<&mut crate::Preview>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         if climbing {
             self.cancel_primary();
         }
         if let Some((panel, _)) = self.active.as_deref_mut() {
             panel.climbing = climbing;
-            self.primary.step(panel, life, tick, |name| match preview {
-                Some(view) => view.use_held(name, tick),
-                None => Ok(false),
-            })?;
+            self.primary
+                .step(panel, life, tick, aim, |name| match &mut preview {
+                    Some(view) => view.use_held(name, tick),
+                    None => Ok(false),
+                })?;
         }
         Ok(())
     }
@@ -232,7 +335,7 @@ mod tests {
         life.finish_tick(false, false, None);
         let mut played = false;
         input
-            .step(p, life, tick, |name| {
+            .step(p, life, tick, None, |name| {
                 assert_eq!(name, "apply");
                 played = true;
                 Ok::<_, ()>(true)

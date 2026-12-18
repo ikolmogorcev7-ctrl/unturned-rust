@@ -27,6 +27,7 @@ impl Inventory {
                 id,
                 kind,
                 quality,
+                water: WaterKind::Empty,
                 fill_percent,
                 place: Some(Place {
                     page: self.nearby.page,

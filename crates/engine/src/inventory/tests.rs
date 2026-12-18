@@ -12,6 +12,7 @@ fn def(id: u16, size: Size) -> Definition {
         size,
         storage: None,
         slot: Slot::None,
+        flask: None,
     }
 }
 fn grid(page: Page, size: Size) -> Grid {
@@ -32,6 +33,7 @@ fn seed(nearby: Size) -> Inventory {
         vec![
             Item {
                 quality: 100,
+                water: Default::default(),
                 fill_percent: 100,
                 id: 1,
                 kind: 1,
@@ -39,6 +41,7 @@ fn seed(nearby: Size) -> Inventory {
             },
             Item {
                 quality: 100,
+                water: Default::default(),
                 fill_percent: 100,
                 id: 2,
                 kind: 2,
@@ -149,6 +152,7 @@ fn profile_rejects_bad_shapes_duplicate_ids_and_overlaps() {
     let b = grid(8, [8, 5]);
     let item = Item {
         quality: 100,
+        water: Default::default(),
         fill_percent: 100,
         id: 1,
         kind: 1,
@@ -165,6 +169,7 @@ fn profile_rejects_bad_shapes_duplicate_ids_and_overlaps() {
         Item { id: 2, ..item },
         Item {
             quality: 100,
+            water: Default::default(),
             fill_percent: 100,
             id: 3,
             place: None,
@@ -172,6 +177,7 @@ fn profile_rejects_bad_shapes_duplicate_ids_and_overlaps() {
         },
         Item {
             quality: 100,
+            water: Default::default(),
             fill_percent: 100,
             id: 4,
             kind: 2,
@@ -226,6 +232,7 @@ fn replacing_a_bag_from_inside_keeps_positions_and_only_spills_overflow() {
             vec![
                 Item {
                     quality: 100,
+                    water: Default::default(),
                     fill_percent: 100,
                     id: 1,
                     kind: 2,
@@ -233,6 +240,7 @@ fn replacing_a_bag_from_inside_keeps_positions_and_only_spills_overflow() {
                 },
                 Item {
                     quality: 100,
+                    water: Default::default(),
                     fill_percent: 100,
                     id: 2,
                     kind: 1,
@@ -240,6 +248,7 @@ fn replacing_a_bag_from_inside_keeps_positions_and_only_spills_overflow() {
                 },
                 Item {
                     quality: 100,
+                    water: Default::default(),
                     fill_percent: 100,
                     id: 3,
                     kind: 1,
@@ -247,6 +256,7 @@ fn replacing_a_bag_from_inside_keeps_positions_and_only_spills_overflow() {
                 },
                 Item {
                     quality: 100,
+                    water: Default::default(),
                     fill_percent: 100,
                     id: 4,
                     kind: 3,
@@ -295,6 +305,7 @@ fn pickup_with_no_space_and_drop_to_full_ground_are_atomic() {
         vec![
             Item {
                 quality: 100,
+                water: Default::default(),
                 fill_percent: 100,
                 id: 1,
                 kind: 1,
@@ -302,6 +313,7 @@ fn pickup_with_no_space_and_drop_to_full_ground_are_atomic() {
             },
             Item {
                 quality: 100,
+                water: Default::default(),
                 fill_percent: 100,
                 id: 2,
                 kind: 1,
@@ -485,6 +497,7 @@ fn weapon_placement_is_exclusive_and_condition_follows_the_instance() {
             kind: 1,
             place: Some(at(8, 0, 0, 0)),
             quality: 37,
+            water: Default::default(),
             fill_percent: 100,
         }],
     )
@@ -513,6 +526,7 @@ fn reservoir_is_independent_of_condition_and_grants_are_full_even_on_the_ground(
         id: 1,
         kind: 1,
         quality: 39,
+        water: Default::default(),
         fill_percent: 17,
         place: Some(at(2, 0, 0, 0)),
     };

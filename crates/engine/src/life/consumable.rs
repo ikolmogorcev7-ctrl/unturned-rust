@@ -57,7 +57,8 @@ impl Life {
 
 /// Stock ItemRefillAsset uses the contents byte, independently of item quality.
 /// A missing drink is distinct from consuming a zero-value drink.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(try_from = "u8")]
 #[repr(u8)]
 pub enum WaterKind {
     #[default]
@@ -65,6 +66,19 @@ pub enum WaterKind {
     Clean = 1,
     Salty = 2,
     Dirty = 3,
+}
+
+impl TryFrom<u8> for WaterKind {
+    type Error = &'static str;
+    fn try_from(value: u8) -> Result<Self, Self::Error> {
+        match value {
+            0 => Ok(Self::Empty),
+            1 => Ok(Self::Clean),
+            2 => Ok(Self::Salty),
+            3 => Ok(Self::Dirty),
+            _ => Err("Invalid water content byte"),
+        }
+    }
 }
 
 impl WaterKind {
