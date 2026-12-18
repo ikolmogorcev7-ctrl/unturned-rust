@@ -1,0 +1,562 @@
+//! Bind map and prefab data once. Only spatial metadata lives here, never a
+//! second copy of item condition or ownership. Rebuild on committed changes.
+use super::*;
+use crate::renderer::{GroundItem, GroundModels, GroundShape};
+use glam::Vec3;
+use native_engine::ground::{Body, DropWorld, Fall, Shape, scatter};
+use std::collections::{BTreeSet, HashMap};
+
+type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Collider {
+    kind: DefinitionId,
+    center: [f32; 3],
+    size: [f32; 3],
+    #[serde(default)]
+    model_offset: [f32; 3],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Spawn {
+    kind: DefinitionId,
+    position: [f32; 3],
+    // A saved instance or an explicitly authored spawn overrides the roll.
+    quality: Option<u8>,
+    fill_percent: u8,
+    yaw: f32,
+}
+
+// Optional standalone world textures. The original shapes always use
+// equipment UVs, even when a separate page is present.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Page {
+    sha256: String,
+    shapes: Vec<GroundShape>,
+    particles: Option<Vec<crate::renderer::ground::GroundAnchor>>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Map {
+    schema: u8,
+    scene_sha256: String,
+    page: Option<Page>,
+    shapes: Vec<GroundShape>,
+    colliders: Vec<Collider>,
+    spawns: Vec<Spawn>,
+    #[serde(default)]
+    waters: Vec<refill::WaterVolume>,
+}
+
+impl Map {
+    fn install(
+        &self,
+        path: &std::path::Path,
+        catalog: &Catalog,
+        models: &mut GroundModels,
+    ) -> Result<()> {
+        let mut ids = BTreeSet::new();
+        let other = self.page.iter().flat_map(|p| p.shapes.iter());
+        for entry in self.shapes.iter().chain(other) {
+            if !catalog.contains_key(&entry.kind) || !ids.insert(entry.kind) {
+                return Err("Unknown or duplicate ground model".into());
+            }
+        }
+        models.extend(&self.shapes, &[])?;
+        if let Some(page) = &self.page {
+            if page.shapes.is_empty() {
+                return Err("Empty ground texture page".into());
+            }
+            const PAGE_BYTES: usize = 512 * 512 * 4;
+            let bytes = read_input(
+                &path.with_file_name("ground.rgba"),
+                "ground texture",
+                PAGE_BYTES,
+                Some(parse_generation(&page.sha256)?),
+            )?;
+            if bytes.len() != PAGE_BYTES {
+                return Err("Invalid ground texture length".into());
+            }
+            models.extend(&page.shapes, &bytes)?;
+            if let Some(anchors) = &page.particles {
+                if anchors.is_empty() || anchors.len() > crate::item_emitters::MAX_SOURCES {
+                    return Err("Invalid ground particle count".into());
+                }
+                let mut anchors = anchors.clone();
+                for a in &mut anchors {
+                    if !page.shapes.iter().any(|m| m.kind == a.kind) {
+                        return Err("Particle marker outside world page".into());
+                    }
+                    a.model_offset = self
+                        .colliders
+                        .iter()
+                        .find(|c| c.kind == a.kind)
+                        .ok_or("Missing ground particle collider")?
+                        .model_offset
+                        .into();
+                }
+                models.particles = Some(anchors);
+            }
+        }
+        Ok(())
+    }
+}
+
+impl Collider {
+    fn shape(&self, models: &GroundModels) -> Result<Shape> {
+        let kind = self.kind;
+        let (orientation, root) = models.local_pose(kind).ok_or("Missing ground model")?;
+        let half = Vec3::from_array(self.size) * 0.5;
+        if !half.is_finite()
+            || half.min_element() <= 0.
+            || half.max_element() > 4.
+            || self
+                .center
+                .iter()
+                .chain(&self.model_offset)
+                .any(|v| !v.is_finite() || v.abs() > 4.)
+        {
+            return Err("Invalid ground collider".into());
+        }
+        let pivot = Vec3::from_array(root) - orientation * Vec3::from_array(self.model_offset);
+        Ok(Shape {
+            half,
+            orientation,
+            center: pivot + orientation * Vec3::from_array(self.center),
+            pivot,
+            height: models.half_extents(kind).ok_or("Missing mesh bounds")?[1],
+        })
+    }
+}
+
+fn require_colliders(
+    ids: impl Iterator<Item = DefinitionId>,
+    shapes: &BTreeMap<DefinitionId, Shape>,
+) -> Result<()> {
+    for id in ids {
+        if !shapes.contains_key(&id) {
+            return Err(format!("Missing prefab collider for ground item {id}").into());
+        }
+    }
+    Ok(())
+}
+
+pub(super) struct Ground {
+    pub models: Option<GroundModels>,
+    scene: String,
+    pub(super) waters: Vec<refill::WaterVolume>,
+    pub(super) shapes: BTreeMap<DefinitionId, Shape>,
+    // Indices into render, remapped by ID only on a committed change.
+    falling: Vec<(usize, Fall)>,
+    pub bodies: BTreeMap<ItemId, Body>,
+    pub render: Vec<GroundItem>,
+    revision: Option<u64>,
+    eyes: Option<Vec3>,
+    // Explicit releases use the forward footprint and a world cue. Automatic
+    // overflow (including displaced clothing contents) scatters silently.
+    pub manual: BTreeSet<ItemId>,
+}
+
+impl Ground {
+    pub fn load(
+        path: &std::path::Path,
+        checksum: &str,
+        panel: &mut Panel,
+        seed: Option<u64>,
+    ) -> Result<Self> {
+        let data = read_input(
+            &path.with_file_name("ground.json"),
+            "ground",
+            4 * 1024 * 1024,
+            Some(parse_generation(checksum)?),
+        )?;
+        let map: Map = serde_json::from_slice(&data)?;
+        if map.waters.len() > 256 || !map.waters.iter().all(refill::WaterVolume::valid) {
+            return Err("Invalid water volumes".into());
+        }
+        if map.schema != 1 || map.spawns.len() > native_engine::inventory::MAX_LOCAL_ITEMS {
+            return Err("Invalid ground item profile".into());
+        }
+        let mut models = panel
+            .portrait
+            .as_mut()
+            .and_then(|p| p.ground_models.take())
+            .ok_or("World items require inventory art")?;
+        map.install(path, &panel.catalog, &mut models)?;
+        let mut shapes = BTreeMap::new();
+        for c in map.colliders {
+            if !panel.catalog.contains_key(&c.kind)
+                || shapes.insert(c.kind, c.shape(&models)?).is_some()
+            {
+                return Err("Unknown or duplicate ground collider".into());
+            }
+        }
+        // A missing physical shape is a content error. The visible mesh can
+        // include attachments and often has different bounds from the prefab.
+        require_colliders(panel.catalog.keys().copied(), &shapes)?;
+        let mut rng = quality::stream(seed);
+        let mut render = Vec::new();
+        let mut falling = Vec::new();
+        let mut bodies = BTreeMap::new();
+        for spawn in map.spawns {
+            let position = Vec3::from_array(spawn.position);
+            if !position.is_finite()
+                || !spawn.yaw.is_finite()
+                || spawn.quality.is_some_and(|q| q > 100)
+                || spawn.fill_percent > 100
+                || position
+                    .abs()
+                    .cmpgt(Vec3::from_array(native_engine::POSITION_LIMITS))
+                    .any()
+            {
+                return Err("Invalid world spawn".into());
+            }
+            // Keep the map table intact even in a partial content build.
+            let Some(shape) = shapes.get(&spawn.kind) else {
+                continue;
+            };
+            let id = panel
+                .state
+                .spawn_ground(
+                    panel.state.revision(),
+                    spawn.kind,
+                    panel.catalog[&spawn.kind]
+                        .world_quality
+                        .spawn(spawn.quality, &mut rng),
+                    spawn.fill_percent,
+                )
+                .map_err(|why| format!("Cannot spawn map item: {why:?}"))?;
+            let fall = shape.spawn(id, position, spawn.yaw, 0);
+            let body = fall.body(id, *shape);
+            falling.push((render.len(), fall));
+            render.push(instance(spawn.kind, &body));
+            bodies.insert(id, body);
+        }
+        Ok(Self {
+            models: Some(models),
+            scene: map.scene_sha256,
+            waters: map.waters,
+            shapes,
+            bodies,
+            render,
+            falling,
+            revision: None,
+            eyes: None,
+            manual: BTreeSet::new(),
+        })
+    }
+
+    fn reconcile(
+        &mut self,
+        state: &Inventory,
+        sounds: &mut sounds::Pending,
+        feet: Vec3,
+        yaw: f32,
+        support: impl Fn(Vec3, Vec3, f32) -> Vec3,
+    ) {
+        let mut previous = std::mem::take(&mut self.bodies);
+        let mut active: HashMap<_, _> = self
+            .falling
+            .drain(..)
+            .map(|(i, f)| (self.render[i].id, f))
+            .collect();
+        self.render.clear();
+        let mut cache = HashMap::new();
+        for item in state.ground_items() {
+            let id = item.id;
+            let body = if let Some(body) = previous.remove(&id) {
+                if let Some(fall) = active.remove(&id) {
+                    self.falling.push((self.render.len(), fall));
+                }
+                body
+            } else {
+                let spilled = !self.manual.contains(&id);
+                let (offset, angle) = scatter(id, state.revision(), yaw, spilled);
+                let shape = self.shapes[&item.kind];
+                let key = (offset.to_array().map(f32::to_bits), item.kind);
+                let base = *cache
+                    .entry(key)
+                    .or_insert_with(|| support(feet, offset, shape.half.max_element()));
+                if !spilled {
+                    sounds.queue(item.kind, Cue::World(base));
+                }
+                let fall = shape.spawn(id, base, angle, state.revision());
+                self.falling.push((self.render.len(), fall));
+                fall.body(id, shape)
+            };
+            self.render.push(instance(item.kind, &body));
+            self.bodies.insert(id, body);
+        }
+        self.manual.clear();
+        self.eyes = None;
+        self.revision = Some(state.revision());
+    }
+}
+
+fn instance(kind: DefinitionId, body: &Body) -> GroundItem {
+    GroundItem {
+        id: body.id,
+        kind,
+        position: body.base.to_array(),
+        rotation: body.rotation,
+    }
+}
+
+impl Dashboard {
+    /// Advance only awake instances, once per simulation tick. The last
+    /// published transform is shared by picking, Nearby, silhouette and mesh.
+    pub fn step_drops(&mut self, world: DropWorld<'_>) {
+        let Some(g) = self
+            .active
+            .as_deref_mut()
+            .and_then(|(p, _)| p.ground.as_mut())
+        else {
+            return;
+        };
+        if g.falling.is_empty() {
+            return;
+        }
+        g.falling.retain_mut(|(i, fall)| {
+            let slot = &mut g.render[*i];
+            let Some(body) = g.bodies.get_mut(&slot.id) else {
+                return false;
+            };
+            let model = g.shapes[&slot.kind];
+            let asleep = fall.step(model, world);
+            *body = fall.body(slot.id, model);
+            *slot = instance(slot.kind, body);
+            !asleep
+        });
+        g.eyes = None;
+    }
+
+    pub fn verify_map(&self, scene: Option<&[u8]>) -> Result<()> {
+        if let Some(g) = self.ground()
+            && native_assets::source::sha256(scene.ok_or("Missing ground scene")?) != g.scene
+        {
+            return Err("World spawn data belongs to another scene".into());
+        }
+        Ok(())
+    }
+
+    pub fn take_models(&mut self) -> Option<GroundModels> {
+        self.active.as_deref_mut()?.0.ground.as_mut()?.models.take()
+    }
+
+    fn ground(&self) -> Option<&Ground> {
+        self.active.as_deref()?.0.ground.as_ref()
+    }
+
+    pub fn drops(&self) -> impl Iterator<Item = &Body> {
+        self.ground().into_iter().flat_map(|g| g.bodies.values())
+    }
+
+    pub fn drop_body(&self, id: ItemId) -> Option<&Body> {
+        self.ground()?.bodies.get(&id)
+    }
+
+    pub fn ground_instances(&self) -> &[GroundItem] {
+        self.ground().map_or(&[], |g| g.render.as_slice())
+    }
+
+    pub fn ground_item(&self, id: ItemId) -> Option<Item> {
+        self.active.as_deref()?.0.state.ground_item(id)
+    }
+
+    pub fn highlight(&self, kind: DefinitionId) -> [f32; 3] {
+        match self.active.as_deref().expect("active catalog").0.catalog[&kind].rarity() {
+            Rarity::Common => [1.; 3],
+            Rarity::Uncommon => [0., 1., 0.],
+            Rarity::Rare => [0., 0., 1.],
+            Rarity::Epic => [0.33, 0., 1.],
+            Rarity::Legendary => [1., 0., 1.],
+            Rarity::Mythical => [1., 0., 0.],
+        }
+    }
+
+    pub fn pickup(&mut self, id: ItemId, can_draw: bool) {
+        if let Some((p, _)) = self.active.as_deref_mut() {
+            p.commit_action(p.state.revision(), Action::Pickup(id), can_draw);
+        }
+    }
+
+    pub fn sync_ground(
+        &mut self,
+        feet: Vec3,
+        eyes: Vec3,
+        yaw: f32,
+        climbing: bool,
+        support: impl Fn(Vec3, Vec3, f32) -> Vec3,
+        clear: impl Fn(Vec3, Vec3) -> bool,
+    ) -> Result<()> {
+        let Some((p, _)) = self.active.as_deref_mut() else {
+            return Ok(());
+        };
+        p.climbing = climbing;
+        let Some(g) = p.ground.as_mut() else {
+            return Ok(());
+        };
+        if g.revision != Some(p.state.revision()) {
+            g.reconcile(&p.state, &mut p.sounds, feet, yaw, support);
+        }
+        // Do not raycast thousands of drops when the UI is hidden.
+        if p.mode != Mode::Inventory {
+            g.eyes = None;
+        } else if g.eyes != Some(eyes) {
+            let mut seen = BTreeSet::new();
+            let mut rays = HashMap::new();
+            for body in g.bodies.values() {
+                if body.nearby(eyes, |from, to| {
+                    *rays
+                        .entry(to.to_array().map(f32::to_bits))
+                        .or_insert_with(|| clear(from, to))
+                }) {
+                    seen.insert(body.id);
+                }
+            }
+            g.eyes = Some(eyes);
+            if p.state
+                .refresh_nearby(|id| seen.contains(&id))
+                .map_err(|why| format!("Nearby: {why:?}"))?
+            {
+                g.revision = Some(p.state.revision());
+                p.layout.rebuild(&p.state);
+                p.stop_drag();
+                p.context = p.context.filter(|(id, _)| p.state.item(*id).is_some());
+                p.item_hint = None;
+                p.hint_visible = false;
+                p.dirty = true;
+            }
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn local_ground_page_is_pinned_and_must_not_shadow_the_primary_page() {
+        let panel = crate::dashboard::tests::panel();
+        let dir = tempfile::tempdir().unwrap();
+        let rgba = dir.path().join("ground.rgba");
+        let path = dir.path().join("ground.json");
+        let shape = serde_json::json!({"kind":21, "shape": {
+            "vertices": [[0.,0.,0.],[1.,0.,0.],[0.,1.,0.]],
+            "indices": [0,1,2], "uv": [[1.,1.],[2.,1.],[2.,2.]]
+        }});
+        let bytes = vec![255; 512 * 512 * 4];
+        let mut doc = serde_json::json!({
+            "schema": 1, "scene_sha256":"", "colliders":[], "spawns":[], "shapes":[],
+            "page": {"sha256":native_assets::source::sha256(&bytes),"shapes":[shape.clone()]}
+        });
+        let install = |source: &serde_json::Value| {
+            let map: Map = serde_json::from_value(source.clone()).unwrap();
+            map.install(&path, &panel.catalog, &mut GroundModels::default())
+        };
+        assert!(install(&doc).is_err());
+        std::fs::write(&rgba, &bytes).unwrap();
+        install(&doc).unwrap();
+        doc["shapes"] = serde_json::json!([shape]);
+        assert!(install(&doc).unwrap_err().to_string().contains("duplicate"));
+        doc["shapes"] = serde_json::json!([]);
+        std::fs::write(&rgba, &bytes[..4]).unwrap();
+        assert!(install(&doc).is_err());
+        doc["page"]["sha256"] = native_assets::source::sha256(&bytes[..4]).into();
+        assert!(install(&doc).unwrap_err().to_string().contains("length"));
+        doc["page"]["shapes"] = serde_json::json!([]);
+        assert!(install(&doc).unwrap_err().to_string().contains("Empty"));
+    }
+
+    #[test]
+    fn automatic_return_falls_silently_once_and_preserves_its_anchor() {
+        let panel = crate::dashboard::tests::panel();
+        let original = panel.state.item(2).unwrap();
+        let mut state = Inventory::new(
+            Grid {
+                page: 2,
+                size: [1, 1],
+            },
+            Grid {
+                page: 8,
+                size: [8, 3],
+            },
+            panel.catalog.values().map(|e| e.definition),
+            vec![Item {
+                place: Some(Place {
+                    page: 2,
+                    cell: [0, 0],
+                    turn: 0,
+                }),
+                ..original
+            }],
+        )
+        .unwrap();
+        let reward = state
+            .consume_with_return(2, 22, Some(21))
+            .unwrap()
+            .reward
+            .unwrap();
+        let shape = Shape {
+            half: Vec3::splat(0.125),
+            orientation: glam::Quat::IDENTITY,
+            center: Vec3::ZERO,
+            pivot: Vec3::ZERO,
+            height: 0.125,
+        };
+        let mut ground = Ground {
+            models: None,
+            scene: String::new(),
+            waters: Vec::new(),
+            shapes: BTreeMap::from([(21, shape)]),
+            falling: Vec::new(),
+            bodies: BTreeMap::new(),
+            render: Vec::new(),
+            revision: None,
+            eyes: None,
+            manual: BTreeSet::new(),
+        };
+        let feet = Vec3::new(10., 4., -12.);
+        let mut sounds = sounds::Pending::default();
+        ground.reconcile(&state, &mut sounds, feet, 0., |base, offset, _| {
+            assert_eq!(base, feet);
+            assert_eq!(offset.y, 0.);
+            assert!(offset.abs().max_element() <= 0.75);
+            base + offset
+        });
+        let body = ground.bodies[&reward.id];
+        assert_eq!(body.base, body.anchor + Vec3::Y * 0.75);
+        assert!(state.refresh_nearby(|_| true).unwrap());
+        ground.reconcile(&state, &mut sounds, Vec3::ZERO, 1., |_, _, _| {
+            panic!("existing drop respawned")
+        });
+        assert_eq!(ground.bodies[&reward.id].anchor, body.anchor);
+        assert_eq!((ground.falling.len(), ground.render.len()), (1, 1));
+        assert!(sounds.events.is_empty());
+    }
+
+    #[test]
+    fn new_kind_needs_its_own_collider_even_with_a_visible_mesh() {
+        let shape = Shape {
+            half: Vec3::ONE,
+            orientation: glam::Quat::IDENTITY,
+            center: Vec3::ZERO,
+            pivot: Vec3::ZERO,
+            height: 1.,
+        };
+        let mut shapes = BTreeMap::from([(1001, shape)]);
+        let required = [1001, 40001];
+        assert!(
+            require_colliders(required.into_iter(), &shapes)
+                .unwrap_err()
+                .to_string()
+                .contains("40001")
+        );
+        shapes.insert(40001, shape);
+        require_colliders(required.into_iter(), &shapes).unwrap();
+    }
+}

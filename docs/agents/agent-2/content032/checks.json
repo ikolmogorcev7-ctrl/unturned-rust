@@ -1,0 +1,166 @@
+{
+  "task": "CONTENT-032",
+  "branch": "codex/agent-2-content",
+  "previous_head": "f7d4b4854d032e38b42aa377a1497e75caf899ff2c0f1e8129abe809831209a4",
+  "base": "c002e8af98785358a05a7e9efd7356eda6b422a7d1548df642980fcb28ad688f",
+  "tested_code": "6503a2d1266f4d69253152155625863c3a6c9255bf874169c043e10eff0ab4f6",
+  "final_head_and_ci": "Recorded in the draft PR after the notes commit",
+  "sdk": {
+    "commit": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "check": "git --no-lazy-fetch ls-tree vs local Git blob SHA-1, all matched",
+    "files": [
+      {
+        "path": "Assets/Game/Sources/Shaders/Standard/StandardClothes.shader",
+        "bytes": 3507,
+        "git_blob": "f073e09689dd8e186ad9ff2fe65ae0fdaf762735",
+        "sha256": "6ac67b2af23ad80a1597f4e1def5708d0476b9ddba7b24550092fa91d67bb463"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/HumanClothes.cs",
+        "bytes": 43350,
+        "git_blob": "5ceae647b70a7151a0455972decd9dcf30ea398e",
+        "sha256": "d0916fbff6fcc5f2737de18034f0cb83ee8ef8e90714c76ce54705654354755b"
+      },
+      {
+        "path": "Assets/Game/Sources/Models/Characters/Human/Texture.png.meta",
+        "bytes": 2850,
+        "git_blob": "0701bea796885e29d0e482c0766fdcebac422810",
+        "sha256": "ee77c0d52a61072b649529618805adaf5ac5dee0f839256d7dc238d4cc0d5dd2"
+      },
+      {
+        "path": "Assets/Resources/Materials/Clothes.mat",
+        "bytes": 3126,
+        "git_blob": "383de07c4d69747c70fe069bab3f1c3e46f32a88",
+        "sha256": "cfbb076b9b010ff3ee3d911342f43e3dcc4283a851e636b360ede58cb8286cbd"
+      },
+      {
+        "path": "Assets/Game/Sources/Shaders/Standard/StandardClothes.shader.meta",
+        "bytes": 230,
+        "git_blob": "d2c8d57c84ad4ea3579146e3dae1f8f5ab0ce16e",
+        "sha256": "14cdb54b657cbf8240d633e606540519817427afed4f2b964faccac7044c1e4a"
+      }
+    ]
+  },
+  "local": {
+    "platform": "Windows",
+    "inputs": "synthetic only",
+    "commands": [
+      "& ./tools/dev.ps1 -Agent 2 -EnvironmentProbe | Out-Null",
+      "rustfmt --edition 2024 --check crates/assets/examples/compose_surface.rs",
+      "& ./tools/dev.ps1 -Agent 2 -CargoArgs @('test','--locked','-p','native-assets','--example','compose_surface')",
+      "& ./tools/dev.ps1 -Agent 2 -CargoArgs @('clippy','--locked','-p','native-assets','--example','compose_surface','--','-D','warnings')"
+    ],
+    "environment_probe": "PASS",
+    "rustfmt": "PASS",
+    "clippy_deny_warnings": "PASS",
+    "tests_passed": 16,
+    "tests_failed": 0,
+    "tests": [
+      "bounded_dimensions_total_and_layer_count",
+      "shared_output_counts_twice_but_layers_are_read_once",
+      "only_a_plain_direct_child_of_outputs_is_allowed",
+      "independent_keys_and_internal_uv_checksum_are_required",
+      "growth_and_truncation_after_open_are_rejected",
+      "atlas_requires_explicit_opt_in_and_exactly_two_meshes",
+      "fourth_layer_is_allowed_but_a_fifth_is_rejected_before_publication",
+      "short_or_long_files_fail_before_reading_buffers",
+      "cli_preserves_order_and_publishes_verified_mixed_and_opaque_pixels",
+      "wrong_dimensions_lengths_and_translucent_base_publish_nothing",
+      "malformed_second_uv_record_fails_even_with_fresh_digests_before_pixels",
+      "no_layers_round_trips_and_existing_output_is_never_replaced",
+      "shared_atlas_preserves_both_uv_sets_and_checks_the_file_and_image_keys",
+      "face_rejects_wrong_shape_and_sizes_before_publication",
+      "transparent_face_and_no_face_produce_identical_files_on_patterned_skin",
+      "face_cli_preserves_orientation_bounds_and_layer_order_on_one_or_two_meshes"
+    ]
+  },
+  "verification": {
+    "face_bytes": 1024,
+    "atlas": [
+      128,
+      128
+    ],
+    "client_origin": "top left",
+    "input_row_order": [
+      "top first",
+      "bottom first with --face-bottom-up"
+    ],
+    "inclusive_rectangle": {
+      "x": [
+        96,
+        111
+      ],
+      "y": [
+        0,
+        15
+      ]
+    },
+    "meshes_per_run": [
+      1,
+      2
+    ],
+    "decoded_images_checked": 6,
+    "pixels_per_image": {
+      "inside": 256,
+      "outside": 16128
+    },
+    "partial_overlap_rgb": [
+      158,
+      158,
+      158
+    ],
+    "image_digest_input": "width and height as LE u32, then top-first RGBA8",
+    "image_sha256": {
+      "face_and_clothing": "205466101f368666a4a408c4fa15c5c543d3f1c1e28065607afe936da5b39bb9",
+      "patterned_skin_with_or_without_invisible_face": "2f650b7cd200e8b5b55e65a50331bfb4d70fe2fe34d7387bcf97ea25c4197d31"
+    },
+    "identical_file_for_reversed_input_with_flag": true,
+    "transparent_face_equals_absent": true,
+    "input_files_unchanged": true,
+    "rejected": {
+      "atlas_sizes": [
+        [
+          128,
+          127
+        ],
+        [
+          127,
+          128
+        ],
+        [
+          256,
+          64
+        ],
+        [
+          64,
+          256
+        ]
+      ],
+      "face_byte_counts": [
+        0,
+        1023,
+        1025,
+        65536
+      ],
+      "clothing_layers_with_face": 4,
+      "orientation_without_face": true,
+      "overwrite": true
+    },
+    "max_clothing_layers_with_face": 3
+  },
+  "limits": {
+    "max_overlay_count_including_face": 4,
+    "max_input_pixel_bytes": 33554432,
+    "max_output_pixel_bytes": 33554432,
+    "calculated_face_mode_max_source_pixel_bytes": 263168,
+    "calculated_face_mode_max_pixel_bytes_during_composition": 393216
+  },
+  "not_run_locally": [
+    "workspace suite and release build",
+    "Unix-only tests",
+    "Steam or SDK pixel inputs",
+    "client and GPU",
+    "Unity material parity",
+    "RSS measurement"
+  ]
+}

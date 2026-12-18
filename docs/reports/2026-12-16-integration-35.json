@@ -1,0 +1,46 @@
+{
+  "schema": 1,
+  "task": "INT035",
+  "date": "2026-12-16",
+  "base": "8ac54bedad6d1b9410041c359c49008f7e800957becc696d7d2ab09de5e1287a",
+  "merged": [
+    {
+      "pr": 71,
+      "head": "0c25ead7333be9d628a01a6da2d59c5258b0d9a8503d3c8949ea6ca7341b2ba9",
+      "ci": 49660345169,
+      "ready_ci": 49664707643,
+      "merge": "909bcef019a0b4f58d0f6ce428709a5f7205607b3014a0a6bfaf6a1b348335ed",
+      "runs": [
+        49665847654
+      ]
+    },
+    {
+      "pr": 70,
+      "head": "95294faeac95a50f1e86a6f5333b6a218a3f79c0216eea3408220d4b271cbe5a",
+      "ci": 49659814605,
+      "ready_ci": 49664716141,
+      "merge": "258aaa5ea7a57f2ef1633cf827601558d8ac41394930c3134285b9e5bc61880e",
+      "runs": [
+        49668492822,
+        49668483131
+      ]
+    }
+  ],
+  "candidate": "59c82408c0205b510e1436ee5b4152fe41e9c8a6e10e7a98b56a1b6c1d191146",
+  "shared_tree": "926974bf9b12991d500751976474eb8e4bfce48cfa06ae55edc04bded8604f7d",
+  "source_commit": "258aaa5ea7a57f2ef1633cf827601558d8ac41394930c3134285b9e5bc61880e",
+  "checks": {
+    "look_pose": 8,
+    "clippy": "native-client tests -D warnings",
+    "rustfmt": "three changed Rust files",
+    "sdk_source_hashes": 13,
+    "cadence_scenarios": 15,
+    "ownership": "both task diffs and assignment policy checked"
+  },
+  "retry": "On the first merge, the Linux runner received HTTP 403 while updating an external package index before compiling. Only the failed job was retried.",
+  "limits": [
+    "CONTENT-035 compares calculated times. No device playback or measured Unity AnimationState.",
+    "GPU-036 is a test-only calculation for ordinary poses. Apply to a fresh blended pose before computing dirty joints. Leave left-handed mode off until the model is also mirrored.",
+    "Existing local builds have not been changed."
+  ]
+}

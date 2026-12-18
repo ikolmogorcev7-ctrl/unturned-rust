@@ -1,0 +1,139 @@
+{
+  "task": "CONTENT-067",
+  "branch": "codex/agent-2-content",
+  "base": "5e55df34c69fc36a78607c2adbc5df890943c6e535d8cb44df16ddb8c1f2d5dd",
+  "previous_head": "7c2f5481c45f1d2753d8ff05f8c18d3bc18df02dad160277ded76749c29fc5c6",
+  "environment_probe": "pass",
+  "scope": "analysis_only",
+  "sources": [
+    "CONTENT-051",
+    "CONTENT-052",
+    "CONTENT-054",
+    "CONTENT-055",
+    "CONTENT-061",
+    "CONTENT-066"
+  ],
+  "recipe_owners_by_index": {
+    "0": [
+      14,
+      80,
+      91,
+      92,
+      93,
+      94,
+      337,
+      462,
+      463,
+      465,
+      472,
+      473,
+      1159
+    ],
+    "1": [
+      481,
+      482,
+      483
+    ]
+  },
+  "reference_control": 1169,
+  "profiles": [
+    "Tutorial",
+    "PEI Normal",
+    "Alpha Valley Arena"
+  ],
+  "checks": {
+    "definitions": 16,
+    "water": 12,
+    "refill": 4,
+    "files": 105,
+    "sdk_files": 29,
+    "sdk_marks": 281,
+    "methods": 16,
+    "il_marks": 66,
+    "icons": 10,
+    "prior055": 96,
+    "cases": 600,
+    "actions": 1497,
+    "requests": 604,
+    "success": 415,
+    "no_change": 189,
+    "negative_tests": 20,
+    "medical": 36,
+    "live": 19,
+    "by_reason": {
+      "success": 415,
+      "target": 141,
+      "tablet": 28,
+      "busy": 6,
+      "undelivered": 2,
+      "veto": 2,
+      "invalid_recipe": 4,
+      "permanent": 2,
+      "level": 4
+    },
+    "prior054": 4,
+    "negative": {
+      "cell_in_command": "rejected",
+      "wrong_owner": "rejected",
+      "wrong_recipe": "rejected",
+      "rotate": "rejected",
+      "move": "rejected",
+      "repair_salt_as_dirty": "rejected",
+      "refill_empty": "rejected",
+      "dirty_not_cleaned": "rejected",
+      "wasted_on_max": "rejected",
+      "wasted_when_busy": "rejected",
+      "double_sound": "rejected",
+      "delete_after_quality": "rejected",
+      "forced_dequip": "rejected",
+      "lost_binding": "rejected",
+      "wrong_target": "rejected",
+      "wrong_tablet": "rejected",
+      "wrong_ingredient": "rejected",
+      "skip_closed_crate": "rejected",
+      "second_success": "rejected",
+      "missing_ctrl": "rejected"
+    },
+    "byte_identical_builds": 3,
+    "recomputed_match": true,
+    "model_discrepancies": 0
+  },
+  "local_set": {
+    "cases.json": {
+      "bytes": 912967,
+      "sha256": "0181c666ec5779df462335ce899ec9792650db82685f522722c62b456c64f9b8"
+    },
+    "recipes.json": {
+      "bytes": 5772,
+      "sha256": "7d2eb2e8e9d5de992b495295b2e3d8a425cc60f4385fe766066e937408c8d0f3"
+    },
+    "sources.json": {
+      "bytes": 28241,
+      "sha256": "310da79c76603fd677f933b0aa45f0b5b6054c033b5d71153fc4384227752f05"
+    },
+    "tablet.json": {
+      "bytes": 6646,
+      "sha256": "e2c43a2e2ed21325b9a07e5f0f847cba8e496dd86bcad41ae3a2d000f1c427ec"
+    },
+    "live.json": {
+      "bytes": 1745,
+      "sha256": "7d2fb2c1ee7c51e21550832c39e6bddf5c756487c999c132a5b7bfc77f489205"
+    },
+    "verification.json": {
+      "bytes": 951,
+      "sha256": "187ce2a2b1a1a4a16e39ed525f25f628adf1c455f3f9018648096dad7ae1a3b5"
+    },
+    "sha256.json": {
+      "bytes": 639,
+      "sha256": "86dcc1a8ca729d53b7fa4777d222f0996e61b37e12626fd8bb9e33deaffd1cbf"
+    },
+    "total_bytes": 956961
+  },
+  "limits": [
+    "static SDK and managed metadata",
+    "no game, graphics or device audio",
+    "ties have no guaranteed secondary key",
+    "storage transitions, ignored entries, hotkeys and active state need live comparison",
+    "not a client implementation"
+  ]
+}

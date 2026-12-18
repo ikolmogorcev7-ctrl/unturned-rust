@@ -1,0 +1,96 @@
+{
+  "task": "GPU-017",
+  "domain": "native finite scalar Hermite only",
+  "base": "dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624",
+  "source_test_head": "1b9b321ce755f3ec8eac4013b105afd6d4159a146ae502b8e7d76e1d8531dd8f",
+  "LF_sha256": {
+    "kernel": "3393553dd77ad1723b8f6ae89acbd0e2c9fceb5f87b1008b1f10ae705d10960c",
+    "tests": "9a65af481ae6ca51d1dcc12737bb91eb8281ad2aee10360e141fd2deff72bfb0"
+  },
+  "raw_unit_log_sha256": "bee85ad0dba5e837749482ae29968b5616c6e72943dd9ced36d1ed7dec5819e5",
+  "raw_unit_log": "D:/UnturnedRust/agents/agent-3/outputs/gpu017-unit-final.log",
+  "checks": {
+    "new_test_functions": 11,
+    "workspace_ordinary_executions": 1360,
+    "workspace_ignored": 52,
+    "fmt": "PASS",
+    "clippy_workspace_all_targets_locked_Dwarnings": "PASS",
+    "normal_engine_check": "PASS",
+    "release_workspace": "PASS",
+    "ownership_policy_cases": 533,
+    "thin_lib_export": "exactly pub mod animation_curve; no old body hunk"
+  },
+  "numeric": {
+    "independent_expected": "authored expanded constant/affine/cubic/asymmetric polynomials, not the Hermite kernel",
+    "comparisons": 733,
+    "tolerance": "abs <= 2e-6 + 2e-6*abs(expected_f64)",
+    "max_absolute_error": 9.713349768958324e-8,
+    "worst_absolute": {
+      "fixture": "asymmetric",
+      "query": 0.5
+    },
+    "max_tolerance_fraction": 0.015015008293731986,
+    "worst_fraction": {
+      "fixture": "asymmetric",
+      "query": 0.9375
+    },
+    "exact_cancellation": {
+      "value": 7812.4921875,
+      "wrong_f32_staging": 8192,
+      "exact_bits_pass": true
+    },
+    "one_sided_differences": {
+      "count": 4,
+      "step": 0.00390625,
+      "max_error": 0.0000152587890625,
+      "gate": 0.0001
+    },
+    "global_endpoint_differences": {
+      "count": 2,
+      "step": 0.00390625,
+      "max_error": 0.0000152587890625,
+      "gate": 0.001,
+      "slope_distance_gate": 0.048
+    },
+    "C1": "conditional on equal authored derivatives; deliberate kink covered"
+  },
+  "resources": {
+    "max_input_keys": 1024,
+    "max_abs_field": 1000000,
+    "key_size": 16,
+    "actual_capacity": 1024,
+    "actual_retained_key_bytes": 16384,
+    "reserve_calls_success": 1,
+    "copied_success": 1024,
+    "malformed_last_key_cases": 9,
+    "invalid_input_reserve_calls": 0,
+    "invalid_input_copies": 0,
+    "controlled_reserve_refusal": {
+      "attempts": 1,
+      "allocator_calls": 0,
+      "copies": 0,
+      "physical_OOM": false
+    },
+    "actual_overreserve_probe": {
+      "input_keys": 1024,
+      "requested_capacity": 1025,
+      "requested_key_bytes": 16400,
+      "guard_bytes": 16384,
+      "copied": 0,
+      "error": "Capacity"
+    },
+    "search_queries": 4094,
+    "max_actual_search_iterations": 11,
+    "retained_pointer_length_capacity_bits_stable": true,
+    "sample_allocation_evidence": "source review, no global allocator instrumentation"
+  },
+  "not_run": [
+    "local GPU/Vulkan/original decode: not required for pure CPU task",
+    "physical allocator OOM",
+    "allocator RSS/overhead",
+    "global heap instrumentation or performance/FPS",
+    "Unity/source weighted/wrap/step/quaternion/TRS semantics",
+    "source adapter/runtime animation evaluator/rig/playback/original completion"
+  ],
+  "source_semantics": "C011 raw weighted_mode0 does not establish unweighted source semantics"
+}

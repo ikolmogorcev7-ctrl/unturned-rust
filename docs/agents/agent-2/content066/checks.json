@@ -1,0 +1,81 @@
+{
+  "task": "CONTENT-066",
+  "branch": "codex/agent-2-content",
+  "base": "4aef1052bafe11f961feea45445658c37074e688cf03a7b29def33b194f25260",
+  "previous_head": "72c8d270162befd12dd1116b222deaf649a2624b362213a6416ceff3b1bfd462",
+  "environment_probe": "pass",
+  "checks": {
+    "files": 63,
+    "sourceAnchors": 453,
+    "methods": 49,
+    "ilAnchors": 286,
+    "definitions": 5,
+    "clips": 13,
+    "scenarios": 250,
+    "perKind": {
+      "13": 126,
+      "14": 22,
+      "15": 25,
+      "95": 26,
+      "337": 51
+    },
+    "snapshots": 16180,
+    "steps": 15034,
+    "byMapPairs": 5,
+    "mutationsRejected": 1418,
+    "spares": 25,
+    "copiesConsumed": 172,
+    "hotkeyCombinations": 30,
+    "negative": {
+      "spurious-health": 250,
+      "alter-instance-quality": 250,
+      "cancel-start": 222,
+      "missing-use-audio": 197,
+      "early-clock": 206,
+      "double-consumption": 166,
+      "lost-refusal": 16,
+      "unrelated-edit-cancels": 13,
+      "wrong-replacement": 22,
+      "silent-flask-state": 51,
+      "refill-drink-audio": 25
+    },
+    "byte_identical_builds": 3,
+    "recomputed_byte_comparison": "pass"
+  },
+  "local_set": {
+    "cases.json": {
+      "bytes": 3242577,
+      "sha256": "cf90c1e09a8302cab3638df3f3e1d7e72ef24ec88ab484388b4a5c18d4f84331"
+    },
+    "sources.json": {
+      "bytes": 34182,
+      "sha256": "0d8b135129d3d8b01846e4819f17f5fe93fb606e4bd60f8582f1e778aa37879b"
+    },
+    "verification.json": {
+      "bytes": 3075,
+      "sha256": "55395982f35e9c73b480833174b2df125f82be8801e092dcb9328319c84b5622"
+    },
+    "guide.json": {
+      "bytes": 3205,
+      "sha256": "374268017effef0b637718109aeb8ddc2d232771b73b05ba3bb13bab8aeba829"
+    },
+    "sha256.json": {
+      "bytes": 431,
+      "sha256": "baff0838b787559bb9a3fa15092488c2cc8dc1fee015e5dfaab2d60413162520"
+    },
+    "total_bytes": 3283470
+  },
+  "limitations": {
+    "live_game": false,
+    "client_changes": false,
+    "gpu": false,
+    "audio_playback": false,
+    "step_seconds": 0.08,
+    "model": "logical event order and predicted local server outcomes",
+    "death_loot": false,
+    "aid_target_stats": false,
+    "stale_drag_visual": "unverified",
+    "clock": "estimated from source clips, no runtime animator measurement",
+    "maps": "active play, PEI and Alpha Valley, not an arena state machine"
+  }
+}

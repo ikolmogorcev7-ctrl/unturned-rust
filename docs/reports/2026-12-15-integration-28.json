@@ -1,0 +1,205 @@
+{
+  "schema": 1,
+  "task": "INT028",
+  "date": "2026-12-15",
+  "assigned_base": "35b01fc8067c48cebeab9e30909fcfb71be6530a0cb1d57703aaf9733aaea77f",
+  "source_commit": "1b1ffe485827ad1af61a5d53911c983d68b2e17de82ef2340c42bd68e8a7d441",
+  "source_runs": [
+    49485077884,
+    49485070709
+  ],
+  "tree": "454a63236b8564e5b405e566bc40d09519ac02119bae4ebc20cf10f31d08558e",
+  "preview": {
+    "source": "72a600f9ad7f9a925184168645b0c2532eaa3648fde39025c295907b2905c965",
+    "tree": "df94036098515e7a7c54bcbc77884c21b21c4c2a5e436235c015ed3ccafc186e",
+    "runs": [
+      49480490191,
+      49480482239
+    ],
+    "local_commands": [
+      {
+        "tag": "cli-pinned",
+        "command": "test --locked -p native-client --test character_cpu_cli -- preview_descriptor_ uv_pair world_ capture_requires_ joint_clip_ character_cache_conflicts_directly_with_each_existing_runtime_option",
+        "passed": 14
+      },
+      {
+        "tag": "world-pinned",
+        "command": "test --locked -p native-client --bin native-client -- character_capture::world:: character_cpu::tests::",
+        "passed": 10
+      },
+      {
+        "tag": "clippy-pinned",
+        "command": "clippy --locked -p native-client --bin native-client --test character_cpu_cli -- -D warnings"
+      },
+      {
+        "tag": "release-pinned",
+        "command": "build --locked --release -p native-client --bin native-client"
+      }
+    ],
+    "captures": [
+      {
+        "rig": "pair",
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "mode": "descriptor",
+        "skin_ordinal": 0,
+        "preview_sha256": "dd69c7c0613e53129f63d1b2fe1f21c39c9717350681079f485e1d8355a9997d",
+        "png_sha256": "e675acbe5710c07786d140be00554d112126b15a0f689b6d6b14aac1d5acdf5d",
+        "matches_INT027": true,
+        "controls": [
+          2057,
+          1056
+        ],
+        "max_channel_error": 0
+      },
+      {
+        "rig": "pair",
+        "device": "SwiftShader Device (Subzero)",
+        "mode": "descriptor",
+        "skin_ordinal": 1,
+        "preview_sha256": "5180179ac7489467111391fcf15696f774e73907b4e467e6823c52e6c733bfdf",
+        "png_sha256": "66dc2fd33b5613509c7a8c3cb1ed3f08fcc6b6c5b8015ca445622e805619f572",
+        "matches_INT027": true,
+        "controls": [
+          1946,
+          1030
+        ],
+        "max_channel_error": 0
+      },
+      {
+        "rig": "walker",
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "mode": "descriptor",
+        "skin_ordinal": 0,
+        "preview_sha256": "b142353fd9f10144c2de1410e7a4328b22cec4a119f0106e56981f36cea13fbf",
+        "png_sha256": "9376d00935a773d3a620e8863c1598e52865994282efb78d73bdba5d7238186b",
+        "matches_INT027": true,
+        "walk_weight": 0.800000011920929
+      },
+      {
+        "rig": "walker",
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "mode": "manual",
+        "skin_ordinal": 0,
+        "preview_sha256": null,
+        "png_sha256": "9376d00935a773d3a620e8863c1598e52865994282efb78d73bdba5d7238186b",
+        "matches_INT027": true,
+        "walk_weight": 0.800000011920929
+      }
+    ],
+    "frames_per_run": 12,
+    "recreate_at_frame": 6,
+    "validation_errors": 0,
+    "validation_warnings": 0,
+    "clippy": "pass",
+    "release_build": "pass"
+  },
+  "integrations": [
+    {
+      "pr": 56,
+      "task": "CONTENT-028",
+      "base": "72a600f9ad7f9a925184168645b0c2532eaa3648fde39025c295907b2905c965",
+      "head": "c1afb320ff5ed6cfa1148e455f138431b77695a74fdaf1d8ba4494bc3875ee6d",
+      "merge": "c688c7295b6edccbdfe9e97d3b6e1c50acb1925c5eb1b7cf71dd825069f421fa",
+      "tree": "f4008cdead5b605fe8d1ec3e3349b7bfd023794c308982930427330ed349ad6f",
+      "worker_ci": 49477788853,
+      "ready_ci": 49482206540,
+      "runs": [
+        49483162926,
+        49483156073
+      ]
+    },
+    {
+      "pr": 57,
+      "task": "GPU-029",
+      "base": "c688c7295b6edccbdfe9e97d3b6e1c50acb1925c5eb1b7cf71dd825069f421fa",
+      "head": "d9ec5a64c5dba09bbf538a2be85413d9c04ae52aba3f6f7f39ec686ceac5e7b5",
+      "merge": "1b1ffe485827ad1af61a5d53911c983d68b2e17de82ef2340c42bd68e8a7d441",
+      "tree": "454a63236b8564e5b405e566bc40d09519ac02119bae4ebc20cf10f31d08558e",
+      "worker_ci": 49478500056,
+      "ready_ci": 49484240654,
+      "runs": [
+        49485077884,
+        49485070709
+      ]
+    }
+  ],
+  "run_order": [
+    "pull_request",
+    "push"
+  ],
+  "integration": {
+    "commands": [
+      {
+        "tag": "surface",
+        "command": "test --locked -p native-assets --no-default-features --lib surface_encoder:: -- --include-ignored",
+        "passed": 5
+      },
+      {
+        "tag": "renderer",
+        "command": "test --locked -p native-client --bin native-client -- character_capture::surface_gpu_tests:: character_capture::world::inputs::",
+        "passed": 5
+      }
+    ],
+    "scope_cases": 1002,
+    "verified_merge_trees": true,
+    "gpu_command": "test --locked -p native-client --bin native-client character_capture::surface_gpu_tests:: -- --ignored --test-threads=1",
+    "gpu": [
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "receipt_sha256": "43817176514bf10f1d259507da8b906f57f12a4cabde969bb5363dea2d275690",
+        "frames": 8,
+        "controls": 504,
+        "max_channel_error": 0,
+        "distinct_capture_sha256": [
+          "32bd4d146e6097d401b52471c5c412f063f897e2c0652c68738d2afd6f12ca6a",
+          "4584647ff925bbb1e44f628f900aab6398fb385a7c47718c66518561ea3050fe",
+          "ac8fbd0a6920117dd7f0f2720ec66319d371a27f1de1fa3ef7ca1c724e063186"
+        ],
+        "rejections": [
+          "Character surface generation mismatch",
+          "Character surface needs one finite native UV pair per vertex",
+          "Expected bounded opaque RGBA8 character pixels"
+        ],
+        "after_drop": {
+          "errors": 0,
+          "losses": 0,
+          "warnings": 0
+        },
+        "live_character_allocations_after_remove": 0
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "receipt_sha256": "3a649893aaa6b6da02f619c5e8b8f33e13d03b1c19966fbddf77274a9191f5da",
+        "frames": 8,
+        "controls": 504,
+        "max_channel_error": 0,
+        "distinct_capture_sha256": [
+          "32bd4d146e6097d401b52471c5c412f063f897e2c0652c68738d2afd6f12ca6a",
+          "4584647ff925bbb1e44f628f900aab6398fb385a7c47718c66518561ea3050fe",
+          "ac8fbd0a6920117dd7f0f2720ec66319d371a27f1de1fa3ef7ca1c724e063186"
+        ],
+        "rejections": [
+          "Character surface generation mismatch",
+          "Character surface needs one finite native UV pair per vertex",
+          "Expected bounded opaque RGBA8 character pixels"
+        ],
+        "after_drop": {
+          "errors": 0,
+          "losses": 0,
+          "warnings": 0
+        },
+        "live_character_allocations_after_remove": 0
+      }
+    ]
+  },
+  "limits": [
+    "Authored inputs, single selected mesh and fixed observer. No desktop deployment or gameplay camera.",
+    "The walker result checks the same pose and PNG against the explicit invocation. No original character or animation parity established.",
+    "GPU replacement tests exercise invalid inputs and resource lifetime on one mesh. No injected device failures or performance claims."
+  ],
+  "next": [
+    "CONTENT-029",
+    "GPU-030",
+    "Decouple character drawing from diagnostic PNG capture."
+  ]
+}

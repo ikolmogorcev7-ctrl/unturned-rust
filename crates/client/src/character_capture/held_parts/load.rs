@@ -1,0 +1,400 @@
+use super::{
+    Action, ActionInfo, Error, HeldBank, HeldItem, Result, Usage,
+    geometry::{Material, Mesh, Model, Texture},
+    manifest::{self, FileRef, Index, Item, Table, bounded, label},
+    require,
+    sample::Clip,
+};
+use native_assets::source::sha256;
+use serde::de::DeserializeOwned;
+use std::{
+    fs::{self, File},
+    io::Read,
+    mem::size_of,
+    path::Path,
+    sync::Arc,
+};
+
+const FILE_LIMIT: usize = 1 << 20;
+const PACKAGE_LIMIT: usize = 64 << 20;
+const RETAINED_LIMIT: usize = 32 << 20;
+
+// Count unique buffers (including spare capacity) once, before publishing
+// anything. Include LOD1-only dependencies conservatively even after eviction.
+pub(super) struct Budget(usize);
+impl Budget {
+    pub fn check(&self, bytes: usize) -> Result<()> {
+        require(bytes <= RETAINED_LIMIT - self.0, "held resident limit")
+    }
+    pub fn charge(&mut self, bytes: usize) -> Result<()> {
+        self.check(bytes)?;
+        self.0 += bytes;
+        Ok(())
+    }
+    pub fn vec<T>(&mut self, v: &Vec<T>) -> Result<()> {
+        self.charge(
+            v.capacity()
+                .checked_mul(size_of::<T>())
+                .ok_or(Error::Invalid("held buffer size"))?,
+        )
+    }
+    pub fn reserve<T>(&mut self, count: usize) -> Result<Vec<T>> {
+        let bytes = count
+            .checked_mul(size_of::<T>())
+            .ok_or(Error::Invalid("held capacity"))?;
+        self.check(bytes)?;
+        let v = allocate(count)?;
+        self.vec(&v)?;
+        Ok(v)
+    }
+    pub fn shared<T>(&mut self, v: T) -> Result<Arc<T>> {
+        self.charge(size_of::<T>() + 2 * size_of::<usize>())?;
+        Ok(Arc::new(v))
+    }
+}
+fn allocate<T>(count: usize) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(count)
+        .map_err(|_| Error::Invalid("held allocation"))?;
+    Ok(v)
+}
+fn hex(s: &str, n: usize) -> bool {
+    s.len() == n
+        && s.bytes()
+            .all(|c| c.is_ascii_digit() || matches!(c, b'a'..=b'f'))
+}
+fn pid(s: &str) -> Result<i64> {
+    let id = s
+        .parse::<i64>()
+        .map_err(|_| Error::Invalid("held PathID"))?;
+    require(id != 0 && id.to_string() == s, "held PathID spelling")?;
+    Ok(id)
+}
+pub(super) fn lookup<'a, T>(t: &'a Table<T>, key: &str) -> Result<(usize, &'a T)> {
+    let n =
+        t.0.binary_search_by(|(g, _)| g.as_str().cmp(key))
+            .map_err(|_| Error::Invalid("unknown held reference"))?;
+    Ok((n, &t.0[n].1))
+}
+fn preflight(h: &Index, index_len: usize) -> Result<()> {
+    require(
+        h.schema == 1 && h.tick_rate == 60 && hex(&h.catalog_sha256, 64) && !h.items.is_empty(),
+        "held header",
+    )?;
+    let mut total = index_len;
+    let mut account = |n| {
+        require(
+            (1..=FILE_LIMIT).contains(&n) && n <= PACKAGE_LIMIT - total,
+            "held file budget",
+        )?;
+        total += n;
+        Ok::<(), Error>(())
+    };
+    for (group, table) in [
+        ("models", &h.models),
+        ("meshes", &h.meshes),
+        ("clips", &h.clips),
+    ] {
+        for (k, f) in &table.0 {
+            account(f.bytes)?;
+            require(
+                f.file == format!("{group}/{k}.json")
+                    && hex(&f.sha256, 64)
+                    && hex(&f.source_sha256, 64),
+                "held file metadata",
+            )?;
+            if group == "clips" {
+                pid(k)?;
+                require(
+                    f.guid.as_ref().is_some_and(|s| hex(s, 32)) && f.path_id.is_none(),
+                    "held clip identity",
+                )?;
+            } else {
+                require(hex(k, 32) && f.guid.is_none(), "held resource identity")?;
+                if group == "models" {
+                    pid(f
+                        .path_id
+                        .as_deref()
+                        .ok_or(Error::Invalid("held model PathID"))?)?;
+                } else {
+                    require(f.path_id.is_none(), "held mesh identity")?;
+                }
+            }
+        }
+    }
+    for (g, t) in &h.textures.0 {
+        account(t.bytes)?;
+        require(
+            hex(g, 32)
+                && t.file == format!("textures/{g}.rgba")
+                && hex(&t.sha256, 64)
+                && hex(&t.source_sha256, 64)
+                && (1..=256).contains(&t.width)
+                && (1..=256).contains(&t.height)
+                && t.width * t.height * 4 == t.bytes
+                && t.mip <= 1
+                && t.srgb <= 1
+                && t.filter <= 1
+                && t.wrap_u <= 1
+                && t.wrap_v <= 1,
+            "held texture metadata",
+        )?;
+    }
+    for (g, m) in &h.materials.0 {
+        require(
+            hex(g, 32)
+                && hex(&m.source_sha256, 64)
+                && m.texture
+                    .as_deref()
+                    .is_none_or(|t| h.textures.find(t).is_some())
+                && m.color.iter().all(|v| (0.0..=1.0).contains(v))
+                && bounded(&m.offset, 1024.)
+                && bounded(&m.scale, 1024.)
+                && m.mode <= 1
+                && (0.0..=1.0).contains(&m.cutoff)
+                && !m.shader.is_empty()
+                && m.shader.len() <= 256
+                && m.forward.as_ref().is_none_or(|f| f.applies_to(m)),
+            "held surface",
+        )?;
+    }
+    for (i, item) in h.items.iter().enumerate() {
+        require(
+            item.id != 0
+                && hex(&item.guid, 32)
+                && label(&item.r#type)
+                && matches!(item.kind.as_str(), "Item" | "Equipable")
+                && label(&item.instance_name)
+                && hex(&item.animation_source, 32)
+                && h.models.find(&item.model).is_some()
+                && !h.items[..i]
+                    .iter()
+                    .any(|q| q.id == item.id || q.guid == item.guid),
+            "held identity",
+        )?;
+        pid(&item.animation_path_id)?;
+        for (j, a) in item.actions.iter().enumerate() {
+            require(
+                usize::from(a.slot) == j
+                    && a.name != Action::Rest
+                    && !item.actions[..j].iter().any(|b| a.name == b.name)
+                    && h.clips.find(&a.clip).is_some()
+                    && a.duration_ticks > 0
+                    && a.duration_ticks.is_multiple_of(2)
+                    && usize::from(a.duration_ticks) / 2 < manifest::KEYS,
+                "held action",
+            )?;
+        }
+    }
+    Ok(())
+}
+fn metadata(path: &Path, dir: bool) -> Result<fs::Metadata> {
+    let meta = fs::symlink_metadata(path)?;
+    require(
+        if dir { meta.is_dir() } else { meta.is_file() },
+        "held path type",
+    )?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::fs::MetadataExt;
+        require(meta.file_attributes() & 0x400 == 0, "held reparse point")?;
+    }
+    Ok(meta)
+}
+fn authenticated(path: &Path, len: usize, hash: &str, usage: &mut Usage) -> Result<Vec<u8>> {
+    require(
+        (1..=FILE_LIMIT).contains(&len) && len <= PACKAGE_LIMIT - usage.bytes_read && hex(hash, 64),
+        "held read budget or hash",
+    )?;
+    require(
+        metadata(path, false)?.len() == len as u64,
+        "held file length",
+    )?;
+    let mut f = File::open(path)?;
+    let mut bytes = allocate(len)?;
+    bytes.resize(len, 0);
+    f.read_exact(&mut bytes)?;
+    require(
+        f.read(&mut [0])? == 0 && sha256(&bytes) == hash,
+        "held checksum or trailing data",
+    )?;
+    usage.files += 1;
+    usage.bytes_read += len;
+    Ok(bytes)
+}
+pub(super) fn read(
+    root: &Path,
+    file: &str,
+    len: usize,
+    hash: &str,
+    usage: &mut Usage,
+) -> Result<Vec<u8>> {
+    // Only the two canonical components produced by preflight are accepted.
+    let p = root.join(file);
+    metadata(p.parent().ok_or(Error::Invalid("held folder"))?, true)?;
+    require(
+        p.canonicalize()?.starts_with(root),
+        "held dependency escape",
+    )?;
+    authenticated(&p, len, hash, usage)
+}
+
+type Cache<T> = Vec<Option<Arc<T>>>;
+fn cache<T>(n: usize) -> Result<Cache<T>> {
+    let mut v = allocate(n)?;
+    v.resize_with(n, || None);
+    Ok(v)
+}
+pub(super) struct Loader<'a> {
+    pub index: &'a Index,
+    pub root: &'a Path,
+    pub budget: Budget,
+    pub usage: Usage,
+    pub meshes: Cache<Mesh>,
+    pub materials: Cache<Material>,
+    pub textures: Cache<Texture>,
+    pub models: Cache<Model>,
+    clips: Cache<Clip>,
+}
+
+impl Loader<'_> {
+    pub fn decode<T: DeserializeOwned>(&mut self, f: &FileRef) -> Result<T> {
+        let bytes = read(self.root, &f.file, f.bytes, &f.sha256, &mut self.usage)?;
+        Ok(serde_json::from_slice(&bytes)?)
+    }
+    fn clip(&mut self, key: &str) -> Result<Arc<Clip>> {
+        let (j, f) = lookup(&self.index.clips, key)?;
+        if let Some(c) = &self.clips[j] {
+            return Ok(c.clone());
+        }
+        let clip: Clip = self.decode(f)?;
+        clip.check(&mut self.budget)?;
+        let clip = self.budget.shared(clip)?;
+        self.clips[j] = Some(clip.clone());
+        Ok(clip)
+    }
+    fn item(&mut self, i: &Item) -> Result<HeldItem> {
+        let model = self.model(&i.model)?;
+        require(model.nodes[0].name == i.kind, "held prefab kind")?;
+        let mut actions = self.budget.reserve(i.actions.len())?;
+        for s in i.actions.iter() {
+            let clip = self.clip(&s.clip)?;
+            require(
+                s.name == clip.name
+                    && s.duration_ticks == clip.duration_ticks
+                    && s.bindings.len() == clip.tracks.len(),
+                "held action mismatch",
+            )?;
+            let mut bindings = self.budget.reserve(s.bindings.len())?;
+            for (track, &v) in clip.tracks.iter().zip(s.bindings.iter()) {
+                require(model.resolve(i, &track.path)? == v, "held binding mismatch")?;
+                bindings.push(v);
+            }
+            actions.push(ActionInfo {
+                action: s.name,
+                slot: s.slot,
+                enabled: s.enabled,
+                duration_ticks: s.duration_ticks,
+                clip_path_id: pid(&s.clip)?,
+                bindings,
+                clip,
+            });
+        }
+        self.budget.charge(i.guid.len() + i.instance_name.len())?;
+        Ok(HeldItem {
+            id: i.id,
+            guid: i.guid.clone(),
+            instance_name: i.instance_name.clone(),
+            hook: i.hook,
+            inertia: i.inertia,
+            model,
+            actions,
+        })
+    }
+}
+fn used<T>(cache: &Cache<T>) -> usize {
+    cache.iter().flatten().count()
+}
+
+pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<HeldBank> {
+    if let Some(ids) = ids {
+        require(
+            !ids.is_empty()
+                && ids.len() <= manifest::ITEMS
+                && ids.iter().enumerate().all(|(j, x)| !ids[..j].contains(x)),
+            "held selection",
+        )?;
+    }
+    require(
+        index.file_name().is_some_and(|s| s == "held.json"),
+        "held index name",
+    )?;
+    let len = usize::try_from(metadata(index, false)?.len())
+        .map_err(|_| Error::Invalid("held index size"))?;
+    // The independently trusted digest covers every dependency name, length
+    // and digest. The index is bounded even when loading only one definition.
+    let mut usage = Usage::default();
+    let bytes = authenticated(index, len, hash, &mut usage)?;
+    let h: Index = serde_json::from_slice(&bytes)?;
+    drop(bytes);
+    preflight(&h, len)?;
+    if let Some(ids) = ids {
+        for &id in ids {
+            if !h.items.iter().any(|i| i.id == id) {
+                return Err(Error::MissingItem(id));
+            }
+        }
+    }
+    let path = index.canonicalize()?;
+    let root = path.parent().ok_or(Error::Invalid("held root"))?;
+    let mut l = Loader {
+        root,
+        index: &h,
+        usage,
+        budget: Budget(size_of::<HeldBank>()),
+        models: cache(h.models.0.len())?,
+        meshes: cache(h.meshes.0.len())?,
+        materials: cache(h.materials.0.len())?,
+        textures: cache(h.textures.0.len())?,
+        clips: cache(h.clips.0.len())?,
+    };
+    let mut items = l.budget.reserve(ids.map_or(h.items.len(), <[u16]>::len))?;
+    for i in h
+        .items
+        .iter()
+        .filter(|i| ids.is_none_or(|s| s.contains(&i.id)))
+    {
+        items.push(l.item(i)?);
+    }
+    items.sort_unstable_by_key(|i| i.id);
+    let mut usage = l.usage;
+    usage.retained_bytes = l.budget.0;
+    usage.models = used(&l.models);
+    usage.meshes = used(&l.meshes);
+    usage.materials = used(&l.materials);
+    usage.textures = used(&l.textures);
+    usage.clips = used(&l.clips);
+    if ids.is_none() {
+        require(
+            usage.models == l.models.len()
+                && usage.meshes == l.meshes.len()
+                && usage.materials == l.materials.len()
+                && usage.textures == l.textures.len()
+                && usage.clips == l.clips.len(),
+            "orphan held resource",
+        )?;
+    }
+    Ok(HeldBank { items, usage })
+}
+
+#[test]
+fn budget_checks_precede_reservation_and_count_capacity() {
+    let mut budget = Budget(RETAINED_LIMIT - 16);
+    assert!(budget.reserve::<u64>(3).is_err());
+    assert!(budget.reserve::<u64>(usize::MAX).is_err());
+    let unused = budget.reserve::<u64>(2).unwrap();
+    assert!(unused.is_empty());
+    assert_eq!(budget.0, RETAINED_LIMIT);
+    assert!(budget.shared(0_u8).is_err());
+    assert!(budget.charge(usize::MAX).is_err());
+}

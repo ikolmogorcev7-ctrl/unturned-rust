@@ -1,0 +1,63 @@
+{
+  "schema": 1,
+  "task": "INT041",
+  "date": "2026-12-16",
+  "base": "e4a4fbb06ae64f268000b6b0bab8563f3106d1aa7427d99bd1b600e182b836f3",
+  "merged": [
+    {
+      "pr": 82,
+      "head": "af9a6626e7e5890f00783aaf9b31f0341facbf685da9ce714f791c27d30d1ee2",
+      "ci": 49746874800,
+      "ready_ci": 49747768270,
+      "merge": "4e367fd98026ef7c9789d0aa5830e68f900395f1bc480bf668ea78268acbf5f9",
+      "runs": [
+        49748721261
+      ],
+      "tree": "bb06dee109a3e18eff7cbd68fee08813213d8540b0d880eb86c4c9a753094145"
+    },
+    {
+      "pr": 83,
+      "head": "3ca8ddf5cb6b64279dc5fa896d9b4c9dd886a377aa7dc9545ac2983347ff74e0",
+      "ci": 49747153047,
+      "ready_ci": 49748447174,
+      "merge": "964a06c59c56b8477ab129583d37fdc0a1c143eba165bc12b37e268d3ad9645f",
+      "runs": [
+        49749964448
+      ],
+      "tree": "69787d7037e08258d553f09a647e79a1a91451546ae1b496dba710b34e722bfe"
+    }
+  ],
+  "source_commit": "964a06c59c56b8477ab129583d37fdc0a1c143eba165bc12b37e268d3ad9645f",
+  "shared_tree": "69787d7037e08258d553f09a647e79a1a91451546ae1b496dba710b34e722bfe",
+  "candidate": "c1600d0af838a20e45c43d954e68d7e85c356d891113f8d765c02315fe45078f",
+  "candidate_tree": "241be0329ebe376553ebfeb6bf161de658cfb46b74e1dc213e4723cdfc327165",
+  "checks": {
+    "ownership_cases": 1186,
+    "client_commit": "c1600d0af838a20e45c43d954e68d7e85c356d891113f8d765c02315fe45078f",
+    "workspace_passed": 1803,
+    "workspace_ignored": 78,
+    "workspace_failed": 0,
+    "local_validation": "2026-12-16-pose-actions.md",
+    "prior_validation": "2026-12-16-first-person-arms.md",
+    "prior_ci": [
+      49746627399,
+      49746637653
+    ],
+    "sdk_blobs_checked": [
+      16,
+      8
+    ],
+    "numeric_samples_agent2": 1302,
+    "synthetic_projection_comparisons_agent3": 1848,
+    "local_vulkan_scenarios": 16,
+    "local_vulkan_frames": 974,
+    "desktop_checks_before_after": [
+      5,
+      5
+    ]
+  },
+  "limits": [
+    "Both report PRs are documentation only. PR 83 ready CI referenced the pre-82 base. The combined tree and its PR workflow were checked after integration.",
+    "The client candidate adds presentation code. Synthetic actions are not installed in the desktop profile. No gameplay or item effects are asserted."
+  ]
+}

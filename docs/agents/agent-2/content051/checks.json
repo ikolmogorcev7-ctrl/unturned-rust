@@ -1,0 +1,163 @@
+{
+  "task": "CONTENT-051",
+  "base": "c84c6c7c0a167079c8ca3f6c763a1abefec6ec3f3abfea968fbf2e2c3521fa50",
+  "scope": "stock-items-static-source-audit",
+  "skills_included": false,
+  "source": {
+    "bundle_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "manifest_sha256": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193",
+    "index045_sha256": "b9e06764caadc77beaa854ad049c296633bc9c6fcb8ed30f0ab9f785668c3cf6",
+    "colliders_sha256": "fbe151f0ef59b8e379767357b0c313644a0b1964c64daf3ec85305e227626104",
+    "python": "3.13.14",
+    "unitypy": "1.25.0"
+  },
+  "coverage": {
+    "Food": {
+      "expected": 119,
+      "actual": 119,
+      "cards": 476,
+      "states": 1904
+    },
+    "Medical": {
+      "expected": 16,
+      "actual": 16,
+      "cards": 64,
+      "states": 256
+    },
+    "Refill": {
+      "expected": 4,
+      "actual": 4,
+      "cards": 16,
+      "states": 64
+    },
+    "Water": {
+      "expected": 30,
+      "actual": 30,
+      "cards": 120,
+      "states": 480
+    }
+  },
+  "identity": {
+    "items": 169,
+    "unique_id": 169,
+    "unique_guid": 169,
+    "unique_dat": 169,
+    "unique_names": 167,
+    "pro_excluded": 0,
+    "priority": [
+      13,
+      14,
+      462,
+      463,
+      337,
+      95,
+      15
+    ]
+  },
+  "groups": {
+    "attached_consume": 73,
+    "consume": 76,
+    "explosive": 1,
+    "medical_aid": 15,
+    "refill": 4
+  },
+  "binding": {
+    "anim_slots": {
+      "Aid": 16,
+      "Equip": 169,
+      "Refill": 4,
+      "Use": 169
+    },
+    "enabled_slots": 357,
+    "unique_clips": {
+      "Aid": 5,
+      "Equip": 36,
+      "Refill": 1,
+      "Use": 36
+    },
+    "use_audio": 44,
+    "inventory_audio": 25,
+    "inventory_lists": 3,
+    "root_boxes": 169,
+    "equipable_override": 74,
+    "attached_objects": 74,
+    "hook_scale": 73,
+    "unmatched_items": 24,
+    "unmatched_paths": 30
+  },
+  "ui": {
+    "locales": [
+      "English"
+    ],
+    "cards": 676,
+    "outcomes": 2704,
+    "refill_quality_cross": 64,
+    "quality_visible": 149,
+    "framing": {
+      "fixed_size_z": 1,
+      "position_bounds_use_size_z": 24,
+      "renderer_bounds": 144
+    },
+    "extra_actions": {
+      "Craft_Bandage": 1,
+      "Craft_Dressing": 1,
+      "Craft_Seed": 20,
+      "Repair": 16,
+      "Salvage": 3
+    },
+    "items_with_extra_actions": 40
+  },
+  "validation": {
+    "independent_scan": true,
+    "sdk_markers": 55,
+    "invalid_examples_rejected": 15,
+    "sort_en_us_cards": 676,
+    "rebuilt_byte_identical": 5,
+    "runtime_checked": false,
+    "pixel_capture": false,
+    "device_playback": false,
+    "assets_committed": false
+  },
+  "local_files": {
+    "audit.py": {
+      "bytes": 22520,
+      "sha256": "82181a782609e46fa69c221f18890e7841b2f2e06c79a7473a6a439ac4c4185a"
+    },
+    "build.py": {
+      "bytes": 24370,
+      "sha256": "5d86e56c08d3db35b0e030eb186ecb35303ddfbae7ef0ec995e193cb7357511e"
+    },
+    "catalog.json": {
+      "bytes": 751894,
+      "sha256": "f0545516c739dc4c7801c731724961ab3b37b774ec796e284951d816c0b336b9"
+    },
+    "exceptions.json": {
+      "bytes": 5842,
+      "sha256": "547c23ddb1ce5878a83b08ec9b176beb816e6025050163e75251e5a9c3f82fb1"
+    },
+    "interface.json": {
+      "bytes": 1180255,
+      "sha256": "b923a454648d7bbb78ae74b38bfcca1ba6642bc567db63d2f8698aa1ddf37f0f"
+    },
+    "interface.py": {
+      "bytes": 23103,
+      "sha256": "94d15154dc63cdc043d88c625f3036c74e909fe8ae5fb8e160343cbd042b8cd0"
+    },
+    "live.md": {
+      "bytes": 11039,
+      "sha256": "9d5fbcfb2393d7a7173e38247613dcca9793a6b1fa109acf9ee35f06565a014d"
+    },
+    "priority.json": {
+      "bytes": 23015,
+      "sha256": "37fd72374da54abbc2901fe96586b7124f5c3fcbf4c8f8f75d21c2db78dc577b"
+    },
+    "recheck.ps1": {
+      "bytes": 2690,
+      "sha256": "ed688e8b21d7ca8d1b22f805a02e07b4b253711a5f57f435b72fd7de50131dfe"
+    },
+    "verification.json": {
+      "bytes": 75954,
+      "sha256": "78865b44604037200a1f18f362249b8fa2cf3662e3034fd6ecc3231713666900"
+    }
+  }
+}

@@ -1,0 +1,87 @@
+{
+  "task": "GPU-034",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "initial_clean_head": "0a62f7453b47961159acfe99725c9d05e5ea1fcbfb0d76bce41cad02114ea944",
+  "base": "a0538b6a9c67c15d6ac03b41d73019b7b3586465af78516c708bbab52e7461a2",
+  "verified_source": "c2a1943d6927b14c330341ac11fae0e2853f57b14d84a0e10a332e41e0808866",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "root": "Assets/Runtime/Assembly-CSharp/Unturned/",
+    "supplied_copy_matches_pinned_git_blobs": true,
+    "blobs": {
+      "Characters/CharacterAnimator.cs": {
+        "sha1": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "lines": "36-85"
+      },
+      "Player/PlayerAnimator.cs": {
+        "sha1": "7e933318d86569161aa85a39849de65288724abf",
+        "lines": "769-777,1709-1710"
+      },
+      "Characters/HumanAnimator.cs": {
+        "sha1": "96c1aaa934a85aff2c052c94d88153de51abe965",
+        "lines": "29-65",
+        "scope": "runtime reparenting excluded"
+      }
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::gesture_mask::')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--no-deps','--','-D','warnings')",
+    "apply_format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client')"
+  },
+  "local": {
+    "platform": "Windows, CPU only",
+    "environment_probe": "PASS",
+    "format": "PASS",
+    "clippy": "PASS",
+    "registration_only": "PASS",
+    "tests": {
+      "passed": 10,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 399,
+      "log_sha256": "c0cc3f25f2cbf70c680bd136a7b0180feb92bc14463ff72ca7e82bec459cf95e"
+    }
+  },
+  "authored_fixture": {
+    "nodes": 17,
+    "wave_selected": 10,
+    "salute_selected": 4,
+    "wave_root_permutations": 6,
+    "unordered_channels": 10,
+    "selected_constant_channels": 2,
+    "selected_varying_channels": 2,
+    "excluded_moving_channels": 6
+  },
+  "bounds": {
+    "retained_mask_bytes": 32,
+    "valid_reversed_chain_sizes": "2..=256",
+    "singleton": "root only, no selectable branch",
+    "individual_leaf_indices": "0..=255",
+    "out_of_range_query": "false",
+    "rejected": [
+      "0 or 257 nodes",
+      "0, 2 or 4 branches",
+      "graph root",
+      "duplicate branches",
+      "nested branches",
+      "invalid parent or branch index including u32::MAX",
+      "multiple roots",
+      "missing root",
+      "self cycle",
+      "disconnected cycle"
+    ]
+  },
+  "not_run_locally": [
+    "full workspace and release (GitHub CI)",
+    "SDK or game runtime",
+    "model or clip loading",
+    "gesture and locomotion blending",
+    "GPU or visual playback",
+    "timing benchmarks"
+  ]
+}

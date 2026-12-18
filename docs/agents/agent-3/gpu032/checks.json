@@ -1,0 +1,86 @@
+{
+  "task": "GPU-032",
+  "base": "f20ee76b9096d3161e89827abc67dc229c4f6aa1fbee69db5094c59b8fb0bc5a",
+  "initial_clean_head": "eb68bf8f355a57afa128fd7be5add22817eea4e2ae3cbea001e4653e3466bdf7",
+  "verified_source": "6c7c8b1e97fff435fde75deb057bafc765bed9d1b2455ad3a3d4d61ad88739da",
+  "delivery_head_and_ci": "Recorded in the draft PR after the documentation commit.",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "root": "Assets/Runtime/Assembly-CSharp/Unturned/",
+    "desktop_copy_matches_pinned_git_blobs": true,
+    "blobs": {
+      "Player/PlayerAnimator.cs": {
+        "sha1": "7e933318d86569161aa85a39849de65288724abf",
+        "lines": "932-1014,1387-1391"
+      },
+      "Characters/CharacterAnimator.cs": {
+        "sha1": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "lines": "11,145-153"
+      },
+      "Player/PlayerMovement.cs": {
+        "sha1": "e359666da5b4d6ecff9a43d2ec9dba62643e10d3",
+        "lines": "1173-1177,1622-1659"
+      },
+      "Player/PlayerStance.cs": {
+        "sha1": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "lines": "348-385,675-715"
+      }
+    }
+  },
+  "commands": {
+    "environment": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+    "fmt": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+    "cpu": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','character_capture::ground_motion::')",
+    "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--no-deps','--','-D','warnings')",
+    "ownership": "tools/check-ownership.ps1 -BaseRef f20ee76b9096d3161e89827abc67dc229c4f6aa1fbee69db5094c59b8fb0bc5a -HeadRef HEAD -HeadBranch codex/agent-3-renderer -PullRequestBody 'Task: GPU-032'",
+    "whitespace": "git diff --check f20ee76b9096d3161e89827abc67dc229c4f6aa1fbee69db5094c59b8fb0bc5a HEAD"
+  },
+  "local": {
+    "fmt": "PASS",
+    "clippy": "PASS",
+    "focused_cpu": {
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 365
+    }
+  },
+  "criteria": {
+    "motions": 7,
+    "ordered_pairs": 49,
+    "tick_rate_hz": 60,
+    "transition_ticks": 15,
+    "alpha": [
+      0,
+      0.5,
+      1
+    ],
+    "ordered_pair_sample_points": 2205,
+    "ordered_pair_max_allowed_abs_error": 2.9802322387695312e-8,
+    "sum": 1,
+    "exact_endpoints": true,
+    "exact_tick_continuity": true,
+    "reversal_after_ticks": [
+      7,
+      8
+    ],
+    "cyclic_stress_ticks": 10000,
+    "checked_state_size_bytes_at_most": 32,
+    "excluded_modes": [
+      "Climb",
+      "Other"
+    ],
+    "other_cases": [
+      "movement against wall",
+      "airborne run and prone crawl without step requests",
+      "denied rise from crouch and prone, cooldown and successful retry",
+      "run to moving crouch to crawl to prone idle",
+      "invalid sampling fraction and repeated reads"
+    ]
+  },
+  "limits": [
+    "Test-only module, no visible movement, clip playback, audio output, asset data, Vulkan or performance measurement.",
+    "Blend curve, quantization and interrupted transitions are native choices. No Unity weight parity claim.",
+    "No local workspace suite or release build per assignment. GitHub handles general CI."
+  ]
+}

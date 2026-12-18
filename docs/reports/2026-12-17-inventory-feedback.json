@@ -1,0 +1,208 @@
+{
+  "schema": 1,
+  "date": "2026-12-17",
+  "implementation": "1d50d2c2f7aa4e965772a9ea46c83d75438c90ac15ace6a7835a35d99362b68c",
+  "release": "inventory-1d50d2c",
+  "rollback": "inventory-1a79375",
+  "hashes": {
+    "crates": "59c32658903f6f07abf220c0e874fa211a2cf2de2511520ba56ec228a997266e",
+    "Cargo.lock": "b4b3fd0460018ff74d3d21e8548d043409366aeb2382e9841166c61efbf0e134",
+    "tutorial-surface-fixes-v1.native-scene.json": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "movement.native-audio.bank": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "collision.native-surfaces.json": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367",
+    "effective.native-surfaces.json": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259",
+    "terrain.native-surfaces.json": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0",
+    "desktop-launch.cmd": "77e5fb7063b1bc199276d067afc1051974722b9101ae40ffdb45b69167c9c953",
+    "native-client.exe": "e700ea616b516f2187b2065e0b1a543cefb7b6bf64882944201e60d67e32b276",
+    "play.cmd": "4fb085de11a1c9d52219730984711111f8dcdb5a21333dea49c1d1eb88db43aa",
+    "previous-launch.cmd": "d132bef2d5801df62b6689471f1396be1e3efaa91e92a9f86ae09c1d2e37dc38",
+    "inventory/dashboard.json": "4f7d00db6da2647493658e0bfaccec18e2c0a387fdd45cc0a2eeb9eba9f5b401",
+    "inventory/dashboard.rgba": "79131dc608097f3be2884508e6778df93121b970b7ff9be213e2a9bd76fb32a1",
+    "inventory/glyphs.json": "e1d1855562c4c156c8486db91f6040d464412dd905a571db31c689a248e90cc3",
+    "inventory/glyphs.r8": "002de0dd418668184fc2fac1df652e6d4910b839fc7c496e47c9ae99d8ac7fb5",
+    "inventory/inventory.json": "34980512053019e5af469533dee8a48cb00a89f38668f07fe7490c31a615f8a3",
+    "inventory/inventory.ttf": "e5b0af421ea2bfbc1ac8d251d647268087ae82786234c57f757d1f0b90fa8b49",
+    "player/anim_climb_idle.json": "68a7283179b2997600e20369d7c8e04e5c1c0d26e55bb5c12b69f19b00babff1",
+    "player/anim_climb_move.json": "048b9e0503754e1d5d586e075c7efc3022618f828d086f5a7e5497ada8b6024e",
+    "player/anim_crouch_idle.json": "2352e7e9a1fcb887d9a324ad430f635ff87c099440e925134233be4d0dfbc8fc",
+    "player/anim_crouch_move.json": "0492f3c8f5cf0976db580f8b3c63157fdcd74840c120e28ba3102ea250e517e4",
+    "player/anim_facepalm.json": "e9ba073fe9500afb8705f56699b05bd9af7c84304f19b09f725abb58a00d8940",
+    "player/anim_idle.json": "0087b53281829f773aac2cbb89fb39efb780b266b0402cd828dfa64636d1c680",
+    "player/anim_point.json": "862393dfb6953eea0d46f7c9abfcfb92b645534a7b3fe67176ef410cd728c7f9",
+    "player/anim_prone_idle.json": "e31222f748594f3b979704811d5f63351adec99479589d198ae3318f4a6ae8a5",
+    "player/anim_prone_move.json": "7199011fde67e64ea600098fca22609f62299916942be61b05d4c489d6ac9ab1",
+    "player/anim_rest.json": "985494d10346ac37da29565a7862fc686619d826ee8d449fcecbfec0e76c2c19",
+    "player/anim_run.json": "ef8fc052e046018745da923aa9952a3964cb18418b39a4bdab6714c9e3c500e7",
+    "player/anim_salute.json": "b1d96945abf81b89eaf5c3d9bd9469893f9119f7a83edf6632596a87431b1958",
+    "player/anim_surrender.json": "920b9d9c7401ef1f76a0598f9145339426792c38b7bcde7ca9e0e98cb5cb6314",
+    "player/anim_t_pose.json": "532a810079076e8cf71772007c7a210e963f83c410fc9f413e81b72f5a511eec",
+    "player/anim_walk.json": "c66e4b91d803ed059945275a28b267773edef1277cf2abe10adbbb5ee5a798ac",
+    "player/anim_wave.json": "058f34d441408bd1e0311471a03f7755bcfd929b3e188aa0121ca266054eb4c2",
+    "player/animations.json": "b114d377e02f0ca4887ec23343f878cbba67c9e8910627083e118fa7ef2987f7",
+    "player/colour.rgba": "65d77e7ec28a946c18af6c57622d28317fc2f5fac7d68e3c54d1db2484551bbb",
+    "player/mesh.uv": "5a7fe476d386dc7df51843b06393fef8adf99c0401d7c1f1ee917534e49330bd",
+    "player/positions.bin": "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2",
+    "player/preview.json": "00ed3c516fea26bcd1e0807d23dfd686af9861e656e066a50ac404c1c146cf28",
+    "player/viewmodel.json": "a51c383e66e659943974b7437fc6a71ce0315980b0574245afbac63efa479b2f",
+    "ui/atlas.rgba": "fb05009d9f41d40719027f829129ed3486361206117435dc41a5b4a32312a7ba",
+    "ui/player.json": "4c87b92187ec909fb50eff1b0c5d29a46d3e9f0b65c75e7c1d0fd94426ba86f1",
+    "ui/style.json": "05076fef91e0692f500f1542db7c121e1ba0efa3689bceacdbf9d1b18aa273f6"
+  },
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "profile": {
+    "schema": 2,
+    "definitions": 12,
+    "storage_pages": 4,
+    "nearby_initial": [
+      8,
+      3
+    ],
+    "world_pickup": false,
+    "slots_active": false,
+    "source_grid": [
+      8,
+      16
+    ],
+    "scrollable_ground": true,
+    "max_session_items": 16384,
+    "max_ground_rows": 262144
+  },
+  "checks": {
+    "passed": 1893,
+    "failed": 0,
+    "ignored": 82,
+    "ownership_cases": 1257
+  },
+  "smoke": {
+    "candidate": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 8,
+      "workers": 2,
+      "checksum": 15597948493456375295,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "candidate-wave": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 45,
+      "workers": 2,
+      "checksum": 6005067242595729462,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "candidate-face": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 120,
+      "workers": 2,
+      "checksum": 15692721562912852975,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "candidate-resize": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 60,
+      "workers": 2,
+      "checksum": 3320055404768406347,
+      "forced_swapchain_recreation": true,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "desktop-after": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 8,
+      "workers": 2,
+      "checksum": 15597948493456375295,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    "desktop-gesture": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 45,
+      "workers": 2,
+      "checksum": 6005067242595729462,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    }
+  },
+  "diagnostic": {
+    "wide": {
+      "width": 3440,
+      "height": 1440,
+      "presented_frames": 71,
+      "workers": 2,
+      "checksum": 7241708546100070712,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "medkit_moved": true,
+      "vest_reequipped": true,
+      "command_clicked": true,
+      "cyrillic_enter": true,
+      "frames_saved": 14,
+      "arrow_rgb": [
+        213,
+        75,
+        50
+      ],
+      "shared_panel_rgb": [
+        85,
+        108,
+        123
+      ],
+      "caret_rgb": [
+        213,
+        75,
+        50
+      ]
+    },
+    "compact": {
+      "width": 1280,
+      "height": 800,
+      "presented_frames": 71,
+      "workers": 2,
+      "checksum": 7241708546100070712,
+      "forced_swapchain_recreation": false,
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "medkit_moved": true,
+      "vest_reequipped": true,
+      "command_clicked": true,
+      "cyrillic_enter": true,
+      "frames_saved": 14,
+      "arrow_rgb": [
+        213,
+        75,
+        50
+      ],
+      "shared_panel_rgb": [
+        85,
+        108,
+        123
+      ],
+      "caret_rgb": [
+        213,
+        75,
+        50
+      ]
+    }
+  }
+}

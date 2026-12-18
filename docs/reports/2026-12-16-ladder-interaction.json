@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "date": "2026-12-16",
+  "client": "9de4cb751a5c3682edf9f02e34fce2d4e38d11faca0f94d4405db52a2109e37c",
+  "release": "ladder-9de4cb7",
+  "sha256": "115b4631f31a601dd02ff26376aeee9c45c582d6eddd958f7ffda5d2f761d9f0",
+  "scene": "Tutorial",
+  "simulation_hz": 60,
+  "automatic_entry": {
+    "first-hold": {
+      "ticks": 530,
+      "switch_8_to_7": 275,
+      "exit": 455,
+      "support": 461,
+      "descent_m": 1.68752,
+      "last_height_m": 33.825352
+    },
+    "third-hold": {
+      "ticks": 530,
+      "switch_8_to_7": 275,
+      "exit": 455,
+      "support": 461,
+      "descent_m": 1.68752,
+      "last_height_m": 33.825352
+    }
+  },
+  "interaction": [
+    {
+      "start": "air",
+      "view": "third",
+      "extent": [
+        1280,
+        720
+      ],
+      "key": "F",
+      "section": 8,
+      "entry_tick": 6,
+      "presented": 130,
+      "validation_errors": 0,
+      "entry_y_m": 23.714228
+    },
+    {
+      "start": "air",
+      "view": "first",
+      "extent": [
+        1280,
+        720
+      ],
+      "key": "F",
+      "section": 8,
+      "entry_tick": 6,
+      "presented": 130,
+      "validation_errors": 0,
+      "entry_y_m": 23.568895
+    },
+    {
+      "start": "air",
+      "view": "third",
+      "extent": [
+        3440,
+        1440
+      ],
+      "key": "F",
+      "section": 8,
+      "entry_tick": 6,
+      "presented": 130,
+      "validation_errors": 0,
+      "entry_y_m": 23.714228
+    },
+    {
+      "start": "floor",
+      "view": "third",
+      "extent": [
+        1280,
+        720
+      ],
+      "key": "F",
+      "section": 9,
+      "entry_tick": 63,
+      "presented": 130,
+      "validation_errors": 0,
+      "entry_y_m": 18.981316
+    },
+    {
+      "start": "floor",
+      "view": "first",
+      "extent": [
+        1280,
+        720
+      ],
+      "key": "F",
+      "section": 9,
+      "entry_tick": 63,
+      "presented": 130,
+      "validation_errors": 0,
+      "entry_y_m": 18.835983
+    },
+    {
+      "start": "floor",
+      "view": "third",
+      "extent": [
+        3440,
+        1440
+      ],
+      "key": "P",
+      "section": 9,
+      "entry_tick": 63,
+      "presented": 130,
+      "validation_errors": 0,
+      "entry_y_m": 18.981316
+    }
+  ],
+  "tests_client_engine": {
+    "passed": 929,
+    "failed": 0,
+    "ignored": 54
+  },
+  "release_smoke": {
+    "width": 3440,
+    "height": 1440,
+    "presented_frames": 4,
+    "validation_enabled": true,
+    "validation_errors": 0
+  },
+  "limitations": [
+    "Local diagnostic build injected key transitions, not physical input. Automatic climb route was checked independently of F.",
+    "Elapsed real time controls the focus sample. Entry height can differ while falling.",
+    "The 2 px outline approximates an unavailable retail effect. The prompt uses the local fallback font."
+  ],
+  "desktop_smoke": {
+    "width": 3440,
+    "height": 1440,
+    "presented_frames": 8,
+    "validation_enabled": true,
+    "validation_errors": 0
+  }
+}

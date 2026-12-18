@@ -1,0 +1,209 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "INT-005 / AUDIO-001B2A",
+  "integrated_worker_commit": "729ada700a4ce143b9dd9b73e4211a9e59dab9af4b8557daf3376e5e097f99b2",
+  "integrated_worker_tree": "7ae1d09f124b5d0a710beba7768662b4e8bea7801eb07a20f247e4fcc11697b3",
+  "premerge_candidate_matches_github_merge_tree": true,
+  "implementation_commit": "efd1f70fa1d696ea44b51e98e820a976848eec2756e278c8d6ca299b5c6b7e52",
+  "implementation_tree": "c948614441761a92318f7a50508b67284f96f4a0f12fab15c1544f77d216be0b",
+  "accepted_prs": [
+    {
+      "pr": 10,
+      "task": "GPU-006",
+      "head": "ff2ed9989018c503138c78bcea274caf4f5ba933d4fcc8c44fdd9292bd0d628e",
+      "merge": "7f9eb1667eda7ef647a7112623f562d7e859b89b3b8b2c5a8ca8de3be8905359",
+      "worker_ci": 48524914018,
+      "worker_jobs": "4/4 success",
+      "independent_review": "no blockers; sampler/MipNone policy checked against Khronos"
+    },
+    {
+      "pr": 11,
+      "task": "CONTENT-005",
+      "head": "8d3a8a3c6be3f93bcb2a7e64fce89edc60dcf396da8802ec1b94485f4a503203",
+      "merge": "729ada700a4ce143b9dd9b73e4211a9e59dab9af4b8557daf3376e5e097f99b2",
+      "worker_ci": 48528365286,
+      "worker_jobs": "4/4 success",
+      "independent_review": "no blockers; prefab-local ranges and unredirected context explicit"
+    }
+  ],
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "release_workspace": "pass",
+    "ordinary_test_invocations": 572,
+    "reused_module_test_invocations": 60,
+    "no_default_assets_library_tests": 100,
+    "independent_gpu_test_functions": 10,
+    "isolated_gpu_child_invocations": 3,
+    "cpu_geometry_profile_run": false,
+    "ownership_policy_cases": 35,
+    "original_surface_harness": "pass",
+    "fresh_legacy_import_by_lead": false,
+    "worker_fresh_legacy_cache_rehashed_by_lead": true
+  },
+  "ground_probe": {
+    "module": "native_engine::motion_audio::ground",
+    "new_unit_tests": 10,
+    "status": "pass; independent read-only review no blockers",
+    "shape": "native capsule height2r, r=f64::from(PLAYER_HALF_WIDTH-0.001f32), downward0.125m",
+    "geometry": [
+      "box/index",
+      "mesh/original input triangle index",
+      "finite terrain/cellX/cellZ/triangle"
+    ],
+    "query_allocation": false,
+    "query_locks": false,
+    "bvh_rebuild_per_query": false,
+    "max_boxes": 10000,
+    "max_terrain_candidate_cells": 64,
+    "current_heightfield_spacing_bounds_cells_at_most": 25,
+    "movement_solver_modified": false,
+    "limits": [
+      "caller owns source masks/tags/triggers/backfaces/material/effective context/phase",
+      "native f64 centre addition differs from source Vector3 f32 addition; translated exact-touch parity not claimed",
+      "positive AABB extents required; degenerate boxes explicitly rejected",
+      "native deterministic ties and two-sided geometry are not Unity PhysX guarantees",
+      "not connected to ordinary gameplay material selection yet"
+    ]
+  },
+  "material_prerequisite": {
+    "workflow_added": "SyntheticLambert",
+    "source_brdf_mapping": false,
+    "renderer_implemented": false,
+    "existing_lighting_dto": "LinearAmbientDirectional <=8lights; generic finite nonnegativeRGB, GPU007 requires explicit0..16 backend cap",
+    "task": "GPU-007",
+    "format_changed": false
+  },
+  "original_surfaces": {
+    "report_bytes": 3514424,
+    "report_sha256": "3e47da2561a3a7a211838713d5d02b017f349a31d1f16da54591e755540dc9c1",
+    "matches_worker_v2_v3_v4": true,
+    "sources": 28,
+    "prefab_types": 6,
+    "placements": 47,
+    "source_colliders": 7,
+    "terrain_materials": 8,
+    "terrain_points": 4225,
+    "blockers": 0,
+    "sources_verified_unchanged": true,
+    "context": "unredirected source, not seasonal/editor effective context",
+    "source_layer_tag_present": false,
+    "range_space": "prefab-local before placement/rotated box triangulation",
+    "worker_fresh_legacy_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+  },
+  "gpu": {
+    "production_v2": {
+      "phases": 4,
+      "patches_per_phase": 34,
+      "patch_size": [
+        3,
+        3
+      ],
+      "draws": 34,
+      "texture_resources": 28,
+      "logical_texture_bytes": 1288,
+      "vertex_bytes": 2720,
+      "index_bytes": 816,
+      "target": "B8G8R8A8_SRGB",
+      "rgb_tolerance_lsb": 2,
+      "alpha_tolerance_lsb": 1,
+      "texture_transfer_per_resource": 1,
+      "geometry_uploads": 1,
+      "residency_stable": true,
+      "validation_errors": 0
+    },
+    "af": {
+      "requested": 2,
+      "effective": 2,
+      "device_limit": 16,
+      "bias_limit": 15,
+      "oracle": "constant-image invariants; no exact AF footprint claim"
+    },
+    "production_v1_phases": 4,
+    "production_v1_samples": 80,
+    "encoding_phases": 12,
+    "encoding_layer_samples": 24,
+    "legacy_rgba_comparisons": 12,
+    "legacy_optional_original_comparison_run": false,
+    "legacy_comparisons_passed": true,
+    "frozen_original_release_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "frozen_original_byte_identical_to_baseline": true,
+    "original_validation_errors": 0,
+    "original_static_uploads": 1,
+    "original_dynamic_uploads": 0,
+    "performance_baseline": false
+  },
+  "ci": {
+    "run_id": 48534446768,
+    "event": "push",
+    "head_sha": "efd1f70fa1d696ea44b51e98e820a976848eec2756e278c8d6ca299b5c6b7e52",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 149109980144,
+        "name": "Rust / MSRV 1.88",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149109980566,
+        "name": "Rust / windows-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149109980652,
+        "name": "Rust / ubuntu-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149109982298,
+        "name": "Task and path ownership",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ],
+    "ownership_skip_reason": "PR-only job skipped on push; exact worker ownership checks passed;35 policy regressions run in ordinary CI jobs"
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_log_sha256": {
+    "int-005-ground-tests.log": "5392d9fc00d3652aa3f15d5fa53830d3ed39a58811c2be555f434b4e647ba6ac",
+    "int-005-ground-clippy.log": "da8b1043928f6c76dae58e4dabb97fb579d0f82ada997a9c85ff3426b67b7a77",
+    "int-005-ground-release.log": "2da9d3cf37163eb1bb09b5b8f2552bf91d66181d664ca062f11ed2564f3dca93",
+    "int-005-ground-gpu.log": "f11b43b6b24d86707b4c0ee6af525007f4f61875c00876163a21fe49b7be0319",
+    "int-005-ground-no-default.log": "ae09b5998f4fd055a58b320fe3ece1f9065c84b842ceb57ca892ef085d2694f3",
+    "int-005-source-surfaces.log": "27e0100cae4d8d783276e97dc55e6c1d1ac6a134f5064067767ef5702c1b786a",
+    "int-005-source-surfaces.json": "3e47da2561a3a7a211838713d5d02b017f349a31d1f16da54591e755540dc9c1",
+    "int-005-ground-original.json": "21a0572044af9cac2dc2c38c317e75199515ca1e9ebd575dcd89a9f34f44da92",
+    "int-005-ground-original.log": "cb5e924afd982b7712c0dbe09aa7257c4c878003205fe2394595e5cc87756328"
+  },
+  "preserved": {
+    "cargo_lock_sha256": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+    "license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "published_release": "D:\\UnturnedRust\\releases\\fps-audio-54e247b",
+    "published_client_sha256": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7",
+    "scene_schema": 2,
+    "scene_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "new_dependencies": false,
+    "main_merged": false,
+    "user_binary_promoted": false,
+    "worker_checkouts_modified_by_lead": false,
+    "raw_original_payload_committed": false
+  },
+  "next_assignments": {
+    "agent2": "CONTENT-006 source collider GameObject/layer/tag/flags and explicit effective terrain context",
+    "agent3": "GPU-007 Lambert-only normal/ambient/directional calibration with owned immutable lights UBO",
+    "lead": "scene-bound surface companion/world-placement remap and source query filtering/phase/contact audio adapter"
+  },
+  "independent_receipt_review": {
+    "status": "pass; no blockers",
+    "log_hashes_verified": 9,
+    "scope": "local counts/GPU markers/source report/frozen PNG/preserved files/Git trees/CI/next-task boundaries",
+    "correction": "current synthetic legacy RGBA comparisons12; optional original case not run; historical16 counts preserved"
+  },
+  "notes": "Normal ground audio and original Standard/lighting parity are not claimed. Checkpoint/dependency map documents exact missing inputs."
+}

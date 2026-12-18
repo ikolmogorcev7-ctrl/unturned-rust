@@ -1,0 +1,249 @@
+{
+  "task": "CONTENT-029",
+  "assigned_base": "39d93af303a26a8c9f48a20d4f8ee9c64e0daa2d3e716740a13bfd93aedb0c49",
+  "tested_code_head": "1001c3e73fde7ac65d08ee5896c727cb706c2cead3d145f33a452097f1c70270",
+  "environment": "Windows x64, own Agent2 D runtime through tools/dev.ps1 -Agent 2",
+  "evidence_prefix": "content029-1001c3e7-r1",
+  "cargo": [
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "surface_layers::"
+      ],
+      "result": "PASS",
+      "passed": 7,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 286
+    },
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "--",
+        "character_surface::",
+        "surface_encoder::",
+        "surface_payload::"
+      ],
+      "result": "PASS",
+      "passed": 22,
+      "failed": 0,
+      "ignored": 2,
+      "filtered_out": 269
+    },
+    {
+      "args": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "test",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "passed": 1640,
+      "failed": 0,
+      "ignored": 72,
+      "suites": 39,
+      "surface_layers_tests": 7
+    },
+    {
+      "args": [
+        "build",
+        "--release",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "cargo_reported_time": "2m 37s"
+    }
+  ],
+  "colour_reference": {
+    "method": "Sum linear-light contributions weighted by each layer's alpha and every overlying layer's transmittance. Convert the final RGB to sRGB8 once.",
+    "examples": [
+      {
+        "base": [
+          78,
+          127,
+          143,
+          255
+        ],
+        "layers": [
+          [
+            44,
+            109,
+            184,
+            118
+          ],
+          [
+            74,
+            184,
+            79,
+            51
+          ]
+        ],
+        "srgb_before_rounding": [
+          66.780642,
+          135.361569,
+          151.370118
+        ],
+        "expected": [
+          67,
+          135,
+          151
+        ],
+        "reversed": [
+          64,
+          127,
+          159
+        ],
+        "intermediate_rounding": [
+          67,
+          135,
+          152
+        ]
+      },
+      {
+        "base": [
+          10,
+          6,
+          2,
+          255
+        ],
+        "layers": [
+          [
+            9,
+            9,
+            6,
+            182
+          ],
+          [
+            15,
+            17,
+            11,
+            54
+          ]
+        ],
+        "srgb_before_rounding": [
+          10.643756,
+          10.327699,
+          6.161616
+        ],
+        "expected": [
+          11,
+          10,
+          6
+        ],
+        "reversed": [
+          10,
+          9,
+          5
+        ],
+        "intermediate_rounding": [
+          10,
+          10,
+          6
+        ]
+      },
+      {
+        "base": [
+          38,
+          173,
+          154,
+          255
+        ],
+        "layers": [
+          [
+            77,
+            133,
+            189,
+            86
+          ],
+          [
+            231,
+            88,
+            102,
+            51
+          ],
+          [
+            23,
+            100,
+            183,
+            62
+          ],
+          [
+            192,
+            248,
+            21,
+            134
+          ]
+        ],
+        "srgb_before_rounding": [
+          158.908014,
+          206.011006,
+          117.327128
+        ],
+        "expected": [
+          159,
+          206,
+          117
+        ],
+        "reversed": [
+          136,
+          167,
+          152
+        ],
+        "intermediate_rounding": [
+          159,
+          206,
+          118
+        ]
+      }
+    ]
+  },
+  "local_ownership": {
+    "command": "tools/tests/check-ownership.Tests.ps1",
+    "passed": 1002
+  },
+  "bounds": {
+    "max_clothing_layers": 4,
+    "max_combined_source_bytes": 33554432,
+    "max_retained_output_pixel_capacity_bytes": 33554432,
+    "linear_table_bytes": 2048,
+    "output_reservations": 1,
+    "full_size_intermediate_images": 0
+  },
+  "not_run": [
+    "Original asset imports",
+    "Dedicated GPU or game appearance checks",
+    "Optional pair and walker file tests"
+  ],
+  "final_ci": "Exact final head and run recorded in draft PR and own runtime handoff"
+}

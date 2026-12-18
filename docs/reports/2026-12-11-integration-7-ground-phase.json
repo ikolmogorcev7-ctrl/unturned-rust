@@ -1,0 +1,223 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "INT-007 / AUDIO-001B2C3",
+  "source_commit": "45d7b8696d759d8edc9bd41970bf09d8afcee8891d5b5639c0150f0474018266",
+  "source_tree": "d7f575dfdb6c08ec5cdd9f2772315048b0a0606dc05fcf02ff36cdc9f2bb2945",
+  "candidate_commit": "8ff1b8e00362d585ece716f1af335ec55482a50f6d55f549259dbff3bbf716e4",
+  "actual_tree_equals_tested_candidate": true,
+  "source_phase": {
+    "commit": "dbb6ac410fd4df3d3dac3b9ea70aa69d0840e90fd4c3820e57549d77519edf5b",
+    "initial_cached_grounded": false,
+    "snapshot": "previous source cache before pre query, never pre result or native Player.grounded",
+    "post_query": "normal move/landing branch AND old source snapshot false",
+    "loading_block": "retain pre sample; skip post/landing",
+    "disabled_or_zero_displacement": "does not suppress post branch",
+    "material": "whole sample replacement; retain query-time feet independently from emission-time position",
+    "landing": "candidate only; signed working velocity and dedicated/resim/stance/clip gates remain caller inputs",
+    "water_fix": "generic evaluated check may retain Water while not grounded; dry cast constructor still rejects material without hit",
+    "new_unit_tests": 13,
+    "new_cross_module_tests": 4,
+    "independent_code_review": "source auditor readonly; no P1/P2",
+    "runtime_client_connected": false
+  },
+  "content": {
+    "pr": 15,
+    "head": "213f3a04a04ce2ba832f4c6e4cfa581b4d0bc501b581befc7d722be91a940c95",
+    "merge": "45d7b8696d759d8edc9bd41970bf09d8afcee8891d5b5639c0150f0474018266",
+    "worker_ci": 48574203276,
+    "worker_ready_ci": 48577176477,
+    "worker_jobs": "4/4 success for both exact-head runs",
+    "readonly_review": "no P1/P2; five artifacts and twelve prefab field joins match",
+    "new_tests": 30,
+    "source_only": true,
+    "runtime_eligibility_implemented": false
+  },
+  "graphics": {
+    "pr": 14,
+    "head": "773d53a1f85ab78b9d016f241d4fef841ba98f1c612cdbf9ebc9388e38b6d83c",
+    "merge": "f26f0cdc4252068837d1e79c0a6d83c1a0df51b291bbf8fe0cab23fdb9c1c602",
+    "receipt": "2026-12-11-gpu008-acceptance.json",
+    "original_standard_parity": false
+  },
+  "checks": {
+    "fmt": "pass",
+    "clippy": "pass; workspace/all-targets/locked/-D warnings;29.32s",
+    "ordinary_invocations": 730,
+    "unique_test_names": 654,
+    "reused_module_invocations": 76,
+    "release_workspace": "pass;1m52s",
+    "ownership_paths": 14,
+    "ownership_policy_cases": 38,
+    "standalone_client_check": "pass;16.26s",
+    "standalone_client_normal_graph_has_unity_rs_decoder": false,
+    "new_local_gpu_suite_run": false,
+    "fresh_frozen_original_frame_run": false,
+    "performance_profile_run": false,
+    "new_no_default_asset_tests_repeated": false
+  },
+  "original": {
+    "harness": "original_tutorial_runtime_witness_and_unchanged_legacy_geometry",
+    "status": "pass",
+    "seconds": 25.38,
+    "prefabs": 6,
+    "placements": 47,
+    "accepted_colliders": 7,
+    "source_nodes": 18,
+    "components": 49,
+    "sources": 20,
+    "blockers": 0,
+    "complete_inventories": 18,
+    "source_rigidbody_absent": 18,
+    "external_runtime_parent_absence_proven": false,
+    "source_fingerprints_before_after": true,
+    "report_bytes": 239126,
+    "report_sha256": "2d330ce4d6d664c2fbb25c38c11f22d19ba7eaf0e0489d2b4683a8d542f3882a",
+    "root_report_byte_equal_to_worker": true,
+    "root_fresh_c006_or_legacy_import": false,
+    "worker_fresh_c006_and_legacy_matches_baselines": true
+  },
+  "ci": {
+    "run_id": 48579246713,
+    "event": "push",
+    "head_sha": "45d7b8696d759d8edc9bd41970bf09d8afcee8891d5b5639c0150f0474018266",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 149270371571,
+        "name": "Rust / MSRV 1.88",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149270372623,
+        "name": "Rust / windows-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149270372654,
+        "name": "Rust / ubuntu-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149270374204,
+        "name": "Task and path ownership",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_artifacts": [
+    {
+      "name": "int-007-fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "int-007-clippy.log",
+      "bytes": 290,
+      "sha256": "47690d72ce2bec3c4e7304fd31bfe1d472757be61813015a643f07dec300e366"
+    },
+    {
+      "name": "int-007-tests.log",
+      "bytes": 82587,
+      "sha256": "94fbee24bca3994f3c3428087cae1335579201ffb24774a20688303303efde85"
+    },
+    {
+      "name": "int-007-release.log",
+      "bytes": 280,
+      "sha256": "7d673e1c562fed728e21e0f517d5737289b2ed42d9b1f26ccd98bba485d8b0b6"
+    },
+    {
+      "name": "int-007-original.log",
+      "bytes": 195,
+      "sha256": "ca0d54908754d23cdbd424a23716aa01117a3be86ea05fa461e4b710933cc275"
+    },
+    {
+      "name": "int-007-original-witness.json",
+      "bytes": 239126,
+      "sha256": "2d330ce4d6d664c2fbb25c38c11f22d19ba7eaf0e0489d2b4683a8d542f3882a"
+    },
+    {
+      "name": "int-007-ownership.log",
+      "bytes": 182,
+      "sha256": "f9804e1ecdc9a7a95466c23fbd37f14e32634e02038a7a939f59d0b4e32b7a36"
+    },
+    {
+      "name": "int-007-policy.log",
+      "bytes": 39,
+      "sha256": "fd08db396e2987297c979d1a30c5b4beee6a8a50466c865d091d07950f005fc6"
+    },
+    {
+      "name": "int-007-client-check.log",
+      "bytes": 355,
+      "sha256": "7025004c7cd88b3867f994b86a4b8d40c06cd7bb68beff3952c50991c259dedd"
+    },
+    {
+      "name": "int-007-client-dependencies.log",
+      "bytes": 3141,
+      "sha256": "32668555c030fbbcfd6cd88ecf20518dc7bdfae196debdb1622fb130bf03936f"
+    },
+    {
+      "name": "int-007-preserved.json",
+      "bytes": 624,
+      "sha256": "d45ebb73a75eb847cbd218eb3b54fdc9ea18c21a55184b502ff2ef410703c160"
+    },
+    {
+      "name": "audio-b2c3-phase-unit.log",
+      "bytes": 1811,
+      "sha256": "a25164b7add260ed6f9125af0ff3e0e442cadf059aba02ff1088cfead24fda4c"
+    },
+    {
+      "name": "audio-b2c3-contacts.log",
+      "bytes": 716,
+      "sha256": "e176a9df7a5f20803e89d12d992ceb2ab5a409a3f01b57239f53e0b19bf30491"
+    }
+  ],
+  "preserved": {
+    "new_dependencies": false,
+    "scene_schema": 2,
+    "collision_companion_schema": 1,
+    "terrain_companion_schema": 1,
+    "movement_solver_renderer_backend_client_main_unchanged": true,
+    "desktop_release": "fps-audio-54e247b",
+    "desktop_promoted": false,
+    "raw_payload_committed": false,
+    "main_merged": false,
+    "worker_checkouts_modified_by_lead": false,
+    "hashes": {
+      "cargo_lock": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+      "license": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+      "third_party_notices": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+      "scene": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+      "movement_audio_bank": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+      "published_client": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7",
+      "desktop_entrypoint": "09e57f22c1c5d916b2c6a2fe1588b91ef392e245b48363a5cf674112f2b9f699"
+    }
+  },
+  "next": [
+    "C4 explicit settled native-static context and effective eligibility/material-route companion",
+    "Compile dense query policies before simulation, preserving unknown material occlusion",
+    "Client contact/terrain/pre-post query routing and original gameplay sounds proof",
+    "Desktop promotion then EDITOR-REQ-001"
+  ],
+  "limits": [
+    "Phase helper is ordinary simulation ordering, not Unity CCT dynamics or source velocity equivalence",
+    "Special mode overrides, role eligibility, remote Update and frame-time parity are not implemented by phase helper",
+    "C007 source Rigidbody absence does not prove external runtime parent absence",
+    "New local GPU/performance/frozen checks were not run because movement/render/backend paths are untouched"
+  ],
+  "receipt_audit": {
+    "status": "pass; independent readonly verification",
+    "artifacts": 13,
+    "preserved_hashes": 7,
+    "actual_test_counts_verified": true,
+    "source_and_candidate_tree_verified": true,
+    "ci_was_pending_during_independent_audit": true,
+    "final_ci_success_verified_separately_by_lead": true
+  }
+}

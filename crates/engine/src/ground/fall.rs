@@ -1,0 +1,143 @@
+//! A free box against the static world. Spawn and drag from ItemManager.cs
+//! (SDK c8f74c43). Contacts and sleeping are native approximations.
+use super::{Body, DropWorld, ItemId, Quat, Shape, Vec3, contact::Contact};
+use crate::FIXED_DT;
+use glam::Mat3;
+
+const QUIET_TICKS: u8 = 18;
+const FRICTION: f32 = 0.6;
+// ProjectSettings/DynamicsManager.asset. Clamp spin before integrating,
+// allowing the current contact impulses to modify it for the next step.
+const MAX_SPIN: f32 = 7.;
+const MAX_SEPARATION_SPEED: f32 = 10.;
+
+#[derive(Clone, Copy, Debug)]
+pub struct Fall {
+    anchor: Vec3,
+    center: Vec3,
+    turn: Quat,
+    velocity: Vec3,
+    spin: Vec3,
+    quiet: u8,
+}
+
+impl Shape {
+    pub fn spawn(self, id: ItemId, anchor: Vec3, yaw: f32, generation: u64) -> Fall {
+        // Integer overloads [-15, 15). The mesh already has the source -90 X
+        // basis (reflected Z). The last local axis now points down native Y.
+        let mut x = (u64::from(id) ^ generation.rotate_left(31)).wrapping_mul(0x9E3779B97F4A7C15);
+        x ^= x >> 29;
+        let jitter = |v: u64| ((v % 30) as f32 - 15.).to_radians();
+        let turn = (Quat::from_rotation_y(yaw)
+            * Quat::from_rotation_x(-jitter(x))
+            * Quat::from_rotation_y(-jitter(x >> 32)))
+        .normalize();
+        Fall {
+            anchor,
+            center: anchor + Vec3::Y * 0.75 + turn * (self.center - self.pivot),
+            turn,
+            velocity: Vec3::ZERO,
+            spin: Vec3::ZERO,
+            quiet: 0,
+        }
+    }
+
+    /// Uniform box of unit mass, inertia about the authored collider centre.
+    fn inverse_inertia(self) -> Vec3 {
+        let q = self.half * self.half;
+        Vec3::splat(3.) / Vec3::new(q.y + q.z, q.z + q.x, q.x + q.y).max(Vec3::splat(1e-8))
+    }
+}
+
+impl Fall {
+    pub fn body(&self, id: ItemId, shape: Shape) -> Body {
+        let mut body = shape.placed(id, self.center - self.turn * shape.center, self.turn);
+        body.anchor = self.anchor;
+        body
+    }
+
+    /// Advance exactly one simulation tick. Only supported bodies can sleep.
+    pub fn step(&mut self, shape: Shape, world: DropWorld<'_>) -> bool {
+        if self.quiet >= QUIET_TICKS {
+            return true;
+        }
+        let radius = shape.half.length();
+        let movement = (self.velocity.length() + self.spin.length() * radius) * FIXED_DT;
+        // Limit travel between narrow-phase tests for long falls and thin boxes.
+        let steps =
+            ((movement / (0.5 * shape.half.min_element()).max(0.005)).ceil() as u32).clamp(4, 16);
+        let dt = FIXED_DT / steps as f32;
+        let principal = Mat3::from_diagonal(shape.inverse_inertia());
+        let mut supported = false;
+        for _ in 0..steps {
+            self.velocity.y -= 9.81 * dt;
+            self.velocity *= 1. - 0.5 * dt;
+            self.spin = self.spin.clamp_length_max(MAX_SPIN) * (1. - 0.1 * dt);
+            self.center += self.velocity * dt;
+            self.turn = (Quat::from_scaled_axis(self.spin * dt) * self.turn).normalize();
+            let frame = Mat3::from_quat(self.turn * shape.orientation);
+            let mut contacts = world.contacts(self.center, frame, shape.half);
+            let points = contacts.all();
+            if points.is_empty() {
+                continue;
+            }
+            let inverse = frame * principal * frame.transpose();
+            // Split positional correction from momentum. A deep initial
+            // intersection must not launch the item into the air.
+            let mut correction = Vec3::ZERO;
+            for p in points.iter() {
+                correction += p.normal * (p.depth - correction.dot(p.normal)).max(0.);
+            }
+            self.center += correction.clamp_length_max(MAX_SEPARATION_SPEED * dt);
+            // Near a lip, a fast flat landing has to redistribute the load
+            // across a short lever before angular velocity is integrated.
+            let passes = if self.velocity.length_squared() > 0.25 && points.len() >= 3 {
+                24
+            } else {
+                8
+            };
+            for _ in 0..passes {
+                for p in points.iter_mut() {
+                    self.resolve(inverse, p);
+                }
+            }
+            supported |= points.iter().any(|p| p.impulse.y > 0.);
+        }
+        let quiet = supported
+            && self.velocity.length_squared() < 0.012_f32.powi(2)
+            && self.spin.length_squared() < 0.035_f32.powi(2);
+        self.quiet = if quiet { self.quiet + 1 } else { 0 };
+        self.quiet >= QUIET_TICKS
+    }
+
+    fn resolve(&mut self, inverse: Mat3, p: &mut Contact) {
+        let r = p.arm;
+        let n = p.normal;
+        let at_contact = |v: Vec3, w: Vec3| v + w.cross(r);
+        let effective_mass = |axis: Vec3| {
+            let torque = r.cross(axis);
+            (1. + torque.dot(inverse * torque)).recip()
+        };
+        // Accumulated impulses can be reduced in later passes, but the
+        // surface cannot pull a tipping box back onto a tabletop.
+        let previous = p.impulse.dot(n);
+        let approach = n.dot(at_contact(self.velocity, self.spin));
+        let load = (previous - approach * effective_mass(n)).max(0.);
+        let delta = n * (load - previous);
+        self.velocity += delta;
+        self.spin += inverse * r.cross(delta);
+
+        let speed = at_contact(self.velocity, self.spin);
+        let slip = speed - n * speed.dot(n);
+        let old = p.impulse - n * previous;
+        let friction = (old - slip * effective_mass(slip.normalize_or_zero()))
+            .clamp_length_max(FRICTION * load);
+        self.velocity += friction - old;
+        self.spin += inverse * r.cross(friction - old);
+        p.impulse = n * load + friction;
+    }
+}
+
+#[cfg(test)]
+#[path = "tests.rs"]
+mod tests;

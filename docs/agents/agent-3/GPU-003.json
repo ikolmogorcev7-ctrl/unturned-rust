@@ -1,0 +1,1275 @@
+{
+  "task": "GPU-003",
+  "date": "2026-12-10",
+  "base": "f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b",
+  "implementation_head": "86fa7c63fcd1e6ff0fbe69d06a15873832dd9ba6d1e5857202e9f55bee549e37",
+  "gpu": "NVIDIA GeForce RTX 5060 Ti",
+  "checks": {
+    "new_cpu_test_functions": 5,
+    "workspace_clippy_all_targets_deny_warnings": "PASS",
+    "independent_static_review": "no blockers",
+    "scope": "PASS",
+    "workspace_tests": "PASS",
+    "ordinary_test_invocations": 319,
+    "workspace_release": "PASS",
+    "fmt": "PASS",
+    "debug_gpu_functions": 8,
+    "release_encoding_probe": "PASS",
+    "repeated_module_tests": 24
+  },
+  "encodings": [
+    {
+      "mip_rgb": "linear-light filtering then sRGB encoding",
+      "format": "R8G8B8A8_SRGB",
+      "name": "SrgbColor"
+    },
+    {
+      "mip_rgb": "raw component arithmetic, no gamma or normal renormalization",
+      "format": "R8G8B8A8_UNORM",
+      "name": "LinearRgba8Data"
+    }
+  ],
+  "cpu_references": {
+    "max_tested_layout": {
+      "layers": 8,
+      "mip_levels": 11,
+      "side": 1024,
+      "logical_bytes": 44739232
+    },
+    "checker_srgb_rgba": [
+      188,
+      188,
+      188,
+      128
+    ],
+    "checker_linear_rgba": [
+      128,
+      128,
+      128,
+      128
+    ],
+    "odd3_srgb_rgba": [
+      94,
+      94,
+      94,
+      28
+    ],
+    "invalid_cases": [
+      "zero side",
+      "empty layers",
+      "short/long layer",
+      "overflow",
+      "base/mip byte budget"
+    ],
+    "layers": 3,
+    "odd3_linear_rgba": [
+      28,
+      28,
+      28,
+      28
+    ]
+  },
+  "gpu_probe": {
+    "alpha_tolerance_lsb": 1,
+    "patch": "3x3 pixels at each of2 interior sample points",
+    "rgb_tolerance_lsb": 2,
+    "target": "B8G8R8A8_SRGB",
+    "release": [
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 1,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 1,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 1,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 2,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 2,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 2,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 3,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 3,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 3,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 4,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 4,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 4,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      }
+    ],
+    "purpose": "test-only sampled RGBA readback with explicit LOD, no manual transfer or cutoff",
+    "successful_uploads_per_resource": 1,
+    "resource_replacement": "4 fresh renderer/texture generations per build",
+    "recreation": "same-size rebuild and actual640x360 to360x640 resize; unchanged generation and uploads",
+    "debug": [
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 1,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 1,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            128,
+            128,
+            128,
+            128
+          ],
+          [
+            64,
+            128,
+            192,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 1,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 2,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 2,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "lod": 0.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            137,
+            188,
+            225,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "constant",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 2,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 3,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 3,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "srgb_color",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 3,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "initial",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 4,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          640,
+          360
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "recreated",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 4,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      },
+      {
+        "alpha_tolerance_lsb": 1,
+        "dimensions": [
+          360,
+          640
+        ],
+        "dynamic_uploads": 0,
+        "encoding": "linear_rgba8_data",
+        "expected_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "lod": 1.0,
+        "logical_texture_upload_bytes": 40,
+        "observed_layers": [
+          [
+            188,
+            188,
+            188,
+            128
+          ],
+          [
+            0,
+            255,
+            0,
+            64
+          ]
+        ],
+        "phase": "resized",
+        "rgb_tolerance_lsb": 2,
+        "source": "checker",
+        "static_uploads": 1,
+        "target": "B8G8R8A8_SRGB",
+        "texture_generation": 4,
+        "texture_uploads": 1,
+        "validation_errors": 0
+      }
+    ]
+  },
+  "legacy_tutorial": {
+    "baseline_source": "f8c5b292a60f4362987860a2d9af6b9b3d702dd2b61d3674e0ada9dc23cf566b",
+    "before_texture_stats": {
+      "side": 512,
+      "layers": 7,
+      "mip_levels": 10,
+      "upload_bytes": 9786700,
+      "anisotropy": 8.0
+    },
+    "validation_after": 0,
+    "scene_sha256_before": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "after_mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "before_mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "raw_png_committed": false,
+    "before_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "existing_gpu_suite": "Tutorial culling on/off,rotation,recreation,portrait and movement/texture tests PASS",
+    "after_texture_stats": {
+      "side": 512,
+      "layers": 7,
+      "mip_levels": 10,
+      "upload_bytes": 9786700,
+      "anisotropy": 8.0
+    },
+    "after_source": "86fa7c63fcd1e6ff0fbe69d06a15873832dd9ba6d1e5857202e9f55bee549e37",
+    "scene_sha256_after": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "after_png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "scenario": "release,3 frames,player-smoke,workers2,640x360,validation; first presented frame capture",
+    "png_byte_identical": true,
+    "validation_before": 0
+  },
+  "limits": [
+    "One explicit encoding per homogeneous square RGBA8 array",
+    "No mixed encoding within one array, HDR, compressed format or normal packing support added",
+    "No raw Unity encoding/source semantic inference",
+    "Production material/opaque alpha shader behavior, scene/cache/main/Cargo/CI unchanged",
+    "Counters and probe shader are cfg(test), TextureStats report schema unchanged",
+    "Logical upload bytes measured, total VRAM/performance not measured or claimed",
+    "Full material pipeline is GPU-004 after DATA-001B and assignment"
+  ],
+  "driver": [
+    {
+      "Name": "NVIDIA GeForce RTX 5060 Ti",
+      "DriverVersion": "32.0.16.2140"
+    }
+  ]
+}

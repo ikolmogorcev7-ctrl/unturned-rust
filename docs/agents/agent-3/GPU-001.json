@@ -1,0 +1,788 @@
+{
+  "task": "GPU-001",
+  "implementation_head": "18b0c2c79ba6b3e2dc1fdd6e3fa025aa4b607231b2c10b8bf850ea62eae307b1",
+  "bootstrap": "77814ad9eff02bcfc8e548cc9dccd83d87e40e55abcfea9c9673ffd5c0d55d22",
+  "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+  "cpu": "12th Gen Intel(R) Core(TM) i5-12400F",
+  "os": "Майкрософт Windows 10 Pro",
+  "driver": [
+    {
+      "Name": "NVIDIA GeForce RTX 5060 Ti",
+      "DriverVersion": "32.0.16.2140"
+    }
+  ],
+  "validation_errors": 0,
+  "pixel_comparisons_per_build": 16,
+  "pixel_builds": [
+    "debug",
+    "release"
+  ],
+  "pixels": [
+    {
+      "case": "partitioned",
+      "culled": {
+        "culled_objects": 3,
+        "culled_vertices": 9,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 1,
+        "submitted_vertices": 9
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "front"
+    },
+    {
+      "case": "partitioned",
+      "culled": {
+        "culled_objects": 3,
+        "culled_vertices": 9,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 1,
+        "submitted_vertices": 9
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "rear_180"
+    },
+    {
+      "case": "partitioned",
+      "culled": {
+        "culled_objects": 3,
+        "culled_vertices": 9,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 1,
+        "submitted_vertices": 9
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "recreated_front"
+    },
+    {
+      "case": "partitioned",
+      "culled": {
+        "culled_objects": 3,
+        "culled_vertices": 9,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 1,
+        "submitted_vertices": 9
+      },
+      "dimensions": [
+        360,
+        640
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "resized_portrait"
+    },
+    {
+      "case": "gap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "front"
+    },
+    {
+      "case": "gap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "rear_180"
+    },
+    {
+      "case": "gap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "recreated_front"
+    },
+    {
+      "case": "gap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        360,
+        640
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 3,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "resized_portrait"
+    },
+    {
+      "case": "overlap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "front"
+    },
+    {
+      "case": "overlap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "rear_180"
+    },
+    {
+      "case": "overlap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "recreated_front"
+    },
+    {
+      "case": "overlap",
+      "culled": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "dimensions": [
+        360,
+        640
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": true,
+        "submitted_objects": 4,
+        "submitted_vertices": 18
+      },
+      "identical_rgba": true,
+      "pose": "resized_portrait"
+    },
+    {
+      "case": "original_read_only",
+      "culled": {
+        "culled_objects": 29,
+        "culled_vertices": 5580,
+        "draw_calls": 6,
+        "range_fallback": false,
+        "submitted_objects": 18,
+        "submitted_vertices": 93078
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 47,
+        "submitted_vertices": 98658
+      },
+      "identical_rgba": true,
+      "pose": "front"
+    },
+    {
+      "case": "original_read_only",
+      "culled": {
+        "culled_objects": 24,
+        "culled_vertices": 4386,
+        "draw_calls": 8,
+        "range_fallback": false,
+        "submitted_objects": 23,
+        "submitted_vertices": 94272
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 47,
+        "submitted_vertices": 98658
+      },
+      "identical_rgba": true,
+      "pose": "rear_180"
+    },
+    {
+      "case": "original_read_only",
+      "culled": {
+        "culled_objects": 29,
+        "culled_vertices": 5580,
+        "draw_calls": 6,
+        "range_fallback": false,
+        "submitted_objects": 18,
+        "submitted_vertices": 93078
+      },
+      "dimensions": [
+        640,
+        360
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 47,
+        "submitted_vertices": 98658
+      },
+      "identical_rgba": true,
+      "pose": "recreated_front"
+    },
+    {
+      "case": "original_read_only",
+      "culled": {
+        "culled_objects": 41,
+        "culled_vertices": 7836,
+        "draw_calls": 5,
+        "range_fallback": false,
+        "submitted_objects": 6,
+        "submitted_vertices": 90822
+      },
+      "dimensions": [
+        360,
+        640
+      ],
+      "full": {
+        "culled_objects": 0,
+        "culled_vertices": 0,
+        "draw_calls": 2,
+        "range_fallback": false,
+        "submitted_objects": 47,
+        "submitted_vertices": 98658
+      },
+      "identical_rgba": true,
+      "pose": "resized_portrait"
+    }
+  ],
+  "gpu_regression_functions_passed": 7,
+  "checks": [
+    "workspace fmt",
+    "workspace Clippy -D warnings",
+    "workspace tests",
+    "workspace release build",
+    "client Clippy after final QA-only change",
+    "debug full GPU suite",
+    "debug and release GPU001 exact RGBA comparison"
+  ],
+  "performance_status": "measured:3 release runs, each3 ABBA sequences per pose; no competing project processes in before/after snapshots; short microprofile",
+  "limits": [
+    "CPU static frustum culling only; no LOD/occlusion/streaming",
+    "test harness controls and statistics only; product report wiring remains Agent1 prerequisite",
+    "fixed QA camera spawn+1.65Y, not a runtime camera parity claim",
+    "unchanged current renderer image; full original-game shader parity and weak-GPU60FPS not established",
+    "GPU resource allocation code unchanged; total VRAM not measured",
+    "Short microprofiles; ordinary Windows background and GPU clocks not isolated; process snapshots are not continuous system monitoring"
+  ],
+  "performance": {
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "dimensions": [
+      1920,
+      1080
+    ],
+    "present_mode": "IMMEDIATE",
+    "validation": false,
+    "capture": false,
+    "warmup_per_block": 30,
+    "samples_per_block": 120,
+    "total_measured_gpu_samples": 8640,
+    "aggregation": "median of block p50/p99, not pooled frame percentiles",
+    "cpu_scope": "precomputed view-projection; frustum extraction, range planning and bounds tests with black-box range callback; percentiles of 21 batch means, excludes Vulkan recording/synchronization",
+    "wall_scope": "draw call including fence/acquire/presentation; not isolated CPU work",
+    "gpu_scope": "existing TOP_OF_PIPE..BOTTOM_OF_PIPE render timestamp queries; excludes readback",
+    "window_evidence": [
+      {
+        "started_utc": "2026-12-10T04:23:09.1709207Z",
+        "ended_utc": "2026-12-10T04:23:12.1182914Z",
+        "quiet_seconds_before": 3,
+        "competing_before": 0,
+        "competing_after": [],
+        "exit": 0
+      },
+      {
+        "repeat": 2,
+        "started_utc": "2026-12-10T04:24:04.4599827Z",
+        "ended_utc": "2026-12-10T04:24:07.1665661Z",
+        "competing_before": 0,
+        "competing_after": []
+      },
+      {
+        "repeat": 3,
+        "started_utc": "2026-12-10T04:24:07.2362686Z",
+        "ended_utc": "2026-12-10T04:24:09.8457719Z",
+        "competing_before": 0,
+        "competing_after": []
+      }
+    ],
+    "summary": [
+      {
+        "pose": "front",
+        "culling": false,
+        "blocks": 18,
+        "gpu_samples": 2160.0,
+        "gpu_median_of_block_p50_ms": 0.277504,
+        "gpu_block_p50_min_ms": 0.273952,
+        "gpu_block_p50_max_ms": 0.320512,
+        "gpu_median_of_block_p99_ms": 0.29947199999999996,
+        "draw_wall_median_of_block_p50_ms": 0.35345,
+        "draw_wall_median_of_block_p99_ms": 0.8513,
+        "cpu_prep_median_of_run_batch_p50_ns": 2.13,
+        "draws": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 47,
+          "submitted_vertices": 98658
+        }
+      },
+      {
+        "pose": "front",
+        "culling": true,
+        "blocks": 18,
+        "gpu_samples": 2160.0,
+        "gpu_median_of_block_p50_ms": 0.263488,
+        "gpu_block_p50_min_ms": 0.260704,
+        "gpu_block_p50_max_ms": 0.30112,
+        "gpu_median_of_block_p99_ms": 0.28656,
+        "draw_wall_median_of_block_p50_ms": 0.33975,
+        "draw_wall_median_of_block_p99_ms": 0.8439,
+        "cpu_prep_median_of_run_batch_p50_ns": 563.32,
+        "draws": {
+          "culled_objects": 29,
+          "culled_vertices": 5580,
+          "draw_calls": 6,
+          "range_fallback": false,
+          "submitted_objects": 18,
+          "submitted_vertices": 93078
+        }
+      },
+      {
+        "pose": "rear_180",
+        "culling": false,
+        "blocks": 18,
+        "gpu_samples": 2160.0,
+        "gpu_median_of_block_p50_ms": 0.288288,
+        "gpu_block_p50_min_ms": 0.285664,
+        "gpu_block_p50_max_ms": 0.291488,
+        "gpu_median_of_block_p99_ms": 0.309984,
+        "draw_wall_median_of_block_p50_ms": 0.36105,
+        "draw_wall_median_of_block_p99_ms": 0.85155,
+        "cpu_prep_median_of_run_batch_p50_ns": 2.13,
+        "draws": {
+          "culled_objects": 0,
+          "culled_vertices": 0,
+          "draw_calls": 2,
+          "range_fallback": false,
+          "submitted_objects": 47,
+          "submitted_vertices": 98658
+        }
+      },
+      {
+        "pose": "rear_180",
+        "culling": true,
+        "blocks": 18,
+        "gpu_samples": 2160.0,
+        "gpu_median_of_block_p50_ms": 0.27776,
+        "gpu_block_p50_min_ms": 0.274816,
+        "gpu_block_p50_max_ms": 0.284288,
+        "gpu_median_of_block_p99_ms": 0.297376,
+        "draw_wall_median_of_block_p50_ms": 0.3537,
+        "draw_wall_median_of_block_p99_ms": 0.8402000000000001,
+        "cpu_prep_median_of_run_batch_p50_ns": 623.93,
+        "draws": {
+          "culled_objects": 24,
+          "culled_vertices": 4386,
+          "draw_calls": 8,
+          "range_fallback": false,
+          "submitted_objects": 23,
+          "submitted_vertices": 94272
+        }
+      }
+    ],
+    "per_run": [
+      {
+        "run": 1,
+        "pose": "front",
+        "culling": false,
+        "gpu_median_of_block_p50_ms": 0.27726399999999995,
+        "gpu_median_of_block_p99_ms": 0.295552,
+        "draw_wall_median_of_block_p50_ms": 0.35345,
+        "draw_wall_median_of_block_p99_ms": 0.8472,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": false,
+          "iterations_per_sample": 10000,
+          "p50_ns": 2.13,
+          "p95_ns": 2.14,
+          "p99_ns": 2.14,
+          "samples": 21
+        }
+      },
+      {
+        "run": 2,
+        "pose": "front",
+        "culling": false,
+        "gpu_median_of_block_p50_ms": 0.27494399999999997,
+        "gpu_median_of_block_p99_ms": 0.29814399999999996,
+        "draw_wall_median_of_block_p50_ms": 0.3453,
+        "draw_wall_median_of_block_p99_ms": 0.8456999999999999,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": false,
+          "iterations_per_sample": 10000,
+          "p50_ns": 2.14,
+          "p95_ns": 2.26,
+          "p99_ns": 2.38,
+          "samples": 21
+        }
+      },
+      {
+        "run": 3,
+        "pose": "front",
+        "culling": false,
+        "gpu_median_of_block_p50_ms": 0.279136,
+        "gpu_median_of_block_p99_ms": 0.313744,
+        "draw_wall_median_of_block_p50_ms": 0.3603,
+        "draw_wall_median_of_block_p99_ms": 0.8726499999999999,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": false,
+          "iterations_per_sample": 10000,
+          "p50_ns": 2.13,
+          "p95_ns": 2.14,
+          "p99_ns": 2.14,
+          "samples": 21
+        }
+      },
+      {
+        "run": 1,
+        "pose": "front",
+        "culling": true,
+        "gpu_median_of_block_p50_ms": 0.263552,
+        "gpu_median_of_block_p99_ms": 0.284576,
+        "draw_wall_median_of_block_p50_ms": 0.3434,
+        "draw_wall_median_of_block_p99_ms": 0.8506499999999999,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": true,
+          "iterations_per_sample": 10000,
+          "p50_ns": 589.71,
+          "p95_ns": 809.34,
+          "p99_ns": 836.33,
+          "samples": 21
+        }
+      },
+      {
+        "run": 2,
+        "pose": "front",
+        "culling": true,
+        "gpu_median_of_block_p50_ms": 0.261936,
+        "gpu_median_of_block_p99_ms": 0.28244800000000003,
+        "draw_wall_median_of_block_p50_ms": 0.3319,
+        "draw_wall_median_of_block_p99_ms": 0.83575,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": true,
+          "iterations_per_sample": 10000,
+          "p50_ns": 561.21,
+          "p95_ns": 587.16,
+          "p99_ns": 663.81,
+          "samples": 21
+        }
+      },
+      {
+        "run": 3,
+        "pose": "front",
+        "culling": true,
+        "gpu_median_of_block_p50_ms": 0.265952,
+        "gpu_median_of_block_p99_ms": 0.294688,
+        "draw_wall_median_of_block_p50_ms": 0.34565,
+        "draw_wall_median_of_block_p99_ms": 0.84595,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": true,
+          "iterations_per_sample": 10000,
+          "p50_ns": 563.32,
+          "p95_ns": 1003.06,
+          "p99_ns": 1030.79,
+          "samples": 21
+        }
+      },
+      {
+        "run": 1,
+        "pose": "rear_180",
+        "culling": false,
+        "gpu_median_of_block_p50_ms": 0.28784,
+        "gpu_median_of_block_p99_ms": 0.307184,
+        "draw_wall_median_of_block_p50_ms": 0.35650000000000004,
+        "draw_wall_median_of_block_p99_ms": 0.85755,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": false,
+          "iterations_per_sample": 10000,
+          "p50_ns": 2.13,
+          "p95_ns": 2.16,
+          "p99_ns": 2.41,
+          "samples": 21
+        }
+      },
+      {
+        "run": 2,
+        "pose": "rear_180",
+        "culling": false,
+        "gpu_median_of_block_p50_ms": 0.287216,
+        "gpu_median_of_block_p99_ms": 0.30731200000000003,
+        "draw_wall_median_of_block_p50_ms": 0.35905,
+        "draw_wall_median_of_block_p99_ms": 0.8507,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": false,
+          "iterations_per_sample": 10000,
+          "p50_ns": 2.13,
+          "p95_ns": 2.14,
+          "p99_ns": 2.15,
+          "samples": 21
+        }
+      },
+      {
+        "run": 3,
+        "pose": "rear_180",
+        "culling": false,
+        "gpu_median_of_block_p50_ms": 0.289024,
+        "gpu_median_of_block_p99_ms": 0.31067199999999995,
+        "draw_wall_median_of_block_p50_ms": 0.3667,
+        "draw_wall_median_of_block_p99_ms": 0.8418,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": false,
+          "iterations_per_sample": 10000,
+          "p50_ns": 2.13,
+          "p95_ns": 2.14,
+          "p99_ns": 2.15,
+          "samples": 21
+        }
+      },
+      {
+        "run": 1,
+        "pose": "rear_180",
+        "culling": true,
+        "gpu_median_of_block_p50_ms": 0.27776,
+        "gpu_median_of_block_p99_ms": 0.300512,
+        "draw_wall_median_of_block_p50_ms": 0.34865,
+        "draw_wall_median_of_block_p99_ms": 0.8389500000000001,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": true,
+          "iterations_per_sample": 10000,
+          "p50_ns": 623.93,
+          "p95_ns": 627.8,
+          "p99_ns": 627.94,
+          "samples": 21
+        }
+      },
+      {
+        "run": 2,
+        "pose": "rear_180",
+        "culling": true,
+        "gpu_median_of_block_p50_ms": 0.27793599999999996,
+        "gpu_median_of_block_p99_ms": 0.301488,
+        "draw_wall_median_of_block_p50_ms": 0.3524,
+        "draw_wall_median_of_block_p99_ms": 0.8572500000000001,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": true,
+          "iterations_per_sample": 10000,
+          "p50_ns": 630.86,
+          "p95_ns": 654.34,
+          "p99_ns": 753.65,
+          "samples": 21
+        }
+      },
+      {
+        "run": 3,
+        "pose": "rear_180",
+        "culling": true,
+        "gpu_median_of_block_p50_ms": 0.27756800000000004,
+        "gpu_median_of_block_p99_ms": 0.296256,
+        "draw_wall_median_of_block_p50_ms": 0.3558,
+        "draw_wall_median_of_block_p99_ms": 0.84845,
+        "cpu_prep_batch_mean_percentiles_ns": {
+          "culling": true,
+          "iterations_per_sample": 10000,
+          "p50_ns": 623.85,
+          "p95_ns": 650.91,
+          "p99_ns": 737.56,
+          "samples": 21
+        }
+      }
+    ]
+  },
+  "ci_source": {
+    "head": "18b0c2c79ba6b3e2dc1fdd6e3fa025aa4b607231b2c10b8bf850ea62eae307b1",
+    "run_id": 48470935127,
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48470935127",
+    "ownership": "success",
+    "windows": "success",
+    "linux_vulkan": "success",
+    "msrv_1_88": "success"
+  },
+  "scene_hash_after": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+  "frustum_harness_uploads_per_imported_scene": {
+    "static": 1,
+    "dynamic": 0
+  }
+}

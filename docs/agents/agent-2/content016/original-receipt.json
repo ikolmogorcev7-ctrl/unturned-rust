@@ -1,0 +1,35 @@
+{
+  "task": "CONTENT-016",
+  "assigned_base": "dfa40aa8eb27681a26316360c2ed96c704ccda53635e5d6c047b9f016e7e2624",
+  "tested_rust_head": "2f5c18750c2326ad4387dc5cc6283b9d593699ca0ea1fd2b19f6955f1f99b9f1",
+  "env": {
+    "UNTURNED_TEXTURE0_ORIGINAL": "1",
+    "UNTURNED_TEXTURE0_INSTALLATION": "D:\\SteamLibrary\\steamapps\\common\\Unturned",
+    "UNTURNED_TEXTURE0_PREFIX": "content016-final-2f5c18750c23-r1"
+  },
+  "command": "tools/dev.ps1 -Agent 2 -CargoArgs @('test','-p','native-assets','--lib','original_texture0_repeat','--locked','--','--ignored','--nocapture')",
+  "elapsed_test_seconds": 86.49,
+  "metadata_calls": 1,
+  "fresh_pixel_imports": 2,
+  "report_bytes": 16811,
+  "report_sha256": "039d0aa61615ba6c5f72832b08c9c337072de6905a488754ad50628978c3dfab",
+  "pixel_reports_byte_equal": true,
+  "dimensions": [
+    16,
+    16
+  ],
+  "format": "RGBA32/code4 only",
+  "encoded_bytes": 1364,
+  "encoded_sha256": "97fb7e53fcaa76ee395c0717a27ab3cb90e8c0e634901d068c35dbae2643ea8f",
+  "rgba_bytes": 1024,
+  "rgba_capacity_bytes": 1024,
+  "rgba_sha256": "0d30b33f8a0a9b732527b6b2517ddc85c2201bc2702d3e29e71a5e0299ea8907",
+  "first_rgba_unchanged_after_second_import_and_drop": true,
+  "original_source_hashes_before_after_equal": true,
+  "closure_complete": false,
+  "emission": "MissingContainer, not Unity null/default emission texel",
+  "pixel_file": "Own Agent2 outputs prefix-mip0.rgba8 only; not in Git",
+  "encoded_capacity": "UnavailableInPublicApi, input length/request only",
+  "cap_increases": 0,
+  "scope": "Offline source metadata/basepixels, no runtime/native/cache/instance/sampler/gamma/appearance proof"
+}

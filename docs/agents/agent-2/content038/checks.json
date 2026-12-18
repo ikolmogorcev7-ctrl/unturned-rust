@@ -1,0 +1,380 @@
+{
+  "task": "CONTENT-038",
+  "base": "be994eb9c082a1792d9b8e3aecea057ac925e8de341aa2f3c1ae86b446ee2250",
+  "previous_head": "ce366732f442894c2e42a2510bc8caf08510e8a6b5239474bdbeb30f9af13bc7",
+  "branch": "codex/agent-2-content",
+  "head_and_ci": "Draft PR for this task",
+  "scope": "Source audit, independent synthetic model and focused Rust CPU checks for Third. No C037 export or cycle verification.",
+  "owner_observations": {
+    "source": "Owner reports in this chat on 2026-12-16",
+    "gestures_possible_on_ladder": true,
+    "existing_gesture_continues_on_entry": true,
+    "not_specified": [
+      "exact build",
+      "full list of actions tested",
+      "timing",
+      "direction",
+      "exit",
+      "network role"
+    ],
+    "only_resets_in_owner_test": [
+      "SURRENDER",
+      "T_POSE"
+    ]
+  },
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "validation": "git --no-lazy-fetch ls-tree and comparison of Git SHA-1 over header and unmodified file. SHA-256 verified before and after the checks.",
+    "files": [
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerAnimator.cs",
+        "git_blob": "7e933318d86569161aa85a39849de65288724abf",
+        "bytes": 58318,
+        "sha256": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerStance.cs",
+        "git_blob": "20c34d2677456f0dc0bcd8feccfa071ed8b58f15",
+        "bytes": 28433,
+        "sha256": "9e79e5b1bab70c8397f495daa18d0945ec7dfd510cd8d065ae332db979ad2bd6"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/CharacterAnimator.cs",
+        "git_blob": "2e1a373befd70e2c7b1cb103d52117e55b64461e",
+        "bytes": 4470,
+        "sha256": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/HumanAnimator.cs",
+        "git_blob": "96c1aaa934a85aff2c052c94d88153de51abe965",
+        "bytes": 2548,
+        "sha256": "cb8b9eb9ab675efa8f8c191a5f1abacb9da3005faf7351d45f8d1c1829eaaa33"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerMovement.cs",
+        "git_blob": "e359666da5b4d6ecff9a43d2ec9dba62643e10d3",
+        "bytes": 64079,
+        "sha256": "4c05367ddfc99f08700c4b851a43b766d0981627bd737d6bd9d47c137420c7b4"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerLook.cs",
+        "git_blob": "f89eded9f5d63d5675399fdf2e7b9d95762fc6d1",
+        "bytes": 65584,
+        "sha256": "6838fa258990bc277c2bd9a7d28cff199472e546d9109fd711729b09033de7b5"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerUI.cs",
+        "git_blob": "3356fd04c36cfca96dd5e04111b02be6e426d497",
+        "bytes": 77664,
+        "sha256": "3c16c33b4820d09b8233e582e2c77822e79cc5a36c9d4b0aa1b7143ea5a46623"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerEquipment.cs",
+        "git_blob": "8c083e9c8c903fc76412f1c596dd205419abd0f1",
+        "bytes": 100788,
+        "sha256": "683af0d6a0894558cd003f0d0c04fdea8c8be0c5e02728211a634487f0547f5c"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/EPlayerGesture.cs",
+        "git_blob": "591b6e00e9597ec43ab81a0272fbf9832c63d5f0",
+        "bytes": 696,
+        "sha256": "4c0c4bf70143c2b295d4490f69859d79cf742cb618310dac82289005f06347ba"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerInput.cs",
+        "git_blob": "6a65871b4aefbb5b80c61367c38e1dd0dd5643d5",
+        "bytes": 65244,
+        "sha256": "cadb49bd594e08405cca67ca5714e01a0b7292c60aeacfd8a153c3d6b4ed0511"
+      },
+      {
+        "path": "Assets/Resources/Characters/Player_Client.prefab",
+        "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+        "bytes": 49107,
+        "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3"
+      },
+      {
+        "path": "Assets/Game/Sources/Animations/Characters/Human/Basic/Gestures/Animation.fbx.meta",
+        "git_blob": "884fe7b5e2472f1ba5b46a04dbcc8b6d1ea786f3",
+        "bytes": 23025,
+        "sha256": "8214e5476e01cf305b3ee70e0d7cc86eb6fa256626edb4eee29d45e8193f722b"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/UI/Player/PlayerLifeUI.cs",
+        "git_blob": "62a3600712dd85da98c7cec6e71ef0fb26fd9102",
+        "bytes": 76877,
+        "sha256": "387d3a410c83bde0c811dbb8f713feced46b55550d082a22ae14e8b5df182bcc"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerClothing.cs",
+        "git_blob": "97f4d6aa393d0df40ccf2737a977db082a6e441d",
+        "bytes": 63702,
+        "sha256": "b0666f657353e341c19b70132e1cd591da80ccd3b34fbdd6654640b2458e12ff"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerInteract.cs",
+        "git_blob": "ea0c08e934660a7b6033682a1e9a209c6833c39e",
+        "bytes": 16381,
+        "sha256": "f919db09108c9bf2bee4da37bbafc6abde06939a40a33ac7f4946b68487ee299"
+      },
+      {
+        "path": "Assets/Runtime/Assembly-CSharp/Unturned/Interactable/InteractableLadder.cs",
+        "git_blob": "e8d8836a27001192894d64209aaf1ae9ca8617f9",
+        "bytes": 4651,
+        "sha256": "ffca54f589f9b1e76783cfa4ade38fd0a65dfec573fd26abcd47256417349f3f"
+      }
+    ]
+  },
+  "source_model": {
+    "scope": "Conditional on a live actor, permitted UI path, valid owner and delivery, existing requested clip unless stated. Model of source conditions, no RPC execution.",
+    "inputs": {
+      "actions": [
+        "WAVE",
+        "SALUTE"
+      ],
+      "stances": [
+        "CLIMB",
+        "STAND",
+        "CROUCH",
+        "SPRINT",
+        "SWIM",
+        "PRONE",
+        "DRIVING",
+        "SITTING"
+      ],
+      "has_valid_useable": [
+        false,
+        true
+      ],
+      "persistent_state": [
+        "NONE",
+        "ARREST_START",
+        "SURRENDER_START"
+      ]
+    },
+    "routes": "Synthetic input order for each live gesture. Stand, enter climbing forward, reverse, lateral, cursor open, cursor closed while descending, stationary climb, stand. Labels denote base targets only.",
+    "angle_columns": [
+      "requested native degrees up",
+      "clamped target degrees up",
+      "steady correction per joint in native degrees"
+    ],
+    "transient": "Pitch 0 to target 45 degrees up, lean 1 to 0 at fixed rates, 0.5 s. Calculated scalar controls only.",
+    "results": {
+      "branches": [
+        {
+          "climb_request_free": true,
+          "climb_request_item": false,
+          "id": "WAVE",
+          "initial_snapshot_replays": false,
+          "late_receipt_none": "play",
+          "missing": "keep",
+          "no_stance_stop": true,
+          "persistent_after": "NONE",
+          "receipt_held": "skip",
+          "same_id": "stop/play"
+        },
+        {
+          "climb_request_free": true,
+          "climb_request_item": false,
+          "id": "SALUTE",
+          "initial_snapshot_replays": false,
+          "late_receipt_none": "play",
+          "missing": "keep",
+          "no_stance_stop": true,
+          "persistent_after": "NONE",
+          "receipt_held": "skip",
+          "same_id": "stop/play"
+        }
+      ],
+      "climb_stable_angles": [
+        [
+          -80,
+          -10,
+          -5
+        ],
+        [
+          -10,
+          -10,
+          -5
+        ],
+        [
+          0,
+          0,
+          0
+        ],
+        [
+          20,
+          20,
+          10
+        ],
+        [
+          45,
+          45,
+          22.5
+        ],
+        [
+          80,
+          45,
+          22.5
+        ]
+      ],
+      "denied_stances": [
+        "DRIVING",
+        "PRONE",
+        "SITTING"
+      ],
+      "gesture_masks": {
+        "SALUTE": {
+          "active_look_followers": [
+            "Left_Shoulder",
+            "Right_Shoulder",
+            "Spine_Hook"
+          ],
+          "file_rotation_tracks": 17,
+          "mask_nodes": 4,
+          "masked_tracked_nodes": 4,
+          "once_ticks": 98,
+          "recursive_roots": [
+            "Right_Shoulder"
+          ]
+        },
+        "WAVE": {
+          "active_look_followers": [
+            "Left_Shoulder",
+            "Right_Shoulder",
+            "Spine_Hook"
+          ],
+          "file_rotation_tracks": 17,
+          "mask_nodes": 10,
+          "masked_tracked_nodes": 9,
+          "once_ticks": 78,
+          "recursive_roots": [
+            "Left_Shoulder",
+            "Right_Shoulder",
+            "Skull"
+          ]
+        }
+      },
+      "illustrative_routes": [
+        [
+          "WAVE",
+          [
+            "other",
+            "move",
+            "move",
+            "move",
+            "idle",
+            "move",
+            "idle",
+            "other"
+          ]
+        ],
+        [
+          "SALUTE",
+          [
+            "other",
+            "move",
+            "move",
+            "move",
+            "idle",
+            "move",
+            "idle",
+            "other"
+          ]
+        ]
+      ],
+      "sources": 16,
+      "stopped_on_stance_change": [
+        "INVENTORY_STOP",
+        "SURRENDER_STOP",
+        "REST_STOP",
+        "T_POSE_STOP"
+      ],
+      "transient_half_second": [
+        {
+          "hz": 30,
+          "lean": 0.116891,
+          "pitch_deg_up": 44.570727,
+          "updates": 15
+        },
+        {
+          "hz": 60,
+          "lean": 0.126213,
+          "pitch_deg_up": 44.385141,
+          "updates": 30
+        },
+        {
+          "hz": 144,
+          "lean": 0.131559,
+          "pitch_deg_up": 44.265631,
+          "updates": 72
+        }
+      ],
+      "truth_table_rows": 96
+    }
+  },
+  "verification": {
+    "result": "PASS",
+    "runtime": "CPython 3.13.14",
+    "wrapper": "./tools/dev.ps1 -Agent 2 -EnvironmentProbe",
+    "script": "verify.py",
+    "script_sha256": "c2737e4ec94456a7596c0c7c1cedd391006565bd268c386bcfacfe6b500fadbb",
+    "rust_command": "./tools/dev.ps1 -Agent 2 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','character_capture::gesture_clock::tests::','character_capture::look_pose::active::tests::','ground_motion::tests::ladder_','ground_motion::tests::interrupted_entry_and_exit_')",
+    "rust_passed": 19,
+    "failed": 0,
+    "ignored": 0,
+    "filtered": 441,
+    "tests": [
+      "character_capture::gesture_clock::tests::bound_clip_gets_the_final_key_only_at_the_exact_end",
+      "character_capture::gesture_clock::tests::commands_at_the_last_key_take_priority_without_restarting_a_separate_loop",
+      "character_capture::gesture_clock::tests::first_tick_is_frozen_at_zero_and_a_skipped_end_never_holds_or_loops",
+      "character_capture::gesture_clock::tests::invalid_inputs_do_not_replace_or_advance_an_existing_clip",
+      "character_capture::gesture_clock::tests::relative_ticks_survive_large_origins_and_an_unrepresentable_absolute_end",
+      "character_capture::gesture_clock::tests::replacement_preserves_the_preceding_fraction_and_stop_checks_the_current_id",
+      "character_capture::gesture_clock::tests::reset_forgets_both_states_and_accepts_a_new_time_origin",
+      "character_capture::gesture_clock::tests::restart_and_multiple_commands_at_one_boundary_keep_only_the_final_choice",
+      "character_capture::gesture_clock::tests::start_and_end_have_identical_samples_in_both_boundary_encodings",
+      "character_capture::gesture_clock::tests::varying_render_rates_and_retries_agree_with_rational_simulation_time",
+      "character_capture::look_pose::active::tests::both_clips_follow_the_world_preserving_hierarchy_over_walk",
+      "character_capture::look_pose::active::tests::invalid_scales_and_transforms_refuse_the_whole_sample_then_recover",
+      "character_capture::look_pose::active::tests::local_spine_x_uses_the_post_look_angle_and_the_reflected_sign",
+      "character_capture::look_pose::active::tests::principal_x_on_both_sides_of_the_poles_and_explicit_exclusion",
+      "character_capture::look_pose::active::tests::repeated_reads_and_stop_use_the_displayed_clip_without_accumulation",
+      "character_capture::look_pose::active::tests::salute_mask_does_not_limit_the_post_mix_followers",
+      "ground_motion::tests::interrupted_entry_and_exit_keep_all_outgoing_weights",
+      "ground_motion::tests::ladder_channels_are_an_optional_ordered_pair",
+      "ground_motion::tests::ladder_motion_uses_intent_even_when_airborne_or_blocked"
+    ],
+    "prior_receipts": [
+      "CONTENT-033",
+      "CONTENT-034",
+      "GPU-037"
+    ],
+    "not_run_locally": [
+      "Steam, Unity, installed game or user build",
+      "network transport and arrival timing",
+      "rendered frames",
+      "local ladder and gesture combined fixture requiring kit",
+      "workspace-wide checks"
+    ]
+  },
+  "follow_up": [
+    {
+      "priority": "P2",
+      "reason": "Owner observed availability, continuity on entry and two resets. Full action coverage, reversal and exit remain unmeasured.",
+      "return_by": "client ladder transition acceptance",
+      "close_with": "Check both gestures on reversal, stop and exit. Separate UI cursor samples from direct input."
+    },
+    {
+      "priority": "P2",
+      "reason": "Look remains test-only, active branch requires a supported scale and basis",
+      "return_by": "before applying look in live poses",
+      "close_with": "Check climb mode, angle limits, residual lean, negative control, left-handedness, display-time and repeated reads."
+    },
+    {
+      "priority": "P2",
+      "reason": "Fixed controls and gesture descriptors in ANI-02 and APP-01. Host and delayed receipt paths differ.",
+      "return_by": "next gesture set and network acceptance",
+      "close_with": "Different skeleton, third gesture, invalid mask and identity, host versus owner versus late receipt."
+    }
+  ]
+}

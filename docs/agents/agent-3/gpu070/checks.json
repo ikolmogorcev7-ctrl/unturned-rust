@@ -1,0 +1,309 @@
+{
+  "task": "GPU-070",
+  "branch": "codex/agent-3-renderer",
+  "base": "37af79c6d23ddfc96028730312f8bfa04330dab91b23740d70c7a43f40995720",
+  "scope": "isolated CPU only",
+  "inputs": {
+    "task": "CONTENT-058",
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "unity": "2022.3.62f3",
+    "post_processing": "3.4.0",
+    "skills": 0,
+    "reference_files": {
+      "sources.json": {
+        "bytes": 12624,
+        "sha256": "372bcb83ea63c598e95c3d491ab8be255900bb2ad17669cd14e290086017c47b"
+      },
+      "vision.json": {
+        "bytes": 195264,
+        "sha256": "8802630814f0a081599236bf6b6f54ad9dfff0200d5884ceee48e5ca4aa8abbd"
+      }
+    },
+    "sdk_sha256": {
+      "Unturned/Managers/UnturnedPostProcess.cs": "269087bfb029f9f2bcad05907499b63d6a3f07b54e8524e5dedca51ed5caaa13",
+      "Unturned/Player/PlayerUI.cs": "3c16c33b4820d09b8233e582e2c77822e79cc5a36c9d4b0aa1b7143ea5a46623",
+      "Unturned/Settings/GraphicsSettings.cs": "fd2408843c830e583c5c8af08e36a965a5fdbb8ac546ac6baba82ed50f30ae9a",
+      "SDK/Packages/manifest.json": "e99e5a00ba787a21400128c28f182827286f6a75d2ce7e1a3fb500b2ac4491d2",
+      "SDK/ProjectSettings/ProjectSettings.asset": "1147afb9fa3d81715abef4bebdbd38b03d6c9ba031d1cffc4bfe3d76132591b6",
+      "SDK/ProjectSettings/ProjectVersion.txt": "b51164d22c4d2716ba8aee7f0b59d6b7dd0efa8552fd1db2a8c3b123fae3a1ec"
+    },
+    "package_sha256": {
+      "package.json": "63d676d9c30f2af84e0fe9e882505770f90f1c583fdfe5772d9b6a196279f61c",
+      "LICENSE.md": "97cfe4fa7afe601adcd526ccd07708a2a435024b818a2e7e7b17a37aabd62f33",
+      "PostProcessing/Runtime/Effects/ColorGrading.cs": "54aac86eac7e2ac6c6a27511560f4dc3b7cf5490aa8a4c06e1d445c47f3d1445",
+      "PostProcessing/Runtime/Effects/Vignette.cs": "677bbd4f96f2b22f8da160f3955bf4948cbc7ba55c871407258e1ba7335c7b83",
+      "PostProcessing/Runtime/PostProcessLayer.cs": "bd55b17f6248794b981e01770aecda3e8e0f4bc895c19b83a38baf643150cc3c",
+      "PostProcessing/Runtime/Utils/ColorUtilities.cs": "a982719a58145009e729a5d91a0c0741ee3d41369126429082339c7e4f88cd86",
+      "PostProcessing/Shaders/Builtins/Uber.shader": "b845f150a7a2342dd506b5e12509df449ee39f1422f70020b17851a6b8463fe4",
+      "PostProcessing/Shaders/Builtins/Lut3DBaker.compute": "cdb39d56a19819b727278bd69db96411275dcedce89ff4615f497debc82b93b3",
+      "PostProcessing/Shaders/Builtins/Lut2DBaker.shader": "bffa15da39164033a2866fa5e7b3a79283f4083a5336c2677435ca1dfc5ef2ae",
+      "PostProcessing/Shaders/Colors.hlsl": "437eef19a08ddff337e65df433c7bd1b98c15c4a428ae4ad5a7e1056473ab78f",
+      "PostProcessing/Shaders/StdLib.hlsl": "7da56d944ffed654f170632e1f122f60cb76cc2e75b90c9cff24c1a4cf76e9cd"
+    },
+    "base_sha256_lf": {
+      "docs/agents/agent-2/CONTENT-058.md": "a35a0e80ca6c50c792eec0357b7e67723209fb1b6a4288417c74c3ce85230679",
+      "docs/agents/agent-2/content058/checks.json": "373916b2fafe88ed5a197c372dc378bca9dffe868e09bfe25c1715b7f886cc39",
+      "crates/engine/src/life/exposure.rs": "b66487b82a4f0e7ccc406019592e48b81ad4875dc171f974868191c9c246c440",
+      "crates/client/src/vision.rs": "41e149c41908d1b6e6f690f858fc68f758b2476d20a438942633427eb9d2c1e2",
+      "crates/client/tests/item_emitters.rs": "263d4d3aec7f139ee3a33538b99a74d25d684fbcfa33efc9937a19b56b6e2fb9"
+    }
+  },
+  "source_sha256_lf": {
+    "crates/client/src/renderer/vision_grade.rs": "d832a10ab038fef57e6557cd85b67c078377e874ab7f8ab98a33076039e351f7",
+    "crates/client/src/renderer/vision_grade/tests.rs": "e10e263357a757494845c4d1df079686c83597f06956686242b4cae5ea8fcae2",
+    "crates/client/tests/vision_grade.rs": "e85c705cc01a07572c85890026b7b87c0a345217941bac87b4050c361a3d0a6c"
+  },
+  "cpu": {
+    "platform": "Windows x64",
+    "environment_probe": "pass",
+    "fmt": "pass",
+    "strict_clippy": "pass",
+    "focused_passes": [
+      8,
+      8
+    ],
+    "ignored": 0
+  },
+  "frames": {
+    "cases": 21,
+    "rows": 90,
+    "notifications": 28,
+    "updates": 3167,
+    "profiles": 270,
+    "ids": 12,
+    "points_per_profile": 5,
+    "ultrawide": "43:18 Base factors from CONTENT-058, other cameras neutral",
+    "wide": "16:9 recomputed analytically from the supplied intensity",
+    "absolute_tolerance": {
+      "degree": 0,
+      "phase": 0,
+      "intensity": 5e-08,
+      "turns": 2e-08,
+      "rgb_factor": 3e-07
+    },
+    "max_error": {
+      "phase": 0.0,
+      "stored": 0.0,
+      "active": 0.0,
+      "degree": 0.0,
+      "turns": 1.4570024298166118e-08,
+      "intensity": 0.0,
+      "ultrawide": 9.370837394939713e-08,
+      "wide": 8.183054411858848e-08
+    },
+    "worst_at": {
+      "turns": [
+        "blind",
+        "partial",
+        "Base"
+      ],
+      "ultrawide": [
+        "rotation",
+        "cutscene",
+        "Base"
+      ],
+      "wide": [
+        "repeat",
+        "now_36",
+        "Base"
+      ]
+    }
+  },
+  "repeat_control": {
+    "doses": [
+      273,
+      70
+    ],
+    "t_s": 4,
+    "remaining_from_reference": 37,
+    "angles_before": [
+      180,
+      -110,
+      80
+    ],
+    "angles_after": [
+      35,
+      110,
+      -12
+    ],
+    "intensity_before_and_after": 0.28020983934402466
+  },
+  "colors": {
+    "assumption": "Linear, HDR, default D65, fast LogC, neutral curves, tonemapper None. Sampling math only.",
+    "samples": 13,
+    "angles": [
+      -180,
+      -120,
+      -30,
+      0,
+      35,
+      60,
+      120,
+      179.75,
+      180
+    ],
+    "hue_checks": 117,
+    "grid_axes_and_degrees": [
+      [
+        33,
+        -180
+      ],
+      [
+        33,
+        0
+      ],
+      [
+        33,
+        35
+      ],
+      [
+        33,
+        180
+      ],
+      [
+        32,
+        -120
+      ],
+      [
+        32,
+        110
+      ],
+      [
+        32,
+        0
+      ]
+    ],
+    "nodes": 242052,
+    "channels": 726156,
+    "absolute_tolerance_coordinate": 3.1e-08,
+    "absolute_plus_relative_tolerance_rgb": [
+      2e-06,
+      1e-07
+    ],
+    "max_logc_error": 2.1568158370399715e-08,
+    "max_hue_error": 1.7948690498315045e-06,
+    "worst_node": {
+      "n": 32,
+      "angle": -120,
+      "index": [
+        29,
+        30,
+        12
+      ],
+      "channel": "B",
+      "abs": 1.907270188894472e-06
+    },
+    "illustrative_float32_difference": {
+      "n": 33,
+      "angle": 180,
+      "index": [
+        32,
+        0,
+        30
+      ],
+      "channel": "B",
+      "abs": 6.866455078125e-05
+    },
+    "ideal_interpolation": [
+      {
+        "n": 33,
+        "degrees": 0,
+        "input": [
+          4.0,
+          1.0,
+          0.25
+        ],
+        "continuous": [
+          4.000001425730197,
+          1.0000705170793678,
+          0.250097880308035
+        ],
+        "ideal_filtered": [
+          4.0167014828175525,
+          1.0075457090598556,
+          0.25278881477062815
+        ],
+        "delta": 0.016700057087355447
+      },
+      {
+        "n": 33,
+        "degrees": 35,
+        "input": [
+          4.0,
+          1.0,
+          0.25
+        ],
+        "continuous": [
+          4.000001425730197,
+          3.1875142519089614,
+          0.250097880308035
+        ],
+        "ideal_filtered": [
+          4.0167014828175525,
+          3.203161397830257,
+          0.25278881477062815
+        ],
+        "delta": 0.016700057087355447
+      },
+      {
+        "n": 32,
+        "degrees": 0,
+        "input": [
+          4.0,
+          1.0,
+          0.25
+        ],
+        "continuous": [
+          4.000001425730197,
+          1.0000705170793678,
+          0.250097880308035
+        ],
+        "ideal_filtered": [
+          4.0277998824039685,
+          1.0106556633520856,
+          0.2518135828660222
+        ],
+        "delta": 0.027798456673771454
+      }
+    ]
+  },
+  "meter": {
+    "runs": 3,
+    "thread_allocation_calls": [
+      0,
+      0,
+      0
+    ],
+    "scope": "notifications, frame updates, profiles, factors, colors and grids with preallocated storage",
+    "state_bytes": 24,
+    "profile_bytes": 16
+  },
+  "repeat": {
+    "numpy": "2.3.5",
+    "byte_identical": true,
+    "scripts_sha256": {
+      "reference.py": "8e8e5a4d1ec32315bdc60c0c75125cf166dac98e6e40e49a28e81f8623c72e42",
+      "check.py": "fb3ea66717e3b40101a3c3f5549ecc8d6129ab2c46a9e3da74d88896f4c026f9",
+      "setup.py": "8e73e0c9df4d3db3bbc255b4879c33f9344b2166bde1eaf76c2e8a91ee31512e",
+      "measure.rs": "e9b3228c68c944dfef7b998975d71178631c152be55320992477286a8b4b09c7",
+      "replay.ps1": "60d731b93dc11e9ced69924930ab1a15c8a9bb97620534e18f7b63415e95abeb"
+    },
+    "outputs_sha256": {
+      "json": "887ca1d12f168edc58cb73604eb1ab5947508aac02abfa0cd09656b2792a60ef",
+      "tsv": "7ee3b0508486923ee9ccaff81ce81a3185cd966994ad66a03f3fd774ede197e0",
+      "bin": "3167b7240c251f89bf99dddc036a5ae4e9fad7b8c2b1cc54e4d6014efb363ac7"
+    }
+  },
+  "not_run": [
+    "local workspace suite",
+    "Life and input simulation",
+    "client integration",
+    "actual LUT hardware path",
+    "HDR frame and camera composition",
+    "game",
+    "GPU",
+    "window",
+    "audio",
+    "FPS"
+  ]
+}
