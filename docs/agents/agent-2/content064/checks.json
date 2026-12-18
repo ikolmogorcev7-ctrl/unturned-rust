@@ -1,0 +1,125 @@
+{
+  "task": "CONTENT-064",
+  "branch": "codex/agent-2-content",
+  "base": "9d27bda966877b5aff1ca30e27d77c43b4de6a0276650109e184323671988fa1",
+  "previous_head": "e0106beb843242125cf553c3b406ebdb7f20314116bdc5198b91e114e014e52a",
+  "environment_probe": "pass",
+  "scope": "uGUI inventory input and offline event expectations",
+  "reference": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "editor": "2022.3.62f3",
+    "ugui": "1.0.0",
+    "lead_observation": "3.26.3.16 Alpha Valley Offline",
+    "game_startup": {
+      "object": 9,
+      "event_system": 26,
+      "input_module": 48,
+      "pixel_drag_threshold": 5
+    },
+    "ui_scale": 1,
+    "screen_origin": "top-left",
+    "hands": [
+      440,
+      150,
+      250,
+      150
+    ],
+    "cell_px": 50,
+    "button_inset_px": 1,
+    "slot_controls": {
+      "13": [],
+      "97": [
+        1,
+        2
+      ],
+      "184": [],
+      "363": [
+        1
+      ]
+    }
+  },
+  "outcomes": {
+    "press_item_release_portrait": "no inventory click, no item capture",
+    "click_then_click_portrait": {
+      "13": "request equip if available",
+      "184": "request wear",
+      "Nearby": "request automatic pickup"
+    },
+    "return_via_delta_4_0": "click retained in same button",
+    "return_via_delta_3_4": "click lost on sampled movement while pressed in scroll view",
+    "invalid_slot": "carry retained, no assignment or stop cue",
+    "click_cue_scale": 0.2,
+    "world_cue_scale": 0.25,
+    "held_use_13": {
+      "last_closed_step": 6,
+      "first_allowed_step": 7
+    }
+  },
+  "checks": {
+    "methods": 33,
+    "ilChecks": 152,
+    "files": 42,
+    "sourceLines": 339,
+    "groups": 41,
+    "byScreen": {
+      "1440": {
+        "sequences": 154,
+        "frames": 586,
+        "placements": 3780,
+        "edgeSamples": 46,
+        "thresholdSamples": 169,
+        "bad": 25,
+        "placementsRetained": 60
+      },
+      "3440": {
+        "sequences": 154,
+        "frames": 586,
+        "placements": 3780,
+        "edgeSamples": 46,
+        "thresholdSamples": 169,
+        "bad": 25,
+        "placementsRetained": 60
+      }
+    },
+    "scope_of_counts": "Two replays of the same suite at different viewport sizes. Frame counts include event markers.",
+    "expected_replay_mismatches": 0,
+    "negative_mutations_accepted": 0,
+    "byte_identical_builds": 3,
+    "verify_against_fresh_read": true
+  },
+  "local_set": {
+    "sources.json": {
+      "sha256": "94487823fdf2880412def9c3587ce8eba88b8455dc565d575e28bd435194ee29",
+      "bytes": 28951
+    },
+    "sequences.json": {
+      "sha256": "b65d8551a269e592a36785cc48fd719484221ae3781046a8bbcb50a9c2cc3468",
+      "bytes": 313649
+    },
+    "boundaries.json": {
+      "sha256": "c4badf17972f0b1cc6a0ee5e1483444759e79361c84e77204d2862e436d8fdfc",
+      "bytes": 50976
+    },
+    "verification.json": {
+      "sha256": "c1164e5186ac9cf230375ef00be79a93282d85fc0027e8092f590afdab0a1934",
+      "bytes": 6727
+    },
+    "sha256.json": {
+      "sha256": "d2a490ea803eaa3ab64cc776a19d76fba7feec8e9989b43602ef251b220f39a7",
+      "bytes": 517
+    },
+    "total_bytes": 400820
+  },
+  "limits": {
+    "live_game": false,
+    "graphics_device": false,
+    "audio_output": false,
+    "client_changes": false,
+    "live_checks_for_lead": [
+      "Compare continuous gesture and two clicks on both screen sizes",
+      "Pointer capture, focus, clipping, masks and edge rounding",
+      "Frame sampling, sound order and Use gate",
+      "Alternative UI backends outside uGUI coverage"
+    ]
+  }
+}
