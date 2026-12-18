@@ -475,6 +475,21 @@ impl Panel {
         self.quick.reconcile(&self.state);
         self.notice = match result {
             Ok(id) => {
+                if revision != self.state.revision()
+                    && let Some(item) = self.state.item(id)
+                {
+                    if item.place.is_none() {
+                        self.sounds.queue(item.kind, Cue::Wear);
+                    } else if !from_ground
+                        && matches!(action, Action::Move(..) | Action::Transfer(..))
+                        && item
+                            .place
+                            .is_some_and(|place| place.page == self.state.nearby().page)
+                        && let Some(g) = self.ground.as_mut()
+                    {
+                        g.manual.insert(id);
+                    }
+                }
                 if from_ground
                     && self.state.item(id).is_some_and(|item| {
                         item.place
@@ -490,21 +505,6 @@ impl Panel {
                     }
                     if draw {
                         self.draw_acquired(id);
-                    }
-                }
-                if revision != self.state.revision()
-                    && let Some(item) = self.state.item(id)
-                {
-                    if item.place.is_none() {
-                        self.sounds.queue(item.kind, Cue::Wear);
-                    } else if !from_ground
-                        && matches!(action, Action::Move(..) | Action::Transfer(..))
-                        && item
-                            .place
-                            .is_some_and(|place| place.page == self.state.nearby().page)
-                        && let Some(g) = self.ground.as_mut()
-                    {
-                        g.manual.insert(id);
                     }
                 }
                 None

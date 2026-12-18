@@ -996,8 +996,13 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
     click(&mut p, origin);
     click(&mut p, b);
     assert_eq!(p.state.revision(), 0);
-    click(&mut p, origin);
+    // An incompatible slot leaves the weapon on the cursor. The next
+    // click can place it directly into the compatible slot.
+    assert_eq!(p.drag.unwrap().id, 1);
+    assert_eq!(p.sounds.events.len(), 1);
     click(&mut p, a);
+    assert!(p.drag.is_none());
+    assert_eq!(p.sounds.events.len(), 2);
     assert_eq!(p.quick.key(1), Some("1"));
     assert!(!p.bindable(1));
     p.quick.choose(Digit1);
