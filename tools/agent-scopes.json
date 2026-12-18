@@ -17,8 +17,14 @@
       "name": "content",
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
-      "active_tasks": [],
-      "allowed_prefixes": [],
+      "active_tasks": [
+        "CONTENT-050"
+      ],
+      "allowed_prefixes": [
+        "docs/agents/agent-2/STATUS.md",
+        "docs/agents/agent-2/CONTENT-050.md",
+        "docs/agents/agent-2/content050/checks.json"
+      ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
         "crates/assets/src/main.rs",
@@ -137,8 +143,14 @@
       "name": "renderer",
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
-      "active_tasks": [],
-      "allowed_prefixes": [],
+      "active_tasks": [
+        "GPU-047"
+      ],
+      "allowed_prefixes": [
+        "docs/agents/agent-3/STATUS.md",
+        "docs/agents/agent-3/GPU-047.md",
+        "docs/agents/agent-3/gpu047/checks.json"
+      ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
         "crates/client/src/renderer/skin_probe_gpu/codec.rs",
