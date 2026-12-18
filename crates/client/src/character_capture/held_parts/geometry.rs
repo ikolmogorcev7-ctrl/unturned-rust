@@ -47,7 +47,17 @@ pub(super) struct Node {
     pub parent: Option<u8>,
     pub rest: Mat4,
 }
+/// One authored emitter per held prefab. Only models with an emitter keep
+/// the path of local rotations, in child-to-root order, alongside the mesh.
+pub struct ParticleAnchor {
+    pub model_guid: String,
+    pub node: u8,
+    pub parent: u8,
+    pub(super) chain: Vec<(u8, Quat)>,
+}
+
 pub(super) struct Model {
+    pub anchor: Option<Arc<ParticleAnchor>>,
     pub nodes: Vec<Node>,
     pub parts: Vec<Part>,
     pub vertex_count: usize,
@@ -173,7 +183,9 @@ impl Loader<'_> {
             .budget
             .reserve(model.nodes.iter().filter(|n| n.lod == Some(0)).count())?;
         let mut vertex_count = 0;
-        let mut depths = [0; manifest::NODES];
+        let mut depths = [0usize; manifest::NODES];
+        let mut local_rotations = [Quat::IDENTITY; manifest::NODES];
+        let mut anchor = None;
         for (i, n) in model.nodes.0.into_iter().enumerate() {
             require(
                 label(&n.name) && bounded(&n.t, 1024.) && bounded(&n.s, 8.) && unit(&n.r),
@@ -197,13 +209,38 @@ impl Loader<'_> {
                     "held installation root",
                 )?;
             }
+            local_rotations[i] = Quat::from_array(n.r).normalize();
+            if n.particle_anchor {
+                let parent = n
+                    .parent
+                    .ok_or(Error::Invalid("held emitter without parent"))?;
+                require(
+                    anchor.is_none() && n.mesh.is_none(),
+                    "ambiguous held emitter",
+                )?;
+                let mut chain = self.budget.reserve(depths[i] + 1)?;
+                chain.push((i as u8, local_rotations[i]));
+                let mut cursor = Some(parent);
+                while let Some(index) = cursor {
+                    let j = usize::from(index);
+                    chain.push((index, local_rotations[j]));
+                    cursor = nodes[j].parent;
+                }
+                self.budget.charge(key.len())?;
+                anchor = Some(self.budget.shared(ParticleAnchor {
+                    model_guid: key.to_owned(),
+                    node: i as u8,
+                    parent,
+                    chain,
+                })?);
+            }
             self.budget.charge(n.name.capacity())?;
             nodes.push(Node {
                 name: n.name,
                 parent: n.parent,
                 rest: Mat4::from_scale_rotation_translation(
                     n.s.into(),
-                    Quat::from_array(n.r).normalize(),
+                    local_rotations[i],
                     n.t.into(),
                 ),
             });
@@ -232,6 +269,7 @@ impl Loader<'_> {
         }
         require(vertex_count > 0, "empty held LOD0")?;
         let model = self.budget.shared(Model {
+            anchor,
             nodes,
             parts,
             vertex_count,

@@ -99,7 +99,7 @@ pub(crate) struct Loadout {
 pub(crate) struct Gear {
     pub active: Loadout,
     anchors: Option<Vec<picking::Anchor>>,
-    root: glam::Mat4,
+    pose: crate::held_parts::HeldPose,
     pub models: Vec<Model>,
     pub(super) selected: Option<usize>,
     capacity: usize,
@@ -298,7 +298,7 @@ impl Gear {
                 .rest(model.kind, &mut self.scratch)?;
             model.shape.vertices = std::mem::take(&mut self.scratch);
         }
-        self.root = glam::Mat4::IDENTITY;
+        self.pose = Default::default();
         self.selected = selected;
         Ok(())
     }
@@ -311,7 +311,7 @@ impl Gear {
             && let Some(i) = self.selected
             && self.models[i].parts.is_some()
         {
-            self.root = motion.sample(&mut self.models[i], phase)?;
+            self.pose = motion.sample(&mut self.models[i], phase)?;
         }
         Ok(())
     }
@@ -385,7 +385,7 @@ impl Gear {
             let matrix = socket.matrix(mesh)?;
             if let Some(forms) = &m.inspect {
                 let (shape, frame) = if active {
-                    (forms.hand, matrix.0 * self.root)
+                    (forms.hand, matrix.0 * self.pose.root)
                 } else {
                     (forms.stowed.ok_or("Missing holster shape")?, matrix.0)
                 };

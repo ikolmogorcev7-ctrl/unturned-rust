@@ -224,8 +224,7 @@ pub(super) struct Node {
     pub lod: Option<u8>,
     #[serde(deserialize_with = "Option::deserialize")]
     pub threshold: Option<f32>,
-    #[serde(rename = "particle_anchor")]
-    pub _particle_anchor: bool,
+    pub particle_anchor: bool,
 }
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]

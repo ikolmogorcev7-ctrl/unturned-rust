@@ -588,3 +588,130 @@ fn forward_pass_requires_matching_program_source_and_keyword() {
     }
     assert!(enabled(&pkg));
 }
+
+fn with_particle() -> Fixture {
+    let mut f = fixture();
+    let z = std::f64::consts::FRAC_1_SQRT_2;
+    f.model["nodes"].as_array_mut().unwrap().push(json!({
+        "name":"Steam","parent":1,"t":[1.,0.,0.],"r":[z,0.,0.,z],"s":[1,1,1],
+        "mesh":null,"material":null,"lod":null,"threshold":null,"particle_anchor":true
+    }));
+    f
+}
+
+#[test]
+fn emitter_follows_geometry_through_negative_and_zero_scale_without_flipping_forces() {
+    use glam::Vec3;
+    let bank = with_particle().write().load(None).unwrap();
+    let item = bank.item(77).unwrap();
+    let a = item.particle_anchor().unwrap();
+    assert_eq!((a.model_guid.as_str(), a.parent, a.node), (MODEL, 1, 4));
+    let mut xyz = [[0.; 3]; 6];
+    for (action, tick, x, turn_z) in [
+        (Action::Use, 1., [0., -0.125, 0.], Vec3::X),
+        (Action::Use, 4., [0.; 3], Vec3::Y),
+        (Action::Rest, 0., [0., 1., 0.], Vec3::X),
+    ] {
+        let pose = item.sample_pose(action, tick, &mut xyz).unwrap();
+        let steam = pose.particle.unwrap();
+        close(steam.hook_from_node.w_axis.truncate().to_array(), xyz[0]);
+        close(steam.hook_from_node.x_axis.truncate().to_array(), x);
+        close(pose.root.x_axis.truncate().to_array(), x);
+        assert!(steam.rotation.is_normalized());
+        close((steam.rotation * Vec3::Z).to_array(), turn_z.to_array());
+    }
+    let plain = fixture().write().load(None).unwrap();
+    assert!(
+        plain
+            .item(77)
+            .unwrap()
+            .sample_pose(Action::Rest, 0., &mut xyz)
+            .unwrap()
+            .particle
+            .is_none()
+    );
+}
+
+#[test]
+fn reject_ambiguous_mesh_or_root_as_particle_anchor() {
+    for index in [0, 1] {
+        let mut f = fixture();
+        f.model["nodes"][index]["particle_anchor"] = json!(true);
+        assert!(f.write().load(None).is_err());
+    }
+    let mut f = with_particle();
+    let mut extra = f.model["nodes"][4].clone();
+    extra["name"] = json!("Second");
+    f.model["nodes"].as_array_mut().unwrap().push(extra);
+    assert!(f.write().load(None).is_err());
+}
+
+#[test]
+#[ignore = "local 170-item held catalog and independent CONTENT-063 positions"]
+fn local_particle_anchor_positions() {
+    let path = |k| std::path::PathBuf::from(std::env::var_os(k).unwrap());
+    let bank = HeldBank::load(
+        &path("GPU061_HELD").join("held.json"),
+        "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+        None,
+    )
+    .unwrap();
+    let samples = fs::read(path("GPU061_SOURCE").join("samples.json")).unwrap();
+    assert_eq!(
+        sha256(&samples),
+        "9e7e47c22bc1b1072ce9fc900d35349821ab9d9cb6f391ca3cc79971616bbdb0"
+    );
+    let samples: Value = serde_json::from_slice(&samples).unwrap();
+    assert_eq!(bank.items().len(), 170);
+    let mut poses = 0;
+    for item in bank.items() {
+        let active = matches!(item.id, 1931 | 1938 | 1978);
+        assert_eq!(item.particle_anchor().is_some(), active);
+        if !active {
+            continue;
+        }
+        let anchor = item.particle_anchor().unwrap();
+        assert_eq!((anchor.parent, anchor.node), (5, 6));
+        assert_eq!(item.node_name(6), Some("Effect"));
+        let mut xyz = vec![[0.; 3]; item.vertex_count()];
+        for row in samples["motion"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|r| r["id"] == item.id)
+        {
+            let action = serde_json::from_value(row["action"].clone()).unwrap();
+            let t = row["tick"].as_f64().unwrap();
+            let pose = item
+                .sample_pose(action, t, &mut xyz)
+                .unwrap()
+                .particle
+                .unwrap();
+            let expected =
+                serde_json::from_value(row["native_position_in_left_hook"].clone()).unwrap();
+            close(pose.hook_from_node.w_axis.truncate().to_array(), expected);
+            assert!(pose.rotation.is_normalized());
+            if t == 609. {
+                assert!(
+                    pose.hook_from_node
+                        .x_axis
+                        .truncate()
+                        .dot(pose.rotation * glam::Vec3::X)
+                        < 0.
+                );
+            }
+            poses += 1;
+        }
+        for tick in samples["bone_x_zero_ticks"].as_array().unwrap() {
+            let pose = item
+                .sample_pose(Action::Use, tick.as_f64().unwrap(), &mut xyz)
+                .unwrap()
+                .particle
+                .unwrap();
+            assert!(pose.hook_from_node.x_axis.truncate().length() < 1e-6);
+            assert!(pose.rotation.is_normalized());
+        }
+    }
+    assert_eq!(poses, 60);
+    println!("held with emitter anchors {:?}", bank.usage());
+}

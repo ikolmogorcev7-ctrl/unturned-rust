@@ -15,8 +15,9 @@ mod sample;
 mod tests;
 
 use geometry::Model;
-pub use geometry::{Material, Mesh, Part, Texture};
+pub use geometry::{Material, Mesh, Part, ParticleAnchor, Texture};
 use sample::Clip;
+pub use sample::{HeldPose, ParticlePose};
 use serde::Deserialize;
 use std::{fmt, path::Path, sync::Arc};
 
@@ -113,6 +114,9 @@ impl HeldItem {
         self.actions
             .iter()
             .find(|a| a.action == action && a.enabled)
+    }
+    pub fn particle_anchor(&self) -> Option<&ParticleAnchor> {
+        self.model.anchor.as_deref()
     }
     pub fn parts(&self) -> &[Part] {
         &self.model.parts

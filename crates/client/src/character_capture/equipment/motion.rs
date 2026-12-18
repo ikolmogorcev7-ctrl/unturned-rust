@@ -157,7 +157,7 @@ impl Motion {
         &self,
         model: &mut Model,
         phase: Option<(usize, f32)>,
-    ) -> Result<glam::Mat4> {
+    ) -> Result<crate::held_parts::HeldPose> {
         let item = self.bank.item(model.kind).ok_or("Missing moving item")?;
         let (role, tick) = if let Some((slot, time)) = phase {
             (
@@ -172,7 +172,7 @@ impl Motion {
         };
         // Same model positions feed the portrait, viewmodel and third person.
         // Overwrite from rest each time, never multiply last frame's result.
-        Ok(item.sample_with_root(role, tick, &mut model.shape.vertices)?)
+        Ok(item.sample_pose(role, tick, &mut model.shape.vertices)?)
     }
 }
 

@@ -105,7 +105,13 @@ impl Clip {
         }
         Ok(())
     }
-    fn apply(&self, bindings: &[Option<u8>], tick60: f64, local: &mut [Mat4; NODES]) -> Result<()> {
+    fn apply(
+        &self,
+        bindings: &[Option<u8>],
+        tick60: f64,
+        local: &mut [Mat4; NODES],
+        mut rotations: Option<&mut [Quat; NODES]>,
+    ) -> Result<()> {
         let phase = tick60.clamp(0., f64::from(self.duration_ticks)) * 0.5;
         let (i, u) = (phase as usize, phase.fract());
         for (t, node) in self.tracks.iter().zip(bindings) {
@@ -114,30 +120,51 @@ impl Clip {
             require(q.length_squared() > 1e-12, "singular held rotation")?;
             // No inverse and no skeletal scale constraint. A part can collapse
             // and then change sign between two positive authored keys.
-            local[usize::from(*node)] = Mat4::from_scale_rotation_translation(
+            let q = q.normalize();
+            let index = usize::from(*node);
+            if let Some(turns) = rotations.as_deref_mut() {
+                turns[index] = q;
+            }
+            local[index] = Mat4::from_scale_rotation_translation(
                 t.s.at(self, i, u).into(),
-                q.normalize(),
+                q,
                 t.t.at(self, i, u).into(),
             );
         }
         Ok(())
     }
 }
+
+#[derive(Clone, Copy, Debug, Default)]
+pub struct HeldPose {
+    pub root: Mat4,
+    pub particle: Option<ParticlePose>,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct ParticlePose {
+    /// Forward transform including signed scale, relative to the selected hook.
+    pub hook_from_node: Mat4,
+    /// Product of local turns only. Valid even when the matrix is singular.
+    pub rotation: Quat,
+}
+
 impl HeldItem {
     /// Overwrite exactly vertex_count() XYZs in LOD0 part order, relative to
     /// the selected hook. Fractional ticks use the same 60 Hz clock as hands.
     /// No state is carried across calls. Errors leave the entire slice intact.
     pub fn sample(&self, action: Action, tick60: f64, out: &mut [[f32; 3]]) -> Result<()> {
-        self.sample_with_root(action, tick60, out).map(|_| ())
+        self.sample_pose(action, tick60, out).map(|_| ())
     }
 
-    /// The Inspect box follows exactly the same sampled root as its visible parts.
-    pub(crate) fn sample_with_root(
+    /// One clock and one track evaluation for geometry, the Inspect box and
+    /// any emitter. No decomposition, even if a parent shrinks through zero.
+    pub fn sample_pose(
         &self,
         action: Action,
         tick60: f64,
         out: &mut [[f32; 3]],
-    ) -> Result<Mat4> {
+    ) -> Result<HeldPose> {
         require(
             tick60.is_finite() && out.len() == self.vertex_count(),
             "held sample time or output size",
@@ -146,9 +173,17 @@ impl HeldItem {
         for (to, n) in pose.iter_mut().zip(&self.model.nodes) {
             *to = n.rest;
         }
+        let mut rotations = self.particle_anchor().map(|anchor| {
+            let mut turns = [Quat::IDENTITY; NODES];
+            for &(node, q) in &anchor.chain {
+                turns[usize::from(node)] = q;
+            }
+            turns
+        });
         if action != Action::Rest {
             let a = self.action(action).ok_or(Error::Unavailable(action))?;
-            a.clip.apply(&a.bindings, tick60, &mut pose)?;
+            a.clip
+                .apply(&a.bindings, tick60, &mut pose, rotations.as_mut())?;
         }
         for (i, n) in self.model.nodes.iter().enumerate() {
             if let Some(p) = n.parent {
@@ -166,6 +201,23 @@ impl HeldItem {
                 *dst = matrix.transform_point3((*src).into()).to_array();
             }
         }
-        Ok(pose[0])
+        let particle = self
+            .particle_anchor()
+            .zip(rotations.as_ref())
+            .map(|(anchor, turns)| {
+                let rotation = anchor
+                    .chain
+                    .iter()
+                    .rev()
+                    .fold(Quat::IDENTITY, |q, &(node, _)| q * turns[usize::from(node)]);
+                ParticlePose {
+                    hook_from_node: pose[usize::from(anchor.node)],
+                    rotation: rotation.normalize(),
+                }
+            });
+        Ok(HeldPose {
+            root: pose[0],
+            particle,
+        })
     }
 }
