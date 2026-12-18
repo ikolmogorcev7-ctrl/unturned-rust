@@ -1,0 +1,53 @@
+{
+  "task": "CONTENT-074",
+  "base": "f472b612e07f2338f09e7b79ca293b1b042c2c4681780b5ab95ef8c89169e90b",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "scope": "source-and-calculation-only",
+  "source": {
+    "camera_variants": 2,
+    "cameras": 8,
+    "fields_per_camera": 11,
+    "equal_fields": 84,
+    "initial_target_differences": 4,
+    "installed_methods": 23,
+    "ordered_markers": 158,
+    "input_hashes": 68
+  },
+  "coverage": {
+    "item": 1931,
+    "clients": [
+      [
+        1440,
+        810
+      ],
+      [
+        3440,
+        1440
+      ]
+    ],
+    "samples": 8,
+    "projected_points_per_sample": 73,
+    "paired_points": 584,
+    "paired_projections": 1168,
+    "max_pixel_difference_lt": 1e-7,
+    "prior_hook_controls": 14,
+    "max_hook_metres_lt": 1e-8,
+    "menu_combinations": 4096,
+    "menu_dof_enabled": 1155,
+    "cursor_cases": 84,
+    "comparison_steps": 9
+  },
+  "local": {
+    "files": 9,
+    "bytes": 30125,
+    "manifest_sha256": "0bd017e727a6e98e6d8218e5841ba15a82a7b261b200d9d2e8180fe755290877",
+    "points_sha256": "c01a0a61607c434eb8eb41441e0f43db0e78c4c54b5063ab5f020023a1dd9667",
+    "layers_sha256": "6333df2f6e5ca3abc614902d8b8c8722c22c9a17c951e859354d2751c74cfb1e",
+    "identical_builds": 2,
+    "verified_by_recalculation": true,
+    "rejected_mutations": 93
+  },
+  "client_changed": false,
+  "live_compared_by_agent_2": false,
+  "personal_settings_read": false
+}
