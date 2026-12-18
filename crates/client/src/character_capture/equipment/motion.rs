@@ -153,7 +153,11 @@ impl Motion {
         Ok(self.bank.sample(kind, Action::Rest, 0., out)?)
     }
 
-    pub(super) fn sample(&self, model: &mut Model, phase: Option<(usize, f32)>) -> Result<()> {
+    pub(super) fn sample(
+        &self,
+        model: &mut Model,
+        phase: Option<(usize, f32)>,
+    ) -> Result<glam::Mat4> {
         let item = self.bank.item(model.kind).ok_or("Missing moving item")?;
         let (role, tick) = if let Some((slot, time)) = phase {
             (
@@ -168,7 +172,7 @@ impl Motion {
         };
         // Same model positions feed the portrait, viewmodel and third person.
         // Overwrite from rest each time, never multiply last frame's result.
-        Ok(item.sample(role, tick, &mut model.shape.vertices)?)
+        Ok(item.sample_with_root(role, tick, &mut model.shape.vertices)?)
     }
 }
 

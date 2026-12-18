@@ -2,6 +2,7 @@
 //! Authoring coordinates are right handed, in meters relative to a rig joint.
 mod inspect;
 mod motion;
+pub(crate) mod picking;
 use super::{CaptureMesh, Result, outfit::Attachment};
 pub(crate) use inspect::{InspectParts, Section};
 use native_engine::{
@@ -14,6 +15,7 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 pub(crate) struct Bank {
     pub schema: u8,
+    inspect: Option<Vec<picking::Anchor>>,
     pub models: Vec<Model>,
     held_sha256: Option<String>,
     pub(super) levels_sha256: Option<String>,
@@ -28,6 +30,7 @@ pub(crate) struct Model {
     #[serde(skip)]
     compact: Option<[usize; 2]>,
     pub hand: Socket,
+    inspect: Option<picking::Forms>,
     pub parts: Option<motion::Parts>,
     pub sprint: Option<[String; 2]>,
     pub stow: [Option<Socket>; 2],
@@ -95,6 +98,8 @@ pub(crate) struct Loadout {
 #[derive(Default)]
 pub(crate) struct Gear {
     pub active: Loadout,
+    anchors: Option<Vec<picking::Anchor>>,
+    root: glam::Mat4,
     pub models: Vec<Model>,
     pub(super) selected: Option<usize>,
     capacity: usize,
@@ -137,6 +142,7 @@ impl Bank {
         {
             return Err("Invalid equipment budget or schema".into());
         }
+        self.check_inspect(mesh)?;
         let mut kinds = std::collections::BTreeSet::new();
         for m in &self.models {
             let s = &m.shape;
@@ -267,6 +273,7 @@ impl Gear {
             };
             self.draw_slots.push(draw);
         }
+        self.anchors = bank.inspect;
         self.models = bank.models;
         Ok(())
     }
@@ -291,6 +298,7 @@ impl Gear {
                 .rest(model.kind, &mut self.scratch)?;
             model.shape.vertices = std::mem::take(&mut self.scratch);
         }
+        self.root = glam::Mat4::IDENTITY;
         self.selected = selected;
         Ok(())
     }
@@ -303,7 +311,7 @@ impl Gear {
             && let Some(i) = self.selected
             && self.models[i].parts.is_some()
         {
-            motion.sample(&mut self.models[i], phase)?;
+            self.root = motion.sample(&mut self.models[i], phase)?;
         }
         Ok(())
     }
@@ -360,11 +368,29 @@ impl Gear {
         &self,
         mesh: &CaptureMesh,
         display: &mut Vec<(DefinitionId, Attachment)>,
+        hits: &mut Vec<picking::Collider>,
     ) -> Result<()> {
+        hits.clear();
+        if let Some(anchors) = &self.anchors {
+            hits.try_reserve(anchors.len() + 3)?;
+            for a in anchors {
+                hits.push(a.sample(mesh)?);
+            }
+        }
         let mut count = 0;
-        for (m, socket) in self.hand().into_iter().chain(self.holsters(false)) {
+        let hand = self.hand().into_iter().map(|x| (x, true));
+        let stowed = self.holsters(false).map(|x| (x, false));
+        for ((m, socket), active) in hand.chain(stowed) {
             let Some(socket) = socket else { continue };
             let matrix = socket.matrix(mesh)?;
+            if let Some(forms) = &m.inspect {
+                let (shape, frame) = if active {
+                    (forms.hand, matrix.0 * self.root)
+                } else {
+                    (forms.stowed.ok_or("Missing holster shape")?, matrix.0)
+                };
+                hits.push(shape.at(frame, picking::Target::Item));
+            }
             if display.len() <= count {
                 display.push((m.kind, m.shape.clone()));
             }

@@ -172,7 +172,7 @@ impl Canvas<'_> {
         }
         for (b, action) in card.buttons.into_iter().zip(p.actions(id)) {
             if let Some(text) = action {
-                self.panel(b, p.inventory_cursor().is_some_and(|c| b.contains(c)));
+                self.panel(b, p.cursor.is_some_and(|c| b.contains(c)));
                 self.title(b, text.label(), GOLD);
             }
         }

@@ -143,6 +143,8 @@ pub enum Reject {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Action {
     Move(ItemId, Place),
+    /// From a carried grid, try the weapon's preferred slot and swap in place if occupied.
+    SlotWeapon(ItemId),
     Transfer(ItemId, Page),
     /// Take a ground instance after the caller validates reach and line of sight.
     Pickup(ItemId),
@@ -583,6 +585,45 @@ impl Inventory {
         })
     }
 
+    // PlayerDashboardInventoryUI.checkSlot and PlayerInventory.ReceiveSwapItem.
+    // Validate the return footprint while ignoring only the incoming weapon.
+    // No mutation until the entire exchange can commit.
+    fn slot_weapon(&mut self, id: ItemId) -> Result<(), Reject> {
+        let idx = self.index(id)?;
+        let item = self.items[idx];
+        let from = item.place.ok_or(Reject::InvalidData)?;
+        if !self.weapon_pages || from.page < 2 || from.page == self.nearby.page {
+            return Err(Reject::InvalidData);
+        }
+        let pages: &[Page] = match self.definitions[&item.kind].slot {
+            Slot::Primary => &[0],
+            Slot::Secondary => &[1, 0],
+            _ => return Err(Reject::InvalidData),
+        };
+        for &page in pages {
+            if let Some(previous) = self.weapon(page) {
+                let def = self.definitions[&previous.kind];
+                let turn = previous.place.ok_or(Reject::InvalidData)?.turn;
+                let Some(to) = [turn, (turn + 1) % 4]
+                    .into_iter()
+                    .map(|turn| Place { turn, ..from })
+                    .find(|&to| self.check(Some(id), def, to).is_ok())
+                else {
+                    continue;
+                };
+                let old = self.index(previous.id)?;
+                self.items[old].place = Some(to);
+            }
+            self.items[idx].place = Some(Place {
+                page,
+                cell: [0, 0],
+                turn: 0,
+            });
+            return Ok(());
+        }
+        Err(Reject::Full)
+    }
+
     /// Validate first. An identical placement is an acknowledged no-op.
     pub fn apply(&mut self, expected: u64, action: Action) -> Result<ItemId, Reject> {
         let next = self.next_revision(expected)?;
@@ -594,6 +635,10 @@ impl Inventory {
                     return Ok(id);
                 }
                 self.items[idx].place = Some(to);
+                id
+            }
+            Action::SlotWeapon(id) => {
+                self.slot_weapon(id)?;
                 id
             }
             Action::Pickup(id) => {

@@ -705,3 +705,69 @@ fn leaving_and_returning_with_sixteen_thousand_items_respects_shared_budget() {
         assert_eq!((item.quality, item.fill_percent), (48, 37));
     }
 }
+
+#[test]
+fn slot_weapon_swaps_at_the_source_cell_rotates_and_falls_back_atomically() {
+    fn setup(hands: Size, slot: Slot) -> Inventory {
+        let item = |id, kind, page| Item {
+            id,
+            kind,
+            quality: 41,
+            fill_percent: 100,
+            water: Default::default(),
+            place: Some(at(page, 0, 0, 0)),
+        };
+        Inventory::new(
+            grid(2, hands),
+            grid(8, [5, 3]),
+            [
+                Definition {
+                    slot,
+                    ..def(1, [1, 1])
+                },
+                Definition {
+                    slot: Slot::Secondary,
+                    ..def(2, [3, 1])
+                },
+                Definition {
+                    slot: Slot::Primary,
+                    ..def(3, [2, 1])
+                },
+            ],
+            vec![item(1, 1, 2), item(2, 2, 1), item(3, 3, 0), item(4, 1, 8)],
+        )
+        .unwrap()
+    }
+    for (size, slot, page, displaced, rotation) in [
+        ([3, 3], Slot::Secondary, 1, 2, 0),
+        ([1, 3], Slot::Secondary, 1, 2, 1),
+        ([2, 1], Slot::Secondary, 0, 3, 0),
+        ([1, 2], Slot::Primary, 0, 3, 1),
+    ] {
+        let mut inv = setup(size, slot);
+        assert_eq!(inv.apply(0, Action::SlotWeapon(1)), Ok(1));
+        assert_eq!(inv.weapon(page).unwrap().id, 1);
+        assert_eq!(
+            inv.item(displaced).unwrap().place,
+            Some(at(2, 0, 0, rotation))
+        );
+        assert_eq!(inv.revision(), 1);
+        let before = inv.clone();
+        assert_eq!(
+            inv.apply(0, Action::SlotWeapon(displaced)),
+            Err(Reject::Stale)
+        );
+        assert_eq!(
+            inv.apply(1, Action::SlotWeapon(4)),
+            Err(Reject::InvalidData)
+        );
+        assert_eq!(before, inv);
+    }
+    let mut inv = setup([1, 1], Slot::Secondary);
+    let before = inv.clone();
+    assert_eq!(inv.apply(0, Action::SlotWeapon(1)), Err(Reject::Full));
+    assert_eq!(before, inv);
+    inv.apply(0, Action::Transfer(2, 8)).unwrap();
+    inv.apply(1, Action::SlotWeapon(1)).unwrap();
+    assert_eq!(inv.weapon(1).unwrap().id, 1);
+}

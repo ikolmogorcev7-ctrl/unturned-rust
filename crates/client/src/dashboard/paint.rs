@@ -342,6 +342,12 @@ impl Canvas<'_> {
                 crate::gesture_menu::paint::translate_y(&mut self.list[start..], dy);
             }
         }
+        // PlayerDashboardInventoryUI creates selectionFrame last, outside
+        // both the moving inventory and the tabs. Its backdrop covers both.
+        if let Some((id, pos)) = p.context {
+            self.fill(rect(0., 0., w, h), [0., 0., 0., 0.5], 0.);
+            self.selection(p, id, pos);
+        }
     }
     fn inventory(&mut self, p: &Panel, face: usize) {
         let s = self.s;
@@ -470,9 +476,9 @@ impl Canvas<'_> {
                 d.turn,
                 CardLayer::Preview,
             );
-        } else if let Some((id, pos)) = p.context {
-            self.selection(p, id, pos);
-        } else if let Some(c) = p.inventory_cursor() {
+        } else if p.context.is_none()
+            && let Some(c) = p.inventory_cursor()
+        {
             if let Some(msg) = p.notice {
                 self.tooltip(c, msg);
             } else if p.hint_visible

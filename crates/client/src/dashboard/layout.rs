@@ -63,6 +63,18 @@ impl Layout {
     pub fn visible(&self, r: Rect) -> bool {
         r.y >= self.top() - 0.1 && r.y + r.height <= self.bottom() + 0.1
     }
+    // GlazierScrollView_uGUI has a transparent raycast target on its content.
+    // The projected square can overlap the left column. Empty space below
+    // short content remains clickable, even inside the viewport.
+    pub(super) fn covers_image(&self, [x, y]: [f32; 2]) -> bool {
+        x >= 440. * self.scale
+            && (self.top()..self.bottom()).contains(&y)
+            && self
+                .sections
+                .iter()
+                .rfind(|s| s.column == 0)
+                .is_some_and(|s| y < s.body.y + s.body.height + 30. * self.scale)
+    }
     pub fn portrait(&self) -> Rect {
         let s = self.scale;
         rect(20. * s, 140. * s, 410. * s, self.size[1] - 360. * s)

@@ -224,8 +224,12 @@ impl Primary {
         }
     }
 
+    pub(super) fn ready(&self, life: &Life) -> bool {
+        life.alive() && life.input_frame() >= self.ready_frame
+    }
+
     fn sample(&mut self, panel: &Panel, life: &Life) {
-        if life.alive() && life.input_frame() >= self.ready_frame {
+        if self.ready(life) {
             let item = panel.in_hand.filter(|id| panel.quick.selected == Some(*id));
             if self.held && !self.primary_latched {
                 self.pending = item;

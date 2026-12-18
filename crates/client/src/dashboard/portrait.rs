@@ -3,6 +3,8 @@
 #[cfg(test)]
 pub(crate) mod icon_probe;
 mod icons;
+#[cfg(test)]
+mod pick_tests;
 use super::*;
 use crate::inspect_projection::{Camera, Ray};
 use crate::{
@@ -27,7 +29,14 @@ struct Art {
     attachments: BTreeMap<String, Garment>,
 }
 use crate::character_capture::outfit::{self, Attachment as Garment};
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(super) enum Pick {
+    Remove(ItemId),
+    Dequip,
+}
+
 pub(super) struct Portrait {
+    authored: bool,
     held: Option<InspectParts>,
     icons: Option<icons::Sheet>,
     pub(super) ground_models: Option<crate::renderer::GroundModels>,
@@ -109,6 +118,7 @@ impl Portrait {
         catalog: &Catalog,
         equipment: Option<(crate::character_capture::equipment::Bank, bool)>,
     ) -> Result<Self> {
+        let authored = equipment.as_ref().is_some_and(|(bank, _)| bank.authored());
         let mut art: Art = serde_json::from_slice(&read_input(
             &path.with_file_name("dashboard.json"),
             "dashboard art",
@@ -254,6 +264,7 @@ impl Portrait {
             path,
         )?;
         Ok(Self {
+            authored,
             ground_models,
             held,
             icons,
@@ -263,14 +274,31 @@ impl Portrait {
             items,
         })
     }
-    // Use the nearest visible triangle. Empty space and bare skin must not
-    // remove an attachment behind the player. Called only on a left press.
-    pub fn pick(&self, p: &Panel, point: [f32; 2]) -> Option<ItemId> {
-        if !p.show_outfit {
-            return None;
-        }
-        let equipped = p.equipped();
+    pub(super) fn pick(&self, p: &Panel, point: [f32; 2]) -> Option<Pick> {
+        use crate::character_capture::equipment::picking::{Target, nearest};
         let ray = camera(p.layout.portrait(), p)?.ray(point.into())?;
+        if !self.authored {
+            return self.legacy_pick(p, ray).map(Pick::Remove);
+        }
+        let worn = |kind| {
+            p.state
+                .worn()
+                .find_map(|(i, _)| (i.kind == kind).then_some(i.id))
+        };
+        let icon = match nearest(&self.body.hits, ray, |kind| worn(kind).is_some())? {
+            Target::Block => return None,
+            Target::Item => return Some(Pick::Dequip),
+            Target::Worn(k) => return worn(k).map(Pick::Remove),
+            Target::Shirt => Icon::Shirt,
+            Target::Pants => Icon::Pants,
+        };
+        p.state
+            .worn()
+            .find_map(|(i, _)| (p.catalog[&i.kind].icon == icon).then_some(Pick::Remove(i.id)))
+    }
+
+    fn legacy_pick(&self, p: &Panel, ray: Ray) -> Option<ItemId> {
+        let equipped = p.equipped();
         let mut nearest = 8.;
         let mut hit = None;
         let mut test = |vertices: &[[f32; 3]], indices: &[u32], icon: Option<Icon>| {
@@ -321,8 +349,7 @@ impl Portrait {
         self.art.regions[name]
     }
     pub fn draw(&self, list: &mut Vec<[u32; 32]>, theme: &Theme, r: Rect, p: &Panel, face: usize) {
-        let flags =
-            |icon| p.show_outfit && p.state.worn().any(|(i, _)| p.catalog[&i.kind].icon == icon);
+        let flags = |icon| p.state.worn().any(|(i, _)| p.catalog[&i.kind].icon == icon);
         let layer = |icon, name| {
             if flags(icon) {
                 self.region(name)
@@ -433,12 +460,26 @@ impl Portrait {
     }
 }
 
+impl Panel {
+    // The internal image can extend past the left and right panel edges.
+    // Use the entire square for the ray even when another widget clips it.
+    pub(super) fn on_image(&self, c: [f32; 2]) -> bool {
+        if !(0. ..self.layout.size[0]).contains(&c[0]) || self.layout.covers_image(c) {
+            return false;
+        }
+        let Some(cam) = camera(self.layout.portrait(), self) else {
+            return false;
+        };
+        let [x, y, w, h] = cam.square();
+        (x..x + w).contains(&c[0]) && (y..y + h).contains(&c[1])
+    }
+}
+
 fn camera(r: Rect, p: &Panel) -> Option<Camera> {
     Camera::new([r.x, r.y, r.width, r.height], p.yaw, p.inspect_height, true)
 }
 
-// Until the authored Inspect colliders are installed this is the clothing
-// mesh fallback. Work in model space so a triangle crossing the near plane
+// Profiles without Inspect boxes use their legacy clothing mesh. Work in model space so a triangle crossing the near plane
 // remains selectable and UVs have the same perspective as the rasterizer.
 fn intersect(ray: &Ray, [a, b, c]: [Vec3; 3], nearest: f32) -> Option<(f32, Vec3)> {
     let edge1 = b - a;

@@ -11,9 +11,13 @@ impl Preview {
         let mut portrait = Vec::new();
         gear.sample(&self.mesh, true, &mut hands).unwrap();
         gear.sample(&self.mesh, false, &mut body).unwrap();
-        gear.inspect(&self.mesh, &mut portrait).unwrap();
+        let mut hits = Vec::new();
+        gear.inspect(&self.mesh, &mut portrait, &mut hits).unwrap();
         let visible = &portrait.iter().find(|p| p.0 == 13).unwrap().1.vertices;
         assert_eq!(visible.len(), 234);
+        if !hits.is_empty() {
+            hits[8].assert_shell(&visible[..61]);
+        }
         assert_eq!(&hands[offset..offset + 234], visible);
         assert_eq!(&body[offset..offset + 234], visible);
         let joint = self.mesh.joint_in_mesh(29).unwrap();
@@ -74,6 +78,8 @@ impl Preview {
         assert_eq!(upload.uv.len(), upload.table_bytes + (tail + all) * stride);
         let mut allocation = None;
         let mut display = Vec::new();
+        let mut hits = Vec::new();
+        let mut hit_alloc = None;
         let mut tick = 0;
         let every = gear.models.iter().map(|m| m.kind).collect::<Vec<_>>();
         let mut scratch = None;
@@ -117,7 +123,14 @@ impl Preview {
                 }
             }
             assert_eq!(slot.map(|s| outfit.gear.models[s].kind), held.map(|p| p.1));
-            outfit.gear.inspect(&self.mesh, &mut display).unwrap();
+            outfit
+                .gear
+                .inspect(&self.mesh, &mut display, &mut hits)
+                .unwrap();
+            if !hits.is_empty() {
+                assert_eq!(hits.len(), 8 + display.len());
+                assert_eq!(*hit_alloc.get_or_insert(hits.as_ptr()), hits.as_ptr());
+            }
             // The sweep includes a third copy of the holstered weapon.
             // Only a matching instance leaves its slot.
             let stowed = loadout.weapons.iter().filter(|w| **w != held).count();

@@ -29,7 +29,7 @@ fn exercise(dir: &Path, backend: &str) {
         r.finish_character().unwrap();
         n += 1;
     });
-    assert_eq!(n, 9);
+    assert_eq!(n, 11);
     renderer.remove_character().unwrap();
     drop(renderer);
     drop(window);
@@ -41,7 +41,8 @@ fn verify(dir: &Path, _: &str) {
     let mut portraits = Vec::new();
     let mut controls = Vec::new();
     let mut sliders = Vec::new();
-    for i in 0..9 {
+    let mut last_pose = Vec::new();
+    for i in 0..11 {
         let file = File::open(dir.join(format!("inspect-{i}.png"))).unwrap();
         assert!(file.metadata().unwrap().len() < 8 * 1024 * 1024);
         let mut reader = png::Decoder::new(std::io::BufReader::new(file))
@@ -54,6 +55,46 @@ fn verify(dir: &Path, _: &str) {
         assert_eq!(frame.buffer_size(), pixels.len());
         assert_eq!(frame.color_type, png::ColorType::Rgba);
         reader.finish().unwrap();
+        if i == 8 {
+            last_pose = pixels.clone();
+        } else if i == 9 {
+            // Pixels far from the card on the tab bar and character both
+            // dim, and the card adds visible pixels in the right column.
+            let mut darker = [0; 2];
+            let mut lighter = 0;
+            for (index, (pixel, before)) in pixels
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(last_pose.as_chunks::<4>().0)
+                .enumerate()
+            {
+                let x = index % SIZE[0] as usize;
+                let y = index / SIZE[0] as usize;
+                if x < 220 && before[2].saturating_sub(pixel[2]) > 8 {
+                    if (10..60).contains(&y) {
+                        darker[0] += 1;
+                    }
+                    if (140..590).contains(&y) {
+                        darker[1] += 1;
+                    }
+                }
+                if x > 440 && pixel[1].saturating_sub(before[1]) > 25 {
+                    lighter += 1;
+                }
+            }
+            assert!(
+                darker[0] > 100 && darker[1] > 1000 && lighter > 100,
+                "card backdrop {darker:?} highlights {lighter}"
+            );
+            continue;
+        } else if i == 10 {
+            assert!(
+                pixels == last_pose,
+                "dismissal must restore the exact previous frame"
+            );
+            continue;
+        }
         let crop = |x: usize, y: usize, w: usize, h: usize| {
             let stride = SIZE[0] as usize * 4;
             let data: Vec<_> = pixels

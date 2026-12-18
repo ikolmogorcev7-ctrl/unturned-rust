@@ -196,6 +196,39 @@ pub(crate) fn inspect_can(r: &mut Renderer, mut capture: impl FnMut(&mut Rendere
             capture(r);
             frames += 1;
         }
+        if done {
+            // Hold the final pose while opening a real item card and
+            // dismissing it over the portrait. The same press must never
+            // reach the clothing underneath the full-screen backdrop.
+            use winit::event::MouseButton::{Left, Right};
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            let rev = p.state.revision();
+            let item = p
+                .state
+                .items()
+                .iter()
+                .find(|i| i.kind == 14 && i.place.is_some_and(|s| s.page == 2))
+                .unwrap();
+            let id = item.id;
+            let b = p.layout.item(*item, &p.catalog).unwrap();
+            p.cursor = Some([b.x + 6., b.y + 6.]);
+            p.mouse(Right, true);
+            p.mouse(Right, false);
+            assert_eq!(p.context.unwrap().0, id);
+            p.cursor = None;
+            assert!(d.draw(r, &mut menu, preview.face_index(), None));
+            capture(r);
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            p.cursor = Some([225., 365.]);
+            p.mouse(Left, true);
+            p.mouse(Left, false);
+            assert!(p.context.is_none());
+            assert_eq!(p.state.revision(), rev);
+            p.cursor = None;
+            assert!(d.draw(r, &mut menu, preview.face_index(), None));
+            capture(r);
+            frames += 2;
+        }
     }
-    assert_eq!(frames, 9);
+    assert_eq!(frames, 11);
 }

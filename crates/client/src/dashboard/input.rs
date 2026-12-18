@@ -100,23 +100,74 @@ impl Panel {
             }
         }
         if let Some(d) = self.stop_drag() {
-            if self
-                .inventory_cursor()
-                .is_some_and(|c| self.layout.portrait().contains(c))
-            {
-                self.apply(d.revision, Action::Wear(d.id));
-            } else if let Some((p, _)) = target {
+            if let Some((p, _)) = target {
                 self.apply(d.revision, Action::Move(d.id, p));
             } else {
                 self.notice = Some("Move cancelled");
             }
         }
     }
+    // PlayerDashboardInventoryUI.checkAction operates on the original item
+    // and page. A drag onto the image never performs the collider query.
+    fn inspect_drag(&mut self, drag: Drag) {
+        if drag.revision != self.state.revision() {
+            return;
+        }
+        let Some(item) = self.state.item(drag.id) else {
+            return;
+        };
+        let Some(place) = item.place else { return };
+        let entry = &self.catalog[&item.kind];
+        if place.page == self.state.nearby().page {
+            self.apply(drag.revision, self.quick_transfer(drag.id));
+        } else if entry.definition.storage.is_some() {
+            self.apply(drag.revision, Action::Wear(drag.id));
+        } else if entry.details.usable {
+            if self.quick.selected == Some(drag.id) {
+                if self.in_hand == Some(drag.id) && self.equip_complete && !self.changing {
+                    self.quick.selected = None;
+                }
+                return;
+            }
+            if !entry.definition.slot.allows(place.page) {
+                self.apply(drag.revision, Action::SlotWeapon(drag.id));
+                if self.state.revision() == drag.revision {
+                    return;
+                }
+            }
+            self.quick.selected = Some(drag.id);
+            self.set_mode(Mode::Closed);
+        }
+    }
+
+    fn inspect_click(&mut self) {
+        let Some(c) = self.inventory_cursor() else {
+            return;
+        };
+        if self.context.is_some() || self.using.is_some() || !self.on_image(c) {
+            return;
+        }
+        if let Some(drag) = self.stop_drag() {
+            self.inspect_drag(drag);
+        } else if let Some(action) = self.portrait.as_ref().and_then(|model| model.pick(self, c)) {
+            match action {
+                portrait::Pick::Remove(id) => self.apply(self.state.revision(), Action::Remove(id)),
+                portrait::Pick::Dequip => self.quick.selected = None,
+            }
+        }
+    }
+
     pub(super) fn mouse(&mut self, button: MouseButton, pressed: bool) {
         self.dirty = true;
-        if button == MouseButton::Left && !pressed {
-            self.rotating = false;
-            self.scrolling = None;
+        if button == MouseButton::Left {
+            let click = std::mem::take(&mut self.inspect_pressed);
+            if !pressed {
+                self.rotating = false;
+                self.scrolling = None;
+                if click {
+                    self.inspect_click();
+                }
+            }
         }
         let Some(c) = self.cursor else { return };
         if self.mode == Mode::Chat {
@@ -130,21 +181,19 @@ impl Panel {
             }
             return;
         }
-        // A release never commits a move. The second press selects the destination.
+        // Grid moves use the second press. The image uses uGUI OnPointerClick.
         if !pressed {
             return;
         }
-        // The card is drawn over the tab bar for items in the first row.
-        // Consume a hit in that layer before testing controls behind it.
-        if let Some((id, pos)) = self.context
-            && let Some(local) = self.inventory_cursor()
-            && self.selection_card(id, pos).panel.contains(local)
-        {
-            self.context = None;
+        // Both the card and its backdrop belong to the outer player UI.
+        if !matches!(button, MouseButton::Left | MouseButton::Right) {
+            return;
+        }
+        if let Some((id, pos)) = self.context.take() {
             self.item_hint = None;
             self.notice = None;
-            if button == MouseButton::Left {
-                self.card_click(id, pos, local);
+            if button == MouseButton::Left && self.selection_card(id, pos).panel.contains(c) {
+                self.card_click(id, pos, c);
             }
             return;
         }
@@ -155,14 +204,12 @@ impl Panel {
             self.select(index);
             return;
         }
+        let screen = c;
         let Some(c) = self.inventory_cursor() else {
             return;
         };
         self.notice = None;
         self.item_hint = None;
-        if self.context.take().is_some() {
-            return;
-        }
         if button == MouseButton::Left
             && let Some(b) = (0..self.layout.limit.len())
                 .filter_map(|column| self.layout.scrollbar(column))
@@ -177,6 +224,10 @@ impl Panel {
             self.move_slider();
             return;
         }
+        if self.on_image(c) {
+            self.inspect_pressed = button == MouseButton::Left;
+            return;
+        }
         if self.drag.is_some() {
             if button == MouseButton::Left {
                 self.finish_drag();
@@ -186,20 +237,19 @@ impl Panel {
             return;
         }
         if button == MouseButton::Left && self.layout.accessory(0).contains(c) {
-            self.show_outfit = !self.show_outfit;
-        } else if button == MouseButton::Left && self.layout.slider().contains(c) {
+            // COSMETIC switches visual overrides. With no override the real
+            // clothing stays present, including its colliders.
+            return;
+        }
+        if button == MouseButton::Left && self.layout.slider().contains(c) {
             self.rotating = true;
             self.turn_character();
-        } else if button == MouseButton::Left && self.layout.portrait().contains(c) {
-            if let Some(id) = self.portrait.as_ref().and_then(|model| model.pick(self, c)) {
-                self.apply(self.state.revision(), Action::Remove(id));
-            }
         } else if let Some(id) = self.hover() {
             if button == MouseButton::Left && self.control {
                 let action = self.quick_transfer(id);
                 self.apply(self.state.revision(), action);
             } else if button == MouseButton::Right {
-                self.context = Some((id, c));
+                self.context = Some((id, screen));
             } else if button == MouseButton::Left {
                 let item = self.state.item(id).unwrap();
                 let r = self.layout.item(item, &self.catalog).unwrap();
@@ -319,6 +369,7 @@ impl App {
             }
             WindowEvent::CursorLeft { .. } if open => {
                 panel.cursor = None;
+                panel.inspect_pressed = false;
                 panel.item_hint = None;
                 panel.rotating = false;
                 panel.scrolling = None;

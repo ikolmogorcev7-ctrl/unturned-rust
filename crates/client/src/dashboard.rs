@@ -290,7 +290,8 @@ struct Panel {
     pro_badge: bool,
     skillset: Option<String>,
 
-    show_outfit: bool,
+    inspect_pressed: bool,
+    equip_complete: bool,
     turntable: f32,
     yaw: f32,
     inspect_height: f32,
@@ -333,7 +334,8 @@ impl Panel {
             pro_badge: false,
             skillset: None,
 
-            show_outfit: true,
+            inspect_pressed: false,
+            equip_complete: false,
             turntable: 0.,
             yaw: 0.,
             inspect_height: 0.,
@@ -399,6 +401,7 @@ impl Panel {
         }
         self.rotating = false;
         self.scrolling = None;
+        self.inspect_pressed = false;
         if mode == Mode::Inventory && self.mode != Mode::Inventory {
             self.layout.rebuild(&self.state);
         }
@@ -772,7 +775,12 @@ impl Dashboard {
                         1024 * 1024,
                         Some(parse_generation(&key)?),
                     )?)?;
-                if db
+                if !db.supports_clothing(|k| {
+                    panel
+                        .catalog
+                        .get(&k)
+                        .is_some_and(|e| e.definition.storage.is_some())
+                }) || db
                     .models
                     .iter()
                     .any(|m| !panel.catalog.get(&m.kind).is_some_and(|e| e.details.usable))
@@ -927,6 +935,9 @@ impl Dashboard {
             }
             self.equipped_revision = Some((panel.state.revision(), panel.quick.selected));
         }
+        if let Some((panel, _)) = self.active.as_deref_mut() {
+            panel.equip_complete = self.primary.ready(life);
+        }
         Ok(())
     }
     pub fn inventory_open(&self) -> bool {
@@ -941,6 +952,7 @@ impl Dashboard {
     }
     pub fn resize(&mut self, size: [u32; 2], scale: f32) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
+            panel.inspect_pressed = false;
             panel.rotating = false;
             panel.scrolling = None;
             panel.layout = Layout::new(size, scale, &panel.state);

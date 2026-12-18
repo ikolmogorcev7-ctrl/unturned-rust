@@ -128,6 +128,16 @@ impl HeldItem {
     /// the selected hook. Fractional ticks use the same 60 Hz clock as hands.
     /// No state is carried across calls. Errors leave the entire slice intact.
     pub fn sample(&self, action: Action, tick60: f64, out: &mut [[f32; 3]]) -> Result<()> {
+        self.sample_with_root(action, tick60, out).map(|_| ())
+    }
+
+    /// The Inspect box follows exactly the same sampled root as its visible parts.
+    pub(crate) fn sample_with_root(
+        &self,
+        action: Action,
+        tick60: f64,
+        out: &mut [[f32; 3]],
+    ) -> Result<Mat4> {
         require(
             tick60.is_finite() && out.len() == self.vertex_count(),
             "held sample time or output size",
@@ -156,6 +166,6 @@ impl HeldItem {
                 *dst = matrix.transform_point3((*src).into()).to_array();
             }
         }
-        Ok(())
+        Ok(pose[0])
     }
 }

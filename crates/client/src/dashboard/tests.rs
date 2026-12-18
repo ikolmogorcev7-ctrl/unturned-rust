@@ -267,7 +267,7 @@ fn animation_finishes_and_becomes_idle_at_multiple_frame_rates() {
 }
 
 #[test]
-fn clothing_drops_on_character_from_hands_and_nearby_only_on_second_press() {
+fn clothing_drag_uses_the_source_on_second_click() {
     for nearby in [false, true] {
         let mut p = panel();
         p.cursor = Some([520., 358.]);
@@ -285,6 +285,8 @@ fn clothing_drops_on_character_from_hands_and_nearby_only_on_second_press() {
         p.mouse(Left, false);
         assert_eq!(p.state.revision(), rev);
         p.mouse(Left, true);
+        assert_eq!(p.state.revision(), rev);
+        p.mouse(Left, false);
         assert_eq!(p.state.revision(), rev + 1);
         assert!(p.state.item(3).unwrap().place.is_none());
         assert!(p.drag.is_none());
@@ -292,11 +294,12 @@ fn clothing_drops_on_character_from_hands_and_nearby_only_on_second_press() {
 }
 
 #[test]
-fn non_clothing_cannot_be_equipped_on_the_portrait() {
+fn unusable_inventory_item_on_portrait_is_not_dropped() {
     let mut p = panel();
     let before = p.state.clone();
     press(&mut p, 465., 175.);
     press(&mut p, 201., 402.);
+    p.mouse(Left, false);
     assert_eq!(p.state, before);
     assert!(p.drag.is_none());
 }
@@ -640,7 +643,7 @@ fn full_event_is_bottom_center_for_two_seconds_and_survives_close() {
 }
 
 #[test]
-fn card_covers_tab_hits_but_leaves_exposed_tabs_operable() {
+fn card_and_backdrop_both_intercept_tabs_until_dismissed() {
     let mut p = panel();
     p.layout = Layout::new([1280, 720], 1., &p.state);
     p.cursor = Some([612., 175.]);
@@ -655,9 +658,12 @@ fn card_covers_tab_hits_but_leaves_exposed_tabs_operable() {
     assert_eq!(p.mode, Mode::Inventory);
     p.cursor = Some(origin);
     p.mouse(Right, true);
+    // The full-screen outsideSelectionInvisibleButton dismisses the card.
+    press(&mut p, 1140., 35.);
+    assert_eq!(p.motion.selected, 0);
+    assert!(p.context.is_none());
     press(&mut p, 1140., 35.);
     assert_eq!(p.motion.selected, 3);
-    assert!(p.context.is_none());
 }
 
 #[test]
@@ -1267,4 +1273,67 @@ fn explicit_and_saved_rolls_survive_failed_pickup_then_drop_and_reacquire() {
             assert_eq!(p.state.ground_item(id).unwrap().quality, quality);
         }
     }
+}
+
+#[test]
+fn inspect_image_uses_full_square_and_respects_scroll_content_and_card() {
+    let mut p = panel();
+    for (width, h, s) in [
+        (3440, 1440, 1.),
+        (1920, 1080, 1.),
+        (1440, 810, 1.),
+        (2880, 1620, 2.),
+    ] {
+        p.layout = Layout::new([width, h], s, &p.state);
+        let side = (h as f32 - 360. * s).min(820. * s);
+        let x = 225. * s;
+        let y = 0.5 * (h as f32 - side) - 40. * s;
+        assert!(p.on_image([x, y]));
+        assert!(!p.on_image([x, y - 0.1]));
+        assert!(!p.on_image([x, y + side]));
+        assert!(p.on_image([439.9 * s, y]));
+        assert!(!p.on_image([440. * s, y]));
+    }
+    p.layout = Layout::new([3440, 1440], 1., &p.state);
+    // Hand page only, no worn bag. Content ends at 80+70+150+30.
+    p.apply(0, Action::Remove(3));
+    assert!(!p.on_image([451., 329.]));
+    assert!(p.on_image([451., 330.]));
+    assert!(!p.on_image([635., 330.]));
+    p.context = Some((1, [450., 175.]));
+    press(&mut p, 200., 400.);
+    assert!(p.context.is_none() && !p.inspect_pressed);
+}
+
+#[test]
+fn drag_to_empty_image_takes_equips_and_dequips_only_after_equip() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    let drag = |p: &mut Panel| {
+        let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
+        press(p, r.x + 6., r.y + 6.);
+        assert_eq!(p.drag.unwrap().id, 2);
+        press(p, 200., 400.);
+        p.mouse(Left, false);
+        assert!(p.drag.is_none());
+    };
+    drag(&mut p);
+    assert_eq!(p.quick.selected, Some(2));
+    assert!(p.mode == Mode::Closed);
+    p.set_mode(Mode::Inventory);
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(1), true);
+    p.in_hand = Some(2);
+    drag(&mut p);
+    assert_eq!(p.quick.selected, Some(2));
+    p.equip_complete = true;
+    drag(&mut p);
+    assert_eq!(p.quick.selected, None);
+    assert!(p.mode == Mode::Inventory);
+    p.in_hand = None;
+    p.apply(p.state.revision(), Action::Transfer(2, 8));
+    drag(&mut p);
+    assert_ne!(p.state.item(2).unwrap().place.unwrap().page, 8);
+    assert_eq!(p.quick.selected, Some(2));
+    assert!(p.mode == Mode::Inventory);
 }

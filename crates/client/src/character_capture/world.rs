@@ -185,6 +185,7 @@ pub(crate) struct InspectMesh {
     pub indices: Vec<u32>,
     pub spine: Affine,
     pub equipment: Vec<(u16, outfit::Attachment)>,
+    pub hits: Vec<super::equipment::picking::Collider>,
 }
 impl Preview {
     pub(crate) fn prepare_outfit(
@@ -303,7 +304,8 @@ impl Preview {
                 *point = outfit::place(body.spine, v)?;
             }
         }
-        o.gear.inspect(&self.mesh, &mut body.equipment)
+        o.gear
+            .inspect(&self.mesh, &mut body.equipment, &mut body.hits)
     }
 
     pub(crate) fn inspect_mesh(&mut self) -> Result<InspectMesh> {
@@ -326,6 +328,7 @@ impl Preview {
             indices: self.mesh.indices_mut().to_vec(),
             spine: self.mesh.inspect_anchor()?,
             equipment: Vec::new(),
+            hits: Vec::new(),
         })
     }
     pub(crate) fn check_window(window: &winit::window::Window) -> Result<()> {
