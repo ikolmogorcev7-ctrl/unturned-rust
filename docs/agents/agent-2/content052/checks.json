@@ -1,0 +1,197 @@
+{
+  "task": "CONTENT-052",
+  "base": "5c490a9bdcbbb5978681d149a8e5c5c8055eaf365b200c4c19b6de1a2d35d4b1",
+  "scope": "offline-asset-metadata-and-audio-verification",
+  "source": {
+    "bundle_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "manifest_sha256": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193",
+    "catalog_sha256": "f0545516c739dc4c7801c731724961ab3b37b774ec796e284951d816c0b336b9",
+    "prior_audio_sha256": "4df118d28c379ed18d0ab1336acecabb6e36a3434a1c7d118ba671ccf8976cbd",
+    "release_sha256": "e9ebef128339927da4adcfd890d032d209716298a94e27918610c7e6363377c9",
+    "release_pcm_sha256": "55781a1acdda4fca46ab0e9c882756368f5416d4a352340756fbbe34868e3fec",
+    "decoder": "libsndfile-1.2.2",
+    "decoder_sha256": "22518c16f9d13eda5ae5adf999c4740d7d16cc2d6b178b36dd4ac2f759a38559",
+    "python": "3.13.14"
+  },
+  "profiles": {
+    "prior": 19,
+    "catalog": 169,
+    "overlap": [
+      13,
+      14,
+      15,
+      95,
+      337,
+      462,
+      463
+    ],
+    "union": 181,
+    "legacy_profiles_checked": 2,
+    "legacy_prefix_bytes": 13194960,
+    "legacy_prefix_preserved": true,
+    "legacy_clips": 87,
+    "legacy_definitions": 18,
+    "fracture_definition": 17,
+    "fracture_clip": 86
+  },
+  "events": {
+    "Inventory": {
+      "applicable": 181,
+      "bound": 181
+    },
+    "World": {
+      "applicable": 181,
+      "bound": 181
+    },
+    "Equip": {
+      "applicable": 178,
+      "bound": 0
+    },
+    "Wear": {
+      "applicable": 4,
+      "bound": 4
+    },
+    "Use": {
+      "applicable": 171,
+      "bound": 171
+    },
+    "Aid": {
+      "applicable": 15,
+      "bound": 15
+    },
+    "Refill": {
+      "applicable": 4,
+      "bound": 0
+    }
+  },
+  "use_fixed_pitch": 67,
+  "gain_one": [
+    28,
+    259,
+    337,
+    481,
+    482,
+    483
+  ],
+  "use_tails_at_nominal_pitch": 72,
+  "aid_tails_at_nominal_pitch": 5,
+  "movement": {
+    "clips": 366,
+    "bytes": 28994260,
+    "sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "shared_source_count": 0
+  },
+  "full": {
+    "clips": 127,
+    "items": 181,
+    "definitions": 58,
+    "slots": 127,
+    "pcm_bytes": 43391936,
+    "resident_sample_bytes": 43391936,
+    "raw_plus_decoded_sample_bytes": 86783872,
+    "manifest_bytes": 21345,
+    "movement_plus_items_clips": 493,
+    "movement_plus_items_sample_bytes": 72386196,
+    "over_item_bytes": 26614720,
+    "over_clip_bank_bytes": 9837504,
+    "over_10s": [
+      104,
+      110
+    ],
+    "reachable_definitions": 58,
+    "reachable_clips": 127,
+    "peak_abs": 1.0604581832885742,
+    "unique_pcm_bodies": 116
+  },
+  "compact": {
+    "clips": 116,
+    "items": 181,
+    "definitions": 58,
+    "slots": 127,
+    "pcm_bytes": 38853056,
+    "resident_sample_bytes": 38853056,
+    "raw_plus_decoded_sample_bytes": 77706112,
+    "manifest_bytes": 20789,
+    "movement_plus_items_clips": 482,
+    "movement_plus_items_sample_bytes": 67847316,
+    "over_item_bytes": 22075840,
+    "over_clip_bank_bytes": 5298624,
+    "over_10s": [
+      104,
+      110
+    ],
+    "reachable_definitions": 58,
+    "reachable_clips": 116,
+    "peak_abs": 1.0604581832885742,
+    "unique_pcm_bodies": 116
+  },
+  "saved_bytes": 4538880,
+  "limits": {
+    "item_bytes": 16777216,
+    "extra_bank_bytes": 33554432,
+    "seconds": 10,
+    "clips": 128,
+    "combined_clips": 512,
+    "items": 256,
+    "definitions": 256,
+    "manifest_bytes": 262144,
+    "slots_per_definition": 128
+  },
+  "validation": {
+    "source_path_ids": 127,
+    "event_checks": 1267,
+    "negative_rejected": 60,
+    "regenerated_equal": 5,
+    "null_repeat_synthetic": true,
+    "independent_reads": 127,
+    "builder_peak_working_set_bytes": [
+      3125932032,
+      3218866176
+    ],
+    "long_source_frames": 495360,
+    "long_source_rate": 44100,
+    "format_schema": 1,
+    "current_runtime_compatible": false,
+    "played": false,
+    "game_started": false,
+    "assets_committed": false
+  },
+  "local_files": {
+    "interactions.json": {
+      "bytes": 21345,
+      "sha256": "ee6c4112129f0c1ccefd357fac29dfd47704d63b82223781a3f0a2933a574b61"
+    },
+    "interactions.pcm": {
+      "bytes": 43391936,
+      "sha256": "fe373bba3ab625d1bdceaf90332baf29748b627624e3decde39acfbaf8edf29a"
+    },
+    "compact/interactions.json": {
+      "bytes": 20789,
+      "sha256": "0fc176abb64f746b518c50bf6b64bb3dba8187916356f89f13476e6e4283e4d6"
+    },
+    "compact/interactions.pcm": {
+      "bytes": 38853056,
+      "sha256": "c41642e68d40186de29aa5a1ab593126739cf89e9845118d470291e7819b3ebb"
+    },
+    "events.json": {
+      "bytes": 418614,
+      "sha256": "8a1f7745e8be96e7b5476003aa2b0797544992af7211f1369fd01f65af7f36b8"
+    },
+    "audit.json": {
+      "bytes": 2782,
+      "sha256": "b82bfdce303dfd16e9524ea5c07051ec156c8a80e2074bea3b785c012a05d2c5"
+    },
+    "recheck.ps1": {
+      "bytes": 1605,
+      "sha256": "2d58c55f8c4a9f1990eb61cb43a20fea382aecf3cda9c68abb28c120bdee1ee9"
+    },
+    "make.py": {
+      "bytes": 25997,
+      "sha256": "91d341eb7fcf971243d4aba7cc3fd20372d3b9dbbe2edfe747e862ed21ad13cf"
+    },
+    "audit.py": {
+      "bytes": 15184,
+      "sha256": "a5683552080234032121338660e44ff18ab6e49ee965e7b42d4ec80541073237"
+    }
+  }
+}
