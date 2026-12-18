@@ -554,46 +554,6 @@ impl Inventory {
         })
     }
 
-    /// Consume exactly the carried instance whose action started earlier.
-    /// Unrelated pickup revisions cannot redirect this to another copy.
-    /// PlayerEquipment.use then finds the first matching carried item by
-    /// page and inventory order and moves it to the vacated cell, keeping
-    /// the spent item's rotation. Ground items are outside the search.
-    pub fn consume(
-        &mut self,
-        id: ItemId,
-        kind: DefinitionId,
-    ) -> Result<(Item, Option<ItemId>), Reject> {
-        let idx = self.index(id)?;
-        let item = self.items[idx];
-        if item.kind != kind
-            || self.definitions[&item.kind].flask.is_some()
-            || !item
-                .place
-                .is_some_and(|p| p.page >= 2 && p.page != self.nearby.page)
-        {
-            return Err(Reject::InvalidData);
-        }
-        let next = self.next_revision(self.revision)?;
-        self.items.remove(idx);
-        let replacement = self
-            .items
-            .iter_mut()
-            .filter(|other| {
-                other.kind == kind
-                    && other
-                        .place
-                        .is_some_and(|p| p.page >= 2 && p.page != self.nearby.page)
-            })
-            .min_by_key(|other| other.place.map(|p| p.page))
-            .map(|other| {
-                other.place = item.place;
-                other.id
-            });
-        self.revision = next;
-        Ok((item, replacement))
-    }
-
     /// Validate first. An identical placement is an acknowledged no-op.
     pub fn apply(&mut self, expected: u64, action: Action) -> Result<ItemId, Reject> {
         let next = self.next_revision(expected)?;
@@ -665,6 +625,8 @@ impl Inventory {
     }
 }
 
+mod consume;
+pub use consume::Consumption;
 mod ground;
 use ground::GroundSlots;
 #[cfg(test)]

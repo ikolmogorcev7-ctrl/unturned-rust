@@ -41,7 +41,7 @@ impl Inventory {
         Ok(id)
     }
 
-    fn is_ground(&self, item: &Item) -> bool {
+    pub(super) fn is_ground(&self, item: &Item) -> bool {
         item.place.is_some_and(|p| p.page == self.nearby.page)
     }
 
