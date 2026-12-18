@@ -85,3 +85,33 @@ fn compare_immediate_effects_to_local_catalog() {
     assert_eq!(count, ids.len() * 16);
     println!("{} items, {count} cases", ids.len());
 }
+
+#[test]
+#[ignore = "set NATIVE_CONSUMABLES to the directory containing catalog.json"]
+fn compare_input_periods_to_local_clip_times() {
+    let dir = std::path::PathBuf::from(std::env::var_os("NATIVE_CONSUMABLES").unwrap());
+    let catalog: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("catalog.json")).unwrap()).unwrap();
+    let mut count = 0;
+    for item in catalog["items"].as_array().unwrap() {
+        for (action, clip) in item["animations"].as_object().unwrap() {
+            if !clip["enabled"].as_bool().unwrap() {
+                continue;
+            }
+            let seconds = clip["seconds"].as_f64().unwrap() as f32;
+            let ticks = u32::try_from(clip["ticks60"].as_u64().unwrap()).unwrap();
+            let (expected, actual) = match action.as_str() {
+                "Equip" => ((seconds / 0.08).ceil() as u64, Life::equip_frames(ticks)),
+                "Use" | "Aid" | "Refill" => {
+                    let frames = (1..=1024).find(|n| *n as f32 * 0.08 > seconds).unwrap();
+                    (frames, Life::use_frames(ticks))
+                }
+                _ => panic!("Unknown action {action}"),
+            };
+            assert_eq!(actual, expected, "{} {action}", item["id"]);
+            count += 1;
+        }
+    }
+    assert!(count > 0);
+    println!("{count} enabled actions checked against f32 clip durations");
+}

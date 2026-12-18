@@ -24,14 +24,13 @@ pub(super) struct Treatment {
 pub(super) struct Use {
     id: ItemId,
     kind: DefinitionId,
-    started: u64,
-    duration: u32,
+    finish_frame: u64,
     changes: Consumable,
     fixed_pitch: bool,
 }
 
 impl Panel {
-    fn treatment(&self, tick: u64) -> Option<(Use, &str)> {
+    fn treatment(&self, frame: u64) -> Option<(Use, &str)> {
         if self.mode != Mode::Closed || self.changing || self.climbing || self.using.is_some() {
             return None;
         }
@@ -44,8 +43,7 @@ impl Panel {
         let action = Use {
             id: item.id,
             kind: item.kind,
-            started: tick,
-            duration: t.ticks,
+            finish_frame: frame.saturating_add(Life::use_frames(t.ticks)),
             fixed_pitch: t.fixed_pitch,
             changes: Consumable {
                 health: d.health,
@@ -72,14 +70,11 @@ impl Panel {
         );
     }
 
-    fn advance_use(&mut self, life: &mut Life, tick: u64) {
+    fn advance_use(&mut self, life: &mut Life) {
         let Some(action) = self.using else { return };
         let current = self.quick.selected == Some(action.id) && self.in_hand == Some(action.id);
         let valid = current && life.alive() && !self.climbing;
-        if valid
-            && (!life.equipment_frame()
-                || tick.saturating_sub(action.started) <= u64::from(action.duration))
-        {
+        if valid && (!life.equipment_frame() || life.input_frame() < action.finish_frame) {
             return;
         }
         self.using = None;
@@ -103,19 +98,74 @@ impl Panel {
     }
 }
 
-impl Dashboard {
-    pub fn primary(
-        &mut self,
-        preview: &mut crate::Preview,
-        tick: u64,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some((panel, _)) = self.active.as_deref_mut()
-            && let Some((action, name)) = panel.treatment(tick)
-            && preview.use_held(name, tick)?
-        {
-            panel.start_use(action);
+// PlayerEquipment.cs 3086–3152, 3324–3353. A short press between input
+// frames is remembered only if the held instance was already usable.
+// Continuing to hold through the draw becomes a press when the gate opens.
+#[derive(Default)]
+pub(super) struct Primary {
+    held: bool,
+    pending: Option<ItemId>,
+    ready_frame: u64,
+    drawn: u64,
+}
+
+impl Primary {
+    pub(super) fn equip(&mut self, life: &Life, tick: u64, duration: Option<u32>) {
+        self.drawn = tick;
+        self.pending = None;
+        self.ready_frame = duration.map_or(u64::MAX, |ticks| {
+            life.input_frame().saturating_add(Life::equip_frames(ticks))
+        });
+    }
+
+    fn sample(&mut self, panel: &Panel, life: &Life) {
+        if self.held && life.alive() && life.input_frame() >= self.ready_frame {
+            self.pending = panel.in_hand.filter(|id| panel.quick.selected == Some(*id));
         }
+    }
+
+    fn input(&mut self, down: bool, panel: &Panel, life: &Life) {
+        self.held = down;
+        self.sample(panel, life);
+    }
+
+    fn step<E>(
+        &mut self,
+        panel: &mut Panel,
+        life: &mut Life,
+        tick: u64,
+        play: impl FnOnce(&str) -> Result<bool, E>,
+    ) -> Result<(), E> {
+        if !life.alive() {
+            *self = Self::default();
+        } else if life.equipment_frame() {
+            // Capture before resolving a previous use. A second press in
+            // the completion frame cannot spend or start its replacement.
+            if let Some(id) = self.pending.take()
+                && panel.in_hand == Some(id)
+                && tick.saturating_sub(self.drawn) >= 6 // 0.1 s, PlayerEquipment.cs 2756
+                && let Some((action, name)) = panel.treatment(life.input_frame())
+                && play(name)?
+            {
+                panel.start_use(action);
+            }
+            self.sample(panel, life);
+        }
+        panel.advance_use(life);
         Ok(())
+    }
+}
+
+impl Dashboard {
+    pub fn primary_button(&mut self, down: bool, life: &Life) {
+        if let Some((panel, _)) = self.active.as_deref() {
+            self.primary.input(down, panel, life);
+        }
+    }
+
+    pub fn cancel_primary(&mut self) {
+        self.primary.held = false;
+        self.primary.pending = None;
     }
 
     pub fn using_item(&self) -> bool {
@@ -124,10 +174,24 @@ impl Dashboard {
             .is_some_and(|(p, _)| p.using.is_some())
     }
 
-    pub fn advance_use(&mut self, life: &mut Life, tick: u64) {
-        if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.advance_use(life, tick);
+    pub fn advance_use(
+        &mut self,
+        life: &mut Life,
+        tick: u64,
+        climbing: bool,
+        preview: Option<&mut crate::Preview>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        if climbing {
+            self.cancel_primary();
         }
+        if let Some((panel, _)) = self.active.as_deref_mut() {
+            panel.climbing = climbing;
+            self.primary.step(panel, life, tick, |name| match preview {
+                Some(view) => view.use_held(name, tick),
+                None => Ok(false),
+            })?;
+        }
+        Ok(())
     }
 }
 
@@ -157,10 +221,125 @@ mod tests {
         p
     }
 
-    fn advance(p: &mut Panel, life: &mut Life, tick: u64) {
+    fn advance(p: &mut Panel, life: &mut Life) {
         life.begin_tick(PlayerInput::default(), Default::default());
         life.finish_tick(false, false, None);
-        p.advance_use(life, tick);
+        p.advance_use(life);
+    }
+
+    fn equipment_step(p: &mut Panel, life: &mut Life, input: &mut Primary, tick: u64) -> bool {
+        life.begin_tick(PlayerInput::default(), Default::default());
+        life.finish_tick(false, false, None);
+        let mut played = false;
+        input
+            .step(p, life, tick, |name| {
+                assert_eq!(name, "apply");
+                played = true;
+                Ok::<_, ()>(true)
+            })
+            .unwrap();
+        played
+    }
+
+    #[test]
+    fn held_through_draw_uses_one_input_clock_at_every_native_phase() {
+        // Equip uses >=, Use uses >. Include equality, the can, both
+        // drink clips and the two medical treatments.
+        for (draw, ready, ticks, periods) in [
+            (24, 5, 24, 6),
+            (30, 7, 322, 68),
+            (28, 6, 178, 38),
+            (28, 6, 138, 29),
+            (28, 6, 98, 21),
+        ] {
+            for offset in 0..24 {
+                let mut p = setup(false);
+                p.catalog
+                    .get_mut(&22)
+                    .unwrap()
+                    .details
+                    .treatment
+                    .as_mut()
+                    .unwrap()
+                    .ticks = ticks;
+                let mut life = Life::default();
+                for _ in 0..offset {
+                    advance(&mut p, &mut life);
+                }
+                let base = life.input_frame();
+                let mut input = Primary::default();
+                input.equip(&life, offset, Some(draw));
+                input.input(true, &p, &life);
+                let mut plays = 0;
+                let end = ready + 1 + periods;
+                for tick in offset + 1..offset + 501 {
+                    let started = equipment_step(&mut p, &mut life, &mut input, tick);
+                    let frame = life.input_frame() - base;
+                    if started {
+                        assert!(life.equipment_frame());
+                        assert_eq!(frame, ready + 1);
+                        plays += 1;
+                    }
+                    assert_eq!(p.state.item(2).is_some(), frame < end);
+                    if frame == end + 1 {
+                        break;
+                    }
+                }
+                assert_eq!(plays, 1);
+                assert_eq!(p.sounds.events.len(), 1);
+                assert_eq!(p.state.revision(), 1);
+            }
+        }
+    }
+
+    #[test]
+    fn short_tap_before_ready_is_dropped_and_a_ready_tap_waits_for_input() {
+        let mut p = setup(false);
+        let mut life = Life::default();
+        let mut input = Primary::default();
+        input.equip(&life, 0, Some(30));
+        for tick in 1..=34 {
+            if tick == 31 {
+                // Raw draw clip is over, but only six input periods passed.
+                input.input(true, &p, &life);
+                input.input(false, &p, &life);
+            }
+            assert!(!equipment_step(&mut p, &mut life, &mut input, tick));
+        }
+        assert_eq!(life.input_frame(), 7);
+        assert!(p.sounds.events.is_empty());
+        input.input(true, &p, &life);
+        input.input(false, &p, &life);
+        for tick in 35..=39 {
+            assert_eq!(
+                equipment_step(&mut p, &mut life, &mut input, tick),
+                tick == 39
+            );
+        }
+        assert!(p.using.is_some());
+        assert_eq!(p.sounds.events.len(), 1);
+    }
+
+    #[test]
+    fn pending_use_is_bound_to_the_current_instance_and_cannot_survive_death() {
+        for death in [false, true] {
+            let mut p = setup(false);
+            let mut life = Life::default();
+            let mut input = Primary::default();
+            input.input(true, &p, &life);
+            input.input(false, &p, &life);
+            if death {
+                life.damage(100, false);
+            } else {
+                p.quick.selected = None;
+            }
+            for tick in 1..=10 {
+                assert!(!equipment_step(&mut p, &mut life, &mut input, tick));
+            }
+            assert!(input.pending.is_none() && !input.held);
+            assert!(p.using.is_none() && p.sounds.events.is_empty());
+            assert!(p.state.item(2).is_some());
+        }
     }
 
     #[test]
@@ -169,25 +348,25 @@ mod tests {
             let mut p = setup(bones);
             let mut life = Life::default();
             life.hit(Hit::landing(-26.).unwrap()).unwrap();
-            let action = p.treatment(0).unwrap().0;
+            let action = p.treatment(life.input_frame()).unwrap().0;
             p.start_use(action);
             assert!(p.treatment(1).is_none());
             assert_eq!(p.sounds.events.len(), 1);
             let finish = if bones { 101 } else { 140 };
-            for tick in 1..finish {
-                advance(&mut p, &mut life, tick);
+            for _ in 1..finish {
+                advance(&mut p, &mut life);
                 assert!(life.vitals().bleeding && life.vitals().broken);
                 assert!(p.state.item(2).is_some());
             }
             let hp = life.vitals().health;
-            advance(&mut p, &mut life, finish);
+            advance(&mut p, &mut life);
             assert_eq!(life.vitals().health, if bones { 100 } else { hp + 15 });
             assert_eq!(life.vitals().broken, !bones);
             assert!(!life.vitals().bleeding);
             assert!(p.state.item(2).is_none() && p.state.item(1).is_some());
             assert!(p.quick.key(2).is_none() && p.quick.selected.is_none());
             let revision = p.state.revision();
-            p.advance_use(&mut life, finish + 1);
+            p.advance_use(&mut life);
             assert_eq!(p.state.revision(), revision);
             let input = life.begin_tick(
                 PlayerInput {
@@ -206,7 +385,7 @@ mod tests {
         for death in [true, false] {
             let mut p = setup(true);
             let mut life = Life::default();
-            let action = p.treatment(0).unwrap().0;
+            let action = p.treatment(life.input_frame()).unwrap().0;
             p.start_use(action);
             if death {
                 life.hit(Hit::new(Cause::Bullet, 100.)).unwrap();
@@ -214,7 +393,7 @@ mod tests {
                 life.damage(10, false);
                 p.quick.selected = Some(1);
             }
-            advance(&mut p, &mut life, 1);
+            advance(&mut p, &mut life);
             assert!(p.using.is_none() && p.state.item(2).is_some());
             assert_eq!(life.vitals().health, if death { 0 } else { 90 });
         }
@@ -248,18 +427,18 @@ mod tests {
             water: -80,
             ..Default::default()
         });
-        let action = p.treatment(0).unwrap().0;
+        let action = p.treatment(life.input_frame()).unwrap().0;
         p.start_use(action);
-        for tick in 1..=138 {
-            advance(&mut p, &mut life, tick);
+        for _ in 1..=138 {
+            advance(&mut p, &mut life);
         }
         assert_eq!(life.vitals().water, 20);
         life.apply(Effect {
             food: 78,
             ..Default::default()
         });
-        for tick in 139..=140 {
-            advance(&mut p, &mut life, tick);
+        for _ in 139..=140 {
+            advance(&mut p, &mut life);
         }
         let v = life.vitals();
         assert_eq!((v.food, v.water, v.immunity), (100, 22, 85));
@@ -297,10 +476,10 @@ mod tests {
         let mut life = Life::default();
         for (id, expected) in [(2, Some(6)), (6, Some(7)), (7, Some(5)), (5, None)] {
             p.in_hand = Some(id);
-            let action = p.treatment(0).unwrap().0;
+            let action = p.treatment(life.input_frame()).unwrap().0;
             p.start_use(action);
-            for tick in 1..=144 {
-                advance(&mut p, &mut life, tick);
+            for _ in 1..=144 {
+                advance(&mut p, &mut life);
             }
             assert!(p.state.item(id).is_none());
             assert_eq!(p.quick.selected, expected);
@@ -324,10 +503,10 @@ mod tests {
             broken: Some(true),
             ..Default::default()
         });
-        let action = p.treatment(0).unwrap().0;
+        let action = p.treatment(life.input_frame()).unwrap().0;
         p.start_use(action);
-        for tick in 1..=101 {
-            advance(&mut p, &mut life, tick);
+        for _ in 1..=101 {
+            advance(&mut p, &mut life);
         }
         assert!(!life.vitals().broken && p.state.item(2).is_none());
         assert_eq!(life.vitals().health, 100);

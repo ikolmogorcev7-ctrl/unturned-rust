@@ -658,6 +658,7 @@ pub(crate) struct Dashboard {
     owns_overlay: bool,
     last_hint: Option<crate::interaction::Hint>,
     equipped_revision: Option<(u64, Option<ItemId>)>,
+    primary: medical::Primary,
     inspect_tick: Option<(u64, u64, Option<ItemId>)>,
 }
 impl Dashboard {
@@ -827,6 +828,7 @@ impl Dashboard {
         &mut self,
         preview: &mut crate::Preview,
         ticks: u64,
+        life: &native_engine::life::Life,
     ) -> Result<(), Box<dyn std::error::Error>> {
         if let Some((panel, _)) = self.active.as_deref_mut()
             && panel.portrait.is_some()
@@ -855,6 +857,9 @@ impl Dashboard {
                 return Ok(());
             }
             panel.changing = false;
+            if panel.in_hand != panel.quick.selected {
+                self.primary.equip(life, ticks, preview.equip_duration());
+            }
             panel.commit_selection(Instant::now());
             if std::mem::take(&mut panel.pickup_gesture) && !panel.hands_busy() {
                 preview.pickup_gesture(ticks)?;

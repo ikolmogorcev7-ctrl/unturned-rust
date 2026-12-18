@@ -232,6 +232,8 @@ python -B tools/local-launch/test_item_colliders.py
 
 В локальном `<Port>/agents/agent-2/outputs/consumables-051/` лежат `catalog.json` (SHA-256 `f0545516c739dc4c7801c731724961ab3b37b774ec796e284951d816c0b336b9`) и `interface.json` (`b923a454648d7bbb78ae74b38bfcca1ba6642bc567db63d2f8698aa1ddf37f0f`). Найти ID в `items`, затем клип по `clips[str(path_id)]`, звуки по `sounds[audio.use]` и `inventory_audio[audio.inventory]`. Для карточки №13 использовать `by_id["13"]`, для GUID — `by_id[by_guid[guid]]`. Исключения и сценарии находятся в `exceptions.json` и `live.md`. У банки №13 модель для рук отличается от предмета на земле. Узлы и контрольные позы проверены отдельно в `<Port>/agents/agent-3/outputs/can-048/`.
 
+Для проверки тактов смотреть `PlayerInput.cs` 1571–1645, `PlayerEquipment.cs` 269–275, 1647–1649, 2631–2670, 2756, 3127–3152, 3324–3353 и `UseableConsumeable.cs` 71–82, 134–155, 495–501. Локальный `<Port>/agents/agent-1/outputs/categories-c84c6c7/measure-hand-tracks.py` перепроверяет длительности и границы каналов по каталогу и файлам `<A>/AnimationClip`. Рядом `hands-envelope.json` и `hands-scale.json`. Сравнение углов и смещений в тестовом комплекте воспроизводится через `compare-hand-tracks.py`, выход `hands-compare.json`.
+
 В SDK сверить `UseableConsumeable.cs` 399–490, `ItemConsumeableAsset.cs` 168–258 и 300, `UseableRefill.cs` 468–655 и `ItemRefillAsset.cs` 373–399. Замена предмета после использования проверяется по `PlayerEquipment.cs` 2058–2082 и `PlayerInventory.cs` 252–274, 354–388. Для предупреждения используется `<Game>/Localization/English/Player/PlayerDashboardInventory.dat`. [Результаты и границы проверки](reports/2026-12-18-consumables.md).
 
 ## Оружие, режимы и эффекты выстрела · 18 декабря 2026

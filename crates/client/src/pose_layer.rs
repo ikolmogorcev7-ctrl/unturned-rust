@@ -207,14 +207,18 @@ impl PoseLayer {
         Ok(())
     }
 
-    /// Switch both cameras to the same use clip, retaining the prop socket
-    /// and existing arm blend. Never interrupt drawing or releasing a prop.
+    /// Queried when a new instance is equipped, before any use or sprint.
+    pub(super) fn held_duration(&self) -> Option<u32> {
+        self.equipment.as_ref().map(|e| self.durations[e.slot])
+    }
+
+    /// Simulation has already checked the Equip deadline on its input clock.
+    /// Keep both cameras on one timeline without a second 60 Hz deadline.
     pub(super) fn use_held(&mut self, slot: usize, tick: u64) -> bool {
         let Some(e) = self.equipment.as_mut() else {
             return false;
         };
-        if e.release.is_some() || tick.saturating_sub(e.since) <= u64::from(self.durations[e.slot])
-        {
+        if e.release.is_some() || tick < e.since {
             return false;
         }
         e.slot = slot;

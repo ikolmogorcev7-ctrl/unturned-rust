@@ -6,6 +6,10 @@ use glam::Vec3;
 use std::path::PathBuf;
 
 fn load(profile: &str, seed: u64) -> Dashboard {
+    load_with_preview(profile, seed).0
+}
+
+fn load_with_preview(profile: &str, seed: u64) -> (Dashboard, crate::Preview) {
     let dir = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
     let mut argv = vec![
         "check".to_owned(),
@@ -32,7 +36,82 @@ fn load(profile: &str, seed: u64) -> Dashboard {
     let args = Args::try_parse_from(argv).unwrap();
     let mut preview = crate::Preview::prepare(&args).unwrap();
     let mut menu = Menu::load(&args, preview.as_mut()).unwrap();
-    Dashboard::load(&args, &mut menu, preview.as_mut()).unwrap()
+    let dashboard = Dashboard::load(&args, &mut menu, preview.as_mut()).unwrap();
+    (dashboard, preview.unwrap())
+}
+
+#[test]
+#[ignore = "requires NATIVE_INTERACTION_PROFILE with self-use clips for drinks and medicine"]
+fn local_consumable_clips_start_and_finish_on_input_frames() {
+    use native_engine::life::{Effect, Life};
+    for profile in ["inventory/inventory.json", "normal/inventory.json"] {
+        for (kind, periods, gain, healing) in [
+            (14, 38, 55, 0),
+            (462, 29, 60, 0),
+            (95, 29, 0, 15),
+            (15, 21, 0, 75),
+        ] {
+            let (mut d, mut preview) = load_with_preview(profile, 42);
+            let mut life = Life::default();
+            life.apply(Effect {
+                food: -90,
+                water: -90,
+                health: -80,
+                ..Default::default()
+            });
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            let item = *p
+                .state
+                .items()
+                .iter()
+                .find(|i| i.kind == kind && i.place.is_some_and(|place| place.page < 8))
+                .unwrap();
+            p.set_mode(Mode::Closed);
+            p.quick.selected = Some(item.id);
+            d.sync_equipment(&mut preview, 0, &life).unwrap();
+            assert_eq!(preview.equip_duration(), Some(28));
+            d.primary_button(true, &life);
+            let mut starts = Vec::new();
+            for tick in 1..=230 {
+                life.begin_tick(Default::default(), Default::default());
+                life.finish_tick(false, false, None);
+                let before = d.using_item();
+                d.advance_use(&mut life, tick, false, Some(&mut preview))
+                    .unwrap();
+                if !before && d.using_item() {
+                    starts.push(life.input_frame());
+                    d.primary_button(false, &life);
+                }
+                d.sync_equipment(&mut preview, tick, &life).unwrap();
+                preview.sample_pose(tick, 0.5).unwrap();
+                let p = &d.active.as_deref().unwrap().0;
+                let done = life.input_frame() >= 7 + periods;
+                assert_eq!(
+                    p.state.item(item.id).is_none(),
+                    done,
+                    "{profile} {kind} {tick}"
+                );
+                let restored = (gain as f32 * (f32::from(item.quality) / 100.)) as u8;
+                let v = life.vitals();
+                assert_eq!(v.water, 10 + if done { restored } else { 0 });
+                assert_eq!(v.health, 20 + if done { healing } else { 0 });
+            }
+            assert_eq!(starts, [7]);
+            let p = &d.active.as_deref().unwrap().0;
+            assert_eq!(
+                p.sounds
+                    .events
+                    .iter()
+                    .filter(|e| matches!(e.cue, Cue::Use { .. }))
+                    .count(),
+                1
+            );
+            println!(
+                "{profile} {kind} Q{} start 7 duration {periods}",
+                item.quality
+            );
+        }
+    }
 }
 
 fn sync(d: &mut Dashboard, feet: Vec3) {

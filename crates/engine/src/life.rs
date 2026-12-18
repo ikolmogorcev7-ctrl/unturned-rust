@@ -107,6 +107,10 @@ pub struct Life {
     sprinting: bool,
 }
 
+// Exact ratio between 60 Hz native steps and 80 ms PlayerInput frames.
+const NATIVE_STEP: u8 = 5;
+const INPUT_STEP: u8 = 24;
+
 fn adjust(value: &mut u8, delta: i16) {
     *value = i16::from(*value).saturating_add(delta).clamp(0, 100) as u8;
 }
@@ -180,9 +184,9 @@ impl Life {
     /// of PlayerInput.RATE. Frame zero starts at spawn. Never round to 5 ticks.
     pub fn begin_tick(&mut self, mut input: PlayerInput, environment: Environment) -> PlayerInput {
         if self.alive() {
-            self.phase += 5;
-            if self.phase >= 24 {
-                self.phase -= 24;
+            self.phase += NATIVE_STEP;
+            if self.phase >= INPUT_STEP {
+                self.phase -= INPUT_STEP;
                 self.frame += 1;
                 self.simulate(environment);
             }
@@ -215,9 +219,27 @@ impl Life {
             .is_some_and(|impact| impact.new_fracture)
     }
 
+    /// Number of completed input periods. Use relative deadlines so that the
+    /// uneven spacing of input boundaries on the 60 Hz grid cannot add a step.
+    pub fn input_frame(&self) -> u64 {
+        self.frame
+    }
+
+    /// PlayerEquipment.cs 269–275, 1647–1649. The next input may start a
+    /// use once at least this many input periods have elapsed since Equip.
+    pub fn equip_frames(ticks: u32) -> u64 {
+        (u64::from(ticks) * u64::from(NATIVE_STEP)).div_ceil(u64::from(INPUT_STEP))
+    }
+
+    /// UseableConsumeable.cs 71–82, 495–501 uses elapsed > duration.
+    /// On the fixed simulation clock equality therefore waits one more step.
+    pub fn use_frames(ticks: u32) -> u64 {
+        u64::from(ticks) * u64::from(NATIVE_STEP) / u64::from(INPUT_STEP) + 1
+    }
+
     /// True on the native step where Life and then equipment are simulated.
     pub fn equipment_frame(&self) -> bool {
-        self.frame > 0 && self.phase < 5 && self.alive()
+        self.frame > 0 && self.phase < NATIVE_STEP && self.alive()
     }
 
     fn simulate(&mut self, env: Environment) {

@@ -738,6 +738,9 @@ impl App {
         }
     }
     fn capture_mouse(&mut self, capture: bool) {
+        if !capture {
+            self.dashboard.cancel_primary();
+        }
         if let Some(window) = &self.window {
             if capture {
                 self.mouse_captured = window
@@ -959,8 +962,12 @@ impl App {
         if fracture && let Some(audio) = self.playback.as_mut() {
             audio.fracture(self.player.eye_height());
         }
-        self.dashboard
-            .advance_use(&mut self.life, self.player_ticks);
+        self.dashboard.advance_use(
+            &mut self.life,
+            self.player_ticks + 1,
+            climbing,
+            self.preview.as_mut(),
+        )?;
         self.dashboard.update_vitals(self.life.vitals());
         if !self.life.alive() {
             self.menu.close();
@@ -1211,7 +1218,8 @@ impl App {
         }
         self.sync_drops()?;
         if let Some(preview) = &mut self.preview {
-            self.dashboard.sync_equipment(preview, self.player_ticks)?;
+            self.dashboard
+                .sync_equipment(preview, self.player_ticks, &self.life)?;
         }
         self.dashboard.drain_sounds(
             self.playback.as_mut(),
@@ -1535,17 +1543,15 @@ impl ApplicationHandler for App {
                 self.capture_mouse(false);
             }
             WindowEvent::MouseInput {
-                state: ElementState::Pressed,
+                state,
                 button: MouseButton::Left,
                 ..
             } if !self.args.player_smoke => {
-                if !self.mouse_captured {
+                let pressed = state == ElementState::Pressed;
+                if !self.mouse_captured && pressed {
                     self.capture_mouse(true);
-                } else if !self.player.is_climbing()
-                    && let Some(preview) = &mut self.preview
-                    && let Err(e) = self.dashboard.primary(preview, self.player_ticks)
-                {
-                    self.fail(event_loop, e);
+                } else if !pressed || !self.player.is_climbing() {
+                    self.dashboard.primary_button(pressed, &self.life);
                 }
             }
             WindowEvent::KeyboardInput {

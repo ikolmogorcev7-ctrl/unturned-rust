@@ -225,6 +225,9 @@ impl Preview {
         }
         Ok(())
     }
+    pub(crate) fn equip_duration(&self) -> Option<u32> {
+        self.controls.as_ref()?.layer.held_duration()
+    }
     pub(crate) fn use_held(&mut self, action: &str, tick: u64) -> Result<bool> {
         let Some(control) = &mut self.controls else {
             return Ok(false);
