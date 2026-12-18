@@ -523,6 +523,7 @@ impl Dashboard {
         let open = p.mode != Mode::Closed;
         let now = Instant::now();
         p.dirty |= p.motion.advance(now, p.mode == Mode::Inventory);
+        p.pointer.frame(p.cursor);
         p.update_deadlines(now);
         p.update_hint(now);
         let dashboard = p.mode == Mode::Inventory || p.motion.visible();

@@ -81,7 +81,7 @@ impl Panel {
             self.stop_drag();
             self.context = None;
             self.notice = None;
-            self.inspect_pressed = false;
+            self.pointer.clear();
             self.rotating = false;
             self.scrolling = None;
             self.item_hint = None;

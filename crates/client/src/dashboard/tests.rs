@@ -1,4 +1,5 @@
 pub(crate) mod local;
+mod pointer;
 use super::*;
 use winit::{event::MouseButton::*, keyboard::KeyCode::*};
 
@@ -29,18 +30,25 @@ pub(super) fn panel() -> Panel {
     p
 }
 
-fn press(p: &mut Panel, x: f32, y: f32) {
+fn down(p: &mut Panel, x: f32, y: f32) {
     p.cursor = Some([x, y]);
     p.mouse(Left, true);
 }
+fn click(p: &mut Panel, x: f32, y: f32) {
+    down(p, x, y);
+    p.mouse(Left, false);
+}
+fn right_click(p: &mut Panel) {
+    p.mouse(Right, true);
+    p.mouse(Right, false);
+}
 
 #[test]
-fn first_press_lifts_even_when_mouse_released_over_a_valid_target() {
+fn two_completed_clicks_move_an_item_once() {
     let mut p = panel();
     let before = p.state.clone();
-    press(&mut p, 465., 175.);
+    click(&mut p, 465., 175.);
     p.cursor = Some([515., 175.]);
-    p.mouse(Left, false);
     assert_eq!(p.drag.unwrap().id, 1);
     assert_eq!(p.state, before);
     let goal = Place {
@@ -50,21 +58,21 @@ fn first_press_lifts_even_when_mouse_released_over_a_valid_target() {
     };
     assert_eq!(p.target(), Some((goal, true)));
     p.mouse(Left, true);
+    assert_eq!(p.state, before);
+    p.mouse(Left, false);
     assert_eq!(p.state.item(1).unwrap().place, Some(goal));
     assert!(p.drag.is_none());
-    p.mouse(Left, false);
     assert_eq!(p.state.revision(), 1);
 }
 
 #[test]
 fn rotate_across_pages_around_the_held_cell() {
     let mut p = panel();
-    press(&mut p, 465., 175.);
-    p.mouse(Left, false);
+    click(&mut p, 465., 175.);
     p.key(KeyR, None, false);
     p.key(KeyR, None, true);
     assert_eq!(p.drag.unwrap().grab, [0.5, 0.5]);
-    press(&mut p, 565., 485.);
+    click(&mut p, 565., 485.);
     assert_eq!(
         p.state.item(1).unwrap().place,
         Some(Place {
@@ -80,39 +88,40 @@ fn rotate_across_pages_around_the_held_cell() {
 fn invalid_cancel_and_close_never_move_or_duplicate() {
     let mut p = panel();
     let before = p.state.clone();
-    press(&mut p, 465., 175.);
-    press(&mut p, 565., 175.);
+    click(&mut p, 465., 175.);
+    click(&mut p, 565., 175.);
     assert_eq!(p.notice, Some("Space occupied"));
     assert_eq!(p.drag.unwrap().id, 1);
     assert_eq!(p.sounds.events.len(), 1);
-    press(&mut p, 465., 175.);
+    click(&mut p, 465., 175.);
     assert!(p.drag.is_none());
     assert_eq!(p.sounds.events.len(), 2);
-    press(&mut p, 20., 488.);
-    press(&mut p, 465., 175.);
+    click(&mut p, 20., 488.);
+    click(&mut p, 465., 175.);
     p.key(Escape, None, false);
     assert!(p.drag.is_none());
     assert_eq!(p.mode, Mode::Inventory);
-    press(&mut p, 465., 175.);
+    click(&mut p, 465., 175.);
     p.key(Tab, None, false);
     assert_eq!(p.mode, Mode::Closed);
     assert_eq!(p.state, before);
 }
 
 #[test]
-fn header_takes_off_in_one_left_press_and_garment_can_be_worn_again() {
+fn header_takes_off_in_one_left_click_and_garment_can_be_worn_again() {
     let mut p = panel();
     let before = p.layout.sections.len();
-    press(&mut p, 520., 358.);
+    down(&mut p, 520., 358.);
     assert!(p.context.is_none());
+    assert_eq!(p.layout.sections.len(), before);
     p.mouse(Left, false);
     assert_eq!(p.layout.sections.len(), before - 1);
     assert_eq!(p.actions(3)[0], Some(details::CardAction::Wear));
     let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
     p.cursor = Some([r.x + 2., r.y + 2.]);
-    p.mouse(Right, true);
+    right_click(&mut p);
     let wear = details::Card::new(&p.layout, p.context.unwrap().1, [2, 2]).buttons[0];
-    press(&mut p, wear.x + 5., wear.y + 5.);
+    click(&mut p, wear.x + 5., wear.y + 5.);
     assert_eq!(p.layout.sections.len(), before);
     assert_eq!(p.state.item(3).unwrap().place, None);
 }
@@ -132,7 +141,7 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
     assert_eq!(p.mode, Mode::Inventory);
     p.key(Enter, None, false);
     for channel in [1, 2, 0] {
-        press(&mut p, 50., 230.);
+        click(&mut p, 50., 230.);
         assert_eq!(p.chat.channel, channel);
     }
     p.key(KeyR, Some("Привет!"), false);
@@ -140,7 +149,7 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
     p.key(Tab, Some("\t"), false);
     p.key(Enter, Some("\r"), true);
     assert_eq!(p.chat.text, "Привет");
-    press(&mut p, 625., 230.);
+    click(&mut p, 625., 230.);
     assert_eq!(p.chat.history.back().unwrap(), "[World] Привет");
     assert_eq!(p.mode, Mode::Closed);
     p.set_mode(Mode::Chat);
@@ -216,7 +225,7 @@ fn columns_and_clipped_routing_match_the_visible_slots() {
     p.layout = Layout::new([1024, 600], 1., &p.state);
     assert!(!p.layout.split);
     p.layout.wheel(501., -2.);
-    press(&mut p, 465., 92.);
+    click(&mut p, 465., 92.);
     assert!(p.drag.is_none());
     p.layout.wheel(501., -99.);
     let nearby = p.layout.sections[2].body;
@@ -234,19 +243,19 @@ fn sliding_bar_and_page_reverse_in_place_and_hit_the_translated_cell() {
     assert_eq!(p.motion.bar, 0.5);
     assert_eq!(p.motion.pages[0], 0.5);
     assert_eq!(p.motion.button(0, &p.layout).y, -710.);
-    press(&mut p, 465., 175.);
+    click(&mut p, 465., 175.);
     assert!(p.drag.is_none());
-    press(&mut p, 465., 895.);
+    click(&mut p, 465., 895.);
     assert!(p.drag.is_some());
     p.motion.advance(start + step * 4, true);
-    press(&mut p, 900., 31.);
+    click(&mut p, 900., 31.);
     assert_eq!(p.motion.selected, 1);
     assert!(p.drag.is_none());
     p.motion.restart_clock(start);
     p.motion.advance(start + step, true);
     assert_eq!(p.motion.bar, 1.);
     assert_eq!(p.motion.pages, [0.5, 0.5, 0., 0.]);
-    press(&mut p, 181., 31.);
+    click(&mut p, 181., 31.);
     p.motion.restart_clock(start);
     p.motion.advance(start + step, true);
     assert_eq!(p.motion.pages, [0.75, 0.25, 0., 0.]);
@@ -276,18 +285,18 @@ fn clothing_drag_uses_the_source_on_second_click() {
     for nearby in [false, true] {
         let mut p = panel();
         p.cursor = Some([520., 358.]);
-        p.mouse(Right, true);
+        right_click(&mut p);
         assert!(p.context.is_none());
         assert_eq!(p.state.revision(), 0);
         p.mouse(Left, true);
+        p.mouse(Left, false);
         if nearby {
             p.apply(p.state.revision(), Action::Transfer(3, 8));
         }
         let rev = p.state.revision();
         let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
-        press(&mut p, r.x + 6., r.y + 6.);
+        click(&mut p, r.x + 6., r.y + 6.);
         p.cursor = Some([210., 404.]);
-        p.mouse(Left, false);
         assert_eq!(p.state.revision(), rev);
         p.mouse(Left, true);
         assert_eq!(p.state.revision(), rev);
@@ -302,9 +311,8 @@ fn clothing_drag_uses_the_source_on_second_click() {
 fn unusable_inventory_item_on_portrait_is_not_dropped() {
     let mut p = panel();
     let before = p.state.clone();
-    press(&mut p, 465., 175.);
-    press(&mut p, 201., 402.);
-    p.mouse(Left, false);
+    click(&mut p, 465., 175.);
+    click(&mut p, 201., 402.);
     assert_eq!(p.state, before);
     assert!(p.drag.is_none());
 }
@@ -313,7 +321,7 @@ fn unusable_inventory_item_on_portrait_is_not_dropped() {
 fn slider_release_stops_rotation_and_never_mutates_items() {
     let mut p = panel();
     let b = p.layout.slider();
-    press(&mut p, b.x + 0.5 * b.width, b.y + 10.);
+    down(&mut p, b.x + 0.5 * b.width, b.y + 10.);
     assert!(p.rotating);
     assert!((p.turntable - 0.5).abs() < 0.001);
     p.mouse(Left, false);
@@ -351,6 +359,7 @@ fn tooltip_tracks_item_identity_and_wakes_the_idle_ui_once() {
     assert_eq!(p.item_hint.unwrap().0, 2);
     assert!(!p.hint_visible);
     p.mouse(Left, true);
+    p.mouse(Left, false);
     p.update_hint(t + Duration::from_secs(2));
     assert!(p.item_hint.is_none() && !p.hint_visible);
 }
@@ -362,13 +371,13 @@ fn no_hint_on_worn_header_but_a_loose_garment_is_an_item() {
     p.update_hint(t);
     p.update_hint(t + Duration::from_secs(1));
     assert!(p.item_hint.is_none());
-    press(&mut p, 500., 360.);
+    click(&mut p, 500., 360.);
     let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
     p.cursor = Some([r.x + 10., r.y + 10.]);
     p.update_hint(t);
     p.update_hint(t + Duration::from_secs(1));
     assert!(p.hint_visible);
-    p.mouse(Right, true);
+    right_click(&mut p);
     p.update_hint(t + Duration::from_secs(2));
     assert!(!p.hint_visible);
     p.set_mode(Mode::Closed);
@@ -420,7 +429,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
     p.layout.rebuild(&p.state);
     let rows = |p: &Panel| p.layout.sections.last().unwrap().grid.size[1];
     assert_eq!(rows(&p), 6);
-    press(&mut p, 500., 360.);
+    click(&mut p, 500., 360.);
     assert!(p.notice.is_none());
     assert_eq!(rows(&p), 8);
     assert_eq!(p.state.item(40).unwrap().place.unwrap().cell, [0, 3]);
@@ -473,17 +482,16 @@ fn ctrl_click_drops_and_takes_the_same_instance_without_dragging() {
     p.control = true;
     for page in [8, 2] {
         let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
-        press(&mut p, r.x + 10., r.y + 10.);
-        p.mouse(Left, false);
+        click(&mut p, r.x + 10., r.y + 10.);
         assert!(p.drag.is_none());
         assert_eq!(p.state.item(2).unwrap().place.unwrap().page, page);
         assert!(!p.hands_busy());
         assert_eq!(p.state.items().len(), 3);
     }
-    press(&mut p, 500., 360.);
+    click(&mut p, 500., 360.);
     for _ in 0..2 {
         let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
-        press(&mut p, r.x + 10., r.y + 10.);
+        click(&mut p, r.x + 10., r.y + 10.);
     }
     assert!(p.state.item(3).unwrap().place.is_none());
     assert_eq!(p.state.worn().count(), 1);
@@ -494,7 +502,7 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
     let mut p = panel();
     p.catalog.get_mut(&22).unwrap().details.usable = true;
     p.cursor = Some([612., 175.]);
-    p.mouse(Right, true);
+    right_click(&mut p);
     assert_eq!(p.context.unwrap().0, 2);
     p.key(Digit3, None, false);
     assert_eq!(p.quick.key(2), Some("3"));
@@ -502,18 +510,18 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
     assert_eq!(p.mode, Mode::Inventory);
     p.key(Digit3, None, true);
     assert_eq!(p.quick.key(2), Some("3"));
-    p.mouse(Right, true);
+    right_click(&mut p);
     p.key(Digit0, None, false);
     assert_eq!(p.quick.key(2), Some("0"));
     assert!(p.context.is_none());
     p.key(Digit0, None, false);
     assert_eq!(p.quick.key(2), None);
-    p.mouse(Right, true);
+    right_click(&mut p);
     p.key(Digit4, None, false);
     assert!(p.context.is_none());
-    p.mouse(Right, true);
+    right_click(&mut p);
     let primary = details::Card::new(&p.layout, p.cursor.unwrap(), [1, 1]).buttons[0];
-    press(&mut p, primary.x + 5., primary.y + 5.);
+    click(&mut p, primary.x + 5., primary.y + 5.);
     assert_eq!(p.actions(2)[0], Some(details::CardAction::Dequip));
     p.apply(
         p.state.revision(),
@@ -652,22 +660,22 @@ fn card_and_backdrop_both_intercept_tabs_until_dismissed() {
     let mut p = panel();
     p.layout = Layout::new([1280, 720], 1., &p.state);
     p.cursor = Some([612., 175.]);
-    p.mouse(Right, true);
+    right_click(&mut p);
     let (id, origin) = p.context.unwrap();
     let covered = [550., 35.];
     assert!(p.motion.button(1, &p.layout).contains(covered));
     assert!(p.selection_card(id, origin).panel.contains(covered));
-    press(&mut p, covered[0], covered[1]);
+    click(&mut p, covered[0], covered[1]);
     assert!(p.context.is_none());
     assert_eq!(p.motion.selected, 0);
     assert_eq!(p.mode, Mode::Inventory);
     p.cursor = Some(origin);
-    p.mouse(Right, true);
+    right_click(&mut p);
     // The full-screen outsideSelectionInvisibleButton dismisses the card.
-    press(&mut p, 1140., 35.);
+    click(&mut p, 1140., 35.);
     assert_eq!(p.motion.selected, 0);
     assert!(p.context.is_none());
-    press(&mut p, 1140., 35.);
+    click(&mut p, 1140., 35.);
     assert_eq!(p.motion.selected, 3);
 }
 
@@ -676,7 +684,7 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
     let mut p = panel();
     p.set_mode(Mode::Chat);
     p.chat.append(" /i   22  42 ");
-    press(&mut p, 625., 230.);
+    click(&mut p, 625., 230.);
     assert_eq!(p.mode, Mode::Closed);
     assert_eq!(p.state.revision(), 1);
     assert_eq!(p.state.items().len(), 45);
@@ -760,7 +768,7 @@ fn nearby_scroll_reaches_last_grant_and_pickup_preserves_identity() {
         let r = p.layout.item(last, &p.catalog).unwrap();
         assert!(p.layout.visible(r));
         p.control = true;
-        press(&mut p, r.x + 10., r.y + 10.);
+        click(&mut p, r.x + 10., r.y + 10.);
         assert!(
             p.message
                 .as_ref()
@@ -777,7 +785,7 @@ fn nearby_scroll_reaches_last_grant_and_pickup_preserves_identity() {
 fn unavailable_quickslot_does_not_close_the_card() {
     let mut p = panel();
     p.cursor = Some([612., 175.]);
-    p.mouse(Right, true);
+    right_click(&mut p);
     p.key(Digit3, None, false);
     assert_eq!(p.context.unwrap().0, 2);
     assert_eq!(p.quick.key(2), None);
@@ -802,7 +810,7 @@ fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
                 <= bar.track.x
         );
         let x = bar.thumb.x + 5.;
-        press(&mut p, x, bar.thumb.y + 3.);
+        down(&mut p, x, bar.thumb.y + 3.);
         assert!(p.scrolling.is_some());
         assert_eq!(p.layout.scroll[col], 0.);
         p.cursor = Some([x - 50., bar.track.y + bar.track.height]);
@@ -818,7 +826,7 @@ fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
         assert_eq!(p.layout.scroll[col], p.layout.limit[col]);
         p.layout.wheel(x, 1.);
         assert!((p.layout.scroll[col] - (p.layout.limit[col] - p.layout.cell)).abs() < 0.01);
-        press(&mut p, x, bar.track.y + 1.);
+        down(&mut p, x, bar.track.y + 1.);
         assert_eq!(p.layout.scroll[col], 0.);
         p.select(1);
         assert!(p.scrolling.is_none());
@@ -948,8 +956,7 @@ fn ctrl_click(p: &mut Panel, id: ItemId) {
     p.control = true;
     let item = p.state.item(id).unwrap();
     let r = p.layout.item(item, &p.catalog).unwrap();
-    press(p, r.x + r.width * 0.5, r.y + r.height * 0.5);
-    p.mouse(Left, false);
+    click(p, r.x + r.width * 0.5, r.y + r.height * 0.5);
     assert!(p.drag.is_none());
     assert_eq!(p.mode, Mode::Inventory);
 }
@@ -1019,8 +1026,11 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
     assert_eq!(p.quick.key(1), Some("1"));
     assert_eq!(p.hotkey_hint(1), Some("1"));
     assert!(!p.bindable(1));
-    p.quick.choose(Digit1);
     assert_eq!(p.quick.selected, Some(1));
+    assert_eq!(p.mode, Mode::Closed);
+    p.set_mode(Mode::Inventory);
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(2), true);
     click(&mut p, a);
     click(&mut p, origin);
     assert_eq!(p.quick.key(1), None);
@@ -1218,8 +1228,7 @@ fn picking_up_the_last_item_keeps_nearby_height_until_reopened() {
 #[test]
 fn sounds_track_drag_edges_even_on_cancel_but_ignore_repeat_and_release() {
     let mut p = panel();
-    press(&mut p, 465., 175.);
-    p.mouse(Left, false);
+    click(&mut p, 465., 175.);
     p.key(KeyR, None, false);
     p.key(KeyR, None, true);
     p.key(Escape, None, false);
@@ -1307,8 +1316,9 @@ fn inspect_image_uses_full_square_and_respects_scroll_content_and_card() {
     assert!(p.on_image([451., 330.]));
     assert!(!p.on_image([635., 330.]));
     p.context = Some((1, [450., 175.]));
-    press(&mut p, 200., 400.);
-    assert!(p.context.is_none() && !p.inspect_pressed);
+    click(&mut p, 200., 400.);
+    assert!(p.context.is_none());
+    assert_eq!(p.state.revision(), 1);
 }
 
 #[test]
@@ -1317,10 +1327,9 @@ fn drag_to_empty_image_takes_equips_and_dequips_only_after_equip() {
     p.catalog.get_mut(&22).unwrap().details.usable = true;
     let drag = |p: &mut Panel| {
         let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
-        press(p, r.x + 6., r.y + 6.);
+        click(p, r.x + 6., r.y + 6.);
         assert_eq!(p.drag.unwrap().id, 2);
-        press(p, 200., 400.);
-        p.mouse(Left, false);
+        click(p, 200., 400.);
         assert!(p.drag.is_none());
     };
     drag(&mut p);

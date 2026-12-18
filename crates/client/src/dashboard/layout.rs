@@ -75,6 +75,32 @@ impl Layout {
                 .rfind(|s| s.column == 0)
                 .is_some_and(|s| y < s.body.y + s.body.height + 30. * self.scale)
     }
+    pub(super) fn scroll_track(&self, c: [f32; 2]) -> Option<Scrollbar> {
+        (0..self.limit.len())
+            .filter_map(|column| self.scrollbar(column))
+            .find(|bar| bar.track.contains(c))
+    }
+    // PlayerDashboardInventoryUI:2576, 2716. The backdrop and each
+    // scroll view own separate outside-click handlers.
+    pub(super) fn drag_background(&self, [x, y]: [f32; 2]) -> Option<Option<usize>> {
+        let s = self.scale;
+        if !(10. * s..self.size[0] - 10. * s).contains(&x)
+            || !(70. * s..self.size[1] - 10. * s).contains(&y)
+        {
+            return None;
+        }
+        let col = self
+            .sections
+            .iter()
+            .rev()
+            .find(|sec| {
+                (sec.header.x..sec.header.x + sec.header.width).contains(&x)
+                    && (self.top()..self.bottom()).contains(&y)
+                    && y < sec.body.y + sec.body.height + 30. * s
+            })
+            .map(|sec| sec.column);
+        Some(col)
+    }
     pub fn portrait(&self) -> Rect {
         let s = self.scale;
         rect(20. * s, 140. * s, 410. * s, self.size[1] - 360. * s)
@@ -265,9 +291,10 @@ impl Layout {
         for a in 0..2 {
             let last = s.grid.size[a].checked_sub(span[a])?;
             let origin = [s.body.x, s.body.y][a];
-            cell[a] = ((cursor[a] - origin) / self.cell - grab[a])
-                .round()
-                .clamp(0., last as f32) as u32;
+            // SleekItems supplies an integer cell. PlayerDashboardInventoryUI
+            // truncates the signed pivot separately before clamping the origin.
+            let over = ((cursor[a] - origin) / self.cell).floor();
+            cell[a] = (over - grab[a].trunc()).clamp(0., last as f32) as u32;
         }
         let place = Place {
             page: s.grid.page,

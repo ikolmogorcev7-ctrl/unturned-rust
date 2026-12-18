@@ -7,6 +7,7 @@ mod layout;
 mod medical;
 mod motion;
 mod paint;
+mod pointer;
 mod portrait;
 #[cfg(test)]
 pub(crate) use portrait::icon_probe;
@@ -290,7 +291,7 @@ struct Panel {
     pro_badge: bool,
     skillset: Option<String>,
 
-    inspect_pressed: bool,
+    pointer: pointer::Pointer,
     equip_complete: bool,
     turntable: f32,
     yaw: f32,
@@ -334,7 +335,7 @@ impl Panel {
             pro_badge: false,
             skillset: None,
 
-            inspect_pressed: false,
+            pointer: pointer::Pointer::default(),
             equip_complete: false,
             turntable: 0.,
             yaw: 0.,
@@ -401,7 +402,7 @@ impl Panel {
         }
         self.rotating = false;
         self.scrolling = None;
-        self.inspect_pressed = false;
+        self.pointer.clear();
         if mode == Mode::Inventory && self.mode != Mode::Inventory {
             self.layout.rebuild(&self.state);
         }
@@ -952,7 +953,7 @@ impl Dashboard {
     }
     pub fn resize(&mut self, size: [u32; 2], scale: f32) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.inspect_pressed = false;
+            panel.pointer.clear();
             panel.rotating = false;
             panel.scrolling = None;
             panel.layout = Layout::new(size, scale, &panel.state);

@@ -1,0 +1,310 @@
+use super::*;
+use winit::event::MouseButton;
+
+fn release(p: &mut Panel, button: MouseButton, x: f32, y: f32) {
+    p.cursor = Some([x, y]);
+    p.mouse(button, false);
+}
+fn held(p: &mut Panel, x: f32, y: f32) {
+    p.cursor = Some([x, y]);
+    p.pointer.frame(p.cursor);
+}
+
+#[test]
+fn dragging_from_an_item_to_the_portrait_never_starts_a_click() {
+    for (size, portrait) in [([3440, 1440], [50., 310.]), ([1440, 810], [50., 166.])] {
+        for button in [Left, Right] {
+            let mut p = panel();
+            p.layout = Layout::new(size, 1., &p.state);
+            p.catalog.get_mut(&22).unwrap().details.usable = true;
+            let before = p.state.clone();
+            let [x, y] = portrait;
+            assert!(p.on_image(portrait));
+            p.cursor = Some([615., 175.]);
+            p.mouse(button, true);
+            assert!(p.sounds.events.is_empty() && p.drag.is_none() && p.context.is_none());
+            release(&mut p, button, x, y);
+            assert!(p.sounds.events.is_empty() && p.drag.is_none() && p.context.is_none());
+            assert_eq!(p.mode, Mode::Inventory);
+            click(&mut p, 615., 175.);
+            assert_eq!(p.sounds.events.len(), 1);
+            down(&mut p, x, y);
+            assert_eq!(p.quick.selected, None);
+            p.mouse(Left, false);
+            assert_eq!(p.quick.selected, Some(2));
+            assert_eq!(p.sounds.events.len(), 2);
+            assert_eq!(p.mode, Mode::Closed);
+            assert_eq!(p.state, before);
+        }
+    }
+}
+
+#[test]
+fn scroll_rect_cancellation_uses_held_frames_and_physical_pixels() {
+    for scale in [0.75, 1., 1.5] {
+        for (dx, dy, click) in [
+            (0., 0., true),
+            (4., 0., true),
+            (3., 3., true),
+            (3., 4., false),
+            (0., -5., false),
+            (15., 0., false),
+        ] {
+            for button in [Left, Right] {
+                let mut p = panel();
+                p.layout = Layout::new([3440, 1440], scale, &p.state);
+                let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
+                let x = r.x + r.width * 0.5;
+                let y = r.y + r.height * 0.5;
+                p.cursor = Some([x, y]);
+                p.mouse(button, true);
+                held(&mut p, x + dx, y + dy);
+                held(&mut p, x, y);
+                p.mouse(button, false);
+                assert_eq!(p.drag.is_some(), click && button == Left);
+                assert_eq!(p.context.is_some(), click && button == Right);
+                assert_eq!(p.sounds.events.len(), usize::from(click && button == Left));
+            }
+        }
+    }
+}
+
+#[test]
+fn release_uses_one_widget_not_the_initial_pixel_or_cell() {
+    let mut p = panel();
+    down(&mut p, 465., 175.);
+    release(&mut p, Left, 515., 175.);
+    assert_eq!(p.drag.unwrap().grab, [1.5, 0.5]);
+    down(&mut p, 615., 175.);
+    held(&mut p, 620., 175.);
+    release(&mut p, Left, 515., 175.);
+    assert!(p.drag.is_some());
+    down(&mut p, 465., 175.);
+    release(&mut p, Left, 565., 175.);
+    assert!(p.drag.is_none());
+    assert_eq!(p.state.item(1).unwrap().place.unwrap().cell, [1, 0]);
+    assert_eq!(p.sounds.events.len(), 2);
+    p.mouse(Left, false);
+    assert_eq!(p.sounds.events.len(), 2);
+}
+
+#[test]
+fn only_scroll_views_cancel_clicks_that_return_to_the_same_widget() {
+    let mut p = weapon_panel();
+    p.apply(0, Action::SlotWeapon(1));
+    let r = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
+    let x = r.x + 4.;
+    let y = r.y + 4.;
+    down(&mut p, x, y);
+    held(&mut p, x + 50., y + 40.);
+    release(&mut p, Left, x, y);
+    assert_eq!(p.drag.unwrap().id, 1);
+    down(&mut p, 100., 400.);
+    held(&mut p, 500., 400.);
+    release(&mut p, Left, 200., 480.);
+    assert_eq!(p.quick.selected, Some(1));
+    assert_eq!(p.mode, Mode::Closed);
+}
+
+#[test]
+fn a_press_does_not_survive_mode_changes_or_changed_inventory() {
+    let mut p = panel();
+    for change in 0..4 {
+        down(&mut p, 615., 175.);
+        match change {
+            0 => {
+                p.select(1);
+                p.select(0);
+            }
+            1 => {
+                p.set_mode(Mode::Closed);
+                p.set_mode(Mode::Inventory);
+            }
+            2 => {
+                p.pointer.clear();
+            }
+            _ => p.apply(p.state.revision(), Action::Give(22)),
+        }
+        p.motion
+            .advance(Instant::now() + Duration::from_secs(2), true);
+        release(&mut p, Left, 615., 175.);
+        assert!(p.drag.is_none() && p.sounds.events.is_empty());
+    }
+}
+
+#[test]
+fn modifier_is_sampled_on_click_and_right_click_uses_check_action() {
+    let mut p = panel();
+    down(&mut p, 615., 175.);
+    p.control = true;
+    p.mouse(Left, false);
+    assert_eq!(p.state.item(2).unwrap().place.unwrap().page, 8);
+    let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
+    p.cursor = Some([r.x + 4., r.y + 4.]);
+    right_click(&mut p);
+    assert!(p.context.is_none());
+    assert_eq!(p.state.item(2).unwrap().place.unwrap().page, 2);
+    let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
+    p.cursor = Some([r.x + 4., r.y + 4.]);
+    p.mouse(Right, true);
+    p.control = false;
+    p.mouse(Right, false);
+    assert_eq!(p.context.unwrap().0, 2);
+    p.key(Escape, None, false);
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    p.control = true;
+    right_click(&mut p);
+    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.mode, Mode::Closed);
+    assert!(p.drag.is_none() && p.context.is_none());
+}
+
+#[test]
+fn background_drop_and_cancellation_require_the_matching_handler() {
+    for button in [Left, Right] {
+        let mut p = panel();
+        click(&mut p, 615., 175.);
+        p.cursor = Some([625., 235.]);
+        right_click(&mut p);
+        assert!(p.drag.is_some());
+        // One click cannot cross from clothing to the area or the outer background.
+        for pos in [[2700., 180.], [830., 1100.]] {
+            p.cursor = Some([850., 175.]);
+            p.mouse(button, true);
+            release(&mut p, button, pos[0], pos[1]);
+            assert!(p.drag.is_some());
+            assert_eq!(p.sounds.events.len(), 1);
+        }
+        p.cursor = Some([850., 175.]);
+        p.mouse(button, true);
+        assert_eq!(p.state.revision(), 0);
+        p.mouse(button, false);
+        assert!(p.drag.is_none());
+        assert_eq!(p.sounds.events.len(), 2);
+        let page = p.state.item(2).unwrap().place.unwrap().page;
+        assert_eq!(page, if button == Left { 8 } else { 2 });
+    }
+}
+
+#[test]
+fn card_press_cannot_trigger_another_action_or_click_through() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    p.cursor = Some([615., 175.]);
+    right_click(&mut p);
+    let (id, origin) = p.context.unwrap();
+    let [equip, drop] = p.selection_card(id, origin).buttons;
+    down(&mut p, equip.x + 10., equip.y + 10.);
+    release(&mut p, Left, drop.x + 10., drop.y + 10.);
+    assert_eq!(p.context, Some((id, origin)));
+    assert_eq!(p.state.revision(), 0);
+    down(&mut p, 200., 350.);
+    release(&mut p, Left, equip.x + 10., equip.y + 10.);
+    assert_eq!(p.context, Some((id, origin)));
+    assert!(p.quick.selected.is_none());
+    click(&mut p, 200., 350.);
+    assert!(p.context.is_none());
+}
+
+#[test]
+fn hands_and_nearby_headers_follow_equipment_readiness() {
+    let mut p = panel();
+    p.in_hand = Some(2);
+    p.quick.selected = Some(2);
+    click(&mut p, 560., 110.);
+    assert_eq!(p.quick.selected, Some(2));
+    p.equip_complete = true;
+    down(&mut p, 560., 110.);
+    held(&mut p, 560., 115.);
+    release(&mut p, Left, 560., 110.);
+    assert_eq!(p.quick.selected, Some(2));
+    click(&mut p, 560., 110.);
+    assert_eq!(p.quick.selected, None);
+    click(&mut p, 2100., 110.);
+    assert_eq!(p.mode, Mode::Closed);
+}
+
+#[test]
+fn destination_cell_and_grabbed_cell_are_quantized_separately() {
+    for size in [[3440, 1440], [1440, 810]] {
+        let mut p = panel();
+        p.layout = Layout::new(size, 1., &p.state);
+        // Release near opposite edges of two cells. The placement cannot
+        // change until the cursor actually crosses the grid line.
+        click(&mut p, 592., 152.);
+        click(&mut p, 489., 249.);
+        assert_eq!(p.state.item(2).unwrap().place.unwrap().cell, [0, 1]);
+        down(&mut p, 489., 175.);
+        release(&mut p, Left, 491., 175.);
+        click(&mut p, 540., 200.);
+        assert_eq!(p.state.item(1).unwrap().place.unwrap().cell, [1, 1]);
+    }
+}
+
+#[test]
+fn all_turns_keep_the_selected_part_of_a_multicell_item_under_the_cursor() {
+    for size in [[3440, 1440], [1440, 810]] {
+        let p = panel();
+        let layout = Layout::new(size, 1., &p.state);
+        for x in [2, 25, 49, 50, 51, 99, 100, 101, 148] {
+            for y in [2, 25, 49, 50, 51, 98] {
+                for (turn, [a, b, w, h]) in [
+                    [x, y, 3, 2],
+                    [100 - y, x, 2, 3],
+                    [150 - x, 100 - y, 3, 2],
+                    [y, 150 - x, 2, 3],
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let grab = [a as f32 / 50., b as f32 / 50.];
+                    for i in 0i32..5 {
+                        for j in 0i32..3 {
+                            let expected = [
+                                (i - a / 50).clamp(0, 5 - w) as u32,
+                                (j - b / 50).clamp(0, 3 - h) as u32,
+                            ];
+                            for offset in [2., 25., 48.] {
+                                let cursor = [
+                                    440. + 50. * i as f32 + offset,
+                                    150. + 50. * j as f32 + offset,
+                                ];
+                                let dest = layout
+                                    .placement(cursor, [w as u32, h as u32], grab, turn as u8)
+                                    .unwrap();
+                                assert_eq!(dest.cell, expected);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn a_grid_too_short_for_a_rotated_item_keeps_it_on_the_cursor() {
+    let mut p = panel();
+    p.catalog.get_mut(&21).unwrap().definition.size = [1, 4];
+    let mut bottle = p.state.item(2).unwrap();
+    bottle.place.as_mut().unwrap().cell = [4, 0];
+    // Profile validation uses the original, bounded Nearby grid.
+    p.state = Inventory::new(
+        p.state.hands(),
+        Grid {
+            size: [8, 3],
+            ..p.state.nearby()
+        },
+        p.catalog.values().map(|e| e.definition),
+        vec![p.state.item(1).unwrap(), bottle, p.state.item(3).unwrap()],
+    )
+    .unwrap();
+    click(&mut p, 465., 175.);
+    p.key(KeyR, None, false);
+    click(&mut p, 515., 225.);
+    assert_eq!(p.state.revision(), 0);
+    assert_eq!(p.drag.unwrap().turn, 2);
+    assert_eq!(p.sounds.events.len(), 2);
+    p.key(Escape, None, false);
+    assert_eq!(p.sounds.events.len(), 3);
+}
