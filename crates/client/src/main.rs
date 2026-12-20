@@ -27,7 +27,9 @@ mod locomotion_probe;
 mod look_pose;
 mod player_report;
 mod player_tick;
+mod profiling;
 use player_report::PlayerReport;
+use profiling::{CpuProfile, Samples, Summary};
 mod pose_layer;
 mod projection;
 mod random;
@@ -377,6 +379,9 @@ struct Report {
     present_mode: Option<String>,
     average_fps: Option<f64>,
     p99_frame_ms: Option<f64>,
+    presentation: Summary,
+    gpu_render: Summary,
+    cpu: profiling::CpuReport,
     measured_frames: usize,
     average_gpu_ms: Option<f64>,
     p99_gpu_ms: Option<f64>,
@@ -434,6 +439,9 @@ impl From<&SceneCache> for SceneReport {
 
 #[derive(Clone, Copy, Default, serde::Serialize)]
 struct MeshReport {
+    scene_maps: u64,
+    skipped_maps: u64,
+    textures: renderer::TransferStats,
     static_vertices: usize,
     dynamic_vertices: usize,
     static_geometry_builds: u64,
@@ -481,20 +489,10 @@ struct RunOutcome<'a> {
     gpu: Option<GpuInfo>,
     frame_times_ms: &'a [f64],
     gpu_frame_times_ms: &'a [f64],
+    cpu: CpuProfile,
     player: Option<PlayerReport>,
     scene: Option<&'a SceneCache>,
     character_world: Option<serde_json::Value>,
-}
-
-fn duration_summary(samples: &[f64]) -> (Option<f64>, Option<f64>) {
-    if samples.is_empty() {
-        return (None, None);
-    }
-    let mean = samples.iter().sum::<f64>() / samples.len() as f64;
-    let mut sorted = samples.to_vec();
-    sorted.sort_by(f64::total_cmp);
-    let p99 = sorted[((sorted.len() as f64 * 0.99).ceil() as usize).saturating_sub(1)];
-    (Some(mean), Some(p99))
 }
 
 fn finish(
@@ -508,6 +506,7 @@ fn finish(
         gpu,
         frame_times_ms,
         gpu_frame_times_ms,
+        cpu,
         player,
         scene,
         character_world,
@@ -519,8 +518,12 @@ fn finish(
     } else {
         frame_times_ms
     };
-    let (mean, p99_frame_ms) = duration_summary(measured);
-    let (average_gpu_ms, p99_gpu_ms) = duration_summary(gpu_frame_times_ms);
+    let presentation = Summary::measure(measured);
+    let gpu_render = Summary::measure(gpu_frame_times_ms);
+    let mean = presentation.mean_ms;
+    let p99_frame_ms = presentation.p99_ms;
+    let average_gpu_ms = gpu_render.mean_ms;
+    let p99_gpu_ms = gpu_render.p99_ms;
     let report = Report {
         mode: if args.headless { "headless" } else { "vulkan" },
         ticks: world.tick,
@@ -536,6 +539,9 @@ fn finish(
         present_mode: gpu.as_ref().map(|info| info.present_mode.clone()),
         average_fps: mean.filter(|value| *value > 0.).map(|value| 1000. / value),
         p99_frame_ms,
+        presentation,
+        gpu_render,
+        cpu: cpu.finish(),
         measured_frames: measured.len(),
         average_gpu_ms,
         p99_gpu_ms,
@@ -638,6 +644,7 @@ struct App {
     previous_present: Option<Instant>,
     frame_times_ms: Vec<f64>,
     gpu_frame_times_ms: Vec<f64>,
+    cpu: CpuProfile,
     geometry: SceneGeometry,
     forced_recreation_done: bool,
     imported_scene: Option<SceneCache>,
@@ -751,6 +758,8 @@ impl App {
         )
     }
     fn frame(&mut self) -> Result<(), Box<dyn Error>> {
+        let profile =
+            self.args.frames.is_some() || self.args.report.is_some() || self.args.gpu_timing;
         let now = Instant::now();
         let delta = (now - self.last_frame).min(Duration::from_millis(250));
         self.last_frame = now;
@@ -775,19 +784,24 @@ impl App {
         self.pitch = self.pitch.clamp(-1.569, 1.569);
         if self.args.player_smoke && !self.args.realtime_player_smoke {
             if self.last_scripted_frame != Some(self.frames) {
+                let start = Samples::start(profile);
                 self.step_player()?;
                 self.simulator.step(&mut self.world);
+                self.cpu.tick.stop(start);
                 self.last_scripted_frame = Some(self.frames);
             }
         } else {
             self.accumulator += delta;
             let step = Duration::from_secs_f64(1. / 60.);
             while self.accumulator >= step {
+                let start = Samples::start(profile);
                 self.step_player()?;
                 self.simulator.step(&mut self.world);
+                self.cpu.tick.stop(start);
                 self.accumulator -= step;
             }
         }
+        let prepare = Samples::start(profile);
         let camera_dt = if self.args.player_smoke && !self.args.realtime_player_smoke {
             1. / 60.
         } else {
@@ -917,6 +931,8 @@ impl App {
             (self.player_ticks as f64 + f64::from(alpha as f32)) / 60.,
         )?;
         let capture = self.args.capture.as_deref().filter(|_| !self.captured);
+        let draw;
+        r.measure_waits(profile);
         let outcome = if let Some(preview) = &mut self.preview {
             preview.sample_pose(self.player_ticks, alpha as f32)?;
             self.dashboard.inspect(
@@ -934,10 +950,20 @@ impl App {
                         self.dashboard.draw_hotbar(list, theme);
                     });
             }
+            self.cpu.prepare.stop(prepare);
+            draw = Samples::start(profile);
             preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
         } else {
+            self.cpu.prepare.stop(prepare);
+            draw = Samples::start(profile);
             r.draw(&self.geometry, eye, eye + forward, capture)?
         };
+        self.cpu.submit.stop(draw);
+        if let Some(waits) = r.take_waits() {
+            self.cpu.fence.add(waits.fence);
+            self.cpu.acquire.add(waits.acquire);
+            self.cpu.present.add(waits.present);
+        }
         // Timestamp results come from an already-completed submission at the
         // existing fence wait. No extra GPU wait is introduced for profiling.
         if let Some(milliseconds) = r.take_gpu_frame_time_ms()
@@ -949,6 +975,9 @@ impl App {
             gpu.forced_swapchain_recreation = self.forced_recreation_done;
             let uploads = r.upload_stats();
             gpu.mesh = MeshReport {
+                scene_maps: uploads.scene_maps,
+                skipped_maps: uploads.skipped_maps,
+                textures: uploads.textures,
                 static_vertices: self.geometry.static_vertices().len(),
                 dynamic_vertices: self.geometry.dynamic_vertices().len(),
                 static_geometry_builds: self.geometry.static_builds,
@@ -1456,10 +1485,13 @@ fn run() -> Result<(), Box<dyn Error>> {
     let simulator = Simulator::new(args.workers as usize)?;
     if args.headless {
         let mut world = world;
+        let mut outcome = RunOutcome::default();
         for _ in 0..args.ticks {
+            let start = Samples::start(args.report.is_some());
             simulator.step(&mut world);
+            outcome.cpu.tick.stop(start);
         }
-        return finish(&args, world, &simulator, RunOutcome::default());
+        return finish(&args, world, &simulator, outcome);
     }
     if args.load.is_none() && imported_scene.is_none() {
         for (min, max) in [
@@ -1632,6 +1664,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         previous_present: None,
         frame_times_ms: vec![],
         gpu_frame_times_ms: vec![],
+        cpu: CpuProfile::default(),
         geometry,
         forced_recreation_done: false,
         imported_scene,
@@ -1675,6 +1708,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             gpu: app.gpu,
             frame_times_ms: &app.frame_times_ms,
             gpu_frame_times_ms: &app.gpu_frame_times_ms,
+            cpu: app.cpu,
             player: Some(player_report),
             scene: app.imported_scene.as_ref(),
             character_world,

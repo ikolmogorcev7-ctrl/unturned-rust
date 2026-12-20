@@ -54,8 +54,12 @@ impl Halo {
         let Some(b) = Background::target(renderer, small, Pass::Filter)? else {
             return Ok(None);
         };
-        mask.prepare_pipeline(renderer.render_pass, Effect::Composite)?;
-        a.prepare_pipeline(a.pass, Effect::Filter)?;
+        mask.prepare_pipeline(
+            &renderer.ctx.programs,
+            renderer.render_pass,
+            Effect::Composite,
+        )?;
+        a.prepare_pipeline(&renderer.ctx.programs, a.pass, Effect::Filter)?;
         let color = vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL;
         let mut halo = Self {
             device: renderer.ctx.device.clone(),

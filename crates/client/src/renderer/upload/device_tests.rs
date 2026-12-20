@@ -414,6 +414,7 @@ fn probe(context: &Context<'_>, timeline: bool) -> Result<()> {
     // SAFETY: queue families and feature checked above, borrowed nodes live.
     let device = Device(unsafe { instance.create_device(physical, &create, None)? });
     let d = &device.0;
+    super::super::programs::exercise_cache(d)?;
     // SAFETY: each requested family enables index zero.
     let get = |family| Queue {
         handle: unsafe { d.get_device_queue(family, 0) },

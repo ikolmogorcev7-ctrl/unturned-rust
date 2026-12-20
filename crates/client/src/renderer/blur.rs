@@ -3,7 +3,6 @@
 //! No transfer or sampling usage is requested from the swapchain.
 use super::{Pass, Renderer, Result, capture_format, color_range};
 use ash::vk;
-use std::io::Cursor;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Effect {
@@ -45,7 +44,7 @@ impl Background {
         let Some(mut bg) = Self::target(renderer, reduced(renderer.extent), Pass::Scene)? else {
             return Ok(None);
         };
-        bg.prepare_pipeline(renderer.render_pass, Effect::Menu)?;
+        bg.prepare_pipeline(&renderer.ctx.programs, renderer.render_pass, Effect::Menu)?;
         Ok(Some(bg))
     }
     pub(super) fn target(
@@ -237,24 +236,19 @@ impl Background {
         Ok(())
     }
 
-    pub(super) fn prepare_pipeline(&mut self, pass: vk::RenderPass, effect: Effect) -> Result<()> {
+    pub(super) fn prepare_pipeline(
+        &mut self,
+        programs: &super::Programs,
+        pass: vk::RenderPass,
+        effect: Effect,
+    ) -> Result<()> {
         let d = &self.device;
-        let (vs, fs): (&[u8], &[u8]) = match effect {
-            Effect::Menu => (
-                include_bytes!(concat!(env!("OUT_DIR"), "/blur_vs_main.spv")),
-                include_bytes!(concat!(env!("OUT_DIR"), "/blur_fs_main.spv")),
-            ),
-            Effect::Grayscale => (
-                include_bytes!(concat!(env!("OUT_DIR"), "/grayscale_vs_main.spv")),
-                include_bytes!(concat!(env!("OUT_DIR"), "/grayscale_fs_main.spv")),
-            ),
-            _ => (
-                include_bytes!(concat!(env!("OUT_DIR"), "/halo_vs_main.spv")),
-                include_bytes!(concat!(env!("OUT_DIR"), "/halo_fs_main.spv")),
-            ),
+        let key = match effect {
+            Effect::Menu => super::Program::Menu,
+            Effect::Grayscale => super::Program::Grayscale,
+            Effect::Filter | Effect::Composite => super::Program::Halo,
         };
-        let vertex = ash::util::read_spv(&mut Cursor::new(vs))?;
-        let fragment = ash::util::read_spv(&mut Cursor::new(fs))?;
+        let (vs, fs) = programs.pair(d, key)?;
         let input = vk::PipelineVertexInputStateCreateInfo::default();
         let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
             .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
@@ -298,17 +292,6 @@ impl Background {
                 _ => info.set_layouts(&layouts).push_constant_ranges(&push),
             };
             self.layout = d.create_pipeline_layout(&info, None)?;
-            let vs =
-                d.create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&vertex), None)?;
-            let fs = match d
-                .create_shader_module(&vk::ShaderModuleCreateInfo::default().code(&fragment), None)
-            {
-                Ok(module) => module,
-                Err(error) => {
-                    d.destroy_shader_module(vs, None);
-                    return Err(error.into());
-                }
-            };
             let shaders = [
                 vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::VERTEX)
@@ -332,9 +315,7 @@ impl Background {
                 .layout(self.layout)
                 .render_pass(pass)
                 .subpass(0);
-            let result = d.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None);
-            d.destroy_shader_module(fs, None);
-            d.destroy_shader_module(vs, None);
+            let result = d.create_graphics_pipelines(programs.driver, &[info], None);
             match result {
                 Ok(pipelines) => self.pipeline = pipelines[0],
                 Err((partial, error)) => {

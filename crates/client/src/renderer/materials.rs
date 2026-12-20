@@ -902,7 +902,7 @@ impl MaterialGpu {
             memory: vk::DeviceMemory::null(),
             memory_allocation_bytes: 0,
             index_offset: plan.stats.vertex_bytes,
-            resources: Vec::with_capacity(plan.resources.len()),
+            resources: Vec::new(),
             sampling_stats: Vec::with_capacity(plan.resources.len()),
             lighting: None,
             draws: plan.draws,
@@ -911,29 +911,19 @@ impl MaterialGpu {
         if let Some(lighting) = &plan.lighting {
             gpu.lighting = Some(LightGpu::new(ctx, lighting)?);
         }
+        let mut batch = textures::Batch::new(ctx, gpu.stats.texture_bytes, plan.resources.len())?;
         for group in plan.resources {
-            let resource = if group.width == group.height && is_v1_sampler(&group.sampler) {
-                Textures::from_rgba8_nearest(ctx, group.width, &group.layers, group.encoding)?
-            } else {
-                Textures::from_rgba8_sampled(
-                    ctx,
-                    group.width,
-                    group.height,
-                    &group.layers,
-                    group.encoding,
-                    &group.sampler,
-                )?
-            };
-            gpu.resources.push(resource);
-            gpu.sampling_stats.push(
-                gpu.resources
-                    .last()
-                    .ok_or("Missing uploaded material resource")?
-                    .sampling_info
-                    .clone(),
-            );
-            gpu.stats.texture_uploads += 1; // from_rgba8 returns only after transfer queue completion.
+            let legacy = group.width == group.height && is_v1_sampler(&group.sampler);
+            batch.material(
+                [group.width, group.height],
+                &group.layers,
+                group.encoding,
+                (!legacy).then_some(&group.sampler),
+            )?;
         }
+        // CPU geometry work below overlaps the image batch. No descriptor is
+        // published to the caller until its final fence or timeline value.
+        batch.submit()?;
         // SAFETY: owner stores every allocation immediately; coherent host memory
         // is written once before any submission, then remains immutable until idle.
         unsafe {
@@ -976,6 +966,11 @@ impl MaterialGpu {
             );
             d.unmap_memory(gpu.memory);
             gpu.stats.geometry_uploads = 1;
+        }
+        gpu.resources = batch.finish()?;
+        for tex in &gpu.resources {
+            gpu.sampling_stats.push(tex.sampling_info.clone());
+            gpu.stats.texture_uploads += 1;
         }
         Ok(gpu)
     }

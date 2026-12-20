@@ -235,3 +235,40 @@ fn save_io_failure_is_returned_as_a_failed_process() {
     assert_eq!(output.status.code(), Some(1));
     assert!(String::from_utf8_lossy(&output.stderr).contains("native-client:"));
 }
+
+#[test]
+fn headless_profiling_only_times_simulation_and_preserves_state() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("simulation.json");
+    let run = |profiling: bool| {
+        let mut cmd = client();
+        cmd.args(["--headless", "--ticks", "90", "--workers", "2"]);
+        if profiling {
+            cmd.arg("--report").arg(&path);
+        }
+        successful_report(cmd.output().unwrap())
+    };
+    let unmeasured = run(false);
+    let measured = run(true);
+    assert_eq!(measured["checksum"], unmeasured["checksum"]);
+    assert_eq!(unmeasured["cpu"]["simulation_tick"]["count"], 0);
+    let tick = &measured["cpu"]["simulation_tick"];
+    assert_eq!(tick["count"], 90);
+    let times = ["p50_ms", "p95_ms", "p99_ms", "max_ms"].map(|k| tick[k].as_f64().unwrap());
+    assert!(times.is_sorted());
+    for name in [
+        "prepare_view",
+        "draw_including_waits",
+        "previous_fence",
+        "acquire_image",
+        "queue_present",
+    ] {
+        assert_eq!(measured["cpu"][name]["count"], 0);
+    }
+    assert_eq!(measured["gpu_render"]["count"], 0);
+    assert_eq!(measured["presentation"]["count"], 0);
+    assert_eq!(
+        measured,
+        serde_json::from_slice::<serde_json::Value>(&std::fs::read(path).unwrap()).unwrap()
+    );
+}

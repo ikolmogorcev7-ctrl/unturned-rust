@@ -52,6 +52,9 @@ mod character_material_tests;
 mod character_tests;
 #[path = "renderer/culling.rs"]
 pub(crate) mod culling;
+#[path = "renderer/programs.rs"]
+mod programs;
+use programs::{Program, Programs};
 #[path = "renderer/gpu_timing.rs"]
 mod gpu_timing;
 #[cfg(test)]
@@ -265,6 +268,12 @@ struct DeviceContext {
     physical: vk::PhysicalDevice,
     queue: vk::Queue,
     family: u32,
+    transfer: Option<(vk::Queue, u32)>,
+    timeline: bool,
+    programs: Programs,
+    transfers: std::cell::Cell<TransferStats>,
+    #[cfg(test)]
+    requested_api: u32,
     name: String,
     /// One means anisotropy was unavailable; otherwise the enabled device
     /// feature and physical sampler limit have both been checked.
@@ -275,10 +284,48 @@ struct DeviceContext {
     storage_buffer_class: bool,
     viewport_limits: inspect::ViewportLimits,
 }
+// Only use a genuinely dedicated transfer family. A combined family keeps
+// the original single graphics queue and requires no ownership transfer.
+fn dedicated_transfer(families: &[vk::QueueFamilyProperties], timeline: bool) -> Option<u32> {
+    if !timeline {
+        return None;
+    }
+    families
+        .iter()
+        .position(|q| {
+            q.queue_count > 0
+                && q.queue_flags.contains(vk::QueueFlags::TRANSFER)
+                && !q
+                    .queue_flags
+                    .intersects(vk::QueueFlags::GRAPHICS | vk::QueueFlags::COMPUTE)
+        })
+        .and_then(|i| u32::try_from(i).ok())
+}
+
+#[test]
+fn dedicated_queue_requires_timeline_support_and_a_separate_family() {
+    let queue = |flags| vk::QueueFamilyProperties {
+        queue_count: 1,
+        queue_flags: flags,
+        ..Default::default()
+    };
+    let t = vk::QueueFlags::TRANSFER;
+    let choices = [
+        queue(t | vk::QueueFlags::GRAPHICS),
+        queue(t | vk::QueueFlags::COMPUTE),
+        queue(t),
+    ];
+    assert_eq!(dedicated_transfer(&choices, false), None);
+    assert_eq!(dedicated_transfer(&choices[..2], true), None);
+    assert_eq!(dedicated_transfer(&choices, true), Some(2));
+    assert_eq!(dedicated_transfer(&[], true), None);
+}
+
 impl Drop for DeviceContext {
     fn drop(&mut self) {
         // SAFETY: Renderer has already waited for all work and destroyed device children.
         unsafe {
+            self.programs.destroy(&self.device);
             self.device.destroy_device(None);
         }
     }
@@ -303,10 +350,14 @@ impl DeviceContext {
             } else {
                 vec![]
             };
+            let api = entry
+                .try_enumerate_instance_version()?
+                .unwrap_or(vk::API_VERSION_1_0)
+                .min(vk::API_VERSION_1_2);
             let app = vk::ApplicationInfo::default()
                 .application_name(c"Native survival prototype")
                 .engine_name(c"Native Rust Vulkan")
-                .api_version(vk::API_VERSION_1_0);
+                .api_version(api);
             let info = vk::InstanceCreateInfo::default()
                 .application_info(&app)
                 .enabled_extension_names(&extensions)
@@ -368,7 +419,7 @@ impl DeviceContext {
                         )?
                     {
                         // Naga declares SPV_KHR_storage_buffer_storage_class for
-                        // the held material table. This instance requests Vulkan 1.0.
+                        // the held material table, including on 1.0 devices.
                         let storage_buffer_class = exts.iter().any(|e| {
                             CStr::from_ptr(e.extension_name.as_ptr())
                                 == ash::khr::storage_buffer_storage_class::NAME
@@ -383,10 +434,33 @@ impl DeviceContext {
             }
             let (physical, family, storage_buffer_class) =
                 selected.ok_or("No Vulkan GPU supports graphics and presentation on one queue")?;
+            let props = base.instance.get_physical_device_properties(physical);
+            let core = api.min(props.api_version);
+            let mut timeline_features = vk::PhysicalDeviceTimelineSemaphoreFeatures::default();
+            if core >= vk::API_VERSION_1_2 {
+                base.instance.get_physical_device_features2(
+                    physical,
+                    &mut vk::PhysicalDeviceFeatures2::default().push_next(&mut timeline_features),
+                );
+            }
+            let timeline = timeline_features.timeline_semaphore == vk::TRUE;
+            let families = base
+                .instance
+                .get_physical_device_queue_family_properties(physical);
+            let transfer = dedicated_transfer(&families, timeline);
             let priorities = [1.0];
-            let queues = [vk::DeviceQueueCreateInfo::default()
-                .queue_family_index(family)
-                .queue_priorities(&priorities)];
+            let mut queues = vec![
+                vk::DeviceQueueCreateInfo::default()
+                    .queue_family_index(family)
+                    .queue_priorities(&priorities),
+            ];
+            if let Some(copy) = transfer {
+                queues.push(
+                    vk::DeviceQueueCreateInfo::default()
+                        .queue_family_index(copy)
+                        .queue_priorities(&priorities),
+                );
+            }
             let mut extensions = vec![ash::khr::swapchain::NAME.as_ptr()];
             if storage_buffer_class {
                 extensions.push(ash::khr::storage_buffer_storage_class::NAME.as_ptr());
@@ -395,14 +469,17 @@ impl DeviceContext {
             let anisotropy_enabled = supported.sampler_anisotropy == vk::TRUE;
             let features =
                 vk::PhysicalDeviceFeatures::default().sampler_anisotropy(anisotropy_enabled);
-            let info = vk::DeviceCreateInfo::default()
+            let mut info = vk::DeviceCreateInfo::default()
                 .queue_create_infos(&queues)
                 .enabled_features(&features)
                 .enabled_extension_names(&extensions);
+            if timeline {
+                info = info.push_next(&mut timeline_features);
+            }
             let device = base.instance.create_device(physical, &info, None)?;
+            let transfer = transfer.map(|f| (device.get_device_queue(f, 0), f));
             let queue = device.get_device_queue(family, 0);
             let swap_api = ash::khr::swapchain::Device::new(&base.instance, &device);
-            let props = base.instance.get_physical_device_properties(physical);
             let texture_anisotropy = if anisotropy_enabled {
                 props.limits.max_sampler_anisotropy.clamp(1., 8.)
             } else {
@@ -411,6 +488,13 @@ impl DeviceContext {
             let name = CStr::from_ptr(props.device_name.as_ptr())
                 .to_string_lossy()
                 .into_owned();
+            let programs = match Programs::new(&device) {
+                Ok(programs) => programs,
+                Err(error) => {
+                    device.destroy_device(None);
+                    return Err(error.into());
+                }
+            };
             Ok(Self {
                 base,
                 device,
@@ -418,8 +502,14 @@ impl DeviceContext {
                 physical,
                 queue,
                 family,
+                transfer,
+                timeline,
+                programs,
+                transfers: Default::default(),
+                #[cfg(test)]
+                requested_api: api,
                 name,
-                storage_buffer_class,
+                storage_buffer_class: storage_buffer_class || core >= vk::API_VERSION_1_1,
                 viewport_limits: inspect::ViewportLimits::new(&props.limits),
                 texture_anisotropy,
                 sampler_anisotropy_limit: if anisotropy_enabled {
@@ -454,8 +544,21 @@ pub struct DrawOutcome {
     pub needs_recreate: bool,
 }
 
+/// Completed uploads. Peak staging reports one active allocation including
+/// Vulkan padding. Driver-internal allocations are outside this counter.
+#[derive(Clone, Copy, Default, serde::Serialize)]
+pub(crate) struct TransferStats {
+    pub images: u64,
+    pub batches: u64,
+    pub submissions: u64,
+    pub bytes: u64,
+    pub max_staging_bytes: u64,
+    pub max_command_pools: usize,
+}
+
 #[derive(Clone, Copy, Default)]
 pub struct UploadStats {
+    pub(crate) textures: TransferStats,
     pub bytes: u64,
     pub scene_maps: u64,
     pub skipped_maps: u64,
@@ -463,7 +566,16 @@ pub struct UploadStats {
     pub dynamic_uploads: u64,
 }
 
+#[derive(Default)]
+pub(crate) struct Waits {
+    pub fence: std::time::Duration,
+    pub acquire: std::time::Duration,
+    pub present: std::time::Duration,
+}
+
 pub struct Renderer {
+    track_waits: bool,
+    completed_waits: Option<Waits>,
     ctx: DeviceContext,
     swapchain: vk::SwapchainKHR,
     images: Vec<vk::Image>,
@@ -767,6 +879,8 @@ impl Renderer {
             #[cfg(test)]
             character_candidate_report: character::CandidateReport::default(),
             gpu_timing: None,
+            track_waits: false,
+            completed_waits: None,
             #[cfg(test)]
             culling_stats: culling::DrawStats::default(),
             #[cfg(test)]
@@ -1147,7 +1261,8 @@ impl Renderer {
                 .instance
                 .get_physical_device_properties(self.ctx.physical)
         };
-        serde_json::json!({"device":self.ctx.name,"driver_raw":p.driver_version,"api_requested":"1.0","physical_api":p.api_version,
+        serde_json::json!({"device":self.ctx.name,"driver_raw":p.driver_version,"api_requested":format!("{}.{}", vk::api_version_major(self.ctx.requested_api), vk::api_version_minor(self.ctx.requested_api)),
+            "timeline":self.ctx.timeline,"transfer_family":self.ctx.transfer.map(|(_, family)| family),"physical_api":p.api_version,
             "format":format!("{:?}",self.format),"queue_family":self.ctx.family,"max_memory_allocations":p.limits.max_memory_allocation_count,
             "max_push_constants":p.limits.max_push_constants_size,"validation_errors":Self::validation_errors(),"validation_warnings":Self::validation_warnings(),
             "compute_required":false,"ordinary_renderer_device":true})
@@ -1168,8 +1283,20 @@ impl Renderer {
     pub fn device_name(&self) -> &str {
         &self.ctx.name
     }
+    pub(crate) fn measure_waits(&mut self, enabled: bool) {
+        self.track_waits = enabled;
+        self.completed_waits = None;
+    }
+
+    pub(crate) fn take_waits(&mut self) -> Option<Waits> {
+        self.completed_waits.take()
+    }
+
     pub fn upload_stats(&self) -> UploadStats {
-        self.upload_stats
+        UploadStats {
+            textures: self.ctx.transfers.get(),
+            ..self.upload_stats
+        }
     }
     pub fn texture_stats(&self) -> TextureStats {
         self.textures
@@ -1610,198 +1737,169 @@ impl Renderer {
             };
             return Ok(());
         }
-        let scene_vertex = include_bytes!(concat!(env!("OUT_DIR"), "/vs_main.spv"));
-        let scene_fragment = include_bytes!(concat!(env!("OUT_DIR"), "/fs_main.spv"));
-        self.create_scene_pipeline(scene_vertex, scene_fragment, None, false)
+        let key = Program::Scene;
+        #[cfg(test)]
+        let key = self
+            .texture_probe_lod
+            .map_or(key, |lod| Program::Probe(lod.to_bits()));
+        self.create_scene_pipeline(key, None, false)
     }
 
     fn create_ground_pipeline(&mut self, pass: Option<vk::RenderPass>) -> Result<()> {
-        self.create_scene_pipeline(
-            include_bytes!(concat!(env!("OUT_DIR"), "/ground_vs_main.spv")),
-            include_bytes!(concat!(env!("OUT_DIR"), "/ground_fs_main.spv")),
-            pass,
-            true,
-        )
+        self.create_scene_pipeline(Program::Ground, pass, true)
     }
 
     fn create_scene_pipeline(
         &mut self,
-        vs: &[u8],
-        fs: &[u8],
+        key: Program,
         mask_pass: Option<vk::RenderPass>,
         instanced: bool,
     ) -> Result<()> {
         let outline = mask_pass.is_some();
-        let vertex_code = ash::util::read_spv(&mut std::io::Cursor::new(vs))?;
-        let fragment_code = ash::util::read_spv(&mut std::io::Cursor::new(fs))?;
-        #[cfg(test)]
-        let fragment_code = self
-            .texture_probe_lod
-            .filter(|_| !outline && !instanced)
-            .map_or(fragment_code, texture_probe::fragment_spirv);
-        // SAFETY: production bytecode is generated/validated by Naga. The test-only
-        // sampling probe is synthetic SPIR-V checked by Vulkan validation tests.
-        // All pipeline references live through creation.
+        let (vertex, fragment) = self.ctx.programs.pair(&self.ctx.device, key)?;
+        // SAFETY: cached modules belong to this device. All layouts and
+        // borrowed descriptions live through the synchronous pipeline build.
         unsafe {
             let d = &self.ctx.device;
-            let vertex = d.create_shader_module(
-                &vk::ShaderModuleCreateInfo::default().code(&vertex_code),
-                None,
-            )?;
-            let fragment = match d.create_shader_module(
-                &vk::ShaderModuleCreateInfo::default().code(&fragment_code),
-                None,
-            ) {
-                Ok(s) => s,
-                Err(e) => {
-                    d.destroy_shader_module(vertex, None);
-                    return Err(e.into());
-                }
-            };
-            let result = (|| -> Result<()> {
-                if !outline && !instanced {
-                    let ranges = [vk::PushConstantRange {
-                        stage_flags: vk::ShaderStageFlags::VERTEX,
-                        offset: 0,
-                        // Camera matrix and optional world lighting for item instances.
-                        size: 80,
-                    }];
-                    self.pipeline_layout = d.create_pipeline_layout(
-                        &vk::PipelineLayoutCreateInfo::default()
-                            .push_constant_ranges(&ranges)
-                            .set_layouts(&[self
-                                .textures
-                                .as_ref()
-                                .ok_or("Missing scene textures")?
-                                .layout]),
-                        None,
-                    )?;
-                }
-                let stages = [
-                    vk::PipelineShaderStageCreateInfo::default()
-                        .stage(vk::ShaderStageFlags::VERTEX)
-                        .module(vertex)
-                        .name(c"vs_main"),
-                    vk::PipelineShaderStageCreateInfo::default()
-                        .stage(vk::ShaderStageFlags::FRAGMENT)
-                        .module(fragment)
-                        .name(c"fs_main"),
-                ];
-                let bindings = [
-                    vk::VertexInputBindingDescription {
-                        binding: 0,
-                        stride: mem::size_of::<Vertex>() as u32,
-                        input_rate: vk::VertexInputRate::VERTEX,
-                    },
-                    vk::VertexInputBindingDescription {
-                        binding: 1,
-                        stride: mem::size_of::<ground::Instance>() as u32,
-                        input_rate: vk::VertexInputRate::INSTANCE,
-                    },
-                ];
-                let attrs = [
-                    vk::VertexInputAttributeDescription {
-                        location: 0,
-                        binding: 0,
-                        format: vk::Format::R32G32B32_SFLOAT,
-                        offset: 0,
-                    },
-                    vk::VertexInputAttributeDescription {
-                        location: 1,
-                        binding: 0,
-                        format: vk::Format::R32G32B32_SFLOAT,
-                        offset: 12,
-                    },
-                    vk::VertexInputAttributeDescription {
-                        location: 2,
-                        binding: 0,
-                        format: vk::Format::R32G32_SFLOAT,
-                        offset: 24,
-                    },
-                    vk::VertexInputAttributeDescription {
-                        location: 3,
-                        binding: 0,
-                        format: vk::Format::R32_SFLOAT,
-                        offset: 32,
-                    },
-                    vk::VertexInputAttributeDescription {
-                        location: 4,
-                        binding: 1,
-                        format: vk::Format::R32G32B32_SFLOAT,
-                        offset: 0,
-                    },
-                    vk::VertexInputAttributeDescription {
-                        location: 5,
-                        binding: 1,
-                        format: vk::Format::R32G32B32A32_SFLOAT,
-                        offset: 12,
-                    },
-                ];
-                let (nb, na) = if instanced { (2, 6) } else { (1, 4) };
-                let input = vk::PipelineVertexInputStateCreateInfo::default()
-                    .vertex_binding_descriptions(&bindings[..nb])
-                    .vertex_attribute_descriptions(&attrs[..na]);
-                let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
-                    .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
-                let viewport = vk::PipelineViewportStateCreateInfo::default()
-                    .viewport_count(1)
-                    .scissor_count(1);
-                let raster = vk::PipelineRasterizationStateCreateInfo::default()
-                    .polygon_mode(vk::PolygonMode::FILL)
-                    // All currently imported Standard/Decalable passes use
-                    // Back culling. Naga flips clip Y; native front winding is CCW.
-                    .cull_mode(if instanced {
-                        vk::CullModeFlags::NONE
-                    } else {
-                        vk::CullModeFlags::BACK
-                    })
-                    .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
-                    .line_width(1.0);
-                let msaa = vk::PipelineMultisampleStateCreateInfo::default()
-                    .rasterization_samples(vk::SampleCountFlags::TYPE_1);
-                let depth = vk::PipelineDepthStencilStateCreateInfo::default()
-                    .depth_test_enable(true)
-                    .depth_write_enable(!outline)
-                    .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL);
-                let color = [vk::PipelineColorBlendAttachmentState::default()
-                    .color_write_mask(vk::ColorComponentFlags::RGBA)];
-                let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&color);
-                let states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
-                let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&states);
-                let info = vk::GraphicsPipelineCreateInfo::default()
-                    .stages(&stages)
-                    .vertex_input_state(&input)
-                    .input_assembly_state(&assembly)
-                    .viewport_state(&viewport)
-                    .rasterization_state(&raster)
-                    .multisample_state(&msaa)
-                    .depth_stencil_state(&depth)
-                    .color_blend_state(&blend)
-                    .dynamic_state(&dynamic)
-                    .layout(self.pipeline_layout)
-                    .render_pass(mask_pass.unwrap_or(self.render_pass))
-                    .subpass(0);
-                match d.create_graphics_pipelines(vk::PipelineCache::null(), &[info], None) {
-                    Ok(p) => {
-                        match (instanced, outline) {
-                            (true, true) => self.ground_mask = p[0],
-                            (true, false) => self.ground_pipeline = p[0],
-                            (false, true) => self.outline = p[0],
-                            (false, false) => self.pipeline = p[0],
-                        }
-                        Ok(())
+            if !outline && !instanced {
+                let ranges = [vk::PushConstantRange {
+                    stage_flags: vk::ShaderStageFlags::VERTEX,
+                    offset: 0,
+                    // Camera matrix and optional world lighting for item instances.
+                    size: 80,
+                }];
+                self.pipeline_layout = d.create_pipeline_layout(
+                    &vk::PipelineLayoutCreateInfo::default()
+                        .push_constant_ranges(&ranges)
+                        .set_layouts(&[self
+                            .textures
+                            .as_ref()
+                            .ok_or("Missing scene textures")?
+                            .layout]),
+                    None,
+                )?;
+            }
+            let stages = [
+                vk::PipelineShaderStageCreateInfo::default()
+                    .stage(vk::ShaderStageFlags::VERTEX)
+                    .module(vertex)
+                    .name(c"vs_main"),
+                vk::PipelineShaderStageCreateInfo::default()
+                    .stage(vk::ShaderStageFlags::FRAGMENT)
+                    .module(fragment)
+                    .name(c"fs_main"),
+            ];
+            let bindings = [
+                vk::VertexInputBindingDescription {
+                    binding: 0,
+                    stride: mem::size_of::<Vertex>() as u32,
+                    input_rate: vk::VertexInputRate::VERTEX,
+                },
+                vk::VertexInputBindingDescription {
+                    binding: 1,
+                    stride: mem::size_of::<ground::Instance>() as u32,
+                    input_rate: vk::VertexInputRate::INSTANCE,
+                },
+            ];
+            let attrs = [
+                vk::VertexInputAttributeDescription {
+                    location: 0,
+                    binding: 0,
+                    format: vk::Format::R32G32B32_SFLOAT,
+                    offset: 0,
+                },
+                vk::VertexInputAttributeDescription {
+                    location: 1,
+                    binding: 0,
+                    format: vk::Format::R32G32B32_SFLOAT,
+                    offset: 12,
+                },
+                vk::VertexInputAttributeDescription {
+                    location: 2,
+                    binding: 0,
+                    format: vk::Format::R32G32_SFLOAT,
+                    offset: 24,
+                },
+                vk::VertexInputAttributeDescription {
+                    location: 3,
+                    binding: 0,
+                    format: vk::Format::R32_SFLOAT,
+                    offset: 32,
+                },
+                vk::VertexInputAttributeDescription {
+                    location: 4,
+                    binding: 1,
+                    format: vk::Format::R32G32B32_SFLOAT,
+                    offset: 0,
+                },
+                vk::VertexInputAttributeDescription {
+                    location: 5,
+                    binding: 1,
+                    format: vk::Format::R32G32B32A32_SFLOAT,
+                    offset: 12,
+                },
+            ];
+            let (nb, na) = if instanced { (2, 6) } else { (1, 4) };
+            let input = vk::PipelineVertexInputStateCreateInfo::default()
+                .vertex_binding_descriptions(&bindings[..nb])
+                .vertex_attribute_descriptions(&attrs[..na]);
+            let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
+                .topology(vk::PrimitiveTopology::TRIANGLE_LIST);
+            let viewport = vk::PipelineViewportStateCreateInfo::default()
+                .viewport_count(1)
+                .scissor_count(1);
+            let raster = vk::PipelineRasterizationStateCreateInfo::default()
+                .polygon_mode(vk::PolygonMode::FILL)
+                // All currently imported Standard/Decalable passes use
+                // Back culling. Naga flips clip Y; native front winding is CCW.
+                .cull_mode(if instanced {
+                    vk::CullModeFlags::NONE
+                } else {
+                    vk::CullModeFlags::BACK
+                })
+                .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
+                .line_width(1.0);
+            let msaa = vk::PipelineMultisampleStateCreateInfo::default()
+                .rasterization_samples(vk::SampleCountFlags::TYPE_1);
+            let depth = vk::PipelineDepthStencilStateCreateInfo::default()
+                .depth_test_enable(true)
+                .depth_write_enable(!outline)
+                .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL);
+            let color = [vk::PipelineColorBlendAttachmentState::default()
+                .color_write_mask(vk::ColorComponentFlags::RGBA)];
+            let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&color);
+            let states = [vk::DynamicState::VIEWPORT, vk::DynamicState::SCISSOR];
+            let dynamic = vk::PipelineDynamicStateCreateInfo::default().dynamic_states(&states);
+            let info = vk::GraphicsPipelineCreateInfo::default()
+                .stages(&stages)
+                .vertex_input_state(&input)
+                .input_assembly_state(&assembly)
+                .viewport_state(&viewport)
+                .rasterization_state(&raster)
+                .multisample_state(&msaa)
+                .depth_stencil_state(&depth)
+                .color_blend_state(&blend)
+                .dynamic_state(&dynamic)
+                .layout(self.pipeline_layout)
+                .render_pass(mask_pass.unwrap_or(self.render_pass))
+                .subpass(0);
+            match d.create_graphics_pipelines(self.ctx.programs.driver, &[info], None) {
+                Ok(p) => {
+                    match (instanced, outline) {
+                        (true, true) => self.ground_mask = p[0],
+                        (true, false) => self.ground_pipeline = p[0],
+                        (false, true) => self.outline = p[0],
+                        (false, false) => self.pipeline = p[0],
                     }
-                    Err((pipelines, err)) => {
-                        for p in pipelines {
-                            d.destroy_pipeline(p, None);
-                        }
-                        Err(err.into())
-                    }
+                    Ok(())
                 }
-            })();
-            d.destroy_shader_module(vertex, None);
-            d.destroy_shader_module(fragment, None);
-            result
+                Err((pipelines, err)) => {
+                    for p in pipelines {
+                        d.destroy_pipeline(p, None);
+                    }
+                    Err(err.into())
+                }
+            }
         }
     }
 
@@ -1918,12 +2016,7 @@ impl Renderer {
             && !self.outline_unavailable
         {
             if let Some(halo) = Halo::new(self, style.quality.filter())? {
-                self.create_scene_pipeline(
-                    include_bytes!(concat!(env!("OUT_DIR"), "/outline_vs_main.spv")),
-                    include_bytes!(concat!(env!("OUT_DIR"), "/outline_fs_main.spv")),
-                    Some(halo.mask.pass),
-                    false,
-                )?;
+                self.create_scene_pipeline(Program::Outline, Some(halo.mask.pass), false)?;
                 self.halo = Some(halo);
             } else {
                 eprintln!("Outline targets unsupported. Keeping interaction and prompt.");
@@ -1942,7 +2035,9 @@ impl Renderer {
         // Presentation semaphores are per swapchain image and reused only after reacquiring that image.
         unsafe {
             let d = &self.ctx.device;
+            let start = self.track_waits.then(std::time::Instant::now);
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
+            let fence = start.map(|t| t.elapsed());
             if let Some(gpu) = &mut self.character {
                 gpu.note_completion();
             }
@@ -1987,6 +2082,7 @@ impl Renderer {
             } else {
                 None
             };
+            let start = self.track_waits.then(std::time::Instant::now);
             let (index, suboptimal) = match self.ctx.swap_api.acquire_next_image(
                 self.swapchain,
                 u64::MAX,
@@ -2005,6 +2101,7 @@ impl Renderer {
                 }
                 Err(e) => return Err(e.into()),
             };
+            let acquire = start.map(|t| t.elapsed());
             if let Some(frame) = character_frame {
                 self.character
                     .as_mut()
@@ -2345,7 +2442,16 @@ impl Renderer {
                 .wait_semaphores(&signal)
                 .swapchains(&swaps)
                 .image_indices(&indices);
-            let outcome = match self.ctx.swap_api.queue_present(self.ctx.queue, &info) {
+            let start = self.track_waits.then(std::time::Instant::now);
+            let presented = self.ctx.swap_api.queue_present(self.ctx.queue, &info);
+            if let (Some(fence), Some(acquire), Some(start)) = (fence, acquire, start) {
+                self.completed_waits = Some(Waits {
+                    fence,
+                    acquire,
+                    present: start.elapsed(),
+                });
+            }
+            let outcome = match presented {
                 Ok(present_suboptimal) => {
                     if let Some(path) = capture {
                         self.write_capture(path)?;

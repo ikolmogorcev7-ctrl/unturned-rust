@@ -13,7 +13,6 @@ use ash::vk;
 use batches::{Command, List};
 use instances::{Instances, STRIDE};
 use native_assets::cache::materials::resources::{Filter, MipFilter, Sampler, Wrap};
-use std::io::Cursor;
 
 type Packet = [u32; 32];
 
@@ -25,30 +24,6 @@ fn attributes() -> [vk::VertexInputAttributeDescription; 8] {
             .format(vk::Format::R32G32B32A32_UINT)
             .offset(i as u32 * 16)
     })
-}
-
-struct Shader<'a> {
-    device: &'a ash::Device,
-    handle: vk::ShaderModule,
-}
-
-impl<'a> Shader<'a> {
-    fn new(device: &'a ash::Device, bytes: &[u8]) -> Result<Self> {
-        let words = ash::util::read_spv(&mut Cursor::new(bytes))?;
-        let info = vk::ShaderModuleCreateInfo::default().code(&words);
-        // SAFETY: build.rs validates this shader with Naga. The aligned SPIR-V
-        // words remain live through creation on the renderer's device.
-        let handle = unsafe { device.create_shader_module(&info, None)? };
-        Ok(Self { device, handle })
-    }
-}
-
-impl Drop for Shader<'_> {
-    fn drop(&mut self) {
-        // SAFETY: this temporary module is exclusively owned during creation.
-        // Vulkan pipelines do not retain references to shader modules.
-        unsafe { self.device.destroy_shader_module(self.handle, None) }
-    }
 }
 
 /// The renderer releases this owner before dropping the device or rebuilding
@@ -85,22 +60,15 @@ impl Pipeline {
     ) -> Result<Self> {
         instances::bytes(slots)?;
         let device = &ctx.device;
-        let vertex = Shader::new(
-            device,
-            include_bytes!(concat!(env!("OUT_DIR"), "/overlay_vs_main.spv")),
-        )?;
-        let fragment = Shader::new(
-            device,
-            include_bytes!(concat!(env!("OUT_DIR"), "/overlay_fs_main.spv")),
-        )?;
+        let (vertex, fragment) = ctx.programs.pair(device, super::Program::Overlay)?;
         let shaders = [
             vk::PipelineShaderStageCreateInfo::default()
                 .stage(vk::ShaderStageFlags::VERTEX)
-                .module(vertex.handle)
+                .module(vertex)
                 .name(c"vs_main"),
             vk::PipelineShaderStageCreateInfo::default()
                 .stage(vk::ShaderStageFlags::FRAGMENT)
-                .module(fragment.handle)
+                .module(fragment)
                 .name(c"fs_main"),
         ];
         // Eight uint4 attributes, 128-byte stride and 34 varying components
@@ -190,11 +158,7 @@ impl Pipeline {
                 .depth_write_enable(true)
                 .depth_compare_op(vk::CompareOp::LESS_OR_EQUAL);
             let portrait = info.depth_stencil_state(&depth_mesh);
-            match device.create_graphics_pipelines(
-                vk::PipelineCache::null(),
-                &[info, portrait],
-                None,
-            ) {
+            match device.create_graphics_pipelines(ctx.programs.driver, &[info, portrait], None) {
                 Ok(pipelines) => Ok(Self {
                     device: device.clone(),
                     layout,

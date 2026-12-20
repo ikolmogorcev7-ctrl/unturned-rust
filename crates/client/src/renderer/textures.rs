@@ -10,7 +10,10 @@ pub(super) use rect_mips::rect_mip_upload_bytes;
 #[cfg(test)]
 use rect_mips::{MAX_RECT_MIP_UPLOAD_BYTES, rect_mip_layout};
 use rect_mips::{RectMipChain, RectMipLevel, build_rect_encoded_mips};
-use std::ptr;
+#[path = "textures/batch.rs"]
+mod batch;
+pub(super) use batch::Batch;
+use batch::Prepared;
 #[cfg(test)]
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -295,10 +298,6 @@ pub(super) struct Textures {
     image_allocation_bytes: u64,
     view: vk::ImageView,
     sampler: vk::Sampler,
-    staging: vk::Buffer,
-    staging_memory: vk::DeviceMemory,
-    staging_allocation_bytes: u64,
-    commands: vk::CommandPool,
     pub stats: TextureStats,
     pub sampling_info: TextureSamplingStats,
     #[cfg(test)]
@@ -316,10 +315,7 @@ impl Textures {
                 self.memory != vk::DeviceMemory::null(),
                 self.image_allocation_bytes,
             )?,
-            retained_staging: AllocationUsage::from_live_parts(
-                self.staging_memory != vk::DeviceMemory::null(),
-                self.staging_allocation_bytes,
-            )?,
+            retained_staging: AllocationUsage::default(),
         })
     }
 
@@ -338,29 +334,15 @@ impl Textures {
             let size = unsafe { self.device.get_image_memory_requirements(self.image) }.size;
             AllocationUsage::from_live_parts(true, size)?
         };
-        let retained_staging = if self.staging_memory == vk::DeviceMemory::null() {
-            AllocationUsage::default()
-        } else {
-            if self.staging == vk::Buffer::null() {
-                return Err(AllocationAccountingError::AccountingInvariant);
-            }
-            // SAFETY: immutable query on the still-live owned staging buffer.
-            let size = unsafe { self.device.get_buffer_memory_requirements(self.staging) }.size;
-            AllocationUsage::from_live_parts(true, size)?
-        };
         Ok(TextureAllocationUsage {
             image,
-            retained_staging,
+            retained_staging: AllocationUsage::default(),
         })
     }
 
-    /// Actual non-null memory allocations, not image views/descriptors/layers.
-    /// Every successful constructor has completed and freed staging; count it
-    /// defensively if a partially initialized owner still retains that memory.
+    /// The batch releases its staging allocation before publishing textures.
     pub(super) fn live_memory_allocation_count(&self) -> u32 {
-        // Two boolean terms are each at most one, so this sum cannot overflow.
         u32::from(self.memory != vk::DeviceMemory::null())
-            + u32::from(self.staging_memory != vk::DeviceMemory::null())
     }
 
     pub fn new(ctx: &DeviceContext, scene: Option<&SceneCache>) -> Result<Self> {
@@ -465,6 +447,23 @@ impl Textures {
         encoding: TextureEncoding,
         sampling: UploadSampling<'_>,
     ) -> Result<Self> {
+        let prepared = Self::prepare_image(ctx, dimensions, source_layers, encoding, sampling)?;
+        let mut batch = Batch::new(ctx, prepared.texture.stats.upload_bytes, 1)?;
+        batch.stage(prepared)?;
+        batch.submit()?;
+        batch
+            .finish()?
+            .pop()
+            .ok_or_else(|| "Missing uploaded texture".into())
+    }
+
+    fn prepare_image(
+        ctx: &DeviceContext,
+        dimensions: [u32; 2],
+        source_layers: &[&[u8]],
+        encoding: TextureEncoding,
+        sampling: UploadSampling<'_>,
+    ) -> Result<Prepared> {
         let [width, height] = dimensions;
         let layers = u32::try_from(source_layers.len())?;
         // SAFETY: ctx is live; physical properties require no externally synchronized state.
@@ -602,10 +601,6 @@ impl Textures {
             image_allocation_bytes: 0,
             view: vk::ImageView::null(),
             sampler: vk::Sampler::null(),
-            staging: vk::Buffer::null(),
-            staging_memory: vk::DeviceMemory::null(),
-            staging_allocation_bytes: 0,
-            commands: vk::CommandPool::null(),
             stats: TextureStats {
                 side: width,
                 layers,
@@ -636,7 +631,7 @@ impl Textures {
             uploads: 0,
         };
         // SAFETY: each successful allocation is immediately owned by r, including failure paths.
-        // The temporary transfer is completed before staging memory is released or sampling begins.
+        // Descriptors are private until the upload batch completes.
         unsafe {
             let d = &r.device;
             r.image = d.create_image(
@@ -668,126 +663,10 @@ impl Textures {
             )?;
             r.image_allocation_bytes = req.size;
             d.bind_image_memory(r.image, r.memory, 0)?;
-            r.staging = d.create_buffer(
-                &vk::BufferCreateInfo::default()
-                    .size(size)
-                    .usage(vk::BufferUsageFlags::TRANSFER_SRC)
-                    .sharing_mode(vk::SharingMode::EXCLUSIVE),
-                None,
-            )?;
-            let req = d.get_buffer_memory_requirements(r.staging);
-            r.staging_memory = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(ctx.memory_type(
-                        req.memory_type_bits,
-                        vk::MemoryPropertyFlags::HOST_VISIBLE
-                            | vk::MemoryPropertyFlags::HOST_COHERENT,
-                    )?),
-                None,
-            )?;
-            r.staging_allocation_bytes = req.size;
-            d.bind_buffer_memory(r.staging, r.staging_memory, 0)?;
-            let mapped = d.map_memory(r.staging_memory, 0, size, vk::MemoryMapFlags::empty())?;
-            ptr::copy_nonoverlapping(mips.bytes.as_ptr(), mapped.cast::<u8>(), mips.bytes.len());
-            d.unmap_memory(r.staging_memory);
-            r.commands = d.create_command_pool(
-                &vk::CommandPoolCreateInfo::default().queue_family_index(ctx.family),
-                None,
-            )?;
-            let command = d.allocate_command_buffers(
-                &vk::CommandBufferAllocateInfo::default()
-                    .command_pool(r.commands)
-                    .level(vk::CommandBufferLevel::PRIMARY)
-                    .command_buffer_count(1),
-            )?[0];
-            d.begin_command_buffer(
-                command,
-                &vk::CommandBufferBeginInfo::default()
-                    .flags(vk::CommandBufferUsageFlags::ONE_TIME_SUBMIT),
-            )?;
             let range = vk::ImageSubresourceRange::default()
                 .aspect_mask(vk::ImageAspectFlags::COLOR)
                 .level_count(mip_levels)
                 .layer_count(layers);
-            let barrier = vk::ImageMemoryBarrier::default()
-                .image(r.image)
-                .subresource_range(range)
-                .old_layout(vk::ImageLayout::UNDEFINED)
-                .new_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
-                .src_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_queue_family_index(vk::QUEUE_FAMILY_IGNORED)
-                .dst_access_mask(vk::AccessFlags::TRANSFER_WRITE);
-            d.cmd_pipeline_barrier(
-                command,
-                vk::PipelineStageFlags::TOP_OF_PIPE,
-                vk::PipelineStageFlags::TRANSFER,
-                vk::DependencyFlags::empty(),
-                &[],
-                &[],
-                &[barrier],
-            );
-            // Every level packs all layers consecutively. RGBA8 offsets are
-            // multiples of four, satisfying bufferOffset texel-block alignment.
-            let copies: Vec<_> = mips
-                .levels
-                .iter()
-                .enumerate()
-                .map(|(level, data)| {
-                    vk::BufferImageCopy::default()
-                        .buffer_offset(data.offset as u64)
-                        .image_subresource(
-                            vk::ImageSubresourceLayers::default()
-                                .aspect_mask(vk::ImageAspectFlags::COLOR)
-                                .mip_level(level as u32)
-                                .layer_count(layers),
-                        )
-                        .image_extent(vk::Extent3D {
-                            width: data.width,
-                            height: data.height,
-                            depth: 1,
-                        })
-                })
-                .collect();
-            d.cmd_copy_buffer_to_image(
-                command,
-                r.staging,
-                r.image,
-                vk::ImageLayout::TRANSFER_DST_OPTIMAL,
-                &copies,
-            );
-            let barrier = barrier
-                .old_layout(vk::ImageLayout::TRANSFER_DST_OPTIMAL)
-                .new_layout(vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL)
-                .src_access_mask(vk::AccessFlags::TRANSFER_WRITE)
-                .dst_access_mask(vk::AccessFlags::SHADER_READ);
-            d.cmd_pipeline_barrier(
-                command,
-                vk::PipelineStageFlags::TRANSFER,
-                vk::PipelineStageFlags::FRAGMENT_SHADER,
-                vk::DependencyFlags::empty(),
-                &[],
-                &[],
-                &[barrier],
-            );
-            d.end_command_buffer(command)?;
-            d.queue_submit(
-                ctx.queue,
-                &[vk::SubmitInfo::default().command_buffers(&[command])],
-                vk::Fence::null(),
-            )?;
-            d.queue_wait_idle(ctx.queue)?;
-            #[cfg(test)]
-            {
-                r.uploads += 1;
-            }
-            d.destroy_buffer(r.staging, None);
-            r.staging = vk::Buffer::null();
-            d.free_memory(r.staging_memory, None);
-            r.staging_memory = vk::DeviceMemory::null();
-            r.staging_allocation_bytes = 0;
-            d.destroy_command_pool(r.commands, None);
-            r.commands = vk::CommandPool::null();
             r.view = d.create_image_view(
                 &vk::ImageViewCreateInfo::default()
                     .image(r.image)
@@ -801,7 +680,11 @@ impl Textures {
                 None,
             )?;
             if particle {
-                return Ok(r);
+                return Ok(Prepared {
+                    texture: r,
+                    format,
+                    data: mips.bytes,
+                });
             }
             let sampler = vk::SamplerCreateInfo::default()
                 .mag_filter(filter(requested.mag))
@@ -881,7 +764,11 @@ impl Textures {
                 &[],
             );
         }
-        Ok(r)
+        Ok(Prepared {
+            texture: r,
+            format,
+            data: mips.bytes,
+        })
     }
 }
 
@@ -895,16 +782,11 @@ mod encoding_tests;
 
 impl Drop for Textures {
     fn drop(&mut self) {
-        // SAFETY: Renderer waits before destroying its textures; this additional wait also
-        // covers a partially initialized texture whose transfer submission succeeded.
+        // SAFETY: Unpublished destinations are owned by Batch, which retires
+        // all commands first. Published descriptors may be referenced by draws.
         unsafe {
             let d = &self.device;
-            let _ = d.device_wait_idle();
-            d.destroy_command_pool(self.commands, None);
-            d.destroy_buffer(self.staging, None);
-            d.free_memory(self.staging_memory, None);
-            self.staging_memory = vk::DeviceMemory::null();
-            self.staging_allocation_bytes = 0;
+            super::character::idle_before_cleanup(d.device_wait_idle());
             d.destroy_descriptor_pool(self.pool, None);
             d.destroy_descriptor_set_layout(self.layout, None);
             d.destroy_sampler(self.sampler, None);

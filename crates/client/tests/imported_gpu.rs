@@ -1388,6 +1388,14 @@ fn texture_encoding_gpu_child() {
             assert_eq!(texture_stats.layers, 2);
             assert_eq!(texture_stats.mip_levels, 2);
             assert_eq!(texture_stats.upload_bytes, 40);
+            let transfers = renderer.upload_stats().textures;
+            assert_eq!(
+                (transfers.batches, transfers.images, transfers.bytes),
+                (1, 1, 40)
+            );
+            assert!(transfers.max_staging_bytes >= transfers.bytes);
+            assert!((1..=2).contains(&transfers.submissions));
+            assert_eq!(transfers.max_command_pools as u64, transfers.submissions);
             let eye = glam::Vec3::new(0., 6.65, 10.);
             for (phase, dimensions, recreate) in [
                 ("initial", [640, 360], false),
@@ -1435,6 +1443,7 @@ fn texture_encoding_gpu_child() {
                 assert_eq!(after.layers, texture_stats.layers);
                 assert_eq!(after.mip_levels, texture_stats.mip_levels);
                 assert_eq!(after.upload_bytes, texture_stats.upload_bytes);
+                assert_eq!(renderer.upload_stats().textures.batches, transfers.batches);
                 assert_eq!(renderer.upload_stats().static_uploads, 1);
                 assert_eq!(renderer.upload_stats().dynamic_uploads, 0);
                 assert_eq!(renderer.upload_stats().scene_maps, 1);

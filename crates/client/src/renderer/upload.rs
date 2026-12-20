@@ -1,10 +1,5 @@
 //! Renderer-thread upload batches. The queue owns staging and command
 //! resources, while Textures keeps the exclusive destination images alive.
-#![allow(
-    dead_code,
-    reason = "GPU-073: DeviceContext and Textures integration is lead-owned"
-)]
-
 #[cfg(test)]
 #[path = "upload/device_tests.rs"]
 mod device_tests;

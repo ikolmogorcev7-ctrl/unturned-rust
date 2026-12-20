@@ -273,11 +273,7 @@ impl CharacterPipeline {
                 .subpass(0);
             let variants = [info, info.rasterization_state(&exterior)];
             let count = if cull_body { 2 } else { 1 };
-            match device.create_graphics_pipelines(
-                vk::PipelineCache::null(),
-                &variants[..count],
-                None,
-            ) {
+            match device.create_graphics_pipelines(ctx.programs.driver, &variants[..count], None) {
                 Ok(pipelines) => {
                     owner.pipeline = pipelines[0];
                     owner.body = pipelines.get(1).copied();

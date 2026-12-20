@@ -233,8 +233,16 @@ impl Commands {
     pub fn send_acquire(&self, value: u64) -> VkResult<()> {
         self.acquire
             .as_ref()
-            .expect("split upload")
-            .timeline_submit(self.timeline, Some(value - 1), value)
+            .ok_or(vk::Result::ERROR_INITIALIZATION_FAILED)?
+            .timeline_submit(
+                self.timeline,
+                Some(
+                    value
+                        .checked_sub(1)
+                        .ok_or(vk::Result::ERROR_INITIALIZATION_FAILED)?,
+                ),
+                value,
+            )
     }
 
     pub fn completed(&self, value: u64, timeout_ns: Option<u64>) -> VkResult<bool> {
