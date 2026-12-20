@@ -16,6 +16,7 @@ pub mod motion_audio;
 pub mod player;
 pub mod quests;
 pub mod rig;
+pub mod simulation;
 pub mod stance;
 pub mod terrain;
 pub use collision::{BoxSource, BoxView, Capsule, CollisionError, Obstacles};

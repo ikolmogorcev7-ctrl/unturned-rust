@@ -1,0 +1,99 @@
+//! Fixed order shared by the client and a standalone host. No callbacks
+//! into rendering, animation or audio. Time advances only on a simulation tick.
+use crate::{
+    Player, PlayerInput,
+    ground::DropWorld,
+    ladder::{LadderInput, LadderVolume},
+    life::{Environment, Life},
+    player::MotionState,
+};
+
+#[derive(Debug, Clone, Copy)]
+pub struct Movement {
+    pub input: PlayerInput,
+    grounded: bool,
+    climbing: bool,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct MovementEvents {
+    pub jumped: bool,
+    pub fractured: bool,
+    pub motion: MotionState,
+}
+
+impl Movement {
+    pub fn begin(
+        life: &mut Life,
+        player: &Player,
+        input: PlayerInput,
+        environment: Environment,
+    ) -> Self {
+        Self {
+            input: life.begin_tick(input, environment),
+            grounded: player.grounded,
+            climbing: player.is_climbing(),
+        }
+    }
+
+    /// A successful manual ladder approach already moved this tick.
+    pub fn advance(
+        &self,
+        player: &mut Player,
+        world: DropWorld<'_>,
+        ladder: LadderInput,
+        ladders: &[LadderVolume],
+    ) {
+        if let (Some(terrain), Some(triangles)) = (world.terrain, world.triangles) {
+            player.step_on_scene_with_ladders(
+                self.input,
+                ladder,
+                world.boxes,
+                terrain,
+                triangles,
+                ladders,
+            );
+        } else {
+            player.step(self.input, world.boxes);
+        }
+    }
+
+    /// A finite test floor is used only when there is no authored terrain.
+    pub fn constrain_floor(player: &mut Player) {
+        const EDGE: f32 = 31.;
+        for axis in [0, 2] {
+            let bounded = player.position[axis].clamp(-EDGE, EDGE);
+            if bounded != player.position[axis] {
+                player.velocity[axis] = 0.;
+            }
+            player.position[axis] = bounded;
+        }
+    }
+
+    pub fn finish(self, life: &mut Life, player: &Player) -> MovementEvents {
+        let on_ladder = self.climbing || player.is_climbing();
+        let jumped = self.input.jump
+            && !on_ladder
+            && self.grounded
+            && !player.grounded
+            && player.velocity[1] > 0.;
+        let motion = player.motion_state(self.input);
+        let fractured = life.finish_tick(
+            motion.sprinting && motion.requested_moving,
+            jumped,
+            if on_ladder {
+                None
+            } else {
+                player.landing_impact()
+            },
+        );
+        MovementEvents {
+            jumped,
+            fractured,
+            motion,
+        }
+    }
+}
+
+mod session;
+pub use session::{Command, Events, Scene, Session, Snapshot};
