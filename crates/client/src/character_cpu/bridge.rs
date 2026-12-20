@@ -4,6 +4,7 @@ pub(super) mod clip;
 #[cfg(test)]
 mod fixtures;
 mod memory;
+mod shared;
 mod swing;
 use swing::Swing;
 pub(crate) use swing::SwingSpec;
@@ -172,37 +173,10 @@ impl CaptureMesh {
         files: &[crate::animation_set::OverlayClip],
         masks: &[Vec<bool>],
     ) -> Result<Vec<u32>> {
-        let MeshOutput::Ground(player) = &mut self.output else {
-            return Err("Gestures require a ground preview".into());
-        };
-        // The entire set is verified before replacing any installed pose.
-        // Debit the byte budget before each read, including legacy JSON.
-        let mut remaining = clip::packed::BANK_BYTES;
-        let mut bytes = Vec::with_capacity(files.len());
-        for g in files {
-            let packed = g.file.path.extension().is_some_and(|s| s == "bin");
-            let limit = if packed {
-                clip::packed::MAX_BYTES
-            } else {
-                clip::MAX_BYTES
-            };
-            let data = super::read_input(&g.file.path, &g.id, limit.min(remaining), g.file.sha256)?;
-            if data.starts_with(clip::packed::MAGIC) != packed {
-                return Err("Overlay encoding does not match manifest".into());
-            }
-            remaining -= data.len();
-            bytes.push(data);
-        }
-        let data: Vec<_> = bytes.iter().map(Vec::as_slice).collect();
-        let selection: Vec<_> = masks.iter().map(Vec::as_slice).collect();
-        let fades: Vec<_> = files
-            .iter()
-            .map(|g| match g.role {
-                crate::animation_set::OverlayRole::Gesture(Some(h)) => Some(h.fade_ticks),
-                _ => None,
-            })
-            .collect();
-        player.bind_bank(cache, &data, &selection, &fades)
+        // One owner for a standalone install. A group can supply its own
+        // tighter budget or reuse a fully installed group without file I/O.
+        let mut owner = crate::resources::Cache::new(8 * clip::packed::BANK_BYTES);
+        self.install_overlays_cached(cache, files, masks, &mut owner)
     }
 
     #[cfg(test)]

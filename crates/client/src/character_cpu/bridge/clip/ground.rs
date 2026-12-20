@@ -7,6 +7,7 @@ use super::{
 };
 use native_engine::animation_clip::Sample;
 use serde_json::{Value, json};
+use std::sync::Arc;
 
 // Bounded scratch space for simultaneous contributors. The descriptor owns
 // role names and completeness. Never reserve a full bank per joint.
@@ -30,7 +31,8 @@ pub(in crate::character_cpu::bridge) struct Player {
     pub(in crate::character_cpu::bridge) candidate: Candidate,
     definition: NativeRigDefinition,
     generation: [u8; 32],
-    gestures: Option<Box<[gestures::Gesture]>>,
+    gestures: Option<Arc<[Arc<gestures::Gesture>]>>,
+    gesture_scratch: Vec<JointDelta>,
     clips: Vec<BoundClip>,
     targets: Vec<Target>,
     lean_target: Option<usize>,
@@ -88,6 +90,7 @@ impl Player {
             definition,
             generation: *cache.generation(),
             gestures: None,
+            gesture_scratch: Vec::new(),
             last: Last::default(),
         };
         let mut weights = [0.; MAX_CLIPS];
@@ -145,10 +148,10 @@ impl Player {
         let layer = if let Some((slot, elapsed, fraction)) = gesture {
             let clip = self
                 .gestures
-                .as_mut()
-                .and_then(|pair| pair.get_mut(slot))
+                .as_ref()
+                .and_then(|pair| pair.get(slot))
                 .ok_or("Gesture slot is not bound")?;
-            let pose = clip.sample(&self.definition, elapsed, fraction)?;
+            let pose = clip.sample(&mut self.gesture_scratch, elapsed, fraction)?;
             last.gesture = Some((slot, pose.sample.time_ticks));
             Some(pose)
         } else {
