@@ -68,6 +68,33 @@ impl Journal {
         self.regions = Some(stream.digest());
         Ok(self)
     }
+    /// Validate the complete requested horizon before accepting any new input.
+    /// UDP can produce a different command every tick. Offline input is always
+    /// neutral, including the first tick of a resumed recording.
+    pub fn check_horizon(&self, additional: u64, networked: bool) -> io::Result<()> {
+        let ticks = self
+            .ticks
+            .checked_add(additional)
+            .filter(|&n| valid_cost(&self.initial, n))
+            .ok_or_else(|| invalid("checkpoint would exceed replay ticks or body work"))?;
+        let needed = if networked {
+            ticks - self.ticks
+        } else {
+            u64::from(
+                additional != 0
+                    && self
+                        .runs
+                        .last()
+                        .is_none_or(|r| r.command != Command::default()),
+            )
+        };
+        if needed > MAX_RUNS.saturating_sub(self.runs.len()) as u64 {
+            return Err(invalid(
+                "checkpoint lacks capacity for requested command changes",
+            ));
+        }
+        Ok(())
+    }
     pub fn record(&mut self, command: Command) -> io::Result<()> {
         if !command.valid() || !valid_cost(&self.initial, self.ticks.saturating_add(1)) {
             return Err(invalid("session replay limit or command"));
@@ -153,6 +180,22 @@ impl Journal {
 mod tests {
     use super::*;
     use native_engine::simulation::Scene;
+    #[test]
+    fn preflight_includes_history_body_work_and_worst_case_udp_changes() {
+        let mut j = Journal::new(&World::demo(7, 0), b"rules").unwrap();
+        j.check_horizon(MAX_TICKS, false).unwrap();
+        assert!(j.check_horizon(MAX_TICKS + 1, false).is_err());
+        assert!(j.check_horizon(MAX_RUNS as u64 + 1, true).is_err());
+        j.check_horizon(MAX_RUNS as u64, true).unwrap();
+        j.record(Command::default()).unwrap();
+        assert!(j.check_horizon(MAX_TICKS, false).is_err());
+        assert!(j.check_horizon(u64::MAX, true).is_err());
+        assert!(j.check_horizon(MAX_RUNS as u64, true).is_err());
+        j.check_horizon(MAX_TICKS - 1, false).unwrap();
+        let k = Journal::new(&World::demo(7, 1024), b"rules").unwrap();
+        k.check_horizon(MAX_BODY_STEPS / 1024, false).unwrap();
+        assert!(k.check_horizon(MAX_BODY_STEPS / 1024 + 1, false).is_err());
+    }
     #[test]
     fn gesture_hold_survives_checkpoint_and_releases_on_the_same_tick() {
         use native_engine::gestures::{Change, Command as Gesture};

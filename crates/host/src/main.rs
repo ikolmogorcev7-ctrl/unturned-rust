@@ -79,6 +79,12 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             stream,
         )
     };
+    if game.world().tick.saturating_add(args.ticks) == u64::MAX {
+        return Err("requested simulation would overflow the tick counter".into());
+    }
+    if let Some(j) = &journal {
+        j.check_horizon(args.ticks, args.listen.is_some())?;
+    }
     let mut endpoint = args
         .listen
         .zip(args.peer)
@@ -100,12 +106,14 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let scene = regions::scene(stream.as_mut(), &game)?;
         game.step(&sim, now + 1, cmd, &scene)
             .map_err(|e| format!("Tick rejected {e:?}"))?;
-        if let Some(net) = &endpoint {
+        if let Some(net) = &endpoint
+            && step < args.ticks
+        {
             net.publish(&game.snapshot());
         }
     }
     if let Some(mut net) = endpoint.take() {
-        net.finish()?;
+        net.finish_with(game.snapshot())?;
     }
     if let Some(loader) = stream.as_mut() {
         loader.finish()?;

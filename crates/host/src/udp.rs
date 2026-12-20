@@ -16,7 +16,7 @@ use std::{
 pub struct Udp {
     send: Producer<Snapshot>,
     recv: Receiver<Input>,
-    stop: Sender<()>,
+    stop: Sender<Option<Snapshot>>,
     handle: Option<JoinHandle<io::Result<()>>>,
     local: SocketAddr,
 }
@@ -63,8 +63,16 @@ impl Udp {
         self.send.publish(|slot| slot.clone_from(snapshot))
     }
     pub fn finish(&mut self) -> io::Result<()> {
+        self.stop_and_join(None)
+    }
+    /// Bypass normal frame backpressure for the final tick. UDP delivery is
+    /// best-effort, but shutdown no longer races the worker's first send.
+    pub fn finish_with(&mut self, last: Snapshot) -> io::Result<()> {
+        self.stop_and_join(Some(last))
+    }
+    fn stop_and_join(&mut self, last: Option<Snapshot>) -> io::Result<()> {
         if let Some(handle) = self.handle.take() {
-            let _ = self.stop.try_send(());
+            let _ = self.stop.try_send(last);
             handle
                 .join()
                 .map_err(|_| io::Error::other("UDP worker failed"))??;
@@ -82,7 +90,7 @@ async fn serve(
     socket: std::net::UdpSocket,
     frames: Consumer<Snapshot>,
     input: Sender<Input>,
-    shutdown: Receiver<()>,
+    shutdown: Receiver<Option<Snapshot>>,
 ) -> io::Result<()> {
     let socket = tokio::net::UdpSocket::from_std(socket)?;
     let mut incoming = [0; DATAGRAM + 1];
@@ -91,11 +99,28 @@ async fn serve(
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         timer.tick().await;
-        if !matches!(
-            shutdown.try_recv(),
-            Err(crossbeam_channel::TryRecvError::Empty)
-        ) {
-            return Ok(());
+        match shutdown.try_recv() {
+            Ok(final_frame) => {
+                let last = match final_frame {
+                    Some(s) => Some(State::encode(&s, &mut outgoing)),
+                    None => frames.latest(|s| State::encode(s, &mut outgoing)),
+                };
+                if let Some(n) = last {
+                    let bytes = n?;
+                    // Wait for socket readiness once, bounded even if the peer stalls.
+                    if let Ok(result) = tokio::time::timeout(
+                        Duration::from_millis(100),
+                        socket.send(&outgoing[..bytes]),
+                    )
+                    .await
+                    {
+                        check_send(result)?;
+                    }
+                }
+                return Ok(());
+            }
+            Err(crossbeam_channel::TryRecvError::Disconnected) => return Ok(()),
+            Err(crossbeam_channel::TryRecvError::Empty) => {}
         }
         // Never allow a busy peer to monopolize shutdown or snapshot delivery.
         for _ in 0..WINDOW {
@@ -118,18 +143,25 @@ async fn serve(
             }
         }
         if let Some(bytes) = frames.latest(|s| State::encode(s, &mut outgoing)) {
-            match socket.try_send(&outgoing[..bytes?]) {
-                Ok(_) => {}
-                Err(e)
-                    if matches!(
-                        e.kind(),
-                        io::ErrorKind::WouldBlock
-                            | io::ErrorKind::ConnectionReset
-                            | io::ErrorKind::ConnectionRefused
-                    ) => {}
-                Err(e) => return Err(e),
-            }
+            check_send(socket.try_send(&outgoing[..bytes?]))?;
         }
+    }
+}
+
+fn check_send(result: io::Result<usize>) -> io::Result<()> {
+    match result {
+        Ok(_) => Ok(()),
+        Err(e)
+            if matches!(
+                e.kind(),
+                io::ErrorKind::WouldBlock
+                    | io::ErrorKind::ConnectionReset
+                    | io::ErrorKind::ConnectionRefused
+            ) =>
+        {
+            Ok(())
+        }
+        Err(e) => Err(e),
     }
 }
 
@@ -137,13 +169,8 @@ async fn serve(
 mod tests {
     use super::*;
     use native_engine::{life::Life, stance::PlayerStance};
-    #[test]
-    fn loopback_rejects_foreign_data_and_returns_a_versioned_snapshot() {
-        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
-        socket
-            .set_read_timeout(Some(Duration::from_secs(3)))
-            .unwrap();
-        let start = Snapshot {
+    fn snapshot() -> Snapshot {
+        Snapshot {
             tick: 42,
             position: [0.; 3],
             velocity: [0.; 3],
@@ -154,7 +181,43 @@ mod tests {
             using: None,
             gesture: None,
             revision: 0,
-        };
+        }
+    }
+    #[test]
+    fn shutdown_sends_a_single_tick_even_before_the_first_poll() {
+        for explicit in [false, true] {
+            let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+            socket
+                .set_read_timeout(Some(Duration::from_secs(3)))
+                .unwrap();
+            let mut last = snapshot();
+            let mut endpoint = Udp::spawn(
+                "127.0.0.1:0".parse().unwrap(),
+                socket.local_addr().unwrap(),
+                &last,
+            )
+            .unwrap();
+            last.tick += 1;
+            if explicit {
+                endpoint.finish_with(last).unwrap();
+            } else {
+                assert!(endpoint.publish(&last));
+                endpoint.finish().unwrap();
+            }
+            let mut b = [0; DATAGRAM];
+            let (n, src) = socket.recv_from(&mut b).unwrap();
+            assert_eq!(src, endpoint.local_addr());
+            let v: serde_json::Value = serde_json::from_slice(&b[..n]).unwrap();
+            assert_eq!(v["snapshot"]["tick"], 43);
+        }
+    }
+    #[test]
+    fn loopback_rejects_foreign_data_and_returns_a_versioned_snapshot() {
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let start = snapshot();
         let address = "127.0.0.1:0".parse().unwrap();
         assert!(
             Udp::spawn(
