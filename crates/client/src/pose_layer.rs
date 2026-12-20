@@ -24,7 +24,10 @@ use native_engine::inventory::equipment::RELEASE_TICKS;
 const BLEND_IN: f32 = 6.;
 
 pub(super) struct PoseLayer {
-    pub(super) held: HeldActions,
+    // Standalone captures own their controller. The live client takes it
+    // during setup and delivers events, never reading stance back from clips.
+    pub(super) held: Option<HeldActions>,
+    externally_busy: bool,
     roles: Vec<OverlayRole>,
     gesture_count: usize,
     stance: native_engine::PlayerStance,
@@ -45,7 +48,7 @@ impl PoseLayer {
                     if holds.len() != i {
                         return Err("Gestures must precede action clips");
                     }
-                    holds.push(hold);
+                    holds.push(hold.map(Into::into));
                 }
                 OverlayRole::Action { hands: Some(h), .. }
                     if roles.get(h) != Some(&OverlayRole::Hands)
@@ -59,7 +62,8 @@ impl PoseLayer {
         Ok(Self {
             gesture_count: holds.len(),
             stance: native_engine::PlayerStance::Stand,
-            held: HeldActions::new(holds),
+            held: Some(HeldActions::new(holds)),
+            externally_busy: false,
             roles,
             durations,
             clock: GestureClock::new(),
@@ -94,7 +98,36 @@ impl PoseLayer {
         if !crate::held_actions::gestures_allowed(self.stance, self.equipment.is_some()) {
             return Ok(());
         }
-        match self.held.select(slot) {
+        let event = self
+            .held
+            .as_mut()
+            .ok_or("Gesture input belongs to simulation")?
+            .select(slot);
+        self.present(event, false, ticks)
+    }
+
+    pub(super) fn observe(
+        &mut self,
+        change: Option<Change>,
+        looping: bool,
+        busy: bool,
+        ticks: u64,
+    ) -> Result<(), &'static str> {
+        self.externally_busy = busy;
+        self.present(change, looping, ticks)
+    }
+
+    fn present(
+        &mut self,
+        event: Option<Change>,
+        looping: bool,
+        ticks: u64,
+    ) -> Result<(), &'static str> {
+        match event {
+            Some(Change::Start(i)) if i >= self.gesture_count => return Ok(()),
+            Some(Change::Start(i)) if looping => {
+                self.clock.start(i, ticks, self.durations[i], true)?
+            }
             Some(Change::Start(i)) => self.clock.play(i, ticks, self.durations[i])?,
             Some(Change::Stop) => self.clock.cancel(ticks)?,
             None => {}
@@ -108,7 +141,11 @@ impl PoseLayer {
         if !self.is_action(slot) {
             return Err("Action is not installed");
         }
-        if self.held.busy() {
+        if self
+            .held
+            .as_ref()
+            .map_or(self.externally_busy, HeldActions::busy)
+        {
             return Ok(false);
         }
         self.clock.play(slot, ticks, self.durations[slot])?;
@@ -156,22 +193,24 @@ impl PoseLayer {
                 e.running = wants;
             }
         }
-        match self.held.resolve(state) {
-            Some(Change::Start(i)) => self.clock.start(i, ticks, self.durations[i], true)?,
-            Some(Change::Stop) => self.clock.cancel(ticks)?,
-            None => {}
-        }
-        Ok(())
+        let change = self.held.as_mut().and_then(|held| held.resolve(state));
+        self.present(change, true, ticks)
     }
 
     pub(super) fn cancel(&mut self, ticks: u64) -> Result<(), &'static str> {
         self.clock.cancel(ticks)?;
-        self.held.cancel();
+        if let Some(held) = &mut self.held {
+            held.cancel();
+        }
+        self.externally_busy = false;
         Ok(())
     }
 
     pub(super) fn reset(&mut self) {
-        self.held.cancel();
+        if let Some(held) = &mut self.held {
+            held.cancel();
+        }
+        self.externally_busy = false;
         self.clock.reset();
     }
 
@@ -387,7 +426,7 @@ mod tests {
         p.reset();
         p.select_gesture(0, 4).unwrap();
         p.select_gesture(1, 4).unwrap();
-        assert!(!p.held.busy());
+        assert!(!p.held.as_ref().unwrap().busy());
         assert!(p.sample(4, 1., true).unwrap().is_none());
         state.stance = native_engine::PlayerStance::Stand;
         p.resolve(&state, 5).unwrap();
@@ -419,7 +458,7 @@ mod tests {
             p.select_gesture(0, tick).unwrap();
             p.select_gesture(1, tick).unwrap();
             p.resolve(&state, tick).unwrap();
-            assert!(!p.held.busy());
+            assert!(!p.held.as_ref().unwrap().busy());
             assert_eq!(p.sample(tick, 1., false).unwrap().unwrap().id, 3);
             assert_eq!(p.sample(tick, 1., true).unwrap().unwrap().id, 2);
         }

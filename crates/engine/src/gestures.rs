@@ -1,0 +1,262 @@
+//! Held actions are accepted at a tick boundary after the controller resolves
+//! the requested stance. SDK c8f74c43 PlayerAnimator:724–753,866–905,
+//! PlayerStance:388–415,769–800. No knowledge of clips, input keys or rendering.
+use crate::{
+    player::{MotionMode, MotionState},
+    stance::PlayerStance,
+};
+
+/// Only gameplay constraints belong to a gesture rule. Blend times,
+/// samples and camera-specific clips are owned by presentation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum RequiredStance {
+    Stand,
+    Crouch,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Hold {
+    pub stance: Option<RequiredStance>,
+    pub level_view: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Command {
+    Select(usize),
+    Cancel,
+}
+
+/// PlayerLifeUI.cs:316–338. The face ring remains available independently.
+pub fn gestures_allowed(stance: PlayerStance, hands_busy: bool) -> bool {
+    !hands_busy && stance != PlayerStance::Prone
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Change {
+    Start(usize),
+    Stop,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Posture(MotionMode, PlayerStance, bool);
+
+#[derive(Default)]
+pub struct HeldActions {
+    rules: std::sync::Arc<[Option<Hold>]>,
+    command: Option<Command>,
+    active: Option<(usize, Posture)>,
+    pending: Option<usize>,
+}
+
+impl HeldActions {
+    pub fn new(rules: Vec<Option<Hold>>) -> Self {
+        Self {
+            rules: rules.into(),
+            ..Self::default()
+        }
+    }
+    fn rule(&self) -> Option<Hold> {
+        self.active.and_then(|(i, _)| self.rules[i])
+    }
+    pub fn busy(&self) -> bool {
+        self.active.is_some() || self.pending.is_some()
+    }
+    pub fn level_view(&self) -> bool {
+        self.rule().is_some_and(|h| h.level_view)
+    }
+    pub fn constrained(&self) -> bool {
+        self.rule().is_some_and(|h| h.stance.is_some())
+    }
+    /// Only the last intention before the next tick is actionable. An
+    /// invalid slot cannot displace an accepted command or stop a hold.
+    pub fn queue(&mut self, command: Command) -> bool {
+        if let Command::Select(slot) = command
+            && slot >= self.rules.len()
+        {
+            return false;
+        }
+        self.command = Some(command);
+        true
+    }
+
+    /// Consume input before the controller resolves stance. A hold starts
+    /// only after resolve() checks the resulting motion and ground state.
+    pub fn begin(&mut self, stance: PlayerStance, hands_busy: bool) -> Option<Change> {
+        let input = self.command.take();
+        if hands_busy || input == Some(Command::Cancel) {
+            let stop = self.active.is_some();
+            self.cancel();
+            return stop.then_some(Change::Stop);
+        }
+        if let Some(Command::Select(i)) = input
+            && gestures_allowed(stance, hands_busy)
+        {
+            return self.select(i);
+        }
+        None
+    }
+
+    pub fn cancel(&mut self) {
+        self.command = None;
+        self.pending = None;
+        self.active = None;
+    }
+    pub fn select(&mut self, slot: usize) -> Option<Change> {
+        let rule = self.rules.get(slot)?;
+        self.pending = None;
+        if self.active.is_some_and(|(i, _)| i == slot) {
+            self.active = None;
+            Some(Change::Stop)
+        } else if rule.is_some() {
+            self.pending = Some(slot);
+            None
+        } else if self.active.is_none() {
+            Some(Change::Start(slot))
+        } else {
+            None
+        }
+    }
+
+    pub fn request(&self) -> Option<PlayerStance> {
+        Self::required(self.rules[self.pending?]?)
+    }
+
+    fn required(rule: Hold) -> Option<PlayerStance> {
+        rule.stance.map(|s| match s {
+            RequiredStance::Stand => PlayerStance::Stand,
+            RequiredStance::Crouch => PlayerStance::Crouch,
+        })
+    }
+
+    pub fn resolve(&mut self, state: &MotionState) -> Option<Change> {
+        let current = Posture(state.mode, state.stance, state.sprinting);
+        let mut change = None;
+        if self.active.is_some_and(|(_, p)| p != current) {
+            self.active = None;
+            change = Some(Change::Stop);
+        }
+        if let Some(slot) = self.pending.take()
+            && self.active.is_none()
+            && let Some(h) = self.rules[slot]
+            && state.mode != MotionMode::Other
+            && state.stance != PlayerStance::Prone
+            && Self::required(h).is_none_or(|s| {
+                state.mode == MotionMode::Ground && state.stance == s && !state.sprinting
+            })
+        {
+            self.active = Some((slot, current));
+            change = Some(Change::Start(slot));
+        }
+        change
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use Change::*;
+    use PlayerStance::*;
+    fn actions() -> HeldActions {
+        let hold = |stance| {
+            Some(Hold {
+                stance,
+                level_view: stance == Some(RequiredStance::Stand),
+            })
+        };
+        HeldActions::new(vec![
+            None,
+            hold(None),
+            hold(Some(RequiredStance::Crouch)),
+            hold(Some(RequiredStance::Stand)),
+        ])
+    }
+    #[test]
+    fn stance_and_cancel_are_tick_driven_without_presentation() {
+        let mut a = actions();
+        assert!(a.queue(Command::Select(2)));
+        assert!(!a.queue(Command::Select(usize::MAX)));
+        assert_eq!(a.request(), None);
+        assert_eq!(a.begin(Stand, false), None);
+        assert_eq!(a.request(), Some(Crouch));
+        assert_eq!(a.resolve(&motion(Crouch)), Some(Start(2)));
+        assert!(a.constrained());
+        assert_eq!(a.select(usize::MAX), None);
+        assert!(a.constrained());
+        a.queue(Command::Cancel);
+        assert_eq!(a.begin(Crouch, false), Some(Stop));
+        assert_eq!(a.begin(Crouch, false), None);
+        assert!(!a.busy());
+    }
+    #[test]
+    fn busy_and_prone_discard_commands_and_do_not_replay() {
+        let mut a = actions();
+        for (pose, busy) in [(Prone, false), (Stand, true)] {
+            a.queue(Command::Select(3));
+            assert_eq!(a.begin(pose, busy), None);
+            assert_eq!(a.begin(Stand, false), None);
+            assert_eq!(a.resolve(&motion(Stand)), None);
+            assert!(!a.busy());
+        }
+        a.queue(Command::Select(2));
+        a.queue(Command::Select(0));
+        assert_eq!(a.begin(Stand, false), Some(Start(0)));
+        assert!(!a.busy());
+    }
+    fn motion(stance: PlayerStance) -> MotionState {
+        MotionState {
+            position: [0.; 3],
+            stance,
+            grounded: true,
+            sprinting: false,
+            requested_moving: false,
+            mode: MotionMode::Ground,
+        }
+    }
+
+    #[test]
+    fn ladder_allows_hand_actions_and_only_stops_held_actions_on_transition() {
+        let mut a = actions();
+        let climb = MotionState {
+            mode: MotionMode::Climb,
+            ..motion(Stand)
+        };
+        assert_eq!(a.select(0), Some(Start(0)));
+        assert_eq!(a.resolve(&climb), None);
+        for i in [2, 3] {
+            a.select(i);
+            assert_eq!(a.resolve(&climb), None);
+        }
+        a.select(1);
+        assert_eq!(a.resolve(&climb), Some(Start(1)));
+        assert_eq!(
+            a.resolve(&MotionState {
+                requested_moving: true,
+                ..climb
+            }),
+            None
+        );
+        assert_eq!(a.select(0), None);
+        assert_eq!(a.resolve(&motion(Stand)), Some(Stop));
+    }
+    #[test]
+    fn change_stance_before_start_and_do_not_queue_a_blocked_request() {
+        let mut a = actions();
+        a.select(1);
+        a.resolve(&motion(Stand));
+        a.select(3);
+        assert_eq!(a.resolve(&motion(Stand)), None);
+        a.select(2);
+        assert_eq!(a.request(), Some(Crouch));
+        assert_eq!(a.resolve(&motion(Crouch)), Some(Start(2)));
+        a.select(3);
+        assert_eq!(a.resolve(&motion(Crouch)), None);
+        assert_eq!(a.request(), None);
+        assert_eq!(a.resolve(&motion(Stand)), Some(Stop));
+        a.select(3);
+        assert_eq!(a.resolve(&motion(Stand)), Some(Start(3)));
+        assert!(a.level_view());
+        assert_eq!(a.select(3), Some(Stop));
+        assert!(!a.level_view());
+    }
+}

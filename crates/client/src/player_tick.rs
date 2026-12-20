@@ -23,11 +23,15 @@ impl App {
         };
         // The engine resolves automatic ladder entry before ground stance
         // requests, matching SDK stance.simulate's order before movement.
+        let gesture = self
+            .gestures
+            .begin(self.player.stance(), self.dashboard.hands_busy());
+        if let Some(preview) = &mut self.preview {
+            preview.present_gesture(gesture, false, self.gestures.busy(), self.player_ticks)?;
+        }
         let pose_request = self
-            .preview
-            .as_ref()
-            .and_then(Preview::held)
-            .and_then(|h| h.request())
+            .gestures
+            .request()
             .filter(|_| !self.player.is_climbing() && self.player.stance() != PlayerStance::Prone);
         self.player.request_stance(pose_request.unwrap_or(desired));
         let input = if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
@@ -257,7 +261,16 @@ impl App {
         if pose_request == Some(motion.stance) && !self.player.is_climbing() {
             self.stance_controls.adopt(motion.stance);
         }
+        // A newly equipped item owns the visual layer already. Do not send
+        // a stale gesture stop after the equipment action has started.
+        let change = if self.dashboard.hands_busy() || !self.life.alive() {
+            self.gestures.cancel();
+            None
+        } else {
+            self.gestures.resolve(&motion)
+        };
         if let Some(preview) = &mut self.preview {
+            preview.present_gesture(change, true, self.gestures.busy(), self.player_ticks + 1)?;
             preview.resolve_pose(
                 &motion,
                 self.player_ticks + 1,

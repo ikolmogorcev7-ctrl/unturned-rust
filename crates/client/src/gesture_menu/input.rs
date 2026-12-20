@@ -32,10 +32,14 @@ impl App {
             if !self.args.player_smoke {
                 self.capture_mouse(captured);
             }
-            if let Some(preview) = &mut self.preview {
-                match slot {
-                    Target::Gesture(i) => preview.select_gesture(i, self.player_ticks)?,
-                    Target::Face(i) => preview.select_face(i)?,
+            match slot {
+                Target::Gesture(i) => {
+                    self.gestures.queue(crate::held_actions::Command::Select(i));
+                }
+                Target::Face(i) => {
+                    if let Some(preview) = &mut self.preview {
+                        preview.select_face(i)?;
+                    }
                 }
             }
         }

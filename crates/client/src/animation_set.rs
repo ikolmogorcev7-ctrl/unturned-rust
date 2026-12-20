@@ -76,13 +76,7 @@ struct Condition {
     grounded: Option<bool>,
 }
 
-/// Only the local action controller interprets posture constraints.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum RequiredStance {
-    Stand,
-    Crouch,
-}
+pub(crate) use native_engine::gestures::RequiredStance;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]

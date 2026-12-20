@@ -159,7 +159,9 @@ impl PoseControls {
     }
 
     pub(super) fn press(&mut self, code: KeyCode, ticks: u64) -> Result<()> {
-        if matches!(code, KeyCode::KeyX | KeyCode::KeyZ) && self.layer.held.constrained() {
+        if matches!(code, KeyCode::KeyX | KeyCode::KeyZ)
+            && self.layer.held.as_ref().is_some_and(|h| h.constrained())
+        {
             self.layer.cancel(ticks)?;
         } else if let Some(&(_, slot)) = self.bindings.iter().find(|(k, _)| *k == code) {
             self.layer.play_action(slot, ticks)?;

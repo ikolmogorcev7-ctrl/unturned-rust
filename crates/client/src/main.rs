@@ -590,6 +590,7 @@ struct App {
     simulator: Simulator,
     renderer: Option<Renderer>,
     preview: Option<Preview>,
+    gestures: held_actions::HeldActions,
     window: Option<Window>,
     keys: HashSet<KeyCode>,
     player: Player,
@@ -836,12 +837,7 @@ impl App {
             // Avoid the view matrix singularity at exactly vertical pitch.
             self.pitch = self.pitch.clamp(minimum.max(-1.569), maximum.min(1.569));
         }
-        if self
-            .preview
-            .as_ref()
-            .and_then(Preview::held)
-            .is_some_and(|h| h.level_view())
-        {
+        if self.gestures.level_view() {
             self.pitch = 0.;
         }
         let forward = self.forward();
@@ -1209,10 +1205,11 @@ impl ApplicationHandler for App {
             WindowEvent::Resized(_) => self.resized = true,
             WindowEvent::Focused(true) => self.interaction.set_focused(true),
             WindowEvent::Focused(false) => {
-                if !self.args.player_smoke
-                    && let Some(preview) = &mut self.preview
-                {
-                    preview.clear_pose_action();
+                if !self.args.player_smoke {
+                    self.gestures.cancel();
+                    if let Some(preview) = &mut self.preview {
+                        preview.clear_pose_action();
+                    }
                 }
                 self.keys.clear();
                 self.interaction.set_focused(false);
@@ -1264,11 +1261,10 @@ impl ApplicationHandler for App {
                         if key == self.args.interact_key.key() {
                             self.interaction.key_event(pressed);
                         }
-                        let fixed_pose = self
-                            .preview
-                            .as_ref()
-                            .and_then(Preview::held)
-                            .is_some_and(|h| h.constrained());
+                        let fixed_pose = self.gestures.constrained();
+                        if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
+                            self.gestures.queue(held_actions::Command::Cancel);
+                        }
                         if pressed && let Some(preview) = &mut self.preview {
                             if let Some(side) = self.args.lean_keys.side(key) {
                                 preview.select_shoulder(side);
@@ -1611,6 +1607,10 @@ fn run() -> Result<(), Box<dyn Error>> {
         world,
         simulator,
         renderer: None,
+        gestures: preview
+            .as_mut()
+            .and_then(Preview::take_gesture_controller)
+            .unwrap_or_default(),
         preview,
         window: None,
         keys: HashSet::new(),

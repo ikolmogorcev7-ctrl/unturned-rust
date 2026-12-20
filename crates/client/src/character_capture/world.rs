@@ -556,8 +556,21 @@ impl Preview {
         }
     }
 
-    pub(crate) fn held(&self) -> Option<&crate::held_actions::HeldActions> {
-        self.controls.as_ref().map(|g| &g.layer.held)
+    pub(crate) fn take_gesture_controller(&mut self) -> Option<crate::held_actions::HeldActions> {
+        self.controls.as_mut()?.layer.held.take()
+    }
+
+    pub(crate) fn present_gesture(
+        &mut self,
+        change: Option<crate::held_actions::Change>,
+        looping: bool,
+        busy: bool,
+        tick: u64,
+    ) -> Result<()> {
+        if let Some(g) = &mut self.controls {
+            g.layer.observe(change, looping, busy, tick)?;
+        }
+        Ok(())
     }
 
     pub(crate) fn resolve_pose(
@@ -600,6 +613,7 @@ impl Preview {
             .map_or(&[], PoseControls::gesture_ids)
     }
 
+    #[cfg(test)]
     pub(crate) fn select_gesture(&mut self, slot: usize, ticks: u64) -> Result<()> {
         self.controls
             .as_mut()
