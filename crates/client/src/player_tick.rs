@@ -170,16 +170,22 @@ impl App {
         // a possible new dose separately, even on the same equipment frame.
         let expired_swap = self.vision.update(self.life.vision());
         let tick = self.player_ticks + 1;
-        let inventory = self
-            .dashboard
-            .hands()
-            .map(|hands| hands.step(&mut self.life, tick, climbing, Some(aim)));
-        let changes = actions.finish(
-            &mut self.gestures,
-            &motion,
-            &self.life,
-            self.dashboard.hands_busy(),
-        );
+        let (inventory, changes) = if let Some(hands) = self.dashboard.hands() {
+            let frame = actions.commit(
+                tick,
+                hands,
+                &mut self.gestures,
+                &motion,
+                &mut self.life,
+                Some(aim),
+            );
+            (Some(frame.hands), frame.gestures)
+        } else {
+            (
+                None,
+                actions.finish(&mut self.gestures, &motion, &self.life, false),
+            )
+        };
         let dose_swap = self.vision.update(self.life.vision());
         if expired_swap != dose_swap {
             self.dashboard.swap_held_buttons(&self.life);

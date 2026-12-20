@@ -244,10 +244,12 @@ impl Session {
             waters: scene.waters,
             input_enabled: true,
         };
-        let items = hands.step(
-            &mut self.life,
+        let actions = actions.commit(
             tick,
-            self.player.is_climbing(),
+            hands,
+            &mut self.gestures,
+            &moved.motion,
+            &mut self.life,
             Some(Aim {
                 world: DropWorld {
                     boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
@@ -257,16 +259,9 @@ impl Session {
                 direction: dir,
             }),
         );
-        let equipment = items.equipment;
-        let use_events = items.action;
-        let gesture = actions
-            .finish(
-                &mut self.gestures,
-                &moved.motion,
-                &self.life,
-                self.actor.hands_busy(),
-            )
-            .gesture;
+        let equipment = actions.hands.equipment;
+        let use_events = actions.hands.action;
+        let gesture = actions.gestures.gesture;
         if let Some(window) = scene.regions {
             sim.step_active(&mut self.world, window);
         } else {

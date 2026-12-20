@@ -284,6 +284,45 @@ mod tests {
         assert!(Journal::restore(&path, src, &b).is_err());
     }
     #[test]
+    fn replay_accepts_control_commands_without_replaying_ui() {
+        use native_engine::inventory::actor::Control;
+        let src = include_bytes!("../tests/fixtures/rules.json");
+        let sim = Simulator::new(1).unwrap();
+        let mut game = Session::new(World::demo(42, 1), &Scenario::load(src).unwrap()).unwrap();
+        let mut journal = Journal::new(game.world(), src).unwrap();
+        let id = game.actor().quick.iter().nth(2).unwrap().unwrap();
+        for tick in 1..=90 {
+            let command = Command {
+                control: match tick {
+                    1 => Some((
+                        0,
+                        Control::Bind {
+                            index: 7,
+                            item: Some(id),
+                        },
+                    )),
+                    2 => Some((0, Control::Activate(id))),
+                    3 => Some((1, Control::Stow)), // stale request has no effect
+                    _ => None,
+                },
+                ..Default::default()
+            };
+            journal.record(command).unwrap();
+            game.step(&sim, tick, command, &Scene::default()).unwrap();
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("controls");
+        let mut writer = Writer::default();
+        journal.submit(path.clone(), &mut writer).unwrap();
+        writer.finish().unwrap();
+        let (_, restored) = Journal::restore(&path, src, &Simulator::new(4).unwrap()).unwrap();
+        assert_eq!(restored.actor().quick.iter().nth(9), Some(Some(id)));
+        assert_eq!(restored.actor().quick.selected, Some(id));
+        assert_eq!(restored.snapshot().held, Some(id));
+        assert_eq!(game.snapshot(), restored.snapshot());
+    }
+
+    #[test]
     fn replay_keeps_moved_cells_and_removed_shortcuts() {
         use native_engine::inventory::{Action, Place, actor::Edit};
         let src = include_bytes!("../tests/fixtures/rules.json");

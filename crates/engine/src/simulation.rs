@@ -110,6 +110,6 @@ impl Movement {
 
 mod actions;
 pub mod clock;
-pub use actions::{ActionStart, GestureEvent, GestureEvents, Hands};
+pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands};
 mod session;
 pub use session::{Command, Events, Scene, Session, Snapshot};

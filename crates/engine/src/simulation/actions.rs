@@ -19,7 +19,7 @@ pub struct Hands<'a> {
 }
 impl Hands<'_> {
     pub fn step(
-        self,
+        &mut self,
         life: &mut Life,
         tick: u64,
         climbing: bool,
@@ -57,7 +57,40 @@ pub struct GestureEvents {
     pub after: GestureEvent,
     pub gesture: Option<Change>,
 }
+/// Committed action events for one tick, without clip names, audio sources
+/// or presentation callbacks. The renderer can drop the whole frame. A peer
+/// can instead consume just the final gesture and the equipment transition.
+#[must_use]
+pub struct ActionEvents {
+    pub hands: TickEvents,
+    pub gestures: GestureEvents,
+}
+
 impl ActionStart {
+    /// Resolve hands before the final gesture. Climbing is the actual result
+    /// of movement, not an input request or the current animation.
+    pub fn commit(
+        self,
+        tick: u64,
+        mut hands: Hands<'_>,
+        gestures: &mut HeldActions,
+        motion: &MotionState,
+        life: &mut Life,
+        aim: Option<Aim<'_>>,
+    ) -> ActionEvents {
+        let items = hands.step(
+            life,
+            tick,
+            motion.mode == crate::player::MotionMode::Climb,
+            aim,
+        );
+        let gestures = self.finish(gestures, motion, life, hands.actor.hands_busy());
+        ActionEvents {
+            hands: items,
+            gestures,
+        }
+    }
+
     pub fn begin(
         gestures: &mut HeldActions,
         player: &mut Player,
