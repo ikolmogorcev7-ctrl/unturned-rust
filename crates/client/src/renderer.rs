@@ -94,6 +94,7 @@ mod skin_probe_gpu;
 mod texture_probe;
 #[path = "renderer/textures.rs"]
 mod textures;
+#[path = "renderer/upload.rs"]
 mod upload;
 use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
