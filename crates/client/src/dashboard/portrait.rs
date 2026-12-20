@@ -5,6 +5,8 @@ pub(crate) mod icon_probe;
 mod icons;
 #[cfg(test)]
 mod pick_tests;
+#[cfg(test)]
+mod residency;
 use super::*;
 use crate::inspect_projection::{Camera, Ray};
 use crate::{
@@ -91,6 +93,12 @@ impl Portrait {
     pub fn update_pose(&mut self, preview: &crate::Preview) -> Result<()> {
         preview.inspect_pose(&mut self.body, &mut self.art.attachments)
     }
+    pub(super) fn release_equipment(&mut self) {
+        self.body.equipment.clear();
+        self.body.hits.clear();
+        self.body.steam = None;
+    }
+
     pub(super) fn install_icons(&mut self, path: &Path, theme: &mut Theme) -> Result<()> {
         if let Some(parts) = &mut self.held {
             parts.install(&mut theme.rgba)?;
@@ -505,7 +513,13 @@ impl Portrait {
                     .get(kind)
                     .is_some_and(|r| r[0] >= crate::renderer::catalog::REGION)
                     .then_some(*kind);
-                emit(&part.vertices, &part.indices, Some(part), None, page);
+                emit(
+                    &part.vertices,
+                    &part.surface.indices,
+                    Some(&part.surface),
+                    None,
+                    page,
+                );
             }
         }
         for (icon, name) in [(Icon::Vest, "vest"), (Icon::Pack, "pack")] {

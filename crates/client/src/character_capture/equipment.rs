@@ -12,6 +12,7 @@ use native_engine::{
     rig::Affine,
 };
 use serde::Deserialize;
+use std::sync::Arc;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -98,11 +99,24 @@ pub(crate) struct Loadout {
     pub held: Option<(ItemId, DefinitionId)>,
     pub weapons: [Option<(ItemId, DefinitionId)>; 2],
 }
+/// Only positions change with the portrait pose. A page already owns its
+/// checked UVs and indices, so a portrait can share them, even across slots.
+pub(crate) struct InspectPart {
+    pub vertices: Vec<[f32; 3]>,
+    pub surface: Arc<Attachment>,
+}
+
+#[derive(Default)]
+pub(super) struct PagePoses {
+    pub requests: [Option<u16>; 3],
+    pub poses: [Option<(u16, glam::Mat4)>; 3],
+}
+
 #[derive(Default)]
 pub(crate) struct Gear {
     pub active: Loadout,
     pub(super) paged: [Option<u16>; 3],
-    pub(super) shapes: [Option<std::sync::Arc<Attachment>>; 3],
+    pub(super) shapes: [Option<Arc<Attachment>>; 3],
     anchors: Option<Vec<picking::Anchor>>,
     pose: crate::held_parts::HeldPose,
     pub models: Vec<Model>,
@@ -376,12 +390,14 @@ impl Gear {
             && self.models[i].parts.is_some()
             && let Some(item) = stream.item()
         {
-            let sampled = stream.sample(&mut self.models[i], phase).and_then(|pose| {
-                if let Some(steam) = &mut self.particles {
-                    steam.attach_if_needed(item)?;
-                }
-                Ok(pose)
-            });
+            let sampled = stream
+                .sample(&mut self.models[i], phase, self.paged[0].is_some())
+                .and_then(|pose| {
+                    if let Some(steam) = &mut self.particles {
+                        steam.attach_if_needed(item)?;
+                    }
+                    Ok(pose)
+                });
             match sampled {
                 Ok(pose) => {
                     self.pose = pose;
@@ -436,21 +452,24 @@ impl Gear {
         mesh: &CaptureMesh,
         hands: bool,
         vp: glam::Mat4,
-    ) -> Result<[Option<(u16, glam::Mat4)>; 3]> {
-        let mut out = [None; 3];
+    ) -> Result<PagePoses> {
+        let mut out = PagePoses::default();
         if let (Some(id), Some(i)) = (self.paged[0], self.selected) {
-            let mut socket = self.models[i].hand.matrix(mesh)?.0;
-            if self.pose_current {
-                socket *= self.pose.root;
+            // Start the page read in parallel with a cold or pending
+            // template. Never advertise a bare socket as a ready pose.
+            out.requests[0] = Some(id);
+            if self.held_ready() {
+                let socket = self.models[i].hand.matrix(mesh)?.0;
+                out.poses[0] = Some((id, vp * (socket * self.pose.root)));
             }
-            out[0] = Some((id, vp * socket));
         }
         if !hands {
             for &(i, slot, socket) in &self.stowed {
                 if let Some(id) = self.paged[slot + 1]
                     && self.stowed_visible(i, slot)
                 {
-                    out[slot + 1] = Some((id, vp * socket.matrix(mesh)?.0));
+                    out.requests[slot + 1] = Some(id);
+                    out.poses[slot + 1] = Some((id, vp * socket.matrix(mesh)?.0));
                 }
             }
         }
@@ -477,7 +496,10 @@ impl Gear {
     }
 
     pub fn sample(&self, mesh: &CaptureMesh, hands: bool, out: &mut Vec<[f32; 3]>) -> Result<()> {
-        for (m, socket) in self.holsters(hands).chain(self.hand()) {
+        // The paged draw uses its own immutable mesh. Keep the fixed stream
+        // length and clear its entire hand range, including the previous item.
+        let hand = self.hand().filter(|_| self.paged[0].is_none());
+        for (m, socket) in self.holsters(hands).chain(hand) {
             if let Some(socket) = socket {
                 let matrix = socket.matrix(mesh)?;
                 for &v in &m.shape.vertices {
@@ -488,9 +510,7 @@ impl Gear {
             }
         }
         // A shorter model never inherits positions from the previous one.
-        let written = self
-            .hand()
-            .map_or(0, |(model, _)| model.shape.vertices.len());
+        let written = hand.map_or(0, |(model, _)| model.shape.vertices.len());
         out.resize(out.len() + (self.capacity - written), [0.; 3]);
         Ok(())
     }
@@ -498,7 +518,7 @@ impl Gear {
     pub fn inspect(
         &self,
         mesh: &CaptureMesh,
-        display: &mut Vec<(DefinitionId, Attachment)>,
+        display: &mut Vec<(DefinitionId, InspectPart)>,
         hits: &mut Vec<picking::Collider>,
     ) -> Result<()> {
         hits.clear();
@@ -519,6 +539,16 @@ impl Gear {
         for ((m, socket), slot) in hand.chain(stowed) {
             let active = slot == 0;
             let Some(socket) = socket else { continue };
+            let page = match self.paged[slot] {
+                Some(id) => {
+                    // The collider must not cover an invisible page.
+                    let Some(source) = &self.shapes[slot] else {
+                        continue;
+                    };
+                    Some((id, source))
+                }
+                None => None,
+            };
             let matrix = socket.matrix(mesh)?;
             if let Some(forms) = &m.inspect {
                 let (shape, frame) = if active {
@@ -528,13 +558,10 @@ impl Gear {
                 };
                 hits.push(shape.at(frame, picking::Target::Item));
             }
-            let (kind, shape, matrix) = if let Some(id) = self.paged[slot] {
-                let Some(shape) = self.shapes[slot].as_deref() else {
-                    continue;
-                };
+            let (kind, shape, matrix) = if let Some((id, source)) = page {
                 (
                     id,
-                    shape,
+                    source.as_ref(),
                     if active {
                         Forward(matrix.0 * self.pose.root)
                     } else {
@@ -544,11 +571,29 @@ impl Gear {
             } else {
                 (m.kind, &m.shape, matrix)
             };
-            if display.len() <= count {
-                display.push((kind, shape.clone()));
-            }
-            if display[count].0 != kind {
-                display[count] = (kind, shape.clone());
+            let make_part = || {
+                let surface = page
+                    .map(|(_, source)| Arc::clone(source))
+                    .unwrap_or_else(|| {
+                        Arc::new(Attachment {
+                            colors: shape.colors.clone(),
+                            uv: shape.uv.clone(),
+                            indices: shape.indices.clone(),
+                            ..Default::default()
+                        })
+                    });
+                (
+                    kind,
+                    InspectPart {
+                        vertices: vec![[0.; 3]; shape.vertices.len()],
+                        surface,
+                    },
+                )
+            };
+            if display.len() == count {
+                display.push(make_part());
+            } else if display[count].0 != kind {
+                display[count] = make_part();
             }
             for (dst, &v) in display[count].1.vertices.iter_mut().zip(&shape.vertices) {
                 *dst = matrix.transform_point(v)?;
