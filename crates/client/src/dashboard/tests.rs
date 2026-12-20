@@ -52,6 +52,31 @@ fn right_click(p: &mut Panel) {
 }
 
 #[test]
+fn vanished_item_cannot_receive_a_late_rotation_drop_or_card_click() {
+    let mut p = panel();
+    let before = p.state.clone();
+    let gone = ItemId::MAX;
+    let pos = [465., 175.];
+    p.drag = Some(Drag {
+        id: gone,
+        revision: p.state.revision(),
+        turn: 0,
+        grab: [0.; 2],
+    });
+    p.key(KeyR, None, false);
+    assert!(p.drag.is_none());
+    assert!(p.sounds.events.is_empty());
+    p.context = Some((gone, pos));
+    assert_eq!(p.actions(gone), [None; 2]);
+    assert!(!p.selection_card(gone, pos).panel.contains(pos));
+    p.card_click(gone, pos, pos);
+    assert!(p.context.is_none());
+    p.apply(p.state.revision(), p.quick_transfer(gone));
+    assert_eq!(before, p.state);
+    assert!(p.sounds.events.is_empty());
+}
+
+#[test]
 fn two_completed_clicks_move_an_item_once() {
     let mut p = panel();
     let before = p.state.clone();

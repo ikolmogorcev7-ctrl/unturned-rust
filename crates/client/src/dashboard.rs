@@ -839,7 +839,7 @@ impl Dashboard {
             panel.portrait = Some(portrait::Portrait::load(
                 path,
                 &key,
-                menu.theme_mut().unwrap(),
+                menu.theme_mut().ok_or("Inventory theme unavailable")?,
                 mesh,
                 preview,
                 &panel.catalog,
@@ -874,11 +874,15 @@ impl Dashboard {
             panel.ground = Some(ground::Ground::load(path, &key, &mut panel, seed)?);
         }
         if let Some(key) = distance_font {
-            font.install_distance(path, &key, menu.theme_mut().unwrap())?;
+            font.install_distance(
+                path,
+                &key,
+                menu.theme_mut().ok_or("Inventory theme unavailable")?,
+            )?;
         }
         // The face, clothing and font loaders use the original 512-pixel stride.
         if let Some(art) = &mut panel.portrait {
-            art.install_icons(path, menu.theme_mut().unwrap())?;
+            art.install_icons(path, menu.theme_mut().ok_or("Inventory theme unavailable")?)?;
         }
         if panel.catalog.values().any(|e| !font.covers(&e.name)) {
             return Err("Missing inventory item name glyph".into());

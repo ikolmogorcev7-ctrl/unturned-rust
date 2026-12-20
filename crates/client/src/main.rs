@@ -843,7 +843,7 @@ impl App {
         }
         let forward = self.forward();
         self.update_title(now, false);
-        let window = self.window.as_ref().unwrap();
+        let window = self.window.as_ref().ok_or("Frame without a live window")?;
         let size = window.inner_size();
         if self.args.character_png.is_some() {
             Preview::check_window(window)?;
@@ -851,7 +851,10 @@ impl App {
             self.fps_counter.reset_measurement();
             return Ok(());
         }
-        let r = self.renderer.as_mut().unwrap();
+        let r = self
+            .renderer
+            .as_mut()
+            .ok_or("Frame without an initialized renderer")?;
         if !self.forced_recreation_done && self.args.recreate_at_frame == Some(self.frames) {
             self.resized = true;
             self.forced_recreation_done = true;
@@ -917,7 +920,10 @@ impl App {
             self.args.outline_quality,
             camera_dt,
         );
-        let r = self.renderer.as_mut().unwrap();
+        let r = self
+            .renderer
+            .as_mut()
+            .ok_or("Frame without an initialized renderer")?;
         self.health_feedback
             .update(&self.life, camera_dt)
             .submit(r)?;

@@ -926,7 +926,7 @@ impl Preview {
             let mut png = image::inspect_world(&capture.file.staged, extent)?;
             if self.surface.is_some() {
                 png.as_object_mut()
-                    .expect("PNG report object")
+                    .ok_or("Expected PNG report object")?
                     .remove("tint_candidates");
             }
             report["png"] = png;
@@ -939,7 +939,7 @@ impl Preview {
         if let Some(surface) = self.surface {
             report
                 .as_object_mut()
-                .expect("world report object")
+                .ok_or("Expected world report object")?
                 .remove("tint");
             report["surface"] = surface.into_report();
             if let Some(light) = self.light {

@@ -385,7 +385,14 @@ impl Dashboard {
     }
 
     pub fn highlight(&self, kind: DefinitionId) -> [f32; 3] {
-        match self.active.as_deref().expect("active catalog").0.catalog[&kind].rarity() {
+        let Some(entry) = self
+            .active
+            .as_deref()
+            .and_then(|(p, _)| p.catalog.get(&kind))
+        else {
+            return [1.; 3];
+        };
+        match entry.rarity() {
             Rarity::Common => [1.; 3],
             Rarity::Uncommon => [0., 1., 0.],
             Rarity::Rare => [0., 0., 1.],

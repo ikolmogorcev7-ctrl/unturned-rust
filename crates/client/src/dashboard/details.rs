@@ -226,10 +226,12 @@ impl Panel {
     }
 
     pub(super) fn quick_transfer(&self, id: ItemId) -> Action {
-        let page = self.state.item(id).unwrap().place.unwrap().page;
+        // Only the authoritative inventory accepts a transfer. Missing and
+        // worn sources are rejected there before a destination is touched.
+        let page = self.state.item(id).and_then(|i| i.place).map(|p| p.page);
         Action::Transfer(
             id,
-            if page == self.state.nearby().page {
+            if page == Some(self.state.nearby().page) {
                 self.state.hands().page
             } else {
                 self.state.nearby().page
@@ -238,20 +240,19 @@ impl Panel {
     }
     pub(super) fn actions(&self, id: ItemId) -> [Option<CardAction>; 2] {
         use CardAction::*;
-        let item = self
-            .state
-            .item(id)
-            .expect("selection references a live item");
-        if item
-            .place
-            .is_some_and(|p| p.page == self.state.nearby().page)
-        {
+        let Some(item) = self.state.item(id) else {
+            return [None, None];
+        };
+        let Some(place) = item.place else {
+            return [None, None];
+        };
+        if place.page == self.state.nearby().page {
             return [Some(Take), None];
         }
         let entry = &self.catalog[&item.kind];
         let primary = if entry.definition.storage.is_some() {
             Wear
-        } else if !entry.details.usable || !entry.definition.slot.allows(item.place.unwrap().page) {
+        } else if !entry.details.usable || !entry.definition.slot.allows(place.page) {
             return [Some(Drop), None];
         } else if self.quick.selected == Some(id) {
             Dequip
@@ -261,7 +262,18 @@ impl Panel {
         [Some(primary), Some(Drop)]
     }
     pub(super) fn selection_card(&self, id: ItemId, pos: [f32; 2]) -> Card {
-        let e = &self.catalog[&self.state.item(id).unwrap().kind];
+        let Some(e) = self.state.item(id).and_then(|i| self.catalog.get(&i.kind)) else {
+            // A removal can arrive between press and release. A stale card
+            // must have no hit region, including its action buttons.
+            let empty = layout::rect(0., 0., 0., 0.);
+            return Card {
+                panel: empty,
+                preview: empty,
+                info: empty,
+                actions: empty,
+                buttons: [empty; 2],
+            };
+        };
         let mut card = Card::new(&self.layout, pos, e.definition.size);
         let actions = self.card_scroll.views[1];
         let width = actions.area(card.actions).mask.width;
@@ -272,6 +284,10 @@ impl Panel {
         card
     }
     pub(super) fn card_click(&mut self, id: ItemId, pos: [f32; 2], cursor: [f32; 2]) {
+        if self.state.item(id).is_none() {
+            self.context = None;
+            return;
+        }
         let card = self.selection_card(id, pos);
         if !self.card_scroll.views[1]
             .area(card.actions)

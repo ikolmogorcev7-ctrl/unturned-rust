@@ -394,7 +394,10 @@ impl Canvas<'_> {
                     sec.owner.is_some() && p.inventory_cursor().is_some_and(|c| r.contains(c)),
                 );
                 if let Some(id) = sec.owner {
-                    let e = &p.catalog[&p.state.item(id).unwrap().kind];
+                    let Some(item) = p.state.item(id) else {
+                        continue;
+                    };
+                    let e = &p.catalog[&item.kind];
                     self.title(r, &e.name, e.rarity().ink());
                     let [a, b] = e.definition.size.map(|v| v as f32 * 25. * s);
                     self.icon(
@@ -403,7 +406,7 @@ impl Canvas<'_> {
                         0,
                         1.,
                     );
-                    self.condition(p, e.quality(p.state.item(id).unwrap()), r, true);
+                    self.condition(p, e.quality(item), r, true);
                 } else {
                     self.title(
                         r,
@@ -453,7 +456,8 @@ impl Canvas<'_> {
             }
         }
         for item in p.state.items() {
-            if let Some(r) = p.layout.item(*item, &p.catalog)
+            if let Some(place) = item.place
+                && let Some(r) = p.layout.item(*item, &p.catalog)
                 && visible(r)
             {
                 // Keep the committed footprint and rotation until the move succeeds.
@@ -461,7 +465,7 @@ impl Canvas<'_> {
                     p,
                     *item,
                     r,
-                    item.place.unwrap().turn,
+                    place.turn,
                     CardLayer::Grid {
                         hovered: hot == Some(item.id),
                     },
@@ -479,8 +483,8 @@ impl Canvas<'_> {
         }
         if let Some(d) = p.drag
             && let Some(c) = p.inventory_cursor()
+            && let Some(item) = p.state.item(d.id)
         {
-            let item = p.state.item(d.id).unwrap();
             let span = p.catalog[&item.kind].definition.footprint(d.turn);
             if let Some((dest, Err(_))) = p.target()
                 && let Some(b) = p.layout.area(dest, span)
@@ -508,8 +512,8 @@ impl Canvas<'_> {
                 self.tooltip(c, msg);
             } else if p.hint_visible
                 && let Some(id) = hot
+                && let Some(item) = p.state.item(id)
             {
-                let item = p.state.item(id).unwrap();
                 let entry = &p.catalog[&item.kind];
                 self.item_name(c, entry);
             }
@@ -577,9 +581,7 @@ impl Dashboard {
         if !p.dirty && self.owns_overlay && self.last_hint == hint {
             return Ok(true);
         }
-        let theme = menu
-            .theme()
-            .expect("inventory profile validated with theme");
+        let theme = menu.theme().ok_or("Inventory theme unavailable")?;
         let size = r.dimensions();
         // The panel keeps sliding out after input has returned to the world.
         // Only an open inventory or chat should blur the scene.
@@ -622,7 +624,10 @@ impl Dashboard {
         };
         let mut clips = Clips::default();
         // The modal and both masks are stationary even while the page slides.
-        if dashboard && let Some((id, pos)) = p.context {
+        if dashboard
+            && let Some((id, pos)) = p.context
+            && p.state.item(id).is_some()
+        {
             let [w, h] = canvas.size;
             canvas.fill(rect(0., 0., w, h), [0., 0., 0., 0.5], 0.);
             p.card_scroll.views[0] = canvas.selection(p, id, pos, &mut clips)?;

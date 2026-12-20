@@ -121,10 +121,10 @@ impl PreviewSurface {
             .as_chunks::<8>()
             .0
             .iter()
-            .map(|p| {
+            .map(|&[a, b, c, d, e, f, g, h]| {
                 [
-                    f32::from_ne_bytes(p[..4].try_into().unwrap()),
-                    f32::from_ne_bytes(p[4..].try_into().unwrap()),
+                    f32::from_ne_bytes([a, b, c, d]),
+                    f32::from_ne_bytes([e, f, g, h]),
                 ]
             })
             .collect())

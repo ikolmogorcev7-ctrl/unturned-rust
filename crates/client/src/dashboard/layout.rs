@@ -44,9 +44,7 @@ impl Layout {
         let widest = inv
             .storage_grids()
             .map(|g| g.size[0])
-            .chain([inv.hands().size[0], inv.nearby().size[0]])
-            .max()
-            .unwrap();
+            .fold(inv.hands().size[0].max(inv.nearby().size[0]), u32::max);
         let grid = widest as f32 * 50.;
         let scale = scale.min(w / (490. + grid)).min(h / 540.);
         let split = w >= 1350. && w / scale >= 490. + 2. * grid;

@@ -9,13 +9,14 @@ use winit::{
 impl Panel {
     fn rotate(&mut self) {
         if let Some(d) = &mut self.drag {
-            let height = self.catalog[&self.actor.state.item(d.id).unwrap().kind]
-                .definition
-                .footprint(d.turn)[1];
+            let Some(item) = self.actor.state.item(d.id) else {
+                self.drag = None;
+                return;
+            };
+            let height = self.catalog[&item.kind].definition.footprint(d.turn)[1];
             d.grab = [height as f32 - d.grab[1], d.grab[0]];
             d.turn = (d.turn + 1) % 4;
-            self.sounds
-                .queue(self.actor.state.item(d.id).unwrap().kind, Cue::Inventory);
+            self.sounds.queue(item.kind, Cue::Inventory);
         }
     }
     fn escape(&mut self) {
@@ -44,8 +45,9 @@ impl Panel {
             }
             (Mode::Inventory, key) if !repeat && details::digit(key).is_some() => {
                 // PlayerEquipment.bindHotkey checks the selected card, not the drag.
-                if self.motion.selected == 0 {
-                    let index = details::digit(key).unwrap();
+                if self.motion.selected == 0
+                    && let Some(index) = details::digit(key)
+                {
                     if let Some((id, _)) = self.context {
                         if self.bindable(id) {
                             self.quick.assign(index, id);

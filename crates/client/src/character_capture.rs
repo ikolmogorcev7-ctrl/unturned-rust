@@ -52,7 +52,10 @@ fn build_outfitted_plan(
     outfit: Option<&mut outfit::Outfit>,
 ) -> Result<(Arc<CharacterPlan>, usize)> {
     let mut indices = mesh.take_indices();
-    let (added, sizes) = outfit.map_or_else(Default::default, |o| o.extend_indices(&mut indices));
+    let (added, sizes) = outfit
+        .map(|o| o.extend_indices(&mut indices))
+        .transpose()?
+        .unwrap_or_default();
     let index_count = indices.len();
     let vertices = mesh.positions()?.len() + added;
     let create = if lit {

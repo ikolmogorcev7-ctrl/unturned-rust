@@ -180,11 +180,17 @@ impl Outfit {
             upload: Some(upload),
         })
     }
-    pub fn extend_indices(&mut self, indices: &mut Vec<u32>) -> (usize, Vec<[usize; 2]>) {
-        indices.append(&mut self.upload.as_mut().expect("before installation").indices);
+    pub fn extend_indices(&mut self, indices: &mut Vec<u32>) -> Result<(usize, Vec<[usize; 2]>)> {
+        indices.append(
+            &mut self
+                .upload
+                .as_mut()
+                .ok_or("Outfit already installed")?
+                .indices,
+        );
         let added = self.parts.iter().map(Vec::len).sum::<usize>() + self.gear.pose_vertices();
         let sizes = std::mem::take(&mut self.gear.sizes);
-        (added, sizes)
+        Ok((added, sizes))
     }
     #[cfg(test)]
     pub fn pose(&mut self, mesh: &CaptureMesh, hands: bool) -> Result<&[[f32; 3]]> {
