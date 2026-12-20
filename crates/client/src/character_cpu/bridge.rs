@@ -4,6 +4,7 @@ pub(super) mod clip;
 #[cfg(test)]
 mod fixtures;
 mod memory;
+mod remote;
 mod shared;
 mod swing;
 use swing::Swing;

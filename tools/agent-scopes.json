@@ -18,19 +18,15 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-079"
+        "CONTENT-080"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-079.md",
-        "crates/client/src/character_cpu/bridge.rs",
-        "crates/client/src/character_cpu/bridge/clip/ground.rs",
-        "crates/client/src/character_cpu/bridge/clip/ground/gestures.rs",
-        "crates/client/src/character_cpu/bridge/shared.rs",
-        "crates/client/src/character_cpu/bridge/shared/tests.rs",
-        "crates/client/src/character_cpu/bridge/shared/profile.rs",
-        "crates/client/src/character_cpu/bridge/tests/ground.rs",
-        "docs/agents/agent-2/content079/checks.json"
+        "docs/agents/agent-2/CONTENT-080.md",
+        "crates/client/src/character_cpu/bridge/remote.rs",
+        "crates/client/src/character_cpu/bridge/remote/tests.rs",
+        "crates/client/src/character_cpu/bridge/remote/profile.rs",
+        "docs/agents/agent-2/content080/checks.json"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
