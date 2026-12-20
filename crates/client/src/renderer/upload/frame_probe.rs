@@ -3,6 +3,8 @@
 mod commands;
 #[path = "frame_probe/pipeline.rs"]
 mod pipeline;
+#[path = "frame_probe/secondary.rs"]
+mod secondary;
 
 use super::{Context, Device, Result, select_memory, vk};
 use serde_json::json;
