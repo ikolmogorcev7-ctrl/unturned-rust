@@ -229,3 +229,42 @@ fn spawn_preserves_prefab_origin_and_integer_angles() {
         }
     }
 }
+
+#[test]
+fn thin_fast_box_must_stay_on_the_incident_side() {
+    for axis in 0..3 {
+        for sign in [-1., 1.] {
+            let mut half = Vec3::splat(0.1);
+            half[axis] = 0.001;
+            let shape = Shape {
+                half,
+                center: Vec3::ZERO,
+                pivot: Vec3::ZERO,
+                orientation: Quat::IDENTITY,
+                height: 0.1,
+            };
+            let mut plane = Aabb {
+                min: [-2.; 3],
+                max: [2.; 3],
+            };
+            plane.min[axis] = if sign > 0. { -0.01 } else { 0. };
+            plane.max[axis] = if sign > 0. { 0. } else { 0.01 };
+            let mut f = shape.spawn(1, Vec3::ZERO, 0., 0);
+            f.turn = Quat::IDENTITY;
+            f.center = Vec3::ZERO;
+            f.center[axis] = sign * 0.006;
+            f.velocity[axis] = -sign * 12.;
+            f.step(
+                shape,
+                DropWorld {
+                    boxes: &[plane],
+                    ..Default::default()
+                },
+            );
+            assert!(
+                sign * f.center[axis] > 0.,
+                "axis {axis}, sign {sign}, {f:?}"
+            );
+        }
+    }
+}

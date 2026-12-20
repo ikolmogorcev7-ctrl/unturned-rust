@@ -68,8 +68,16 @@ impl Fall {
         let radius = shape.half.length();
         let movement = (self.velocity.length() + self.spin.length() * radius) * FIXED_DT;
         // Limit travel between narrow-phase tests for long falls and thin boxes.
-        let steps =
-            ((movement / (0.5 * shape.half.min_element()).max(0.005)).ceil() as u32).clamp(4, 16);
+        let thickness = shape.half.min_element();
+        let normal_steps = ((movement / (0.5 * thickness).max(0.005)).ceil() as u32).clamp(4, 16);
+        // A two-sided face chooses its normal from the approaching centre.
+        // Leave at least one sample between first possible contact and the
+        // centre crossing the face. Keep the existing cadence for thicker
+        // objects. Bound pathological inputs even for sub-millimetre shapes.
+        const MAX_STEPS: u32 = 1024;
+        let travel = movement + 9.81 * FIXED_DT * FIXED_DT;
+        let crossing_steps = (travel / (thickness + super::contact::SKIN)).ceil() as u32;
+        let steps = normal_steps.max(crossing_steps.min(MAX_STEPS));
         let dt = FIXED_DT / steps as f32;
         let principal = Mat3::from_diagonal(shape.inverse_inertia());
         let mut supported = false;
