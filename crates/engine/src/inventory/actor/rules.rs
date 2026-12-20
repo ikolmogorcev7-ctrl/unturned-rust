@@ -58,13 +58,19 @@ pub struct Rule {
 }
 
 #[derive(Clone, Debug)]
-pub struct Rules(Arc<BTreeMap<DefinitionId, Rule>>);
+pub struct Rules {
+    items: Arc<BTreeMap<DefinitionId, Rule>>,
+    gestures: Option<Arc<[crate::gestures::Definition]>>,
+}
 impl Rules {
+    pub fn gestures(&self) -> Option<&[crate::gestures::Definition]> {
+        self.gestures.as_deref()
+    }
     pub fn get(&self, kind: DefinitionId) -> Option<&Rule> {
-        self.0.get(&kind)
+        self.items.get(&kind)
     }
     pub fn entries(&self) -> impl ExactSizeIterator<Item = &Rule> {
-        self.0.values()
+        self.items.values()
     }
     /// Legacy profiles may omit all timing or all physical data, but cannot
     /// start an unfinished equip or use a collider inferred from an icon.
@@ -109,7 +115,10 @@ impl Rules {
                 return Err(Reject::InvalidData);
             }
         }
-        Ok(Self(Arc::new(map)))
+        Ok(Self {
+            items: Arc::new(map),
+            gestures: None,
+        })
     }
 }
 
@@ -120,6 +129,7 @@ struct Input {
     hands: Grid,
     nearby: Grid,
     catalog: Vec<Rule>,
+    gestures: Option<Vec<crate::gestures::Definition>>,
     items: Vec<Item>,
     shortcuts: [Option<ItemId>; 8],
 }
@@ -146,7 +156,13 @@ impl Scenario {
         {
             return Err(Reject::InvalidData);
         }
-        let rules = Rules::new(raw.catalog)?;
+        let mut rules = Rules::new(raw.catalog)?;
+        if let Some(gestures) = raw.gestures {
+            if !crate::gestures::Definition::valid(&gestures) {
+                return Err(Reject::InvalidData);
+            }
+            rules.gestures = Some(gestures.into());
+        }
         let catalog =
             InventoryCatalog::new(raw.hands, raw.nearby, rules.entries().map(|r| r.definition))?;
         let scenario = Self {

@@ -929,6 +929,10 @@ impl Dashboard {
         Ok(())
     }
 
+    pub fn gesture_rules(&self) -> Option<&[native_engine::gestures::Definition]> {
+        self.active.as_deref()?.0.actor.rules().gestures()
+    }
+
     pub fn hands_busy(&self) -> bool {
         // Selection changes on input. The old model stays until release completes.
         self.active.as_deref().is_some_and(|(p, _)| p.hands_busy())

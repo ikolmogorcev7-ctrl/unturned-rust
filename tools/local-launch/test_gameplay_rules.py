@@ -73,3 +73,25 @@ class GameplayRules(unittest.TestCase):
             g.action(dict(treatment={}, refill={}))
         with self.assertRaises(ValueError):
             g.duration(self.root, {}, "../bad")
+
+    def test_ordered_postures_are_independent_of_clip_and_fade(self):
+        bank = json.loads((self.root / "animations.json").read_bytes())
+        bank["gestures"] = [
+            dict(id="wave", clip="not-a-rule"),
+            dict(id="rest", hold=dict(fade_ticks=15, stance="crouch")),
+            dict(id="hold", hold=dict(fade_ticks=1))]
+
+        def build():
+            pin = self.put("animations", bank)
+            self.put("preview", dict(animation_set_sha256=pin))
+            return self.rules()
+
+        expected = build()
+        self.assertEqual(json.loads(expected)["gestures"], [
+            dict(id="wave", hold=None), dict(id="rest", hold=dict(stance="crouch")),
+            dict(id="hold", hold={})])
+        bank["gestures"][0]["clip"] = "replacement"
+        bank["gestures"][1]["hold"]["fade_ticks"] = 0
+        self.assertEqual(expected, build())
+        bank["gestures"].reverse()
+        self.assertNotEqual(expected, build())

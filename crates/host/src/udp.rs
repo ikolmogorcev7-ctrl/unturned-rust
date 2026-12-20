@@ -152,6 +152,7 @@ mod tests {
             vitals: Life::default().vitals(),
             held: None,
             using: None,
+            gesture: None,
             revision: 0,
         };
         let address = "127.0.0.1:0".parse().unwrap();

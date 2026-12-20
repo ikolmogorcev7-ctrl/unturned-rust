@@ -1422,6 +1422,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let mut preview = Preview::prepare(&args)?;
     let mut menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
     let dashboard = dashboard::Dashboard::load(&args, &mut menu, preview.as_mut())?;
+    let gestures = held_actions::bind(dashboard.gesture_rules(), preview.as_mut())?;
     let scene_bytes = args
         .scene
         .as_deref()
@@ -1607,10 +1608,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         world,
         simulator,
         renderer: None,
-        gestures: preview
-            .as_mut()
-            .and_then(Preview::take_gesture_controller)
-            .unwrap_or_default(),
+        gestures,
         preview,
         window: None,
         keys: HashSet::new(),

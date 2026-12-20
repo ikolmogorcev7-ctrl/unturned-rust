@@ -29,10 +29,7 @@ impl App {
         if let Some(preview) = &mut self.preview {
             preview.present_gesture(gesture, false, self.gestures.busy(), self.player_ticks)?;
         }
-        let pose_request = self
-            .gestures
-            .request()
-            .filter(|_| !self.player.is_climbing() && self.player.stance() != PlayerStance::Prone);
+        let pose_request = self.gestures.requested_stance(&self.player);
         self.player.request_stance(pose_request.unwrap_or(desired));
         let input = if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
             PlayerInput::default()
@@ -263,12 +260,9 @@ impl App {
         }
         // A newly equipped item owns the visual layer already. Do not send
         // a stale gesture stop after the equipment action has started.
-        let change = if self.dashboard.hands_busy() || !self.life.alive() {
-            self.gestures.cancel();
-            None
-        } else {
-            self.gestures.resolve(&motion)
-        };
+        let change = self
+            .gestures
+            .after_motion(&motion, !self.dashboard.hands_busy() && self.life.alive());
         if let Some(preview) = &mut self.preview {
             preview.present_gesture(change, true, self.gestures.busy(), self.player_ticks + 1)?;
             preview.resolve_pose(

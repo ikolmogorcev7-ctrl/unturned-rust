@@ -154,6 +154,47 @@ mod tests {
     use super::*;
     use native_engine::simulation::Scene;
     #[test]
+    fn gesture_hold_survives_checkpoint_and_releases_on_the_same_tick() {
+        use native_engine::gestures::{Change, Command as Gesture};
+        let mut data: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../tests/fixtures/rules.json")).unwrap();
+        data["gestures"] = serde_json::json!([{"id":"hold","hold":{}}]);
+        let bytes = serde_json::to_vec(&data).unwrap();
+        let scenario = Scenario::load(&bytes).unwrap();
+        let a = Simulator::new(1).unwrap();
+        let b = Simulator::new(8).unwrap();
+        let mut source = Session::new(World::demo(3, 70), &scenario).unwrap();
+        let mut journal = Journal::new(source.world(), &bytes).unwrap();
+        let scene = Scene::default();
+        for tick in 1..=12 {
+            let cmd = Command {
+                gesture: (tick == 6).then_some(Gesture::Select(0)),
+                ..Default::default()
+            };
+            journal.record(cmd).unwrap();
+            source.step(&a, tick, cmd, &scene).unwrap();
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("hold.session");
+        let mut writer = Writer::default();
+        journal.submit(path.clone(), &mut writer).unwrap();
+        writer.finish().unwrap();
+        let (_, mut restored) = Journal::restore(&path, &bytes, &b).unwrap();
+        assert_eq!(restored.snapshot().gesture, Some(0));
+        assert_eq!(source.snapshot(), restored.snapshot());
+        let release = Command {
+            gesture: Some(Gesture::Cancel),
+            ..Default::default()
+        };
+        for (sim, session) in [(&a, &mut source), (&b, &mut restored)] {
+            let events = session.step(sim, 13, release, &scene).unwrap();
+            assert_eq!(events.gesture, Some(Change::Stop));
+            assert_eq!(session.snapshot().gesture, None);
+        }
+        assert_eq!(source.world().checksum(), restored.world().checksum());
+    }
+
+    #[test]
     fn resume_in_progress_consumption_once_after_change_of_workers() {
         let src=br#"{"schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
         "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":true,"equip_ticks":30,"action":{"consume":{"ticks":322,"effect":{"food":55}}}}],

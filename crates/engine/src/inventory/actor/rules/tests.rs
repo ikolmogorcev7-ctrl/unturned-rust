@@ -123,7 +123,7 @@ fn standalone_profile() {
     let a = scenario.spawn().unwrap();
     let b = scenario.spawn().unwrap();
     assert_eq!(a.state, b.state);
-    assert!(Arc::ptr_eq(&a.rules.0, &b.rules.0));
+    assert!(Arc::ptr_eq(&a.rules.items, &b.rules.items));
     assert_eq!(scenario.rules.entries().len(), 183);
     assert!(scenario.rules.entries().all(|r| r.ground.is_some()));
     assert_eq!(scenario.rules.get(13).unwrap().equip_ticks, Some(30));
@@ -134,4 +134,23 @@ fn standalone_profile() {
             transfer: 78
         })
     ));
+}
+
+#[test]
+fn gestures_preserve_shared_rules_and_reject_duplicate_ids() {
+    let mut raw = source();
+    raw["gestures"] = serde_json::json!([{"id":"wave"}, {"id":"rest","hold":{"stance":"crouch"}}]);
+    let valid = load(raw.clone()).unwrap();
+    let a = valid.spawn().unwrap();
+    let b = valid.spawn().unwrap();
+    assert!(std::ptr::eq(
+        a.rules.gestures().unwrap(),
+        b.rules.gestures().unwrap()
+    ));
+    for id in ["wave", "", "../outside", "bad name"] {
+        raw["gestures"][1]["id"] = serde_json::json!(id);
+        assert!(load(raw.clone()).is_err());
+    }
+    raw["gestures"] = serde_json::json!([{"id":"wave","hold":{"fade_ticks":15}}]);
+    assert!(load(raw).is_err());
 }

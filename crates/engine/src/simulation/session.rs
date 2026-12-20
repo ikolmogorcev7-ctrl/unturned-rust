@@ -30,6 +30,8 @@ pub struct Command {
     pub primary: bool,
     pub secondary: bool,
     pub slot: Option<u8>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gesture: Option<crate::gestures::Command>,
 }
 impl Command {
     pub fn valid(self) -> bool {
@@ -37,6 +39,7 @@ impl Command {
             && self.yaw.unsigned_abs() <= 18000
             && self.pitch.unsigned_abs() <= 9000
             && self.slot.is_none_or(|n| n < 10)
+            && !matches!(self.gesture, Some(crate::gestures::Command::Select(n)) if n > usize::from(u8::MAX))
     }
     fn direction(self) -> (PlayerInput, LadderInput, Vec3) {
         let yaw = (f32::from(self.yaw) * 0.01).to_radians();
@@ -80,6 +83,8 @@ pub struct Snapshot {
     pub revision: u64,
     pub held: Option<ItemId>,
     pub using: Option<ItemId>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub gesture: Option<u8>,
 }
 
 #[derive(Debug)]
@@ -89,6 +94,7 @@ pub struct Events {
     pub started: bool,
     pub outcome: Outcome,
     pub equipment: Change,
+    pub gesture: Option<crate::gestures::Change>,
 }
 
 pub struct Session {
@@ -97,6 +103,7 @@ pub struct Session {
     player: Player,
     life: Life,
     buttons: Buttons,
+    gestures: crate::gestures::HeldActions,
 }
 impl Session {
     pub fn new(world: World, scenario: &Scenario) -> Result<Self, Reject> {
@@ -107,6 +114,9 @@ impl Session {
             player: Player::spawn([0.; 3]),
             life: Life::default(),
             buttons: Buttons::default(),
+            gestures: crate::gestures::HeldActions::from_definitions(
+                scenario.rules.gestures().unwrap_or_default(),
+            ),
         })
     }
     pub fn actor(&self) -> &Actor {
@@ -129,6 +139,10 @@ impl Session {
             revision: self.actor.state.revision(),
             held: self.actor.in_hand,
             using: self.actor.using.as_ref().map(|u| u.id()),
+            gesture: self
+                .gestures
+                .active_slot()
+                .and_then(|i| u8::try_from(i).ok()),
         }
     }
 
@@ -150,19 +164,32 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
-        let (input, ladder, dir) = command.direction();
+        let mut gesture = None;
         if self.life.alive() {
             if let Some(slot) = command.slot
                 && self.actor.can_select()
             {
                 self.actor.quick.toggle(usize::from(slot));
             }
-            self.player.request_stance(command.stance);
+            if let Some(intent) = command.gesture {
+                // A wire-valid slot may be absent from this profile. Ignore only
+                // that intention so unrelated controls still execute on this tick.
+                self.gestures.queue(intent);
+            }
+            gesture = self
+                .gestures
+                .begin(self.player.stance(), self.actor.hands_busy());
+            self.player.request_stance(
+                self.gestures
+                    .requested_stance(&self.player)
+                    .unwrap_or(command.stance),
+            );
             let target = self.actor.equipped_target();
             self.buttons.input(command.primary, target, &self.life);
             self.buttons
                 .secondary(command.secondary, target, &self.life);
         }
+        let (input, ladder, dir) = command.direction();
         let environment = Environment::from_height(self.player.position[1], 0.);
         let movement = Movement::begin(&mut self.life, &self.player, input, environment);
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
@@ -206,12 +233,20 @@ impl Session {
         let equipment = self
             .actor
             .step_equipment(&mut self.buttons, &self.life, tick);
+        let can_gesture = !self.actor.hands_busy() && self.life.alive();
+        let resolved = self.gestures.after_motion(&moved.motion, can_gesture);
+        let gesture = if can_gesture {
+            resolved.or(gesture)
+        } else {
+            None
+        };
         if let Some(window) = scene.regions {
             sim.step_active(&mut self.world, window);
         } else {
             sim.step(&mut self.world);
         }
         Ok(Events {
+            gesture,
             jumped: moved.jumped,
             fractured: moved.fractured,
             started: use_events.started,
@@ -228,6 +263,7 @@ mod tests {
         let rules = Scenario::load(
             br#"{
  "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
+ "gestures":[{"id":"wave"},{"id":"rest","hold":{"stance":"crouch"}}],
  "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":true,"equip_ticks":30,
  "action":{"consume":{"ticks":322,"effect":{"food":55}}}}],
  "items":[{"kind":13,"id":1,"place":{"page":2,"cell":[0,0]}}],
@@ -235,6 +271,50 @@ mod tests {
         )
         .unwrap();
         Session::new(World::demo(11, 1024), &rules).unwrap()
+    }
+    #[test]
+    fn gesture_commands_run_without_render_or_animation_data() {
+        use crate::gestures::{Change as Gesture, Command as Intent};
+        let sim = Simulator::new(1).unwrap();
+        let scene = Scene::default();
+        let mut s = session();
+        let input = |intent| Command {
+            gesture: Some(intent),
+            ..Command::default()
+        };
+        let single = s.step(&sim, 1, input(Intent::Select(0)), &scene).unwrap();
+        assert_eq!(single.gesture, Some(Gesture::Start(0)));
+        assert_eq!(s.snapshot().gesture, None);
+        let hold = s.step(&sim, 2, input(Intent::Select(1)), &scene).unwrap();
+        assert_eq!(hold.gesture, Some(Gesture::Start(1)));
+        assert_eq!(s.snapshot().gesture, Some(1));
+        assert_eq!(s.snapshot().stance, PlayerStance::Crouch);
+        let before = s.snapshot();
+        assert!(s.step(&sim, 3, input(Intent::Select(256)), &scene).is_err());
+        assert_eq!(s.snapshot(), before);
+        // The default command requests standing, which independently
+        // cancels the hold. Keep crouching while testing the unknown slot.
+        let unknown = Command {
+            stance: PlayerStance::Crouch,
+            ..input(Intent::Select(2))
+        };
+        let absent = s.step(&sim, 3, unknown, &scene).unwrap();
+        assert_eq!(absent.gesture, None);
+        assert_eq!(s.snapshot().gesture, Some(1));
+        assert_eq!(s.snapshot().tick, 3);
+        let end = s
+            .step(
+                &sim,
+                4,
+                Command {
+                    stance: PlayerStance::Crouch,
+                    ..input(Intent::Cancel)
+                },
+                &scene,
+            )
+            .unwrap();
+        assert_eq!(end.gesture, Some(Gesture::Stop));
+        assert_eq!(s.snapshot().gesture, None);
     }
     #[test]
     fn invalid_inputs_never_partially_commit() {

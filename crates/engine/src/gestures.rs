@@ -15,13 +15,38 @@ pub enum RequiredStance {
     Crouch,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Definition {
+    pub id: String,
+    pub hold: Option<Hold>,
+}
+
+impl Definition {
+    pub(crate) fn valid(entries: &[Self]) -> bool {
+        let mut ids = std::collections::BTreeSet::new();
+        !entries.is_empty()
+            && entries.len() <= usize::from(u8::MAX) + 1
+            && entries.iter().all(|e| {
+                (1..=48).contains(&e.id.len())
+                    && e.id
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_')
+                    && ids.insert(&e.id)
+            })
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Hold {
     pub stance: Option<RequiredStance>,
+    #[serde(default)]
     pub level_view: bool,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Command {
     Select(usize),
     Cancel,
@@ -59,6 +84,19 @@ impl HeldActions {
     fn rule(&self) -> Option<Hold> {
         self.active.and_then(|(i, _)| self.rules[i])
     }
+    pub fn active_slot(&self) -> Option<usize> {
+        self.active.map(|(i, _)| i)
+    }
+    pub fn matches(&self, entries: &[Definition]) -> bool {
+        self.rules
+            .iter()
+            .copied()
+            .eq(entries.iter().map(|d| d.hold))
+    }
+    pub fn from_definitions(entries: &[Definition]) -> Self {
+        Self::new(entries.iter().map(|d| d.hold).collect())
+    }
+
     pub fn busy(&self) -> bool {
         self.active.is_some() || self.pending.is_some()
     }
@@ -114,6 +152,21 @@ impl HeldActions {
         } else if self.active.is_none() {
             Some(Change::Start(slot))
         } else {
+            None
+        }
+    }
+
+    pub fn requested_stance(&self, player: &crate::Player) -> Option<PlayerStance> {
+        self.request()
+            .filter(|_| !player.is_climbing() && player.stance() != PlayerStance::Prone)
+    }
+
+    pub fn after_motion(&mut self, motion: &MotionState, can_gesture: bool) -> Option<Change> {
+        if can_gesture {
+            self.resolve(motion)
+        } else {
+            // Equipment and death already own the presentation layer.
+            self.cancel();
             None
         }
     }

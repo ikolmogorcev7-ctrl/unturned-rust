@@ -81,6 +81,8 @@ mod tests {
         for bytes in [
             br#"{"version":1,"tick":1,"command":{"food":100}}"#.as_slice(),
             br#"{"version":1,"tick":1,"command":{"slot":10}}"#,
+            br#"{"version":1,"tick":1,"command":{"gesture":{"select":256}}}"#,
+            br#"{"version":1,"tick":1,"command":{"gesture":{"select":0,"stance":"crouch"}}}"#,
             br#"{"version":1,"tick":1,"command":{"yaw":-32768}}"#,
             br#"{"version":2,"tick":1,"command":{}}"#,
             br#"{"version":1,"tick":18446744073709551616,"command":{}}"#,

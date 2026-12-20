@@ -85,7 +85,14 @@ def build(profile, player):
     folder = profile.parent
     inv = json.loads(profile.read_bytes())
     preview = json.loads((player/"preview.json").read_bytes())
-    clips = keyed(json.loads(verified(player/"animations.json", preview["animation_set_sha256"]))["actions"], "id")
+    bank = json.loads(verified(player/"animations.json", preview["animation_set_sha256"]))
+    clips = keyed(bank["actions"], "id")
+    gestures = []
+    for row in bank.get("gestures", []):
+        hold = row.get("hold")
+        if hold is not None:
+            hold = {k: hold[k] for k in ("stance", "level_view") if k in hold}
+        gestures.append(dict(id=row["id"], hold=hold))
     equipment = json.loads(verified(folder/"equipment.json", inv["equipment_sha256"]))
     models = keyed(equipment["models"], "kind")
     scene = json.loads(verified(folder/"ground.json", inv["ground_sha256"]))
@@ -111,6 +118,7 @@ def build(profile, player):
         items[item]["quality"] = condition["percent"]
     return encoded(dict(schema=1, hands=inv["hands"], nearby=inv["nearby"],
                         catalog=list(definitions.values()), items=list(items.values()),
+                        **({"gestures": gestures} if gestures else {}),
                         shortcuts=inv.get("shortcuts", [None]*8)))
 
 
