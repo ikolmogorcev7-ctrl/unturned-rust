@@ -642,12 +642,15 @@ impl Dashboard {
         } else if hud {
             canvas.hotbar(p);
         }
-        if open && let Some([x, y]) = p.cursor {
+        if open
+            && menu.software_cursor()
+            && let Some([x, y]) = p.cursor
+        {
             let edge = 20. * canvas.s;
             canvas.image(
                 rect(x, y, edge, edge),
                 theme.style.cursor,
-                [1., 0.245, 0.047, 1.],
+                crate::gesture_menu::cursor::TINT,
             );
         }
         r.finish_dashboard(portrait, p.motion.offset(0, p.layout.size[1]), clips)?;

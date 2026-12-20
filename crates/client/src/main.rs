@@ -500,7 +500,8 @@ impl App {
                 let _ = window.set_cursor_grab(CursorGrabMode::None);
                 self.mouse_captured = false;
             }
-            window.set_cursor_visible(!self.mouse_captured);
+            self.menu
+                .apply_cursor(window, self.mouse_captured, self.dashboard.open());
         }
     }
     fn check_sound_ground(
@@ -914,6 +915,13 @@ impl ApplicationHandler for App {
                 self.dashboard
                     .resize(r.dimensions(), self.args.ui_scale.unwrap_or(1.));
                 self.gpu = Some(GpuInfo::from_renderer(&r, &window));
+                if !self.args.player_smoke
+                    && self.args.gesture_menu_smoke.is_none()
+                    && self.args.capture.is_none()
+                    && self.args.character_png.is_none()
+                {
+                    self.menu.prepare_cursor(event_loop);
+                }
                 self.renderer = Some(r);
                 self.window = Some(window);
                 self.last_frame = Instant::now();
@@ -932,6 +940,7 @@ impl ApplicationHandler for App {
                 self.fail(event_loop, e);
                 return;
             }
+            self.dispatch_ui_motion(event_loop);
             if let Err(e) = self.frame() {
                 self.fail(event_loop, e);
             }

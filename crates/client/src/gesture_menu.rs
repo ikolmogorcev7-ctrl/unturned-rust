@@ -1,6 +1,7 @@
 //! Hold a menu action, point at a visible slot, click once to commit.
 //! SDK c8f74c43 ControlsSettings.cs:447, PlayerUI.cs:2063–2076 and
 //! PlayerLifeUI.cs:316–364, 1449–1532. See LICENSE.txt, THIRDPARTYNOTICES.txt.
+pub(crate) mod cursor;
 mod input;
 pub(crate) mod layout;
 pub(crate) mod paint;
@@ -66,6 +67,7 @@ pub(crate) struct Menu {
     restore_capture: bool,
     scale: Option<f32>,
     theme: Option<theme::Theme>,
+    native_cursor: Option<winit::window::CustomCursor>,
     cursor: Option<[f32; 2]>,
     hover: Option<Target>,
     pressed: Option<Target>,
@@ -220,7 +222,7 @@ impl Menu {
                         .map(Target::Face)
                 })
         });
-        self.dirty |= slot != self.hover || (self.custom_cursor() && self.cursor != cursor);
+        self.dirty |= slot != self.hover || (self.software_cursor() && self.cursor != cursor);
         self.cursor = cursor;
         self.hover = slot;
     }

@@ -288,12 +288,14 @@ pub(super) fn styled(
             fallback_label(dst, extent, &b, name, GOLD);
         }
     }
-    if let Some([x, y]) = menu.cursor {
+    if menu.software_cursor()
+        && let Some([x, y]) = menu.cursor
+    {
         dst.push(sprite(
             extent,
             [x, y, 20. * scale, 20. * scale],
             style.cursor,
-            [1., 0.245, 0.047, 1.],
+            super::cursor::TINT,
             0.,
         ));
     }

@@ -307,7 +307,6 @@ impl App {
                         self.capture_mouse(false);
                     }
                     if let Some(w) = &self.window {
-                        w.set_cursor_visible(false);
                         let _ = w.set_cursor_position(PhysicalPosition::new(p[0], p[1]));
                     }
                     return true;

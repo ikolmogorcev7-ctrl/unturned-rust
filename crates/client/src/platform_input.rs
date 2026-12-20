@@ -13,6 +13,7 @@ use std::{
 // At 8 kHz, one 60 Hz interval receives about 134 raw mouse reports.
 // Preserve down/up and intermediate moves (including cancelled drags).
 const CAPACITY: usize = 1024;
+mod cursor;
 mod look;
 
 enum Edge {
