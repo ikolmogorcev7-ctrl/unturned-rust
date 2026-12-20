@@ -6,6 +6,8 @@ mod blur;
 #[path = "renderer/geometry_data.rs"]
 mod geometry_data;
 pub(crate) use geometry_data::Attachment;
+#[path = "renderer/catalog.rs"]
+pub(crate) mod catalog;
 #[path = "renderer/ground.rs"]
 pub(crate) mod ground;
 #[path = "renderer/inspect.rs"]
@@ -747,6 +749,7 @@ pub struct Renderer {
     pipeline: vk::Pipeline,
     outline: vk::Pipeline,
     ground: Option<Box<ground::GroundGpu>>,
+    pages: Option<Box<catalog::Stream>>,
     particles: Option<particles::ParticleGpu>,
     // Particle frames drain both slots. A newly installed bank has no last
     // use yet and may be replaced repeatedly without growing this queue.
@@ -1030,6 +1033,7 @@ impl Renderer {
             pipeline: vk::Pipeline::null(),
             outline: vk::Pipeline::null(),
             ground: None,
+            pages: None,
             particles: None,
             retired_particles: allocations::Retire::new(1)?,
             last_submit: 0,
@@ -1227,6 +1231,9 @@ impl Renderer {
             self.ground
                 .as_deref()
                 .map_or(0, ground::GroundGpu::allocation_count),
+            self.pages
+                .as_deref()
+                .map_or(0, catalog::Stream::allocations),
             self.particles
                 .as_ref()
                 .map_or(0, particles::ParticleGpu::allocations),
@@ -1388,6 +1395,9 @@ impl Renderer {
             self.ground
                 .as_deref()
                 .map_or(0, ground::GroundGpu::allocation_count),
+            self.pages
+                .as_deref()
+                .map_or(0, catalog::Stream::allocations),
             self.particles
                 .as_ref()
                 .map_or(0, particles::ParticleGpu::allocations),
@@ -2254,6 +2264,7 @@ impl Renderer {
         } else {
             None
         };
+        self.sync_pages()?;
         let selected = geometry.and_then(|g| {
             if let Some(color) = ground_color {
                 Some((None, &g.highlight, color))
@@ -2339,6 +2350,9 @@ impl Renderer {
             // In overlap mode the immediately preceding submission may
             // still be reading the other slot. All older work is complete.
             let completed = self.last_submit.saturating_sub(u64::from(overlap));
+            if let Some(s) = self.pages.as_mut() {
+                s.completed(completed);
+            }
             self.retired_particles
                 .complete(completed, |bank| bank.release_completed())?;
             if !overlap {
@@ -2679,6 +2693,9 @@ impl Renderer {
             };
             if let Some(body) = character_frame.filter(|_| !first) {
                 draw_model(body)?;
+                if let Some(s) = &self.pages {
+                    s.held(self)
+                }
             }
             if let Some(p) = &particles {
                 p.record(self.frame.command, false)?;
@@ -2711,6 +2728,9 @@ impl Renderer {
                     d.cmd_clear_attachments(self.frame.command, &[clear], &[rect]);
                 }
                 draw_model(hands)?;
+                if let Some(s) = &self.pages {
+                    s.held(self)
+                }
                 if let Some(p) = &particles {
                     p.record(self.frame.command, true)?;
                 }
@@ -2729,7 +2749,7 @@ impl Renderer {
                         self.frame.index,
                         self.frame.command,
                         std::slice::from_ref(tint),
-                        self.extent,
+                        (self.extent, None),
                         None,
                         None,
                     )?;
@@ -2740,7 +2760,7 @@ impl Renderer {
                     self.frame.index,
                     self.frame.command,
                     &self.overlay_items,
-                    self.extent,
+                    (self.extent, self.pages.as_deref()),
                     portrait_end.zip(particles.as_ref()),
                     self.overlay_plan.as_ref(),
                 )?;
@@ -3028,6 +3048,7 @@ impl Drop for Renderer {
             self.character.take();
             self.particles.take();
             self.destroy_swapchain();
+            self.pages.take();
             self.ground.take();
             self.textures.take();
             self.material.take();

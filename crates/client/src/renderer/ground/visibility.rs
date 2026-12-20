@@ -98,6 +98,15 @@ impl Frame {
         self.candidates.iter().map(|&(i, _)| self.drops[i].0)
     }
 
+    // Draws are grouped by material. Page admission instead prioritizes
+    // the focused object and then the nearest visible objects.
+    pub(super) fn page_order(&self) -> impl Iterator<Item = (u16, f32)> + '_ {
+        self.candidates.iter().filter_map(|&(i, d)| {
+            let (item, range) = self.drops[i];
+            (range.first & crate::renderer::catalog::VIRTUAL != 0).then_some((item.kind, d))
+        })
+    }
+
     pub fn prepare(&mut self, vp: Mat4) {
         self.candidates.clear();
         self.batches.clear();

@@ -261,7 +261,7 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
             let held = inspect_sample(input.uv, dx, dy);
             if !held.known || held.clipped { discard; }
             rgb = held.rgba.rgb;
-        } else if item.settings.z < 0.0 && input.uv.y >= 512.0 {
+        } else if item.settings.z < 0.0 && (input.uv.y >= 512.0 || (item.glyphs[4].w & 0xffff0000u) == 0x71ca0000u) {
             let sample = textureLoad(atlas, vec2<i32>(input.uv), 0, 0);
             if sample.a < 0.5 { discard; }
             rgb = sample.rgb;
@@ -316,7 +316,7 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
     if item.settings.w == -1.0 || item.settings.w == -2.0 {
         let uv = sprite_uv(offset_px);
         // ItemTool icons use point sampling. Leave existing artwork filtered.
-        if bitcast<f32>(item.glyphs[0].x) >= 1.0 {
+        if bitcast<f32>(item.glyphs[0].x) >= 1.0 || (item.glyphs[4].w & 0xffff0000u) == 0x71ca0000u {
             let pos = vec2<i32>(uv * vec2<f32>(textureDimensions(atlas, 0)));
             return textureLoad(atlas, pos, 0, 0) * item.color;
         }

@@ -4,6 +4,9 @@ use super::*;
 use native_engine::simulation::Movement;
 impl App {
     pub(super) fn step_player(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        if self.args.catalog_smoke {
+            self.dashboard.catalog_probe(self.player_ticks)?;
+        }
         let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);
         let scripted_moving = if self.args.stance_smoke.is_some() {
             StanceProbe::moving(self.player_ticks, move_ticks)

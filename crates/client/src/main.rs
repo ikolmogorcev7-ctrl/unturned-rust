@@ -324,6 +324,9 @@ struct Args {
     /// Script walking, sprinting and a jump. Ignore live movement and camera input.
     #[arg(long, requires = "frames", conflicts_with = "headless")]
     player_smoke: bool,
+    /// Synthetic display rack for load testing the paged inventory.
+    #[arg(long,hide=true,requires_all=["player_smoke","inventory_profile","player_view"])]
+    catalog_smoke: bool,
     /// Internal probe: scripted input with the real fixed-step clock and interpolated presentation.
     #[arg(long, hide = true, requires = "player_smoke")]
     realtime_player_smoke: bool,
@@ -676,8 +679,15 @@ impl App {
         self.health_feedback
             .update(&self.life, camera_dt)
             .submit(r)?;
+        let rack;
+        let drops = if self.args.catalog_smoke {
+            rack = r.catalog_probe(self.frames, eye, look.forward())?;
+            &rack[..]
+        } else {
+            self.dashboard.ground_instances()
+        };
         r.set_ground(
-            self.dashboard.ground_instances(),
+            drops,
             self.player.position,
             selected.map(|i| (i.id, self.dashboard.highlight(i.kind))),
             (self.player_ticks as f64 + f64::from(alpha as f32)) / 60.,
@@ -690,6 +700,7 @@ impl App {
         r.measure_waits(profile);
         let outcome = if let Some(preview) = &mut self.preview {
             preview.sample_pose(self.player_ticks, alpha as f32)?;
+            preview.page_assets(r);
             self.dashboard.inspect(
                 preview,
                 self.player_ticks,

@@ -64,6 +64,13 @@ fn resolve_tiles(
     catalog
         .iter()
         .map(|(&id, entry)| {
+            if entry.paged {
+                let [w, h] = entry.definition.size.map(|v| v * 50);
+                return Ok((
+                    id,
+                    [crate::renderer::catalog::REGION + u32::from(id), 0, w, h],
+                ));
+            }
             let art = entry.art_id();
             let &[x, y, w, h] = regions
                 .get(&format!("item_{art}"))
@@ -95,12 +102,21 @@ impl Portrait {
         Ok(())
     }
     pub(super) fn packed_card(&self, id: DefinitionId) -> Option<icons::Card> {
+        if self.items.get(&id)?[0] >= crate::renderer::catalog::REGION {
+            return None;
+        }
         Some(self.icons.as_ref()?.items.get(&id)?.card)
     }
     pub fn preview_region(&self, id: DefinitionId) -> Option<Region> {
+        if self.items.get(&id)?[0] >= crate::renderer::catalog::REGION {
+            return Some(self.items[&id]);
+        }
         self.art.regions.get(&format!("preview_{id}")).copied()
     }
     pub fn hud_region(&self, id: DefinitionId) -> Region {
+        if self.items[&id][0] >= crate::renderer::catalog::REGION {
+            return self.items[&id];
+        }
         self.art
             .regions
             .get(&format!("hud_{id}"))
@@ -185,7 +201,10 @@ impl Portrait {
                 art.regions.insert(format!("hud_{id}"), tiles.hud);
             }
         }
-        for (&id, entry) in catalog.iter().filter(|(_, e)| e.art_source.is_some()) {
+        for (&id, entry) in catalog
+            .iter()
+            .filter(|(_, e)| e.art_source.is_some() && !e.paged)
+        {
             let source = entry.art_id();
             for name in ["hud", "preview"] {
                 if let Some(tile) = art.regions.get(&format!("{name}_{source}")).copied() {
@@ -399,8 +418,12 @@ impl Portrait {
         let mut emit = |vertices: &[[f32; 3]],
                         indices: &[u32],
                         worn: Option<&Garment>,
-                        held: Option<(&Section, usize)>| {
+                        held: Option<(&Section, usize)>,
+                        page: Option<u16>| {
             let mut packet = packet;
+            if let Some(id) = page {
+                packet[31] = crate::renderer::catalog::MARK | u32::from(id)
+            }
             if let Some((part, row)) = held {
                 packet[2] = part.material.cutoff.to_bits();
                 packet[3] = (row as f32).to_bits();
@@ -440,7 +463,11 @@ impl Portrait {
                         part.uv(ids[j])
                     } else if let Some(part) = textured {
                         let [x, y] = part.uv[ids[j]];
-                        [x, y + self.art.height as f32]
+                        if page.is_some() {
+                            [x, y]
+                        } else {
+                            [x, y + self.art.height as f32]
+                        }
                     } else if worn.is_some() {
                         [0., 0.]
                     } else {
@@ -455,7 +482,7 @@ impl Portrait {
                 list.push(packet);
             }
         };
-        emit(&self.body.positions, &self.body.indices, None, None);
+        emit(&self.body.positions, &self.body.indices, None, None, None);
         for (kind, part) in &self.body.equipment {
             if let Some(sheet) = &self.held
                 && let Some(parts) = sheet.items.get(kind)
@@ -468,16 +495,22 @@ impl Portrait {
                         &piece.mesh.indices,
                         None,
                         Some((piece, sheet.row)),
+                        None,
                     );
                 }
             } else {
-                emit(&part.vertices, &part.indices, Some(part), None);
+                let page = self
+                    .items
+                    .get(kind)
+                    .is_some_and(|r| r[0] >= crate::renderer::catalog::REGION)
+                    .then_some(*kind);
+                emit(&part.vertices, &part.indices, Some(part), None, page);
             }
         }
         for (icon, name) in [(Icon::Vest, "vest"), (Icon::Pack, "pack")] {
             if flags(icon) {
                 let part = &self.art.attachments[name];
-                emit(&part.vertices, &part.indices, Some(part), None);
+                emit(&part.vertices, &part.indices, Some(part), None, None);
             }
         }
         Some(pass)

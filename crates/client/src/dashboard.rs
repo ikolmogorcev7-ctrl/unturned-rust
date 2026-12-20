@@ -42,7 +42,7 @@ use std::{
 use typeface::Font;
 
 // The two 181-definition profiles with baseline actions measure 82,531 bytes.
-const MAX_INVENTORY_BYTES: usize = 4 * 1024 * 1024;
+const MAX_INVENTORY_BYTES: usize = 16 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -77,6 +77,8 @@ struct Entry {
     /// One-hop artwork binding. All commands keep definition.id.
     #[serde(default)]
     art_source: Option<DefinitionId>,
+    #[serde(skip)]
+    paged: bool,
     #[serde(default)]
     world_quality: quality::WorldQuality,
     #[serde(default)]
@@ -95,6 +97,8 @@ struct Profile {
     schema: u8,
     #[serde(default)]
     rules_sha256: Option<String>,
+    #[serde(default)]
+    pages_sha256: Option<String>,
     font_sha256: String,
     #[serde(default)]
     distance_font_sha256: Option<String>,
@@ -131,6 +135,13 @@ enum Rarity {
 }
 
 impl Entry {
+    fn ground_id(&self) -> DefinitionId {
+        if self.paged {
+            self.definition.id
+        } else {
+            self.art_id()
+        }
+    }
     fn art_id(&self) -> DefinitionId {
         self.art_source.unwrap_or(self.definition.id)
     }
@@ -209,6 +220,9 @@ impl Profile {
             let base = catalog.get(&entry.art_id()).ok_or("Unknown art source")?;
             let mut definition = entry.definition;
             definition.id = base.definition.id;
+            if entry.paged {
+                definition.size = base.definition.size;
+            }
             if self.schema != 2
                 || base.art_source.is_some()
                 || definition != base.definition
@@ -739,6 +753,42 @@ impl Dashboard {
         let skillset = (profile.skillset != 0).then(|| format!("skillset_{}", profile.skillset));
         let pro_badge = profile.pro_badge;
         let rules_key = profile.rules_sha256.take();
+        let pages = profile
+            .pages_sha256
+            .take()
+            .map(|pin| {
+                crate::renderer::catalog::Index::open(
+                    &read_input(
+                        &path.with_file_name("items.pages.json"),
+                        "item pages",
+                        8 << 20,
+                        Some(parse_generation(&pin)?),
+                    )?,
+                    crate::character_cpu::open_regular(
+                        &path.with_file_name("items.pages"),
+                        "item pages",
+                    )?,
+                )
+            })
+            .transpose()?;
+        if let Some(index) = &pages {
+            if ground.is_none() || schema != 2 {
+                return Err("Paged models require a world and inventory art".into());
+            }
+            let mut found = 0;
+            for item in &mut profile.catalog {
+                if index.entries.contains_key(&item.definition.id) {
+                    if item.art_source.is_none() {
+                        return Err("Paged item needs a socket and animation template".into());
+                    }
+                    item.paged = true;
+                    found += 1;
+                }
+            }
+            if found != index.entries.len() {
+                return Err("Unknown paged item".into());
+            }
+        }
         let (state, catalog) = profile.build()?;
         let standalone = rules_key.is_some();
         if catalog.values().any(|e| e.art_source.is_some()) && !standalone {
@@ -904,7 +954,19 @@ impl Dashboard {
         }
         if let Some(key) = ground {
             let seed = args.loot_seed.or_else(|| args.player_smoke.then_some(0));
-            panel.ground = Some(ground::Ground::load(path, &key, &mut panel, seed)?);
+            let mut world = ground::Ground::load(path, &key, &mut panel, seed)?;
+            if let Some(index) = pages {
+                for (&id, meta) in index.entries.iter() {
+                    let hull = world.shapes.get(&id).ok_or("Missing page shape")?;
+                    if (hull.height - meta.half[1]).abs() > 0.000002
+                        || !hull.pivot.abs_diff_eq(meta.pivot.into(), 0.000002)
+                    {
+                        return Err("Model page and rules disagree".into());
+                    }
+                }
+                world.models.as_mut().ok_or("Missing ground models")?.pages = Some(index);
+            }
+            panel.ground = Some(world);
         }
         if let Some(key) = distance_font {
             font.install_distance(
@@ -966,6 +1028,18 @@ impl Dashboard {
         Ok(())
     }
 
+    pub fn catalog_probe(&mut self, tick: u64) -> Result<(), Box<dyn std::error::Error>> {
+        let p = &mut self.active.as_deref_mut().ok_or("Missing smoke catalog")?.0;
+        if tick == 0 && !p.actor.choose_slot(2) {
+            return Err("Missing smoke shortcut".into());
+        }
+        match tick % 480 {
+            240 => p.set_mode(Mode::Inventory),
+            360 => p.set_mode(Mode::Closed),
+            _ => {}
+        }
+        Ok(())
+    }
     pub fn gesture_rules(&self) -> Option<&[native_engine::gestures::Definition]> {
         self.active.as_deref()?.0.actor.rules().gestures()
     }
@@ -1027,11 +1101,16 @@ mod art_reference {
 
     #[test]
     fn thousands_of_distinct_items_share_one_source_without_changing_actions() {
-        let (state, catalog) = profile(4096).build().unwrap();
-        assert_eq!(catalog.len(), 4096);
+        let n = native_assets::cache::MAX_DEFINITIONS as u16;
+        let (state, catalog) = profile(n).build().unwrap();
+        assert_eq!(catalog.len(), usize::from(n));
         assert!(catalog.values().all(|e| e.art_id() == 1));
-        assert_eq!(state.item(7).unwrap().kind, 4096);
-        assert!(profile(4097).build().is_err());
+        assert_eq!(state.item(7).unwrap().kind, n);
+        assert!(
+            profile(native_assets::cache::MAX_DEFINITIONS as u16 + 1)
+                .build()
+                .is_err()
+        );
     }
     #[test]
     fn missing_cyclic_chained_and_incompatible_references_fail() {

@@ -52,6 +52,15 @@ impl Dashboard {
                     tick,
                     was_changing,
                 )?;
+                let page = |item: Item| panel.catalog[&item.kind].paged.then_some(item.kind);
+                view.page_ids([
+                    panel
+                        .in_hand
+                        .and_then(|id| panel.state.item(id))
+                        .and_then(page),
+                    panel.state.weapon(0).and_then(page),
+                    panel.state.weapon(1).and_then(page),
+                ]);
                 if pickup {
                     view.pickup_gesture(tick)?;
                 }

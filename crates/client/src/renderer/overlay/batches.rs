@@ -1,6 +1,7 @@
 //! Consecutive runs only. Source indices include skipped panels; instance
 //! indices do not. In particular the steam insertion is a *source* boundary.
 use super::{Batch, Clip, Packet, Plan, Result};
+use crate::renderer::catalog::tag;
 use std::ops::Range;
 
 fn mesh(p: &Packet) -> bool {
@@ -86,7 +87,10 @@ impl<'a> List<'a> {
                     .steam
                     .filter(|&s| s > start)
                     .map_or(part.packets.end, |s| s.min(part.packets.end));
-                while end < limit && mesh(&self.items[end]) == triangle {
+                while end < limit
+                    && mesh(&self.items[end]) == triangle
+                    && tag(&self.items[start]) == tag(&self.items[end])
+                {
                     end += 1;
                 }
                 emit(Run {
@@ -108,6 +112,7 @@ pub(super) enum Command<'a> {
     BeginMesh([f32; 4]),
     Push(&'a Packet),
     Draw {
+        atlas: u16,
         vertices: u32,
         count: u32,
         first: u32,
@@ -146,6 +151,7 @@ impl List<'_> {
                     emit(Push(&packets[0]))?;
                 }
                 emit(Draw {
+                    atlas: tag(&packets[0]),
                     vertices,
                     count: n as u32,
                     first: cursor as u32,
@@ -157,6 +163,7 @@ impl List<'_> {
             for p in &packets[n..] {
                 emit(Push(p))?;
                 emit(Draw {
+                    atlas: tag(&packets[0]),
                     vertices,
                     count: 1,
                     first: 0,

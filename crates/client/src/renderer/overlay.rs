@@ -165,10 +165,11 @@ impl Pipeline {
         slot: usize,
         command: vk::CommandBuffer,
         items: &[Packet],
-        extent: vk::Extent2D,
+        target: (vk::Extent2D, Option<&super::catalog::Stream>),
         portrait: Option<(usize, &super::particles::Prepared<'_>)>,
         plan: Option<&Plan>,
     ) -> Result<()> {
+        let (extent, pages) = target;
         let whole = [Batch {
             packets: 0..items.len(),
             clip: Clip::Full,
@@ -224,6 +225,7 @@ impl Pipeline {
                 bind_ui();
             };
             bind_ui();
+            let mut active = 0;
             list.commands(|op| {
                 match op {
                     Command::Scissor(clip) => {
@@ -274,10 +276,29 @@ impl Pipeline {
                         );
                     }
                     Command::Draw {
+                        atlas,
                         vertices,
                         count,
                         first,
                     } => {
+                        if active != atlas {
+                            let set = if atlas == 0 {
+                                self.atlas.set
+                            } else if let Some(set) = pages.and_then(|s| s.atlas(atlas)) {
+                                set
+                            } else {
+                                return Ok(());
+                            };
+                            self.device.cmd_bind_descriptor_sets(
+                                command,
+                                vk::PipelineBindPoint::GRAPHICS,
+                                self.layout,
+                                0,
+                                &[set],
+                                &[],
+                            );
+                            active = atlas;
+                        }
                         self.device.cmd_draw(command, vertices, count, 0, first);
                     }
                     Command::Steam => {
@@ -285,7 +306,10 @@ impl Pipeline {
                         batch.record_portrait(command)?;
                     }
                     // Steam uses a different vertex buffer and pipeline.
-                    Command::Restore => restore(),
+                    Command::Restore => {
+                        active = 0;
+                        restore()
+                    }
                 }
                 Ok(())
             })

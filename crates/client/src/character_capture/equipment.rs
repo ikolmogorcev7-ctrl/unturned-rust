@@ -101,6 +101,8 @@ pub(crate) struct Loadout {
 #[derive(Default)]
 pub(crate) struct Gear {
     pub active: Loadout,
+    pub(super) paged: [Option<u16>; 3],
+    pub(super) shapes: [Option<std::sync::Arc<Attachment>>; 3],
     anchors: Option<Vec<picking::Anchor>>,
     pose: crate::held_parts::HeldPose,
     pub models: Vec<Model>,
@@ -362,7 +364,7 @@ impl Gear {
 
     pub(super) fn draw_slot(&self) -> Option<usize> {
         self.selected
-            .filter(|_| self.held_ready())
+            .filter(|_| self.held_ready() && self.paged[0].is_none())
             .map(|i| self.draw_slots[i])
     }
     pub(super) fn sample_parts(&mut self, phase: Option<(usize, f32)>) -> Result<()> {
@@ -429,14 +431,40 @@ impl Gear {
         self.hand_offset() + self.capacity
     }
 
-    /// A weapon present twice has two independent holsters.
-    /// Only the drawn instance leaves its slot.
+    pub(super) fn page_poses(
+        &self,
+        mesh: &CaptureMesh,
+        hands: bool,
+        vp: glam::Mat4,
+    ) -> Result<[Option<(u16, glam::Mat4)>; 3]> {
+        let mut out = [None; 3];
+        if let (Some(id), Some(i)) = (self.paged[0], self.selected) {
+            let mut socket = self.models[i].hand.matrix(mesh)?.0;
+            if self.pose_current {
+                socket *= self.pose.root;
+            }
+            out[0] = Some((id, vp * socket));
+        }
+        if !hands {
+            for &(i, slot, socket) in &self.stowed {
+                if let Some(id) = self.paged[slot + 1]
+                    && self.stowed_visible(i, slot)
+                {
+                    out[slot + 1] = Some((id, vp * socket.matrix(mesh)?.0));
+                }
+            }
+        }
+        Ok(out)
+    }
+    /// Two identical weapons have independent holsters. Only the drawn instance leaves its slot.
+    fn stowed_visible(&self, i: usize, slot: usize) -> bool {
+        let weapon = self.active.weapons[slot];
+        weapon != self.active.held && weapon.is_some_and(|(_, k)| k == self.models[i].kind)
+    }
     pub(super) fn holsters(&self, hands: bool) -> impl Iterator<Item = (&Model, Option<Socket>)> {
         self.stowed.iter().map(move |&(i, slot, socket)| {
             let m = &self.models[i];
-            let weapon = self.active.weapons[slot];
-            let visible =
-                !hands && weapon != self.active.held && weapon.is_some_and(|(_, k)| k == m.kind);
+            let visible = !hands && self.paged[slot + 1].is_none() && self.stowed_visible(i, slot);
             (m, visible.then_some(socket))
         })
     }
@@ -481,9 +509,15 @@ impl Gear {
             }
         }
         let mut count = 0;
-        let hand = self.hand().into_iter().map(|x| (x, true));
-        let stowed = self.holsters(false).map(|x| (x, false));
-        for ((m, socket), active) in hand.chain(stowed) {
+        let hand = self.hand().into_iter().map(|x| (x, 0));
+        let stowed = self.stowed.iter().map(|&(i, slot, s)| {
+            (
+                (&self.models[i], self.stowed_visible(i, slot).then_some(s)),
+                slot + 1,
+            )
+        });
+        for ((m, socket), slot) in hand.chain(stowed) {
+            let active = slot == 0;
             let Some(socket) = socket else { continue };
             let matrix = socket.matrix(mesh)?;
             if let Some(forms) = &m.inspect {
@@ -494,13 +528,29 @@ impl Gear {
                 };
                 hits.push(shape.at(frame, picking::Target::Item));
             }
+            let (kind, shape, matrix) = if let Some(id) = self.paged[slot] {
+                let Some(shape) = self.shapes[slot].as_deref() else {
+                    continue;
+                };
+                (
+                    id,
+                    shape,
+                    if active {
+                        Forward(matrix.0 * self.pose.root)
+                    } else {
+                        matrix
+                    },
+                )
+            } else {
+                (m.kind, &m.shape, matrix)
+            };
             if display.len() <= count {
-                display.push((m.kind, m.shape.clone()));
+                display.push((kind, shape.clone()));
             }
-            if display[count].0 != m.kind {
-                display[count] = (m.kind, m.shape.clone());
+            if display[count].0 != kind {
+                display[count] = (kind, shape.clone());
             }
-            for (dst, &v) in display[count].1.vertices.iter_mut().zip(&m.shape.vertices) {
+            for (dst, &v) in display[count].1.vertices.iter_mut().zip(&shape.vertices) {
                 *dst = matrix.transform_point(v)?;
             }
             count += 1;

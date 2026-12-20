@@ -133,7 +133,10 @@ impl Sheet {
                 return Err("Duplicate item icon".into());
             }
         }
-        for (&id, item) in catalog.iter().filter(|(_, e)| e.art_source.is_some()) {
+        for (&id, item) in catalog
+            .iter()
+            .filter(|(_, e)| e.art_source.is_some() && !e.paged)
+        {
             if let Some(tile) = items.get(&item.art_id()).copied() {
                 items.insert(id, tile);
             }

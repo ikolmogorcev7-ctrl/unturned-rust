@@ -25,6 +25,21 @@ pub(crate) struct GroundGpu {
 }
 
 impl GroundGpu {
+    pub(in crate::renderer) fn add_ranges(&mut self, stream: &crate::renderer::catalog::Stream) {
+        for (&id, m) in stream.entries.iter() {
+            self.frame.ranges.insert(
+                id,
+                Range {
+                    first: crate::renderer::catalog::VIRTUAL | u32::from(id),
+                    count: m.count,
+                    half: m.half.into(),
+                },
+            );
+        }
+    }
+    pub(in crate::renderer) fn pages(&self) -> impl Iterator<Item = (u16, f32)> + '_ {
+        self.frame.page_order()
+    }
     pub(super) fn new(
         renderer: &Renderer,
         models: GroundModels,
@@ -239,14 +254,41 @@ impl GroundGpu {
                 64,
                 std::slice::from_raw_parts(light.as_ptr().cast::<u8>(), 16),
             );
-            let draw = |batch: Draw| {
-                d.cmd_draw(
-                    cmd,
-                    batch.range.count,
-                    batch.count,
-                    batch.range.first,
-                    batch.start,
-                );
+            let mut current = 0;
+            let mut draw = |batch: Draw| {
+                let mut first = batch.range.first;
+                if first & crate::renderer::catalog::VIRTUAL != 0 {
+                    let id = first as u16;
+                    let Some((buf, set)) = renderer.pages.as_ref().and_then(|s| s.ground(id))
+                    else {
+                        return;
+                    };
+                    if current != id {
+                        d.cmd_bind_vertex_buffers(cmd, 0, &[buf], &[0]);
+                        d.cmd_bind_descriptor_sets(
+                            cmd,
+                            vk::PipelineBindPoint::GRAPHICS,
+                            layout,
+                            0,
+                            &[set],
+                            &[],
+                        );
+                        current = id;
+                    }
+                    first = 0;
+                } else if current != 0 {
+                    d.cmd_bind_vertex_buffers(cmd, 0, &[self.buffer], &[0]);
+                    d.cmd_bind_descriptor_sets(
+                        cmd,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        layout,
+                        0,
+                        &[self.textures.set],
+                        &[],
+                    );
+                    current = 0;
+                }
+                d.cmd_draw(cmd, batch.range.count, batch.count, first, batch.start);
             };
             if mask {
                 if let Some((batch, _)) = self.frame.mask {

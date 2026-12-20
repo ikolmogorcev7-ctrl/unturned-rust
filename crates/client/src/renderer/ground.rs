@@ -48,6 +48,7 @@ struct Mesh {
 
 #[derive(Default)]
 pub(crate) struct GroundModels {
+    pub pages: Option<super::catalog::Index>,
     meshes: BTreeMap<DefinitionId, Mesh>,
     sheets: Vec<Vec<u8>>,
     pub light: Option<[f32; 4]>,
@@ -197,7 +198,7 @@ impl Mesh {
 impl Renderer {
     pub(crate) fn install_ground(
         &mut self,
-        models: GroundModels,
+        mut models: GroundModels,
         bank: Option<&crate::item_particles::ParticleBank>,
     ) -> Result<()> {
         if self.ground.is_some() || self.material.is_some() || self.textures.is_none() {
@@ -205,7 +206,17 @@ impl Renderer {
         }
         if !models.meshes.is_empty() {
             let steam = steam::GroundSteam::install(&models, bank)?;
-            self.ground = Some(Box::new(GroundGpu::new(self, models, steam)?));
+            let pages = models
+                .pages
+                .take()
+                .map(super::catalog::Stream::new)
+                .transpose()?;
+            let mut gpu = GroundGpu::new(self, models, steam)?;
+            if let Some(s) = &pages {
+                gpu.add_ranges(s);
+            }
+            self.ground = Some(Box::new(gpu));
+            self.pages = pages.map(Box::new);
         }
         Ok(())
     }

@@ -132,7 +132,7 @@ impl Sounds {
         mut read_clip: impl FnMut(Clip, usize) -> Result<T, String>,
     ) -> Result<(Self, Vec<T>), String> {
         let max = if indexed {
-            native_assets::cache::MAX_DEFINITIONS
+            4096 // independent bound on seekable sounds
         } else {
             MAX_CLIPS
         };

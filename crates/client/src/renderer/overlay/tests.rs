@@ -18,6 +18,36 @@ fn packet(i: usize, triangle: bool) -> Packet {
     p
 }
 
+#[test]
+fn adjacent_icons_and_inspect_triangles_switch_texture_without_reordering() {
+    let mut p = [[0u32; 32]; 7];
+    for (i, id) in [91, 91, 92, 0, 92, 91, 91].into_iter().enumerate() {
+        p[i][11] = if i < 4 { -1f32 } else { -3f32 }.to_bits();
+        if id != 0 {
+            p[i][31] = crate::renderer::catalog::MARK | id
+        }
+    }
+    let whole = full(p.len());
+    let list = List::new(&p, &whole, None, None).unwrap();
+    let mut runs = Vec::new();
+    list.commands(|cmd| {
+        if let Command::Draw {
+            atlas,
+            count,
+            vertices,
+            ..
+        } = cmd
+        {
+            runs.push((atlas, count, vertices))
+        }
+        Ok(())
+    })
+    .unwrap();
+    assert_eq!(
+        runs,
+        [(91, 2, 4), (92, 1, 4), (0, 1, 4), (92, 1, 3), (91, 2, 3)]
+    );
+}
 fn full(n: usize) -> [Batch; 1] {
     [Batch {
         packets: 0..n,
@@ -104,6 +134,7 @@ fn compare(items: &[Packet], plan: Option<&Plan>, steam: Option<usize>) -> (usiz
                 pushes += 1;
             }
             Command::Draw {
+                atlas: _,
                 vertices,
                 count,
                 first,
@@ -290,6 +321,7 @@ fn compare_cpu_recording() {
                                     black_box(&dst[0]);
                                 }
                                 Command::Draw {
+                                    atlas: _,
                                     vertices,
                                     count,
                                     first,

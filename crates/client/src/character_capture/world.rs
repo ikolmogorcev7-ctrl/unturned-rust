@@ -253,6 +253,19 @@ impl Preview {
         let slot = control.action_slot(action)?;
         Ok(control.layer.use_held(slot, tick))
     }
+    pub(crate) fn page_ids(&mut self, ids: [Option<u16>; 3]) {
+        if let Some(o) = &mut self.outfit {
+            o.gear.paged = ids;
+        }
+    }
+    pub(crate) fn page_assets(&mut self, r: &crate::renderer::Renderer) {
+        if let Some(o) = &mut self.outfit
+            && (o.gear.paged.iter().any(Option::is_some)
+                || o.gear.shapes.iter().any(Option::is_some))
+        {
+            o.gear.shapes = o.gear.paged.map(|id| id.and_then(|k| r.page_shape(k)));
+        }
+    }
     pub(crate) fn set_loadout(
         &mut self,
         loadout: super::equipment::Loadout,
@@ -262,6 +275,7 @@ impl Preview {
         let Some(o) = &mut self.outfit else {
             return Ok(true);
         };
+        o.gear.paged = [None; 3];
         o.gear.active.weapons = loadout.weapons;
         if o.gear.active.held == loadout.held && !restart {
             return Ok(true);
@@ -770,7 +784,7 @@ impl Preview {
         let light = self.light.map(|l| l.for_yaw(yaw)).transpose()?;
         if let Some(view) = self.view
             && let Some(o) = &mut self.outfit
-            && o.gear.has_particles()
+            && (o.gear.has_particles() || o.gear.paged.iter().any(Option::is_some))
             && (view.show_body || hands.is_some())
         {
             let clip_from_mesh = if let Some((projection, _)) = hands {
@@ -784,8 +798,13 @@ impl Preview {
                 )?;
                 clip * glam::Mat4::from_cols_array(&worlds[0].to_cols())
             };
-            o.gear
-                .prepare_particles(first, clip_from_mesh, extent, light)?;
+            renderer.page_poses(o.gear.page_poses(&self.mesh, first, clip_from_mesh)?);
+            if o.gear.has_particles() {
+                o.gear
+                    .prepare_particles(first, clip_from_mesh, extent, light)?;
+            }
+        } else {
+            renderer.page_poses([None; 3]);
         }
         let (positions, particles, depth, portrait) = if let Some(o) = &mut self.outfit {
             o.gear.prepare_portrait(renderer.portrait_camera())?;
