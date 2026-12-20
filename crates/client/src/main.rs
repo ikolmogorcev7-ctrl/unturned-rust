@@ -34,6 +34,7 @@ mod pose_layer;
 mod projection;
 mod random;
 mod renderer;
+pub mod resources;
 mod scene;
 mod stance_controls;
 mod viewmodel;
