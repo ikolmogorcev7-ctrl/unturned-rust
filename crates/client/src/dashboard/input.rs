@@ -301,7 +301,7 @@ impl App {
                     if panel.mode == Mode::Inventory {
                         // Logical Stop for both buttons. Keep the physical holds
                         // and the Start already sampled before opening the bag.
-                        self.dashboard.primary.release_latches();
+                        panel.actor.buttons.release_latches();
                         self.set_cursor_grab(false);
                     } else {
                         self.capture_mouse(false);

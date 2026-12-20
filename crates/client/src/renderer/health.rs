@@ -8,7 +8,7 @@ use super::{
 #[derive(Default)]
 pub(super) struct Health {
     target: Option<Background>,
-    unavailable: bool,
+    pub(super) retry: super::effect_retry::Retry,
     pub(super) blend: f32,
     pub(super) tint: Option<[u32; 32]>,
 }
@@ -27,7 +27,7 @@ impl Renderer {
     pub(crate) fn set_health_effects(&mut self, blend: f32, tint: Option<[u32; 32]>) -> Result<()> {
         // Allocate on first need, reuse across healing and subsequent hits.
         // Dropped with the swapchain before destroying the shared depth view.
-        if blend > 0. && self.health.target.is_none() && !self.health.unavailable {
+        if blend > 0. && self.health.target.is_none() && self.health.retry.ready(self.last_submit) {
             let candidate =
                 Background::target(self, self.extent, Pass::Scene).and_then(|mut bg| {
                     if let Some(target) = &mut bg {
@@ -39,10 +39,14 @@ impl Renderer {
                     }
                     Ok(bg)
                 });
+            let pressure = candidate.is_err();
             self.health.target = self.ctx.ledger.optional(candidate)?;
             if self.health.target.is_none() {
-                self.health.unavailable = true;
-                eprintln!("Health grayscale unavailable for {:?}", self.format);
+                self.health
+                    .retry
+                    .failed(self.last_submit, pressure, "Health grayscale");
+            } else {
+                self.health.retry.recovered("Health grayscale");
             }
         }
         self.health.blend = blend;

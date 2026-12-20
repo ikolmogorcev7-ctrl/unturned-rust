@@ -4,6 +4,57 @@ use native_engine::inventory::equipment::Change;
 #[cfg(test)]
 use native_engine::life::Life;
 
+/// Hints never select an item or advance its animation. A paged skin and
+/// its shared animation template have distinct identities and lifetimes.
+fn hints(ids: impl Iterator<Item = DefinitionId>) -> [Option<DefinitionId>; 2] {
+    let mut ids = ids;
+    let first = ids.next();
+    [first, ids.find(|k| Some(*k) != first)]
+}
+
+impl Panel {
+    fn candidates(&self) -> impl Iterator<Item = &Entry> {
+        self.actor
+            .quick
+            .selected
+            .into_iter()
+            .chain(self.actor.quick.iter().skip(2).flatten())
+            .filter_map(|id| self.actor.state.item(id))
+            .filter_map(|item| self.catalog.get(&item.kind))
+    }
+    fn templates(&self) -> [Option<DefinitionId>; 2] {
+        hints(
+            self.candidates()
+                .map(Entry::art_id)
+                .filter(|id| self.animated.contains(id)),
+        )
+    }
+}
+
+impl Dashboard {
+    pub(crate) fn page_hints(&self) -> [Option<DefinitionId>; 2] {
+        self.active.as_deref().map_or([None; 2], |(panel, _)| {
+            hints(
+                panel
+                    .candidates()
+                    .filter(|e| e.paged)
+                    .map(|e| e.definition.id),
+            )
+        })
+    }
+}
+
+#[cfg(test)]
+#[test]
+fn hints_keep_selected_priority_and_skip_duplicate_templates() {
+    assert_eq!(
+        hints([13, 13, 13, 14, 15].into_iter()),
+        [Some(13), Some(14)]
+    );
+    assert_eq!(hints([13, 13].into_iter()), [Some(13), None]);
+    assert_eq!(hints(std::iter::empty()), [None; 2]);
+}
+
 impl Dashboard {
     pub(crate) fn switch_slot(&mut self, slot: usize) -> Option<(ItemId, DefinitionId, bool)> {
         let p = &mut self.active.as_deref_mut()?.0;
@@ -29,18 +80,24 @@ impl Dashboard {
         };
         let was_changing = panel.changing;
         let old = panel.in_hand;
-        let change = panel.actor.step_equipment(&mut self.primary, life, tick);
+        let change = panel
+            .actor
+            .inventory
+            .step_equipment(&mut panel.actor.buttons, life, tick);
         Self::present_equipment(panel, preview, tick, was_changing, old, change)
     }
 
     pub(super) fn present_equipment(
         panel: &mut Panel,
-        preview: Option<&mut crate::Preview>,
+        mut preview: Option<&mut crate::Preview>,
         tick: u64,
         was_changing: bool,
         old: Option<ItemId>,
         change: Change,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        if let Some(view) = preview.as_deref_mut() {
+            view.prefetch_held(panel.templates());
+        }
         if change == Change::Apply {
             panel.show_selection(Instant::now(), old != panel.in_hand);
         }
@@ -90,4 +147,19 @@ impl Dashboard {
     ) -> Result<(), Box<dyn std::error::Error>> {
         self.step_equipment(Some(preview), tick, life)
     }
+}
+
+pub(super) fn initial_hints(
+    panel: &Panel,
+    shortcuts: [Option<ItemId>; 8],
+) -> [Option<DefinitionId>; 2] {
+    hints(
+        shortcuts
+            .into_iter()
+            .flatten()
+            .filter_map(|id| panel.actor.state.item(id))
+            .filter_map(|item| panel.catalog.get(&item.kind))
+            .map(Entry::art_id)
+            .filter(|id| panel.animated.contains(id)),
+    )
 }

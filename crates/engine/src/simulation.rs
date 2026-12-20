@@ -129,6 +129,10 @@ impl Movement {
 
 mod actions;
 pub mod clock;
-pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands};
+pub mod geometry;
+pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands, InventoryPlayer};
 mod session;
-pub use session::{Command, Events, Scene, Session, Snapshot};
+pub use session::{
+    Command, Events, Scene, Session, Snapshot,
+    roster::{MAX_PLAYERS, Roster},
+};

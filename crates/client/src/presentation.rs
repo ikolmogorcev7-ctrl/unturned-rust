@@ -155,6 +155,7 @@ impl App {
             if self.args.switch_smoke {
                 self.switches.sampled(preview, self.frames);
             }
+            r.prefetch_pages(self.dashboard.page_hints());
             preview.page_assets(r);
             self.dashboard.inspect(
                 preview,

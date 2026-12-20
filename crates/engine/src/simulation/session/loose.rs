@@ -8,6 +8,9 @@ use serde::Serialize;
 pub struct GroundSnapshot {
     pub count: usize,
     pub sample: Option<Sample>,
+    /// None inside the pair means the instance left the ground.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub change: Option<(ItemId, Option<Sample>)>,
     pub last_request: Option<(u64, ItemId, bool)>,
 }
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -24,6 +27,8 @@ pub(super) struct Loose {
     pub rules: crate::inventory::actor::Rules,
     pub bodies: Dynamics,
     cursor: ItemId,
+    recent: std::collections::VecDeque<(ItemId, u8)>,
+    changed_id: Option<ItemId>,
     pub ack: Option<(u64, ItemId, bool)>,
 }
 impl Loose {
@@ -46,6 +51,8 @@ impl Loose {
             rules,
             bodies,
             cursor: 0,
+            recent: Default::default(),
+            changed_id: None,
             ack: None,
         };
         if enabled {
@@ -74,31 +81,56 @@ impl Loose {
             |_, _, _| {},
         )
     }
+    /// Repeat recent ownership changes without interrupting the rotating
+    /// baseline. A drop followed by a pickup supersedes the older notice.
+    pub fn changed(&mut self, id: ItemId) {
+        self.recent.retain(|(old, _)| *old != id);
+        if self.recent.len() >= super::roster::MAX_PLAYERS * 3 {
+            self.recent.pop_back();
+        }
+        self.recent.push_front((id, 3));
+    }
     pub fn advance(&mut self) {
+        self.changed_id = self.recent.pop_front().map(|(id, repeats)| {
+            if repeats > 1 {
+                self.recent.push_back((id, repeats - 1));
+            }
+            id
+        });
         self.cursor = self.bodies.following(self.cursor).map_or(0, |b| b.id);
     }
-    pub fn snapshot(&self, actor: &Actor) -> Option<GroundSnapshot> {
-        if self.bodies.is_empty() && self.ack.is_none() {
+    pub fn snapshot(
+        &self,
+        actor: &Actor,
+        ack: Option<(u64, ItemId, bool)>,
+    ) -> Option<GroundSnapshot> {
+        if self.bodies.is_empty() && ack.is_none() && self.changed_id.is_none() {
             return None;
         }
-        let sample = self.bodies.get(self.cursor).and_then(|b| {
-            let item = actor.state.ground_item(b.id)?;
-            Some(Sample {
-                id: item.id,
-                kind: item.kind,
-                quality: item.quality,
-                fill_percent: item.fill_percent,
-                base: b.base.to_array(),
-                rotation: b.rotation.to_array(),
+        let sample = |id| {
+            self.bodies.get(id).and_then(|b| {
+                let item = actor.state.ground_item(b.id)?;
+                Some(Sample {
+                    id: item.id,
+                    kind: item.kind,
+                    quality: item.quality,
+                    fill_percent: item.fill_percent,
+                    base: b.base.to_array(),
+                    rotation: b.rotation.to_array(),
+                })
             })
-        });
+        };
         Some(GroundSnapshot {
             count: self.bodies.len(),
-            sample,
-            last_request: self.ack,
+            sample: sample(self.cursor),
+            change: self.changed_id.map(|id| (id, sample(id))),
+            last_request: ack,
         })
     }
 }
+
+#[cfg(test)]
+mod load;
 
 #[cfg(test)]
 mod tests {
@@ -285,5 +317,159 @@ mod tests {
             doc["spawns"][0][field] = value;
             assert!(Scenario::load(&serde_json::to_vec(&doc).unwrap()).is_err())
         }
+    }
+
+    #[test]
+    fn one_owner_and_one_physics_step_even_with_eight_simultaneous_claims() {
+        use crate::simulation::{MAX_PLAYERS, Roster};
+        let sc = Scenario::load(&serde_json::to_vec(&profile()).unwrap()).unwrap();
+        let make = |n| Roster::new(World::demo(42, 0), &sc, n);
+        assert!(make(0).is_err() && make(MAX_PLAYERS + 1).is_err());
+        let mut reference = None;
+        for workers in [1, 2, 4, 8] {
+            let sim = Simulator::new(workers).unwrap();
+            for n in [2, 8] {
+                let mut g = make(n).unwrap();
+                let mut solo = session();
+                let id = g.snapshot(0).unwrap().ground.unwrap().sample.unwrap().id;
+                assert!(g.snapshot(n).is_none());
+                let mut cmds: Vec<_> = (0..n)
+                    .map(|i| cmd(id, g.snapshot(i).unwrap().revision, GroundAction::Pick))
+                    .collect();
+                assert!(g.step(&sim, 1, &cmds[..n - 1]).is_err());
+                assert_eq!(g.tick(), 0);
+                g.step(&sim, 1, &cmds).unwrap();
+                solo.step(&sim, 1, cmds[0], &Scene::default()).unwrap();
+                for i in 0..n {
+                    let ground = g.snapshot(i).unwrap().ground.unwrap();
+                    assert_eq!(ground.last_request, Some((1, id, i == 0)));
+                    assert_eq!(ground.count, 1);
+                    assert_eq!(ground.sample, solo.snapshot().ground.unwrap().sample);
+                }
+                cmds.fill(Command::default());
+                for i in [1, 0] {
+                    let tick = g.tick() + 1;
+                    cmds[i] = cmd(id, g.snapshot(i).unwrap().revision, GroundAction::Drop);
+                    g.step(&sim, tick, &cmds).unwrap();
+                    let ground = g.snapshot(i).unwrap().ground.unwrap();
+                    assert_eq!(ground.last_request, Some((tick, id, i == 0)));
+                    assert_eq!(ground.count, if i == 0 { 2 } else { 1 });
+                    cmds[i] = Command::default();
+                }
+                let mut seen = false;
+                for t in 4..=120 {
+                    g.step(&sim, t, &cmds).unwrap();
+                    let item = g.snapshot(1).unwrap().ground.unwrap().sample.unwrap();
+                    if item.id == id {
+                        assert_eq!((item.quality, item.fill_percent), (47, 62));
+                        seen = true;
+                    }
+                }
+                assert!(seen);
+                let final_state = (g.snapshot(0), g.snapshot(1));
+                assert_eq!(
+                    reference.get_or_insert_with(|| final_state.clone()),
+                    &final_state
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn numeric_map_drives_spawn_sight_and_physics_without_render_assets() {
+        let mut data = profile();
+        data["geometry"] = json!({"terrain":{"dimensions":[2,2],"heights":[3,3,3,3],"origin":[-8,-8],"spacing":16},
+            "spawn":[0,3,0],"ladders":[],"box_colliders":[[[-1,3,-1.2],[1,6,-0.8]]],"triangle_colliders":[]});
+        for s in data["spawns"].as_array_mut().unwrap() {
+            s["position"][1] = json!(3.82);
+        }
+        let make = |data: &serde_json::Value| {
+            let scenario = Scenario::load(&serde_json::to_vec(data).unwrap())?;
+            Session::new(World::demo(42, 0), &scenario)
+        };
+        let sim = Simulator::new(1).unwrap();
+        let mut g = make(&data).unwrap();
+        assert_eq!(g.snapshot().position, [0., 3., 0.]);
+        let id = g.snapshot().ground.unwrap().sample.unwrap().id;
+        assert!(
+            g.step(
+                &sim,
+                1,
+                cmd(id, g.snapshot().revision, GroundAction::Pick),
+                &Scene::default()
+            )
+            .unwrap()
+            .inventory
+            .unwrap()
+            .is_err()
+        );
+        data["geometry"]["box_colliders"] = json!([]);
+        let mut g = make(&data).unwrap();
+        assert!(
+            g.step(
+                &sim,
+                1,
+                cmd(id, g.snapshot().revision, GroundAction::Pick),
+                &Scene::default()
+            )
+            .unwrap()
+            .inventory
+            .unwrap()
+            .unwrap()
+            .picked_up
+        );
+        for bad in [
+            json!({"terrain":{"heights":[]}}),
+            json!({"spawn":[0,0,500]}),
+            json!({"box_colliders":[[[-1,3,-1],[1,5,1]]]}),
+        ] {
+            let mut corrupted = data.clone();
+            for (key, value) in bad.as_object().unwrap() {
+                corrupted["geometry"][key] = value.clone();
+            }
+            assert!(make(&corrupted).is_err());
+        }
+    }
+
+    #[test]
+    fn guest_quick_slots_refer_to_fresh_instances_and_drop_sources_stay_separate() {
+        let mut data = profile();
+        data["items"] = json!([{"id":7,"kind":13,"place":{"page":2,"cell":[0,0]}}]);
+        data["shortcuts"][0] = json!(7);
+        let scenario = Scenario::load(&serde_json::to_vec(&data).unwrap()).unwrap();
+        let mut group = crate::simulation::Roster::new(World::demo(42, 0), &scenario, 2).unwrap();
+        let sim = Simulator::new(1).unwrap();
+        let slot = Command {
+            slot: Some(2),
+            ..Command::default()
+        };
+        group.step(&sim, 1, &[slot, slot]).unwrap();
+        let a = group.snapshot(0).unwrap();
+        let b = group.snapshot(1).unwrap();
+        assert_eq!(a.held, Some(7));
+        let other = b.held.unwrap();
+        assert!(other > 9);
+        let drop0 = cmd(7, a.revision, GroundAction::Drop);
+        let drop1 = cmd(other, b.revision, GroundAction::Drop);
+        group.step(&sim, 2, &[drop1, drop0]).unwrap();
+        for i in 0..2 {
+            let item = group.snapshot(i).unwrap().ground.unwrap();
+            assert_eq!(item.count, 2);
+            assert!(!item.last_request.unwrap().2);
+        }
+        group.step(&sim, 3, &[drop0, drop1]).unwrap();
+        let mut notices = Vec::new();
+        for tick in 3..=8 {
+            if tick > 3 {
+                group.step(&sim, tick, &[Command::default(); 2]).unwrap();
+            }
+            let ground = group.snapshot(0).unwrap().ground.unwrap();
+            assert_eq!(ground.count, 4);
+            let (id, update) = ground.change.unwrap();
+            assert_eq!(update.unwrap().id, id);
+            notices.push(id);
+        }
+        notices.sort_unstable();
+        assert_eq!(notices, [7, 7, 7, other, other, other]);
     }
 }

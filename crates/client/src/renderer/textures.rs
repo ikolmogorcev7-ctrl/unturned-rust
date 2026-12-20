@@ -638,7 +638,8 @@ impl Textures {
             memory: vk::DeviceMemory::null(),
             charge: None,
             image_allocation_bytes: 0,
-            last_use_complete: false,
+            // No command can reference a preparation that fails before staging.
+            last_use_complete: true,
             view: vk::ImageView::null(),
             sampler: vk::Sampler::null(),
             stats: TextureStats {

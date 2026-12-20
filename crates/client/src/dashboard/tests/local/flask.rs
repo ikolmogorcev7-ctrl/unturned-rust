@@ -151,7 +151,7 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
             if with_cursor && !opened && f == 8 {
                 // Secondary has already sampled a retry after missing.
                 assert!(d.active.as_deref_mut().unwrap().0.open_key(KeyG));
-                d.primary.release_latches();
+                d.release_latches();
                 opened = true;
             }
             if f == 26 && !drinking {
@@ -164,7 +164,7 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
                 d.primary_button(true, &life);
                 if with_cursor {
                     assert!(d.active.as_deref_mut().unwrap().0.open_key(KeyG));
-                    d.primary.release_latches();
+                    d.release_latches();
                 }
                 drinking = true;
             }

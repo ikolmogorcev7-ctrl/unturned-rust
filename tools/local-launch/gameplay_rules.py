@@ -81,7 +81,7 @@ def keyed(rows, key):
     return result
 
 
-def build(profile, player):
+def build(profile, player, map_path=None):
     folder = profile.parent
     inv = json.loads(profile.read_bytes())
     preview = json.loads((player/"preview.json").read_bytes())
@@ -116,10 +116,21 @@ def build(profile, player):
     items = keyed(inv["items"], "id")
     for item, condition in keyed(inv.get("condition", []), "item").items():
         items[item]["quality"] = condition["percent"]
-    return encoded(dict(schema=1, hands=inv["hands"], nearby=inv["nearby"],
+    rules = dict(schema=1, hands=inv["hands"], nearby=inv["nearby"],
                         catalog=list(definitions.values()), items=list(items.values()),
                         **({"gestures": gestures} if gestures else {}),
-                        shortcuts=inv.get("shortcuts", [None]*8)))
+                        shortcuts=inv.get("shortcuts", [None]*8))
+    if map_path is not None:
+        # Keep the presentation-free export identical to the stress fixture.
+        import sys
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "qa"))
+        try:
+            from inventory_variants import bind_geometry, bind_map
+        finally:
+            sys.path.pop(0)
+        bind_geometry(rules, scene, map_path.read_bytes())
+        bind_map(rules, scene, inv)
+    return encoded(rules)
 
 
 if __name__ == "__main__":
@@ -127,8 +138,9 @@ if __name__ == "__main__":
     parser.add_argument("profile", type=Path)
     parser.add_argument("player", type=Path)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--scene", type=Path, help="Include the matching numeric physics map")
     args = parser.parse_args()
-    payload = build(args.profile, args.player)
+    payload = build(args.profile, args.player, args.scene)
     with args.output.open("xb") as f:
         f.write(payload)
     print("rules_sha256", digest(payload))

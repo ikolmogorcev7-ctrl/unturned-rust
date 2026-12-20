@@ -69,6 +69,9 @@ impl Rules {
     pub fn loot_seed(&self) -> Option<u64> {
         self.loot_seed
     }
+    pub(crate) fn water_sources(&self) -> Option<Arc<[WaterVolume]>> {
+        self.waters.clone()
+    }
     pub fn waters(&self) -> Option<&[WaterVolume]> {
         self.waters.as_deref()
     }
@@ -140,6 +143,7 @@ impl Rules {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Input {
+    geometry: Option<crate::simulation::geometry::MapData>,
     schema: u8,
     hands: Grid,
     nearby: Grid,
@@ -153,6 +157,7 @@ struct Input {
 }
 
 pub struct Scenario {
+    pub geometry: Option<crate::simulation::geometry::MapData>,
     pub rules: Rules,
     catalog: InventoryCatalog,
     items: Vec<Item>,
@@ -201,6 +206,7 @@ impl Scenario {
         let catalog =
             InventoryCatalog::new(raw.hands, raw.nearby, rules.entries().map(|r| r.definition))?;
         let scenario = Self {
+            geometry: raw.geometry,
             rules,
             catalog,
             items: raw.items,
@@ -215,8 +221,39 @@ impl Scenario {
             .catalog
             .instantiate(self.items.clone())?
             .with_growing_nearby();
+        self.bind(state, self.shortcuts)
+    }
+
+    /// The initial carried layout is a template. Never replicate the map
+    /// or share an instance identifier between seats, even after a drop.
+    pub(crate) fn spawn_guest(
+        &self,
+        first: &mut crate::inventory::Inventory,
+    ) -> Result<Actor, Reject> {
+        let mut items = self.items.clone();
+        let mut shortcuts = self.shortcuts;
+        items.retain(|i| !i.place.is_some_and(|p| p.page == first.nearby().page));
+        let mut remap = BTreeMap::new();
+        for item in &mut items {
+            remap.insert(item.id, first.next_id);
+            item.id = first.next_id;
+            first.next_id = first.next_id.checked_add(1).ok_or(Reject::Full)?;
+        }
+        for slot in &mut shortcuts {
+            *slot = slot.and_then(|id| remap.get(&id).copied());
+        }
+        self.bind(
+            self.catalog.instantiate(items)?.with_growing_nearby(),
+            shortcuts,
+        )
+    }
+    fn bind(
+        &self,
+        state: crate::inventory::Inventory,
+        shortcuts: [Option<ItemId>; 8],
+    ) -> Result<Actor, Reject> {
         let mut actor = Actor::new(state, self.rules.clone());
-        for (i, &id) in self.shortcuts.iter().enumerate() {
+        for (i, &id) in shortcuts.iter().enumerate() {
             if let Some(id) = id {
                 actor.state.item(id).ok_or(Reject::UnknownItem)?;
                 if !actor.bindable(id) || actor.quick.iter().any(|bound| bound == Some(id)) {

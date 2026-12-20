@@ -88,21 +88,26 @@ impl Renderer {
         });
         if let Some((_, style, _)) = &selected
             && self.halo.is_none()
-            && !self.outline_unavailable
+            && self.outline_retry.ready(self.last_submit)
         {
             let request = style.quality.filter();
             let low = crate::highlight::Quality::Low.filter();
             let ledger = &self.ctx.ledger;
-            let mut halo = ledger.optional(Halo::new(self, request))?;
+            let result = Halo::new(self, request);
+            let mut pressure = result.is_err();
+            let mut halo = ledger.optional(result)?;
             if halo.is_none() && request.factor < low.factor {
-                halo = ledger.optional(Halo::new(self, low))?;
+                let result = Halo::new(self, low);
+                pressure |= result.is_err();
+                halo = ledger.optional(result)?;
             }
             if let Some(halo) = halo {
                 self.create_scene_pipeline(Program::Outline, Some(halo.mask.pass), false)?;
                 self.halo = Some(halo);
+                self.outline_retry.recovered("Outline");
             } else {
-                eprintln!("Outline targets unsupported. Keeping interaction and prompt.");
-                self.outline_unavailable = true;
+                self.outline_retry
+                    .failed(self.last_submit, pressure, "Outline");
             }
         }
         if ground_color.is_some()

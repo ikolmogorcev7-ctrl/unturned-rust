@@ -122,7 +122,7 @@ fn local_can_only_starts_from_a_gameplay_press() {
                     d.primary_button(true, &life);
                 }
                 assert!(d.active.as_deref_mut().unwrap().0.open_key(KeyG));
-                d.primary.release_latches();
+                d.release_latches();
                 match sequence {
                     "menu-first" => {
                         d.primary_button(true, &life);

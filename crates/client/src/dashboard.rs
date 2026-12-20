@@ -327,7 +327,8 @@ struct HudMessage {
 }
 
 struct Panel {
-    actor: Actor,
+    actor: native_engine::simulation::InventoryPlayer,
+    animated: std::collections::BTreeSet<DefinitionId>,
     ground: Option<ground::Ground>,
     sounds: sounds::Pending,
     pickup_gesture: bool,
@@ -379,7 +380,8 @@ impl Panel {
     }
     fn with_actor(actor: Actor, catalog: Catalog) -> Self {
         Self {
-            actor,
+            actor: actor.into(),
+            animated: Default::default(),
             catalog,
             mode: Mode::Closed,
             motion: motion::Motion::default(),
@@ -472,7 +474,11 @@ impl Panel {
         if raw.starts_with(['/', '@']) {
             self.chat.last_command = raw.to_owned();
             let response = if let Some((id, quantity)) = item_command(raw) {
-                match self.actor.grant(self.actor.state.revision(), id, quantity) {
+                match self.actor.inventory.grant(
+                    self.actor.inventory.state.revision(),
+                    id,
+                    quantity,
+                ) {
                     Ok(grant) => {
                         if self
                             .state
@@ -717,11 +723,11 @@ struct InspectSample {
 
 #[derive(Default)]
 pub(crate) struct Dashboard {
+    pub(crate) geometry: Option<native_engine::simulation::geometry::MapData>,
     active: Option<Box<(Panel, Font)>>,
     restore: bool,
     owns_overlay: bool,
     last_hint: Option<crate::interaction::Hint>,
-    primary: medical::Input,
     inspect_tick: Option<InspectSample>,
 }
 impl Dashboard {
@@ -802,6 +808,7 @@ impl Dashboard {
         if catalog.values().any(|e| e.art_source.is_some()) && !standalone {
             return Err("Shared presentation requires independent rules".into());
         }
+        let mut geometry = None;
         let actor = if let Some(pin) = rules_key {
             let bytes = read_input(
                 &path.with_file_name("rules.json"),
@@ -828,6 +835,7 @@ impl Dashboard {
             {
                 return Err("Gameplay and presentation profiles disagree".into());
             }
+            geometry = scenario.geometry;
             actor
         } else {
             Actor::new(state, legacy_rules(&catalog, &BTreeMap::new())?)
@@ -923,6 +931,14 @@ impl Dashboard {
                         }
                     }
                 }
+                panel.animated.extend(
+                    db.models
+                        .iter()
+                        .filter(|m| m.parts.is_some())
+                        .map(|m| m.kind),
+                );
+                let preferred = equipment::initial_hints(&panel, shortcuts);
+                preview.prefetch_held(preferred);
                 Some(db)
             } else {
                 None
@@ -946,9 +962,10 @@ impl Dashboard {
         }
         if !standalone {
             panel.actor = Actor::new(
-                panel.actor.state,
+                panel.actor.inventory.state,
                 legacy_rules(&panel.catalog, &equip_ticks)?,
-            );
+            )
+            .into();
         }
         for (i, key) in shortcuts.into_iter().enumerate() {
             if let Some(id) = key {
@@ -991,6 +1008,7 @@ impl Dashboard {
             return Err("Missing inventory item name glyph".into());
         }
         Ok(Self {
+            geometry,
             active: Some(Box::new((panel, font))),
             ..Self::default()
         })

@@ -3,6 +3,8 @@
 pub(crate) mod allocations;
 #[path = "renderer/blur.rs"]
 mod blur;
+#[path = "renderer/effect_retry.rs"]
+mod effect_retry;
 #[path = "renderer/geometry_data.rs"]
 mod geometry_data;
 pub(crate) use geometry_data::Attachment;
@@ -770,10 +772,10 @@ pub struct Renderer {
     ground_pipeline: vk::Pipeline,
     ground_mask: vk::Pipeline,
     halo: Option<Halo>,
-    outline_unavailable: bool,
+    outline_retry: effect_retry::Retry,
     overlay: Option<overlay::Pipeline>,
     background: Option<blur::Background>,
-    background_unavailable: bool,
+    background_retry: effect_retry::Retry,
     health: health::Health,
     overlay_items: Vec<[u32; 32]>,
     portrait: Option<inspect::Cached>,
@@ -1052,10 +1054,10 @@ impl Renderer {
             ground_pipeline: vk::Pipeline::null(),
             ground_mask: vk::Pipeline::null(),
             halo: None,
-            outline_unavailable: false,
+            outline_retry: Default::default(),
             overlay: None,
             background: None,
-            background_unavailable: false,
+            background_retry: Default::default(),
             health: health::Health::default(),
             overlay_items: Vec::new(),
             portrait: None,
@@ -1583,14 +1585,18 @@ impl Renderer {
                 self.ctx.frame_slots,
             )?);
         }
-        if with_menu_blur && self.background.is_none() && !self.background_unavailable {
-            self.background = self.ctx.ledger.optional(blur::Background::new(self))?;
+        if with_menu_blur
+            && self.background.is_none()
+            && self.background_retry.ready(self.last_submit)
+        {
+            let result = blur::Background::new(self);
+            let pressure = result.is_err();
+            self.background = self.ctx.ledger.optional(result)?;
             if self.background.is_none() {
-                self.background_unavailable = true;
-                eprintln!(
-                    "Menu blur unavailable for {:?}, keeping scene at full resolution",
-                    self.format
-                );
+                self.background_retry
+                    .failed(self.last_submit, pressure, "Menu blur");
+            } else {
+                self.background_retry.recovered("Menu blur");
             }
         }
         self.portrait = None;

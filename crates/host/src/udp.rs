@@ -14,43 +14,18 @@ use std::{
 };
 
 pub struct Udp {
+    peers: Vec<Peer>,
+    handle: Option<JoinHandle<io::Result<()>>>,
+}
+
+pub struct Peer {
     send: Producer<Snapshot>,
     recv: Receiver<Input>,
     stop: Sender<Option<Snapshot>>,
-    handle: Option<JoinHandle<io::Result<()>>>,
     local: SocketAddr,
 }
 
-impl Udp {
-    pub fn spawn(local: SocketAddr, peer: SocketAddr, initial: &Snapshot) -> io::Result<Self> {
-        if !local.ip().is_loopback() || !peer.ip().is_loopback() || peer.port() == 0 {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "both UDP endpoints must be loopback, peer port must be set",
-            ));
-        }
-        let socket = std::net::UdpSocket::bind(local)?;
-        let local = socket.local_addr()?;
-        socket.connect(peer)?;
-        socket.set_nonblocking(true)?;
-        let (send, frames) = pair([initial.clone(), initial.clone()]);
-        let (input, recv) = bounded(WINDOW * 2);
-        let (stop, shutdown) = bounded(1);
-        let rt = tokio::runtime::Builder::new_current_thread()
-            .enable_io()
-            .enable_time()
-            .build()?;
-        let handle = thread::Builder::new()
-            .name("local-udp".into())
-            .spawn(move || rt.block_on(serve(socket, frames, input, shutdown)))?;
-        Ok(Self {
-            send,
-            recv,
-            stop,
-            handle: Some(handle),
-            local,
-        })
-    }
+impl Peer {
     pub fn local_addr(&self) -> SocketAddr {
         self.local
     }
@@ -62,17 +37,103 @@ impl Udp {
     pub fn publish(&self, snapshot: &Snapshot) -> bool {
         self.send.publish(|slot| slot.clone_from(snapshot))
     }
+}
+
+impl Udp {
+    pub fn spawn(local: SocketAddr, peer: SocketAddr, initial: &Snapshot) -> io::Result<Self> {
+        Self::group(&[(local, peer)], std::slice::from_ref(initial))
+    }
+
+    /// One runtime thread for all seats. Each connection is restricted to a
+    /// distinct loopback peer and has its own bounded inbox and snapshot pair.
+    pub fn group(addresses: &[(SocketAddr, SocketAddr)], initial: &[Snapshot]) -> io::Result<Self> {
+        if addresses.len() != initial.len()
+            || !(1..=native_engine::simulation::MAX_PLAYERS).contains(&initial.len())
+        {
+            return Err(io::Error::other("invalid seat count"));
+        }
+        let mut peers = Vec::new();
+        let mut jobs = Vec::new();
+        for (i, (&(local, peer), snapshot)) in addresses.iter().zip(initial).enumerate() {
+            if !local.ip().is_loopback()
+                || !peer.ip().is_loopback()
+                || peer.port() == 0
+                || addresses[..i].iter().any(|a| a.1 == peer)
+                || addresses.iter().any(|a| a.0 == peer)
+            {
+                return Err(io::Error::new(
+                    io::ErrorKind::InvalidInput,
+                    "distinct loopback endpoints required",
+                ));
+            }
+            let socket = std::net::UdpSocket::bind(local)?;
+            let local = socket.local_addr()?;
+            socket.connect(peer)?;
+            socket.set_nonblocking(true)?;
+            let (send, frames) = pair([snapshot.clone(), snapshot.clone()]);
+            let (input, recv) = bounded(WINDOW * 2);
+            let (stop, shutdown) = bounded(1);
+            peers.push(Peer {
+                send,
+                recv,
+                stop,
+                local,
+            });
+            jobs.push(serve(socket, frames, input, shutdown));
+        }
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .enable_time()
+            .build()?;
+        let handle = thread::Builder::new()
+            .name("local-udp".into())
+            .spawn(move || {
+                rt.block_on(async move {
+                    let mut workers = tokio::task::JoinSet::new();
+                    for job in jobs {
+                        workers.spawn(job);
+                    }
+                    while let Some(done) = workers.join_next().await {
+                        done.map_err(io::Error::other)??;
+                    }
+                    Ok(())
+                })
+            })?;
+        Ok(Self {
+            peers,
+            handle: Some(handle),
+        })
+    }
+    pub fn peers(&self) -> &[Peer] {
+        &self.peers
+    }
+    pub fn local_addr(&self) -> SocketAddr {
+        self.peers[0].local_addr()
+    }
+    pub fn drain(&self, tick: u64, inbox: &mut Inbox) {
+        self.peers[0].drain(tick, inbox)
+    }
+    pub fn publish(&self, snapshot: &Snapshot) -> bool {
+        self.peers[0].publish(snapshot)
+    }
     pub fn finish(&mut self) -> io::Result<()> {
-        self.stop_and_join(None)
+        self.stop_and_join(Vec::new())
     }
-    /// Bypass normal frame backpressure for the final tick. UDP delivery is
-    /// best-effort, but shutdown no longer races the worker's first send.
     pub fn finish_with(&mut self, last: Snapshot) -> io::Result<()> {
-        self.stop_and_join(Some(last))
+        self.finish_all(vec![last])
     }
-    fn stop_and_join(&mut self, last: Option<Snapshot>) -> io::Result<()> {
+    pub fn finish_all(&mut self, last: Vec<Snapshot>) -> io::Result<()> {
+        if last.len() != self.peers.len() {
+            return Err(io::Error::other("missing final snapshot"));
+        }
+        self.stop_and_join(last)
+    }
+    fn stop_and_join(&mut self, last: Vec<Snapshot>) -> io::Result<()> {
         if let Some(handle) = self.handle.take() {
-            let _ = self.stop.try_send(last);
+            let mut frames = last.into_iter();
+            for peer in &self.peers {
+                let _ = peer.stop.try_send(frames.next());
+            }
             handle
                 .join()
                 .map_err(|_| io::Error::other("UDP worker failed"))??;

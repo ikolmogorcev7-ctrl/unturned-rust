@@ -3,10 +3,11 @@
 #[cfg(test)]
 mod cases;
 use super::*;
-use native_engine::{
-    inventory::actor::Buttons as Primary,
-    life::{Consumable, Life, WaterKind},
-};
+#[cfg(test)]
+use native_engine::inventory::actor::Buttons as Primary;
+#[cfg(test)]
+pub(super) type Input = Primary;
+use native_engine::life::{Consumable, Life, WaterKind};
 
 #[derive(Default, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -200,29 +201,33 @@ impl Panel {
         events.started
     }
 }
-pub(super) type Input = Primary;
+
 impl Dashboard {
     pub fn primary_button(&mut self, down: bool, life: &Life) {
-        if let Some((panel, _)) = self.active.as_deref() {
-            self.primary.input(down, panel.use_target(), life);
+        if let Some((panel, _)) = self.active.as_deref_mut() {
+            let target = panel.use_target();
+            panel.actor.buttons.input(down, target, life);
         }
     }
 
     pub fn secondary_button(&mut self, down: bool, life: &Life) {
-        if let Some((panel, _)) = self.active.as_deref() {
-            self.primary.secondary(down, panel.use_target(), life);
+        if let Some((panel, _)) = self.active.as_deref_mut() {
+            let target = panel.use_target();
+            panel.actor.buttons.secondary(down, target, life);
         }
     }
 
     pub fn swap_held_buttons(&mut self, life: &Life) {
-        if let Some((panel, _)) = self.active.as_deref() {
-            self.primary.swap_held(panel.use_target(), life);
+        if let Some((panel, _)) = self.active.as_deref_mut() {
+            let target = panel.use_target();
+            panel.actor.buttons.swap_held(target, life);
         }
     }
 
     pub(super) fn resume_buttons(&mut self, life: &Life) {
-        if let Some((panel, _)) = self.active.as_deref() {
-            self.primary.sample(panel.use_target(), life);
+        if let Some((panel, _)) = self.active.as_deref_mut() {
+            let target = panel.use_target();
+            panel.actor.buttons.sample(target, life);
         }
     }
 
@@ -230,15 +235,21 @@ impl Dashboard {
     /// runs until after the action, items and gesture state have all committed.
     pub fn hands(&mut self) -> Option<native_engine::simulation::Hands<'_>> {
         let (panel, _) = self.active.as_deref_mut()?;
-        Some(native_engine::simulation::Hands {
-            actor: &mut panel.actor,
-            buttons: &mut self.primary,
-            waters: panel
-                .ground
-                .as_ref()
-                .map_or(&[][..], |g| g.waters.as_slice()),
-            input_enabled: panel.mode == Mode::Closed,
-        })
+        Some(
+            panel.actor.hands(
+                panel
+                    .ground
+                    .as_ref()
+                    .map_or(&[][..], |g| g.waters.as_slice()),
+                panel.mode == Mode::Closed,
+            ),
+        )
+    }
+    #[cfg(test)]
+    pub(crate) fn release_latches(&mut self) {
+        if let Some((p, _)) = self.active.as_deref_mut() {
+            p.actor.buttons.release_latches();
+        }
     }
 
     pub fn present_inventory(
@@ -273,7 +284,9 @@ impl Dashboard {
     }
 
     pub fn cancel_primary(&mut self) {
-        self.primary.cancel();
+        if let Some((p, _)) = self.active.as_deref_mut() {
+            p.actor.buttons.cancel();
+        }
     }
 
     pub fn using_item(&self) -> bool {
@@ -300,7 +313,10 @@ impl Dashboard {
             panel.set_climbing(climbing);
             // Presentation follows the gameplay decision. No view or an
             // unavailable pose cannot veto an already accepted action.
-            if panel.step_use(&mut self.primary, life, tick, aim)
+            let mut input = std::mem::take(&mut panel.actor.buttons);
+            let started = panel.step_use(&mut input, life, tick, aim);
+            panel.actor.buttons = input;
+            if started
                 && let Some(view) = preview
                 && let Some(name) = panel.use_clip()
             {
@@ -332,9 +348,10 @@ mod tests {
             ..Default::default()
         });
         p.actor = Actor::new(
-            p.actor.state,
+            p.actor.inventory.state,
             legacy_rules(&p.catalog, &BTreeMap::new()).unwrap(),
-        );
+        )
+        .into();
         p.quick.assign(0, 2);
         p.quick.selected = Some(2);
         p.in_hand = Some(2);
@@ -379,9 +396,10 @@ mod tests {
                     .unwrap()
                     .ticks = ticks;
                 p.actor = Actor::new(
-                    p.actor.state,
+                    p.actor.inventory.state,
                     legacy_rules(&p.catalog, &BTreeMap::new()).unwrap(),
-                );
+                )
+                .into();
                 p.quick.assign(0, 2);
                 p.quick.selected = Some(2);
                 p.in_hand = Some(2);

@@ -27,6 +27,18 @@ def bind_map(rules, ground, inventory):
     rules["waters"] = ground.get("waters", [])
 
 
+def bind_geometry(rules, ground, scene_bytes):
+    """Pin only the physics subset. A headless host never opens the scene."""
+    if hashlib.sha256(scene_bytes).hexdigest() != ground["scene_sha256"]:
+        raise ValueError("ground and scene hashes differ")
+    scene = json.loads(scene_bytes)
+    physical = {k: scene[k] for k in ("spawn", "box_colliders", "triangle_colliders")}
+    physical["terrain"] = {k: scene["terrain"][k] for k in ("dimensions", "spacing", "origin", "heights")}
+    physical["ladders"] = [{k: entry[k] for k in ("anchor", "center", "axes", "half_extents")}
+                           for entry in scene["ladders"]]
+    rules["geometry"] = physical
+
+
 def generate(root: Path, output: Path, inventory_sha: str, audio_sha: str) -> None:
     inventory = load(root, "inventory", inventory_sha)
     rules = load(root, "rules", inventory["rules_sha256"])

@@ -1,4 +1,5 @@
 #![forbid(unsafe_code)]
+mod group;
 use clap::Parser;
 use native_engine::{
     Simulator, World,
@@ -25,6 +26,9 @@ struct Args {
     listen: Option<SocketAddr>,
     #[arg(long, requires = "listen")]
     peer: Option<SocketAddr>,
+    /// Additional player on this machine. Repeat LISTEN=PEER up to seven times.
+    #[arg(long, requires="listen", value_parser=group::parse, conflicts_with_all=["checkpoint","save","load","resume","regions"])]
+    extra_seat: Vec<(SocketAddr, SocketAddr)>,
     #[arg(long)]
     load: Option<PathBuf>,
     /// Immutable region index, shared by a new session and its replays.
@@ -44,6 +48,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
     let data = save::read_bounded(&args.rules, MAX_RULES_BYTES as u64)?;
     let sim = Simulator::new(args.workers as usize)?;
+    if !args.extra_seat.is_empty() {
+        return group::run(&args, &sim, &data);
+    }
     let (mut game, mut journal, mut stream) = if let Some(path) = &args.resume {
         let (journal, session, stream) =
             Journal::restore_with_regions(path, &data, &sim, args.regions.as_deref())?;
@@ -57,27 +64,25 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(save::load)
             .transpose()?
             .unwrap_or_else(|| World::demo(42, 0));
+        let session =
+            Session::new(world, &scenario).map_err(|e| format!("Invalid starting state {e:?}"))?;
         let stream = args
             .regions
             .as_deref()
-            .map(|p| Stream::open(p, world.obstacles.clone()))
+            .map(|p| Stream::open(p, session.world().obstacles.clone()))
             .transpose()?;
         let journal = args
             .checkpoint
             .as_ref()
             .map(|_| {
-                let journal = Journal::new(&world, &data)?;
+                let journal = Journal::new(session.world(), &data)?;
                 match &stream {
                     Some(s) => journal.with_stream(s),
                     None => Ok(journal),
                 }
             })
             .transpose()?;
-        (
-            Session::new(world, &scenario).map_err(|e| format!("Invalid starting state {e:?}"))?,
-            journal,
-            stream,
-        )
+        (session, journal, stream)
     };
     if game.world().tick.saturating_add(args.ticks) == u64::MAX {
         return Err("requested simulation would overflow the tick counter".into());

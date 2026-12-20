@@ -1,5 +1,5 @@
 //! The wire format carries control inputs, never authoritative item grants,
-//! damage, tick rates, filesystem paths or transforms. Local, single-peer mode.
+//! damage, tick rates, filesystem paths or transforms. Local loopback seats.
 use native_engine::simulation::{Command, Snapshot};
 use serde::{Deserialize, Serialize};
 

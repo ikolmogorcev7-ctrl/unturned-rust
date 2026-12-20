@@ -6,6 +6,29 @@ use super::*;
 use std::collections::BTreeSet;
 
 impl Inventory {
+    pub(crate) fn instance_count(&self) -> usize {
+        self.items.len() + self.distant.len()
+    }
+    // A server has no UI grid. The sender retains only carried instances.
+    pub(crate) fn unproject_ground(&mut self) {
+        let page = self.nearby.page;
+        self.items.retain(|i| {
+            if i.place.is_some_and(|p| p.page == page) {
+                let previous = self.distant.insert(i.id, *i);
+                debug_assert!(previous.is_none());
+                false
+            } else {
+                true
+            }
+        })
+    }
+    pub(crate) fn lend_ground(&mut self, next: &mut Inventory) {
+        self.unproject_ground();
+        debug_assert!(next.distant.is_empty());
+        next.distant = std::mem::take(&mut self.distant);
+        next.next_id = self.next_id;
+    }
+
     /// Create a genuine world instance. Visibility is decided later by
     /// `refresh_nearby`. Administrative grants use the pristine path instead.
     pub fn spawn_ground(

@@ -59,7 +59,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     }
     let mut preview = Preview::prepare(&args)?;
     let mut menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
-    let dashboard = dashboard::Dashboard::load(&args, &mut menu, preview.as_mut())?;
+    let mut dashboard = dashboard::Dashboard::load(&args, &mut menu, preview.as_mut())?;
     let gestures = held_actions::bind(dashboard.gesture_rules(), preview.as_mut())?;
     let scene_bytes = args
         .scene
@@ -101,16 +101,18 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     }
     dashboard.verify_map(scene_bytes.as_deref())?;
     drop(scene_bytes);
-    let mut world = if let Some(scene) = &imported_scene {
+    let geometry = imported_scene.as_ref().map(physics_data);
+    if dashboard
+        .geometry
+        .take()
+        .is_some_and(|expected| Some(&expected) != geometry.as_ref())
+    {
+        return Err("Gameplay and imported map geometry disagree".into());
+    }
+    let map = geometry.map(|g| g.build()).transpose()?;
+    let mut world = if let Some(physical) = &map {
         let mut world = World::demo(42, 0);
-        world.obstacles = scene
-            .box_colliders
-            .iter()
-            .map(|b| Aabb {
-                min: b[0],
-                max: b[1],
-            })
-            .collect();
+        world.obstacles = physical.boxes.clone();
         world
     } else if let Some(path) = &args.load {
         native_host::save::load(path)?
@@ -140,51 +142,16 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         }
     }
     let event_loop = EventLoop::new()?;
-    let terrain = imported_scene
-        .as_ref()
-        .map(|s| {
-            HeightField::new(
-                s.terrain.origin,
-                s.terrain.spacing,
-                s.terrain.dimensions,
-                s.terrain.heights.clone(),
-            )
-        })
-        .transpose()?;
-    let triangle_scene = imported_scene
-        .as_ref()
-        .map(|s| StaticTriangleScene::new(s.triangle_colliders.clone()))
-        .transpose()?;
-    let ladders = imported_scene
-        .as_ref()
-        .map(|s| {
-            s.ladders
-                .iter()
-                .map(|l| LadderVolume::new(l.anchor, l.center, l.half_extents, l.axes))
-                .collect::<Result<Vec<_>, _>>()
-        })
-        .transpose()?
-        .unwrap_or_default();
-    let player = if let (Some(scene), Some(terrain)) = (&imported_scene, &terrain) {
-        Player::spawn_on_terrain(scene.spawn, terrain)
+    let (player, terrain, triangle_scene, ladders) = if let Some(map) = map {
+        (
+            Player::spawn_on_terrain(map.spawn, &map.terrain),
+            Some(map.terrain),
+            Some(map.triangles),
+            map.ladders,
+        )
     } else {
-        Player::spawn([0., 0., 10.])
+        (Player::spawn([0., 0., 10.]), None, None, Vec::new())
     };
-    if let Some(triangles) = &triangle_scene {
-        let capsule = player.collision_capsule()?;
-        if triangles.first_overlap_capsule(&capsule).is_some() {
-            return Err(
-                "Imported spawn intersects a static mesh; repair/reimport the scene before playing"
-                    .into(),
-            );
-        }
-        if capsule
-            .sweep_candidates(&world.obstacles, [0.; 3])
-            .any(|(_, b)| capsule.overlaps_aabb(b))
-        {
-            return Err("Imported spawn intersects an original box collider".into());
-        }
-    }
     let yaw = imported_scene
         .as_ref()
         .map_or(0., |s| s.yaw_degrees.to_radians());
@@ -370,4 +337,29 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             character_world,
         },
     )
+}
+
+fn physics_data(s: &SceneCache) -> native_engine::simulation::geometry::MapData {
+    use native_engine::simulation::geometry::{LadderData, MapData, TerrainData};
+    MapData {
+        spawn: s.spawn,
+        terrain: TerrainData {
+            origin: s.terrain.origin,
+            spacing: s.terrain.spacing,
+            dimensions: s.terrain.dimensions,
+            heights: s.terrain.heights.clone(),
+        },
+        box_colliders: s.box_colliders.clone(),
+        triangle_colliders: s.triangle_colliders.clone(),
+        ladders: s
+            .ladders
+            .iter()
+            .map(|l| LadderData {
+                anchor: l.anchor,
+                center: l.center,
+                half_extents: l.half_extents,
+                axes: l.axes,
+            })
+            .collect(),
+    }
 }

@@ -9,6 +9,52 @@ use crate::{
     player::MotionState,
 };
 
+/// A player's inventory and button latches have one lifetime. The owner can
+/// move between drivers without an open menu, a model or a pending UI event.
+pub struct InventoryPlayer {
+    pub inventory: Actor,
+    pub buttons: Buttons,
+    waters: Option<std::sync::Arc<[WaterVolume]>>,
+}
+
+impl From<Actor> for InventoryPlayer {
+    fn from(actor: Actor) -> Self {
+        Self {
+            waters: actor.rules().water_sources(),
+            inventory: actor,
+            buttons: Buttons::default(),
+        }
+    }
+}
+impl std::ops::Deref for InventoryPlayer {
+    type Target = Actor;
+    fn deref(&self) -> &Actor {
+        &self.inventory
+    }
+}
+impl std::ops::DerefMut for InventoryPlayer {
+    fn deref_mut(&mut self) -> &mut Actor {
+        &mut self.inventory
+    }
+}
+impl InventoryPlayer {
+    /// Numeric profile data is authoritative even when the map has no renderer.
+    /// Older profiles can supply scene-local water volumes.
+    pub fn hands<'a>(&'a mut self, fallback: &'a [WaterVolume], input_enabled: bool) -> Hands<'a> {
+        Hands {
+            actor: &mut self.inventory,
+            buttons: &mut self.buttons,
+            waters: self.waters.as_deref().unwrap_or(fallback),
+            input_enabled,
+        }
+    }
+    pub fn sample_buttons(&mut self, primary: bool, secondary: bool, life: &Life) {
+        let target = self.inventory.equipped_target();
+        self.buttons.input(primary, target, life);
+        self.buttons.secondary(secondary, target, life);
+    }
+}
+
 /// Input can be gated (e.g. while a menu is open). Completion and selection
 /// still run. The same bundle can be borrowed from an offline or network peer.
 pub struct Hands<'a> {

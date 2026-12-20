@@ -253,9 +253,9 @@ impl Renderer {
     // same scene, material and character pipelines.
     pub(super) fn destroy_swapchain(&mut self) {
         self.halo.take();
-        self.outline_unavailable = false;
+        self.outline_retry = Default::default();
         self.background.take();
-        self.background_unavailable = false;
+        self.background_retry = Default::default();
         self.health = health::Health::default();
         self.overlay.take();
         self.portrait = None;

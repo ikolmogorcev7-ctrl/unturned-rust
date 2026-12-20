@@ -80,7 +80,7 @@ impl<'a> Batch<'a> {
 
     pub(super) fn stage(&mut self, prepared: Prepared) -> Result<()> {
         let Prepared {
-            texture,
+            mut texture,
             format,
             data,
         } = prepared;
@@ -96,6 +96,8 @@ impl<'a> Batch<'a> {
             mip_levels: texture.stats.mip_levels,
             bytes: &data,
         };
+        // From here the upload queue can reference this image.
+        texture.last_use_complete = false;
         self.destinations.push(texture);
         // SAFETY: prepare_image is the only constructor. Its exclusive,
         // freshly bound RGBA images have not left UNDEFINED layout. Their

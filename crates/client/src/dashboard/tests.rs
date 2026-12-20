@@ -1184,16 +1184,18 @@ fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
     p.apply(0, Action::Remove(3));
     let first = p
         .actor
+        .inventory
         .state
-        .spawn_ground(p.actor.state.revision(), 23, 38, 100)
+        .spawn_ground(p.actor.inventory.state.revision(), 23, 38, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(first), true);
     assert_eq!(p.state.item(first).unwrap().place, None);
     assert!(!p.hands_busy());
     let spare = p
         .actor
+        .inventory
         .state
-        .spawn_ground(p.actor.state.revision(), 23, 62, 100)
+        .spawn_ground(p.actor.inventory.state.revision(), 23, 62, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(spare), true);
     assert_eq!(p.layout.sections[1].owner, Some(first));
@@ -1208,8 +1210,9 @@ fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
     assert_eq!(p.state.give_or_drop(0, 22, 40).unwrap().dropped, 0);
     let id = p
         .actor
+        .inventory
         .state
-        .spawn_ground(p.actor.state.revision(), 22, 37, 25)
+        .spawn_ground(p.actor.inventory.state.revision(), 22, 37, 25)
         .unwrap();
     let full = p.state.clone();
     p.commit_action(full.revision(), Action::Pickup(id), true);
@@ -1273,7 +1276,7 @@ fn chat_binds_both_weapon_slots_without_interrupting_a_hold_or_climb() {
 #[test]
 fn picking_up_the_last_item_keeps_nearby_height_until_reopened() {
     let mut p = weapon_panel();
-    p.actor.state = p.actor.state.with_growing_nearby();
+    p.actor.inventory.state = p.actor.inventory.state.with_growing_nearby();
     p.set_mode(Mode::Closed);
     let id = p.state.spawn_ground(0, 22, 53, 100).unwrap();
     p.state.refresh_nearby(|_| true).unwrap();

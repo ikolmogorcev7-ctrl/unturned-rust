@@ -41,6 +41,25 @@ class GameplayRules(unittest.TestCase):
         self.put("inventory", self.obj)
         return g.build(self.profile, self.root)
 
+    def test_physics_export_is_bound_to_verified_map_and_omits_art(self):
+        pin = self.put("scene", dict(spawn=[0, 0, 0], texture="art-only", box_colliders=[],
+                                     triangle_colliders=[], ladders=[],
+                                     terrain=dict(origin=[-1, -1], dimensions=[2, 2],
+                                                  spacing=2, heights=[0]*4, shader="art-only")))
+        ground = json.loads((self.root / "ground.json").read_bytes())
+        ground.update(spawns=[dict(kind=13, quality=71)], scene_sha256=pin)
+        self.obj["ground_sha256"] = self.put("ground", ground)
+        self.put("inventory", self.obj)
+        path = self.root / "scene.json"
+        payload = g.build(self.profile, self.root, path)
+        self.assertNotIn(b"art-only", payload)
+        output = json.loads(payload)
+        self.assertEqual(output["geometry"]["terrain"]["heights"], [0]*4)
+        self.assertEqual(output["spawns"][0]["quality"], 71)
+        path.write_bytes(path.read_bytes() + b" ")
+        with self.assertRaises(ValueError):
+            g.build(self.profile, self.root, path)
+
     def test_numeric_only_and_stable_across_localization(self):
         first = self.rules()
         self.obj["catalog"][0]["name"] = "another label"

@@ -397,7 +397,21 @@ impl Stream {
         }
         // Idle expiry is independent of admission. Only a small bounded
         // number of retired allocations can be destroyed on the same frame.
-        let ttl = if serial < self.pressure_until { 8 } else { 600 };
+        // Yield idle pages while an effect waits for its transient allocation.
+        // Never retire a wanted surface or one still referenced by a draw.
+        let cooling = r.health.retry.cooling(r.last_submit)
+            || r.background_retry.cooling(r.last_submit)
+            || r.outline_retry.cooling(r.last_submit);
+        if cooling {
+            self.pressure_until = self.pressure_until.max(serial.saturating_add(1));
+        }
+        let ttl = if cooling {
+            0
+        } else if serial < self.pressure_until {
+            8
+        } else {
+            600
+        };
         if serial < self.pressure_until || serial.is_multiple_of(30) {
             let warm = self.hints_with_room();
             let expired = self
@@ -407,12 +421,15 @@ impl Stream {
                     v.last.saturating_add(ttl) < self.completed
                         && (serial < self.pressure_until || !warm.contains(&Some(**k)))
                 })
-                .take(8)
+                .take(if cooling { 3 } else { 8 })
                 .map(|(&id, _)| id)
                 .collect::<Vec<_>>();
             for k in expired {
                 self.release(k)
             }
+        }
+        if cooling && self.foreground(serial).is_none() {
+            return Ok(());
         }
         if let Some((id, mut page)) = self.take_result(serial)? {
             let m = &self.entries[&id];

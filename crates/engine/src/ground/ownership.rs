@@ -118,6 +118,29 @@ impl Dynamics {
         release: Release<'_>,
         shape: impl Fn(DefinitionId) -> Option<Shape>,
         support: impl Fn(Vec3, Vec3, f32) -> Vec3,
+        publish: impl FnMut(Item, Body, bool),
+    ) -> Result<(), Reject> {
+        self.reconcile_sources(
+            state,
+            |id| {
+                Some((
+                    release.feet,
+                    release.yaw,
+                    (release.manual)(id),
+                    state.gameplay_revision(),
+                ))
+            },
+            shape,
+            support,
+            publish,
+        )
+    }
+    pub(crate) fn reconcile_sources(
+        &mut self,
+        state: &Inventory,
+        source: impl Fn(ItemId) -> Option<(Vec3, f32, bool, u64)>,
+        shape: impl Fn(DefinitionId) -> Option<Shape>,
+        support: impl Fn(Vec3, Vec3, f32) -> Vec3,
         mut publish: impl FnMut(Item, Body, bool),
     ) -> Result<(), Reject> {
         if !self.is_empty() {
@@ -130,17 +153,21 @@ impl Dynamics {
         let mut cache = HashMap::new();
         for item in state.ground_items() {
             let id = item.id;
-            let manual = (release.manual)(id);
+
             let (body, cue) = if let Some(&b) = self.get(id) {
                 (b, false)
             } else {
-                let generation = state.gameplay_revision();
-                let (offset, angle) = scatter(id, generation, release.yaw, !manual);
+                let (feet, yaw, manual, generation) = source(id).ok_or(Reject::InvalidData)?;
+                let (offset, angle) = scatter(id, generation, yaw, !manual);
                 let shape = shape(item.kind).ok_or(Reject::InvalidData)?;
-                let key = (offset.to_array().map(f32::to_bits), item.kind);
+                let key = (
+                    feet.to_array().map(f32::to_bits),
+                    offset.to_array().map(f32::to_bits),
+                    item.kind,
+                );
                 let base = *cache
                     .entry(key)
-                    .or_insert_with(|| support(release.feet, offset, shape.half.max_element()));
+                    .or_insert_with(|| support(feet, offset, shape.half.max_element()));
                 let body = self
                     .insert(
                         id,
