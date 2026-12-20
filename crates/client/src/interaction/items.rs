@@ -202,7 +202,7 @@ mod tests {
                 terrain: &terrain,
                 triangles,
                 ladders: &ladders,
-                boxes,
+                boxes: &boxes,
             };
             assert!(
                 scene

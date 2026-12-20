@@ -17,7 +17,7 @@ impl Player {
     pub(super) fn move_downward(
         &mut self,
         delta: f32,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         scene: Option<&StaticTriangleScene>,
     ) {
         debug_assert!(delta < 0.0);
@@ -63,7 +63,7 @@ impl Player {
     /// coordinate, or successive corner poses could bypass the step budget.
     pub(super) fn support_surface_height(
         &self,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         scene: Option<&StaticTriangleScene>,
     ) -> Option<f64> {
         let hit = self.solid_capsule_hit([0.0, -0.001, 0.0], obstacles, scene)?;
@@ -76,12 +76,12 @@ impl Player {
     pub(super) fn solid_capsule_hit(
         &self,
         displacement: [f64; 3],
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         scene: Option<&StaticTriangleScene>,
     ) -> Option<SweepHit> {
         let capsule = self.collision_capsule().ok()?;
         let mut nearest = scene.and_then(|scene| scene.sweep_capsule(&capsule, displacement));
-        for obstacle in capsule.sweep_candidates(obstacles, displacement) {
+        for (_, obstacle) in capsule.sweep_candidates(obstacles, displacement) {
             if let Some(hit) = sweep_capsule_aabb(&capsule, obstacle, displacement)
                 && nearest.as_ref().is_none_or(|old| {
                     hit.fraction < old.fraction
@@ -102,7 +102,7 @@ impl Player {
         &mut self,
         axis: usize,
         delta: f32,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         scene: Option<&StaticTriangleScene>,
     ) -> Option<[f64; 3]> {
         if delta == 0.0 {
@@ -149,7 +149,7 @@ impl Player {
     pub(super) fn move_horizontal(
         &mut self,
         desired: [f32; 2],
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         scene: Option<&StaticTriangleScene>,
         ground_support: Option<f64>,
     ) {
@@ -220,7 +220,7 @@ impl Player {
     fn walkable_edge_top(
         &self,
         hit: SweepHit,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         scene: Option<&StaticTriangleScene>,
     ) -> Option<f64> {
         if hit.normal[1] <= 0.0 {
@@ -241,7 +241,7 @@ impl Player {
         let probe = Capsule::new(point, 0.00002, 0.00001).ok()?;
         let delta = [0.0, -0.01, 0.0];
         let mut nearest = scene.and_then(|scene| scene.sweep_capsule(&probe, delta));
-        for obstacle in probe.sweep_candidates(obstacles, delta) {
+        for (_, obstacle) in probe.sweep_candidates(obstacles, delta) {
             if let Some(hit) = sweep_capsule_aabb(&probe, obstacle, delta)
                 && nearest
                     .as_ref()
@@ -261,7 +261,7 @@ impl Player {
     fn translate_checked(
         &mut self,
         displacement: [f64; 3],
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         scene: Option<&StaticTriangleScene>,
     ) -> bool {
         let origin = self.position;
@@ -278,9 +278,9 @@ impl Player {
             let Ok(capsule) = self.collision_capsule() else {
                 break;
             };
-            if !obstacles
-                .iter()
-                .any(|aabb| overlaps_capsule_aabb(&capsule, aabb))
+            if !capsule
+                .sweep_candidates(obstacles, [0.; 3])
+                .any(|(_, aabb)| overlaps_capsule_aabb(&capsule, aabb))
                 && scene.is_none_or(|scene| scene.first_overlap_capsule(&capsule).is_none())
             {
                 return true;

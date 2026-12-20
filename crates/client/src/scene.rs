@@ -1,5 +1,7 @@
 //! CPU geometry cache. Static and dynamic storage is retained across frames.
-use native_engine::{Aabb, World};
+#[cfg(test)]
+use native_engine::Aabb;
+use native_engine::World;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_REVISION: AtomicU64 = AtomicU64::new(1);
@@ -26,7 +28,7 @@ fn checked_vertex_count(bodies: usize, obstacles: usize) -> Result<usize, &'stat
 pub struct SceneGeometry {
     static_vertices: Vec<Vertex>,
     dynamic_vertices: Vec<Vertex>,
-    obstacles: Vec<Aabb>,
+    obstacles: native_engine::Obstacles,
     revision: u64,
     imported: bool,
     base_vertices: usize,

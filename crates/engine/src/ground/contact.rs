@@ -1,14 +1,24 @@
 //! Contact polygon of an oriented item box and nearby static geometry.
 //! Work in the principal frame of the box. Clipping also finds a tabletop
 //! edge crossing the middle of a face, even when no box vertex is supported.
-use crate::{Aabb, collision::StaticTriangleScene, terrain::HeightField};
+use crate::{collision::StaticTriangleScene, terrain::HeightField};
 use glam::{Mat3, Vec3};
 
-#[derive(Clone, Copy, Default)]
+#[derive(Clone, Copy)]
 pub struct DropWorld<'a> {
-    pub boxes: &'a [Aabb],
+    pub boxes: &'a dyn crate::BoxSource,
     pub triangles: Option<&'a StaticTriangleScene>,
     pub terrain: Option<&'a HeightField>,
+}
+
+impl Default for DropWorld<'_> {
+    fn default() -> Self {
+        Self {
+            boxes: &[],
+            triangles: None,
+            terrain: None,
+        }
+    }
 }
 
 // Half a millimetre allows a resting face to share the load across seams.
@@ -102,7 +112,11 @@ impl DropWorld<'_> {
                 }
             }
         }
-        for b in self.boxes {
+        for (_, b) in self
+            .boxes
+            .view()
+            .query(lo.as_dvec3().to_array(), hi.as_dvec3().to_array())
+        {
             let min = Vec3::from_array(b.min);
             let max = Vec3::from_array(b.max);
             if min.cmpgt(hi).any() || max.cmplt(lo).any() {

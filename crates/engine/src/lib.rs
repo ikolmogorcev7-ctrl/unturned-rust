@@ -18,7 +18,7 @@ pub mod quests;
 pub mod rig;
 pub mod stance;
 pub mod terrain;
-pub use collision::{Capsule, CollisionError};
+pub use collision::{BoxSource, BoxView, Capsule, CollisionError, Obstacles};
 pub use player::{
     PLAYER_EYE_HEIGHT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput, StanceChange,
 };
@@ -147,7 +147,7 @@ pub struct World {
     pub version: u32,
     pub tick: u64,
     pub bodies: Vec<Body>,
-    pub obstacles: Vec<Aabb>,
+    pub obstacles: Obstacles,
 }
 
 #[derive(Debug)]
@@ -206,7 +206,7 @@ impl World {
             version: SAVE_VERSION,
             tick: 0,
             bodies,
-            obstacles: Vec::new(),
+            obstacles: Obstacles::default(),
         }
     }
 
@@ -229,15 +229,7 @@ impl World {
                 "body position or speed exceeds prototype limits",
             ));
         }
-        if self.obstacles.iter().any(|obstacle| {
-            (0..3).any(|axis| {
-                !obstacle.min[axis].is_finite()
-                    || !obstacle.max[axis].is_finite()
-                    || obstacle.min[axis].abs() > POSITION_LIMITS[axis]
-                    || obstacle.max[axis].abs() > POSITION_LIMITS[axis]
-                    || obstacle.min[axis] >= obstacle.max[axis]
-            })
-        }) {
+        if !self.obstacles.view().within_world() {
             return Err(WorldError::Invalid(
                 "obstacle bounds must be increasing and within prototype limits",
             ));
@@ -323,10 +315,10 @@ impl Simulator {
         if world.tick >= u64::MAX - 1 {
             return;
         }
-        let index = collision::BodyBoxes::for_tick(&world.obstacles, world.bodies.len());
+        let boxes = world.obstacles.view();
         self.pool.install(|| {
             world.bodies.par_iter_mut().for_each(|body| {
-                integrate_body(body, &world.obstacles, index.as_ref());
+                integrate_body(body, boxes);
             });
         });
         world.tick = world.tick.saturating_add(1);
@@ -347,26 +339,28 @@ impl Simulator {
             return;
         }
         for body in &mut world.bodies {
-            integrate_body(body, &world.obstacles, None);
+            integrate_body(body, world.obstacles.as_slice().view());
         }
         world.tick = world.tick.saturating_add(1);
     }
 }
 
 /// Shared arithmetic kernel; no scheduler state, allocation or global RNG.
-fn integrate_body(body: &mut Body, obstacles: &[Aabb], index: Option<&collision::BodyBoxes>) {
+fn integrate_body(body: &mut Body, boxes: BoxView<'_>) {
     body.velocity[1] -= 9.81 * FIXED_DT;
     for (axis, limit) in POSITION_LIMITS.into_iter().enumerate() {
         body.velocity[axis] = body.velocity[axis].clamp(-MAX_SPEED_COMPONENT, MAX_SPEED_COMPONENT);
         let delta = body.velocity[axis] * FIXED_DT;
         let mut movement = delta;
+        let [u, v] = [[1, 2], [0, 2], [0, 1]][axis];
+        let leading_max = body.position[axis] + BODY_HALF_SIZE;
+        let leading_min = body.position[axis] - BODY_HALF_SIZE;
         let resolve = |obstacle: &Aabb| {
-            if (0..3).filter(|other| *other != axis).all(|other| {
+            let overlaps = |other: usize| {
                 body.position[other] + BODY_HALF_SIZE > obstacle.min[other]
                     && body.position[other] - BODY_HALF_SIZE < obstacle.max[other]
-            }) {
-                let leading_max = body.position[axis] + BODY_HALF_SIZE;
-                let leading_min = body.position[axis] - BODY_HALF_SIZE;
+            };
+            if overlaps(u) && overlaps(v) {
                 if delta > 0.0 && leading_max <= obstacle.min[axis] {
                     movement = movement.min(obstacle.min[axis] - leading_max);
                 } else if delta < 0.0 && leading_min >= obstacle.max[axis] {
@@ -374,11 +368,7 @@ fn integrate_body(body: &mut Body, obstacles: &[Aabb], index: Option<&collision:
                 }
             }
         };
-        if let Some(tree) = index {
-            tree.visit(body.position, axis, delta, resolve);
-        } else {
-            obstacles.iter().for_each(resolve);
-        }
+        boxes.resolve(body.position, axis, delta, resolve);
         body.position[axis] += movement;
         if movement != delta {
             body.velocity[axis] = 0.0;

@@ -90,7 +90,7 @@ fn valid_eye_height(height: f32) -> Option<f32> {
 pub fn eye_position(
     feet: Vec3,
     height: f32,
-    obstacles: &[Aabb],
+    obstacles: &(impl native_engine::BoxSource + ?Sized),
     triangles: Option<&StaticTriangleScene>,
 ) -> (Vec3, bool) {
     let height = valid_eye_height(height).unwrap_or(PLAYER_EYE_HEIGHT);
@@ -104,7 +104,11 @@ pub fn eye_position(
             .sweep_box(origin, [EYE_SWEEP_RADIUS; 3], [0.0, EYE_SWEEP_LENGTH, 0.0])
             .map(|hit| hit.fraction)
     });
-    for obstacle in obstacles {
+    for (_, obstacle) in
+        obstacles
+            .view()
+            .sweep(origin, [EYE_SWEEP_RADIUS; 3], [0., EYE_SWEEP_LENGTH, 0.])
+    {
         if let Some(fraction) = upward_box_contact(origin, obstacle) {
             first = Some(first.map_or(fraction, |previous| previous.min(fraction)));
         }
@@ -153,7 +157,7 @@ fn upward_box_contact(origin: [f64; 3], obstacle: &Aabb) -> Option<f64> {
 /// source spherecast parity. Exact contact with a surface is not an overlap.
 pub fn camera_overlaps_solids(
     eye: Vec3,
-    obstacles: &[Aabb],
+    obstacles: &(impl native_engine::BoxSource + ?Sized),
     triangles: Option<&StaticTriangleScene>,
 ) -> bool {
     const HALF_SIZE: f64 = 0.05;
@@ -161,12 +165,16 @@ pub fn camera_overlaps_solids(
         return true;
     }
     let center = eye.to_array().map(f64::from);
-    obstacles.iter().any(|obstacle| {
-        (0..3).all(|axis| {
-            center[axis] + HALF_SIZE > f64::from(obstacle.min[axis])
-                && center[axis] - HALF_SIZE < f64::from(obstacle.max[axis])
+    obstacles
+        .view()
+        .sweep(center, [HALF_SIZE; 3], [0.; 3])
+        .any(|(_, obstacle)| {
+            (0..3).all(|axis| {
+                center[axis] + HALF_SIZE > f64::from(obstacle.min[axis])
+                    && center[axis] - HALF_SIZE < f64::from(obstacle.max[axis])
+            })
         })
-    }) || triangles.is_some_and(|scene| scene.first_overlap_box(center, [HALF_SIZE; 3]).is_some())
+        || triangles.is_some_and(|scene| scene.first_overlap_box(center, [HALF_SIZE; 3]).is_some())
 }
 
 pub(crate) mod character_framing;
@@ -276,7 +284,7 @@ mod tests {
                         Vec3::ZERO,
                         requested,
                         if use_triangles {
-                            &[]
+                            &[][..]
                         } else {
                             std::slice::from_ref(&obstacle)
                         },

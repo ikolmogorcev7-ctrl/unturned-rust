@@ -19,8 +19,9 @@
 //! callers must handle those explicitly even if another query accepts them.
 //! Player movement and its solver are not modified by this observer.
 
+#[cfg(test)]
+use crate::Aabb;
 use crate::{
-    Aabb,
     collision::{
         Capsule, StaticTriangleScene, SweepHit, TrianglePolicy, sweep_capsule_aabb,
         sweep_capsule_triangle,
@@ -128,7 +129,7 @@ impl std::error::Error for GroundProbeError {}
 /// a claim about Unity's ordering of coincident colliders.
 pub fn probe(
     feet: [f32; 3],
-    boxes: &[Aabb],
+    boxes: &(impl crate::BoxSource + ?Sized),
     meshes: &StaticTriangleScene,
     terrain: Option<&HeightField>,
 ) -> Result<Option<GroundHit>, GroundProbeError> {
@@ -142,14 +143,14 @@ pub fn probe(
 /// Every input box must still be valid geometry, including ignored boxes.
 pub fn probe_filtered(
     feet: [f32; 3],
-    boxes: &[Aabb],
+    boxes: &(impl crate::BoxSource + ?Sized),
     meshes: &StaticTriangleScene,
     terrain: Option<&HeightField>,
     policies: ProbePolicies<'_>,
 ) -> Result<Option<GroundHit>, GroundProbeError> {
-    if policies.boxes.len() != boxes.len() {
+    if policies.boxes.len() != boxes.view().all().len() {
         return Err(GroundProbeError::BoxPolicyCountMismatch {
-            expected: boxes.len(),
+            expected: boxes.view().all().len(),
             actual: policies.boxes.len(),
         });
     }
@@ -164,12 +165,12 @@ pub fn probe_filtered(
 
 fn probe_impl(
     feet: [f32; 3],
-    boxes: &[Aabb],
+    boxes: &(impl crate::BoxSource + ?Sized),
     meshes: &StaticTriangleScene,
     terrain: Option<&HeightField>,
     policies: Option<ProbePolicies<'_>>,
 ) -> Result<Option<GroundHit>, GroundProbeError> {
-    if boxes.len() > MAX_BOXES {
+    if boxes.view().all().len() > MAX_BOXES {
         return Err(GroundProbeError::BoxBudgetExceeded);
     }
     let radius = f64::from(CAST_RADIUS);
@@ -177,15 +178,8 @@ fn probe_impl(
         .map_err(|_| GroundProbeError::InvalidFeet)?;
     // Validate every supplied box, even if an earlier box would give fraction0.
     // A malformed candidate must not silently disappear from material selection.
-    for (index, obstacle) in boxes.iter().enumerate() {
-        if obstacle
-            .min
-            .iter()
-            .zip(&obstacle.max)
-            .any(|(&min, &max)| !min.is_finite() || !max.is_finite() || min >= max)
-        {
-            return Err(GroundProbeError::InvalidBox { index });
-        }
+    if let Some(index) = boxes.view().invalid() {
+        return Err(GroundProbeError::InvalidBox { index });
     }
     let terrain = terrain.filter(|_| policies.is_none_or(|policy| policy.terrain));
     let window = terrain
@@ -204,7 +198,7 @@ fn probe_impl(
         .flatten();
     let delta = [0.0, -f64::from(CHECK_LENGTH), 0.0];
     let mut nearest = None;
-    for (index, obstacle) in boxes.iter().enumerate() {
+    for (index, obstacle) in sphere.sweep_candidates(boxes, delta) {
         if policies.is_some_and(|policy| !policy.boxes[index]) {
             continue;
         }

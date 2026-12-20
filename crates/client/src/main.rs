@@ -1837,7 +1837,10 @@ fn run() -> Result<(), Box<dyn Error>> {
                     .into(),
             );
         }
-        if world.obstacles.iter().any(|b| capsule.overlaps_aabb(b)) {
+        if capsule
+            .sweep_candidates(&world.obstacles, [0.; 3])
+            .any(|(_, b)| capsule.overlaps_aabb(b))
+        {
             return Err("Imported spawn intersects an original box collider".into());
         }
     }

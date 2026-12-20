@@ -6,7 +6,7 @@ use std::{hint::black_box, time::Instant};
 const TICKS: usize = 16;
 const SAMPLES: usize = 101;
 
-fn walk(boxes: &[Aabb]) -> Player {
+fn walk(boxes: &(impl native_engine::BoxSource + ?Sized)) -> Player {
     let mut player = Player::spawn([0.; 3]);
     let input = PlayerInput {
         wish_direction: [1., -1.],
@@ -19,9 +19,9 @@ fn walk(boxes: &[Aabb]) -> Player {
 }
 
 fn main() {
-    println!("scenario,boxes,p50_ns_per_tick,p95_ns_per_tick,p99_ns_per_tick");
-    for wall in [false, true] {
-        let scenario = if wall { "slide" } else { "free" };
+    println!("scenario,boxes,source,build_ns,p50_ns_per_tick,p95_ns_per_tick,p99_ns_per_tick");
+    for scenario in ["free", "slide", "district"] {
+        let wall = scenario != "free";
         let mut boxes = Vec::new();
         if wall {
             boxes.push(Aabb {
@@ -33,29 +33,53 @@ fn main() {
         assert_eq!(reference.position[0] < 0.3, wall);
         for count in [boxes.len(), 23, 256, 1024, 10000] {
             while boxes.len() < count {
-                let x = 5. + 2. * (boxes.len() % 100) as f32;
-                let z = 5. + 2. * (boxes.len() / 100) as f32;
+                let (x, z) = if scenario == "district" {
+                    // Four enclosing blocks with overlapping bounds and a clear aisle.
+                    let n = boxes.len() - 1;
+                    let x = 1.5 + 0.125 * ((n / 4) % 50) as f32;
+                    let z = 1.5 + 0.125 * (n / 200) as f32;
+                    (
+                        if n & 1 == 0 { x } else { -x - 1. },
+                        if n & 2 == 0 { z } else { -z - 1. },
+                    )
+                } else {
+                    (
+                        5. + 2. * (boxes.len() % 100) as f32,
+                        5. + 2. * (boxes.len() / 100) as f32,
+                    )
+                };
                 boxes.push(Aabb {
                     min: [x, 0., z],
                     max: [x + 1., 2., z + 1.],
                 });
             }
-            // Off-path boxes must not affect controller state or ordering.
-            for _ in 0..8 {
-                assert_eq!(walk(black_box(&boxes)), reference);
+            let set = native_engine::Obstacles::from(boxes.clone());
+            let start = Instant::now();
+            let _ = black_box(native_engine::BoxSource::view(&set));
+            let build = start.elapsed().as_nanos();
+            for scanned in [true, false] {
+                let (mode, build_ns, source): (&str, u128, &dyn native_engine::BoxSource) =
+                    if scanned {
+                        ("scan", 0, &boxes)
+                    } else {
+                        ("world", build, &set)
+                    };
+                for _ in 0..8 {
+                    assert_eq!(walk(black_box(source)), reference);
+                }
+                let mut times = [0; SAMPLES];
+                for time in &mut times {
+                    let start = Instant::now();
+                    let result = black_box(walk(black_box(source)));
+                    *time = start.elapsed().as_nanos() / TICKS as u128;
+                    assert_eq!(result, reference);
+                }
+                times.sort_unstable();
+                println!(
+                    "{scenario},{count},{mode},{build_ns},{},{},{}",
+                    times[50], times[95], times[99]
+                );
             }
-            let mut times = [0; SAMPLES];
-            for time in &mut times {
-                let start = Instant::now();
-                let result = black_box(walk(black_box(&boxes)));
-                *time = start.elapsed().as_nanos() / TICKS as u128;
-                assert_eq!(result, reference);
-            }
-            times.sort_unstable();
-            println!(
-                "{scenario},{count},{},{},{}",
-                times[50], times[95], times[99]
-            );
         }
     }
 }

@@ -191,7 +191,7 @@ fn clears_thin_overhang_and_reproduces_the_original_fixed_near_failure() {
                 eye,
                 yaw: 28.65438_f32.to_radians(),
                 pitch: -50_f32.to_radians(),
-                obstacles: solids,
+                obstacles: &solids,
                 ..frame(hz, Vec3::ZERO, stance)
             });
             assert_eq!(v.show_body, start == Start::Right);
@@ -223,7 +223,7 @@ fn clears_thin_overhang_and_reproduces_the_original_fixed_near_failure() {
                         eye: origin,
                         yaw: 28.65438_f32.to_radians(),
                         pitch: -50_f32.to_radians(),
-                        obstacles: walls_only,
+                        obstacles: &walls_only,
                         triangles: Some(&scene),
                         ..frame(hz, Vec3::ZERO, stance)
                     });
@@ -517,7 +517,7 @@ fn tight_pivot_keeps_the_body_and_clears_the_floor_and_roof_during_a_rise() {
             });
             for _ in 0..60 {
                 let v = camera.update(Frame {
-                    obstacles: std::slice::from_ref(&roof),
+                    obstacles: &std::slice::from_ref(&roof),
                     pitch: 1.569,
                     dt,
                     ..frame(60, Vec3::ZERO, PlayerStance::Stand)
@@ -543,7 +543,7 @@ fn zero_travel_and_manual_switch_do_not_alias_in_a_tight_space() {
         let mut camera = Follow::new(side);
         for third in [true, false, true] {
             let v = camera.update(Frame {
-                obstacles: std::slice::from_ref(&wall),
+                obstacles: &std::slice::from_ref(&wall),
                 ..frame(60, Vec3::ZERO, PlayerStance::Stand)
             });
             assert_eq!(v.show_body, third);

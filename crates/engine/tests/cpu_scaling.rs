@@ -22,7 +22,8 @@ fn true_serial_matches_all_worker_counts_at_every_tick_with_obstacles() {
                 min: [-3.0, 0.0, -3.0],
                 max: [3.0, 1.5, 3.0],
             },
-        ];
+        ]
+        .into();
         for (index, body) in initial.bodies.iter_mut().enumerate() {
             body.velocity = [
                 (index % 3) as f32 * 4.0 - 4.0,

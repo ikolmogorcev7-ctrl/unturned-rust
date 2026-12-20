@@ -4,8 +4,10 @@
 //! block travel. Perspective and simulation state are independent of this query.
 use glam::{DVec3, Vec3};
 use native_assets::cache::surfaces::MAX_BOXES;
+#[cfg(test)]
+use native_engine::Aabb;
 use native_engine::{
-    Aabb, POSITION_LIMITS,
+    POSITION_LIMITS,
     collision::{Capsule, StaticTriangleScene, sweep_capsule_aabb, sweep_capsule_triangle},
     terrain::HeightField,
 };
@@ -19,7 +21,7 @@ pub(super) fn safe_distance(
     origin: Vec3,
     direction: Vec3,
     length: f32,
-    obstacles: &[Aabb],
+    obstacles: &(impl native_engine::BoxSource + ?Sized),
     triangles: Option<&StaticTriangleScene>,
     terrain: Option<&HeightField>,
 ) -> f32 {
@@ -41,7 +43,7 @@ pub(crate) fn sphere_distance(
     origin: Vec3,
     direction: Vec3,
     length: f32,
-    obstacles: &[Aabb],
+    obstacles: &(impl native_engine::BoxSource + ?Sized),
     triangles: Option<&StaticTriangleScene>,
     terrain: Option<&HeightField>,
     radius: f64,
@@ -53,7 +55,8 @@ pub(crate) fn sphere_distance(
         || !length.is_finite()
         || length <= 0.
         || length > 2. * bounds.length()
-        || obstacles.len() > MAX_BOXES
+        || obstacles.view().all().len() > MAX_BOXES
+        || !obstacles.view().within_world()
     {
         return 0.;
     }
@@ -66,20 +69,7 @@ pub(crate) fn sphere_distance(
     let low = center.min(center + delta) - DVec3::splat(radius);
     let high = center.max(center + delta) + DVec3::splat(radius);
     let mut nearest = f64::INFINITY;
-    for obstacle in obstacles {
-        let min = Vec3::from_array(obstacle.min);
-        let max = Vec3::from_array(obstacle.max);
-        if !min.is_finite()
-            || !max.is_finite()
-            || min.cmpge(max).any()
-            || min.cmplt(-bounds).any()
-            || max.cmpgt(bounds).any()
-        {
-            return 0.;
-        }
-        if max.as_dvec3().cmplt(low).any() || min.as_dvec3().cmpgt(high).any() {
-            continue;
-        }
+    for (_, obstacle) in obstacles.view().query(low.to_array(), high.to_array()) {
         // Sweeps skip strict overlaps. A touch still allows tangent and separating travel.
         if sphere.overlaps_aabb(obstacle) {
             return 0.;
@@ -301,5 +291,18 @@ mod tests {
             safe_distance(Vec3::Y, diagonal, 40., &[], None, Some(&field)),
             0.
         );
+    }
+
+    #[test]
+    fn indexed_camera_catches_a_moved_wall_and_rejects_bad_distant_bounds() {
+        let mut obstacles = native_engine::Obstacles::from(vec![wall(5.); 1024]);
+        let cast =
+            |s: &dyn native_engine::BoxSource| safe_distance(Vec3::Y, Vec3::X, 2., s, None, None);
+        assert_eq!(cast(&obstacles), 2.);
+        obstacles[777] = wall(1.);
+        assert_eq!(cast(&obstacles), cast(&obstacles.as_slice()));
+        assert!(cast(&obstacles) < 1.);
+        obstacles[900].max[1] = f32::INFINITY;
+        assert_eq!(cast(&obstacles), 0.);
     }
 }

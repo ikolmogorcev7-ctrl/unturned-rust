@@ -14,8 +14,10 @@
 //! stamina, swimming, vehicles,
 //! network prediction and material-specific friction remain separate work.
 
+#[cfg(test)]
+use crate::Aabb;
 use crate::{
-    Aabb, FIXED_DT, POSITION_LIMITS,
+    FIXED_DT, POSITION_LIMITS,
     collision::{Capsule, CollisionError, StaticTriangleScene, overlaps_capsule_aabb},
     ladder::{self, LadderInput, LadderVolume},
     stance::{PlayerStance, RISE_COOLDOWN_SECONDS, STANCE_RADIUS},
@@ -264,7 +266,7 @@ impl Player {
 
     fn consume_stance_request(
         &mut self,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) {
@@ -284,7 +286,7 @@ impl Player {
     pub fn try_set_stance(
         &mut self,
         target: PlayerStance,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) -> StanceChange {
@@ -327,7 +329,7 @@ impl Player {
     /// One FIXED_DT tick on the infinite demo floor. Obstacles must have
     /// validated finite, increasing bounds (World::validate). Moving bodies
     /// are not obstacles. Static AABBs retain their exact solid box geometry.
-    pub fn step(&mut self, input: PlayerInput, obstacles: &[Aabb]) {
+    pub fn step(&mut self, input: PlayerInput, obstacles: &(impl crate::BoxSource + ?Sized)) {
         self.last_landing_impact = None;
         self.last_move_vertical_velocity = None;
         self.clear_ladder_state();
@@ -343,7 +345,7 @@ impl Player {
     pub fn step_on_terrain(
         &mut self,
         input: PlayerInput,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: &HeightField,
     ) {
         self.last_landing_impact = None;
@@ -358,7 +360,7 @@ impl Player {
     pub fn step_on_scene(
         &mut self,
         input: PlayerInput,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: &HeightField,
         scene: &StaticTriangleScene,
     ) {
@@ -384,7 +386,7 @@ impl Player {
         &mut self,
         input: PlayerInput,
         ladder_input: LadderInput,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: &HeightField,
         scene: &StaticTriangleScene,
         ladders: &[LadderVolume],
@@ -509,7 +511,7 @@ impl Player {
     fn step_on_surface(
         &mut self,
         input: PlayerInput,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) {
@@ -716,7 +718,7 @@ impl Player {
     fn descending_jump_step(
         &self,
         remaining: [f32; 2],
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) -> Option<Self> {
@@ -756,7 +758,7 @@ impl Player {
         &self,
         desired: [f32; 2],
         ordinary_position: [f32; 3],
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) -> Option<Self> {
@@ -824,7 +826,7 @@ impl Player {
     fn support_below(
         &self,
         distance: f32,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) -> Option<Self> {
@@ -851,7 +853,7 @@ impl Player {
 
     fn clear_of_solids(
         &self,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) -> bool {
@@ -867,9 +869,9 @@ impl Player {
         let Ok(capsule) = self.collision_capsule() else {
             return false;
         };
-        if obstacles
-            .iter()
-            .any(|obstacle| overlaps_capsule_aabb(&capsule, obstacle))
+        if capsule
+            .sweep_candidates(obstacles, [0.; 3])
+            .any(|(_, obstacle)| overlaps_capsule_aabb(&capsule, obstacle))
             || scene.is_some_and(|mesh| mesh.first_overlap_capsule(&capsule).is_some())
         {
             return false;
@@ -931,7 +933,7 @@ impl Player {
 
     fn supported(
         &self,
-        obstacles: &[Aabb],
+        obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,
         scene: Option<&StaticTriangleScene>,
     ) -> bool {
@@ -1027,13 +1029,13 @@ fn solid_sweep_fraction(
     center: [f64; 3],
     half: [f64; 3],
     displacement: [f64; 3],
-    obstacles: &[Aabb],
+    obstacles: &(impl crate::BoxSource + ?Sized),
     scene: Option<&StaticTriangleScene>,
 ) -> Option<f64> {
     let mut nearest = scene
         .and_then(|scene| scene.sweep_box(center, half, displacement))
         .map(|hit| hit.fraction);
-    for obstacle in obstacles {
+    for (_, obstacle) in obstacles.view().sweep(center, half, displacement) {
         let mut entry = f64::NEG_INFINITY;
         let mut exit = f64::INFINITY;
         let mut separated = false;

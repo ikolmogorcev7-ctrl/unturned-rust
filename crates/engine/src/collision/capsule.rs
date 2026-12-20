@@ -58,18 +58,16 @@ impl Capsule {
     }
     /// Reject distant boxes once per sweep before the narrow phase. Keep
     /// authored order for coincident faces and include the solver tolerance.
-    pub(crate) fn sweep_candidates<'a>(
+    pub fn sweep_candidates<'a>(
         &self,
-        boxes: &'a [Aabb],
+        boxes: &'a (impl crate::BoxSource + ?Sized),
         delta: [f64; 3],
-    ) -> impl Iterator<Item = &'a Aabb> + use<'a> {
+    ) -> impl Iterator<Item = (usize, &'a Aabb)> {
         let (min, max) = self.bounds(delta);
-        boxes.iter().filter(move |b| {
-            (0..3).all(|axis| {
-                max[axis] + DISTANCE_EPSILON >= f64::from(b.min[axis])
-                    && min[axis] - DISTANCE_EPSILON <= f64::from(b.max[axis])
-            })
-        })
+        boxes.view().query(
+            min.map(|x| x - DISTANCE_EPSILON),
+            max.map(|x| x + DISTANCE_EPSILON),
+        )
     }
 
     fn bounds(&self, delta: [f64; 3]) -> ([f64; 3], [f64; 3]) {
@@ -622,6 +620,7 @@ mod tests {
                 let expected: Vec<_> = obstacles.iter().filter_map(hits).collect();
                 let actual: Vec<_> = c
                     .sweep_candidates(&obstacles, delta)
+                    .map(|(_, b)| b)
                     .filter_map(hits)
                     .collect();
                 assert_eq!(actual, expected);

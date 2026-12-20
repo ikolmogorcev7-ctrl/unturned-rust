@@ -3,7 +3,9 @@
 //! Controlled by presentation only. Never write the camera yaw back to movement.
 use super::{lean, obstruction::safe_distance};
 use glam::Vec3;
-use native_engine::{Aabb, PlayerStance, collision::StaticTriangleScene, terrain::HeightField};
+#[cfg(test)]
+use native_engine::Aabb;
+use native_engine::{PlayerStance, collision::StaticTriangleScene, terrain::HeightField};
 use winit::keyboard::KeyCode;
 
 #[derive(Clone, Copy, Debug, clap::ValueEnum, PartialEq, Eq)]
@@ -20,7 +22,7 @@ pub(crate) struct Frame<'a> {
     pub pitch: f32,
     pub stance: PlayerStance,
     pub dt: f32,
-    pub obstacles: &'a [Aabb],
+    pub obstacles: &'a dyn native_engine::BoxSource,
     pub triangles: Option<&'a StaticTriangleScene>,
     pub terrain: Option<&'a HeightField>,
 }

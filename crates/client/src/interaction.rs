@@ -7,8 +7,10 @@ use crate::{
     camera::{CameraMotion, obstruction::sphere_distance, third::View},
 };
 use glam::Vec3;
+#[cfg(test)]
+use native_engine::Aabb;
 use native_engine::{
-    Aabb, Capsule, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput,
+    Capsule, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput,
     collision::StaticTriangleScene,
     ladder::{LadderHit, LadderInput, LadderVolume, target_ladder},
     terrain::HeightField,
@@ -125,7 +127,7 @@ impl Interaction {
 
 struct Scene<'a> {
     ladders: &'a [LadderVolume],
-    boxes: &'a [Aabb],
+    boxes: &'a dyn native_engine::BoxSource,
     triangles: &'a StaticTriangleScene,
     terrain: &'a HeightField,
 }
@@ -239,7 +241,9 @@ impl Scene<'_> {
         )
         .ok()?;
         if self.terrain.height_at(base.x, base.z)? > base.y + 0.01
-            || self.boxes.iter().any(|b| clearance.overlaps_aabb(b))
+            || clearance
+                .sweep_candidates(self.boxes, [0.; 3])
+                .any(|(_, b)| clearance.overlaps_aabb(b))
             || self.triangles.first_overlap_capsule(&clearance).is_some()
             || !self.clear(target, base + Vec3::Y * (0.5 * height), RAY_RADIUS)
         {

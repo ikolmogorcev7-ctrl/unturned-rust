@@ -5,8 +5,9 @@ use native_assets::cache::surfaces::{
     runtime::{EffectiveSurfaces, MaterialRoute, RuntimeContext, TrianglePolicy as AssetPolicy},
     terrain::{TerrainMaterial, TerrainSurfaces},
 };
+#[cfg(test)]
+use native_engine::Aabb;
 use native_engine::{
-    Aabb,
     collision::{StaticTriangleScene, TrianglePolicy},
     motion_audio::{
         ground::{self, GroundKind, ProbePolicies},
@@ -124,7 +125,7 @@ impl ContactWorld {
         &mut self,
         feet: [f32; 3],
         controller_grounded: bool,
-        boxes: &[Aabb],
+        boxes: &(impl native_engine::BoxSource + ?Sized),
         meshes: &StaticTriangleScene,
         terrain: Option<&HeightField>,
     ) -> Result<GroundSample<SurfaceToken>, String> {

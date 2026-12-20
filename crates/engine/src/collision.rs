@@ -8,7 +8,7 @@ use crate::{Aabb, POSITION_LIMITS};
 use std::fmt;
 
 mod body_boxes;
-pub(crate) use body_boxes::BodyBoxes;
+pub use body_boxes::{BoxSource, BoxView, Obstacles};
 mod capsule;
 pub use capsule::{
     Capsule, overlaps_capsule_aabb, sweep_capsule_aabb, sweep_capsule_triangle,

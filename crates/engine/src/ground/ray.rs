@@ -20,7 +20,11 @@ impl DropWorld<'_> {
         let start = origin.as_dvec3();
         let dir = direction.as_dvec3();
         let mut nearest = f64::INFINITY;
-        for b in self.boxes {
+        for (_, b) in self.boxes.view().sweep(
+            start.to_array(),
+            [0.; 3],
+            (dir * f64::from(reach)).to_array(),
+        ) {
             if let Some(t) = ray_box(start, dir, b) {
                 nearest = nearest.min(t);
             }
