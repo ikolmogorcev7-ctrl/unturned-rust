@@ -5,6 +5,10 @@ use super::{
     Result, Sample, Target, bind,
 };
 
+use crate::{animation_set::OverlayClip, character_cpu::bridge::shared, resources::Cache};
+use sha2::{Digest, Sha256};
+use std::sync::Arc;
+
 #[derive(Debug)]
 pub(super) struct Gesture {
     clip: BoundClip,
@@ -80,12 +84,40 @@ impl Gesture {
         })
     }
 
-    pub(super) fn sample(
-        &mut self,
-        definition: &NativeRigDefinition,
+    // Keys and immutable binding buffers only. Charge the retained skeleton
+    // conservatively per independent clip, even when other clips share it.
+    fn cost(&self, nodes: usize) -> usize {
+        use native_engine::animation_clip::{RotationKey, VectorKey};
+        size_of::<Self>()
+            + self.clip.buffer_bytes()
+            + self
+                .clip
+                .bindings()
+                .map(|(_, t)| size_of_val(t.curve.keys()))
+                .sum::<usize>()
+            + self
+                .clip
+                .rotations()
+                .map(|(_, t)| t.keys.capacity() * size_of::<RotationKey>())
+                .sum::<usize>()
+            + self
+                .clip
+                .vectors()
+                .map(|(_, t)| t.keys.capacity() * size_of::<VectorKey>())
+                .sum::<usize>()
+            + self.scales.capacity() * size_of::<native_engine::animation_clip::AttachmentScale>()
+            + self.scales.iter().map(|s| s.buffer_bytes()).sum::<usize>()
+            + size_of_val(&*self.slots)
+            + size_of::<native_engine::rig::Skeleton>()
+            + nodes * (size_of::<Option<usize>>() + size_of::<usize>())
+    }
+
+    pub(super) fn sample<'a>(
+        &'a self,
+        scratch: &'a mut [JointDelta],
         ticks: u64,
         alpha: f32,
-    ) -> Result<Pose<'_>> {
+    ) -> Result<Pose<'a>> {
         // The last tick is inclusive. (duration + 1, 0) aliases its exact end.
         let end = u64::from(self.clip.duration_ticks());
         if self.clip.playback() == Playback::Once
@@ -96,7 +128,7 @@ impl Gesture {
         }
         let sample = self
             .clip
-            .sample(&definition.skeleton, ticks, alpha)
+            .sample_into(ticks, alpha, &mut scratch[..self.clip.joint_count()])
             .map_err(|e| format!("Gesture clip: {e}"))?;
         let weight = if self.fade_ticks == 0 || ticks > u64::from(self.fade_ticks) {
             1.
@@ -114,6 +146,95 @@ impl Gesture {
 }
 
 impl Player {
+    // The verified character generation hashes the complete immutable
+    // character, including node identities, parent graph and rest transforms.
+    // Motion and look may introduce the same target nodes in a different order.
+    fn layout(&self) -> [u8; 32] {
+        let mut h = Sha256::new();
+        h.update(self.generation);
+        h.update((self.definition.skeleton.node_count() as u64).to_le_bytes());
+        for target in &self.targets {
+            h.update((target.node as u64).to_le_bytes());
+        }
+        h.finalize().into()
+    }
+
+    #[cfg(test)]
+    pub(in crate::character_cpu::bridge) fn overlay_costs(&self) -> (usize, usize, usize, usize) {
+        let bank = self.gestures.as_ref().unwrap();
+        let nodes = self.definition.skeleton.node_count();
+        let skeleton = size_of::<native_engine::rig::Skeleton>()
+            + nodes * (size_of::<Option<usize>>() + size_of::<usize>());
+        let original = bank.iter().map(|g| g.cost(nodes) - skeleton).sum();
+        let unique = bank
+            .iter()
+            .enumerate()
+            .filter(|(i, g)| bank[..*i].iter().all(|other| !Arc::ptr_eq(g, other)))
+            .map(|(_, g)| g.cost(nodes) - skeleton)
+            .sum();
+        (
+            original,
+            unique,
+            size_of_val(&**bank),
+            self.gesture_scratch.capacity() * size_of::<JointDelta>(),
+        )
+    }
+
+    fn publish(&mut self, clips: Arc<[Arc<Gesture>]>) -> Vec<u32> {
+        let durations = clips.iter().map(|g| g.clip.duration_ticks()).collect();
+        let size = clips
+            .iter()
+            .map(|g| g.clip.joint_count())
+            .max()
+            .unwrap_or_default();
+        self.gesture_scratch.resize(size, JointDelta::default());
+        self.gestures = Some(clips);
+        durations
+    }
+
+    pub(in crate::character_cpu::bridge) fn install_cached(
+        &mut self,
+        cache: &PositionOnlyCharacterCache,
+        files: &[OverlayClip],
+        masks: &[Vec<bool>],
+        owner: &mut Cache,
+    ) -> Result<Vec<u32>> {
+        if self.generation != *cache.generation() {
+            return Err("Gesture cache generation mismatch".into());
+        }
+        let clips = shared::prepare(
+            self.generation,
+            self.layout(),
+            files,
+            masks,
+            owner,
+            |i, data, fade| {
+                let g = Gesture::new(
+                    cache,
+                    &self.definition,
+                    &self.targets,
+                    data,
+                    &masks[i],
+                    fade,
+                )?;
+                let bytes = g.cost(self.definition.skeleton.node_count());
+                Ok((Arc::new(g), bytes))
+            },
+        )?;
+        Ok(self.publish(clips.into()))
+    }
+
+    pub(in crate::character_cpu::bridge) fn install_from(
+        &mut self,
+        source: &Self,
+    ) -> Result<Vec<u32>> {
+        let bank = source.gestures.as_ref().ok_or("Missing source overlays")?;
+        if self.layout() != source.layout() {
+            return Err("Incompatible overlay rig or target order".into());
+        }
+        Ok(self.publish(Arc::clone(bank)))
+    }
+
     #[cfg(test)]
     pub(in crate::character_cpu::bridge) fn bind_gestures(
         &mut self,
@@ -123,6 +244,7 @@ impl Player {
     ) -> Result<Vec<u32>> {
         self.bind_bank(cache, files, selected, &vec![None; files.len()])
     }
+    #[cfg(test)]
     pub(in crate::character_cpu::bridge) fn bind_bank(
         &mut self,
         cache: &PositionOnlyCharacterCache,
@@ -152,8 +274,6 @@ impl Player {
         };
         // A rejected file must not replace any existing binding.
         let clips = (0..files.len()).map(prepare).collect::<Result<Vec<_>>>()?;
-        let durations = clips.iter().map(|g| g.clip.duration_ticks()).collect();
-        self.gestures = Some(clips.into_boxed_slice());
-        Ok(durations)
+        Ok(self.publish(clips.into_iter().map(Arc::new).collect()))
     }
 }

@@ -1,4 +1,6 @@
 use super::*;
+#[path = "../shared/tests.rs"]
+mod sharing;
 use serde_json::{Value, json};
 
 pub(super) fn cycle(cache: &PositionOnlyCharacterCache, tracks: Value) -> Vec<u8> {
