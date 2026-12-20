@@ -314,15 +314,28 @@ impl Simulator {
     /// Validated states remain bounded. At the final representable valid tick,
     /// simulation stops; loads with an exhausted counter are rejected.
     pub fn step(&self, world: &mut World) {
+        // Imported maps currently have no demo bodies. Avoid waking a pool
+        // for an empty slice or a small, obstacle-free batch (CPU probe).
+        if Self::inline_step(world) {
+            Self::step_serial(world);
+            return;
+        }
         if world.tick >= u64::MAX - 1 {
             return;
         }
+        let index = collision::BodyBoxes::for_tick(&world.obstacles, world.bodies.len());
         self.pool.install(|| {
             world.bodies.par_iter_mut().for_each(|body| {
-                integrate_body(body, &world.obstacles);
+                integrate_body(body, &world.obstacles, index.as_ref());
             });
         });
         world.tick = world.tick.saturating_add(1);
+    }
+
+    /// Also used by scaling probes to distinguish a configured pool from
+    /// a tick that actually dispatched work to it.
+    pub fn inline_step(world: &World) -> bool {
+        world.bodies.is_empty() || (world.bodies.len() <= 64 && world.obstacles.is_empty())
     }
 
     /// Scheduling reference without constructing or entering a Rayon pool.
@@ -334,20 +347,20 @@ impl Simulator {
             return;
         }
         for body in &mut world.bodies {
-            integrate_body(body, &world.obstacles);
+            integrate_body(body, &world.obstacles, None);
         }
         world.tick = world.tick.saturating_add(1);
     }
 }
 
 /// Shared arithmetic kernel; no scheduler state, allocation or global RNG.
-fn integrate_body(body: &mut Body, obstacles: &[Aabb]) {
+fn integrate_body(body: &mut Body, obstacles: &[Aabb], index: Option<&collision::BodyBoxes>) {
     body.velocity[1] -= 9.81 * FIXED_DT;
     for (axis, limit) in POSITION_LIMITS.into_iter().enumerate() {
         body.velocity[axis] = body.velocity[axis].clamp(-MAX_SPEED_COMPONENT, MAX_SPEED_COMPONENT);
         let delta = body.velocity[axis] * FIXED_DT;
         let mut movement = delta;
-        for obstacle in obstacles {
+        let resolve = |obstacle: &Aabb| {
             if (0..3).filter(|other| *other != axis).all(|other| {
                 body.position[other] + BODY_HALF_SIZE > obstacle.min[other]
                     && body.position[other] - BODY_HALF_SIZE < obstacle.max[other]
@@ -360,6 +373,11 @@ fn integrate_body(body: &mut Body, obstacles: &[Aabb]) {
                     movement = movement.max(obstacle.max[axis] - leading_min);
                 }
             }
+        };
+        if let Some(tree) = index {
+            tree.visit(body.position, axis, delta, resolve);
+        } else {
+            obstacles.iter().for_each(resolve);
         }
         body.position[axis] += movement;
         if movement != delta {
@@ -494,6 +512,32 @@ mod tests {
                 .iter()
                 .all(|body| body.position[1] == BODY_HALF_SIZE && body.velocity[1] == 0.0)
         );
+    }
+
+    #[test]
+    fn small_batch_dispatch_preserves_serial_state_and_tick_bounds() {
+        for workers in [1, 2, 4, 8] {
+            let sim = Simulator::new(workers).unwrap();
+            for count in [0, 1, 64, 65] {
+                let mut world = World::demo(42, count);
+                assert_eq!(Simulator::inline_step(&world), count <= 64);
+                let mut reference = world.clone();
+                for _ in 0..12 {
+                    sim.step(&mut world);
+                    Simulator::step_serial(&mut reference);
+                    assert_eq!(world, reference);
+                }
+                world.obstacles.push(Aabb {
+                    min: [-1.; 3],
+                    max: [1.; 3],
+                });
+                assert_eq!(Simulator::inline_step(&world), count == 0);
+                world.tick = u64::MAX - 1;
+                let end = world.clone();
+                sim.step(&mut world);
+                assert_eq!(world, end);
+            }
+        }
     }
 
     #[test]

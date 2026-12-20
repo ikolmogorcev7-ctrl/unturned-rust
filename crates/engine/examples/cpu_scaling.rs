@@ -386,7 +386,11 @@ fn run(args: Args) -> Result<Report, Box<dyn Error>> {
             modes: modes
                 .iter()
                 .map(|mode| ModeReport {
-                    execution: mode.name(),
+                    execution: if mode.workers() != 0 && Simulator::inline_step(&initial) {
+                        "inline"
+                    } else {
+                        mode.name()
+                    },
                     configured_workers: mode.workers(),
                     verified_ticks: args.warmup + args.ticks,
                     trials: Vec::with_capacity(args.repeats),

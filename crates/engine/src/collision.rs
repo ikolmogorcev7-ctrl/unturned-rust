@@ -7,6 +7,8 @@
 use crate::{Aabb, POSITION_LIMITS};
 use std::fmt;
 
+mod body_boxes;
+pub(crate) use body_boxes::BodyBoxes;
 mod capsule;
 pub use capsule::{
     Capsule, overlaps_capsule_aabb, sweep_capsule_aabb, sweep_capsule_triangle,
@@ -14,7 +16,7 @@ pub use capsule::{
 };
 
 pub const MAX_STATIC_TRIANGLES: usize = 100_000;
-const LEAF_TRIANGLES: usize = 4;
+const LEAF_SIZE: usize = 4;
 
 #[derive(Clone, Debug)]
 pub struct StaticTriangleScene {
@@ -110,7 +112,7 @@ impl StaticTriangleScene {
         // a binary tree therefore needs fewer nodes than input triangles.
         let mut nodes = Vec::with_capacity(triangles.len());
         if !triangles.is_empty() {
-            build_bvh(&mut triangles, &mut nodes, 0);
+            build_bvh(&mut triangles, &mut nodes, 0, |t| (t.vertices, t.source));
         }
         Ok(Self {
             triangles,
@@ -285,13 +287,18 @@ impl StaticTriangleScene {
     }
 }
 
-fn build_bvh(triangles: &mut [Triangle], nodes: &mut Vec<Node>, start: usize) -> usize {
+fn build_bvh<T, const N: usize>(
+    items: &mut [T],
+    nodes: &mut Vec<Node>,
+    start: usize,
+    geometry: impl Fn(&T) -> ([[f32; 3]; N], usize) + Copy,
+) -> usize {
     let mut bounds = Aabb {
         min: [f32::INFINITY; 3],
         max: [f32::NEG_INFINITY; 3],
     };
-    for triangle in triangles.iter() {
-        for vertex in triangle.vertices {
+    for item in items.iter() {
+        for vertex in geometry(item).0 {
             for (axis, coordinate) in vertex.into_iter().enumerate() {
                 bounds.min[axis] = bounds.min[axis].min(coordinate);
                 bounds.max[axis] = bounds.max[axis].max(coordinate);
@@ -309,26 +316,21 @@ fn build_bvh(triangles: &mut [Triangle], nodes: &mut Vec<Node>, start: usize) ->
         bounds,
         kind: NodeKind::Leaf {
             start,
-            end: start + triangles.len(),
+            end: start + items.len(),
         },
     });
-    if triangles.len() > LEAF_TRIANGLES {
-        let centroid = |triangle: &Triangle| {
-            triangle
-                .vertices
-                .iter()
-                .map(|p| f64::from(p[axis]))
-                .sum::<f64>()
-        };
-        triangles.sort_unstable_by(|a, b| {
-            centroid(a)
-                .total_cmp(&centroid(b))
-                .then(a.source.cmp(&b.source))
+    if items.len() > LEAF_SIZE {
+        let centroid =
+            |points: [[f32; 3]; N]| points.iter().map(|p| f64::from(p[axis])).sum::<f64>();
+        items.sort_unstable_by(|a, b| {
+            let (a, ai) = geometry(a);
+            let (b, bi) = geometry(b);
+            centroid(a).total_cmp(&centroid(b)).then(ai.cmp(&bi))
         });
-        let middle = triangles.len() / 2;
-        let (left, right) = triangles.split_at_mut(middle);
-        let left = build_bvh(left, nodes, start);
-        let right = build_bvh(right, nodes, start + middle);
+        let middle = items.len() / 2;
+        let (left, right) = items.split_at_mut(middle);
+        let left = build_bvh(left, nodes, start, geometry);
+        let right = build_bvh(right, nodes, start + middle, geometry);
         nodes[index].kind = NodeKind::Branch { left, right };
     }
     index

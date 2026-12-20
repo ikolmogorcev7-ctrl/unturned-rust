@@ -56,6 +56,22 @@ impl Capsule {
             add(feet, [0.0, self.height - self.radius, 0.0]),
         ]
     }
+    /// Reject distant boxes once per sweep before the narrow phase. Keep
+    /// authored order for coincident faces and include the solver tolerance.
+    pub(crate) fn sweep_candidates<'a>(
+        &self,
+        boxes: &'a [Aabb],
+        delta: [f64; 3],
+    ) -> impl Iterator<Item = &'a Aabb> + use<'a> {
+        let (min, max) = self.bounds(delta);
+        boxes.iter().filter(move |b| {
+            (0..3).all(|axis| {
+                max[axis] + DISTANCE_EPSILON >= f64::from(b.min[axis])
+                    && min[axis] - DISTANCE_EPSILON <= f64::from(b.max[axis])
+            })
+        })
+    }
+
     fn bounds(&self, delta: [f64; 3]) -> ([f64; 3], [f64; 3]) {
         // Compute feet directly rather than (feet+height/2)-height/2. Exact
         // native f32 floor heights must stay exact when converted to f64; a
@@ -581,6 +597,38 @@ mod tests {
     fn assert_close(actual: f64, expected: f64) {
         assert!((actual - expected).abs() < 2e-8, "{actual} vs {expected}");
     }
+    #[test]
+    fn candidate_filter_keeps_every_sweep_hit_in_input_order() {
+        let obstacles: Vec<_> = (-8..=8)
+            .flat_map(|x| {
+                (-8..=8).map(move |z| Aabb {
+                    min: [x as f32, -0.5, z as f32],
+                    max: [x as f32 + 0.5, 1.5, z as f32 + 0.5],
+                })
+            })
+            .collect();
+        for feet in [[0.75, 0., 0.25], [0.7500000005, 0., 0.25], [1., 3., -2.]] {
+            let c = Capsule::new(feet, 1.8, 0.25).unwrap();
+            for delta in [
+                [-0.1, 0., 0.],
+                [3., -4., -5.],
+                [0., -3., 0.],
+                [-20., 0., 4.],
+                [0.; 3],
+            ] {
+                let hits = |b: &Aabb| {
+                    sweep_capsule_aabb(&c, b, delta).map(|h| (b.min, h.fraction, h.normal))
+                };
+                let expected: Vec<_> = obstacles.iter().filter_map(hits).collect();
+                let actual: Vec<_> = c
+                    .sweep_candidates(&obstacles, delta)
+                    .filter_map(hits)
+                    .collect();
+                assert_eq!(actual, expected);
+            }
+        }
+    }
+
     fn box_mesh(bounds: &Aabb) -> Vec<[[f32; 3]; 3]> {
         let mut triangles = Vec::new();
         for axis in 0..3 {

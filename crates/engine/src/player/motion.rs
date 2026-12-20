@@ -81,7 +81,7 @@ impl Player {
     ) -> Option<SweepHit> {
         let capsule = self.collision_capsule().ok()?;
         let mut nearest = scene.and_then(|scene| scene.sweep_capsule(&capsule, displacement));
-        for obstacle in obstacles {
+        for obstacle in capsule.sweep_candidates(obstacles, displacement) {
             if let Some(hit) = sweep_capsule_aabb(&capsule, obstacle, displacement)
                 && nearest.as_ref().is_none_or(|old| {
                     hit.fraction < old.fraction
@@ -241,7 +241,7 @@ impl Player {
         let probe = Capsule::new(point, 0.00002, 0.00001).ok()?;
         let delta = [0.0, -0.01, 0.0];
         let mut nearest = scene.and_then(|scene| scene.sweep_capsule(&probe, delta));
-        for obstacle in obstacles {
+        for obstacle in probe.sweep_candidates(obstacles, delta) {
             if let Some(hit) = sweep_capsule_aabb(&probe, obstacle, delta)
                 && nearest
                     .as_ref()
