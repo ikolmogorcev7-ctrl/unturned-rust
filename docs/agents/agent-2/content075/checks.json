@@ -1,0 +1,183 @@
+{
+  "task": "CONTENT-075",
+  "base": "df2b003916234b2cf4bb7be30d50368606db04eaf56dcf3f43acd1025963637e",
+  "catalog": {
+    "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+    "independent_samples_sha256": "9e7e47c22bc1b1072ce9fc900d35349821ab9d9cb6f391ca3cc79971616bbdb0",
+    "items": 170
+  },
+  "conditions": {
+    "platform": "Windows x64",
+    "profile": "cargo test",
+    "jobs": 2,
+    "scope": "CPU, std::thread, repeated poll, OS file cache not cleared",
+    "counters": [
+      "authenticated_files",
+      "authenticated_bytes",
+      "json_decodes_including_index"
+    ],
+    "memory": "charged capacities of published allocations, excluding staging, transient buffers, allocator overhead, consumers and GPU"
+  },
+  "baseline_full": {
+    "io": [
+      662,
+      13355910,
+      542
+    ],
+    "retained_bytes": 7261028
+  },
+  "full_check_after": {
+    "io": [
+      662,
+      13355910,
+      542
+    ],
+    "retained_bytes": 7261028,
+    "us": 808454
+  },
+  "sequence": [
+    1931,
+    79,
+    1931
+  ],
+  "single_calls": {
+    "io": [
+      43,
+      3934129,
+      39
+    ],
+    "us": [
+      62661,
+      62022,
+      59716
+    ],
+    "charged_bytes_per_call": [
+      572136,
+      761767,
+      572136
+    ]
+  },
+  "cache": {
+    "budget": 33554432,
+    "index": {
+      "io": [
+        1,
+        324832,
+        1
+      ],
+      "fixed_bytes": 508137,
+      "us": 18094
+    },
+    "cumulative_io": [
+      [
+        13,
+        1301417,
+        12
+      ],
+      [
+        29,
+        2307880,
+        26
+      ],
+      [
+        29,
+        2307880,
+        26
+      ]
+    ],
+    "request_us": [
+      63205,
+      67552,
+      17
+    ],
+    "resident_bytes": [
+      1080201,
+      1841896,
+      1841896
+    ]
+  },
+  "alternating_100": {
+    "single_calls": {
+      "io": [
+        1500,
+        131635600,
+        1350
+      ],
+      "ns": {
+        "p50": 64955900,
+        "p95": 74500500,
+        "max": 120813100,
+        "total": 6558836600
+      }
+    },
+    "warm_worker": {
+      "extra_io": [
+        0,
+        0,
+        0
+      ],
+      "extra_charged_bytes": 0,
+      "ns": {
+        "p50": 2900,
+        "p95": 20700,
+        "max": 60400,
+        "total": 727000
+      }
+    }
+  },
+  "reacquire": {
+    "extra_io": [
+      0,
+      0,
+      0
+    ],
+    "ns": [
+      10000,
+      59600
+    ]
+  },
+  "fresh_workers": {
+    "each_io": [
+      29,
+      2307880,
+      26
+    ],
+    "each_budget": 1841896,
+    "us": [
+      134241,
+      123891
+    ]
+  },
+  "complete_cache": {
+    "io": [
+      662,
+      13355910,
+      542
+    ],
+    "items": 170,
+    "checked_poses": 1247,
+    "evictions": 0,
+    "high_water_bytes": 7771797,
+    "after_trim": 508137
+  },
+  "checks": {
+    "before": 12,
+    "after_synthetic": 17,
+    "after_local": 2,
+    "format": true,
+    "strict_clippy": true,
+    "local_device_tests": false,
+    "policy_cases": 1676
+  },
+  "first_run": {
+    "full_us": 31743787,
+    "sequence_io": [
+      29,
+      2307880,
+      26
+    ],
+    "warm_100_p95_ns": 2400,
+    "poses": 1247,
+    "items": 170
+  }
+}

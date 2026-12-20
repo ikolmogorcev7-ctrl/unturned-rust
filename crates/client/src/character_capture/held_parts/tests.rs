@@ -6,6 +6,10 @@ use std::{
     io::{BufReader, Read},
 };
 
+#[path = "cache/tests.rs"]
+mod cache_tests;
+
+const LOCAL_HELD_HASH: &str = "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f";
 const MODEL: &str = "11111111111111111111111111111111";
 const SHAPE: &str = "22222222222222222222222222222222";
 const SURFACE: &str = "33333333333333333333333333333333";
@@ -115,10 +119,15 @@ impl Fixture {
 }
 impl Package {
     fn load(&self, ids: Option<&[u16]>) -> Result<HeldBank> {
+        let (path, hash) = self.write_index();
+        HeldBank::load(&path, &hash, ids)
+    }
+
+    fn write_index(&self) -> (std::path::PathBuf, String) {
         let path = self.dir.path().join("held.json");
         let bytes = serde_json::to_vec(&self.index).unwrap();
         fs::write(&path, &bytes).unwrap();
-        HeldBank::load(&path, &sha256(&bytes), ids)
+        (path, sha256(&bytes))
     }
 }
 fn close(a: [f32; 3], b: [f32; 3]) {
@@ -653,7 +662,7 @@ fn local_particle_anchor_positions() {
     let path = |k| std::path::PathBuf::from(std::env::var_os(k).unwrap());
     let bank = HeldBank::load(
         &path("GPU061_HELD").join("held.json"),
-        "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+        LOCAL_HELD_HASH,
         None,
     )
     .unwrap();
