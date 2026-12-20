@@ -118,7 +118,7 @@ fn read_cache(
     character::from_bytes(&bytes, expected)
 }
 
-fn open_regular(path: &Path, kind: &str) -> Result<(File, u64), String> {
+pub(crate) fn open_regular(path: &Path, kind: &str) -> Result<(File, u64), String> {
     // Reject ordinary special paths (including FIFOs) before a blocking open;
     // use the actual opened handle for the type and length used by the reader.
     if !path

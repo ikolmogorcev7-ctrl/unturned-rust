@@ -19,6 +19,7 @@ glam.workspace = true
 clap.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2 = "0.10.9"
 png = "0.18"
 cpal = { version = "=0.18.2", default-features = false }
 rtrb = "=0.4.0"
