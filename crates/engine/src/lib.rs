@@ -346,7 +346,7 @@ impl Simulator {
 }
 
 /// Shared arithmetic kernel; no scheduler state, allocation or global RNG.
-fn integrate_body(body: &mut Body, boxes: BoxView<'_>) {
+pub fn integrate_body(body: &mut Body, boxes: BoxView<'_>) {
     body.velocity[1] -= 9.81 * FIXED_DT;
     for (axis, limit) in POSITION_LIMITS.into_iter().enumerate() {
         body.velocity[axis] = body.velocity[axis].clamp(-MAX_SPEED_COMPONENT, MAX_SPEED_COMPONENT);

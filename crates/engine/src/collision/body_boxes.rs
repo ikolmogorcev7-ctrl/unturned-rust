@@ -181,7 +181,6 @@ impl<'a> BoxView<'a> {
     }
 
     #[inline(always)]
-
     pub(crate) fn resolve(
         self,
         position: [f32; 3],
