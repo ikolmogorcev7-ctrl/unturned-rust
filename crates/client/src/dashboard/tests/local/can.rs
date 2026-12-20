@@ -30,6 +30,7 @@ fn local_can_uses_hand_clock_then_consumes_once() {
         p.set_mode(Mode::Closed);
         p.quick.selected = Some(item.id);
         d.sync_equipment(&mut preview, 0, &life).unwrap();
+        preview.wait_for_held_probe();
         assert_eq!(preview.equip_duration(), Some(30));
         d.primary_button(true, &life);
         let mut started = None;
@@ -312,6 +313,7 @@ fn local_steam_use_tracks_the_hand_and_stops_before_warmth_expires() {
     p.set_mode(Mode::Closed);
     p.quick.selected = Some(id);
     d.sync_equipment(&mut preview, 0, &life).unwrap();
+    preview.wait_for_held_probe();
     d.primary_button(true, &life);
     let mut start = None;
     let mut seen = [0usize; 2];

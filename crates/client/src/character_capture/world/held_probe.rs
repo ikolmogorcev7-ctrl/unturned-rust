@@ -2,6 +2,25 @@
 use super::*;
 
 impl Preview {
+    /// The harness compares a particular tick against a recorded pose. Disk
+    /// completion must not advance that tick or perturb the emitter clock.
+    pub(crate) fn wait_for_held_probe(&mut self) {
+        let gear = &mut self.outfit.as_mut().unwrap().gear;
+        let start = std::time::Instant::now();
+        while !gear.poll_held_for_test() {
+            assert!(
+                gear.held_error().is_none(),
+                "held loader: {:?}",
+                gear.held_error()
+            );
+            assert!(
+                start.elapsed() < std::time::Duration::from_secs(60),
+                "timed out loading a held model"
+            );
+            std::thread::yield_now();
+        }
+    }
+
     pub(crate) fn check_can_pose(&self, reference: &[u8], frame: usize, time: f32) -> f32 {
         assert_eq!(self.mesh.overlay_phase().unwrap().1, time);
         let gear = &self.outfit.as_ref().unwrap().gear;
@@ -107,6 +126,7 @@ impl Preview {
                 weapons: [Some((4, 97)), Some((5, 97))],
             };
             assert!(self.set_loadout(loadout, tick, false).unwrap());
+            self.wait_for_held_probe();
             self.sample_pose(tick, 1.).unwrap();
             let outfit = self.outfit.as_mut().unwrap();
             let slot = outfit.gear.selected;
@@ -194,6 +214,7 @@ impl Preview {
             ..Default::default()
         };
         assert!(self.set_loadout(loadout, tick, false).unwrap());
+        self.wait_for_held_probe();
         self.sample_pose(tick + 60, 1.).unwrap();
         let outfit = self.outfit.as_mut().unwrap();
         let slot = outfit.gear.draw_slot();
@@ -346,6 +367,7 @@ impl Preview {
                 ..Default::default()
             };
             assert!(self.set_loadout(loadout, tick, false).unwrap());
+            self.wait_for_held_probe();
             self.sample_pose(tick, 1.).unwrap();
             let active = matches!(id, 1931 | 1938 | 1978);
             self.check_steam_pose(0, active);
@@ -441,6 +463,7 @@ impl Preview {
             ..Default::default()
         };
         assert!(self.set_loadout(loadout, 0, false).unwrap());
+        self.wait_for_held_probe();
         for tick in 0..=180 {
             self.sample_pose(tick, 1.).unwrap();
         }
