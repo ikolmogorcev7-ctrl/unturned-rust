@@ -94,7 +94,7 @@ fn vs_main(
     var raw = Words(a, b, c, d, e, f, g, h);
     if instance == 0u { raw = head; }
     item = unpack(raw);
-    if item.settings.w == -3.0 {
+    if item.settings.w == -3.0 || item.settings.w == -8.0 {
         // Camera::wgsl_matrix and a square viewport. No division on the
         // host, even for an edge crossing the eye. Naga negates Y once.
         let i = min(index,2u);
@@ -254,14 +254,14 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
     let dx = dpdx(input.uv);
     let dy = dpdy(input.uv);
     let pixel = input.position;
-    if item.settings.w == -3.0 {
+    if item.settings.w == -3.0 || item.settings.w == -8.0 {
         var rgb = item.color.rgb;
         // Rigid equipment uses sheet pixels. Legacy solid attachments use (0,0).
         if (item.glyphs[3].w & 0x80000000u) != 0u {
             let held = inspect_sample(input.uv, dx, dy);
             if !held.known || held.clipped { discard; }
             rgb = held.rgba.rgb;
-        } else if item.settings.z < 0.0 && (input.uv.y >= 512.0 || (item.glyphs[4].w & 0xffff0000u) == 0x71ca0000u) {
+        } else if item.settings.z < 0.0 && (input.uv.y >= 512.0 || item.settings.w == -8.0) {
             let sample = textureLoad(atlas, vec2<i32>(input.uv), 0, 0);
             if sample.a < 0.5 { discard; }
             rgb = sample.rgb;
@@ -313,10 +313,10 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
         let opacity = clamp(edge * item.settings.z + 0.5, 0.0, 1.0);
         return vec4<f32>(item.color.rgb, item.color.a * opacity);
     }
-    if item.settings.w == -1.0 || item.settings.w == -2.0 {
+    if item.settings.w == -1.0 || item.settings.w == -2.0 || item.settings.w == -7.0 {
         let uv = sprite_uv(offset_px);
         // ItemTool icons use point sampling. Leave existing artwork filtered.
-        if bitcast<f32>(item.glyphs[0].x) >= 1.0 || (item.glyphs[4].w & 0xffff0000u) == 0x71ca0000u {
+        if bitcast<f32>(item.glyphs[0].x) >= 1.0 || item.settings.w == -7.0 {
             let pos = vec2<i32>(uv * vec2<f32>(textureDimensions(atlas, 0)));
             return textureLoad(atlas, pos, 0, 0) * item.color;
         }

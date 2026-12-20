@@ -4,9 +4,7 @@ use super::{Batch, Clip, Packet, Plan, Result};
 use crate::renderer::catalog::tag;
 use std::ops::Range;
 
-fn mesh(p: &Packet) -> bool {
-    p[11] == (-3f32).to_bits()
-}
+use crate::renderer::portrait_particles::triangle as mesh;
 
 pub(super) struct List<'a> {
     pub items: &'a [Packet],

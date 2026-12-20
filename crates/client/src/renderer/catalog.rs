@@ -24,9 +24,12 @@ pub(super) const VIRTUAL: u32 = 1 << 31;
 // The menu uses integer atlas rectangles. Values beyond its physical
 // dimensions identify page-local icons until the frame is assembled.
 pub(crate) const REGION: u32 = 1 << 16;
-pub(crate) const MARK: u32 = 0x71ca0000;
+// The last packet word is payload for legacy faces, fonts and tiles.
+// Only dedicated shader variants carry a page ID in this word.
+pub(crate) use super::portrait_particles::PAGE_TRIANGLE;
+pub(super) const PAGE_SPRITE: u32 = (-7f32).to_bits();
 pub(super) fn tag(p: &[u32; 32]) -> u16 {
-    if p[31] & 0xffff0000 == MARK && (p[11] == (-1f32).to_bits() || p[11] == (-3f32).to_bits()) {
+    if matches!(p[11], PAGE_SPRITE | PAGE_TRIANGLE) {
         p[31] as u16
     } else {
         0
@@ -151,7 +154,7 @@ impl Stream {
     }
     fn icons(&mut self, items: &mut [[u32; 32]]) {
         for packet in items {
-            if packet[11] == (-1f32).to_bits() && tag(packet) == 0 {
+            if packet[11] == (-1f32).to_bits() {
                 let x = f32::from_bits(packet[12]) * 512.;
                 if (REGION as f32..(REGION * 2) as f32).contains(&x) {
                     let id = (x - REGION as f32) as u16;
@@ -160,7 +163,8 @@ impl Stream {
                         for (dst, n) in packet[12..16].iter_mut().zip([x, y, x + w, y + h]) {
                             *dst = (n as f32 / 512.).to_bits()
                         }
-                        packet[31] = MARK | u32::from(id);
+                        packet[11] = PAGE_SPRITE;
+                        packet[31] = u32::from(id);
                     }
                 }
             }

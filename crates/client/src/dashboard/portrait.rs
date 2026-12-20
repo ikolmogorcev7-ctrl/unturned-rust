@@ -422,7 +422,8 @@ impl Portrait {
                         page: Option<u16>| {
             let mut packet = packet;
             if let Some(id) = page {
-                packet[31] = crate::renderer::catalog::MARK | u32::from(id)
+                packet[11] = crate::renderer::catalog::PAGE_TRIANGLE;
+                packet[31] = u32::from(id)
             }
             if let Some((part, row)) = held {
                 packet[2] = part.material.cutoff.to_bits();

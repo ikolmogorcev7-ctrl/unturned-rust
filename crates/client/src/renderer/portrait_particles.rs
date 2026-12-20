@@ -26,8 +26,9 @@ impl std::fmt::Display for Error {
 }
 impl std::error::Error for Error {}
 
-fn triangle(p: &Packet) -> bool {
-    p[11] == (-3f32).to_bits()
+pub const PAGE_TRIANGLE: u32 = (-8f32).to_bits();
+pub(super) fn triangle(p: &Packet) -> bool {
+    p[11] == (-3f32).to_bits() || p[11] == PAGE_TRIANGLE
 }
 fn square(p: &Packet) -> [u32; 4] {
     [p[0], p[1], p[8], p[9]]

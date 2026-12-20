@@ -24,9 +24,16 @@ fn adjacent_icons_and_inspect_triangles_switch_texture_without_reordering() {
     for (i, id) in [91, 91, 92, 0, 92, 91, 91].into_iter().enumerate() {
         p[i][11] = if i < 4 { -1f32 } else { -3f32 }.to_bits();
         if id != 0 {
-            p[i][31] = crate::renderer::catalog::MARK | id
+            p[i][11] = if i < 4 {
+                (-7f32).to_bits()
+            } else {
+                (-8f32).to_bits()
+            };
+            p[i][31] = id
         }
     }
+    // A legacy packet may have arbitrary data in the last word.
+    p[3][31] = 0x71ca005c;
     let whole = full(p.len());
     let list = List::new(&p, &whole, None, None).unwrap();
     let mut runs = Vec::new();
