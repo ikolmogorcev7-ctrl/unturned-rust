@@ -304,3 +304,48 @@ fn blend_keeps_translation_only_rest_bits_and_tiny_scale_endpoints() {
     assert_eq!(a.blend(b, 1.).unwrap().scale_factor(), b.factor);
     assert!(a.blend(b, 1_f32.next_down()).unwrap().scale_factor()[0] > 0.);
 }
+
+#[test]
+fn shared_sampling_is_independent_and_resets_reused_channels() {
+    let skeleton = rig();
+    let mut clip = BoundClip::bind(
+        skeleton.clone(),
+        6,
+        Loop,
+        vec![track(
+            1,
+            Ty,
+            &[key(0., 0., 0.), key(3., 1., 0.), key(6., 0., 0.)],
+        )],
+    )
+    .unwrap();
+    let mut a = [super::JointDelta::default()];
+    let mut b = a;
+    let other = BoundClip::bind(skeleton.clone(), 6, Once, vec![flat(1, Tz, 19.)]).unwrap();
+    other.sample_into(2, 0.5, &mut a).unwrap();
+    assert_eq!(a[0].translation()[2], 19.);
+    for (tick, alpha) in [(0, 0.), (4, 0.), (6, 1.), (u64::MAX, 0.3)] {
+        let expected = clip.sample(&skeleton, tick, alpha).unwrap().joints[0];
+        let first = clip.sample_into(tick, alpha, &mut a).unwrap();
+        let second = clip.sample_into(1, 0., &mut b).unwrap();
+        assert_eq!(first.joints, [expected]);
+        assert_eq!(second.joints[0].translation(), [0.; 3]);
+    }
+    assert_eq!(
+        clip.sample_into(1, 0., &mut []).unwrap_err(),
+        ClipError::JointCount
+    );
+    assert_eq!(
+        clip.sample_into(1, 0., &mut [super::JointDelta::default(); 2])
+            .unwrap_err(),
+        ClipError::JointCount
+    );
+    assert_eq!(
+        clip.sample_into(1, f32::NAN, &mut a).unwrap_err(),
+        ClipError::Fraction
+    );
+    assert_eq!(
+        clip.sample(&rig(), 1, 0.).unwrap_err(),
+        ClipError::DifferentSkeleton
+    );
+}

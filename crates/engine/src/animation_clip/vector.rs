@@ -115,6 +115,11 @@ impl AttachmentScale {
         Ok(Self { duration, track })
     }
 
+    /// Heap payload retained by the signed scale curve excluding inline fields.
+    pub fn buffer_bytes(&self) -> usize {
+        self.track.keys.capacity() * std::mem::size_of::<VectorKey>()
+    }
+
     pub fn node(&self) -> usize {
         self.track.node
     }

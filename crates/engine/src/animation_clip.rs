@@ -64,6 +64,7 @@ pub enum ClipError {
     VectorConflict(usize, VectorKind),
     VectorRange(usize, VectorKind),
     DifferentSkeleton,
+    JointCount,
     Fraction,
     Curve(CurveError),
     SampleRange { node: usize, channel: Channel },
@@ -94,6 +95,13 @@ fn hermite_basis(a: f32, b: f32, time: f32) -> [f64; 4] {
 #[derive(Debug)]
 pub struct BoundClip {
     skeleton: Arc<Skeleton>,
+    data: Channels,
+    joints: Vec<JointDelta>,
+}
+
+// No per-character cursor or scratch. Sharing a binding never shares a pose.
+#[derive(Debug)]
+struct Channels {
     duration_ticks: u32,
     playback: Playback,
     tracks: Vec<Track>,
@@ -102,7 +110,6 @@ pub struct BoundClip {
     nodes: Vec<usize>,
     // Slot order matches scalars, rotations, then vectors. No graph lookup per sample.
     slots: [u8; MAX_TRACKS],
-    joints: Vec<JointDelta>,
 }
 
 #[derive(Debug)]
@@ -291,42 +298,47 @@ impl BoundClip {
         joints.resize(count, JointDelta::default());
         Ok(Self {
             skeleton,
-            duration_ticks,
-            playback,
-            tracks,
-            rotations,
-            vectors,
-            nodes,
-            slots,
+            data: Channels {
+                duration_ticks,
+                playback,
+                tracks,
+                rotations,
+                vectors,
+                nodes,
+                slots,
+            },
             joints,
         })
     }
 
     pub fn nodes(&self) -> impl Iterator<Item = usize> + '_ {
-        self.nodes.iter().copied()
+        self.data.nodes.iter().copied()
     }
 
     pub fn vectors(&self) -> impl Iterator<Item = (usize, &VectorTrack)> {
-        let start = self.tracks.len() + self.rotations.len();
-        self.vectors
+        let start = self.data.tracks.len() + self.data.rotations.len();
+        self.data
+            .vectors
             .iter()
             .enumerate()
-            .map(move |(i, v)| (usize::from(self.slots[start + i]), v))
+            .map(move |(i, v)| (usize::from(self.data.slots[start + i]), v))
     }
 
     pub fn rotations(&self) -> impl Iterator<Item = (usize, &RotationTrack)> {
-        self.rotations
+        self.data
+            .rotations
             .iter()
             .enumerate()
-            .map(|(i, r)| (usize::from(self.slots[self.tracks.len() + i]), r))
+            .map(|(i, r)| (usize::from(self.data.slots[self.data.tracks.len() + i]), r))
     }
 
     /// The slot associates this channel with a joint in the sampled output.
     pub fn bindings(&self) -> impl Iterator<Item = (usize, &Track)> {
-        self.tracks
+        self.data
+            .tracks
             .iter()
             .enumerate()
-            .map(|(i, t)| (usize::from(self.slots[i]), t))
+            .map(|(i, t)| (usize::from(self.data.slots[i]), t))
     }
 
     pub fn joint_count(&self) -> usize {
@@ -334,21 +346,21 @@ impl BoundClip {
     }
 
     pub fn duration_ticks(&self) -> u32 {
-        self.duration_ticks
+        self.data.duration_ticks
     }
 
     pub fn playback(&self) -> Playback {
-        self.playback
+        self.data.playback
     }
 
     /// Metadata and joint scratch retained by this binding, excluding keys,
     /// the skeleton, inline fields and allocator overhead.
     pub fn buffer_bytes(&self) -> usize {
         self.joints.capacity() * std::mem::size_of::<JointDelta>()
-            + self.tracks.capacity() * std::mem::size_of::<Track>()
-            + self.rotations.capacity() * std::mem::size_of::<RotationTrack>()
-            + self.vectors.capacity() * std::mem::size_of::<VectorTrack>()
-            + self.nodes.capacity() * std::mem::size_of::<usize>()
+            + self.data.tracks.capacity() * std::mem::size_of::<Track>()
+            + self.data.rotations.capacity() * std::mem::size_of::<RotationTrack>()
+            + self.data.vectors.capacity() * std::mem::size_of::<VectorTrack>()
+            + self.data.nodes.capacity() * std::mem::size_of::<usize>()
     }
 
     /// The scratch values are borrowed only after every channel succeeds.
@@ -363,6 +375,34 @@ impl BoundClip {
         if !Arc::ptr_eq(&self.skeleton, skeleton) {
             return Err(ClipError::DifferentSkeleton);
         }
+        self.data.sample(ticks, alpha, &mut self.joints)
+    }
+
+    /// Sample immutable channels into a caller-owned pose in nodes() order.
+    /// No rig is accessed. A consumer must validate the destination rig and
+    /// node mapping when installing the binding. Unbound components are reset
+    /// on each call. After a channel error the scratch contents are unspecified.
+    pub fn sample_into<'a>(
+        &self,
+        ticks: u64,
+        alpha: f32,
+        joints: &'a mut [JointDelta],
+    ) -> Result<Sample<'a>, ClipError> {
+        if joints.len() != self.joint_count() {
+            return Err(ClipError::JointCount);
+        }
+        joints.fill(JointDelta::default());
+        self.data.sample(ticks, alpha, joints)
+    }
+}
+
+impl Channels {
+    fn sample<'a>(
+        &self,
+        ticks: u64,
+        alpha: f32,
+        joints: &'a mut [JointDelta],
+    ) -> Result<Sample<'a>, ClipError> {
         if !(0.0..=1.0).contains(&alpha) {
             return Err(ClipError::Fraction);
         }
@@ -400,25 +440,22 @@ impl BoundClip {
                     channel: t.channel,
                 });
             }
-            self.joints[usize::from(self.slots[i])].values[t.channel as usize] = value;
+            joints[usize::from(self.slots[i])].values[t.channel as usize] = value;
         }
         for (i, rotation) in self.rotations.iter().enumerate() {
             let slot = usize::from(self.slots[self.tracks.len() + i]);
-            self.joints[slot].xyzw = Some(rotation.sample(time_ticks)?);
+            joints[slot].xyzw = Some(rotation.sample(time_ticks)?);
         }
         let start = self.tracks.len() + self.rotations.len();
         for (i, vector) in self.vectors.iter().enumerate() {
-            let joint = &mut self.joints[usize::from(self.slots[start + i])];
+            let joint = &mut joints[usize::from(self.slots[start + i])];
             let value = vector.sample(time_ticks)?;
             match vector.kind {
                 VectorKind::Translation => joint.values[3..].copy_from_slice(&value),
                 VectorKind::Scale => joint.factor = value,
             }
         }
-        Ok(Sample {
-            time_ticks,
-            joints: &self.joints,
-        })
+        Ok(Sample { time_ticks, joints })
     }
 }
 
