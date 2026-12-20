@@ -165,8 +165,19 @@ impl HeldItem {
         tick60: f64,
         out: &mut [[f32; 3]],
     ) -> Result<HeldPose> {
+        self.sample_pose_into(action, tick60, Some(out))
+    }
+
+    /// Rigid pages replace the template's mesh, but still follow the whole
+    /// validated hierarchy, including signed scales and any particle anchor.
+    pub(crate) fn sample_pose_into(
+        &self,
+        action: Action,
+        tick60: f64,
+        out: Option<&mut [[f32; 3]]>,
+    ) -> Result<HeldPose> {
         require(
-            tick60.is_finite() && out.len() == self.vertex_count(),
+            tick60.is_finite() && out.as_ref().is_none_or(|v| v.len() == self.vertex_count()),
             "held sample time or output size",
         )?;
         let mut pose = [Mat4::IDENTITY; NODES];
@@ -196,10 +207,12 @@ impl HeldItem {
                 "held pose range",
             )?;
         }
-        for part in self.parts() {
-            let matrix = pose[usize::from(part.node)];
-            for (dst, src) in out[part.first_vertex..].iter_mut().zip(&part.mesh.vertices) {
-                *dst = matrix.transform_point3((*src).into()).to_array();
+        if let Some(out) = out {
+            for part in self.parts() {
+                let matrix = pose[usize::from(part.node)];
+                for (dst, src) in out[part.first_vertex..].iter_mut().zip(&part.mesh.vertices) {
+                    *dst = matrix.transform_point3((*src).into()).to_array();
+                }
             }
         }
         let particle = self

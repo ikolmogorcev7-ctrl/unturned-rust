@@ -153,6 +153,7 @@ impl Residency {
         &self,
         model: &mut Model,
         phase: Option<(usize, f32)>,
+        paged: bool,
     ) -> Result<HeldPose, Error> {
         let item = self
             .item()
@@ -168,7 +169,11 @@ impl Residency {
             ),
             None => (Action::Rest, 0.),
         };
-        item.sample_pose(role, tick, &mut model.shape.vertices)
+        item.sample_pose_into(
+            role,
+            tick,
+            (!paged).then_some(model.shape.vertices.as_mut_slice()),
+        )
     }
     pub(super) fn reject(&mut self, error: Error) {
         self.active = None;

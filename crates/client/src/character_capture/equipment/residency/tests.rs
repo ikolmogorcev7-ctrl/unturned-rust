@@ -130,6 +130,37 @@ fn warm_selection_is_visible_on_first_sample_and_rejects_wrong_generation() {
 }
 
 #[test]
+fn page_tracks_anchors_without_writing_the_hidden_template() {
+    let (_temp, mut gear) = fixture();
+    choose(&mut gear, 1, 21);
+    let expected = gear.pose.root;
+    let original = gear.models[0].shape.vertices.clone();
+    assert_ne!(expected, glam::Mat4::IDENTITY);
+    let sentinel = [0.25, 0.75, 0.5];
+    gear.models[0].shape.vertices.fill(sentinel);
+    let warm = stats(&gear);
+    for id in [40000, 40001, 40000] {
+        gear.paged[0] = Some(id);
+        gear.select(Some(0)).unwrap();
+        assert!(!gear.held_ready());
+        gear.sample_parts(None).unwrap();
+        assert_eq!(gear.pose.root, expected);
+        assert!(gear.held_ready() && gear.draw_slot().is_none());
+        assert_eq!(gear.models[0].shape.vertices, [sentinel; 3]);
+    }
+    gear.paged[0] = None;
+    gear.select(Some(0)).unwrap();
+    gear.sample_parts(None).unwrap();
+    assert_eq!(gear.models[0].shape.vertices, original);
+    assert_eq!(gear.draw_slot(), Some(10));
+    assert_eq!(stats(&gear).files, warm.files);
+    gear.paged[0] = Some(40002);
+    gear.sample_parts(Some((99, 0.25))).unwrap();
+    assert!(!gear.held_ready() && gear.held_error().is_some());
+    assert!(gear.hand().is_none() && gear.draw_slot().is_none());
+}
+
+#[test]
 fn latest_selection_only_and_clear_while_waiting() {
     let (_temp, mut gear) = fixture();
     gear.select(Some(0)).unwrap();
@@ -293,6 +324,11 @@ fn compare_pose(gear: &mut Gear, item: &HeldItem, role: Action, phase: Option<(u
     assert_eq!(pose.root, gear.pose.root);
     let anchor = |p: crate::held_parts::ParticlePose| (p.hook_from_node, p.rotation);
     assert_eq!(pose.particle.map(anchor), gear.pose.particle.map(anchor));
+    let anchors = item
+        .sample_pose_into(role, phase.map_or(0., |p| f64::from(p.1)), None)
+        .unwrap();
+    assert_eq!(pose.root, anchors.root);
+    assert_eq!(pose.particle.map(anchor), anchors.particle.map(anchor));
 }
 
 fn verify_steam(

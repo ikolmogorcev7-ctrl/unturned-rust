@@ -184,7 +184,7 @@ pub(crate) struct InspectMesh {
     pub uv: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
     pub spine: Affine,
-    pub equipment: Vec<(u16, outfit::Attachment)>,
+    pub equipment: Vec<(u16, super::equipment::InspectPart)>,
     pub hits: Vec<super::equipment::picking::Collider>,
     pub steam: Option<crate::renderer::inspect::InspectSource>,
 }
@@ -253,11 +253,48 @@ impl Preview {
         let slot = control.action_slot(action)?;
         Ok(control.layer.use_held(slot, tick))
     }
+    #[cfg(test)]
+    pub(crate) fn page_probe(
+        &mut self,
+        shapes: &[Option<std::sync::Arc<outfit::Attachment>>; 3],
+        hands: bool,
+    ) -> (bool, Option<glam::Mat4>) {
+        let o = self.outfit.as_mut().unwrap();
+        o.gear.shapes.clone_from(shapes);
+        let poses = o
+            .gear
+            .page_poses(&self.mesh, hands, glam::Mat4::IDENTITY)
+            .unwrap();
+        assert_eq!(poses.requests[0], o.gear.paged[0]);
+        if hands {
+            assert_eq!(poses.requests[1..], [None, None]);
+        }
+        let ready = o.gear.held_ready();
+        assert_eq!(
+            poses.poses[0].map(|(id, _)| id),
+            poses.requests[0].filter(|_| ready)
+        );
+        let _ = o.pose(&self.mesh, hands).unwrap();
+        assert!(o.gear.held_error().is_none());
+        (o.gear.held_ready(), poses.poses[0].map(|(_, m)| m))
+    }
     pub(crate) fn page_ids(&mut self, ids: [Option<u16>; 3]) {
         if let Some(o) = &mut self.outfit {
             o.gear.paged = ids;
         }
     }
+    /// Page I/O and template loading can finish between two draws of the same tick.
+    pub(crate) fn inspect_availability(&self) -> (bool, [Option<u16>; 3]) {
+        let Some(o) = &self.outfit else {
+            return (true, [None; 3]);
+        };
+        let gear = &o.gear;
+        (
+            gear.held_ready(),
+            std::array::from_fn(|i| gear.shapes[i].as_ref().and(gear.paged[i])),
+        )
+    }
+
     pub(crate) fn page_assets(&mut self, r: &crate::renderer::Renderer) {
         if let Some(o) = &mut self.outfit
             && (o.gear.paged.iter().any(Option::is_some)
@@ -276,6 +313,7 @@ impl Preview {
             return Ok(true);
         };
         o.gear.paged = [None; 3];
+        o.gear.shapes = Default::default();
         o.gear.active.weapons = loadout.weapons;
         if o.gear.active.held == loadout.held && !restart {
             return Ok(true);
@@ -798,7 +836,8 @@ impl Preview {
                 )?;
                 clip * glam::Mat4::from_cols_array(&worlds[0].to_cols())
             };
-            renderer.page_poses(o.gear.page_poses(&self.mesh, first, clip_from_mesh)?);
+            let pages = o.gear.page_poses(&self.mesh, first, clip_from_mesh)?;
+            renderer.page_pose_requests(pages.requests, pages.poses);
             if o.gear.has_particles() {
                 o.gear
                     .prepare_particles(first, clip_from_mesh, extent, light)?;

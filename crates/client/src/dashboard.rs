@@ -707,6 +707,14 @@ impl Panel {
     }
 }
 
+#[derive(PartialEq, Eq)]
+struct InspectSample {
+    tick: u64,
+    revision: u64,
+    selected: Option<ItemId>,
+    availability: (bool, [Option<u16>; 3]),
+}
+
 #[derive(Default)]
 pub(crate) struct Dashboard {
     active: Option<Box<(Panel, Font)>>,
@@ -714,7 +722,7 @@ pub(crate) struct Dashboard {
     owns_overlay: bool,
     last_hint: Option<crate::interaction::Hint>,
     primary: medical::Input,
-    inspect_tick: Option<(u64, u64, Option<ItemId>)>,
+    inspect_tick: Option<InspectSample>,
 }
 impl Dashboard {
     pub fn load(
@@ -1016,14 +1024,25 @@ impl Dashboard {
             && p.motion.selected == 0
             && let Some(view) = &mut p.portrait
         {
-            let sample = (tick, p.actor.state.revision(), p.actor.quick.selected);
-            if self.inspect_tick != Some(sample) {
+            let sample = InspectSample {
+                tick,
+                revision: p.actor.state.revision(),
+                selected: p.actor.quick.selected,
+                availability: preview.inspect_availability(),
+            };
+            if self.inspect_tick.as_ref() != Some(&sample) {
                 view.update_pose(preview)?;
                 p.dirty = true;
                 self.inspect_tick = Some(sample);
             }
         } else {
             self.inspect_tick = None;
+            // Keep the final pose throughout the closing slide or tab change.
+            if p.motion.pages[0] == 0.
+                && let Some(view) = &mut p.portrait
+            {
+                view.release_equipment();
+            }
         }
         Ok(())
     }
