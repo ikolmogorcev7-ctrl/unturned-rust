@@ -18,6 +18,9 @@ struct Args {
     boxes: u32,
     #[arg(long, default_value_t=3600, value_parser=clap::value_parser!(u32).range(120..=216000))]
     ticks: u32,
+    /// Recreate the test player at this interval. World tick, bodies and executor survive.
+    #[arg(long, value_parser=clap::value_parser!(u32).range(120..=216000))]
+    renew_every: Option<u32>,
 }
 
 #[derive(Serialize)]
@@ -26,6 +29,10 @@ struct Trial {
     bodies: u32,
     boxes: u32,
     ticks: u32,
+    uses: usize,
+    living_ticks: u32,
+    renewals: u32,
+    renewal_max_ns: u64,
     p50_ns: u64,
     p95_ns: u64,
     p99_ns: u64,
@@ -80,12 +87,25 @@ fn run(
     let mut samples = Vec::with_capacity(args.ticks as usize);
     let mut started = 0;
     let mut checkpoints = 0;
+    let interval = args.renew_every.unwrap_or(args.ticks);
+    let mut living_ticks = 0;
+    let mut renewal_max_ns = 0;
+    let mut renewals = 0;
     for tick in 1..=args.ticks {
+        let local = (tick - 1) % interval + 1;
+        if local == 1 && tick != 1 {
+            let at = Instant::now();
+            game = Session::new(game.into_world(), rules)
+                .map_err(|e| format!("Failed to renew test player at {tick}: {e:?}"))?;
+            renewal_max_ns = renewal_max_ns.max(u64::try_from(at.elapsed().as_nanos())?);
+            renewals += 1;
+        }
         let start = Instant::now();
         let event = game
-            .step(&simulator, tick.into(), input(tick), &scene)
+            .step(&simulator, tick.into(), input(local), &scene)
             .map_err(|e| format!("Rejected command at tick {tick}: {e:?}"))?;
         let elapsed = u64::try_from(start.elapsed().as_nanos())?;
+        living_ticks += u32::from(game.snapshot().vitals.health != 0);
         started += usize::from(event.started);
         if tick > 60 {
             samples.push(elapsed);
@@ -101,8 +121,14 @@ fn run(
             checkpoints += 1;
         }
     }
-    if started != 1 || game.snapshot().revision == 0 || checkpoints != reference.len() {
-        return Err(format!("Incomplete run, {started} uses on {workers} workers").into());
+    let expected = args.ticks.div_ceil(interval) as usize;
+    if started != expected
+        || renewals as usize + 1 != expected
+        || game.snapshot().revision == 0
+        || checkpoints != reference.len()
+        || (args.renew_every.is_some() && living_ticks != args.ticks)
+    {
+        return Err(format!("Incomplete run, {started}/{expected} uses and {living_ticks} living ticks on {workers} workers").into());
     }
     samples.sort_unstable();
     let percentile = |p: usize| samples[(samples.len() * p).div_ceil(100) - 1];
@@ -111,6 +137,10 @@ fn run(
         boxes: args.boxes,
         workers,
         ticks: args.ticks,
+        uses: started,
+        living_ticks,
+        renewals,
+        renewal_max_ns,
         p50_ns: percentile(50),
         p95_ns: percentile(95),
         p99_ns: percentile(99),
@@ -127,6 +157,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
     if u64::from(args.bodies) * u64::from(args.ticks) * 4 > 4_000_000_000 {
         return Err("Work budget exceeded".into());
+    }
+    if args
+        .renew_every
+        .is_some_and(|n| !args.ticks.is_multiple_of(n))
+    {
+        return Err("Supply a whole number of test player lifetimes".into());
     }
     let rules = Scenario::load(include_bytes!("../tests/fixtures/rules.json"))
         .map_err(|e| format!("Fixture error {e:?}"))?;
