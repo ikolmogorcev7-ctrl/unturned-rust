@@ -199,7 +199,10 @@ fn compile_source(source: &str, prefix: &str) {
     for (stage, entry) in [
         (naga::ShaderStage::Vertex, "vs_main"),
         (naga::ShaderStage::Fragment, "fs_main"),
-    ] {
+    ]
+    .into_iter()
+    .chain((prefix.is_empty()).then_some((naga::ShaderStage::Vertex, "vs_body")))
+    {
         let words = naga::back::spv::write_vec(
             &module,
             &info,

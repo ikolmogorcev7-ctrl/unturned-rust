@@ -598,6 +598,7 @@ pub struct Renderer {
     outline: vk::Pipeline,
     ground: Option<Box<ground::GroundGpu>>,
     particles: Option<particles::ParticleGpu>,
+    bodies_pipeline: vk::Pipeline,
     ground_pipeline: vk::Pipeline,
     ground_mask: vk::Pipeline,
     halo: Option<Halo>,
@@ -848,6 +849,7 @@ impl Renderer {
             outline: vk::Pipeline::null(),
             ground: None,
             particles: None,
+            bodies_pipeline: vk::Pipeline::null(),
             ground_pipeline: vk::Pipeline::null(),
             ground_mask: vk::Pipeline::null(),
             halo: None,
@@ -1775,6 +1777,7 @@ impl Renderer {
         mask_pass: Option<vk::RenderPass>,
         instanced: bool,
     ) -> Result<()> {
+        let bodies = key == Program::Bodies;
         let outline = mask_pass.is_some();
         let (vertex, fragment) = self.ctx.programs.pair(&self.ctx.device, key)?;
         // SAFETY: cached modules belong to this device. All layouts and
@@ -1803,7 +1806,7 @@ impl Renderer {
                 vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::VERTEX)
                     .module(vertex)
-                    .name(c"vs_main"),
+                    .name(if bodies { c"vs_body" } else { c"vs_main" }),
                 vk::PipelineShaderStageCreateInfo::default()
                     .stage(vk::ShaderStageFlags::FRAGMENT)
                     .module(fragment)
@@ -1817,7 +1820,11 @@ impl Renderer {
                 },
                 vk::VertexInputBindingDescription {
                     binding: 1,
-                    stride: mem::size_of::<ground::Instance>() as u32,
+                    stride: if bodies {
+                        mem::size_of::<crate::scene::BodyInstance>()
+                    } else {
+                        mem::size_of::<ground::Instance>()
+                    } as u32,
                     input_rate: vk::VertexInputRate::INSTANCE,
                 },
             ];
@@ -1855,7 +1862,11 @@ impl Renderer {
                 vk::VertexInputAttributeDescription {
                     location: 5,
                     binding: 1,
-                    format: vk::Format::R32G32B32A32_SFLOAT,
+                    format: if bodies {
+                        vk::Format::R32G32B32_SFLOAT
+                    } else {
+                        vk::Format::R32G32B32A32_SFLOAT
+                    },
                     offset: 12,
                 },
             ];
@@ -1872,7 +1883,7 @@ impl Renderer {
                 .polygon_mode(vk::PolygonMode::FILL)
                 // All currently imported Standard/Decalable passes use
                 // Back culling. Naga flips clip Y; native front winding is CCW.
-                .cull_mode(if instanced {
+                .cull_mode(if instanced && !bodies {
                     vk::CullModeFlags::NONE
                 } else {
                     vk::CullModeFlags::BACK
@@ -1907,6 +1918,7 @@ impl Renderer {
                 Ok(p) => {
                     match (instanced, outline) {
                         (true, true) => self.ground_mask = p[0],
+                        (true, false) if bodies => self.bodies_pipeline = p[0],
                         (true, false) => self.ground_pipeline = p[0],
                         (false, true) => self.outline = p[0],
                         (false, false) => self.pipeline = p[0],
@@ -1987,10 +1999,10 @@ impl Renderer {
         if self.material.is_some() && geometry.is_some() {
             return Err("Use draw_material for a MaterialScene renderer".into());
         }
-        let static_vertices = geometry.map_or(&[][..], SceneGeometry::static_vertices);
-        let dynamic_vertices = geometry.map_or(&[][..], SceneGeometry::dynamic_vertices);
+        let static_vertices = geometry.map_or(&[][..], SceneGeometry::upload_vertices);
+        let body_instances = geometry.map_or(&[][..], SceneGeometry::body_instances);
         let static_bytes = mem::size_of_val(static_vertices);
-        let dynamic_bytes = mem::size_of_val(dynamic_vertices);
+        let dynamic_bytes = mem::size_of_val(body_instances);
         let bytes = static_bytes
             .checked_add(dynamic_bytes)
             .ok_or("Vertex buffer size overflow")?;
@@ -2012,6 +2024,12 @@ impl Renderer {
                 300.,
             ) * Mat4::look_at_rh(eye, target, Vec3::Y)
         });
+        if !body_instances.is_empty() && self.bodies_pipeline == vk::Pipeline::null() {
+            if self.material.is_some() || static_vertices.len() < crate::scene::BODY_VERTICES {
+                return Err("Missing body prototype".into());
+            }
+            self.create_scene_pipeline(Program::Bodies, None, true)?;
+        }
         let ground_color = if let (Some(_), Some(gpu)) = (geometry, &mut self.ground) {
             let color = gpu.prepare(view_projection);
             if self.ground_pipeline == vk::Pipeline::null() {
@@ -2140,7 +2158,7 @@ impl Renderer {
                 }
                 if dynamic_bytes != 0 {
                     ptr::copy_nonoverlapping(
-                        dynamic_vertices.as_ptr().cast::<u8>(),
+                        body_instances.as_ptr().cast::<u8>(),
                         mapped.cast::<u8>().add(static_bytes),
                         dynamic_bytes,
                     );
@@ -2270,13 +2288,31 @@ impl Renderer {
                 if floor_vertices != 0 {
                     d.cmd_draw(self.command, floor_vertices as u32, 1, 0, 0);
                 }
-                if !dynamic_vertices.is_empty() {
+                if !body_instances.is_empty() {
+                    // Binding 0 still starts at the static vertices. The prototype
+                    // follows the last cullable obstacle. Binding 1 changes each tick.
+                    d.cmd_bind_pipeline(
+                        self.command,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        self.bodies_pipeline,
+                    );
+                    d.cmd_bind_vertex_buffers(
+                        self.command,
+                        1,
+                        &[self.buffer],
+                        &[static_bytes as u64],
+                    );
                     d.cmd_draw(
                         self.command,
-                        dynamic_vertices.len() as u32,
-                        1,
-                        static_vertices.len() as u32,
+                        crate::scene::BODY_VERTICES as u32,
+                        body_instances.len() as u32,
+                        geometry.static_vertices().len() as u32,
                         0,
+                    );
+                    d.cmd_bind_pipeline(
+                        self.command,
+                        vk::PipelineBindPoint::GRAPHICS,
+                        self.pipeline,
                     );
                 }
                 let emit = |range: std::ops::Range<u32>| {
@@ -2635,6 +2671,8 @@ impl Renderer {
             for fb in self.framebuffers.drain(..) {
                 d.destroy_framebuffer(fb, None);
             }
+            d.destroy_pipeline(self.bodies_pipeline, None);
+            self.bodies_pipeline = vk::Pipeline::null();
             d.destroy_pipeline(self.ground_pipeline, None);
             d.destroy_pipeline(self.ground_mask, None);
             self.ground_pipeline = vk::Pipeline::null();

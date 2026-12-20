@@ -92,6 +92,16 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
         mesh["static_uploads"], 1,
         "static geometry must remain resident across frames"
     );
+    let bodies = mesh["body_instances"].as_u64().unwrap();
+    assert!(bodies > 0);
+    assert_eq!(mesh["instance_bytes"], 24 * bodies);
+    assert_eq!(mesh["dynamic_vertices"], 36 * bodies);
+    assert_eq!(
+        mesh["uploaded_vertex_bytes"],
+        (mesh["static_vertices"].as_u64().unwrap() + 36)
+            * report["vertex_stride"].as_u64().unwrap()
+            + mesh["dynamic_uploads"].as_u64().unwrap() * 24 * bodies
+    );
     let uncached_bytes = (mesh["static_vertices"].as_u64().unwrap()
         + mesh["dynamic_vertices"].as_u64().unwrap())
         * report["vertex_stride"].as_u64().unwrap()

@@ -7,6 +7,7 @@ use std::{cell::RefCell, io::Cursor};
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Program {
     Scene,
+    Bodies,
     Ground,
     Outline,
     Overlay,
@@ -33,6 +34,10 @@ impl Program {
         }
         let (vertex, fragment): (&[u8], &[u8]) = match self {
             Self::Scene => code!(""),
+            Self::Bodies => (
+                include_bytes!(concat!(env!("OUT_DIR"), "/vs_body.spv")),
+                code!("").1,
+            ),
             Self::Ground => code!("ground_"),
             Self::Outline => code!("outline_"),
             Self::Overlay => code!("overlay_"),
@@ -119,6 +124,7 @@ pub(super) fn exercise_cache(device: &ash::Device) -> Result<()> {
     let result = (|| -> Result<()> {
         let keys = [
             Program::Scene,
+            Program::Bodies,
             Program::Ground,
             Program::Outline,
             Program::Overlay,
@@ -164,7 +170,11 @@ pub(super) fn exercise_cache(device: &ash::Device) -> Result<()> {
                 return Err("shader handle changed during reuse".into());
             }
         }
-        eprintln!("shader reuse: 100 passes, 1800 vs 18 modules, timings {times:?}");
+        eprintln!(
+            "shader reuse: 100 passes, {} vs {} modules, timings {times:?}",
+            keys.len() * 200,
+            keys.len() * 2
+        );
         Ok(())
     })();
     // SAFETY: no graphics pipeline was submitted and all lookups returned.

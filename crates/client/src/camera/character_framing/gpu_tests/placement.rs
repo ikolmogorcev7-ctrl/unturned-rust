@@ -327,7 +327,7 @@ fn capture_in_worker() {
     let world = world_geometry();
     let static_bytes = std::mem::size_of_val(world.static_vertices()) as u64;
     assert_eq!(world.static_vertices().len(), 9);
-    assert!(world.dynamic_vertices().is_empty());
+    assert!(world.body_instances().is_empty());
     let plan = Arc::new(
         CharacterPlan::new(
             [0x19; 32],

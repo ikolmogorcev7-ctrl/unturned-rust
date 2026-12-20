@@ -9,25 +9,35 @@ pub const FLOOR_VERTICES: usize = 64 * 64 * 6;
 /// Shared CPU/GPU budget for this prototype's one resident vertex buffer.
 pub const VERTEX_BUFFER_BYTES: u64 = 8 * 1024 * 1024;
 
-fn checked_vertex_count(bodies: usize, obstacles: usize) -> Result<usize, &'static str> {
-    let vertices = bodies
-        .checked_add(obstacles)
-        .and_then(|objects| objects.checked_mul(36))
-        .and_then(|vertices| vertices.checked_add(FLOOR_VERTICES))
-        .ok_or("Scene vertex count overflow")?;
-    let bytes = vertices
-        .checked_mul(std::mem::size_of::<Vertex>())
-        .ok_or("Scene vertex byte count overflow")?;
+pub(crate) const BODY_VERTICES: usize = 36;
+
+/// At the end of the static stream, one unit cube stores the original
+/// triangle order and face lighting. Only translation and tint change.
+#[repr(C)]
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BodyInstance {
+    origin: [f32; 3],
+    tint: [f32; 3],
+}
+
+fn storage_bytes(bodies: usize, obstacles: usize) -> Result<usize, &'static str> {
+    let bytes = obstacles
+        .checked_add(1)
+        .and_then(|n| n.checked_mul(BODY_VERTICES))
+        .and_then(|n| n.checked_add(FLOOR_VERTICES))
+        .and_then(|n| n.checked_mul(size_of::<Vertex>()))
+        .and_then(|n| n.checked_add(bodies.checked_mul(size_of::<BodyInstance>())?))
+        .ok_or("Scene buffer size overflow")?;
     if bytes as u64 > VERTEX_BUFFER_BYTES {
         return Err("Scene exceeds the prototype's 8 MiB vertex budget");
     }
-    Ok(vertices)
+    Ok(bytes)
 }
 
 #[derive(Default)]
 pub struct SceneGeometry {
     static_vertices: Vec<Vertex>,
-    dynamic_vertices: Vec<Vertex>,
+    body_instances: Vec<BodyInstance>,
     obstacles: native_engine::Obstacles,
     revision: u64,
     imported: bool,
@@ -137,12 +147,12 @@ impl SceneGeometry {
             if !world.bodies.is_empty() {
                 return Err("Imported preview does not accept demo bodies");
             }
-            self.dynamic_vertices.clear();
+            self.body_instances.clear();
             return Ok(());
         }
         // Check before allocating or modifying the cached scene. A rejected world
         // leaves the previous geometry and its GPU cache revision intact.
-        checked_vertex_count(world.bodies.len(), world.obstacles.len())?;
+        storage_bytes(world.bodies.len(), world.obstacles.len())?;
         if self.revision == 0 || self.obstacles != world.obstacles {
             if self.revision == 0 {
                 append_floor(&mut self.static_vertices);
@@ -154,27 +164,36 @@ impl SceneGeometry {
                 let size = std::array::from_fn(|axis| obstacle.max[axis] - obstacle.min[axis]);
                 cube(&mut self.static_vertices, center, size, [0.42, 0.44, 0.48]);
             }
+            cube(&mut self.static_vertices, [0.; 3], [1.; 3], [1.; 3]);
             self.obstacles.clone_from(&world.obstacles);
             self.revision = NEXT_REVISION.fetch_add(1, Ordering::Relaxed);
             self.static_builds += 1;
         }
-        self.dynamic_vertices.clear();
+        self.body_instances.clear();
         for (i, body) in world.bodies.iter().enumerate() {
             let color = if i % 3 == 0 {
                 [0.55, 0.65, 0.30]
             } else {
                 [0.62, 0.40, 0.22]
             };
-            cube(&mut self.dynamic_vertices, body.position, [1.; 3], color);
+            self.body_instances.push(BodyInstance {
+                origin: body.position,
+                tint: color,
+            });
         }
         self.dynamic_builds += 1;
         Ok(())
     }
+    /// Only scene geometry participates in the static culling fallback.
     pub fn static_vertices(&self) -> &[Vertex] {
+        let template = if self.imported { 0 } else { BODY_VERTICES };
+        &self.static_vertices[..self.static_vertices.len().saturating_sub(template)]
+    }
+    pub fn upload_vertices(&self) -> &[Vertex] {
         &self.static_vertices
     }
-    pub fn dynamic_vertices(&self) -> &[Vertex] {
-        &self.dynamic_vertices
+    pub fn body_instances(&self) -> &[BodyInstance] {
+        &self.body_instances
     }
     pub fn static_revision(&self) -> u64 {
         self.revision
@@ -531,8 +550,17 @@ mod tests {
 
     fn original_order(geometry: &SceneGeometry) -> Vec<Vertex> {
         let mut vertices = geometry.static_vertices[..FLOOR_VERTICES].to_vec();
-        vertices.extend_from_slice(&geometry.dynamic_vertices);
-        vertices.extend_from_slice(&geometry.static_vertices[FLOOR_VERTICES..]);
+        let n = geometry.static_vertices().len();
+        let prototype = &geometry.upload_vertices()[n..];
+        assert_eq!(prototype.len(), BODY_VERTICES);
+        for b in &geometry.body_instances {
+            vertices.extend(prototype.iter().map(|v| Vertex {
+                position: std::array::from_fn(|i| b.origin[i] + v.position[i]),
+                color: std::array::from_fn(|i| b.tint[i] * v.color[i]),
+                ..*v
+            }));
+        }
+        vertices.extend_from_slice(&geometry.static_vertices()[FLOOR_VERTICES..]);
         vertices
     }
 
@@ -570,16 +598,16 @@ mod tests {
         geometry.update(&world).unwrap();
         let revision = geometry.static_revision();
         let static_storage = geometry.static_vertices.as_ptr();
-        let dynamic_storage = geometry.dynamic_vertices.as_ptr();
-        let previous = geometry.dynamic_vertices.clone();
+        let dynamic_storage = geometry.body_instances.as_ptr();
+        let previous = geometry.body_instances.clone();
         world.bodies[0].position[0] += 1.;
         geometry.update(&world).unwrap();
         assert_eq!(geometry.static_revision(), revision);
         assert_eq!(geometry.static_builds, 1);
         assert_eq!(geometry.dynamic_builds, 2);
         assert_eq!(geometry.static_vertices.as_ptr(), static_storage);
-        assert_eq!(geometry.dynamic_vertices.as_ptr(), dynamic_storage);
-        assert_ne!(geometry.dynamic_vertices, previous);
+        assert_eq!(geometry.body_instances.as_ptr(), dynamic_storage);
+        assert_ne!(geometry.body_instances, previous);
     }
 
     #[test]
@@ -595,7 +623,7 @@ mod tests {
         });
         geometry.update(&loaded).unwrap();
         assert_ne!(geometry.static_revision(), previous);
-        assert_eq!(geometry.static_vertices.len(), FLOOR_VERTICES + 36);
+        assert_eq!(geometry.static_vertices().len(), FLOOR_VERTICES + 36);
         assert_eq!(geometry.static_builds, 2);
         let mut replacement = SceneGeometry::default();
         replacement.update(&loaded).unwrap();
@@ -609,13 +637,15 @@ mod tests {
         geometry.update(&world).unwrap();
         let revision = geometry.static_revision();
         let previous_static = geometry.static_vertices.clone();
-        let previous_dynamic = geometry.dynamic_vertices.clone();
+        let previous_dynamic = geometry.body_instances.clone();
         let previous_builds = (geometry.static_builds, geometry.dynamic_builds);
-        let max_objects =
-            (VERTEX_BUFFER_BYTES as usize / std::mem::size_of::<Vertex>() - FLOOR_VERTICES) / 36;
-        assert!(checked_vertex_count(max_objects, 0).is_ok());
-        assert!(checked_vertex_count(max_objects + 1, 0).is_err());
-        assert!(checked_vertex_count(usize::MAX, 1).is_err());
+        let max_objects = (VERTEX_BUFFER_BYTES as usize
+            - storage_bytes(0, world.obstacles.len()).unwrap())
+            / size_of::<BodyInstance>();
+        assert!(storage_bytes(max_objects, world.obstacles.len()).is_ok());
+        assert!(storage_bytes(max_objects + 1, world.obstacles.len()).is_err());
+        assert!(storage_bytes(usize::MAX, 1).is_err());
+        assert!(storage_bytes(1, usize::MAX).is_err());
         world
             .bodies
             .resize(max_objects + 1, world.bodies[0].clone());
@@ -623,11 +653,77 @@ mod tests {
         assert!(geometry.update(&world).is_err());
         assert_eq!(geometry.static_revision(), revision);
         assert_eq!(geometry.static_vertices, previous_static);
-        assert_eq!(geometry.dynamic_vertices, previous_dynamic);
+        assert_eq!(geometry.body_instances, previous_dynamic);
         assert_eq!(
             (geometry.static_builds, geometry.dynamic_builds),
             previous_builds
         );
+    }
+
+    #[test]
+    fn one_template_plus_one_translation_and_tint_per_body() {
+        let mut g = SceneGeometry::default();
+        for n in [0, 1, 16, 4096, 16384] {
+            let w = World::demo(42, n);
+            g.update(&w).unwrap();
+            assert_eq!(g.body_instances().len(), n);
+            assert_eq!(size_of_val(g.body_instances()), n * 24);
+            assert_eq!(
+                g.upload_vertices().len(),
+                g.static_vertices().len() + BODY_VERTICES
+            );
+            assert_eq!(
+                size_of_val(g.upload_vertices()) + size_of_val(g.body_instances()),
+                storage_bytes(n, w.obstacles.len()).unwrap()
+            );
+        }
+    }
+
+    /// The reference builds only dynamic geometry and reuses its Vec.
+    #[test]
+    #[ignore = "manual release comparison of per-frame dynamic data"]
+    fn measure_body_instances() {
+        use std::{hint::black_box, time::Instant};
+        for n in [1, 64, 1024, 4096] {
+            let world = World::demo(42, n);
+            let mut geometry = SceneGeometry::default();
+            geometry.update(&world).unwrap();
+            let mut expanded = Vec::with_capacity(n * BODY_VERTICES);
+            let mut pairs = [Vec::new(), Vec::new()];
+            for trial in 0..202 {
+                for version in [trial % 2, 1 - trial % 2] {
+                    let start = Instant::now();
+                    if version == 0 {
+                        expanded.clear();
+                        for (i, b) in black_box(&world.bodies).iter().enumerate() {
+                            let color = if i % 3 == 0 {
+                                [0.55, 0.65, 0.30]
+                            } else {
+                                [0.62, 0.40, 0.22]
+                            };
+                            cube(&mut expanded, b.position, [1.; 3], color);
+                        }
+                        black_box(expanded.as_slice());
+                    } else {
+                        geometry.update(black_box(&world)).unwrap();
+                        black_box(geometry.body_instances());
+                    }
+                    if trial >= 2 {
+                        pairs[version].push(start.elapsed().as_nanos());
+                    }
+                }
+            }
+            assert_eq!(original_order(&geometry), reference_scene(&world));
+            let times = pairs.map(|mut t| {
+                t.sort_unstable();
+                [t[99], t[189], t[197]]
+            });
+            eprintln!(
+                "bodies={n}, bytes={}/{}, expanded/instance p50 p95 p99 ns={times:?}",
+                size_of_val(expanded.as_slice()),
+                size_of_val(geometry.body_instances())
+            );
+        }
     }
 
     /// Isolates CPU geometry construction; this is not a full-game FPS benchmark.
@@ -651,7 +747,7 @@ mod tests {
         let started = Instant::now();
         for _ in 0..ITERATIONS {
             geometry.update(black_box(&world)).unwrap();
-            black_box(geometry.dynamic_vertices());
+            black_box(geometry.body_instances());
         }
         let cached = started.elapsed();
         println!(
