@@ -5,25 +5,22 @@ use super::{
 use ash::vk;
 use glam::Mat4;
 use std::{mem, ptr};
-pub(super) struct Surface {
+struct Geometry {
     device: ash::Device,
-    pub buffer: vk::Buffer,
+    buffer: vk::Buffer,
     memory: vk::DeviceMemory,
     charge: Option<Charge>,
-    pub image: Textures,
 }
-impl Surface {
-    pub fn upload(r: &Renderer, m: &Meta, p: &Page, allocations: u32) -> Result<Self> {
-        r.allocation_room(3 + allocations)?;
+
+impl Geometry {
+    fn upload(r: &Renderer, p: &Page) -> Result<Self> {
         let ctx = &r.ctx;
-        let image = Textures::interface(ctx, m.width, m.height, p.pixels())?;
         let d = &ctx.device;
         let mut s = Self {
             device: d.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
             charge: None,
-            image,
         };
         let vertices = mem::size_of_val(p.triangles.as_slice());
         let instance = [0f32, 0., 0., 0., 0., 0., 1.];
@@ -64,8 +61,29 @@ impl Surface {
         }
         Ok(s)
     }
+}
+pub(super) struct Surface {
+    geometry: Geometry,
+    pub image: Textures,
+}
+
+impl Surface {
+    pub fn upload(r: &Renderer, m: &Meta, p: &mut Page, allocations: u32) -> Result<Self> {
+        r.allocation_room(3 + allocations)?;
+        // Finish every fallible vertex operation before submitting any copy.
+        // On image failure Geometry is unpublished and can be freed immediately.
+        let geometry = Geometry::upload(r, p)?;
+        p.triangles = Vec::new();
+        let image = Textures::interface(&r.ctx, m.width, m.height, p.pixels())?;
+        Ok(Self { geometry, image })
+    }
+
+    pub fn buffer(&self) -> vk::Buffer {
+        self.geometry.buffer
+    }
+
     pub fn held(&self, r: &Renderer, m: &Meta, vp: Mat4) {
-        let d = &self.device;
+        let d = &self.geometry.device;
         let cmd = r.frame.command;
         let layout = r.pipeline_layout;
         let mut push = [0f32; 20];
@@ -75,7 +93,7 @@ impl Surface {
         // buffers are pinned through completion of this frame.
         unsafe {
             d.cmd_bind_pipeline(cmd, vk::PipelineBindPoint::GRAPHICS, r.ground_pipeline);
-            d.cmd_bind_vertex_buffers(cmd, 0, &[self.buffer; 2], &[0, u64::from(m.count) * 36]);
+            d.cmd_bind_vertex_buffers(cmd, 0, &[self.buffer(); 2], &[0, u64::from(m.count) * 36]);
             d.cmd_bind_descriptor_sets(
                 cmd,
                 vk::PipelineBindPoint::GRAPHICS,
@@ -95,7 +113,7 @@ impl Surface {
         }
     }
 }
-impl Drop for Surface {
+impl Drop for Geometry {
     fn drop(&mut self) {
         // SAFETY: unpublished or retired after the frame fence, before device teardown.
         unsafe {
