@@ -158,5 +158,28 @@
       "validationWarningsAndErrors": 0
     },
     "limitations": "Sync validation required. Check reported queue families. Same-family timeline cannot establish split-family correctness. Full client integration and performance pending."
+  },
+  "firstPrCi": {
+    "head": "655c2f2b31f1102876d31020a772cebd2874946be14240169081f246efd9156d",
+    "run": 50572015875,
+    "linuxJob": 156045981534,
+    "rendererUploadTests": {
+      "graphics_fence_roundtrip": "PASS",
+      "timeline_roundtrip": "PASS",
+      "driver": 104865800,
+      "device": "llvmpipe LLVM 20.1.2 CPU",
+      "graphics": 0,
+      "transfer": null,
+      "observedEach": {
+        "allocationBytes": 896,
+        "images": 6,
+        "bytes": 1200,
+        "pools": 2,
+        "submits": 3,
+        "batches": 3,
+        "validationWarningsAndErrors": 0
+      }
+    },
+    "fullImportedGpu": "19 passed, 1 failed. GPU-003 skipped_maps on first frame. Same failure on foundation 7348f0c without the new module, job 156046708176. Lead changed the assertion in 460cf71."
   }
 }
