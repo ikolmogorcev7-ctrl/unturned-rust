@@ -4,6 +4,31 @@ use crate::scene::SceneGeometry;
 use glam::{DMat4, Mat4};
 use std::ops::Range;
 
+// GPU-074 is staged independently of DeviceContext and renderer call sites.
+#[allow(
+    dead_code,
+    reason = "LOD metadata is supplied by the caller when available"
+)]
+#[path = "culling/levels.rs"]
+pub(crate) mod levels;
+#[allow(
+    dead_code,
+    reason = "GPU-074 renderer integration is staged separately"
+)]
+#[path = "culling/visibility.rs"]
+mod visibility;
+#[allow(
+    unused_imports,
+    reason = "GPU-074 renderer integration is staged separately"
+)]
+pub(crate) use visibility::Visibility;
+#[cfg(test)]
+#[path = "culling/tests.rs"]
+mod frame_tests;
+#[cfg(test)]
+#[path = "culling/probe.rs"]
+mod probe;
+
 pub(super) struct Frustum {
     planes: [Plane; 6],
 }
