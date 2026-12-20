@@ -77,6 +77,11 @@ fn fixture() -> (tempfile::TempDir, Gear) {
     let record = file(root, "held.json", index);
     let generation = record["sha256"].as_str().unwrap().to_owned();
     let mut gear = Gear {
+        by_kind: models
+            .iter()
+            .enumerate()
+            .map(|(i, m)| (m.kind, i))
+            .collect(),
         models,
         draw_slots: vec![10, 11, 12],
         capacity: 3,
@@ -442,13 +447,15 @@ fn verify_residency(expected: &str) {
     let slots = action_slots(&root, &source);
     let slot = |name: &str| -> super::super::Result<_> { Ok(slots[name]) };
     let reference = Motion::bind_with(&mut source, &path, slot, |index, hash, ids| {
-        Ok(crate::held_parts::HeldBank::load(index, hash, Some(ids))?)
+        Ok(crate::held_parts::cache::Seed::reference(index, hash, ids)?)
     })
     .unwrap()
     .unwrap();
-    let before = reference.bank.usage();
-    let headers = Motion::bind(&mut read(), &path, slot).unwrap().unwrap();
-    let after = headers.bank.usage();
+    let before = reference.bank().usage();
+    let headers = Motion::bind(&mut read(), &path, slot, [None; 2])
+        .unwrap()
+        .unwrap();
+    let after = headers.bank().usage();
     assert_eq!(after.files, before.files);
     assert_eq!(after.bytes_read, before.bytes_read);
     assert_eq!(after.clips, before.clips);
@@ -487,7 +494,7 @@ fn verify_residency(expected: &str) {
     let mut seen = BTreeSet::new();
     let mut inspect_bytes = 0;
     for (&id, sections) in &sheet.items {
-        let item = reference.bank.item(id).unwrap();
+        let item = reference.bank().item(id).unwrap();
         assert_eq!(item.parts().len(), sections.len());
         for (src, s) in item.parts().iter().zip(sections) {
             assert_eq!(s.first, src.first_vertex);
@@ -536,7 +543,7 @@ fn verify_residency(expected: &str) {
     );
     assert_eq!(stats(&gear).hits, warm.hits + 100);
     let mut poses = 0;
-    for item in reference.bank.items() {
+    for item in reference.bank().items() {
         choose(&mut gear, item.id, 200);
         compare_pose(&mut gear, item, Action::Rest, None);
         poses += 1;
@@ -566,7 +573,7 @@ fn verify_residency(expected: &str) {
     println!("poses={poses} all {:?}", stats(&gear));
     assert_eq!(poses, 1247);
     assert!(stats(&gear).evictions > 0);
-    verify_steam(&mut gear, &reference.bank, &slots);
+    verify_steam(&mut gear, reference.bank(), &slots);
     // Installation failure must not discard the selected model or change
     // the frame. Pin the wrong level pack to fail after full model checking.
     let mut bad = read();
@@ -667,6 +674,16 @@ fn switch(
 }
 
 fn probe_gear() -> (Gear, BTreeMap<String, (usize, u32)>) {
+    // Default keeps the prefetch-free control. Set only for the paired
+    // comparison of the same first choices, including the installation cost.
+    let hints = if std::env::var_os("NATIVE_PROBE_PREFETCH").is_some() {
+        [Some(1931), Some(79)]
+    } else {
+        [None; 2]
+    };
+    probe_with(hints)
+}
+fn probe_with(hints: [Option<Id>; 2]) -> (Gear, BTreeMap<String, (usize, u32)>) {
     let root = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
     let path = root.join("inventory/equipment.json");
     let bytes = fs::read(&path).unwrap();
@@ -677,7 +694,8 @@ fn probe_gear() -> (Gear, BTreeMap<String, (usize, u32)>) {
     let mut gear = Gear::default();
     println!("probe_begin");
     let start = Instant::now();
-    gear.install(bank, &path, |name| Ok(slots[name])).unwrap();
+    gear.install_with_hints(bank, &path, |name| Ok(slots[name]), hints)
+        .unwrap();
     println!("probe_install {}", start.elapsed().as_micros());
     (gear, slots)
 }
@@ -729,5 +747,162 @@ fn local_frame_switch() {
     }
     for ids in [[13, 14, 95], [337, 15, 13], [14, 79, 1931]] {
         run("burst", &ids);
+    }
+}
+
+// Advance the worker only. No pose or emitter clock ticks during prediction.
+fn drain(gear: &mut Gear) {
+    let motion = gear.motion.as_mut().unwrap();
+    let start = Instant::now();
+    while motion.loader.as_ref().unwrap().busy() {
+        motion.poll();
+        assert!(start.elapsed() < Duration::from_secs(10));
+        std::thread::yield_now()
+    }
+    assert!(motion.terminal.is_none());
+}
+
+#[test]
+fn prediction_keeps_the_hand_and_promotes_a_hit_while_the_worker_is_busy() {
+    let (_temp, mut gear) = fixture();
+    choose(&mut gear, 1, 100);
+    let unchanged = gear.models[0].shape.vertices.clone();
+    gear.prefetch([Some(2), Some(2)]);
+    drain(&mut gear);
+    assert_eq!(gear.hand().unwrap().0.kind, 1);
+    assert_eq!(gear.models[0].shape.vertices, unchanged);
+    let warm = stats(&gear);
+    assert_eq!(warm.misses, 2);
+    gear.prefetch([Some(3), Some(2)]);
+    assert!(
+        gear.motion
+            .as_ref()
+            .unwrap()
+            .loader
+            .as_ref()
+            .unwrap()
+            .busy()
+    );
+    gear.select(Some(1)).unwrap();
+    assert_eq!(gear.motion.as_ref().unwrap().item().unwrap().id, 2);
+    assert!(!gear.held_ready());
+    gear.sample_parts(None).unwrap();
+    assert_eq!(gear.hand().unwrap().0.kind, 2);
+    drain(&mut gear);
+    assert_eq!(stats(&gear).misses, warm.misses + 1);
+    gear.select(Some(2)).unwrap();
+    gear.sample_parts(None).unwrap();
+    assert_eq!(gear.hand().unwrap().0.kind, 3);
+}
+
+#[test]
+fn cancelled_and_failed_hints_cannot_poison_selection_or_spin() {
+    let (temp, mut gear) = fixture();
+    choose(&mut gear, 1, 100);
+    gear.prefetch([Some(2), Some(3)]);
+    gear.prefetch([None, None]);
+    drain(&mut gear);
+    assert_eq!(stats(&gear).misses, 2);
+    let path = temp.path().join(format!("models/{:032x}.json", 3));
+    fs::write(&path, b"broken").unwrap();
+    gear.prefetch([Some(3), Some(999)]);
+    drain(&mut gear);
+    for _ in 0..16 {
+        gear.prefetch([Some(3), Some(999)]);
+        let s = gear.motion.as_ref().unwrap();
+        assert!(!s.loader.as_ref().unwrap().busy());
+        assert!(gear.held_error().is_none() && gear.held_ready());
+        assert_eq!(gear.hand().unwrap().0.kind, 1);
+    }
+    gear.prefetch([None, None]);
+    choose(&mut gear, 2, 101);
+    gear.prefetch([Some(1), None]);
+    gear.motion.as_mut().unwrap().generation = "0".repeat(64);
+    gear.select(Some(0)).unwrap();
+    assert!(gear.held_error().is_some() && gear.hand().is_none());
+}
+
+#[test]
+fn two_holsters_keep_layout_and_hide_only_the_drawn_instance() {
+    let (_temp, mut gear) = fixture();
+    for (i, slot) in [(0, 0), (0, 1), (1, 0)] {
+        let socket = gear.models[i].hand;
+        gear.models[i].parts = None;
+        gear.models[i].stow[slot] = Some(socket);
+        gear.stowed.push((i, slot, socket));
+    }
+    let visible = |g: &Gear| {
+        g.visible_stowed()
+            .map(|(i, s, _)| (i, s))
+            .collect::<Vec<_>>()
+    };
+    gear.active.weapons = [Some((91, 1)), Some((92, 1))];
+    assert_eq!(visible(&gear), [(0, 0), (0, 1)]);
+    gear.active.held = Some((91, 1));
+    assert_eq!(visible(&gear), [(0, 1)]);
+    gear.active.held = Some((92, 1));
+    assert_eq!(visible(&gear), [(0, 0)]);
+    gear.active.held = Some((93, 1));
+    gear.active.weapons[0] = Some((94, 2));
+    assert_eq!(visible(&gear), [(0, 1), (1, 0)]);
+    gear.paged = [Some(401), Some(402), None];
+    let sockets = |first| {
+        gear.holsters(first)
+            .map(|(_, s)| s.is_some())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(sockets(true), [false, false, false]);
+    assert_eq!(sockets(false), [false, true, false]);
+}
+
+#[test]
+#[ignore = "CPU only, registered profile and two independent weapon sockets"]
+fn local_prepared_motion_and_holsters() {
+    for pair in [[1931, 79], [13, 14]] {
+        let (mut gear, slots) = probe_with(pair.map(Some));
+        assert_eq!(gear.models.len(), gear.by_kind.len());
+        for (i, m) in gear.models.iter().enumerate() {
+            assert_eq!(gear.model_index(m.kind), Some(i));
+        }
+        let initial = stats(&gear);
+        assert_eq!(initial.items, 2);
+        gear.active.weapons = [Some((91, 363)), Some((92, 97))];
+        let visible = |g: &Gear| {
+            g.visible_stowed()
+                .map(|(i, s, _)| (g.models[i].kind, s))
+                .collect::<Vec<_>>()
+        };
+        let mut weapons = visible(&gear);
+        weapons.sort_unstable_by_key(|s| s.1);
+        assert_eq!(weapons, [(363, 0), (97, 1)]);
+        for (instance, id) in pair.into_iter().cycle().take(6).enumerate() {
+            let i = gear.model_index(id).unwrap();
+            let held = Some((instance as u32 + 10, id));
+            gear.select_particles(held).unwrap();
+            gear.select(Some(i)).unwrap();
+            gear.active.held = held;
+            assert!(!gear.held_ready());
+            let (action, duration) = slots[&gear.models[i].action];
+            for time in [0., 1., duration as f32] {
+                gear.sample_parts(Some((action, time))).unwrap();
+                assert!(gear.held_ready() && gear.held_error().is_none());
+                assert_eq!(gear.hand().unwrap().0.kind, id);
+                assert!(gear.pose.root.is_finite());
+            }
+            assert_eq!(visible(&gear).len(), 2);
+        }
+        let end = stats(&gear);
+        assert_eq!(
+            (end.files, end.bytes_read, end.decodes, end.misses),
+            (initial.files, initial.bytes_read, initial.decodes, 0)
+        );
+        assert!(end.high_water_bytes <= BUDGET);
+        println!("prepared {pair:?} {end:?}");
+        for (i, weapon) in gear.active.weapons.into_iter().enumerate() {
+            gear.active.held = weapon;
+            let other = visible(&gear);
+            assert_eq!(other.len(), 1);
+            assert_eq!(other[0].1, 1 - i);
+        }
     }
 }

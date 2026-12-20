@@ -2,7 +2,7 @@
 //! insufficient to identify an item action. For example, two Equip clips
 //! can move the arms identically but address different children.
 use super::{Bank, Model, Result};
-use crate::held_parts::{Action, HeldBank, HeldItem, Hook};
+use crate::held_parts::{Action, HeldBank, HeldItem, Hook, cache::Seed};
 use native_engine::inventory::DefinitionId;
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
@@ -31,7 +31,7 @@ impl Parts {
 }
 
 pub(super) struct Motion {
-    pub(super) bank: HeldBank,
+    seed: Seed,
     // No strings, file reads, hierarchy search or allocations while drawing.
     slots: BTreeMap<(DefinitionId, usize), Action>,
 }
@@ -71,6 +71,10 @@ fn check_mesh(model: &Model, item: &HeldItem, compact: bool) -> Result<Option<[u
 }
 
 impl Motion {
+    pub(super) fn bank(&self) -> &HeldBank {
+        self.seed.bank()
+    }
+
     pub(super) fn pack(&self, profile: &Path, pin: &str) -> Result<crate::held_upload::HeldUpload> {
         use crate::{
             character_cpu::{parse_generation, read_input},
@@ -85,7 +89,7 @@ impl Motion {
             Some(parse_generation(pin)?),
         )?;
         Ok(HeldUpload::prepare(
-            &self.bank,
+            self.bank(),
             None,
             512,
             Levels::Packed {
@@ -99,9 +103,10 @@ impl Motion {
         bank: &mut Bank,
         profile: &Path,
         slot: impl Fn(&str) -> Result<(usize, u32)>,
+        hints: [Option<u16>; 2],
     ) -> Result<Option<Self>> {
         Self::bind_with(bank, profile, slot, |path, hash, ids| {
-            Ok(HeldBank::for_install(path, hash, ids)?)
+            Ok(Seed::read(path, hash, ids, hints)?)
         })
     }
 
@@ -109,7 +114,7 @@ impl Motion {
         bank: &mut Bank,
         profile: &Path,
         slot: impl Fn(&str) -> Result<(usize, u32)>,
-        load: impl FnOnce(&Path, &str, &[u16]) -> Result<HeldBank>,
+        load: impl FnOnce(&Path, &str, &[u16]) -> Result<Seed>,
     ) -> Result<Option<Self>> {
         let ids: Vec<_> = bank
             .models
@@ -131,7 +136,7 @@ impl Motion {
         let mut slots = BTreeMap::new();
         for m in &mut bank.models {
             let Some(parts) = &m.parts else { continue };
-            let item = held.item(m.kind).ok_or("Missing moving item")?;
+            let item = held.bank().item(m.kind).ok_or("Missing moving item")?;
             m.compact = check_mesh(m, item, m.uses_bank_mesh(bank.schema)?)?;
             if parts.guid != item.guid
                 || parts.actions.len() > 4
@@ -157,21 +162,17 @@ impl Motion {
                 item.sample(Action::Rest, 0., &mut m.shape.vertices)?;
             }
         }
-        Ok(Some(Self { bank: held, slots }))
+        Ok(Some(Self { seed: held, slots }))
     }
 
     pub(super) fn rest(&self, kind: DefinitionId, out: &mut [[f32; 3]]) -> Result<()> {
-        Ok(self.bank.sample(kind, Action::Rest, 0., out)?)
+        Ok(self.bank().sample(kind, Action::Rest, 0., out)?)
     }
 
-    pub(super) fn into_stream(self, profile: &Path, hash: String) -> super::residency::Residency {
-        // Inspection and upload no longer borrow the installation bank.
-        drop(self.bank);
-        super::residency::Residency::open(
-            profile.with_file_name("held").join("held.json"),
-            hash,
-            self.slots,
-        )
+    pub(super) fn into_stream(self, hash: String) -> Result<super::residency::Residency> {
+        Ok(super::residency::Residency::installed(
+            self.seed, hash, self.slots,
+        )?)
     }
 }
 
@@ -190,13 +191,18 @@ fn local_can_rejects_mismatched_clocks_identity_mesh_and_mount() {
     let resolve = |value: &serde_json::Value, duration, index| {
         let mut bank: Bank = serde_json::from_value(value.clone()).unwrap();
         let equip = bank.models[0].action.clone();
-        Motion::bind(&mut bank, &profile, |name| {
-            Ok(if name == equip {
-                (0, 30)
-            } else {
-                (index, duration)
-            })
-        })
+        Motion::bind(
+            &mut bank,
+            &profile,
+            |name| {
+                Ok(if name == equip {
+                    (0, 30)
+                } else {
+                    (index, duration)
+                })
+            },
+            [None; 2],
+        )
     };
     assert!(resolve(&raw, 322, 1).unwrap().is_some());
     assert!(resolve(&raw, 321, 1).is_err());

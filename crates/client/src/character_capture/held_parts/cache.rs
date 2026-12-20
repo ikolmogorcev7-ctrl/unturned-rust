@@ -2,11 +2,14 @@
 //! An idle owner can reuse a resident entry without a thread round trip.
 //! A Lease pins its model and all reachable parts until dropped.
 //! Keep leases through presentation (including pending frames and portraits).
+#[path = "cache/seed.rs"]
+mod seed;
 use super::{
     Error, HeldBank, HeldItem, Result,
     load::{Budget, Catalog, Pool, RETAINED_LIMIT, allocate},
     manifest::Table,
 };
+pub(crate) use seed::Seed;
 use std::{
     mem::size_of,
     path::{Path, PathBuf},
@@ -83,12 +86,15 @@ impl HeldBank {
                 needed: budget,
             });
         }
-        let mut catalog = Catalog::open(index, sha256)?;
-        let h = &mut catalog.index;
-        h.items.0.sort_unstable_by_key(|i| i.id);
-        let mut entries = allocate(h.items.len())?;
-        entries.resize_with(h.items.len(), || None);
-        let pool = Pool::new(h)?;
+        let catalog = Catalog::open(index, sha256)?;
+        let pool = Pool::new(&catalog.index)?;
+        HeldCache::from_checked(catalog, pool, sha256, budget)
+    }
+}
+impl HeldCache {
+    fn from_checked(catalog: Catalog, pool: Pool, sha256: &str, budget: usize) -> Result<Self> {
+        let mut entries = allocate(catalog.index.items.len())?;
+        entries.resize_with(catalog.index.items.len(), || None);
         let mut cache = HeldCache {
             stats: Stats {
                 budget,

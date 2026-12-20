@@ -90,3 +90,134 @@ fn late_corruption_and_second_lod_are_not_skipped() {
     fs::write(&path, bytes).unwrap();
     assert!(p.install(&[77]).is_err());
 }
+
+// Exercise real authenticated files, not a mock loader. All 512 definitions
+// share one model, a second LOD and a TRS clip but keep individual bindings.
+fn shared_templates(n: u16) -> Package {
+    let mut f = fixture();
+    let mut rows = Vec::new();
+    for id in (1..=n).rev() {
+        let mut item = f.index["items"][0].clone();
+        item["id"] = json!(id);
+        item["guid"] = json!(format!("{id:032x}"));
+        if id % 2 == 0 {
+            item["instance_name"] = json!("Other");
+            item["actions"][0]["bindings"][0] = Value::Null;
+        }
+        rows.push(item);
+    }
+    f.index["items"] = Value::Array(rows);
+    f.write()
+}
+
+#[test]
+fn full_template_limit_transfers_only_predictions_and_never_rereads_index() {
+    use crate::held_parts::cache::{HeldLoader, Seed};
+    let p = shared_templates(512);
+    let (path, hash) = p.write_index();
+    let ids: Vec<_> = (1..=512).rev().collect();
+    let seed = Seed::read(&path, &hash, &ids, [Some(511), Some(512)]).unwrap();
+    let bank = seed.bank();
+    let usage = bank.usage();
+    assert_eq!(
+        (usage.files, usage.clips, usage.models, usage.meshes),
+        (5, 1, 1, 1)
+    );
+    assert_eq!(bank.items().len(), 512);
+    for item in bank.items() {
+        let action = item.action(Action::Use).unwrap();
+        assert_eq!(
+            action.bindings(),
+            [if item.id % 2 == 0 { None } else { Some(0) }]
+        );
+        assert!(Arc::ptr_eq(
+            &action.clip,
+            &bank.items()[0].actions()[0].clip
+        ));
+    }
+    drop(p);
+    let mut io = HeldLoader::from_install(seed, 2 << 20).unwrap();
+    let before = io.idle_stats().unwrap();
+    assert_eq!(before.items, 2);
+    assert!(io.try_resident(1).unwrap().is_none());
+    let mut a = [[0.; 3]; 6];
+    let mut b = a;
+    for (id, dst) in [(511, &mut a), (512, &mut b)] {
+        let lease = io.try_resident(id).unwrap().unwrap();
+        assert_eq!(lease.generation(), hash);
+        lease.item().sample(Action::Use, 1., dst).unwrap();
+    }
+    assert_ne!(a, b);
+    let end = io.idle_stats().unwrap();
+    assert_eq!(
+        (end.files, end.bytes_read, end.decodes),
+        (before.files, before.bytes_read, before.decodes)
+    );
+    assert_eq!((end.misses, end.hits), (0, 2));
+    assert!(end.high_water_bytes <= end.budget);
+    println!("seed512 {usage:?} {end:?}");
+    io.shutdown().unwrap();
+}
+
+#[test]
+fn startup_pressure_releases_less_likely_first_and_checks_unpredicted_dependencies() {
+    use crate::held_parts::cache::{HeldLoader, Seed};
+    let mut p = shared_templates(3);
+    let (path, hash) = p.write_index();
+    let load = |hints, budget| {
+        HeldLoader::from_install(Seed::read(&path, &hash, &[1, 2, 3], hints).unwrap(), budget)
+    };
+    let one = load([Some(3), Some(3)], 2 << 20)
+        .unwrap()
+        .idle_stats()
+        .unwrap();
+    assert_eq!(one.items, 1);
+    let hints = [Some(3), Some(1)];
+    let mut limited = load(hints, one.resident_bytes).unwrap();
+    assert!(limited.try_resident(1).unwrap().is_none());
+    assert!(limited.try_resident(3).unwrap().is_some());
+    assert_eq!(
+        limited.idle_stats().unwrap().resident_bytes,
+        one.resident_bytes
+    );
+    let empty = load(hints, one.fixed_bytes).unwrap().idle_stats().unwrap();
+    assert_eq!((empty.items, empty.high_water_bytes), (0, one.fixed_bytes));
+    assert!(matches!(
+        load(hints, one.fixed_bytes - 1),
+        Err(Error::CacheBudget { .. })
+    ));
+    assert!(Seed::read(&path, &hash, &[1, 2, 1], hints).is_err());
+    assert!(Seed::read(&path, &hash, &[1, 2, 4], hints).is_err());
+    p.index["items"][1]["actions"][0]["bindings"][0] = json!(0);
+    let (path, hash) = p.write_index();
+    assert!(Seed::read(&path, &hash, &[1, 2, 3], hints).is_err());
+    assert!(shared_templates(513).load(None).is_err());
+}
+
+#[test]
+fn a_cold_clip_never_inherits_a_header_in_the_playback_pool() {
+    use crate::held_parts::cache::{HeldLoader, Reply, Seed};
+    let p = fixture().write();
+    let (path, hash) = p.write_index();
+    let reference = Seed::reference(&path, &hash, &[77]).unwrap();
+    let seed = Seed::read(&path, &hash, &[77], [None, Some(500)]).unwrap();
+    assert!(seed.bank().usage().retained_bytes < reference.bank().usage().retained_bytes);
+    let mut io = HeldLoader::from_install(seed, 2 << 20).unwrap();
+    // The dependency files are available but reopening the index would fail.
+    fs::write(&path, b"invalid").unwrap();
+    assert_eq!(io.idle_stats().unwrap().items, 0);
+    io.try_request(77).unwrap();
+    let start = std::time::Instant::now();
+    loop {
+        if let Some(reply) = io.poll().unwrap() {
+            let Reply::Ready(l, stats) = reply else {
+                panic!("expected a model")
+            };
+            assert_eq!(stats.files, 5);
+            l.item().sample(Action::Use, 2., &mut [[0.; 3]; 6]).unwrap();
+            break;
+        }
+        assert!(start.elapsed() < std::time::Duration::from_secs(10));
+        std::thread::yield_now()
+    }
+}

@@ -177,6 +177,7 @@ impl HeldBank {
 
     /// Check all selected dependencies and bindings, keeping only Rest
     /// available for sampling. Animated poses require a playback lease.
+    #[cfg(test)]
     pub(crate) fn for_install(index: &Path, sha256: &str, ids: &[u16]) -> Result<Self> {
         load::load(index, sha256, Some(ids), Mode::Install)
     }

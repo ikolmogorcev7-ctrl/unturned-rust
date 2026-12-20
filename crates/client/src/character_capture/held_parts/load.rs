@@ -164,6 +164,7 @@ fn preflight(h: &Index, index_len: usize) -> Result<()> {
             "held surface",
         )?;
     }
+    let mut guids = allocate(h.items.len())?;
     for (i, item) in h.items.iter().enumerate() {
         require(
             item.id != 0
@@ -173,11 +174,10 @@ fn preflight(h: &Index, index_len: usize) -> Result<()> {
                 && label(&item.instance_name)
                 && hex(&item.animation_source, 32)
                 && h.models.find(&item.model).is_some()
-                && !h.items[..i]
-                    .iter()
-                    .any(|q| q.id == item.id || q.guid == item.guid),
+                && (i == 0 || h.items[i - 1].id != item.id),
             "held identity",
         )?;
+        guids.push(item.guid.as_str());
         pid(&item.animation_path_id)?;
         for (j, a) in item.actions.iter().enumerate() {
             require(
@@ -192,7 +192,8 @@ fn preflight(h: &Index, index_len: usize) -> Result<()> {
             )?;
         }
     }
-    Ok(())
+    guids.sort_unstable();
+    require(!guids.windows(2).any(|p| p[0] == p[1]), "held identity")
 }
 fn metadata(path: &Path, dir: bool) -> Result<fs::Metadata> {
     let meta = fs::symlink_metadata(path)?;
@@ -269,8 +270,9 @@ impl Catalog {
             .map_err(|_| Error::Invalid("held index size"))?;
         let mut usage = Usage::default();
         let bytes = authenticated(path, len, hash, &mut usage)?;
-        let index = serde_json::from_slice(&bytes)?;
+        let mut index: Index = serde_json::from_slice(&bytes)?;
         drop(bytes);
+        index.items.0.sort_unstable_by_key(|i| i.id);
         preflight(&index, len)?;
         let root = path
             .canonicalize()?
@@ -398,35 +400,55 @@ fn used<T>(cache: &[Option<T>]) -> usize {
 }
 
 pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>, mode: Mode) -> Result<HeldBank> {
+    Ok(graph(index, hash, ids, mode, [None; 2])?.0)
+}
+
+/// Retain the checked index and its unique dependency slots for the streaming
+/// handoff. Ordinary callers drop these two values when returning the bank.
+pub(super) fn graph(
+    index: &Path,
+    hash: &str,
+    ids: Option<&[u16]>,
+    mode: Mode,
+    hints: [Option<u16>; 2],
+) -> Result<(HeldBank, Catalog, Pool)> {
     if let Some(ids) = ids {
         require(
-            !ids.is_empty()
-                && ids.len() <= manifest::ITEMS
-                && ids.iter().enumerate().all(|(j, x)| !ids[..j].contains(x)),
+            !ids.is_empty() && ids.len() <= manifest::ITEMS,
             "held selection",
         )?;
     }
     let catalog = Catalog::open(index, hash)?;
     let h = &catalog.index;
+    let mut selected = allocate(ids.map_or(h.items.len(), <[u16]>::len))?;
     if let Some(ids) = ids {
         for &id in ids {
-            if !h.items.iter().any(|i| i.id == id) {
-                return Err(Error::MissingItem(id));
-            }
+            let at = h
+                .items
+                .binary_search_by_key(&id, |item| item.id)
+                .map_err(|_| Error::MissingItem(id))?;
+            selected.push(at);
         }
+        selected.sort_unstable();
+        require(!selected.windows(2).any(|p| p[0] == p[1]), "held selection")?;
+    } else {
+        selected.extend(0..h.items.len());
     }
     let mut pool = Pool::new(h)?;
     let mut l = pool.loader(&catalog);
-    l.mode = mode;
     l.usage = catalog.usage;
     l.budget.charge(size_of::<HeldBank>())?;
-    let mut items = l.budget.reserve(ids.map_or(h.items.len(), <[u16]>::len))?;
-    for i in h
-        .items
-        .iter()
-        .filter(|i| ids.is_none_or(|s| s.contains(&i.id)))
-    {
-        items.push(l.item(i)?);
+    let mut items = l.budget.reserve(selected.len())?;
+    // Visit hints first. Shared clips must enter the pool with keys even
+    // when an unhinted model has a smaller ID. Always bind each model anew.
+    for warm in [true, false] {
+        l.mode = if warm { Mode::Playback } else { mode };
+        for &idx in &selected {
+            let item = &h.items[idx];
+            if hints.contains(&Some(item.id)) == warm {
+                items.push(l.item(item)?);
+            }
+        }
     }
     items.sort_unstable_by_key(|i| i.id);
     let mut usage = l.usage;
@@ -446,7 +468,7 @@ pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>, mode: Mode) ->
             "orphan held resource",
         )?;
     }
-    Ok(HeldBank { items, usage })
+    Ok((HeldBank { items, usage }, catalog, pool))
 }
 
 #[test]
