@@ -3,7 +3,6 @@
 //! on static geometry, so disjoint falls can run independently.
 use super::{Body, DropWorld, Fall, ItemId, Shape, Vec3};
 use crate::{Aabb, Simulator, inventory::MAX_LOCAL_ITEMS};
-use rayon::prelude::*;
 use std::collections::{BTreeMap, VecDeque};
 
 const PARALLEL_MIN: usize = 96;
@@ -207,14 +206,9 @@ impl Dynamics {
         if n == 0 {
             return 0;
         }
-        if let Some(sim) = simulator.filter(|s| n >= PARALLEL_MIN && s.workers() > 1) {
-            let active = &mut self.active;
-            sim.pool.install(|| {
-                active
-                    .par_iter_mut()
-                    .with_min_len(16)
-                    .for_each(|m| m.advance(world))
-            });
+        if let Some(sim) = simulator {
+            sim.executor()
+                .for_each_indexed(&mut self.active, PARALLEL_MIN, 16, |_, m| m.advance(world));
         } else {
             for m in &mut self.active {
                 m.advance(world);

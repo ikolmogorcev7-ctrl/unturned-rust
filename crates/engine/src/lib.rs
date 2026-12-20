@@ -20,11 +20,13 @@ pub mod rig;
 pub mod simulation;
 pub mod stance;
 pub mod terrain;
+pub mod workers;
 pub use collision::{BoxSource, BoxView, Capsule, CollisionError, Obstacles};
 pub use player::{
     PLAYER_EYE_HEIGHT, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput, StanceChange,
 };
 pub use stance::PlayerStance;
+pub use workers::Workers;
 
 pub const WORLD_SIZE: u8 = 64;
 pub const REGION_SIZE: f32 = 128.0;
@@ -280,28 +282,24 @@ impl World {
 }
 
 pub struct Simulator {
-    pool: rayon::ThreadPool,
+    pool: Workers,
 }
 
 impl Simulator {
     /// Each simulator owns its OS worker pool; it does not use Rayon global state.
     pub fn new(workers: usize) -> Result<Self, rayon::ThreadPoolBuildError> {
-        // Rayon interprets zero as automatic. Resolve it explicitly for reporting.
-        let workers = if workers == 0 {
-            std::thread::available_parallelism().map_or(1, usize::from)
-        } else {
-            workers
-        };
         Ok(Self {
-            pool: rayon::ThreadPoolBuilder::new()
-                .num_threads(workers)
-                .thread_name(|index| format!("simulation-{index}"))
-                .build()?,
+            pool: Workers::new(workers)?,
         })
     }
 
     pub fn workers(&self) -> usize {
-        self.pool.current_num_threads()
+        self.pool.count()
+    }
+
+    /// Reuse these workers for the next independent phase after simulation.
+    pub fn executor(&self) -> &Workers {
+        &self.pool
     }
 
     /// Exactly one 60 Hz simulation tick. Bodies do not collide with each other.
@@ -337,12 +335,8 @@ impl Simulator {
                 integrate_body(body, boxes);
             }
         };
-        if world.bodies.len() <= 64 || self.workers() == 1 {
-            world.bodies.iter_mut().for_each(advance);
-        } else {
-            self.pool
-                .install(|| world.bodies.par_iter_mut().for_each(advance));
-        }
+        self.pool
+            .for_each_indexed(&mut world.bodies, 65, 1, |_, body| advance(body));
         world.tick += 1;
     }
 
