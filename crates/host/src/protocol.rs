@@ -1,0 +1,108 @@
+//! The wire format carries control inputs, never authoritative item grants,
+//! damage, tick rates, filesystem paths or transforms. Local, single-peer mode.
+use native_engine::simulation::{Command, Snapshot};
+use serde::{Deserialize, Serialize};
+
+pub const VERSION: u16 = 1;
+pub const DATAGRAM: usize = 1200;
+pub const WINDOW: usize = 8;
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Input {
+    pub version: u16,
+    pub tick: u64,
+    pub command: Command,
+}
+
+impl Input {
+    pub fn decode(bytes: &[u8]) -> Option<Self> {
+        if bytes.len() > DATAGRAM {
+            return None;
+        }
+        let input: Self = serde_json::from_slice(bytes).ok()?;
+        (input.version == VERSION && input.tick != 0 && input.command.valid()).then_some(input)
+    }
+}
+
+#[derive(Serialize)]
+pub struct State<'a> {
+    pub version: u16,
+    pub snapshot: &'a Snapshot,
+}
+impl<'a> State<'a> {
+    pub fn encode(snapshot: &'a Snapshot, out: &mut [u8; DATAGRAM]) -> std::io::Result<usize> {
+        let mut cursor = std::io::Cursor::new(&mut out[..]);
+        serde_json::to_writer(
+            &mut cursor,
+            &Self {
+                version: VERSION,
+                snapshot,
+            },
+        )?;
+        Ok(cursor.position() as usize)
+    }
+}
+
+#[derive(Default)]
+pub struct Inbox([Option<Input>; WINDOW]);
+impl Inbox {
+    /// First accepted command wins. A sender cannot overwrite a pending tick.
+    pub fn push(&mut self, now: u64, input: Input) -> bool {
+        if input.tick <= now
+            || input.tick - now > WINDOW as u64
+            || input.version != VERSION
+            || !input.command.valid()
+        {
+            return false;
+        }
+        let slot = &mut self.0[input.tick as usize % WINDOW];
+        if slot.is_some_and(|old| old.tick > now) {
+            return false;
+        }
+        *slot = Some(input);
+        true
+    }
+    pub fn take(&mut self, tick: u64) -> Command {
+        let slot = &mut self.0[tick as usize % WINDOW];
+        if slot.is_some_and(|p| p.tick == tick)
+            && let Some(input) = slot.take()
+        {
+            return input.command;
+        }
+        Command::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn wire_is_bounded_and_cannot_overwrite_authority() {
+        for bytes in [
+            br#"{"version":1,"tick":1,"command":{"food":100}}"#.as_slice(),
+            br#"{"version":1,"tick":1,"command":{"slot":10}}"#,
+            br#"{"version":1,"tick":1,"command":{"yaw":-32768}}"#,
+            br#"{"version":2,"tick":1,"command":{}}"#,
+            br#"{"version":1,"tick":18446744073709551616,"command":{}}"#,
+            br#"{"version":1,"tick":5,"tick":5,"command":{}}"#,
+            &[0; DATAGRAM + 1],
+        ] {
+            assert!(Input::decode(bytes).is_none())
+        }
+        let p = Input::decode(br#"{"version":1,"tick":5,"command":{"jump":true}}"#).unwrap();
+        let mut q = Inbox::default();
+        assert!(q.push(4, p));
+        assert!(!q.push(
+            4,
+            Input {
+                command: Command::default(),
+                ..p
+            }
+        ));
+        assert!(!q.push(4, Input { tick: 13, ..p }));
+        assert!(q.take(5).jump);
+        assert!(!q.push(5, p));
+        assert!(!q.take(5).jump);
+        assert!(!q.push(u64::MAX, p));
+    }
+}

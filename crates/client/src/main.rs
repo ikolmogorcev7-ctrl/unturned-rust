@@ -499,7 +499,7 @@ fn duration_summary(samples: &[f64]) -> (Option<f64>, Option<f64>) {
 
 fn finish(
     args: &Args,
-    world: &World,
+    world: World,
     simulator: &Simulator,
     outcome: RunOutcome<'_>,
 ) -> Result<(), Box<dyn Error>> {
@@ -571,7 +571,9 @@ fn finish(
         return Err("Vulkan validation reported errors".into());
     }
     if let Some(path) = &args.save {
-        std::fs::write(path, world.to_json()?)?;
+        let mut writer = native_host::save::Writer::default();
+        writer.submit(path.clone(), world)?;
+        writer.finish()?;
     }
     Ok(())
 }
@@ -1447,7 +1449,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             .collect();
         world
     } else if let Some(path) = &args.load {
-        World::from_json(&std::fs::read_to_string(path)?)?
+        native_host::save::load(path)?
     } else {
         World::demo(42, 64)
     };
@@ -1457,7 +1459,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         for _ in 0..args.ticks {
             simulator.step(&mut world);
         }
-        return finish(&args, &world, &simulator, RunOutcome::default());
+        return finish(&args, world, &simulator, RunOutcome::default());
     }
     if args.load.is_none() && imported_scene.is_none() {
         for (min, max) in [
@@ -1666,7 +1668,7 @@ fn run() -> Result<(), Box<dyn Error>> {
     let player_report = app.player_report();
     finish(
         &app.args,
-        &app.world,
+        app.world,
         &app.simulator,
         RunOutcome {
             frames: app.frames,

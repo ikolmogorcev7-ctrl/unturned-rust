@@ -111,6 +111,9 @@ impl Session {
     pub fn actor(&self) -> &Actor {
         &self.actor
     }
+    pub fn into_world(self) -> World {
+        self.world
+    }
     pub fn world(&self) -> &World {
         &self.world
     }
