@@ -1,0 +1,532 @@
+//! A generation owns one checked index. Only the loader thread mutates its
+//! resident set. A Lease pins its model and all reachable parts until dropped.
+//! Keep leases through presentation (including pending frames and portraits).
+use super::{
+    Error, HeldBank, HeldItem, Result,
+    load::{Budget, Catalog, Pool, RETAINED_LIMIT, allocate},
+    manifest::Table,
+};
+use std::{
+    mem::size_of,
+    path::{Path, PathBuf},
+    sync::{
+        Arc,
+        mpsc::{self, Receiver, SyncSender, TryRecvError, TrySendError},
+    },
+    thread::{self, JoinHandle},
+};
+
+#[derive(Clone)]
+pub struct Lease {
+    item: Arc<HeldItem>,
+    generation: Arc<str>,
+}
+impl Lease {
+    pub fn item(&self) -> &HeldItem {
+        &self.item
+    }
+    pub fn generation(&self) -> &str {
+        &self.generation
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Stats {
+    pub budget: usize,
+    /// Catalog, generation key and preallocated lookup tables.
+    pub fixed_bytes: usize,
+    /// Fixed bytes plus unique resident allocations. Excludes temporary
+    /// decoding, worker stack, allocator headers and consumer-owned outputs.
+    pub resident_bytes: usize,
+    pub high_water_bytes: usize,
+    pub items: usize,
+    pub pinned: usize,
+    pub hits: u64,
+    pub misses: u64,
+    pub evictions: u64,
+    /// Successfully authenticated files (including the index).
+    pub files: u64,
+    pub bytes_read: u64,
+    /// JSON decode attempts, including the index. Raw RGBA needs no decoder.
+    pub decodes: u64,
+}
+
+struct Entry {
+    item: Arc<HeldItem>,
+    last: u64,
+}
+
+pub struct HeldCache {
+    catalog: Catalog,
+    pool: Pool,
+    entries: Vec<Option<Entry>>,
+    generation: Arc<str>,
+    stats: Stats,
+    clock: u64,
+}
+
+impl HeldBank {
+    /// Synchronous construction for tools and the worker only. As with load,
+    /// the package root must be stable and the digest from a trusted source.
+    pub fn open_cache(index: &Path, sha256: &str, budget: usize) -> Result<HeldCache> {
+        if budget > RETAINED_LIMIT {
+            return Err(Error::CacheBudget {
+                limit: RETAINED_LIMIT,
+                needed: budget,
+            });
+        }
+        let mut catalog = Catalog::open(index, sha256)?;
+        let h = &mut catalog.index;
+        h.items.0.sort_unstable_by_key(|i| i.id);
+        let mut entries = allocate(h.items.len())?;
+        entries.resize_with(h.items.len(), || None);
+        let pool = Pool::new(h)?;
+        let mut cache = HeldCache {
+            stats: Stats {
+                budget,
+                files: 1,
+                decodes: 1,
+                bytes_read: catalog.usage.bytes_read as u64,
+                ..Stats::default()
+            },
+            catalog,
+            pool,
+            entries,
+            generation: Arc::from(sha256),
+            clock: 0,
+        };
+        let fixed = cache.fixed_cost()?;
+        cache.stats.fixed_bytes = fixed;
+        cache.publish(fixed);
+        Ok(cache)
+    }
+}
+
+const ARC_HEADER: usize = 2 * size_of::<usize>();
+fn table_cost<T>(b: &mut Budget, t: &Table<T>, fields: impl Fn(&T) -> usize) -> Result<()> {
+    b.vec(&t.0)?;
+    for (key, value) in &t.0 {
+        b.charge(key.capacity() + fields(value))?;
+    }
+    Ok(())
+}
+fn optional(s: &Option<String>) -> usize {
+    s.as_ref().map_or(0, String::capacity)
+}
+fn capacity<T>(v: &Vec<T>) -> usize {
+    v.capacity() * size_of::<T>()
+}
+
+impl HeldCache {
+    // All lengths here are bounded by the authenticated index, manifest
+    // limits and decoder caps. Account spare capacity, not serialized length.
+    fn fixed_cost(&self) -> Result<usize> {
+        let mut b = Budget(0, Some(self.stats.budget));
+        b.charge(
+            size_of::<Self>() + ARC_HEADER + self.generation.len() + self.catalog.root.capacity(),
+        )?;
+        let p = &self.pool;
+        b.vec(&self.entries)?;
+        b.vec(&p.meshes)?;
+        b.vec(&p.materials)?;
+        b.vec(&p.textures)?;
+        b.vec(&p.models)?;
+        b.vec(&p.clips)?;
+        let h = &self.catalog.index;
+        b.charge(h.catalog_sha256.capacity())?;
+        b.vec(&h.items.0)?;
+        for i in h.items.iter() {
+            for field in [
+                &i.guid,
+                &i.r#type,
+                &i.kind,
+                &i.model,
+                &i.instance_name,
+                &i.animation_source,
+                &i.animation_path_id,
+            ] {
+                b.charge(field.capacity())?;
+            }
+            b.vec(&i.actions.0)?;
+            for a in i.actions.iter() {
+                b.charge(a.clip.capacity())?;
+                b.vec(&a.bindings.0)?;
+            }
+        }
+        for t in [&h.models, &h.meshes, &h.clips] {
+            table_cost(&mut b, t, |x| {
+                x.file.capacity()
+                    + x.sha256.capacity()
+                    + x.source_sha256.capacity()
+                    + optional(&x.guid)
+                    + optional(&x.path_id)
+            })?;
+        }
+        table_cost(&mut b, &h.textures, |x| {
+            x.file.capacity() + x.sha256.capacity() + x.source_sha256.capacity()
+        })?;
+        table_cost(&mut b, &h.materials, |x| {
+            x.shader.capacity()
+                + x.source_sha256.capacity()
+                + optional(&x.texture)
+                + x.forward.as_ref().map_or(0, |f| {
+                    f.shader_id.capacity()
+                        + f.shader_sha256.capacity()
+                        + f.keywords[0].capacity()
+                        + f.source_sha256.capacity()
+                })
+        })?;
+        Ok(b.0)
+    }
+    pub fn generation(&self) -> &str {
+        &self.generation
+    }
+    pub fn stats(&self) -> Stats {
+        Stats {
+            pinned: self
+                .entries
+                .iter()
+                .flatten()
+                .filter(|e| Arc::strong_count(&e.item) > 1)
+                .count(),
+            ..self.stats
+        }
+    }
+    fn publish(&mut self, bytes: usize) {
+        self.stats.resident_bytes = bytes;
+        self.stats.high_water_bytes = self.stats.high_water_bytes.max(bytes);
+    }
+
+    /// Synchronous, including potentially slow disk access. Use HeldLoader
+    /// from a frame loop. Failure never replaces a leased definition.
+    pub fn request(&mut self, id: u16) -> Result<Lease> {
+        let i = self
+            .catalog
+            .index
+            .items
+            .binary_search_by_key(&id, |x| x.id)
+            .map_err(|_| Error::MissingItem(id))?;
+        self.clock = self
+            .clock
+            .checked_add(1)
+            .ok_or(Error::Invalid("held request sequence exhausted"))?;
+        if let Some(e) = &mut self.entries[i] {
+            e.last = self.clock;
+            self.stats.hits = self.stats.hits.saturating_add(1);
+            return Ok(Lease {
+                item: e.item.clone(),
+                generation: self.generation.clone(),
+            });
+        }
+        self.stats.misses = self.stats.misses.saturating_add(1);
+        // Keep the last working set until a validated replacement exists.
+        // Staging is bounded independently by the same byte ceiling minus
+        // fixed storage. Loader borrows the tables, it never clones the index.
+        let mut l = self.pool.loader(&self.catalog);
+        l.budget = Budget(self.stats.fixed_bytes, Some(self.stats.budget));
+        let result = l
+            .item(&self.catalog.index.items[i])
+            .and_then(|item| l.budget.shared(item));
+        self.stats.files = self.stats.files.saturating_add(l.usage.files as u64);
+        self.stats.bytes_read = self
+            .stats
+            .bytes_read
+            .saturating_add(l.usage.bytes_read as u64);
+        self.stats.decodes = self.stats.decodes.saturating_add(l.decodes as u64);
+        let added = l.budget.0 - self.stats.fixed_bytes;
+        let item = match result {
+            Ok(item) => item,
+            Err(e) => {
+                // Also discard dependencies inserted before a failed check.
+                self.sweep();
+                return Err(e);
+            }
+        };
+        let mut needed = self.stats.resident_bytes.saturating_add(added);
+        if needed > self.stats.budget {
+            // The candidate holds strong references while we sweep. LOD1-only
+            // validation data can be freed before dropping any usable item.
+            self.sweep();
+            needed = self.stats.resident_bytes + item_cost(&item);
+            while needed > self.stats.budget {
+                let Some(victim) = self
+                    .entries
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(k, slot)| {
+                        let e = slot.as_ref()?;
+                        (Arc::strong_count(&e.item) == 1).then_some((e.last, k))
+                    })
+                    .min()
+                else {
+                    drop(item);
+                    self.sweep();
+                    return Err(Error::CacheBudget {
+                        limit: self.stats.budget,
+                        needed,
+                    });
+                };
+                self.remove(victim.1);
+                self.sweep();
+                needed = self.stats.resident_bytes + item_cost(&item);
+            }
+        }
+        self.entries[i] = Some(Entry {
+            item: item.clone(),
+            last: self.clock,
+        });
+        self.stats.items += 1;
+        self.publish(needed);
+        Ok(Lease {
+            item,
+            generation: self.generation.clone(),
+        })
+    }
+    fn remove(&mut self, k: usize) {
+        self.entries[k] = None;
+        self.stats.items -= 1;
+        self.stats.evictions = self.stats.evictions.saturating_add(1);
+    }
+    /// Drop unused entries. A consumer may also have cloned a mesh, material
+    /// or texture Arc from a part. Keep charging those until actually free.
+    pub fn trim(&mut self) {
+        for k in 0..self.entries.len() {
+            if self.entries[k]
+                .as_ref()
+                .is_some_and(|e| Arc::strong_count(&e.item) == 1)
+            {
+                self.remove(k);
+            }
+        }
+        self.sweep();
+    }
+
+    // Only on pressure, trim or a failed load. Release parents before leaves.
+    // The dependency slots are unique by preflight, even for shared subtrees.
+    fn sweep(&mut self) {
+        let mut bytes = self.stats.fixed_bytes;
+        for e in self.entries.iter().flatten() {
+            bytes += item_cost(&e.item);
+        }
+        let p = &mut self.pool;
+        bytes += retain(&mut p.models, |m| {
+            capacity(&m.parts)
+                + capacity(&m.nodes)
+                + m.nodes.iter().map(|n| n.name.capacity()).sum::<usize>()
+                + m.anchor.as_ref().map_or(0, |a| {
+                    ARC_HEADER
+                        + size_of_val(&**a)
+                        + a.model_guid.capacity()
+                        + a.prefab_path.capacity()
+                        + capacity(&a.chain)
+                })
+        });
+        for slot in &mut p.clips {
+            if let Some((c, n)) = slot {
+                if Arc::get_mut(c).is_some() {
+                    *slot = None;
+                } else {
+                    bytes += *n;
+                }
+            }
+        }
+        bytes += retain(&mut p.meshes, |m| {
+            capacity(&m.vertices)
+                + capacity(&m.indices)
+                + capacity(&m.uv)
+                + m.colors_unorm8.as_ref().map_or(0, capacity)
+        });
+        bytes += retain(&mut p.materials, |m| m.shader.capacity());
+        bytes += retain(&mut p.textures, |t| capacity(&t.rgba));
+        self.stats.resident_bytes = bytes;
+    }
+}
+
+fn item_cost(item: &HeldItem) -> usize {
+    ARC_HEADER
+        + size_of::<HeldItem>()
+        + item.guid.capacity()
+        + item.instance_name.capacity()
+        + capacity(&item.actions)
+        + item
+            .actions
+            .iter()
+            .map(|a| capacity(&a.bindings))
+            .sum::<usize>()
+}
+fn retain<T>(slots: &mut [Option<Arc<T>>], heap: impl Fn(&T) -> usize) -> usize {
+    let mut total = 0;
+    for slot in slots {
+        if let Some(p) = slot {
+            if Arc::get_mut(p).is_some() {
+                *slot = None;
+            } else {
+                total += ARC_HEADER + size_of::<T>() + heap(p);
+            }
+        }
+    }
+    total
+}
+
+/// One outstanding command including an unread reply. Coalesce obsolete
+/// selections on the caller side, and check the returned ID before switching.
+/// Shutdown and Drop both join the worker. Destroy it outside the frame loop.
+pub struct HeldLoader {
+    worker: Option<Worker>,
+    busy: bool,
+}
+struct Worker {
+    tx: SyncSender<Command>,
+    rx: Receiver<Result<Reply>>,
+    handle: JoinHandle<()>,
+}
+enum Command {
+    Open(PathBuf, String, usize),
+    Request(u16),
+    Trim,
+}
+pub enum Reply {
+    Opened(Stats),
+    Ready(Lease, Stats),
+    Trimmed(Stats),
+}
+
+fn process(cache: &mut Option<HeldCache>, cmd: Command) -> Result<Reply> {
+    if let Command::Open(path, hash, budget) = cmd {
+        if cache.as_ref().is_some_and(|c| c.stats().pinned != 0) {
+            return Err(Error::InUse);
+        }
+        let next = HeldBank::open_cache(&path, &hash, budget)?;
+        if let Some(old) = cache {
+            old.trim();
+            if old.stats.resident_bytes != old.stats.fixed_bytes {
+                return Err(Error::InUse);
+            }
+        }
+        let reply = Reply::Opened(next.stats());
+        *cache = Some(next);
+        return Ok(reply);
+    }
+    let current = cache
+        .as_mut()
+        .ok_or(Error::Invalid("held catalog not opened"))?;
+    if let Command::Request(id) = cmd {
+        let lease = current.request(id)?;
+        Ok(Reply::Ready(lease, current.stats()))
+    } else {
+        current.trim();
+        Ok(Reply::Trimmed(current.stats()))
+    }
+}
+
+impl HeldLoader {
+    pub fn spawn() -> Result<Self> {
+        let (tx, commands) = mpsc::sync_channel(1);
+        let (replies, rx) = mpsc::sync_channel(1);
+        let handle = thread::Builder::new()
+            .name("held-loader".into())
+            .spawn(move || {
+                let mut cache = None;
+                while let Ok(cmd) = commands.recv() {
+                    if replies.send(process(&mut cache, cmd)).is_err() {
+                        break;
+                    }
+                }
+            })?;
+        Ok(Self {
+            worker: Some(Worker { tx, rx, handle }),
+            busy: false,
+        })
+    }
+    pub fn busy(&self) -> bool {
+        self.busy
+    }
+    fn send(&mut self, cmd: Command) -> Result<()> {
+        if self.busy {
+            return Err(Error::Busy);
+        }
+        let worker = self.worker.as_ref().ok_or(Error::Stopped)?;
+        worker.tx.try_send(cmd).map_err(|e| match e {
+            TrySendError::Full(_) => Error::Busy,
+            TrySendError::Disconnected(_) => Error::Stopped,
+        })?;
+        self.busy = true;
+        Ok(())
+    }
+    /// Reopen is transactional. Release leases and borrowed dependencies
+    /// before replacing a generation. Invalid inputs leave the old one usable.
+    pub fn try_open(&mut self, index: PathBuf, sha256: String, budget: usize) -> Result<()> {
+        self.send(Command::Open(index, sha256, budget))
+    }
+    pub fn try_request(&mut self, id: u16) -> Result<()> {
+        self.send(Command::Request(id))
+    }
+    pub fn try_trim(&mut self) -> Result<()> {
+        self.send(Command::Trim)
+    }
+
+    /// Never wait for I/O. Both errors and replies consume the pending command.
+    pub fn poll(&mut self) -> Result<Option<Reply>> {
+        let worker = self.worker.as_ref().ok_or(Error::Stopped)?;
+        let result = match worker.rx.try_recv() {
+            Ok(reply) => reply.map(Some),
+            Err(TryRecvError::Empty) => return Ok(None),
+            Err(TryRecvError::Disconnected) => Err(Error::Stopped),
+        };
+        self.busy = false;
+        result
+    }
+    /// Wait for termination, reporting a worker panic as Stopped.
+    pub fn shutdown(mut self) -> Result<()> {
+        self.finish()
+    }
+
+    fn finish(&mut self) -> Result<()> {
+        let Some(Worker { tx, rx, handle }) = self.worker.take() else {
+            return Ok(());
+        };
+        // Wake a receiver waiting for work and disconnect the reply queue
+        // before waiting, even if a command or unread reply is pending.
+        drop(tx);
+        drop(rx);
+        handle.join().map_err(|_| Error::Stopped)
+    }
+}
+
+impl Drop for HeldLoader {
+    fn drop(&mut self) {
+        // Never propagate a worker panic while the caller is unwinding.
+        let _ = self.finish();
+    }
+}
+
+#[test]
+fn drop_disconnects_a_full_reply_queue_before_join() {
+    use std::time::{Duration, Instant};
+
+    let (tx, commands) = mpsc::sync_channel(1);
+    let (replies, rx) = mpsc::sync_channel(1);
+    let (exited, done) = mpsc::channel();
+    // Leave an unread error queued. Observe both disconnections from the
+    // worker, with a deadline so an incorrect join order cannot hang CI.
+    replies.send(Err(Error::MissingItem(7))).unwrap();
+    let handle = thread::spawn(move || {
+        let timeout = Duration::from_secs(10);
+        assert!(matches!(
+            commands.recv_timeout(timeout),
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        ));
+        let start = Instant::now();
+        while let Err(TrySendError::Full(_)) = replies.try_send(Err(Error::Stopped)) {
+            assert!(start.elapsed() < timeout);
+            thread::yield_now();
+        }
+        exited.send(()).unwrap();
+    });
+    drop(HeldLoader {
+        worker: Some(Worker { tx, rx, handle }),
+        busy: true,
+    });
+    done.try_recv()
+        .expect("Drop returned before the worker exited");
+}

@@ -2,6 +2,8 @@
 //! The caller owns the joint matrix, including its separate signed scale.
 //! Index/dependency authentication and path binding happen only during load.
 
+#[path = "held_parts/cache.rs"]
+pub mod cache;
 #[path = "held_parts/geometry.rs"]
 mod geometry;
 #[path = "held_parts/load.rs"]
@@ -30,6 +32,10 @@ pub enum Error {
     Json(serde_json::Error),
     MissingItem(u16),
     Unavailable(Action),
+    Busy,
+    Stopped,
+    InUse,
+    CacheBudget { limit: usize, needed: usize },
 }
 impl fmt::Display for Error {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -39,6 +45,12 @@ impl fmt::Display for Error {
             Self::Json(e) => write!(f, "held JSON: {e}"),
             Self::MissingItem(id) => write!(f, "missing held item {id}"),
             Self::Unavailable(a) => write!(f, "unavailable held action {a:?}"),
+            Self::Busy => f.write_str("held loader already has an outstanding request"),
+            Self::Stopped => f.write_str("held loader stopped"),
+            Self::InUse => f.write_str("held generation still in use"),
+            Self::CacheBudget { limit, needed } => {
+                write!(f, "held cache needs {needed} bytes, budget {limit}")
+            }
         }
     }
 }

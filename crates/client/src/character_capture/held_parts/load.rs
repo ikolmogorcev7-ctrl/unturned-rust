@@ -11,19 +11,25 @@ use std::{
     fs::{self, File},
     io::Read,
     mem::size_of,
-    path::Path,
+    path::{Path, PathBuf},
     sync::Arc,
 };
 
 const FILE_LIMIT: usize = 1 << 20;
 const PACKAGE_LIMIT: usize = 64 << 20;
-const RETAINED_LIMIT: usize = 32 << 20;
+pub(super) const RETAINED_LIMIT: usize = 32 << 20;
 
 // Count unique buffers (including spare capacity) once, before publishing
 // anything. Include LOD1-only dependencies conservatively even after eviction.
-pub(super) struct Budget(usize);
+pub(super) struct Budget(pub usize, pub Option<usize>);
 impl Budget {
     pub fn check(&self, bytes: usize) -> Result<()> {
+        if let Some(limit) = self.1 {
+            let needed = self.0.saturating_add(bytes);
+            if needed > limit {
+                return Err(Error::CacheBudget { limit, needed });
+            }
+        }
         require(bytes <= RETAINED_LIMIT - self.0, "held resident limit")
     }
     pub fn charge(&mut self, bytes: usize) -> Result<()> {
@@ -52,7 +58,7 @@ impl Budget {
         Ok(Arc::new(v))
     }
 }
-fn allocate<T>(count: usize) -> Result<Vec<T>> {
+pub(super) fn allocate<T>(count: usize) -> Result<Vec<T>> {
     let mut v = Vec::new();
     v.try_reserve_exact(count)
         .map_err(|_| Error::Invalid("held allocation"))?;
@@ -240,40 +246,107 @@ pub(super) fn read(
 }
 
 type Cache<T> = Vec<Option<Arc<T>>>;
-fn cache<T>(n: usize) -> Result<Cache<T>> {
+fn cache<T>(n: usize) -> Result<Vec<Option<T>>> {
     let mut v = allocate(n)?;
     v.resize_with(n, || None);
     Ok(v)
 }
+// The index and all five tables have exactly one owner per generation.
+// A one-shot bank and a streaming cache run the same preflight and decoder.
+pub(super) struct Catalog {
+    pub index: Index,
+    pub root: PathBuf,
+    pub usage: Usage,
+}
+impl Catalog {
+    pub fn open(path: &Path, hash: &str) -> Result<Self> {
+        require(
+            path.file_name().is_some_and(|s| s == "held.json"),
+            "held index name",
+        )?;
+        let len = usize::try_from(metadata(path, false)?.len())
+            .map_err(|_| Error::Invalid("held index size"))?;
+        let mut usage = Usage::default();
+        let bytes = authenticated(path, len, hash, &mut usage)?;
+        let index = serde_json::from_slice(&bytes)?;
+        drop(bytes);
+        preflight(&index, len)?;
+        let root = path
+            .canonicalize()?
+            .parent()
+            .ok_or(Error::Invalid("held root"))?
+            .to_owned();
+        Ok(Self { index, root, usage })
+    }
+}
+
+pub(super) struct Pool {
+    pub meshes: Cache<Mesh>,
+    pub materials: Cache<Material>,
+    pub textures: Cache<Texture>,
+    pub models: Cache<Model>,
+    // Store the original capacity charge, without revisiting animation keys.
+    pub clips: Vec<Option<(Arc<Clip>, usize)>>,
+}
+impl Pool {
+    pub fn new(h: &Index) -> Result<Self> {
+        Ok(Self {
+            models: cache(h.models.0.len())?,
+            meshes: cache(h.meshes.0.len())?,
+            materials: cache(h.materials.0.len())?,
+            textures: cache(h.textures.0.len())?,
+            clips: cache(h.clips.0.len())?,
+        })
+    }
+
+    pub fn loader<'a>(&'a mut self, catalog: &'a Catalog) -> Loader<'a> {
+        Loader {
+            index: &catalog.index,
+            root: &catalog.root,
+            usage: Usage::default(),
+            budget: Budget(0, None),
+            models: &mut self.models,
+            meshes: &mut self.meshes,
+            materials: &mut self.materials,
+            textures: &mut self.textures,
+            clips: &mut self.clips,
+            decodes: 0,
+        }
+    }
+}
+
 pub(super) struct Loader<'a> {
     pub index: &'a Index,
     pub root: &'a Path,
     pub budget: Budget,
     pub usage: Usage,
-    pub meshes: Cache<Mesh>,
-    pub materials: Cache<Material>,
-    pub textures: Cache<Texture>,
-    pub models: Cache<Model>,
-    clips: Cache<Clip>,
+    pub decodes: usize,
+    pub meshes: &'a mut Cache<Mesh>,
+    pub materials: &'a mut Cache<Material>,
+    pub textures: &'a mut Cache<Texture>,
+    pub models: &'a mut Cache<Model>,
+    clips: &'a mut Vec<Option<(Arc<Clip>, usize)>>,
 }
 
 impl Loader<'_> {
     pub fn decode<T: DeserializeOwned>(&mut self, f: &FileRef) -> Result<T> {
         let bytes = read(self.root, &f.file, f.bytes, &f.sha256, &mut self.usage)?;
+        self.decodes += 1;
         Ok(serde_json::from_slice(&bytes)?)
     }
     fn clip(&mut self, key: &str) -> Result<Arc<Clip>> {
         let (j, f) = lookup(&self.index.clips, key)?;
-        if let Some(c) = &self.clips[j] {
+        if let Some((c, _)) = &self.clips[j] {
             return Ok(c.clone());
         }
+        let start = self.budget.0;
         let clip: Clip = self.decode(f)?;
         clip.check(&mut self.budget)?;
         let clip = self.budget.shared(clip)?;
-        self.clips[j] = Some(clip.clone());
+        self.clips[j] = Some((clip.clone(), self.budget.0 - start));
         Ok(clip)
     }
-    fn item(&mut self, i: &Item) -> Result<HeldItem> {
+    pub fn item(&mut self, i: &Item) -> Result<HeldItem> {
         let model = self.model(&i.model)?;
         require(model.nodes[0].name == i.kind, "held prefab kind")?;
         let mut actions = self.budget.reserve(i.actions.len())?;
@@ -312,7 +385,7 @@ impl Loader<'_> {
         })
     }
 }
-fn used<T>(cache: &Cache<T>) -> usize {
+fn used<T>(cache: &[Option<T>]) -> usize {
     cache.iter().flatten().count()
 }
 
@@ -325,19 +398,8 @@ pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<Held
             "held selection",
         )?;
     }
-    require(
-        index.file_name().is_some_and(|s| s == "held.json"),
-        "held index name",
-    )?;
-    let len = usize::try_from(metadata(index, false)?.len())
-        .map_err(|_| Error::Invalid("held index size"))?;
-    // The independently trusted digest covers every dependency name, length
-    // and digest. The index is bounded even when loading only one definition.
-    let mut usage = Usage::default();
-    let bytes = authenticated(index, len, hash, &mut usage)?;
-    let h: Index = serde_json::from_slice(&bytes)?;
-    drop(bytes);
-    preflight(&h, len)?;
+    let catalog = Catalog::open(index, hash)?;
+    let h = &catalog.index;
     if let Some(ids) = ids {
         for &id in ids {
             if !h.items.iter().any(|i| i.id == id) {
@@ -345,19 +407,10 @@ pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<Held
             }
         }
     }
-    let path = index.canonicalize()?;
-    let root = path.parent().ok_or(Error::Invalid("held root"))?;
-    let mut l = Loader {
-        root,
-        index: &h,
-        usage,
-        budget: Budget(size_of::<HeldBank>()),
-        models: cache(h.models.0.len())?,
-        meshes: cache(h.meshes.0.len())?,
-        materials: cache(h.materials.0.len())?,
-        textures: cache(h.textures.0.len())?,
-        clips: cache(h.clips.0.len())?,
-    };
+    let mut pool = Pool::new(h)?;
+    let mut l = pool.loader(&catalog);
+    l.usage = catalog.usage;
+    l.budget.charge(size_of::<HeldBank>())?;
     let mut items = l.budget.reserve(ids.map_or(h.items.len(), <[u16]>::len))?;
     for i in h
         .items
@@ -369,11 +422,11 @@ pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<Held
     items.sort_unstable_by_key(|i| i.id);
     let mut usage = l.usage;
     usage.retained_bytes = l.budget.0;
-    usage.models = used(&l.models);
-    usage.meshes = used(&l.meshes);
-    usage.materials = used(&l.materials);
-    usage.textures = used(&l.textures);
-    usage.clips = used(&l.clips);
+    usage.models = used(l.models);
+    usage.meshes = used(l.meshes);
+    usage.materials = used(l.materials);
+    usage.textures = used(l.textures);
+    usage.clips = used(l.clips);
     if ids.is_none() {
         require(
             usage.models == l.models.len()
@@ -389,7 +442,7 @@ pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<Held
 
 #[test]
 fn budget_checks_precede_reservation_and_count_capacity() {
-    let mut budget = Budget(RETAINED_LIMIT - 16);
+    let mut budget = Budget(RETAINED_LIMIT - 16, None);
     assert!(budget.reserve::<u64>(3).is_err());
     assert!(budget.reserve::<u64>(usize::MAX).is_err());
     let unused = budget.reserve::<u64>(2).unwrap();
