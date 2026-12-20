@@ -1,0 +1,185 @@
+{
+  "task": "GPU-073",
+  "base": "2ef471a58d16adff6d01035a0332f1f4613d820d735d2525f701c419bd89181e",
+  "precedingAssignment": "c476440672e061e89fd3ab87ea371667a0abc36d3f03f1865b383ed4412b72f6",
+  "date": "2026-12-20",
+  "sourceSha256Utf8LfRelativeToRenderer": {
+    "upload.rs": "dae147d2a36c72a8a8e1146c8ab6eb6eb0373df4316aa578b1507c99aed5e0d1",
+    "upload/plan.rs": "82101313c064e0f783eb056506738483f31ab2c34253fc8c685cc7db7a0aa1da",
+    "upload/staging.rs": "c0f8b9ff17d86e19bdad8c48bc1cb6ba80618cc800323dcaf6caf1a756b1ab9a",
+    "upload/sync.rs": "459d39dabfc2fb286543a4bee5f5e95254537e96c062303143961a326acb0556",
+    "upload/tests.rs": "9a9abf4b15bcede7892fa91a778c61b6ba0a00f2b7c244e41bb7c195b7719eb9",
+    "upload/device_tests.rs": "beccb11328986565b64f413e9876c1275b6a0f9ccfcc6657fc70c75ef16679e8"
+  },
+  "localChecks": [
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--all-targets','--','-D','warnings')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','renderer::upload::tests::','renderer::textures::','--test-threads=1','--nocapture')",
+      "result": "PASS",
+      "passed": 28,
+      "failed": 0
+    },
+    {
+      "command": "$env:UPLOAD_CPU_SAMPLES='1'; .\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','--release','-p','native-client','--bin','native-client','--','renderer::upload::tests::','renderer::textures::','--test-threads=1','--nocapture')",
+      "runs": 2,
+      "passedEach": 28,
+      "failedEach": 0,
+      "result": "PASS"
+    }
+  ],
+  "cpu": {
+    "scope": "Warm host copy and region planning. No queue calls, slot search, duplicate scan, mip construction or driver allocation.",
+    "input": "32x16 RGBA8 x4 layers, 6 levels, 10928 bytes per image. Reusable sink. 21 alternating paired blocks after warmup, 2048/images repetitions per block. ns per batch, sorted indexes 10/19.",
+    "a": [
+      {
+        "images": 1,
+        "bytes": 10928,
+        "p50old": 121.68,
+        "p95old": 131.49,
+        "p50new": 103.56,
+        "p95new": 116.7
+      },
+      {
+        "images": 8,
+        "bytes": 87424,
+        "p50old": 1684.38,
+        "p95old": 1813.28,
+        "p50new": 1453.91,
+        "p95new": 1532.42
+      },
+      {
+        "images": 32,
+        "bytes": 349696,
+        "p50old": 6776.56,
+        "p95old": 6798.44,
+        "p50new": 5901.56,
+        "p95new": 5923.44
+      },
+      {
+        "images": 64,
+        "bytes": 699392,
+        "p50old": 13546.88,
+        "p95old": 14115.62,
+        "p50new": 11796.88,
+        "p95new": 12159.38
+      }
+    ],
+    "b": [
+      {
+        "images": 1,
+        "bytes": 10928,
+        "p50old": 96.09,
+        "p95old": 103.81,
+        "p50new": 80.91,
+        "p95new": 85.25
+      },
+      {
+        "images": 8,
+        "bytes": 87424,
+        "p50old": 1628.91,
+        "p95old": 1644.92,
+        "p50new": 1424.22,
+        "p95new": 1431.64
+      },
+      {
+        "images": 32,
+        "bytes": 349696,
+        "p50old": 6773.44,
+        "p95old": 6793.75,
+        "p50new": 5859.38,
+        "p95new": 5967.19
+      },
+      {
+        "images": 64,
+        "bytes": 699392,
+        "p50old": 13596.88,
+        "p95old": 13715.62,
+        "p50new": 11781.25,
+        "p95new": 11865.62
+      }
+    ]
+  },
+  "model": {
+    "source": "textures.rs vs upload. Application operations inferred from code and successful CPU phase transitions, not driver measurements.",
+    "images": 64,
+    "payloadBytes": 699392,
+    "old": {
+      "stagingAllocations": 64,
+      "maps": 64,
+      "pools": 64,
+      "submits": 64,
+      "queueIdle": 64,
+      "peakLogicalStagingBytes": 10928
+    },
+    "new": {
+      "slots": 2,
+      "atom": 256,
+      "bytesPerSlot": 699392,
+      "bufferBytesBeforeDriverPadding": 1398784,
+      "initStagingAllocations": 1,
+      "initMaps": 1,
+      "poolsGraphics": 2,
+      "poolsSplit": 4,
+      "moreStagingAllocationsOrMapsPerBatch": 0,
+      "submitsGraphics": 1,
+      "submitsSplit": 2,
+      "queueIdle": 0
+    }
+  },
+  "limit": {
+    "slots": 4,
+    "imagesPerSlot": 64,
+    "maxSlotBytes": 67108864,
+    "maxActualStagingAllocationBytes": 134217728,
+    "requiredFreeAllocations": 1
+  },
+  "device": {
+    "localResult": "NOT RUN — lead-owned",
+    "commandForLead": ".\\tools\\dev.ps1 -Agent 1 -Jobs 2 -Gpu -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','renderer::upload::device_tests::','--ignored','--test-threads=1','--nocapture')",
+    "expectedPerTest": {
+      "images": 6,
+      "layersEach": 2,
+      "mipLevelsEach": 3,
+      "bytes": 1200,
+      "batches": 3,
+      "submitsGraphics": 3,
+      "submitsSplit": 6,
+      "validationWarningsAndErrors": 0
+    },
+    "limitations": "Sync validation required. Check reported queue families. Same-family timeline cannot establish split-family correctness. Full client integration and performance pending."
+  },
+  "firstPrCi": {
+    "head": "655c2f2b31f1102876d31020a772cebd2874946be14240169081f246efd9156d",
+    "run": 50572015875,
+    "linuxJob": 156045981534,
+    "rendererUploadTests": {
+      "graphics_fence_roundtrip": "PASS",
+      "timeline_roundtrip": "PASS",
+      "driver": 104865800,
+      "device": "llvmpipe LLVM 20.1.2 CPU",
+      "graphics": 0,
+      "transfer": null,
+      "observedEach": {
+        "allocationBytes": 896,
+        "images": 6,
+        "bytes": 1200,
+        "pools": 2,
+        "submits": 3,
+        "batches": 3,
+        "validationWarningsAndErrors": 0
+      }
+    },
+    "fullImportedGpu": "19 passed, 1 failed. GPU-003 skipped_maps on first frame. Same failure on foundation 7348f0c without the new module, job 156046708176. Lead changed the assertion in 460cf71."
+  }
+}
