@@ -132,6 +132,44 @@ fn outside(b: &Aabb) -> bool {
     (0..3).any(|i| b.min[i] < -POSITION_LIMITS[i] || b.max[i] > POSITION_LIMITS[i])
 }
 
+// A nearby capsule usually touches a handful of boxes. Keep the candidate
+// IDs in the iterator itself. For a broad query, spill once and retain the
+// complete list. This is a storage threshold, never a limit on contacts.
+#[derive(Default)]
+struct Candidates {
+    inline: [usize; 16],
+    count: usize,
+    spill: Vec<usize>,
+}
+impl Candidates {
+    fn push(&mut self, id: usize) {
+        if let Some(slot) = self.inline.get_mut(self.count) {
+            *slot = id;
+        } else {
+            if self.spill.is_empty() {
+                self.spill.reserve(2 * self.inline.len());
+                self.spill.extend_from_slice(&self.inline);
+            }
+            self.spill.push(id);
+        }
+        self.count += 1;
+    }
+    fn sort(&mut self) {
+        if self.spill.is_empty() {
+            self.inline[..self.count].sort_unstable();
+        } else {
+            self.spill.sort_unstable();
+        }
+    }
+    fn at(&self, index: usize) -> usize {
+        if self.spill.is_empty() {
+            self.inline[index]
+        } else {
+            self.spill[index]
+        }
+    }
+}
+
 impl<'a> BoxView<'a> {
     pub(crate) fn filtered(mut self, layers: &'a [Mask], mask: Mask) -> Self {
         debug_assert_eq!(layers.len(), self.all.len());
@@ -164,24 +202,28 @@ impl<'a> BoxView<'a> {
         let overlap = move |b: &Aabb| {
             (0..3).all(|i| f64::from(b.max[i]) >= lo[i] && f64::from(b.min[i]) <= hi[i])
         };
-        let mut ids = Vec::new();
+        let mut ids = Candidates::default();
         if let Some(tree) = self.index {
             tree.traverse(0, &overlap, &mut |id| {
-                if overlap(&self.all[id]) {
+                if self.accepts(id) && overlap(&self.all[id]) {
                     ids.push(id);
                 }
             });
-            ids.sort_unstable();
+            ids.sort();
         }
-        let count = if self.index.is_none() {
-            self.all.len()
+        let count = if self.index.is_some() {
+            ids.count
         } else {
-            ids.len()
+            self.all.len()
         };
         (0..count).filter_map(move |i| {
-            let id = if self.index.is_some() { ids[i] } else { i };
-            let b = &self.all[id];
-            (self.accepts(id) && (self.index.is_some() || overlap(b))).then_some((id, b))
+            if self.index.is_some() {
+                let id = ids.at(i);
+                Some((id, &self.all[id]))
+            } else {
+                let b = &self.all[i];
+                (self.accepts(i) && overlap(b)).then_some((i, b))
+            }
         })
     }
 
