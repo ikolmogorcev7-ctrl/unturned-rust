@@ -37,6 +37,30 @@ impl PcmClip {
         Self::from_frames(channels, sample_rate, frames, samples)
     }
 
+    /// Validate the complete extent before allocating the final sample storage.
+    pub(super) fn read_interaction_pcm(
+        channels: u16,
+        sample_rate: u32,
+        bytes: usize,
+        fill: impl FnOnce(&mut [f32]) -> Result<(), String>,
+    ) -> Result<Self, String> {
+        if !bytes.is_multiple_of(size_of::<f32>()) {
+            return Err("Partial item PCM sample".into());
+        }
+        let count = bytes / size_of::<f32>();
+        let frames = Self::check_length(channels, sample_rate, count, MAX_INTERACTION_SECONDS)?;
+        let mut samples = vec![0.; count];
+        fill(&mut samples)?;
+        Self::from_frames(channels, sample_rate, frames, samples)
+    }
+
+    #[cfg(test)]
+    pub(super) fn inspect_pcm(&self) -> (ClipInfo, &[f32]) {
+        (self.info(), &self.samples)
+    }
+
+    // Pre-streaming slice decoder retained only as a comparison oracle.
+    #[cfg(test)]
     pub(super) fn from_interaction_pcm(
         channels: u16,
         sample_rate: u32,
