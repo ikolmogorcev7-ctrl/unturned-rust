@@ -1401,6 +1401,7 @@ fn texture_encoding_gpu_child() {
                 let path = temp
                     .path()
                     .join(format!("{checker}-{encoding_name}-{phase}.png"));
+                let skipped_before = renderer.upload_stats().skipped_maps;
                 pump_frustum_window(&mut event_loop, &mut window);
                 draw_frustum_frame(
                     &mut renderer,
@@ -1437,7 +1438,16 @@ fn texture_encoding_gpu_child() {
                 assert_eq!(renderer.upload_stats().static_uploads, 1);
                 assert_eq!(renderer.upload_stats().dynamic_uploads, 0);
                 assert_eq!(renderer.upload_stats().scene_maps, 1);
-                assert!(renderer.upload_stats().skipped_maps >= 1);
+                // The first presented frame uploads the scene. Each subsequent
+                // phase reuses it, including after any swapchain retries.
+                if recreate {
+                    assert!(
+                        renderer.upload_stats().skipped_maps > skipped_before,
+                        "{phase}"
+                    );
+                } else {
+                    assert_eq!(skipped_before, 0);
+                }
                 assert_eq!(geometry.static_revision(), revision);
                 assert_eq!((geometry.static_builds, geometry.dynamic_builds), (1, 0));
                 assert_eq!(renderer::Renderer::validation_errors(), 0);
