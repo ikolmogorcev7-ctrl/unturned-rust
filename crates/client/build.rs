@@ -2,6 +2,10 @@ use std::{env, fs, path::PathBuf};
 
 fn main() {
     compile("src/scene.wgsl", "");
+    compile(
+        "src/renderer/upload/frame_probe/shaders.wgsl",
+        "frame_probe_",
+    );
     compile("src/renderer/outline.wgsl", "outline_");
     compile("src/renderer/ground.wgsl", "ground_");
     compile("src/renderer/item_billboards.wgsl", "item_billboards_");

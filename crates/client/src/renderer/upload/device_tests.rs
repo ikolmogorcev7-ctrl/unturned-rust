@@ -1,5 +1,8 @@
 //! Explicit opt-in only. A real device and sync validation, no surface.
 //! Neither the ordinary tests nor the client constructor call this probe.
+#[path = "frame_probe.rs"]
+mod frame_probe;
+
 use super::{Config, Image, Queue, Result, Uploads, staging::select_memory};
 use ash::{Entry, vk};
 use std::ffi::{CStr, c_void};
