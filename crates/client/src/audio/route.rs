@@ -23,6 +23,7 @@ pub(crate) struct RouteStats {
 pub(crate) struct PlaybackReport {
     pub clips: usize,
     pub pcm_bytes: usize,
+    pub item_cache: Option<super::demand::Report>,
     pub routing: RouteStats,
     pub interactions: Option<super::interactions::Stats>,
     pub startup_error: Option<String>,
@@ -165,6 +166,7 @@ impl Playback {
         interactions: Option<(&Path, &str)>,
         contacts: Option<&super::contacts::ContactWorld>,
         fixed: Option<&str>,
+        item_mib: Option<u32>,
     ) -> Result<Self, String> {
         // Ladders override both the contact material and --audio-surface.
         let names = contacts
@@ -176,7 +178,19 @@ impl Playback {
         let parts = AudioBank::load_for_surfaces(path, |alias| {
             names.iter().any(|name| name.eq_ignore_ascii_case(alias))
         })?;
-        Self::open(Self::prepare_parts(parts, seed, interactions)?)
+        let (mut playback, bank) = Self::prepare_parts(parts, seed, None)?;
+        let Some((path, hash)) = interactions else {
+            return Self::open((playback, bank));
+        };
+        let (sounds, index) = super::interactions::index::Index::open(path, hash, bank.len())?;
+        playback.sounds = Some(sounds);
+        playback.clips += index.len();
+        let budget = item_mib.map_or(super::demand::DEFAULT_BYTES, |n| (n as usize) << 20);
+        match NativeAudio::start_indexed(bank, Some(index), budget) {
+            Ok(output) => playback.output = Some(output),
+            Err(error) => playback.startup_error = Some(error),
+        }
+        Ok(playback)
     }
 
     fn open((mut playback, bank): (Self, Arc<ClipBank>)) -> Result<Self, String> {
@@ -271,9 +285,11 @@ impl Playback {
         }
     }
     pub(crate) fn report(&self) -> PlaybackReport {
+        let item_cache = self.output.as_ref().and_then(NativeAudio::demand_report);
         PlaybackReport {
             clips: self.clips,
-            pcm_bytes: self.pcm_bytes,
+            pcm_bytes: self.pcm_bytes + item_cache.as_ref().map_or(0, |s| s.resident as usize),
+            item_cache,
             routing: self.router.stats.clone(),
             interactions: self.sounds.as_ref().map(|s| s.stats),
             startup_error: self.startup_error.clone(),

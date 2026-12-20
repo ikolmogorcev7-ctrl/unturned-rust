@@ -99,6 +99,7 @@ enum UploadSampling<'a> {
     Legacy,
     NearestV1,
     Particle,
+    Interface,
     Explicit(&'a Sampler),
 }
 
@@ -431,6 +432,23 @@ impl Textures {
         )
     }
 
+    /// The UI shader never samples below the original resolution. Generating
+    /// lower levels wastes CPU, staging and device memory on every resize.
+    pub(super) fn interface(
+        ctx: &DeviceContext,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+    ) -> Result<Self> {
+        Self::from_rgba8_internal(
+            ctx,
+            [width, height],
+            &[rgba],
+            TextureEncoding::SrgbColor,
+            UploadSampling::Interface,
+        )
+    }
+
     pub fn from_rgba8_sampled(
         ctx: &DeviceContext,
         width: u32,
@@ -499,6 +517,15 @@ impl Textures {
                 anisotropy: 1,
                 mip_bias: 0.,
             },
+            UploadSampling::Interface => Sampler {
+                min: Filter::Linear,
+                mag: Filter::Linear,
+                mip: MipFilter::None,
+                wrap_u: Wrap::ClampToEdge,
+                wrap_v: Wrap::ClampToEdge,
+                anisotropy: 1,
+                mip_bias: 0.,
+            },
             UploadSampling::Legacy => Sampler {
                 min: Filter::Linear,
                 mag: Filter::Linear,
@@ -517,7 +544,9 @@ impl Textures {
             )?;
         }
         let particle = matches!(sampling, UploadSampling::Particle);
-        let mips = if particle {
+        let mips = if matches!(sampling, UploadSampling::Interface) {
+            rect_mips::interface_plane(width, height, source_layers)?
+        } else if particle {
             if layers != 1
                 || !(1..=64).contains(&width)
                 || !(1..=64).contains(&height)

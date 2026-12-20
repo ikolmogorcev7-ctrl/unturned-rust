@@ -30,7 +30,7 @@ fn legacy(path: &Path, hash: &str) -> (Sounds, Vec<PcmClip>) {
     .unwrap();
     assert_eq!(raw.len(), raw.capacity());
     let mut pcm = raw.as_slice();
-    let result = Sounds::assemble(data, pcm.len(), OFFSET, |clip, bytes| {
+    let result = Sounds::assemble(data, false, pcm.len(), OFFSET, |clip, bytes| {
         let (src, rest) = pcm.split_at_checked(bytes).ok_or("Truncated item PCM")?;
         pcm = rest;
         PcmClip::from_interaction_pcm(clip.channels, clip.sample_rate, src)

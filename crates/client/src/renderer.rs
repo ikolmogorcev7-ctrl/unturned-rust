@@ -760,6 +760,7 @@ pub struct Renderer {
     outline_unavailable: bool,
     overlay: Option<overlay::Pipeline>,
     background: Option<blur::Background>,
+    background_unavailable: bool,
     health: health::Health,
     overlay_items: Vec<[u32; 32]>,
     portrait: Option<inspect::Cached>,
@@ -1040,6 +1041,7 @@ impl Renderer {
             outline_unavailable: false,
             overlay: None,
             background: None,
+            background_unavailable: false,
             health: health::Health::default(),
             overlay_items: Vec::new(),
             portrait: None,
@@ -1259,7 +1261,8 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, |gpu| gpu.allocation_count()),
         ])?;
-        check_allocation_allowance(live, additional, limit)?;
+        check_allocation_allowance(live, additional, limit)
+            .map_err(|_| allocations::Error::CountLimit)?;
         Ok(())
     }
 
@@ -1560,9 +1563,10 @@ impl Renderer {
                 self.ctx.frame_slots,
             )?);
         }
-        if with_menu_blur && self.background.is_none() {
-            self.background = blur::Background::new(self)?;
+        if with_menu_blur && self.background.is_none() && !self.background_unavailable {
+            self.background = self.ctx.ledger.optional(blur::Background::new(self))?;
             if self.background.is_none() {
+                self.background_unavailable = true;
                 eprintln!(
                     "Menu blur unavailable for {:?}, keeping scene at full resolution",
                     self.format
@@ -2262,7 +2266,14 @@ impl Renderer {
             && self.halo.is_none()
             && !self.outline_unavailable
         {
-            if let Some(halo) = Halo::new(self, style.quality.filter())? {
+            let request = style.quality.filter();
+            let low = crate::highlight::Quality::Low.filter();
+            let ledger = &self.ctx.ledger;
+            let mut halo = ledger.optional(Halo::new(self, request))?;
+            if halo.is_none() && request.factor < low.factor {
+                halo = ledger.optional(Halo::new(self, low))?;
+            }
+            if let Some(halo) = halo {
                 self.create_scene_pipeline(Program::Outline, Some(halo.mask.pass), false)?;
                 self.halo = Some(halo);
             } else {
@@ -2951,6 +2962,7 @@ impl Renderer {
         self.halo.take();
         self.outline_unavailable = false;
         self.background.take();
+        self.background_unavailable = false;
         self.health = health::Health::default();
         self.overlay.take();
         self.portrait = None;

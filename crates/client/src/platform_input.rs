@@ -217,7 +217,8 @@ impl App {
                         if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
                             self.gestures.queue(held_actions::Command::Cancel);
                         }
-                        if pressed && let Some(aim) = &mut self.interaction_aim {
+                        if pressed {
+                            let aim = &mut self.interaction_aim;
                             if let Some(side) = self.args.lean_keys.side(key) {
                                 aim.choose_side(side);
                             }

@@ -74,6 +74,9 @@ struct Condition {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Entry {
+    /// One-hop artwork binding. All commands keep definition.id.
+    #[serde(default)]
+    art_source: Option<DefinitionId>,
     #[serde(default)]
     world_quality: quality::WorldQuality,
     #[serde(default)]
@@ -128,6 +131,9 @@ enum Rarity {
 }
 
 impl Entry {
+    fn art_id(&self) -> DefinitionId {
+        self.art_source.unwrap_or(self.definition.id)
+    }
     fn quality(&self, item: Item) -> Option<u8> {
         self.details
             .show_quality
@@ -199,6 +205,19 @@ impl Profile {
             .map(|e| (e.definition.id, e))
             .collect();
         medical::check_links(&catalog)?;
+        for entry in catalog.values().filter(|e| e.art_source.is_some()) {
+            let base = catalog.get(&entry.art_id()).ok_or("Unknown art source")?;
+            let mut definition = entry.definition;
+            definition.id = base.definition.id;
+            if self.schema != 2
+                || base.art_source.is_some()
+                || definition != base.definition
+                || entry.details.usable != base.details.usable
+                || entry.icon != base.icon
+            {
+                return Err("Incompatible item art reference".into());
+            }
+        }
         Ok((state.with_growing_nearby(), catalog))
     }
 }
@@ -722,6 +741,9 @@ impl Dashboard {
         let rules_key = profile.rules_sha256.take();
         let (state, catalog) = profile.build()?;
         let standalone = rules_key.is_some();
+        if catalog.values().any(|e| e.art_source.is_some()) && !standalone {
+            return Err("Shared presentation requires independent rules".into());
+        }
         let actor = if let Some(pin) = rules_key {
             let bytes = read_input(
                 &path.with_file_name("rules.json"),
@@ -795,39 +817,41 @@ impl Dashboard {
                         1024 * 1024,
                         Some(parse_generation(&key)?),
                     )?)?;
-                if !db.supports_clothing(|k| {
-                    panel
-                        .catalog
-                        .get(&k)
-                        .is_some_and(|e| e.definition.storage.is_some())
-                }) || db
-                    .models
-                    .iter()
-                    .any(|m| !panel.catalog.get(&m.kind).is_some_and(|e| e.details.usable))
-                    || panel.catalog.values().any(|e| {
-                        e.details.usable && !db.models.iter().any(|m| m.kind == e.definition.id)
+                let models: BTreeMap<_, _> = db.models.iter().map(|m| (m.kind, m)).collect();
+                if models.len() != db.models.len()
+                    || !db.supports_clothing(|k| {
+                        panel
+                            .catalog
+                            .get(&k)
+                            .is_some_and(|e| e.definition.storage.is_some())
+                    })
+                    || models.keys().any(|k| {
+                        !panel
+                            .catalog
+                            .get(k)
+                            .is_some_and(|e| e.details.usable && e.art_source.is_none())
                     })
                 {
                     return Err("Equipment does not match usable catalog".into());
                 }
-                for model in &db.models {
+                for (&kind, details_entry) in panel.catalog.iter().filter(|(_, e)| e.details.usable)
+                {
+                    let model = models
+                        .get(&details_entry.art_id())
+                        .ok_or("Missing equipment presentation")?;
                     let duration = preview.action_duration(&model.action)?;
                     if standalone {
-                        if panel
-                            .actor
-                            .rules()
-                            .get(model.kind)
-                            .and_then(|r| r.equip_ticks)
+                        if panel.actor.rules().get(kind).and_then(|r| r.equip_ticks)
                             != Some(duration)
                         {
                             return Err("Equip animation differs from gameplay duration".into());
                         }
                     } else {
-                        equip_ticks.insert(model.kind, duration);
+                        equip_ticks.insert(kind, duration);
                     }
                     if let Some(parts) = &model.parts {
                         use crate::held_parts::Action;
-                        let details = &panel.catalog[&model.kind].details;
+                        let details = &details_entry.details;
                         if details
                             .treatment
                             .as_ref()
@@ -978,3 +1002,49 @@ impl Dashboard {
 mod tests;
 #[cfg(test)]
 pub(crate) use tests::local::{held_test_preview, load_with_menu};
+
+#[cfg(test)]
+mod art_reference {
+    use super::*;
+    use serde_json::json;
+
+    fn profile(n: u16) -> Profile {
+        let catalog: Vec<_> = (1..=n)
+            .map(|id| {
+                json!({
+                    "definition":{"id":id,"size":[1,1]}, "icon":"milk",
+                    "art_source": (id>1).then_some(1), "name":format!("Milk {id}")
+                })
+            })
+            .collect();
+        serde_json::from_value(json!({
+            "schema":2, "font_sha256":"test", "hands":{"page":2,"size":[5,3]},
+            "nearby":{"page":8,"size":[8,3]}, "catalog":catalog,
+            "items":[{"id":7,"kind":n,"place":{"page":2,"cell":[0,0]}}]
+        }))
+        .unwrap()
+    }
+
+    #[test]
+    fn thousands_of_distinct_items_share_one_source_without_changing_actions() {
+        let (state, catalog) = profile(4096).build().unwrap();
+        assert_eq!(catalog.len(), 4096);
+        assert!(catalog.values().all(|e| e.art_id() == 1));
+        assert_eq!(state.item(7).unwrap().kind, 4096);
+        assert!(profile(4097).build().is_err());
+    }
+    #[test]
+    fn missing_cyclic_chained_and_incompatible_references_fail() {
+        for source in [2, 3, 4] {
+            let mut p = profile(3);
+            p.catalog[2].art_source = Some(source);
+            assert!(p.build().is_err());
+        }
+        let mut p = profile(3);
+        p.catalog[2].definition.size = [1, 2];
+        assert!(p.build().is_err());
+        let mut p = profile(2);
+        p.schema = 1;
+        assert!(p.build().is_err());
+    }
+}

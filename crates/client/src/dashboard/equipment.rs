@@ -43,7 +43,7 @@ impl Dashboard {
             let pickup = std::mem::take(&mut panel.pickup_gesture) && !panel.hands_busy();
             if let Some(view) = preview {
                 view.equip(panel.equipped());
-                let entry = |item: Item| (item.id, item.kind);
+                let entry = |item: Item| (item.id, panel.catalog[&item.kind].art_id());
                 view.set_loadout(
                     crate::character_capture::equipment::Loadout {
                         held: panel.in_hand.and_then(|id| panel.state.item(id)).map(entry),

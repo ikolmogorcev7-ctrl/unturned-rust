@@ -8,11 +8,10 @@ mod instances;
 mod tests;
 
 use super::overlay_clip::{Batch, Clip, Plan};
-use super::{DeviceContext, Result, TextureEncoding, Textures};
+use super::{DeviceContext, Result, Textures};
 use ash::vk;
 use batches::{Command, List};
 use instances::{Instances, STRIDE};
-use native_assets::cache::materials::resources::{Filter, MipFilter, Sampler, Wrap};
 
 type Packet = [u32; 32];
 
@@ -104,22 +103,7 @@ impl Pipeline {
         }];
         // Upload once per installation. Only sample level zero so filtered
         // access cannot blend neighbouring sprites through coarser mip levels.
-        let atlas = Textures::from_rgba8_sampled(
-            ctx,
-            width,
-            height,
-            &[rgba],
-            TextureEncoding::SrgbColor,
-            &Sampler {
-                min: Filter::Linear,
-                mag: Filter::Linear,
-                mip: MipFilter::None,
-                wrap_u: Wrap::ClampToEdge,
-                wrap_v: Wrap::ClampToEdge,
-                anisotropy: 1,
-                mip_bias: 0.,
-            },
-        )?;
+        let atlas = Textures::interface(ctx, width, height, rgba)?;
         let instances = Instances::new(ctx, slots)?;
         let layouts = [atlas.layout];
         let layout_info = vk::PipelineLayoutCreateInfo::default()

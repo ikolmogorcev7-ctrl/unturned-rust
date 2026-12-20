@@ -15,6 +15,22 @@ pub(crate) struct RectMipChain {
     pub bytes: Vec<u8>,
 }
 
+pub(super) fn interface_plane(width: u32, height: u32, source: &[&[u8]]) -> Result<RectMipChain> {
+    let [base] = source else {
+        return Err("Expected one UI atlas".into());
+    };
+    // Share all existing dimension, arithmetic and base image limits.
+    let (mut levels, _) = rect_mip_layout(width, height, 1)?;
+    levels.truncate(1);
+    if base.len() != levels[0].layer_bytes {
+        return Err("Invalid UI atlas byte count".into());
+    }
+    let mut bytes = Vec::new();
+    bytes.try_reserve_exact(base.len())?;
+    bytes.extend_from_slice(base);
+    Ok(RectMipChain { levels, bytes })
+}
+
 pub(crate) fn rect_mip_layout(
     width: u32,
     height: u32,
@@ -136,4 +152,18 @@ pub(crate) fn build_rect_encoded_mips(
         }
     }
     Ok(RectMipChain { levels, bytes })
+}
+
+#[test]
+fn ui_has_no_unread_mips_and_preserves_every_source_byte() {
+    let data: Vec<_> = (0..60).collect();
+    let ui = interface_plane(5, 3, &[&data]).unwrap();
+    assert_eq!(ui.levels.len(), 1);
+    assert_eq!(ui.bytes, data);
+    assert_eq!(ui.levels[0].layer_bytes, 60);
+    assert_eq!(rect_mip_upload_bytes(5, 3, 1).unwrap(), 72);
+    assert!(interface_plane(5, 3, &[&data[..59]]).is_err());
+    assert!(interface_plane(0, 3, &[&[]]).is_err());
+    assert!(interface_plane(5, 3, &[&data, &data]).is_err());
+    assert!(interface_plane(u32::MAX, u32::MAX, &[&data]).is_err());
 }

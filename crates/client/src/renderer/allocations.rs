@@ -134,6 +134,8 @@ pub(crate) struct Snapshot {
     pub max_count: u32,
     pub total_limit: Option<u64>,
     pub total: Usage,
+    /// Optional target sets downgraded or skipped after allocation failure.
+    pub effect_fallbacks: u64,
     pub heaps: Heaps,
 }
 
@@ -240,6 +242,7 @@ impl Ledger {
                 max_count,
                 total_limit,
                 total: Usage::default(),
+                effect_fallbacks: 0,
                 heaps,
             }),
         })))
@@ -284,6 +287,37 @@ impl Ledger {
     ) -> super::Result<(vk::DeviceMemory, Charge)> {
         let receipt = self.reserve(info.memory_type_index, info.allocation_size)?;
         Ok((driver()?, receipt))
+    }
+
+    /// The caller builds an isolated, RAII-owned set. A failed candidate is
+    /// already destroyed before any lower-resolution attempt. Never hide
+    /// validation, programming, or lost-device errors behind a quality change.
+    pub(super) fn optional<T>(&self, result: super::Result<Option<T>>) -> super::Result<Option<T>> {
+        match result {
+            Err(e)
+                if matches!(
+                    e.downcast_ref::<Error>(),
+                    Some(
+                        Error::HeapLimit
+                            | Error::TotalLimit
+                            | Error::CountLimit
+                            | Error::DriverBudget
+                    )
+                ) || matches!(
+                    e.downcast_ref::<vk::Result>().copied(),
+                    Some(
+                        vk::Result::ERROR_OUT_OF_DEVICE_MEMORY
+                            | vk::Result::ERROR_OUT_OF_HOST_MEMORY
+                            | vk::Result::ERROR_TOO_MANY_OBJECTS
+                    )
+                ) =>
+            {
+                let mut state = self.0.lock();
+                state.effect_fallbacks = state.effect_fallbacks.saturating_add(1);
+                Ok(None)
+            }
+            other => other,
+        }
     }
 
     pub(crate) fn snapshot(&self) -> Snapshot {

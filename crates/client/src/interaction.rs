@@ -54,21 +54,21 @@ pub(crate) use prompt::{Hint, Label};
 
 #[derive(Clone, Copy)]
 struct Hover {
-    view: View,
+    view: InteractionRay,
     hit: LadderHit,
     center: Vec3,
 }
 
 #[derive(Clone, Copy)]
 struct Focus {
-    view: View,
+    view: InteractionRay,
     index: usize,
 }
 
 #[derive(Clone, Copy)]
 enum Choice {
     Ladder(Focus),
-    Item { view: View, item: Item },
+    Item { view: InteractionRay, item: Item },
 }
 #[derive(Default)]
 pub(crate) struct Interaction {
@@ -134,7 +134,7 @@ struct Entry {
     yaw: f32,
 }
 const RAY_RADIUS: f64 = 0.00001;
-use native_engine::ground::{REACH, THIRD_PERSON_REACH};
+use native_engine::ground::{InteractionRay, REACH};
 const RADIUS: f64 = PLAYER_HALF_WIDTH as f64;
 
 impl Scene<'_> {
@@ -154,25 +154,21 @@ impl Scene<'_> {
         ) >= path.length()
     }
 
-    fn hover(&self, player: &Player, view: View) -> Option<LadderHit> {
+    fn hover(&self, player: &Player, view: InteractionRay) -> Option<LadderHit> {
         if self.ladders.is_empty() || player.is_climbing() {
             return None;
         }
         let focus = target_ladder(
             self.ladders,
             view.eye.to_array(),
-            (view.target - view.eye).to_array(),
-            if view.show_body {
-                THIRD_PERSON_REACH
-            } else {
-                REACH
-            },
+            view.direction.to_array(),
+            view.reach(),
         )?;
         self.clear(view.eye, Vec3::from_array(focus.point), RAY_RADIUS)
             .then_some(focus)
     }
 
-    fn sample(&self, player: &Player, view: View) -> Option<Hover> {
+    fn sample(&self, player: &Player, view: InteractionRay) -> Option<Hover> {
         let hit = self.hover(player, view)?;
         let volume = &self.ladders[hit.ladder_index];
         let target = Target::from_box(volume.center(), volume.axes(), volume.half_extents());
@@ -196,7 +192,7 @@ impl Scene<'_> {
         Some(Hover { view, hit, center })
     }
 
-    fn entry(&self, player: &Player, view: View) -> Option<Entry> {
+    fn entry(&self, player: &Player, view: InteractionRay) -> Option<Entry> {
         self.approach(player, self.hover(player, view)?)
     }
 
@@ -309,13 +305,11 @@ impl App {
             self.interaction.cancel();
             return;
         }
-        let (Some(aim), Some(terrain), Some(triangles)) = (
-            &mut self.interaction_aim,
-            &self.terrain,
-            &self.triangle_scene,
-        ) else {
+        let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) else {
+            self.interaction.cancel();
             return;
         };
+        let aim = &mut self.interaction_aim;
         let scene = Scene {
             ladders: &self.ladders,
             boxes: &self.world.obstacles,
@@ -323,7 +317,7 @@ impl App {
             triangles,
         };
         let feet = Vec3::from_array(self.player.position);
-        let view = aim.update_held(
+        let view = aim.fixed_aim(
             crate::camera::third::Frame {
                 feet,
                 eye: crate::eye_position(
@@ -415,9 +409,7 @@ impl App {
                     && id == item.id
                     && self.dashboard.ground_item(id) == Some(item)
                     && self.dashboard.drop_body(id).is_some_and(|b| {
-                        b.visual
-                            .distance_squared(Vec3::from_array(self.player.position))
-                            <= 20. * 20.
+                        b.within_pickup_range(Vec3::from_array(self.player.position))
                     })
                 {
                     self.dashboard.pickup(id, !self.player.is_climbing());
@@ -447,7 +439,14 @@ mod tests {
         )
         .unwrap()
     }
-    pub(super) fn view(eye: Vec3, dir: Vec3, third: bool) -> View {
+    pub(super) fn view(eye: Vec3, dir: Vec3, third: bool) -> InteractionRay {
+        InteractionRay {
+            eye,
+            direction: dir,
+            third_person: third,
+        }
+    }
+    fn visual(eye: Vec3, dir: Vec3, third: bool) -> View {
         View {
             eye,
             target: eye + dir,
@@ -470,14 +469,14 @@ mod tests {
             for size in [[1280, 720], [3440, 1440], [1281, 721]] {
                 let [w, h] = size.map(|n| n as f32);
                 let eye = Vec3::new(0., 2., 3.);
-                let centered = view(eye, -Vec3::Z, third);
+                let centered = visual(eye, -Vec3::Z, third);
                 let project = |v| Hint::project(label, center, v, size).unwrap();
                 let origin = project(centered);
                 assert_eq!(origin.label, label);
                 assert_eq!(origin.center_px, [w / 2., h / 2.]);
-                let pan = view(eye, Vec3::new(0.1, 0., -1.), third);
+                let pan = visual(eye, Vec3::new(0.1, 0., -1.), third);
                 assert!(project(pan).center_px[0] < w / 2.);
-                let tilt = view(eye, Vec3::new(0., 0.1, -1.), third);
+                let tilt = visual(eye, Vec3::new(0., 0.1, -1.), third);
                 assert!(project(tilt).center_px[1] > h / 2.);
                 let mut rolled = centered;
                 rolled.up = Vec3::X;
@@ -486,9 +485,9 @@ mod tests {
                 assert!(project(rolled).center_px[1] > h / 2.);
             }
         }
-        let v = view(Vec3::new(0., 2., 3.), -Vec3::Z, false);
+        let v = visual(Vec3::new(0., 2., 3.), -Vec3::Z, false);
         assert!(Hint::project(label, center, v, [0, 720]).is_none());
-        assert!(Hint::project(label, center, view(v.eye, Vec3::Z, true), [800, 600]).is_none());
+        assert!(Hint::project(label, center, visual(v.eye, Vec3::Z, true), [800, 600]).is_none());
     }
     #[test]
     fn sample_excludes_buried_part_and_ignores_offset_pivot_and_aim_height() {

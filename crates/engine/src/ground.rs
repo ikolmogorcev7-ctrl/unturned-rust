@@ -57,9 +57,11 @@ pub use water::{Aim, WaterVolume};
 mod dynamics;
 mod fall;
 pub use dynamics::{Dynamics, InsertError, Origin};
+mod interaction;
 mod ray;
 pub use contact::DropWorld;
 pub use fall::Fall;
+pub use interaction::InteractionRay;
 
 impl Body {
     pub fn nearby(self, eyes: Vec3, clear: impl FnOnce(Vec3, Vec3) -> bool) -> bool {

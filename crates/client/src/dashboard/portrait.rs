@@ -64,13 +64,14 @@ fn resolve_tiles(
     catalog
         .iter()
         .map(|(&id, entry)| {
+            let art = entry.art_id();
             let &[x, y, w, h] = regions
-                .get(&format!("item_{id}"))
+                .get(&format!("item_{art}"))
                 .ok_or_else(|| format!("Missing inventory art for {id}"))?;
             if entry.definition.size.map(|v| v * 50) != [w, h] {
                 return Err(format!("Incorrect inventory icon dimensions for {id}").into());
             }
-            if let Some(tile) = regions.get(&format!("hud_{id}"))
+            if let Some(tile) = regions.get(&format!("hud_{art}"))
                 && tile[2..] != entry.definition.size.map(|v| v * 25)
             {
                 return Err(format!("Incorrect hotbar icon dimensions for {id}").into());
@@ -184,6 +185,14 @@ impl Portrait {
                 art.regions.insert(format!("hud_{id}"), tiles.hud);
             }
         }
+        for (&id, entry) in catalog.iter().filter(|(_, e)| e.art_source.is_some()) {
+            let source = entry.art_id();
+            for name in ["hud", "preview"] {
+                if let Some(tile) = art.regions.get(&format!("{name}_{source}")).copied() {
+                    art.regions.insert(format!("{name}_{id}"), tile);
+                }
+            }
+        }
         let items = resolve_tiles(&art.regions, catalog)?;
         let mut parts = Vec::new();
         for name in ["vest", "pack"] {
@@ -284,7 +293,7 @@ impl Portrait {
         let worn = |kind| {
             p.state
                 .worn()
-                .find_map(|(i, _)| (i.kind == kind).then_some(i.id))
+                .find_map(|(i, _)| (p.catalog[&i.kind].art_id() == kind).then_some(i.id))
         };
         let icon = match nearest(&self.body.hits, ray, |kind| worn(kind).is_some())? {
             Target::Block => return None,

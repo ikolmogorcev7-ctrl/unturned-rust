@@ -106,7 +106,10 @@ impl Sheet {
         parse_generation(&m.sha256)?;
         let mut items = BTreeMap::new();
         for entry in m.entries {
-            let item = catalog.get(&entry.kind).ok_or("Unknown icon item")?;
+            let item = catalog
+                .get(&entry.kind)
+                .filter(|e| e.art_source.is_none())
+                .ok_or("Unknown icon item")?;
             let [w, h] = item.definition.size;
             let size = match w.cmp(&h) {
                 std::cmp::Ordering::Equal => [200u32, 200],
@@ -128,6 +131,11 @@ impl Sheet {
             };
             if items.insert(entry.kind, tiles).is_some() {
                 return Err("Duplicate item icon".into());
+            }
+        }
+        for (&id, item) in catalog.iter().filter(|(_, e)| e.art_source.is_some()) {
+            if let Some(tile) = items.get(&item.art_id()).copied() {
+                items.insert(id, tile);
             }
         }
         Ok(Self {

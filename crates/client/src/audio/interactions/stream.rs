@@ -36,7 +36,7 @@ pub(super) fn read(
         Ok(n)
     };
 
-    let result = Sounds::assemble(data, len, offset, |clip, bytes| {
+    let result = Sounds::assemble(data, false, len, offset, |clip, bytes| {
         PcmClip::read_interaction_pcm(clip.channels, clip.sample_rate, bytes, |mut out| {
             while !out.is_empty() {
                 if available.is_empty() {

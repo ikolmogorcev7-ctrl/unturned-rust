@@ -211,6 +211,16 @@ impl Ground {
         }
         // A missing physical shape is a content error. The visible mesh can
         // include attachments and often has different bounds from the prefab.
+        for (&id, entry) in panel.catalog.iter().filter(|(_, e)| e.art_source.is_some()) {
+            let source = entry.art_id();
+            let shape = *shapes.get(&source).ok_or("Missing art source collider")?;
+            let rules = panel.actor.rules();
+            if rules.get(id).and_then(|r| r.ground) != rules.get(source).and_then(|r| r.ground)
+                || shapes.insert(id, shape).is_some()
+            {
+                return Err("Shared object has incompatible physical bounds".into());
+            }
+        }
         require_colliders(panel.catalog.keys().copied(), &shapes)?;
         let mut rng = quality::stream(seed);
         let mut render = Vec::new();
@@ -250,7 +260,7 @@ impl Ground {
                 .insert(id, *shape, fall, Origin::Map)
                 .map_err(|why| format!("Invalid map body: {why:?}"))?;
             slots.insert(id, render.len());
-            render.push(instance(spawn.kind, &body));
+            render.push(instance(panel.catalog[&spawn.kind].art_id(), &body));
         }
         Ok(Self {
             models: Some(models),
@@ -426,6 +436,9 @@ impl Dashboard {
         };
         if g.revision != Some(p.actor.state.revision()) {
             g.reconcile(&p.actor.state, &mut p.sounds, feet, yaw, support)?;
+            for instance in &mut g.render {
+                instance.kind = p.catalog[&instance.kind].art_id();
+            }
         }
         // Do not raycast thousands of drops when the UI is hidden.
         if p.mode != Mode::Inventory {

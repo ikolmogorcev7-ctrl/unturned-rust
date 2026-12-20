@@ -8,7 +8,11 @@ use std::sync::{
 };
 use std::time::Duration;
 
-const COMMAND_CAPACITY: usize = 128;
+use super::{
+    demand::{Ready, Worker},
+    interactions::index::Index,
+};
+pub(super) const COMMAND_CAPACITY: usize = 128;
 
 #[derive(Default)]
 struct Shared {
@@ -46,11 +50,17 @@ pub(crate) struct AudioDiagnostics {
     pub failed: bool,
 }
 
+enum Feed {
+    Direct(rtrb::Producer<Ready>),
+    Demand(Worker),
+}
+
 pub(crate) struct NativeAudio {
     // Drop the stream (including callback ownership) before its queue/bank owners.
     stream: Option<cpal::Stream>,
-    producer: rtrb::Producer<Command>,
-    bank: Arc<ClipBank>,
+    feed: Feed,
+    clips: usize,
+    _bank: Arc<ClipBank>,
     shared: Arc<Shared>,
     rate: u32,
     channels: u16,
@@ -60,7 +70,15 @@ pub(crate) struct NativeAudio {
 }
 impl NativeAudio {
     pub fn start(bank: Arc<ClipBank>) -> Result<Self, String> {
-        if bank.is_empty() {
+        Self::start_indexed(bank, None, 0)
+    }
+    pub(super) fn start_indexed(
+        bank: Arc<ClipBank>,
+        index: Option<Index>,
+        budget: usize,
+    ) -> Result<Self, String> {
+        let clips = bank.len() + index.as_ref().map_or(0, Index::len);
+        if bank.is_empty() && index.is_none() {
             return Err("Audio bank has no decoded clips".into());
         }
         let host = cpal::default_host();
@@ -74,6 +92,11 @@ impl NativeAudio {
         validate_config(config.sample_rate, config.channels)?;
         let shared = Arc::new(Shared::default());
         let (producer, consumer) = rtrb::RingBuffer::new(COMMAND_CAPACITY);
+        let feed = if let Some(source) = index {
+            Feed::Demand(Worker::start(source, bank.len(), producer, budget)?)
+        } else {
+            Feed::Direct(producer)
+        };
         let mixer = Mixer::new(Arc::clone(&bank), config.sample_rate)?;
         let (stream, format) = match supported.sample_format() {
             cpal::SampleFormat::F32 => (
@@ -99,8 +122,9 @@ impl NativeAudio {
             .map_err(|e| format!("Start audio output: {e}"))?;
         Ok(Self {
             stream: Some(stream),
-            producer,
-            bank,
+            feed,
+            clips,
+            _bank: bank,
             shared,
             rate: config.sample_rate,
             channels: config.channels,
@@ -117,15 +141,25 @@ impl NativeAudio {
         self.submit(Command::StopAll)
     }
     fn submit(&mut self, command: Command) -> bool {
-        if !command.is_valid(&self.bank) || self.shared.failed.load(Ordering::Acquire) {
+        if !command.valid_for(self.clips) || self.shared.failed.load(Ordering::Acquire) {
             self.invalid_commands = self.invalid_commands.saturating_add(1);
             return false;
         }
-        if self.producer.push(command).is_err() {
+        let sent = match &mut self.feed {
+            Feed::Direct(sender) => sender.push(Ready(command, None)).is_ok(),
+            Feed::Demand(worker) => worker.push(command),
+        };
+        if !sent {
             self.queue_overflows = self.queue_overflows.saturating_add(1);
             return false;
         }
         true
+    }
+    pub(super) fn demand_report(&self) -> Option<super::demand::Report> {
+        match &self.feed {
+            Feed::Demand(w) => Some(w.report()),
+            Feed::Direct(_) => None,
+        }
     }
     pub fn diagnostics(&self) -> AudioDiagnostics {
         let s = &self.shared;
@@ -133,7 +167,7 @@ impl NativeAudio {
             sample_rate: self.rate,
             channels: self.channels,
             sample_format: self.format,
-            clips: self.bank.len(),
+            clips: self.clips,
             callbacks: s.callbacks.load(Ordering::Relaxed),
             output_frames: s.frames.load(Ordering::Relaxed),
             non_silent_frames: s.non_silent_frames.load(Ordering::Relaxed),
@@ -166,7 +200,7 @@ fn validate_config(rate: u32, channels: u16) -> Result<(), String> {
 fn build<T>(
     device: &cpal::Device,
     config: cpal::StreamConfig,
-    mut consumer: rtrb::Consumer<Command>,
+    mut consumer: rtrb::Consumer<Ready>,
     mut mixer: Mixer,
     shared: Arc<Shared>,
 ) -> Result<cpal::Stream, String>
@@ -181,10 +215,10 @@ where
             move |output, _| {
                 // Fixed work ceiling even if the producer continuously refills the ring.
                 for _ in 0..COMMAND_CAPACITY {
-                    let Ok(command) = consumer.pop() else {
+                    let Ok(Ready(command, clip)) = consumer.pop() else {
                         break;
                     };
-                    mixer.apply(command);
+                    mixer.apply_ready(command, clip);
                 }
                 let non_silent = fill_output(output, channels, &mut mixer);
                 let stats = mixer.stats();

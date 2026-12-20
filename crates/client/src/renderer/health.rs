@@ -28,10 +28,19 @@ impl Renderer {
         // Allocate on first need, reuse across healing and subsequent hits.
         // Dropped with the swapchain before destroying the shared depth view.
         if blend > 0. && self.health.target.is_none() && !self.health.unavailable {
-            if let Some(mut target) = Background::target(self, self.extent, Pass::Scene)? {
-                target.prepare_pipeline(&self.ctx.programs, self.render_pass, Effect::Grayscale)?;
-                self.health.target = Some(target);
-            } else {
+            let candidate =
+                Background::target(self, self.extent, Pass::Scene).and_then(|mut bg| {
+                    if let Some(target) = &mut bg {
+                        target.prepare_pipeline(
+                            &self.ctx.programs,
+                            self.render_pass,
+                            Effect::Grayscale,
+                        )?;
+                    }
+                    Ok(bg)
+                });
+            self.health.target = self.ctx.ledger.optional(candidate)?;
+            if self.health.target.is_none() {
                 self.health.unavailable = true;
                 eprintln!("Health grayscale unavailable for {:?}", self.format);
             }

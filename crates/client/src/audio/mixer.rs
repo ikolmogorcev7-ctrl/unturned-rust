@@ -63,6 +63,19 @@ impl PcmClip {
         Self::from_frames(channels, sample_rate, frames, samples)
     }
 
+    pub(super) fn interaction_size(
+        channels: u16,
+        rate: u32,
+        bytes: usize,
+    ) -> Result<usize, String> {
+        if !bytes.is_multiple_of(size_of::<f32>()) {
+            return Err("Partial item PCM sample".into());
+        }
+        let count = bytes / size_of::<f32>();
+        Self::check_length(channels, rate, count, MAX_INTERACTION_SECONDS)?;
+        Ok(count)
+    }
+
     /// Validate the complete extent before allocating the final sample storage.
     pub(super) fn read_interaction_pcm(
         channels: u16,
@@ -70,12 +83,13 @@ impl PcmClip {
         bytes: usize,
         fill: impl FnOnce(&mut [f32]) -> Result<(), String>,
     ) -> Result<Self, String> {
-        if !bytes.is_multiple_of(size_of::<f32>()) {
-            return Err("Partial item PCM sample".into());
-        }
-        let count = bytes / size_of::<f32>();
-        let frames = Self::check_length(channels, sample_rate, count, MAX_INTERACTION_SECONDS)?;
-        let mut samples = vec![0.; count];
+        let count = Self::interaction_size(channels, sample_rate, bytes)?;
+        let frames = count / usize::from(channels);
+        let mut samples = Vec::new();
+        samples
+            .try_reserve_exact(count)
+            .map_err(|_| "Item PCM allocation failed")?;
+        samples.resize(count, 0.);
         fill(&mut samples)?;
         Self::from_frames(channels, sample_rate, frames, samples)
     }
@@ -268,6 +282,7 @@ impl ClipBank {
     pub(crate) fn is_empty(&self) -> bool {
         self.clips.is_empty()
     }
+    #[cfg(test)]
     pub(crate) fn clip_info(&self, id: ClipId) -> Option<ClipInfo> {
         self.clips.get(usize::from(id.0)).map(PcmClip::info)
     }
@@ -288,11 +303,11 @@ pub(crate) enum Command {
     StopAll,
 }
 impl Command {
-    pub(crate) fn is_valid(&self, bank: &ClipBank) -> bool {
+    pub(super) fn valid_for(&self, clips: usize) -> bool {
         match self {
             Self::StopAll => true,
             Self::Play(play) => {
-                bank.clip_info(play.clip).is_some()
+                usize::from(play.clip.0) < clips
                     && play.gain.is_finite()
                     && (0.0..=1.0).contains(&play.gain)
                     && play.pan.is_finite()
@@ -311,8 +326,9 @@ pub(crate) struct MixerStats {
     pub rejected_commands: u64,
     pub active_voices: u64,
 }
-#[derive(Clone, Copy, Debug)]
+#[derive(Debug)]
 struct Voice {
+    streamed: Option<Arc<PcmClip>>,
     clip: ClipId,
     cursor: f64,
     output_frames: u64,
@@ -337,21 +353,30 @@ impl Mixer {
         Ok(Self {
             bank,
             output_rate,
-            voices: [None; MAX_VOICES],
+            voices: [const { None }; MAX_VOICES],
             stats: MixerStats::default(),
         })
     }
 
     /// Full voice storage rejects the newest request. StopAll cancels voices;
     /// cancelled voices are not counted as naturally completed clips.
+    #[cfg(test)]
     pub(crate) fn apply(&mut self, command: Command) -> bool {
-        if !command.is_valid(&self.bank) {
+        self.apply_ready(command, None)
+    }
+
+    pub(super) fn apply_ready(&mut self, command: Command, streamed: Option<Arc<PcmClip>>) -> bool {
+        if !command.valid_for(if streamed.is_some() {
+            usize::MAX
+        } else {
+            self.bank.len()
+        }) {
             self.stats.rejected_commands = self.stats.rejected_commands.saturating_add(1);
             return false;
         }
         match command {
             Command::StopAll => {
-                self.voices.fill(None);
+                self.voices.fill_with(|| None);
                 self.stats.active_voices = 0;
                 true
             }
@@ -360,7 +385,9 @@ impl Mixer {
                     self.stats.rejected_commands = self.stats.rejected_commands.saturating_add(1);
                     return false;
                 };
-                let clip = &self.bank.clips[usize::from(play.clip.0)];
+                let clip = streamed
+                    .as_deref()
+                    .unwrap_or_else(|| &self.bank.clips[usize::from(play.clip.0)]);
                 *slot = Some(Voice {
                     clip: play.clip,
                     cursor: 0.0,
@@ -370,6 +397,7 @@ impl Mixer {
                         * f64::from(play.pitch),
                     left_gain: play.gain * (1.0 - play.pan).min(1.0),
                     right_gain: play.gain * (1.0 + play.pan).min(1.0),
+                    streamed,
                 });
                 self.stats.active_voices = self.stats.active_voices.saturating_add(1);
                 true
@@ -382,10 +410,13 @@ impl Mixer {
     pub(crate) fn next_stereo(&mut self) -> [f32; 2] {
         let mut output = [0.0; 2];
         for slot in &mut self.voices {
-            let Some(mut voice) = *slot else {
+            let Some(voice) = slot.as_mut() else {
                 continue;
             };
-            let clip = &self.bank.clips[usize::from(voice.clip.0)];
+            let clip = voice
+                .streamed
+                .as_deref()
+                .unwrap_or_else(|| &self.bank.clips[usize::from(voice.clip.0)]);
             let sample = clip.interpolated_stereo(voice.cursor);
             output[0] += sample[0] * voice.left_gain;
             output[1] += sample[1] * voice.right_gain;
@@ -397,8 +428,6 @@ impl Mixer {
                 *slot = None;
                 self.stats.completed_voices = self.stats.completed_voices.saturating_add(1);
                 self.stats.active_voices = self.stats.active_voices.saturating_sub(1);
-            } else {
-                *slot = Some(voice);
             }
         }
         self.stats.rendered_frames = self.stats.rendered_frames.saturating_add(1);
@@ -512,7 +541,7 @@ mod tests {
         let bank = Arc::new(ClipBank::new(vec![]).unwrap());
         assert!(bank.is_empty());
         let mut mixer = Mixer::new(Arc::clone(&bank), 48000).unwrap();
-        assert!(!play(1.0, 0.0, 1.0).is_valid(&bank));
+        assert!(!play(1.0, 0.0, 1.0).valid_for(bank.len()));
         assert_eq!(mixer.next_stereo(), [0.0; 2]);
         assert_eq!(mixer.stats().rendered_frames, 1);
         assert!(mixer.apply(Command::StopAll));

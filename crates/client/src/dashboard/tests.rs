@@ -1,3 +1,4 @@
+mod art_scale;
 mod busy;
 mod climb;
 pub(crate) mod local;

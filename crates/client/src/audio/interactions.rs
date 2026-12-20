@@ -10,6 +10,7 @@ use native_engine::inventory::DefinitionId;
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
 
+pub(in crate::audio) mod index;
 mod stream;
 
 pub(super) const MAX_BYTES: usize = 40 * 1024 * 1024;
@@ -123,22 +124,31 @@ impl Sounds {
         )
     }
 
-    fn assemble(
+    fn assemble<T>(
         data: Manifest,
+        indexed: bool,
         mut remaining: usize,
         offset: usize,
-        mut read_clip: impl FnMut(Clip, usize) -> Result<PcmClip, String>,
-    ) -> Result<(Self, Vec<PcmClip>), String> {
+        mut read_clip: impl FnMut(Clip, usize) -> Result<T, String>,
+    ) -> Result<(Self, Vec<T>), String> {
+        let max = if indexed {
+            native_assets::cache::MAX_DEFINITIONS
+        } else {
+            MAX_CLIPS
+        };
         if !matches!(data.schema, 1 | 2)
-            || !(1..=MAX_CLIPS).contains(&data.clips.len())
+            || !(1..=max).contains(&data.clips.len())
             || !(1..=native_assets::cache::MAX_DEFINITIONS).contains(&data.definitions.len())
             || !(1..=native_assets::cache::MAX_DEFINITIONS).contains(&data.items.len())
             || !data.ui.is_empty()
             || data
                 .fracture
                 .is_some_and(|i| usize::from(i) >= data.definitions.len())
-            || remaining > MAX_BYTES
-            || offset > native_assets::cache::audio::MAX_CLIPS.saturating_sub(data.clips.len())
+            || if indexed {
+                remaining > index::MAX_FILE || offset > MAX_CLIPS
+            } else {
+                remaining > MAX_BYTES || offset > MAX_CLIPS.saturating_sub(data.clips.len())
+            }
         {
             return Err("Invalid item audio catalog or unsupported UI bindings".into());
         }

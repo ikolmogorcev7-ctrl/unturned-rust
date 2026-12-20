@@ -1,38 +1,19 @@
 //! The scene ray selects the nearest eligible collider. Recast on release
 //! before the inventory commits anything. No render-side ownership changes.
 use super::*;
-use native_engine::{
-    ground::{Body, THIRD_PERSON_REACH},
-    inventory::ItemId,
-};
+use native_engine::{ground::Body, inventory::ItemId};
 
 impl Scene<'_> {
     pub(super) fn select<'a>(
         &self,
         player: &Player,
-        view: View,
+        view: InteractionRay,
         drops: impl Iterator<Item = &'a Body>,
     ) -> Option<Candidate> {
         let ladder = self.sample(player, view);
-        let direction = (view.target - view.eye).try_normalize()?;
-        let limit = if view.show_body {
-            THIRD_PERSON_REACH
-        } else {
-            REACH
-        };
-        let mut nearest = ladder.map_or(limit, |l| l.hit.distance);
-        let mut selected = None;
-        for body in drops {
-            if let Some(distance) = body.hit(view.eye, direction, nearest)
-                && (selected.is_none() || distance < nearest)
-            {
-                nearest = distance;
-                selected = Some(body.id);
-            }
-        }
-        if let Some(id) = selected
-            && self.clear(view.eye, view.eye + direction * nearest, RAY_RADIUS)
-        {
+        if let Some(id) = view.item(drops, ladder.map(|l| l.hit.distance), |from, to| {
+            self.clear(from, to, RAY_RADIUS)
+        }) {
             return Some(Candidate::Item { view, id });
         }
         ladder.map(Candidate::Ladder)
@@ -113,7 +94,7 @@ impl Binding {
 #[derive(Clone, Copy)]
 pub(super) enum Candidate {
     Ladder(Hover),
-    Item { view: View, id: ItemId },
+    Item { view: InteractionRay, id: ItemId },
 }
 
 #[cfg(test)]

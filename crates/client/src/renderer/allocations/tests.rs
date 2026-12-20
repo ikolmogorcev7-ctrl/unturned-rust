@@ -460,3 +460,39 @@ fn dynamic_budget_counts_residents_once_and_rejects_growth_atomically() {
     drop((resident, independent, recovered));
     assert!(ledger.snapshot().released());
 }
+
+#[test]
+fn optional_pressure_releases_partial_pass_before_retry_and_keeps_failures_visible() {
+    let ledger = Ledger::new(&properties(1024, 1024), 16, Some(100)).unwrap();
+    let scene = ledger.reserve(0, 40).unwrap();
+    let candidate = |size| -> super::super::Result<Option<_>> {
+        let mask = ledger.reserve(0, 30)?;
+        let filter = ledger.reserve(0, size)?;
+        Ok(Some((mask, filter)))
+    };
+    assert!(ledger.optional(candidate(31)).unwrap().is_none());
+    assert_eq!(ledger.snapshot().total.current_bytes, 40);
+    let fallback = ledger.optional(candidate(8)).unwrap().unwrap();
+    assert_eq!(ledger.snapshot().total.current_bytes, 78);
+    assert!(
+        ledger
+            .optional::<()>(Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY.into()))
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        ledger
+            .optional::<()>(Err(Error::DriverBudget.into()))
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        ledger
+            .optional::<()>(Err(vk::Result::ERROR_DEVICE_LOST.into()))
+            .is_err()
+    );
+    assert!(ledger.optional::<()>(Err(Error::Overflow.into())).is_err());
+    assert_eq!(ledger.snapshot().effect_fallbacks, 3);
+    drop((fallback, scene));
+    assert!(ledger.snapshot().released());
+}

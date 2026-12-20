@@ -285,6 +285,9 @@ struct Args {
     item_audio: Option<PathBuf>,
     #[arg(long, requires = "item_audio")]
     item_audio_sha256: Option<String>,
+    /// Resident sound samples. The worker reserves separate space for one incoming clip.
+    #[arg(long, requires="item_audio", value_parser=clap::value_parser!(u32).range(1..=64))]
+    item_audio_memory_mib: Option<u32>,
     /// Exact scene-bound authored collision companion for automatic sound routing.
     #[arg(long, requires_all = ["audio_bank", "effective_surfaces", "terrain_surfaces"], conflicts_with = "audio_surface")]
     collision_surfaces: Option<PathBuf>,
@@ -413,7 +416,7 @@ struct App {
     maximum_horizontal_stall_ticks: u64,
     jump_pending: bool,
     interaction: interaction::Interaction,
-    interaction_aim: Option<camera::third::Follow>,
+    interaction_aim: camera::third::Follow,
     mouse_captured: bool,
     menu: gesture_menu::Menu,
     dashboard: dashboard::Dashboard,
@@ -1216,6 +1219,7 @@ fn run() -> Result<(), Box<dyn Error>> {
                     .zip(args.item_audio_sha256.as_deref()),
                 contacts.as_ref(),
                 args.audio_surface.as_deref(),
+                args.item_audio_memory_mib,
             )
         })
         .transpose()
@@ -1232,7 +1236,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         -0.12
     };
     let mut app = App {
-        interaction_aim: args.player_view.map(camera::third::Follow::new),
+        interaction_aim: camera::third::Follow::new(
+            args.player_view.unwrap_or(camera::third::Start::First),
+        ),
         health_feedback: Default::default(),
         vision: vision::VisionInput::new(args.loot_seed.or_else(|| args.player_smoke.then_some(0))),
         args,
