@@ -1,6 +1,7 @@
 //! Inventory state is independent of input, rendering and the player camera.
 //! Rectangle and rotation rules: U3 SDK c8f74c43, Inventory/Items.cs:396-521,
 //! Player/PlayerInventory.cs:701-791,1468-1533. See LICENSE.txt and THIRDPARTYNOTICES.txt.
+pub mod actor;
 mod catalog;
 pub use catalog::InventoryCatalog;
 pub mod equipment;

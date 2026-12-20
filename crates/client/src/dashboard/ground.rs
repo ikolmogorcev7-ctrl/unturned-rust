@@ -189,9 +189,24 @@ impl Ground {
         map.install(path, &panel.catalog, &mut models)?;
         let mut shapes = BTreeMap::new();
         for c in map.colliders {
-            if !panel.catalog.contains_key(&c.kind)
-                || shapes.insert(c.kind, c.shape(&models)?).is_some()
-            {
+            let expected = c.shape(&models)?;
+            let shape =
+                if let Some(physical) = panel.actor.rules().get(c.kind).and_then(|r| r.ground) {
+                    let shape = physical
+                        .shape()
+                        .map_err(|e| format!("Bad gameplay collider {e:?}"))?;
+                    if !shape.pivot.abs_diff_eq(expected.pivot, 0.000002)
+                        || !shape.center.abs_diff_eq(expected.center, 0.000002)
+                        || !shape.half.abs_diff_eq(expected.half, 0.000002)
+                        || (shape.height - expected.height).abs() > 0.000002
+                    {
+                        return Err("Ground model and gameplay bounds disagree".into());
+                    }
+                    shape
+                } else {
+                    expected
+                };
+            if !panel.catalog.contains_key(&c.kind) || shapes.insert(c.kind, shape).is_some() {
                 return Err("Unknown or duplicate ground collider".into());
             }
         }
@@ -220,9 +235,10 @@ impl Ground {
                 continue;
             };
             let id = panel
+                .actor
                 .state
                 .spawn_ground(
-                    panel.state.revision(),
+                    panel.actor.state.revision(),
                     spawn.kind,
                     panel.catalog[&spawn.kind]
                         .world_quality
@@ -380,7 +396,7 @@ impl Dashboard {
 
     pub fn pickup(&mut self, id: ItemId, can_draw: bool) {
         if let Some((p, _)) = self.active.as_deref_mut() {
-            p.commit_action(p.state.revision(), Action::Pickup(id), can_draw);
+            p.commit_action(p.actor.state.revision(), Action::Pickup(id), can_draw);
         }
     }
 
@@ -400,8 +416,8 @@ impl Dashboard {
         let Some(g) = p.ground.as_mut() else {
             return Ok(());
         };
-        if g.revision != Some(p.state.revision()) {
-            g.reconcile(&p.state, &mut p.sounds, feet, yaw, support);
+        if g.revision != Some(p.actor.state.revision()) {
+            g.reconcile(&p.actor.state, &mut p.sounds, feet, yaw, support);
         }
         // Do not raycast thousands of drops when the UI is hidden.
         if p.mode != Mode::Inventory {
@@ -419,14 +435,17 @@ impl Dashboard {
                 }
             }
             g.eyes = Some(eyes);
-            if p.state
+            if p.actor
+                .state
                 .refresh_nearby(|id| seen.contains(&id))
                 .map_err(|why| format!("Nearby: {why:?}"))?
             {
-                g.revision = Some(p.state.revision());
-                p.layout.rebuild(&p.state);
+                g.revision = Some(p.actor.state.revision());
+                p.layout.rebuild(&p.actor.state);
                 p.stop_drag();
-                p.context = p.context.filter(|(id, _)| p.state.item(*id).is_some());
+                p.context = p
+                    .context
+                    .filter(|(id, _)| p.actor.state.item(*id).is_some());
                 p.item_hint = None;
                 p.hint_visible = false;
                 p.dirty = true;
@@ -475,7 +494,7 @@ mod tests {
     #[test]
     fn automatic_return_falls_silently_once_and_preserves_its_anchor() {
         let panel = crate::dashboard::tests::panel();
-        let original = panel.state.item(2).unwrap();
+        let original = panel.actor.state.item(2).unwrap();
         let mut state = Inventory::new(
             Grid {
                 page: 2,

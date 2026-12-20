@@ -1,0 +1,189 @@
+//! Bounded, presentation-free rules. No path, font, mesh, clip or sound names.
+//! The client can additionally verify a presentation against this numeric input.
+use super::{Actor, ItemAction, Reward};
+use crate::{
+    ground::Shape,
+    inventory::{Definition, DefinitionId, Grid, InventoryCatalog, Item, ItemId, Reject},
+};
+use glam::{Quat, Vec3};
+use serde::Deserialize;
+use std::{collections::BTreeMap, sync::Arc};
+
+pub const MAX_RULES_BYTES: usize = 16 * 1024 * 1024;
+const MAX_TICKS: u32 = 60 * 60 * 60;
+
+/// Transform in the physical local basis. Bounds are authored at import time.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct GroundRule {
+    pub half: [f32; 3],
+    pub center: [f32; 3],
+    pub pivot: [f32; 3],
+    pub height: f32,
+}
+impl GroundRule {
+    pub fn shape(self) -> Result<Shape, Reject> {
+        let half = Vec3::from_array(self.half);
+        let pivot = Vec3::from_array(self.pivot);
+        let center = Vec3::from_array(self.center);
+        if !half.is_finite()
+            || half.min_element() <= 0.
+            || half.max_element() > 4.
+            || !pivot.is_finite()
+            || pivot.abs().max_element() > 12.
+            || !center.is_finite()
+            || center.abs().max_element() > 16.
+            || !(0.0..=4.0).contains(&self.height)
+        {
+            return Err(Reject::InvalidData);
+        }
+        Ok(Shape {
+            half,
+            center,
+            pivot,
+            height: self.height,
+            orientation: Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
+        })
+    }
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Rule {
+    pub definition: Definition,
+    pub usable: bool,
+    pub equip_ticks: Option<u32>,
+    pub action: Option<ItemAction>,
+    pub ground: Option<GroundRule>,
+}
+
+#[derive(Clone, Debug)]
+pub struct Rules(Arc<BTreeMap<DefinitionId, Rule>>);
+impl Rules {
+    pub fn get(&self, kind: DefinitionId) -> Option<&Rule> {
+        self.0.get(&kind)
+    }
+    pub fn entries(&self) -> impl ExactSizeIterator<Item = &Rule> {
+        self.0.values()
+    }
+    /// Legacy profiles may omit all timing or all physical data, but cannot
+    /// start an unfinished equip or use a collider inferred from an icon.
+    pub fn new(entries: impl IntoIterator<Item = Rule>) -> Result<Self, Reject> {
+        let mut map = BTreeMap::new();
+        let valid = |t: u32| (1..=MAX_TICKS).contains(&t);
+        for r in entries {
+            let kind = r.definition.id;
+            if kind == 0
+                || map.insert(kind, r).is_some()
+                || r.equip_ticks.is_some_and(|t| !valid(t) || !r.usable)
+                || (r.action.is_some() && !r.usable)
+                || (r.definition.flask.is_some()
+                    != matches!(r.action, Some(ItemAction::Flask { .. })))
+            {
+                return Err(Reject::InvalidData);
+            }
+            if let Some(action) = r.action {
+                match action {
+                    ItemAction::Consume { ticks, .. } if !valid(ticks) => {
+                        return Err(Reject::InvalidData);
+                    }
+                    ItemAction::Flask { drink, transfer } if !valid(drink) || !valid(transfer) => {
+                        return Err(Reject::InvalidData);
+                    }
+                    _ => {}
+                }
+            }
+            if let Some(g) = r.ground {
+                g.shape()?;
+            }
+        }
+        for (&kind, r) in &map {
+            if let Some(ItemAction::Consume {
+                reward: Some(Reward::Item(id)),
+                ..
+            }) = r.action
+                && !map
+                    .get(&id)
+                    .is_some_and(|t| id != kind && t.definition.can_return() && t.action.is_none())
+            {
+                return Err(Reject::InvalidData);
+            }
+        }
+        Ok(Self(Arc::new(map)))
+    }
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Input {
+    schema: u8,
+    hands: Grid,
+    nearby: Grid,
+    catalog: Vec<Rule>,
+    items: Vec<Item>,
+    shortcuts: [Option<ItemId>; 8],
+}
+
+pub struct Scenario {
+    pub rules: Rules,
+    catalog: InventoryCatalog,
+    items: Vec<Item>,
+    shortcuts: [Option<ItemId>; 8],
+}
+impl Scenario {
+    pub fn load(bytes: &[u8]) -> Result<Self, Reject> {
+        if bytes.len() > MAX_RULES_BYTES {
+            return Err(Reject::InvalidData);
+        }
+        let raw: Input = serde_json::from_slice(bytes).map_err(|_| Reject::InvalidData)?;
+        if raw.schema != 1
+            || raw.catalog.is_empty()
+            || raw.catalog.len() > u16::MAX as usize
+            || raw
+                .catalog
+                .iter()
+                .any(|r| r.usable != r.equip_ticks.is_some())
+        {
+            return Err(Reject::InvalidData);
+        }
+        let rules = Rules::new(raw.catalog)?;
+        let catalog =
+            InventoryCatalog::new(raw.hands, raw.nearby, rules.entries().map(|r| r.definition))?;
+        let scenario = Self {
+            rules,
+            catalog,
+            items: raw.items,
+            shortcuts: raw.shortcuts,
+        };
+        scenario.spawn()?;
+        Ok(scenario)
+    }
+
+    pub fn spawn(&self) -> Result<Actor, Reject> {
+        let state = self
+            .catalog
+            .instantiate(self.items.clone())?
+            .with_growing_nearby();
+        let mut actor = Actor::new(state, self.rules.clone());
+        for (i, &id) in self.shortcuts.iter().enumerate() {
+            if let Some(id) = id {
+                let item = actor.state.item(id).ok_or(Reject::UnknownItem)?;
+                if !item
+                    .place
+                    .is_some_and(|p| p.page >= 2 && p.page != actor.state.nearby().page)
+                    || !self.rules.get(item.kind).is_some_and(|r| {
+                        r.usable && r.definition.slot.allows(actor.state.hands().page)
+                    })
+                    || actor.quick.iter().any(|bound| bound == Some(id))
+                {
+                    return Err(Reject::InvalidData);
+                }
+                actor.quick.assign(i, id);
+            }
+        }
+        Ok(actor)
+    }
+}
+
+#[cfg(test)]
+mod tests;

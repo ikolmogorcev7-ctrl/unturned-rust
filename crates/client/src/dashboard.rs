@@ -28,7 +28,9 @@ use crate::{
     character_cpu::{parse_generation, read_input},
     gesture_menu::{Menu, layout::Rect},
 };
+use details::Shortcuts;
 use layout::Layout;
+use native_engine::inventory::actor::{Actor, ItemAction, MAX_RULES_BYTES, Rule, Rules, Scenario};
 use native_engine::inventory::{
     Action, Definition, DefinitionId, Grid, Inventory, Item, ItemId, Place, Reject, Size,
 };
@@ -88,6 +90,8 @@ struct Entry {
 #[serde(deny_unknown_fields)]
 struct Profile {
     schema: u8,
+    #[serde(default)]
+    rules_sha256: Option<String>,
     font_sha256: String,
     #[serde(default)]
     distance_font_sha256: Option<String>,
@@ -140,6 +144,17 @@ impl Entry {
     }
 }
 type Catalog = BTreeMap<DefinitionId, Entry>;
+
+fn legacy_rules(catalog: &Catalog, ticks: &BTreeMap<DefinitionId, u32>) -> Result<Rules, String> {
+    Rules::new(catalog.values().map(|e| Rule {
+        definition: e.definition,
+        usable: e.details.usable,
+        equip_ticks: ticks.get(&e.definition.id).copied(),
+        action: e.action(),
+        ground: None,
+    }))
+    .map_err(|why| format!("Invalid legacy item rules {why:?}"))
+}
 
 impl Profile {
     fn build(mut self) -> Result<(Inventory, Catalog), String> {
@@ -279,12 +294,10 @@ struct HudMessage {
 }
 
 struct Panel {
+    actor: Actor,
     ground: Option<ground::Ground>,
     sounds: sounds::Pending,
     pickup_gesture: bool,
-    climbing: bool,
-    flags: native_engine::quests::QuestFlags,
-    state: Inventory,
     catalog: Catalog,
     mode: Mode,
     motion: motion::Motion,
@@ -294,7 +307,6 @@ struct Panel {
     skillset: Option<String>,
 
     pointer: pointer::Pointer,
-    equip_complete: bool,
     turntable: f32,
     yaw: f32,
     inspect_height: f32,
@@ -309,23 +321,32 @@ struct Panel {
     context: Option<(ItemId, [f32; 2])>,
     card_scroll: card_scroll::Scroll,
     control: bool,
-    quick: details::QuickSlots,
-    in_hand: Option<ItemId>,
-    changing: bool,
-    using: Option<medical::Use>,
     chat: Chat,
     notice: Option<&'static str>,
     message: Option<HudMessage>,
     vitals: Option<native_engine::life::Vitals>,
     dirty: bool,
 }
+impl std::ops::Deref for Panel {
+    type Target = Actor;
+    fn deref(&self) -> &Actor {
+        &self.actor
+    }
+}
+impl std::ops::DerefMut for Panel {
+    fn deref_mut(&mut self) -> &mut Actor {
+        &mut self.actor
+    }
+}
 impl Panel {
+    #[cfg(test)]
     fn new(state: Inventory, catalog: Catalog) -> Self {
-        let mut quick = details::QuickSlots::default();
-        quick.reconcile(&state);
+        let rules = legacy_rules(&catalog, &BTreeMap::new()).unwrap();
+        Self::with_actor(Actor::new(state, rules), catalog)
+    }
+    fn with_actor(actor: Actor, catalog: Catalog) -> Self {
         Self {
-            state,
-            flags: Default::default(),
+            actor,
             catalog,
             mode: Mode::Closed,
             motion: motion::Motion::default(),
@@ -333,13 +354,11 @@ impl Panel {
             ground: None,
             sounds: Default::default(),
             pickup_gesture: false,
-            climbing: false,
             display_name: "Survivor".into(),
             pro_badge: false,
             skillset: None,
 
             pointer: pointer::Pointer::default(),
-            equip_complete: false,
             turntable: 0.,
             yaw: 0.,
             inspect_height: 0.,
@@ -354,10 +373,6 @@ impl Panel {
             context: None,
             card_scroll: Default::default(),
             control: false,
-            quick,
-            in_hand: None,
-            changing: false,
-            using: None,
             chat: Chat::default(),
             notice: None,
             message: None,
@@ -408,7 +423,7 @@ impl Panel {
         self.scrolling = None;
         self.pointer.clear();
         if mode == Mode::Inventory && self.mode != Mode::Inventory {
-            self.layout.rebuild(&self.state);
+            self.layout.rebuild(&self.actor.state);
         }
         self.mode = mode;
         self.item_hint = None;
@@ -424,7 +439,7 @@ impl Panel {
         if raw.starts_with(['/', '@']) {
             self.chat.last_command = raw.to_owned();
             let response = if let Some((id, quantity)) = item_command(raw) {
-                match self.state.give_or_drop(self.state.revision(), id, quantity) {
+                match self.actor.grant(self.actor.state.revision(), id, quantity) {
                     Ok(grant) => {
                         if self
                             .state
@@ -433,16 +448,7 @@ impl Panel {
                         {
                             self.sounds.queue(id, Cue::Wear);
                         }
-                        self.quick.reconcile(&self.state);
-                        if !self.climbing && !self.hands_busy() {
-                            for n in 0..grant.carried {
-                                self.draw_acquired(grant.first_id + u32::from(n));
-                                if self.hands_busy() {
-                                    break;
-                                }
-                            }
-                        }
-                        self.layout.rebuild(&self.state);
+                        self.layout.rebuild(&self.actor.state);
                         self.dismiss_message(MessageScope::Inventory);
                         let name = &self.catalog[&id].name;
                         if grant.dropped == 0 {
@@ -470,97 +476,40 @@ impl Panel {
         }
         self.set_mode(Mode::Closed);
     }
-    fn hands_busy(&self) -> bool {
-        self.quick.selected.is_some() || self.in_hand.is_some()
-    }
-
-    // PlayerEquipment.simulate_MustDequip. Remove the selection itself so
-    // leaving a ladder cannot silently draw the old item again. Slot bindings
-    // and inventory entries survive. The next fixed step updates both models.
     fn set_climbing(&mut self, climbing: bool) {
-        self.climbing = climbing;
-        if climbing && self.quick.selected.take().is_some() {
-            self.dirty = true;
-        }
-    }
-
-    fn can_select(&self) -> bool {
-        !self.climbing && self.using.is_none()
-    }
-
-    // Only usable items in a compatible page can go straight into a free
-    // hand. In particular a spare weapon in a backpack stays packed.
-    fn draw_acquired(&mut self, id: ItemId) {
-        if let Some(item) = self.state.item(id)
-            && self.catalog[&item.kind].details.usable
-            && item
-                .place
-                .is_some_and(|place| self.catalog[&item.kind].definition.slot.allows(place.page))
-        {
-            self.quick.selected = Some(id);
-        }
+        self.dirty |= self.actor.set_climbing(climbing);
     }
 
     fn apply(&mut self, revision: u64, action: Action) {
         self.commit_action(revision, action, !self.climbing);
     }
     fn commit_action(&mut self, revision: u64, action: Action, can_draw: bool) {
-        if self.blocked_by_use(action) {
+        let Some(result) = self.actor.apply(revision, action, can_draw) else {
             return;
-        }
-        let from_ground = match action {
-            Action::Pickup(_) => true,
-            Action::Move(id, _) | Action::Wear(id) | Action::Transfer(id, _) => self
-                .state
-                .item(id)
-                .and_then(|i| i.place)
-                .is_some_and(|p| p.page == self.state.nearby().page),
-            _ => false,
         };
-        let auto = from_ground
-            && (matches!(action, Action::Pickup(_))
-                || matches!(action,Action::Transfer(_,page) if page==self.state.hands().page));
-        let draw = auto && can_draw && !self.hands_busy();
-        let result = self.state.apply(revision, action);
-        if result.is_ok()
-            && let Action::Swap { moving, other, .. } = action
-        {
-            self.quick.swapped(&self.state, moving, other);
-        }
-        self.quick.reconcile(&self.state);
         self.notice = match result {
-            Ok(id) => {
+            Ok(moved) => {
+                let id = moved.id;
                 if revision != self.state.revision()
                     && let Some(item) = self.state.item(id)
                 {
                     if item.place.is_none() {
                         self.sounds.queue(item.kind, Cue::Wear);
-                    } else if !from_ground
-                        && matches!(action, Action::Move(..) | Action::Transfer(..))
-                        && item
-                            .place
-                            .is_some_and(|place| place.page == self.state.nearby().page)
+                    } else if moved.sent_to_ground
                         && let Some(g) = self.ground.as_mut()
                     {
                         g.manual.insert(id);
                     }
                 }
-                if from_ground
-                    && self.state.item(id).is_some_and(|item| {
-                        item.place
-                            .is_none_or(|place| place.page != self.state.nearby().page)
-                    })
+                if moved.picked_up
+                    && let Some(g) = self.ground.as_mut()
                 {
-                    if let Some(g) = self.ground.as_mut() {
-                        if let Some(body) = g.bodies.remove(&id) {
-                            self.sounds
-                                .queue(self.state.item(id).unwrap().kind, Cue::World(body.anchor));
-                        }
-                        self.pickup_gesture = can_draw;
+                    if let Some(body) = g.bodies.remove(&id)
+                        && let Some(item) = self.actor.state.item(id)
+                    {
+                        self.sounds.queue(item.kind, Cue::World(body.anchor));
                     }
-                    if draw {
-                        self.draw_acquired(id);
-                    }
+                    self.pickup_gesture = can_draw;
                 }
                 None
             }
@@ -571,9 +520,9 @@ impl Panel {
             Err(other) => Some(reason(other)),
         };
         if self.mode == Mode::Inventory {
-            self.layout.refresh_open(&self.state);
+            self.layout.refresh_open(&self.actor.state);
         } else {
-            self.layout.rebuild(&self.state);
+            self.layout.rebuild(&self.actor.state);
         }
         self.dirty = true;
     }
@@ -608,9 +557,14 @@ impl Panel {
 
     // Start the message only when the model actually changes hands.
     // Inventory revisions can refresh the loadout without another equip.
+    #[cfg(test)]
     fn commit_selection(&mut self, now: Instant) {
-        if self.in_hand != self.quick.selected {
-            self.in_hand = self.quick.selected;
+        let changed = self.actor.commit_selection();
+        self.show_selection(now, changed);
+    }
+
+    fn show_selection(&mut self, now: Instant, changed: bool) {
+        if changed {
             if let Some(item) = self.in_hand.and_then(|id| self.state.item(id)) {
                 self.sounds.queue(item.kind, Cue::Equip);
             }
@@ -717,9 +671,7 @@ pub(crate) struct Dashboard {
     restore: bool,
     owns_overlay: bool,
     last_hint: Option<crate::interaction::Hint>,
-    selection: native_engine::inventory::equipment::Selection,
-    equip_ticks: BTreeMap<DefinitionId, u32>,
-    primary: medical::Primary,
+    primary: medical::Input,
     inspect_tick: Option<(u64, u64, Option<ItemId>)>,
 }
 impl Dashboard {
@@ -758,8 +710,40 @@ impl Dashboard {
         }
         let skillset = (profile.skillset != 0).then(|| format!("skillset_{}", profile.skillset));
         let pro_badge = profile.pro_badge;
+        let rules_key = profile.rules_sha256.take();
         let (state, catalog) = profile.build()?;
-        let mut panel = Panel::new(state, catalog);
+        let standalone = rules_key.is_some();
+        let actor = if let Some(pin) = rules_key {
+            let bytes = read_input(
+                &path.with_file_name("rules.json"),
+                "gameplay rules",
+                MAX_RULES_BYTES,
+                Some(parse_generation(&pin)?),
+            )?;
+            let scenario =
+                Scenario::load(&bytes).map_err(|err| format!("Invalid gameplay rules {err:?}"))?;
+            let actor = scenario
+                .spawn()
+                .map_err(|e| format!("Invalid start {e:?}"))?;
+            if actor.state != state
+                || scenario.rules.entries().len() != catalog.len()
+                || scenario.rules.entries().any(|r| {
+                    !catalog.get(&r.definition.id).is_some_and(|entry| {
+                        r.definition == entry.definition
+                            && r.usable == entry.details.usable
+                            && r.action == entry.action()
+                            && r.ground.is_some() == ground.is_some()
+                    })
+                })
+                || !actor.quick.iter().skip(2).eq(shortcuts)
+            {
+                return Err("Gameplay and presentation profiles disagree".into());
+            }
+            actor
+        } else {
+            Actor::new(state, legacy_rules(&catalog, &BTreeMap::new())?)
+        };
+        let mut panel = Panel::with_actor(actor, catalog);
         let mut equip_ticks = BTreeMap::new();
         panel.pro_badge = pro_badge;
         panel.skillset = skillset;
@@ -771,14 +755,6 @@ impl Dashboard {
                 return Err("Invalid local display name".into());
             }
             panel.display_name = name;
-        }
-        for (i, key) in shortcuts.into_iter().enumerate() {
-            if let Some(id) = key {
-                if !panel.bindable(id) || panel.quick.key(id).is_some() {
-                    return Err("Invalid initial shortcut".into());
-                }
-                panel.quick.assign(i, id);
-            }
         }
         if equipment.is_some() && art.is_none() {
             return Err("Equipment requires dashboard art".into());
@@ -826,8 +802,20 @@ impl Dashboard {
                     return Err("Equipment does not match usable catalog".into());
                 }
                 for model in &db.models {
-                    // Extract timings once from the validated legacy profile.
-                    equip_ticks.insert(model.kind, preview.action_duration(&model.action)?);
+                    let duration = preview.action_duration(&model.action)?;
+                    if standalone {
+                        if panel
+                            .actor
+                            .rules()
+                            .get(model.kind)
+                            .and_then(|r| r.equip_ticks)
+                            != Some(duration)
+                        {
+                            return Err("Equip animation differs from gameplay duration".into());
+                        }
+                    } else {
+                        equip_ticks.insert(model.kind, duration);
+                    }
                     if let Some(parts) = &model.parts {
                         use crate::held_parts::Action;
                         let details = &panel.catalog[&model.kind].details;
@@ -865,6 +853,22 @@ impl Dashboard {
         {
             panel.vitals = Some(Default::default());
         }
+        if !standalone {
+            panel.actor = Actor::new(
+                panel.actor.state,
+                legacy_rules(&panel.catalog, &equip_ticks)?,
+            );
+        }
+        for (i, key) in shortcuts.into_iter().enumerate() {
+            if let Some(id) = key {
+                if !panel.bindable(id) || (!standalone && panel.quick.key(id).is_some()) {
+                    return Err("Invalid initial shortcut".into());
+                }
+                if !standalone {
+                    panel.quick.assign(i, id);
+                }
+            }
+        }
         if let Some(key) = ground {
             let seed = args.loot_seed.or_else(|| args.player_smoke.then_some(0));
             panel.ground = Some(ground::Ground::load(path, &key, &mut panel, seed)?);
@@ -881,7 +885,6 @@ impl Dashboard {
         }
         Ok(Self {
             active: Some(Box::new((panel, font))),
-            equip_ticks,
             ..Self::default()
         })
     }
@@ -914,7 +917,7 @@ impl Dashboard {
             && p.motion.selected == 0
             && let Some(view) = &mut p.portrait
         {
-            let sample = (tick, p.state.revision(), p.quick.selected);
+            let sample = (tick, p.actor.state.revision(), p.actor.quick.selected);
             if self.inspect_tick != Some(sample) {
                 view.update_pose(preview)?;
                 p.dirty = true;

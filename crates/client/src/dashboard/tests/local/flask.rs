@@ -54,7 +54,7 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
                 origin: vec3("aim_native"),
                 direction: vec3("direction_native"),
             };
-            let hit = aim.hit(p);
+            let hit = aim.hit(&p.ground.as_ref().unwrap().waters);
             if let Some(distance) = r["hit"]["distance"].as_f64() {
                 let hit = hit.unwrap_or_else(|| panic!("missed {}", r["key"]));
                 assert!(

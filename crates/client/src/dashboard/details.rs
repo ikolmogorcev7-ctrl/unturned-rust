@@ -137,100 +137,29 @@ pub(super) fn digit(key: KeyCode) -> Option<usize> {
     .position(|k| *k == key)
 }
 
-#[derive(Default)]
-pub(super) struct QuickSlots {
-    items: [Option<ItemId>; KEYS.len()],
-    pub(super) selected: Option<ItemId>,
-    weapons: [Option<ItemId>; 2],
+pub(super) trait Shortcuts {
+    fn bindings(&self) -> impl Iterator<Item = (&'static str, ItemId)> + '_;
+    fn key(&self, id: ItemId) -> Option<&'static str>;
+    fn choose(&mut self, key: KeyCode) -> bool;
 }
-impl QuickSlots {
-    pub fn bindings(&self) -> impl Iterator<Item = (&'static str, ItemId)> + '_ {
+impl Shortcuts for native_engine::inventory::actor::QuickSlots {
+    fn bindings(&self) -> impl Iterator<Item = (&'static str, ItemId)> + '_ {
         ["1", "2"]
             .into_iter()
             .chain(KEYS)
-            .zip(self.weapons.iter().chain(&self.items))
-            .filter_map(|(label, id)| Some((label, (*id)?)))
+            .zip(self.iter())
+            .filter_map(|(label, id)| Some((label, id?)))
     }
-    pub fn key(&self, id: ItemId) -> Option<&'static str> {
-        if let Some(i) = self.weapons.iter().position(|v| *v == Some(id)) {
-            return Some(["1", "2"][i]);
+    fn key(&self, id: ItemId) -> Option<&'static str> {
+        self.bindings()
+            .find_map(|(key, item)| (item == id).then_some(key))
+    }
+    fn choose(&mut self, key: KeyCode) -> bool {
+        match key {
+            KeyCode::Digit1 => self.toggle(0),
+            KeyCode::Digit2 => self.toggle(1),
+            _ => digit(key).is_some_and(|i| self.toggle(i + 2)),
         }
-        self.items
-            .iter()
-            .position(|v| *v == Some(id))
-            .map(|n| KEYS[n])
-    }
-    pub fn assign(&mut self, index: usize, id: ItemId) {
-        self.unbind(id);
-        self.items[index] = Some(id);
-    }
-    pub(super) fn unbind(&mut self, id: ItemId) {
-        for slot in &mut self.items {
-            if *slot == Some(id) {
-                *slot = None;
-            }
-        }
-    }
-    pub(super) fn replace_consumed(&mut self, spent: ItemId, replacement: ItemId) {
-        if let Some(index) = self.items.iter().position(|v| *v == Some(spent)) {
-            self.assign(index, replacement);
-        }
-    }
-    pub fn clear(&mut self, index: usize) {
-        self.items[index] = None;
-    }
-    pub(super) fn swapped(&mut self, state: &Inventory, a: ItemId, b: ItemId) {
-        // SDK hotkeys 3–0 refer to a definition at an address. After
-        // exchanging identical copies that address contains the other ID.
-        let same = state
-            .item(a)
-            .zip(state.item(b))
-            .is_some_and(|(x, y)| x.kind == y.kind);
-        for key in &mut self.items {
-            if *key == Some(a) {
-                *key = same.then_some(b);
-            } else if *key == Some(b) {
-                *key = same.then_some(a);
-            }
-        }
-        if self.selected == Some(a) || self.selected == Some(b) {
-            self.selected = None;
-        }
-    }
-    pub fn reconcile(&mut self, state: &Inventory) {
-        self.weapons = std::array::from_fn(|i| state.weapon(i as u8).map(|w| w.id));
-        for slot in &mut self.items {
-            *slot = slot.filter(|id| {
-                state
-                    .item(*id)
-                    .and_then(|i| i.place)
-                    .is_some_and(|p| p.page >= 2 && p.page != state.nearby().page)
-            });
-        }
-        self.selected = self.selected.filter(|id| {
-            state.item(*id).is_some_and(|i| {
-                i.place.is_some_and(|p| {
-                    p.page != state.nearby().page
-                        && state.definition(i.kind).unwrap().slot.allows(p.page)
-                })
-            })
-        });
-    }
-    pub fn choose(&mut self, key: KeyCode) -> bool {
-        let item = match key {
-            KeyCode::Digit1 => self.weapons[0],
-            KeyCode::Digit2 => self.weapons[1],
-            _ => {
-                let Some(i) = digit(key) else {
-                    return false;
-                };
-                self.items[i]
-            }
-        };
-        if let Some(id) = item {
-            self.selected = (self.selected != Some(id)).then_some(id);
-        }
-        true
     }
 }
 

@@ -39,6 +39,29 @@ fn step(p: &mut Panel, life: &mut Life) {
 }
 
 #[test]
+fn inventory_cursor_never_queues_a_new_flask_press() {
+    let mut p = setup(337, 35, 2, 100);
+    p.set_mode(Mode::Inventory);
+    assert_eq!(p.actor.equipped_target(), Some(1));
+    assert_eq!(p.use_target(), None);
+    let mut buttons = medical::Input::default();
+    let mut life = Life::default();
+    buttons.input(true, p.use_target(), &life);
+    buttons.input(false, p.use_target(), &life);
+    p.set_mode(Mode::Closed);
+    for tick in 1..30 {
+        life.begin_tick(Default::default(), Default::default());
+        life.finish_tick(false, false, None);
+        assert!(
+            !buttons
+                .step(&mut p.actor, &mut life, tick, true, || None)
+                .started
+        );
+    }
+    assert_eq!(p.state.item(1).unwrap().water, WaterKind::Salty);
+}
+
+#[test]
 fn transfer_commits_once_without_a_pose_or_audio() {
     let mut p = setup(22, 20, 1, 39);
     let life = Life::default();

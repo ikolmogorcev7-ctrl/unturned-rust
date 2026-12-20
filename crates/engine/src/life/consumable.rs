@@ -4,7 +4,8 @@
 //! player at completion, since food and immunity can change while eating.
 use super::{Effect, Life};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[serde(default, deny_unknown_fields)]
 pub struct Consumable {
     pub health: u8,
     pub food: u8,

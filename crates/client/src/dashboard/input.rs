@@ -9,13 +9,13 @@ use winit::{
 impl Panel {
     fn rotate(&mut self) {
         if let Some(d) = &mut self.drag {
-            let height = self.catalog[&self.state.item(d.id).unwrap().kind]
+            let height = self.catalog[&self.actor.state.item(d.id).unwrap().kind]
                 .definition
                 .footprint(d.turn)[1];
             d.grab = [height as f32 - d.grab[1], d.grab[0]];
             d.turn = (d.turn + 1) % 4;
             self.sounds
-                .queue(self.state.item(d.id).unwrap().kind, Cue::Inventory);
+                .queue(self.actor.state.item(d.id).unwrap().kind, Cue::Inventory);
         }
     }
     fn escape(&mut self) {
@@ -97,7 +97,7 @@ impl Panel {
         let Some((to, plan)) = self.target() else {
             return;
         };
-        let Some(item) = self.state.item(d.id) else {
+        let Some(item) = self.actor.state.item(d.id) else {
             return;
         };
         let Some(from) = item.place else { return };

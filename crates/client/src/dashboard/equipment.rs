@@ -12,26 +12,12 @@ impl Dashboard {
         let Some((panel, _)) = self.active.as_deref_mut() else {
             return Ok(());
         };
-        let change = self.selection.step(
-            tick,
-            panel.state.revision(),
-            panel.quick.selected,
-            panel.climbing,
-        );
         let was_changing = panel.changing;
-        panel.changing = change == Change::Releasing;
+        let old = panel.in_hand;
+        let change = panel.actor.step_equipment(&mut self.primary, life, tick);
         if change == Change::Apply {
-            if panel.in_hand != panel.quick.selected {
-                let duration = panel
-                    .quick
-                    .selected
-                    .and_then(|id| panel.state.item(id))
-                    .and_then(|item| self.equip_ticks.get(&item.kind).copied());
-                self.primary.equip(life, tick, duration);
-            }
-            panel.commit_selection(Instant::now());
+            panel.show_selection(Instant::now(), old != panel.in_hand);
         }
-        panel.equip_complete = self.primary.ready(life);
         if change == Change::Releasing
             && !was_changing
             && let Some(view) = preview

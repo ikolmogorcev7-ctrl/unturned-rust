@@ -7,6 +7,12 @@ use super::*;
 use winit::{event::MouseButton::*, keyboard::KeyCode::*};
 
 pub(super) fn panel() -> Panel {
+    panel_with(|_| {})
+}
+
+// Edit the fixture before the immutable simulation catalog is constructed.
+// Changing a UI label or flag later cannot change the gameplay rules.
+fn panel_with(configure: impl FnOnce(&mut [Entry])) -> Panel {
     let source = r#"{
         "schema":1, "font_sha256":"test",
         "hands":{"page":2,"size":[5,3]}, "nearby":{"page":8,"size":[8,3]},
@@ -21,10 +27,9 @@ pub(super) fn panel() -> Panel {
            {"id":3,"kind":23}
         ]
     }"#;
-    let (state, catalog) = serde_json::from_str::<Profile>(source)
-        .unwrap()
-        .build()
-        .unwrap();
+    let mut profile = serde_json::from_str::<Profile>(source).unwrap();
+    configure(&mut profile.catalog);
+    let (state, catalog) = profile.build().unwrap();
     let mut p = Panel::new(state, catalog);
     p.layout = Layout::new([3440, 1440], 1., &p.state);
     p.set_mode(Mode::Inventory);
@@ -207,8 +212,7 @@ fn chat_caret_blinks_only_while_open_and_resets_on_input() {
 
 #[test]
 fn chat_auto_wear_updates_geometry_before_reopening() {
-    let mut p = panel();
-    p.catalog.get_mut(&23).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[2].details.usable = true);
     p.apply(0, Action::Remove(3));
     p.set_mode(Mode::Chat);
     p.chat.append("/i 23 2");
@@ -429,7 +433,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
         items,
     )
     .unwrap();
-    p.layout.rebuild(&p.state);
+    p.layout.rebuild(&p.actor.state);
     let rows = |p: &Panel| p.layout.sections.last().unwrap().grid.size[1];
     assert_eq!(rows(&p), 6);
     click(&mut p, 500., 360.);
@@ -457,7 +461,7 @@ fn empty_ground_has_three_rows_and_rotated_drop_uses_its_actual_height() {
         p.state.items().to_vec(),
     )
     .unwrap();
-    p.layout.rebuild(&p.state);
+    p.layout.rebuild(&p.actor.state);
     let rows = |p: &Panel| p.layout.sections.last().unwrap().grid.size[1];
     assert_eq!(rows(&p), 3);
     p.apply(
@@ -502,8 +506,7 @@ fn ctrl_click_drops_and_takes_the_same_instance_without_dragging() {
 
 #[test]
 fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
-    let mut p = panel();
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
     p.cursor = Some([612., 175.]);
     right_click(&mut p);
     assert_eq!(p.context.unwrap().0, 2);
@@ -802,7 +805,7 @@ fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
             assert!(p.layout.scrollbar(col).is_none());
         }
         p.state.give_or_drop(0, 22, 500).unwrap();
-        p.layout.rebuild(&p.state);
+        p.layout.rebuild(&p.actor.state);
         let bar = p.layout.scrollbar(col).unwrap();
         assert_eq!(bar.thumb.y, bar.track.y);
         assert!(bar.thumb.height < bar.track.height);
@@ -934,23 +937,12 @@ fn shortcuts_resolve_instances_and_quality_survives_moves() {
 
 fn weapon_panel() -> Panel {
     use native_engine::inventory::Slot;
-    let mut p = panel();
-    for (kind, slot) in [(21, Slot::Primary), (22, Slot::Secondary)] {
-        let d = p.catalog.get_mut(&kind).unwrap();
-        d.definition.slot = slot;
-        d.details.usable = true;
-    }
-    p.state = Inventory::new(
-        p.state.hands(),
-        Grid {
-            page: 8,
-            size: [8, 3],
-        },
-        p.catalog.values().map(|e| e.definition),
-        p.state.items().to_vec(),
-    )
-    .unwrap();
-    p
+    panel_with(|catalog| {
+        for (i, slot) in [Slot::Primary, Slot::Secondary].into_iter().enumerate() {
+            catalog[i].definition.slot = slot;
+            catalog[i].details.usable = true;
+        }
+    })
 }
 
 fn ctrl_click(p: &mut Panel, id: ItemId) {
@@ -1042,12 +1034,11 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
 fn world_and_ctrl_pickup_preserve_condition_and_only_draw_usable_items() {
     for nearby in [false, true] {
         for usable in [false, true] {
-            let mut p = panel();
-            p.catalog.get_mut(&22).unwrap().details.usable = usable;
+            let mut p = panel_with(|entries| entries[1].details.usable = usable);
             let id = p.state.spawn_ground(0, 22, 37, 24).unwrap();
             if nearby {
                 p.state.refresh_nearby(|_| true).unwrap();
-                p.layout.rebuild(&p.state);
+                p.layout.rebuild(&p.actor.state);
                 ctrl_click(&mut p, id);
             } else {
                 p.set_mode(Mode::Closed);
@@ -1066,8 +1057,7 @@ fn world_and_ctrl_pickup_preserve_condition_and_only_draw_usable_items() {
 #[test]
 fn world_pickup_respects_drawing_holding_and_stowing_another_instance() {
     for (selected, held) in [(Some(2), None), (Some(2), Some(2)), (None, Some(2))] {
-        let mut p = panel();
-        p.catalog.get_mut(&22).unwrap().details.usable = true;
+        let mut p = panel_with(|entries| entries[1].details.usable = true);
         p.quick.selected = selected;
         p.in_hand = held;
         let id = p.state.spawn_ground(0, 22, 61, 100).unwrap();
@@ -1108,8 +1098,7 @@ fn ladder_stows_weapon_without_moving_it_and_requires_a_fresh_draw() {
 
 #[test]
 fn ladder_blocks_card_and_quickslot_during_a_pending_draw() {
-    let mut p = panel();
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
     p.quick.assign(0, 2);
     assert!(p.select_key(Digit3));
     assert_eq!(p.quick.selected, Some(2));
@@ -1165,19 +1154,20 @@ fn placing_a_ground_weapon_in_a_specific_slot_does_not_draw_it() {
 
 #[test]
 fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
-    let mut p = panel();
-    p.catalog.get_mut(&23).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[2].details.usable = true);
     p.apply(0, Action::Remove(3));
     let first = p
+        .actor
         .state
-        .spawn_ground(p.state.revision(), 23, 38, 100)
+        .spawn_ground(p.actor.state.revision(), 23, 38, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(first), true);
     assert_eq!(p.state.item(first).unwrap().place, None);
     assert!(!p.hands_busy());
     let spare = p
+        .actor
         .state
-        .spawn_ground(p.state.revision(), 23, 62, 100)
+        .spawn_ground(p.actor.state.revision(), 23, 62, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(spare), true);
     assert_eq!(p.layout.sections[1].owner, Some(first));
@@ -1188,12 +1178,12 @@ fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
 
 #[test]
 fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
-    let mut p = panel();
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
     assert_eq!(p.state.give_or_drop(0, 22, 40).unwrap().dropped, 0);
     let id = p
+        .actor
         .state
-        .spawn_ground(p.state.revision(), 22, 37, 25)
+        .spawn_ground(p.actor.state.revision(), 22, 37, 25)
         .unwrap();
     let full = p.state.clone();
     p.commit_action(full.revision(), Action::Pickup(id), true);
@@ -1223,8 +1213,7 @@ fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
 
 #[test]
 fn chat_draws_only_the_first_usable_carried_grant_and_never_its_overflow() {
-    let mut p = panel();
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22 42");
     p.submit();
@@ -1258,7 +1247,7 @@ fn chat_binds_both_weapon_slots_without_interrupting_a_hold_or_climb() {
 #[test]
 fn picking_up_the_last_item_keeps_nearby_height_until_reopened() {
     let mut p = weapon_panel();
-    p.state = p.state.with_growing_nearby();
+    p.actor.state = p.actor.state.with_growing_nearby();
     p.set_mode(Mode::Closed);
     let id = p.state.spawn_ground(0, 22, 53, 100).unwrap();
     p.state.refresh_nearby(|_| true).unwrap();
@@ -1372,8 +1361,7 @@ fn inspect_image_uses_full_square_and_respects_scroll_content_and_card() {
 
 #[test]
 fn drag_to_empty_image_takes_equips_and_dequips_only_after_equip() {
-    let mut p = panel();
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
     let drag = |p: &mut Panel| {
         let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
         click(p, r.x + 6., r.y + 6.);

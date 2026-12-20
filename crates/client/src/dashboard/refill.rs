@@ -1,70 +1,15 @@
 //! A water volume classifies a real surface hit. Its invisible boundary
 //! never stops the ray, and the camera's smoothing is not part of player aim.
 use super::*;
+#[cfg(test)]
 use glam::Vec3;
+pub(crate) use native_engine::ground::{Aim, WaterVolume};
+use native_engine::life::WaterKind;
+#[cfg(test)]
 use native_engine::{
-    ground::DropWorld,
-    inventory::refill::{Action as Change, Attempt, Button, Hit, REACH},
-    life::{Life, WaterKind},
+    inventory::refill::{Button, Hit},
+    life::Life,
 };
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct WaterVolume {
-    center: [f32; 3],
-    size: [f32; 3],
-    water: WaterKind,
-}
-
-impl WaterVolume {
-    pub(super) fn valid(&self) -> bool {
-        let size = Vec3::from_array(self.size);
-        let center = Vec3::from_array(self.center);
-        let bounds = Vec3::from_array(native_engine::POSITION_LIMITS);
-        self.water != WaterKind::Empty
-            && size.cmpgt(Vec3::ZERO).all()
-            && size.cmple(bounds * 2.).all()
-            && center.abs().cmple(bounds).all()
-    }
-
-    fn contains(&self, point: Vec3) -> bool {
-        (point - Vec3::from_array(self.center))
-            .abs()
-            .cmplt(Vec3::from_array(self.size) * 0.5)
-            .all()
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) struct Aim<'a> {
-    pub origin: Vec3,
-    pub direction: Vec3,
-    pub world: DropWorld<'a>,
-}
-
-impl Aim<'_> {
-    pub(super) fn hit(self, panel: &Panel) -> Option<Hit<'static>> {
-        let ground = panel.ground.as_ref()?;
-        if ground.waters.is_empty() {
-            return None;
-        }
-        let distance = self
-            .world
-            .first_surface(self.origin, self.direction, REACH)?;
-        let point = self.origin + self.direction * distance;
-        let submerged = ground
-            .waters
-            .iter()
-            .find(|v| v.contains(point))
-            .map_or(WaterKind::Empty, |v| v.water);
-        // Current Tutorial contains fuel tanks but no water reserves.
-        Some(Hit {
-            distance,
-            submerged,
-            reserve: None,
-        })
-    }
-}
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -104,38 +49,21 @@ impl Panel {
             .is_some_and(|i| self.catalog[&i.kind].details.refill.is_some())
     }
 
+    #[cfg(test)]
     pub(super) fn try_flask(&mut self, button: Button, hit: Option<Hit<'_>>, life: &Life) -> bool {
-        if self.changing
-            || self.climbing
-            || self.using.is_some()
-            || !life.alive()
-            || self.quick.selected != self.in_hand
-        {
+        let Some(rule) = self
+            .in_hand
+            .and_then(|id| self.state.item(id))
+            .and_then(|i| self.catalog[&i.kind].action())
+        else {
             return false;
+        };
+        let Some(water) = self.actor.try_flask(rule, button, hit, life) else {
+            return false;
+        };
+        if let Some(water) = water {
+            self.present_start(Some(water));
         }
-        let Some(item) = self.in_hand.and_then(|id| self.state.item(id)) else {
-            return false;
-        };
-        let Some(clips) = &self.catalog[&item.kind].details.refill else {
-            return false;
-        };
-        let plan = match self.state.plan_refill(item.id, button, hit) {
-            Ok(Attempt::Empty) => return true,
-            Ok(Attempt::Start(plan)) => plan,
-            _ => return false,
-        };
-        let (clip, completion) = match plan.action() {
-            Change::Transfer => (&clips.refill, medical::Completion::Transfer),
-            Change::Drink { effect, .. } => (&clips.drink, medical::Completion::Drink(effect)),
-        };
-        let water = plan.commit();
-        self.start_use(medical::Use::new(
-            item,
-            life.input_frame(),
-            clip.ticks,
-            completion,
-        ));
-        self.show_message(MessageScope::Equipment, label(water), Instant::now());
         true
     }
 }

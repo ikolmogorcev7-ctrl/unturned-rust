@@ -1,6 +1,6 @@
 //! Player-held flasks. SDK c8f74c43, UseableRefill.cs 112–439, 468–652.
-//! Plan against the first hit on a press. Commit only after the presentation
-//! layer accepts the action. Drinking spends the contents now and pays out
+//! Plan against the first hit on a press. Commit on the simulation tick after
+//! accepting the action. Drinking spends the contents now and pays out
 //! the saved effect later. The same instance stays equipped throughout.
 use super::{Inventory, Item, ItemId, Reject};
 use crate::life::{Effect, WaterKind};
