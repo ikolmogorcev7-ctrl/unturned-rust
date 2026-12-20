@@ -18,18 +18,20 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-075"
+        "CONTENT-076"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-075.md",
-        "crates/client/src/character_capture/held_parts.rs",
-        "crates/client/src/character_capture/held_parts/load.rs",
+        "docs/agents/agent-2/CONTENT-076.md",
+        "crates/client/src/character_capture/equipment.rs",
+        "crates/client/src/character_capture/equipment/motion.rs",
+        "crates/client/src/character_capture/equipment/inspect.rs",
+        "crates/client/src/character_capture/equipment/particles.rs",
+        "crates/client/src/character_capture/equipment/residency.rs",
+        "crates/client/src/character_capture/equipment/residency/tests.rs",
         "crates/client/src/character_capture/held_parts/cache.rs",
         "crates/client/src/character_capture/held_parts/cache/tests.rs",
-        "crates/client/src/character_capture/held_parts/tests.rs",
-        "crates/client/src/character_capture/equipment/motion.rs",
-        "docs/agents/agent-2/content075/checks.json"
+        "docs/agents/agent-2/content076/checks.json"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -198,17 +200,18 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-072"
+        "GPU-073"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-072.md",
-        "crates/client/src/renderer/overlay.rs",
-        "crates/client/src/renderer/overlay.wgsl",
-        "crates/client/src/renderer/overlay/instances.rs",
-        "crates/client/src/renderer/overlay/batches.rs",
-        "crates/client/src/renderer/overlay/tests.rs",
-        "docs/agents/agent-3/gpu072/checks.json"
+        "docs/agents/agent-3/GPU-073.md",
+        "crates/client/src/renderer/upload.rs",
+        "crates/client/src/renderer/upload/plan.rs",
+        "crates/client/src/renderer/upload/staging.rs",
+        "crates/client/src/renderer/upload/sync.rs",
+        "crates/client/src/renderer/upload/tests.rs",
+        "crates/client/src/renderer/upload/device_tests.rs",
+        "docs/agents/agent-3/gpu073/checks.json"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
