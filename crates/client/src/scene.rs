@@ -2,6 +2,8 @@
 #[cfg(test)]
 use native_engine::Aabb;
 use native_engine::World;
+#[path = "scene/feed.rs"]
+pub(crate) mod feed;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 static NEXT_REVISION: AtomicU64 = AtomicU64::new(1);
@@ -37,7 +39,8 @@ fn storage_bytes(bodies: usize, obstacles: usize) -> Result<usize, &'static str>
 #[derive(Default)]
 pub struct SceneGeometry {
     static_vertices: Vec<Vertex>,
-    body_instances: Vec<BodyInstance>,
+    front: feed::Snapshot,
+    read: Option<native_host::exchange::Reader<feed::Snapshot>>,
     obstacles: native_engine::Obstacles,
     revision: u64,
     imported: bool,
@@ -141,48 +144,41 @@ impl SceneGeometry {
             FLOOR_VERTICES
         }
     }
+    #[cfg(test)]
     pub fn update(&mut self, world: &World) -> Result<(), &'static str> {
         if self.imported {
             // This preview scene is immutable. Collision proxies must not appear as grey cubes.
             if !world.bodies.is_empty() {
                 return Err("Imported preview does not accept demo bodies");
             }
-            self.body_instances.clear();
+            self.front.bodies.clear();
             return Ok(());
         }
         // Check before allocating or modifying the cached scene. A rejected world
         // leaves the previous geometry and its GPU cache revision intact.
         storage_bytes(world.bodies.len(), world.obstacles.len())?;
-        if self.revision == 0 || self.obstacles != world.obstacles {
+        self.front.fill(world);
+        self.update_static();
+        self.dynamic_builds += 1;
+        Ok(())
+    }
+    fn update_static(&mut self) {
+        if self.revision == 0 || self.obstacles != self.front.obstacles {
             if self.revision == 0 {
                 append_floor(&mut self.static_vertices);
             }
             self.static_vertices.truncate(FLOOR_VERTICES);
-            for obstacle in &world.obstacles {
+            for obstacle in &self.front.obstacles {
                 let center =
                     std::array::from_fn(|axis| (obstacle.min[axis] + obstacle.max[axis]) * 0.5);
                 let size = std::array::from_fn(|axis| obstacle.max[axis] - obstacle.min[axis]);
                 cube(&mut self.static_vertices, center, size, [0.42, 0.44, 0.48]);
             }
             cube(&mut self.static_vertices, [0.; 3], [1.; 3], [1.; 3]);
-            self.obstacles.clone_from(&world.obstacles);
+            self.obstacles.clone_from(&self.front.obstacles);
             self.revision = NEXT_REVISION.fetch_add(1, Ordering::Relaxed);
             self.static_builds += 1;
         }
-        self.body_instances.clear();
-        for (i, body) in world.bodies.iter().enumerate() {
-            let color = if i % 3 == 0 {
-                [0.55, 0.65, 0.30]
-            } else {
-                [0.62, 0.40, 0.22]
-            };
-            self.body_instances.push(BodyInstance {
-                origin: body.position,
-                tint: color,
-            });
-        }
-        self.dynamic_builds += 1;
-        Ok(())
     }
     /// Only scene geometry participates in the static culling fallback.
     pub fn static_vertices(&self) -> &[Vertex] {
@@ -193,7 +189,7 @@ impl SceneGeometry {
         &self.static_vertices
     }
     pub fn body_instances(&self) -> &[BodyInstance] {
-        &self.body_instances
+        &self.front.bodies
     }
     pub fn static_revision(&self) -> u64 {
         self.revision
@@ -553,7 +549,7 @@ mod tests {
         let n = geometry.static_vertices().len();
         let prototype = &geometry.upload_vertices()[n..];
         assert_eq!(prototype.len(), BODY_VERTICES);
-        for b in &geometry.body_instances {
+        for b in &geometry.front.bodies {
             vertices.extend(prototype.iter().map(|v| Vertex {
                 position: std::array::from_fn(|i| b.origin[i] + v.position[i]),
                 color: std::array::from_fn(|i| b.tint[i] * v.color[i]),
@@ -598,16 +594,16 @@ mod tests {
         geometry.update(&world).unwrap();
         let revision = geometry.static_revision();
         let static_storage = geometry.static_vertices.as_ptr();
-        let dynamic_storage = geometry.body_instances.as_ptr();
-        let previous = geometry.body_instances.clone();
+        let dynamic_storage = geometry.front.bodies.as_ptr();
+        let previous = geometry.front.bodies.clone();
         world.bodies[0].position[0] += 1.;
         geometry.update(&world).unwrap();
         assert_eq!(geometry.static_revision(), revision);
         assert_eq!(geometry.static_builds, 1);
         assert_eq!(geometry.dynamic_builds, 2);
         assert_eq!(geometry.static_vertices.as_ptr(), static_storage);
-        assert_eq!(geometry.body_instances.as_ptr(), dynamic_storage);
-        assert_ne!(geometry.body_instances, previous);
+        assert_eq!(geometry.front.bodies.as_ptr(), dynamic_storage);
+        assert_ne!(geometry.front.bodies, previous);
     }
 
     #[test]
@@ -637,7 +633,7 @@ mod tests {
         geometry.update(&world).unwrap();
         let revision = geometry.static_revision();
         let previous_static = geometry.static_vertices.clone();
-        let previous_dynamic = geometry.body_instances.clone();
+        let previous_dynamic = geometry.front.bodies.clone();
         let previous_builds = (geometry.static_builds, geometry.dynamic_builds);
         let max_objects = (VERTEX_BUFFER_BYTES as usize
             - storage_bytes(0, world.obstacles.len()).unwrap())
@@ -653,7 +649,7 @@ mod tests {
         assert!(geometry.update(&world).is_err());
         assert_eq!(geometry.static_revision(), revision);
         assert_eq!(geometry.static_vertices, previous_static);
-        assert_eq!(geometry.body_instances, previous_dynamic);
+        assert_eq!(geometry.front.bodies, previous_dynamic);
         assert_eq!(
             (geometry.static_builds, geometry.dynamic_builds),
             previous_builds

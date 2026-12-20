@@ -441,6 +441,7 @@ struct App {
     gpu_frame_times_ms: Vec<f64>,
     cpu: CpuProfile,
     geometry: SceneGeometry,
+    scene_feed: scene::feed::Feed,
     forced_recreation_done: bool,
     imported_scene: Option<SceneCache>,
     terrain: Option<HeightField>,
@@ -638,7 +639,7 @@ impl App {
         );
         self.sync_menu_context();
         self.drive_menu_probe()?;
-        self.geometry.update(&self.world)?;
+        self.geometry.receive();
         if let Some(preview) = &mut self.preview {
             if self.frames == 0
                 && let Some(side) = self.args.lean_smoke
@@ -1183,11 +1184,12 @@ fn run() -> Result<(), Box<dyn Error>> {
     let yaw = imported_scene
         .as_ref()
         .map_or(0., |s| s.yaw_degrees.to_radians());
-    let geometry = imported_scene
+    let mut geometry = imported_scene
         .as_ref()
         .map(SceneGeometry::from_cache)
         .transpose()?
         .unwrap_or_default();
+    let scene_feed = scene::feed::Feed::new(&mut geometry, &world)?;
     let camera_motion = CameraMotion::new(player.position);
     let initial_eye_height = player.eye_height();
     let audio_listener =
@@ -1298,6 +1300,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         gpu_frame_times_ms: vec![],
         cpu: CpuProfile::default(),
         geometry,
+        scene_feed,
         forced_recreation_done: false,
         imported_scene,
         terrain,

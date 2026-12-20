@@ -30,6 +30,9 @@ impl App {
             }
             self.advance_tick()?;
         }
+        if batch.steps > 0 {
+            self.scene_feed.publish(&self.world)?;
+        }
         self.render_alpha = batch.alpha;
         Ok(())
     }
@@ -37,6 +40,7 @@ impl App {
     pub(super) fn advance_script(&mut self) -> Result<(), Box<dyn Error>> {
         if self.last_scripted_frame != Some(self.frames) {
             self.advance_tick()?;
+            self.scene_feed.publish(&self.world)?;
             self.last_scripted_frame = Some(self.frames);
         }
         Ok(())
