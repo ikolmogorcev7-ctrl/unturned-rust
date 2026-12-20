@@ -18,15 +18,25 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-080"
+        "CONTENT-081"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-080.md",
-        "crates/client/src/character_cpu/bridge/remote.rs",
-        "crates/client/src/character_cpu/bridge/remote/tests.rs",
-        "crates/client/src/character_cpu/bridge/remote/profile.rs",
-        "docs/agents/agent-2/content080/checks.json"
+        "docs/agents/agent-2/CONTENT-081.md",
+        "docs/agents/agent-2/content081/checks.json",
+        "crates/client/src/character_capture/held_parts.rs",
+        "crates/client/src/character_capture/held_parts/cache/tests.rs",
+        "crates/client/src/character_capture/held_parts/cache.rs",
+        "crates/client/src/character_capture/held_parts/geometry.rs",
+        "crates/client/src/character_capture/held_parts/load.rs",
+        "crates/client/src/character_capture/held_parts/manifest.rs",
+        "crates/client/src/character_capture/held_parts/sample.rs",
+        "crates/client/src/character_capture/held_parts/tests.rs",
+        "crates/client/src/character_capture/held_parts/install.rs",
+        "crates/client/src/character_capture/held_parts/install/tests.rs",
+        "crates/client/src/character_capture/equipment/motion.rs",
+        "crates/client/src/character_capture/equipment/residency.rs",
+        "crates/client/src/character_capture/equipment/residency/tests.rs"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
