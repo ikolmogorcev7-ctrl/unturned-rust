@@ -1,0 +1,386 @@
+{
+  "task": "CONTENT-081",
+  "base": "3c15a15c4895b74cb2aad831338de866c199dd4a5f6d2e1308d3c03ab7cbfdb4",
+  "code": "8ccb377c649aff7510fa5a6f6ee0c812a3fb5cddddca610c1afa590d3e5bb4c7",
+  "inputs": {
+    "equipment_sha256": "30ab481afc92a80f2002c385175b6b8302fe435bfc4c06ef330641b0faec6baf",
+    "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+    "levels_sha256": "ccfd2392bac073ad9428da557d360cd9e55e4c039e2b9cab00cc6252618a9fb4",
+    "animations_sha256": "9e4c986e8947eb59c6af468099bf796f43902d5e323b9f1ee5c50570463b34de",
+    "steam_json_sha256": "e85a14b25e8e75913cade300d2d8c24e43fcc71c2f0e56cc1131c1d1161fd48d",
+    "steam_rgba_sha256": "671a399da31e15c34dd16be08e02eec0d0099703116a76cf9a5dfea5979e575b",
+    "legacy_equipment_sha256": "3c38c738f05b77ec9bba51d7a861c6d84a26d9d2e26e08ab42504f0718844b48"
+  },
+  "checks": {
+    "portable": 52,
+    "current_profile": 2,
+    "legacy_profile": 1,
+    "policy": 1768,
+    "fmt": true,
+    "strict_clippy_all_client_targets": true,
+    "local_device_tests": false
+  },
+  "reference_per_profile": {
+    "selected": 170,
+    "poses": 1247,
+    "inspect_meshes": 252,
+    "clips": 80,
+    "verified_files": 662,
+    "verified_bytes": 13355910,
+    "upload_payload": 2184968,
+    "full_bank": 7261036,
+    "installation_bank": 1388716,
+    "full_pack_with_inputs_bound": 12252666,
+    "installation_pack_with_inputs_bound": 6380346,
+    "cache_budget": 2097152,
+    "cache_high_water_current": 2096959
+  },
+  "process": {
+    "host": "Windows x64",
+    "build": "release, lto=off, codegen-units=16, native-client test binary",
+    "order": "10 alternating pairs AB BA, fresh process per run, warm OS file cache",
+    "median_columns": [
+      "start_working_set_B",
+      "install_peak_working_set_B",
+      "install_peak_pagefile_B",
+      "post_install_private_B",
+      "run_peak_working_set_B",
+      "run_peak_pagefile_B",
+      "install_us"
+    ],
+    "before": [
+      9291776,
+      22859776,
+      15828992,
+      7434240,
+      22859776,
+      15828992,
+      125461.5
+    ],
+    "after": [
+      9314304,
+      17584128,
+      10035200,
+      7485440,
+      19939328,
+      12396544,
+      129260.5
+    ],
+    "install_peak_working_set_B": {
+      "before": [
+        23240704,
+        22802432,
+        22962176,
+        23183360,
+        23040000,
+        22810624,
+        22908928,
+        22560768,
+        22745088,
+        22687744
+      ],
+      "after": [
+        17354752,
+        17330176,
+        17571840,
+        17776640,
+        17735680,
+        17674240,
+        17498112,
+        17780736,
+        17596416,
+        17543168
+      ]
+    }
+  },
+  "continuous_poll": {
+    "clock": "from last selection, CPU harness, nearest-rank p95, longest individual call per selection",
+    "before": {
+      "first": {
+        "ready_ns": {
+          "n": 20,
+          "p50": 5955700,
+          "p95": 6899500,
+          "maximum": 7714300,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 20,
+          "p50": 5968950,
+          "p95": 6927400,
+          "maximum": 7740200,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 20,
+          "p50": 13750,
+          "p95": 27700,
+          "maximum": 28400,
+          "over_16_67ms": 0
+        },
+        "files": 290,
+        "misses": 20
+      },
+      "warm": {
+        "ready_ns": {
+          "n": 1280,
+          "p50": 4700,
+          "p95": 6000,
+          "maximum": 43700,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 1280,
+          "p50": 5900,
+          "p95": 8000,
+          "maximum": 48100,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 1280,
+          "p50": 1900,
+          "p95": 2300,
+          "maximum": 5200,
+          "over_16_67ms": 0
+        },
+        "files": 0,
+        "misses": 0
+      },
+      "sweep": {
+        "ready_ns": {
+          "n": 1700,
+          "p50": 393350,
+          "p95": 3244200,
+          "maximum": 5867200,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 1700,
+          "p50": 393900,
+          "p95": 3246800,
+          "maximum": 5871100,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 1700,
+          "p50": 1700,
+          "p95": 4100,
+          "maximum": 58500,
+          "over_16_67ms": 0
+        },
+        "files": 7500,
+        "misses": 1690
+      },
+      "burst": {
+        "ready_ns": {
+          "n": 340,
+          "p50": 1137750,
+          "p95": 5105600,
+          "maximum": 6275600,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 340,
+          "p50": 1139250,
+          "p95": 5108800,
+          "maximum": 6277500,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 340,
+          "p50": 1900,
+          "p95": 5500,
+          "maximum": 61600,
+          "over_16_67ms": 0
+        },
+        "files": 3250,
+        "misses": 680
+      }
+    },
+    "after": {
+      "first": {
+        "ready_ns": {
+          "n": 20,
+          "p50": 6107350,
+          "p95": 6931200,
+          "maximum": 7528100,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 20,
+          "p50": 6125950,
+          "p95": 6964400,
+          "maximum": 7576800,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 20,
+          "p50": 19400,
+          "p95": 33100,
+          "maximum": 48600,
+          "over_16_67ms": 0
+        },
+        "files": 290,
+        "misses": 20
+      },
+      "warm": {
+        "ready_ns": {
+          "n": 1280,
+          "p50": 400,
+          "p95": 500,
+          "maximum": 2200,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 1280,
+          "p50": 2150,
+          "p95": 2600,
+          "maximum": 15700,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 1280,
+          "p50": 1800,
+          "p95": 2200,
+          "maximum": 15300,
+          "over_16_67ms": 0
+        },
+        "files": 0,
+        "misses": 0
+      },
+      "sweep": {
+        "ready_ns": {
+          "n": 1700,
+          "p50": 392200,
+          "p95": 3301600,
+          "maximum": 5128900,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 1700,
+          "p50": 393300,
+          "p95": 3304800,
+          "maximum": 5133200,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 1700,
+          "p50": 1800,
+          "p95": 4700,
+          "maximum": 72800,
+          "over_16_67ms": 0
+        },
+        "files": 7500,
+        "misses": 1690
+      },
+      "burst": {
+        "ready_ns": {
+          "n": 340,
+          "p50": 1147600,
+          "p95": 5190200,
+          "maximum": 5789000,
+          "over_16_67ms": 0
+        },
+        "pose_ns": {
+          "n": 340,
+          "p50": 1149500,
+          "p95": 5191100,
+          "maximum": 5792000,
+          "over_16_67ms": 0
+        },
+        "longest_call_ns": {
+          "n": 340,
+          "p50": 2000,
+          "p95": 5100,
+          "maximum": 67500,
+          "over_16_67ms": 0
+        },
+        "files": 3250,
+        "misses": 680
+      }
+    }
+  },
+  "single_poll_per_frame": {
+    "hz": 60,
+    "processes_per_variant": 5,
+    "headers_only": {
+      "cold": {
+        "missed_frames": {
+          "1": 5,
+          "2": 5
+        },
+        "pose_ns": {
+          "n": 10,
+          "p50": 25377300,
+          "p95": 34210100,
+          "maximum": 34210100,
+          "over_16_67ms": 10
+        }
+      },
+      "warm": {
+        "missed_frames": {
+          "1": 160
+        },
+        "pose_ns": {
+          "n": 160,
+          "p50": 16939800,
+          "p95": 17501000,
+          "maximum": 17744200,
+          "over_16_67ms": 160
+        }
+      },
+      "burst": {
+        "missed_frames": {
+          "2": 15
+        },
+        "pose_ns": {
+          "n": 15,
+          "p50": 33533100,
+          "p95": 34115600,
+          "maximum": 34115600,
+          "over_16_67ms": 15
+        }
+      }
+    },
+    "headers_and_resident_hits": {
+      "cold": {
+        "missed_frames": {
+          "1": 5,
+          "2": 5
+        },
+        "pose_ns": {
+          "n": 10,
+          "p50": 25286700,
+          "p95": 34158200,
+          "maximum": 34158200,
+          "over_16_67ms": 10
+        }
+      },
+      "warm": {
+        "missed_frames": {
+          "0": 160
+        },
+        "pose_ns": {
+          "n": 160,
+          "p50": 2100,
+          "p95": 2800,
+          "maximum": 9900,
+          "over_16_67ms": 0
+        }
+      },
+      "burst": {
+        "missed_frames": {
+          "1": 5,
+          "2": 10
+        },
+        "pose_ns": {
+          "n": 15,
+          "p50": 33447400,
+          "p95": 34352300,
+          "maximum": 34352300,
+          "over_16_67ms": 15
+        }
+      }
+    }
+  }
+}
