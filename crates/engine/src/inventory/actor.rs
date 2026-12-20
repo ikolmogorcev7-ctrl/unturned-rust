@@ -232,7 +232,7 @@ impl Actor {
     pub fn step_equipment(&mut self, buttons: &mut Buttons, life: &Life, tick: u64) -> Change {
         let change = self.selection.step(
             tick,
-            self.state.revision(),
+            self.state.gameplay_revision(),
             self.quick.selected,
             self.climbing,
         );

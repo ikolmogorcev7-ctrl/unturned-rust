@@ -13,6 +13,7 @@ pub struct Movement {
     pub input: PlayerInput,
     grounded: bool,
     climbing: bool,
+    alive: bool,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -33,6 +34,7 @@ impl Movement {
             input: life.begin_tick(input, environment),
             grounded: player.grounded,
             climbing: player.is_climbing(),
+            alive: life.alive(),
         }
     }
 
@@ -44,6 +46,14 @@ impl Movement {
         ladder: LadderInput,
         ladders: &[LadderVolume],
     ) {
+        // The separate ladder input must respect the same life gate as walking.
+        // Detach and discard the old climb impulse before applying gravity.
+        let (ladder, ladders) = if self.alive {
+            (ladder, ladders)
+        } else {
+            player.cancel_climb();
+            (LadderInput::default(), &[][..])
+        };
         if let (Some(terrain), Some(triangles)) = (world.terrain, world.triangles) {
             player.step_on_scene_with_ladders(
                 self.input,
@@ -60,9 +70,12 @@ impl Movement {
 
     /// A finite test floor is used only when there is no authored terrain.
     pub fn constrain_floor(player: &mut Player) {
-        const EDGE: f32 = 31.;
+        Self::constrain_extent(player, 31.);
+    }
+
+    pub(super) fn constrain_extent(player: &mut Player, edge: f32) {
         for axis in [0, 2] {
-            let bounded = player.position[axis].clamp(-EDGE, EDGE);
+            let bounded = player.position[axis].clamp(-edge, edge);
             if bounded != player.position[axis] {
                 player.velocity[axis] = 0.;
             }

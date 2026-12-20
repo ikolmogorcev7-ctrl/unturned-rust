@@ -2613,3 +2613,44 @@ fn air_collision_drops_blocked_velocity_and_keeps_wall_tangent() {
     close(p.position[0], before[0]);
     assert!(p.position[2] > before[2]);
 }
+
+#[test]
+fn fatal_damage_cancels_active_climb_and_blocks_reentry() {
+    use crate::{ground::DropWorld, life::Life, simulation::Movement};
+    let terrain = sloped_terrain([0.; 2], 0.);
+    let triangles = StaticTriangleScene::new(vec![]).unwrap();
+    let ladders = [test_ladder(4., 8., 0.)];
+    let mut player = Player::spawn_on_terrain([0., 0., 0.6], &terrain);
+    let mut life = Life::default();
+    for tick in 0..15 {
+        if tick == 10 {
+            life.damage(100, false);
+            assert!(!life.alive());
+        }
+        let y = player.position[1];
+        let movement = Movement::begin(
+            &mut life,
+            &player,
+            PlayerInput::default(),
+            Default::default(),
+        );
+        movement.advance(
+            &mut player,
+            DropWorld {
+                boxes: &[],
+                terrain: Some(&terrain),
+                triangles: Some(&triangles),
+            },
+            LadderInput {
+                view_forward: [0., -1.],
+                forward: 1.,
+            },
+            &ladders,
+        );
+        movement.finish(&mut life, &player);
+        assert_eq!(player.is_climbing(), tick < 10);
+        if tick >= 10 {
+            assert!(player.position[1] <= y);
+        }
+    }
+}

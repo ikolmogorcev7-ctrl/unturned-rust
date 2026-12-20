@@ -154,3 +154,41 @@ fn gestures_preserve_shared_rules_and_reject_duplicate_ids() {
     raw["gestures"] = serde_json::json!([{"id":"wave","hold":{"fade_ticks":15}}]);
     assert!(load(raw).is_err());
 }
+
+#[test]
+fn rejects_consumables_that_can_be_selected_in_weapon_pages() {
+    for slot in ["primary", "secondary", "any"] {
+        let mut v = source();
+        v["catalog"][0]["definition"]["slot"] = json!(slot);
+        v["items"] = json!([]);
+        v["shortcuts"] = json!([null, null, null, null, null, null, null, null]);
+        assert!(matches!(load(v), Err(Reject::InvalidData)));
+    }
+}
+
+#[test]
+fn nearby_does_not_skip_the_holster_deadline() {
+    use crate::inventory::equipment::{Change, RELEASE_TICKS};
+    let scenario = load(source()).unwrap();
+    let life = Life::default();
+    for open in [true, false] {
+        let mut a = scenario.spawn().unwrap();
+        let mut b = Buttons::default();
+        a.state.spawn_ground(0, 1930, 100, 0).unwrap();
+        a.quick.selected = Some(1);
+        assert_eq!(a.step_equipment(&mut b, &life, 0), Change::Apply);
+        a.quick.selected = Some(2);
+        for t in 1..=RELEASE_TICKS {
+            if open && t == 2 {
+                assert!(a.state.refresh_nearby(|_| true).unwrap());
+            }
+            assert_eq!(a.step_equipment(&mut b, &life, t), Change::Releasing);
+            assert_eq!(a.in_hand, Some(1));
+        }
+        assert_eq!(
+            a.step_equipment(&mut b, &life, RELEASE_TICKS + 1),
+            Change::Apply
+        );
+        assert_eq!(a.in_hand, Some(2));
+    }
+}

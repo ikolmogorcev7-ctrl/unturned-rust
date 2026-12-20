@@ -442,12 +442,13 @@ impl Dashboard {
                     seen.insert(body.id);
                 }
             }
-            g.eyes = Some(eyes);
-            if p.actor
+            let changed = p
+                .actor
                 .state
                 .refresh_nearby(|id| seen.contains(&id))
-                .map_err(|why| format!("Nearby: {why:?}"))?
-            {
+                .map_err(|why| format!("Nearby: {why:?}"))?;
+            g.eyes = Some(eyes);
+            if changed {
                 g.revision = Some(p.actor.state.revision());
                 p.layout.rebuild(&p.actor.state);
                 p.stop_drag();

@@ -220,7 +220,11 @@ impl Session {
             },
         );
         if scene.terrain.is_none() {
-            Movement::constrain_floor(&mut self.player);
+            if scene.regions.is_some() {
+                Movement::constrain_extent(&mut self.player, crate::POSITION_LIMITS[0]);
+            } else {
+                Movement::constrain_floor(&mut self.player);
+            }
         }
         let moved = movement.finish(&mut self.life, &self.player);
         let hands = Hands {
@@ -452,6 +456,44 @@ mod tests {
                 baseline = Some(trace);
             }
         }
+    }
+    #[test]
+    fn regional_floor_allows_crossing_cells_while_demo_floor_stays_bounded() {
+        let sim = Simulator::new(1).unwrap();
+        let input = Command {
+            axes: [1000, 0],
+            ..Default::default()
+        };
+        let mut game = session();
+        game.world.bodies.clear();
+        game.world.obstacles = Default::default();
+        let mut demo = session();
+        demo.world = game.world.clone();
+        let mut previous = None;
+        let mut window = None;
+        let mut changes = 0;
+        for tick in 1..=2000 {
+            let at = crate::RegionCoordinate::checked(game.player.position).unwrap();
+            if previous != Some(at) {
+                window = Some(crate::regions::Window::new(at, &game.world.obstacles, []).unwrap());
+                previous = Some(at);
+                changes += 1;
+            }
+            game.step(
+                &sim,
+                tick,
+                input,
+                &Scene {
+                    regions: window.as_ref(),
+                    ..Default::default()
+                },
+            )
+            .unwrap();
+            demo.step(&sim, tick, input, &Scene::default()).unwrap();
+        }
+        assert!(changes >= 2, "{:?}", game.player.position);
+        assert!(game.player.position[0] > crate::REGION_SIZE);
+        assert_eq!(demo.player.position[0], 31.);
     }
     #[test]
     fn opening_nearby_only_invalidates_the_local_drag() {

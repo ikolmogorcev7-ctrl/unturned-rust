@@ -82,7 +82,7 @@ impl Rules {
             if kind == 0
                 || map.insert(kind, r).is_some()
                 || r.equip_ticks.is_some_and(|t| !valid(t) || !r.usable)
-                || (r.action.is_some() && !r.usable)
+                || (r.action.is_some() && (!r.usable || r.definition.slot.allows(0)))
                 || (r.definition.flask.is_some()
                     != matches!(r.action, Some(ItemAction::Flask { .. })))
             {

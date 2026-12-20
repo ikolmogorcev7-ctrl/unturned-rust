@@ -487,6 +487,13 @@ impl Player {
         self.step_on_surface(input, obstacles, Some(terrain), Some(scene));
     }
 
+    pub(crate) fn cancel_climb(&mut self) {
+        if self.is_climbing() {
+            self.velocity = [0.; 3];
+        }
+        self.clear_ladder_state();
+    }
+
     fn clear_ladder_state(&mut self) {
         self.climbing_ladder = None;
         self.ladder_exit = None;
