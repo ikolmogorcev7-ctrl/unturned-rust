@@ -95,5 +95,7 @@ impl Movement {
     }
 }
 
+mod actions;
+pub use actions::{ActionStart, GestureEvent, GestureEvents, Hands};
 mod session;
 pub use session::{Command, Events, Scene, Session, Snapshot};

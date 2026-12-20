@@ -226,29 +226,30 @@ impl Dashboard {
         }
     }
 
-    pub fn advance_inventory(
+    /// Lend the simulation its state for one tick. No visual or audio callback
+    /// runs until after the action, items and gesture state have all committed.
+    pub fn hands(&mut self) -> Option<native_engine::simulation::Hands<'_>> {
+        let (panel, _) = self.active.as_deref_mut()?;
+        Some(native_engine::simulation::Hands {
+            actor: &mut panel.actor,
+            buttons: &mut self.primary,
+            waters: panel
+                .ground
+                .as_ref()
+                .map_or(&[][..], |g| g.waters.as_slice()),
+            input_enabled: panel.mode == Mode::Closed,
+        })
+    }
+
+    pub fn present_inventory(
         &mut self,
-        life: &mut Life,
         tick: u64,
-        climbing: bool,
-        aim: Option<Aim<'_>>,
+        events: native_engine::inventory::actor::TickEvents,
         mut preview: Option<&mut crate::Preview>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         let Some((panel, _)) = self.active.as_deref_mut() else {
             return Ok(());
         };
-        let waters = panel
-            .ground
-            .as_ref()
-            .map_or(&[][..], |g| g.waters.as_slice());
-        let events = panel.actor.step(
-            &mut self.primary,
-            life,
-            tick,
-            climbing,
-            panel.mode == Mode::Closed,
-            || aim.and_then(|a| a.hit(waters)),
-        );
         panel.dirty |= events.deselected;
         if events.action.started {
             panel.present_start(events.action.water);

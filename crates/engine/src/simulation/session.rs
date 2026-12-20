@@ -1,6 +1,6 @@
 //! One player, one input sample per tick. The driver supplies time and a validated
 //! scene. Commands contain intentions only, never resulting positions or item effects.
-use super::Movement;
+use super::{ActionStart, Hands, Movement};
 use crate::{
     Player, PlayerInput, PlayerStance, Simulator, World,
     ground::{Aim, DropWorld, WaterVolume},
@@ -164,7 +164,6 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
-        let mut gesture = None;
         if self.life.alive() {
             if let Some(slot) = command.slot
                 && self.actor.can_select()
@@ -176,19 +175,18 @@ impl Session {
                 // that intention so unrelated controls still execute on this tick.
                 self.gestures.queue(intent);
             }
-            gesture = self
-                .gestures
-                .begin(self.player.stance(), self.actor.hands_busy());
-            self.player.request_stance(
-                self.gestures
-                    .requested_stance(&self.player)
-                    .unwrap_or(command.stance),
-            );
             let target = self.actor.equipped_target();
             self.buttons.input(command.primary, target, &self.life);
             self.buttons
                 .secondary(command.secondary, target, &self.life);
         }
+        let actions = ActionStart::begin(
+            &mut self.gestures,
+            &mut self.player,
+            self.life.alive(),
+            self.actor.hands_busy(),
+            command.stance,
+        );
         let (input, ladder, dir) = command.direction();
         let environment = Environment::from_height(self.player.position[1], 0.);
         let movement = Movement::begin(&mut self.life, &self.player, input, environment);
@@ -215,34 +213,35 @@ impl Session {
             Movement::constrain_floor(&mut self.player);
         }
         let moved = movement.finish(&mut self.life, &self.player);
-        let actions = self.actor.step(
-            &mut self.buttons,
+        let hands = Hands {
+            actor: &mut self.actor,
+            buttons: &mut self.buttons,
+            waters: scene.waters,
+            input_enabled: true,
+        };
+        let items = hands.step(
             &mut self.life,
             tick,
             self.player.is_climbing(),
-            true,
-            || {
-                Aim {
-                    world: DropWorld {
-                        boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
-                        ..world
-                    },
-                    origin: Vec3::from_array(self.player.position)
-                        + Vec3::Y * self.player.eye_height(),
-                    direction: dir,
-                }
-                .hit(scene.waters)
-            },
+            Some(Aim {
+                world: DropWorld {
+                    boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
+                    ..world
+                },
+                origin: Vec3::from_array(self.player.position) + Vec3::Y * self.player.eye_height(),
+                direction: dir,
+            }),
         );
-        let equipment = actions.equipment;
-        let use_events = actions.action;
-        let can_gesture = !self.actor.hands_busy() && self.life.alive();
-        let resolved = self.gestures.after_motion(&moved.motion, can_gesture);
-        let gesture = if can_gesture {
-            resolved.or(gesture)
-        } else {
-            None
-        };
+        let equipment = items.equipment;
+        let use_events = items.action;
+        let gesture = actions
+            .finish(
+                &mut self.gestures,
+                &moved.motion,
+                &self.life,
+                self.actor.hands_busy(),
+            )
+            .gesture;
         if let Some(window) = scene.regions {
             sim.step_active(&mut self.world, window);
         } else {

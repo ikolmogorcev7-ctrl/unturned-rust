@@ -23,14 +23,14 @@ impl App {
         };
         // The engine resolves automatic ladder entry before ground stance
         // requests, matching SDK stance.simulate's order before movement.
-        let gesture = self
-            .gestures
-            .begin(self.player.stance(), self.dashboard.hands_busy());
-        if let Some(preview) = &mut self.preview {
-            preview.present_gesture(gesture, false, self.gestures.busy(), self.player_ticks)?;
-        }
-        let pose_request = self.gestures.requested_stance(&self.player);
-        self.player.request_stance(pose_request.unwrap_or(desired));
+        let actions = native_engine::simulation::ActionStart::begin(
+            &mut self.gestures,
+            &mut self.player,
+            self.life.alive(),
+            self.dashboard.hands_busy(),
+            desired,
+        );
+        let pose_request = actions.requested;
         let input = if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
             PlayerInput::default()
         } else if self.args.player_smoke {
@@ -157,9 +157,6 @@ impl App {
         self.jumps_started += u64::from(jumped);
         let motion = outcome.motion;
         let fracture = outcome.fractured;
-        if fracture && let Some(audio) = self.playback.as_mut() {
-            audio.fracture(self.player.eye_height());
-        }
         let aim = dashboard::Aim {
             origin: Vec3::from_array(self.player.position) + Vec3::Y * self.player.eye_height(),
             direction: self.forward(),
@@ -172,16 +169,37 @@ impl App {
         // This frame's input was sampled before Life. Observe expiry and
         // a possible new dose separately, even on the same equipment frame.
         let expired_swap = self.vision.update(self.life.vision());
-        self.dashboard.advance_inventory(
-            &mut self.life,
-            self.player_ticks + 1,
-            climbing,
-            Some(aim),
-            self.preview.as_mut(),
-        )?;
+        let tick = self.player_ticks + 1;
+        let inventory = self
+            .dashboard
+            .hands()
+            .map(|hands| hands.step(&mut self.life, tick, climbing, Some(aim)));
+        let changes = actions.finish(
+            &mut self.gestures,
+            &motion,
+            &self.life,
+            self.dashboard.hands_busy(),
+        );
         let dose_swap = self.vision.update(self.life.vision());
         if expired_swap != dose_swap {
             self.dashboard.swap_held_buttons(&self.life);
+        }
+        // Presentation drains the two gesture phases around the committed
+        // hand change. Neither presentation path feeds back into the rules.
+        if fracture && let Some(audio) = self.playback.as_mut() {
+            audio.fracture(self.player.eye_height());
+        }
+        if let Some(preview) = &mut self.preview {
+            preview.present_gesture(
+                changes.before.change,
+                false,
+                changes.before.busy,
+                self.player_ticks,
+            )?;
+        }
+        if let Some(events) = inventory {
+            self.dashboard
+                .present_inventory(tick, events, self.preview.as_mut())?;
         }
         self.dashboard.update_vitals(self.life.vitals());
         if !self.life.alive() {
@@ -258,11 +276,8 @@ impl App {
         }
         // A newly equipped item owns the visual layer already. Do not send
         // a stale gesture stop after the equipment action has started.
-        let change = self
-            .gestures
-            .after_motion(&motion, !self.dashboard.hands_busy() && self.life.alive());
         if let Some(preview) = &mut self.preview {
-            preview.present_gesture(change, true, self.gestures.busy(), self.player_ticks + 1)?;
+            preview.present_gesture(changes.after.change, true, changes.after.busy, tick)?;
             preview.resolve_pose(
                 &motion,
                 self.player_ticks + 1,

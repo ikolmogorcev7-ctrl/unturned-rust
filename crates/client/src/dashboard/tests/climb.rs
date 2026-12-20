@@ -29,8 +29,10 @@ fn local_selection_and_use_match_with_or_without_a_character() {
         for tick in 1..=380 {
             life.begin_tick(Default::default(), Default::default());
             life.finish_tick(false, false, None);
-            d.advance_inventory(&mut life, tick, false, None, view.as_mut())
-                .unwrap();
+            let events = d.hands().unwrap().step(&mut life, tick, false, None);
+            if with_view {
+                d.present_inventory(tick, events, view.as_mut()).unwrap();
+            }
             if d.using_item() {
                 d.primary_button(false, &life);
             }
@@ -74,7 +76,8 @@ fn local_ladder_clears_draw_and_pending_use_on_the_first_frame() {
             life.begin_tick(Default::default(), Default::default());
             life.finish_tick(false, false, None);
             let tick = start + offset;
-            d.advance_inventory(&mut life, tick, offset <= 6, None, Some(&mut preview))
+            let events = d.hands().unwrap().step(&mut life, tick, offset <= 6, None);
+            d.present_inventory(tick, events, Some(&mut preview))
                 .unwrap();
             assert!(!d.hands_busy());
             assert!(!d.using_item());
