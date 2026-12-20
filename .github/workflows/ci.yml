@@ -108,6 +108,19 @@ jobs:
         run: cargo test --workspace --locked
       - name: Build native executables
         run: cargo build --locked -p native-client -p native-launcher -p native-assets
+      - name: Standalone rules and deterministic checkpoint
+        shell: pwsh
+        run: |
+          $rules = 'crates/host/tests/fixtures/rules.json'
+          $save = Join-Path $env:RUNNER_TEMP 'native-checkpoint.json'
+          $first = & cargo run --quiet --locked -p native-host -- --rules $rules --workers 1 --ticks 60 --checkpoint $save
+          if ($LASTEXITCODE -ne 0 -or ($first | ConvertFrom-Json).tick -ne 60) { throw 'Checkpoint failed' }
+          $resumed = & cargo run --quiet --locked -p native-host -- --rules $rules --workers 4 --ticks 60 --resume $save
+          if ($LASTEXITCODE -ne 0 -or ($resumed | ConvertFrom-Json).tick -ne 120) { throw 'Resume failed' }
+          $reference = & cargo run --quiet --locked -p native-host -- --rules $rules --workers 2 --ticks 120
+          if ($LASTEXITCODE -ne 0 -or $reference -cne $resumed) { throw 'Session replay diverged' }
+      - name: Numeric profile compiler regressions
+        run: python -B -m unittest discover -s tools/local-launch -p test_gameplay_rules.py
       - name: Client headless smoke
         run: cargo run --locked -p native-client -- --headless --ticks 120 --workers 2
       - name: Launcher smoke
