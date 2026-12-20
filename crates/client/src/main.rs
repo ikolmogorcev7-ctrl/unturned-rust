@@ -338,6 +338,9 @@ struct Args {
     /// Require Khronos Vulkan validation layer and fail on validation errors.
     #[arg(long)]
     validation: bool,
+    /// Allow two independent scene submissions. Single-owner draws drain both.
+    #[arg(long, default_value_t=1, conflicts_with = "headless", value_parser=clap::value_parser!(u8).range(1..=2))]
+    frames_in_flight: u8,
     /// Optional cap on all live explicit Vulkan allocations, including staging, in MiB.
     #[arg(long, conflicts_with_all = ["headless","character_capture_cache","character_cpu_cache","audio_bank_test","audio_self_test"], value_parser = clap::value_parser!(u32).range(1..))]
     gpu_memory_mib: Option<u32>,
@@ -880,6 +883,12 @@ impl ApplicationHandler for App {
             self.args.gpu_memory_mib.map(|mib| u64::from(mib) << 20),
         ) {
             Ok(mut r) => {
+                if self.args.frames_in_flight == 2
+                    && let Err(error) = r.enable_second_frame()
+                {
+                    self.fail(event_loop, error);
+                    return;
+                }
                 r.set_workers(self.simulator.executor().clone());
                 if let Some(mut models) = self.dashboard.take_models() {
                     models.light =

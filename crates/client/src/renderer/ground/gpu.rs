@@ -204,7 +204,7 @@ impl GroundGpu {
         } else {
             (renderer.ground_pipeline, self.light)
         };
-        let cmd = renderer.command;
+        let cmd = renderer.frame.command;
         let layout = renderer.pipeline_layout;
         let d = &self.device;
         // SAFETY: scene and item arrays use the same Textures descriptor

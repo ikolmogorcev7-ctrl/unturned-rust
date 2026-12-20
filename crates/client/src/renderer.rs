@@ -96,6 +96,8 @@ mod skin_draw_gpu;
 #[cfg(test)]
 #[path = "renderer/skin_probe_gpu.rs"]
 mod skin_probe_gpu;
+#[path = "renderer/slots.rs"]
+mod slots;
 #[cfg(test)]
 #[path = "renderer/texture_probe.rs"]
 mod texture_probe;
@@ -577,6 +579,7 @@ pub struct UploadStats {
     pub skipped_maps: u64,
     pub static_uploads: u64,
     pub dynamic_uploads: u64,
+    pub overlapped_submissions: u64,
 }
 
 #[derive(Default)]
@@ -587,6 +590,10 @@ pub(crate) struct Waits {
 }
 
 pub struct Renderer {
+    // Drop while ctx is live, after the renderer's device-idle teardown.
+    frame: slots::Slot,
+    other: Option<slots::Slot>,
+    previous_independent: bool,
     track_waits: bool,
     completed_waits: Option<Waits>,
     ctx: DeviceContext,
@@ -608,7 +615,7 @@ pub struct Renderer {
     outline: vk::Pipeline,
     ground: Option<Box<ground::GroundGpu>>,
     particles: Option<particles::ParticleGpu>,
-    // Single graphics fence. A bank installed after submission has no last
+    // Particle frames drain both slots. A newly installed bank has no last
     // use yet and may be replaced repeatedly without growing this queue.
     retired_particles: allocations::Retire<particles::ParticleGpu>,
     last_submit: u64,
@@ -625,11 +632,7 @@ pub struct Renderer {
     portrait: Option<inspect::Cached>,
     overlay_plan: Option<overlay_clip::Plan>,
     overlay_blur: bool,
-    pool: vk::CommandPool,
-    command: vk::CommandBuffer,
-    acquire: vk::Semaphore,
     finished: Vec<vk::Semaphore>,
-    fence: vk::Fence,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
     charge: Option<allocations::Charge>,
@@ -650,7 +653,6 @@ pub struct Renderer {
     character_install_fault: Option<character::CharacterInstallFault>,
     #[cfg(test)]
     character_candidate_report: character::CandidateReport,
-    gpu_timing: Option<GpuTiming>,
     visibility: Option<culling::Visibility>,
     culling_stats: culling::DrawStats,
     #[cfg(test)]
@@ -873,6 +875,9 @@ impl Renderer {
     ) -> Result<Self> {
         let ctx = DeviceContext::new(window, validation, texture_init.memory_limit)?;
         let mut r = Self {
+            frame: slots::Slot::new(&ctx, 0, gpu_timing)?,
+            other: None,
+            previous_independent: false,
             ctx,
             swapchain: vk::SwapchainKHR::null(),
             images: vec![],
@@ -907,11 +912,7 @@ impl Renderer {
             portrait: None,
             overlay_plan: None,
             overlay_blur: false,
-            pool: vk::CommandPool::null(),
-            command: vk::CommandBuffer::null(),
-            acquire: vk::Semaphore::null(),
             finished: vec![],
-            fence: vk::Fence::null(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
             charge: None,
@@ -932,7 +933,6 @@ impl Renderer {
             character_install_fault: None,
             #[cfg(test)]
             character_candidate_report: character::CandidateReport::default(),
-            gpu_timing: None,
             track_waits: false,
             completed_waits: None,
             visibility: None,
@@ -943,23 +943,6 @@ impl Renderer {
         // SAFETY: all handles are stored immediately so Drop also cleans partial initialization.
         unsafe {
             let d = &r.ctx.device;
-            r.pool = d.create_command_pool(
-                &vk::CommandPoolCreateInfo::default()
-                    .queue_family_index(r.ctx.family)
-                    .flags(vk::CommandPoolCreateFlags::RESET_COMMAND_BUFFER),
-                None,
-            )?;
-            r.command = d.allocate_command_buffers(
-                &vk::CommandBufferAllocateInfo::default()
-                    .command_pool(r.pool)
-                    .level(vk::CommandBufferLevel::PRIMARY)
-                    .command_buffer_count(1),
-            )?[0];
-            r.acquire = d.create_semaphore(&vk::SemaphoreCreateInfo::default(), None)?;
-            r.fence = d.create_fence(
-                &vk::FenceCreateInfo::default().flags(vk::FenceCreateFlags::SIGNALED),
-                None,
-            )?;
             if texture_init.material.is_none() {
                 r.buffer = d.create_buffer(
                     &vk::BufferCreateInfo::default()
@@ -984,9 +967,6 @@ impl Renderer {
                 r.memory = d.allocate_memory(&info, None)?;
                 d.bind_buffer_memory(r.buffer, r.memory, 0)?;
             }
-        }
-        if gpu_timing {
-            r.gpu_timing = GpuTiming::new(&r.ctx)?;
         }
         if let Some(plan) = texture_init.material {
             r.material = Some(MaterialGpu::new(&r.ctx, plan)?);
@@ -1050,7 +1030,12 @@ impl Renderer {
         unsafe {
             self.ctx
                 .device
-                .wait_for_fences(&[self.fence], true, u64::MAX)?;
+                .wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
+            if let Some(other) = &self.other {
+                self.ctx
+                    .device
+                    .wait_for_fences(&[other.fence], true, u64::MAX)?;
+            }
         }
         let context = character::AllocationContext {
             other_live_allocations: self.character_other_allocations()?,
@@ -1167,10 +1152,15 @@ impl Renderer {
         unsafe {
             self.ctx
                 .device
-                .wait_for_fences(&[self.fence], true, u64::MAX)?;
+                .wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
+            if let Some(other) = &self.other {
+                self.ctx
+                    .device
+                    .wait_for_fences(&[other.fence], true, u64::MAX)?;
+            }
         }
         self.retired_particles.complete(self.last_submit, |bank| {
-            // SAFETY: this renderer uses a single graphics fence. The wait
+            // SAFETY: frames using particles are serialized. The wait
             // above covers the last submitted use, including retired banks.
             unsafe { bank.release_completed() }
         })?;
@@ -1368,6 +1358,15 @@ impl Renderer {
     }
     /// The caller shares its simulation pool. Without scratch storage we keep
     /// the conservative serial path, including the same primitive order.
+    /// Optional overlap for scene draws. Owners with a single mutable
+    /// allocation (including character streams) use the serial path.
+    pub(crate) fn enable_second_frame(&mut self) -> Result<()> {
+        if self.other.is_none() {
+            self.other = Some(slots::Slot::new(&self.ctx, 1, self.frame.timing.is_some())?);
+        }
+        Ok(())
+    }
+
     pub(crate) fn set_workers(&mut self, pool: native_engine::Workers) {
         self.visibility = culling::Visibility::new(pool).ok();
     }
@@ -1393,11 +1392,11 @@ impl Renderer {
     /// Unsupported timestamp queues return None.
     /// Use take_gpu_frame_time_ms when accumulating samples to avoid duplicates.
     pub fn gpu_frame_time_ms(&self) -> Option<f64> {
-        self.gpu_timing.as_ref()?.last_completed_ms()
+        self.frame.timing.as_ref()?.last_completed_ms()
     }
     pub fn take_gpu_frame_time_ms(&mut self) -> Option<f64> {
         let last = self.gpu_frame_time_ms();
-        self.gpu_timing.as_mut()?.take_completed_ms().and(last)
+        self.frame.timing.as_mut()?.take_completed_ms().and(last)
     }
     pub fn swapchain_builds(&self) -> u64 {
         self.swapchain_builds
@@ -1472,9 +1471,13 @@ impl Renderer {
             if let Some(gpu) = &mut self.character {
                 gpu.note_completion();
             }
-            if let Some(timing) = &mut self.gpu_timing {
+            if let Some(timing) = &mut self.frame.timing {
                 timing.discard();
             }
+            if let Some(timing) = self.other.as_mut().and_then(|f| f.timing.as_mut()) {
+                timing.discard();
+            }
+            self.previous_independent = false;
             self.destroy_swapchain();
             let b = &self.ctx.base;
             let caps = b
@@ -2135,12 +2138,51 @@ impl Renderer {
             self.create_ground_pipeline(Some(halo.mask.pass))?;
         }
         let guard = submission::FrameGuard::new(&self.submission_failed)?;
-        // SAFETY: one frame in flight, fence protects vertex memory/command buffer/depth attachment reuse.
+        // An independent draw can only overlap another independent draw.
+        // On changes to static data, capture, or a switch to an owner with a
+        // single mutable stream, wait for both slots before writing anything.
+        let independent = self.other.is_some()
+            && !upload_static
+            && capture.is_none()
+            && geometry.is_some()
+            && character_input.is_none()
+            && self.character.is_none()
+            && self.ground.is_none()
+            && self.particles.is_none()
+            && self.overlay.is_none()
+            && selected.is_none()
+            && self.health.blend == 0.
+            && self.health.tint.is_none()
+            && slots::offset(VERTEX_BUFFER_BYTES as usize, static_bytes, dynamic_bytes, 0)
+                .is_some();
+        let overlap = independent && self.previous_independent;
+        self.previous_independent = false;
+        if overlap && let Some(other) = &mut self.other {
+            mem::swap(&mut self.frame, other);
+        }
+        let instance_start = if independent {
+            slots::offset(
+                VERTEX_BUFFER_BYTES as usize,
+                static_bytes,
+                dynamic_bytes,
+                self.frame.index,
+            )
+            .ok_or("Invalid vertex slot")?
+        } else {
+            static_bytes
+        };
+        // SAFETY: the selected slot owns its pool, commands, timestamps and
+        // acquire semaphore. Overlapping draws only write disjoint coherent
+        // ranges. The shared depth image is ordered by the external subpass
+        // dependency covering early and late fragment tests on this queue.
         // Presentation semaphores are per swapchain image and reused only after reacquiring that image.
         unsafe {
             let d = &self.ctx.device;
             let start = self.track_waits.then(std::time::Instant::now);
-            d.wait_for_fences(&[self.fence], true, u64::MAX)?;
+            if !overlap && let Some(other) = &self.other {
+                d.wait_for_fences(&[other.fence], true, u64::MAX)?;
+            }
+            d.wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
             let fence = start.map(|t| t.elapsed());
             self.retired_particles
                 .complete(self.last_submit, |bank| bank.release_completed())?;
@@ -2148,7 +2190,7 @@ impl Renderer {
             if let Some(gpu) = &mut self.character {
                 gpu.note_completion();
             }
-            if let Some(timing) = &mut self.gpu_timing {
+            if let Some(timing) = &mut self.frame.timing {
                 timing.collect_completed()?;
             }
             if geometry.is_some()
@@ -2156,7 +2198,7 @@ impl Renderer {
             {
                 ground.upload()?;
             }
-            // The fence above covers all prior reads. No batch persists
+            // A frame using mutable streams waited for all prior reads. No batch persists
             // across a skipped frame or an out-of-date swapchain.
             let first = character_frame.is_some_and(|f| f.viewmodel_count().is_some());
             let held = character_frame.map_or(&[][..], |f| f.particles);
@@ -2193,7 +2235,7 @@ impl Renderer {
             let (index, suboptimal) = match self.ctx.swap_api.acquire_next_image(
                 self.swapchain,
                 u64::MAX,
-                self.acquire,
+                self.frame.acquire,
                 vk::Fence::null(),
             ) {
                 Ok(v) => v,
@@ -2216,8 +2258,12 @@ impl Renderer {
             // Static-only imports keep their vertex storage across frames
             // and swapchain rebuilds. Map only if this command writes data.
             if dynamic_bytes != 0 || (upload_static && static_bytes != 0) {
-                let mapped =
-                    d.map_memory(self.memory, 0, bytes as u64, vk::MemoryMapFlags::empty())?;
+                let mapped = d.map_memory(
+                    self.memory,
+                    0,
+                    (instance_start + dynamic_bytes) as u64,
+                    vk::MemoryMapFlags::empty(),
+                )?;
                 self.upload_stats.scene_maps += 1;
                 if upload_static && static_bytes != 0 {
                     ptr::copy_nonoverlapping(
@@ -2231,7 +2277,7 @@ impl Renderer {
                 if dynamic_bytes != 0 {
                     ptr::copy_nonoverlapping(
                         body_instances.as_ptr().cast::<u8>(),
-                        mapped.cast::<u8>().add(static_bytes),
+                        mapped.cast::<u8>().add(instance_start),
                         dynamic_bytes,
                     );
                     self.upload_stats.bytes += dynamic_bytes as u64;
@@ -2244,19 +2290,19 @@ impl Renderer {
             if upload_static {
                 self.uploaded_static_revision = geometry.map(SceneGeometry::static_revision);
             }
-            d.reset_command_buffer(self.command, vk::CommandBufferResetFlags::empty())?;
-            d.begin_command_buffer(self.command, &vk::CommandBufferBeginInfo::default())?;
+            d.reset_command_pool(self.frame.pool, vk::CommandPoolResetFlags::empty())?;
+            d.begin_command_buffer(self.frame.command, &vk::CommandBufferBeginInfo::default())?;
             if character_frame.is_some() {
                 self.character
                     .as_ref()
                     .ok_or("No character installed")?
-                    .host_dependency(self.command);
+                    .host_dependency(self.frame.command);
             }
             if let Some(p) = &particles {
-                p.host_dependency(d, self.command);
+                p.host_dependency(d, self.frame.command);
             }
-            if let Some(timing) = &self.gpu_timing {
-                timing.begin(self.command);
+            if let Some(timing) = &self.frame.timing {
+                timing.begin(self.frame.command);
             }
             let begin = |pass, framebuffer, extent: vk::Extent2D, color: [f32; 4]| {
                 let clear = [
@@ -2275,7 +2321,7 @@ impl Renderer {
                     extent,
                 };
                 d.cmd_begin_render_pass(
-                    self.command,
+                    self.frame.command,
                     &vk::RenderPassBeginInfo::default()
                         .render_pass(pass)
                         .framebuffer(framebuffer)
@@ -2284,7 +2330,7 @@ impl Renderer {
                     vk::SubpassContents::INLINE,
                 );
                 d.cmd_set_viewport(
-                    self.command,
+                    self.frame.command,
                     0,
                     &[vk::Viewport {
                         x: 0.,
@@ -2295,7 +2341,7 @@ impl Renderer {
                         max_depth: 1.,
                     }],
                 );
-                d.cmd_set_scissor(self.command, 0, &[area]);
+                d.cmd_set_scissor(self.frame.command, 0, &[area]);
             };
             let sky = [0.36, 0.60, 0.79, 1.];
             let present = || {
@@ -2329,10 +2375,14 @@ impl Renderer {
                 extent,
                 sky,
             );
-            d.cmd_bind_pipeline(self.command, vk::PipelineBindPoint::GRAPHICS, self.pipeline);
+            d.cmd_bind_pipeline(
+                self.frame.command,
+                vk::PipelineBindPoint::GRAPHICS,
+                self.pipeline,
+            );
             if self.material.is_none() {
                 d.cmd_bind_descriptor_sets(
-                    self.command,
+                    self.frame.command,
                     vk::PipelineBindPoint::GRAPHICS,
                     self.pipeline_layout,
                     0,
@@ -2341,15 +2391,15 @@ impl Renderer {
                 );
             }
             if self.material.is_none() {
-                d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
+                d.cmd_bind_vertex_buffers(self.frame.command, 0, &[self.buffer], &[0]);
             }
             let matrix = view_projection.to_cols_array();
             if let Some(material) = &self.material {
-                material.record(self.command, self.pipeline_layout, &matrix);
+                material.record(self.frame.command, self.pipeline_layout, &matrix);
             } else if let Some(geometry) = geometry {
                 let push = std::slice::from_raw_parts(matrix.as_ptr().cast::<u8>(), 64);
                 d.cmd_push_constants(
-                    self.command,
+                    self.frame.command,
                     self.pipeline_layout,
                     vk::ShaderStageFlags::VERTEX,
                     0,
@@ -2358,37 +2408,43 @@ impl Renderer {
                 // Preserve the original primitive order: floor, dynamic bodies, then
                 // obstacles. This also preserves depth ties between touching faces.
                 if floor_vertices != 0 {
-                    d.cmd_draw(self.command, floor_vertices as u32, 1, 0, 0);
+                    d.cmd_draw(self.frame.command, floor_vertices as u32, 1, 0, 0);
                 }
                 if !body_instances.is_empty() {
                     // Binding 0 still starts at the static vertices. The prototype
                     // follows the last cullable obstacle. Binding 1 changes each tick.
                     d.cmd_bind_pipeline(
-                        self.command,
+                        self.frame.command,
                         vk::PipelineBindPoint::GRAPHICS,
                         self.bodies_pipeline,
                     );
                     d.cmd_bind_vertex_buffers(
-                        self.command,
+                        self.frame.command,
                         1,
                         &[self.buffer],
-                        &[static_bytes as u64],
+                        &[instance_start as u64],
                     );
                     d.cmd_draw(
-                        self.command,
+                        self.frame.command,
                         crate::scene::BODY_VERTICES as u32,
                         body_instances.len() as u32,
                         geometry.static_vertices().len() as u32,
                         0,
                     );
                     d.cmd_bind_pipeline(
-                        self.command,
+                        self.frame.command,
                         vk::PipelineBindPoint::GRAPHICS,
                         self.pipeline,
                     );
                 }
                 let emit = |range: std::ops::Range<u32>| {
-                    d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0)
+                    d.cmd_draw(
+                        self.frame.command,
+                        range.end - range.start,
+                        1,
+                        range.start,
+                        0,
+                    )
                 };
                 self.culling_stats = match &mut self.visibility {
                     Some(v) => {
@@ -2407,39 +2463,45 @@ impl Renderer {
                 if let Some(((range, style, color), halo)) = effect {
                     // Preserve scene colour and depth. Only visible fragments
                     // contribute to the mask. Hands and HUD are drawn later.
-                    d.cmd_end_render_pass(self.command);
+                    d.cmd_end_render_pass(self.frame.command);
                     begin(halo.mask.pass, halo.mask.framebuffer, extent, [0.; 4]);
                     if let Some(range) = range {
                         d.cmd_bind_pipeline(
-                            self.command,
+                            self.frame.command,
                             vk::PipelineBindPoint::GRAPHICS,
                             self.outline,
                         );
                         if self.ground.is_some() {
                             // The item draw uses its own atlas and two input streams.
                             d.cmd_bind_descriptor_sets(
-                                self.command,
+                                self.frame.command,
                                 vk::PipelineBindPoint::GRAPHICS,
                                 self.pipeline_layout,
                                 0,
                                 &[self.textures.as_ref().ok_or("Missing scene textures")?.set],
                                 &[],
                             );
-                            d.cmd_bind_vertex_buffers(self.command, 0, &[self.buffer], &[0]);
+                            d.cmd_bind_vertex_buffers(self.frame.command, 0, &[self.buffer], &[0]);
                         }
-                        d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0);
+                        d.cmd_draw(
+                            self.frame.command,
+                            range.end - range.start,
+                            1,
+                            range.start,
+                            0,
+                        );
                     } else if let Some(ground) = &self.ground {
                         ground.record(self, true);
                     }
-                    d.cmd_end_render_pass(self.command);
-                    let blurred = halo.blur(self.command, extent, begin);
+                    d.cmd_end_render_pass(self.frame.command);
+                    let blurred = halo.blur(self.frame.command, extent, begin);
                     begin(
                         halo.resume(scene_target.is_some()),
                         framebuffer,
                         extent,
                         sky,
                     );
-                    halo.composite(self.command, extent, blurred, style.alpha, color);
+                    halo.composite(self.frame.command, extent, blurred, style.alpha, color);
                 }
             }
             // Only the base camera has menu depth of field. Body and world
@@ -2448,24 +2510,24 @@ impl Renderer {
                 self.character
                     .as_ref()
                     .ok_or("No character installed")?
-                    .record(self.command, view_projection, frame)
+                    .record(self.frame.command, view_projection, frame)
             };
             if let Some(body) = character_frame.filter(|_| !first) {
                 draw_model(body)?;
             }
             if let Some(p) = &particles {
-                p.record(self.command, false)?;
+                p.record(self.frame.command, false)?;
             }
             if let Some(bg) = background {
-                d.cmd_end_render_pass(self.command);
-                bg.make_readable(self.command);
+                d.cmd_end_render_pass(self.frame.command);
+                bg.make_readable(self.frame.command);
                 // Both destinations clear full-size depth before drawing hands.
                 if let Some(target) = gray {
                     begin(target.pass, target.framebuffer, target.extent, sky);
                 } else {
                     present();
                 }
-                bg.draw(self.command);
+                bg.draw(self.frame.command);
             }
             if let Some(hands) = character_frame.filter(|_| first) {
                 if background.is_none() {
@@ -2481,25 +2543,25 @@ impl Renderer {
                     let rect = vk::ClearRect::default()
                         .rect(vk::Rect2D::default().extent(self.extent))
                         .layer_count(1);
-                    d.cmd_clear_attachments(self.command, &[clear], &[rect]);
+                    d.cmd_clear_attachments(self.frame.command, &[clear], &[rect]);
                 }
                 draw_model(hands)?;
                 if let Some(p) = &particles {
-                    p.record(self.command, true)?;
+                    p.record(self.frame.command, true)?;
                 }
             }
             if let Some(target) = gray {
-                d.cmd_end_render_pass(self.command);
-                target.make_readable(self.command);
+                d.cmd_end_render_pass(self.frame.command);
+                target.make_readable(self.frame.command);
                 present();
                 let mut params = [0.; 8];
                 params[0] = self.health.blend;
-                target.sample(self.command, &[target.set], Some(params));
+                target.sample(self.frame.command, &[target.set], Some(params));
             }
             if let Some(overlay) = &self.overlay {
                 if let Some(tint) = &self.health.tint {
                     overlay.record(
-                        self.command,
+                        self.frame.command,
                         std::slice::from_ref(tint),
                         self.extent,
                         None,
@@ -2509,7 +2571,7 @@ impl Renderer {
                 // Blur renders the scene at a reduced extent. The overlay always
                 // targets the final framebuffer, including its depth attachment.
                 overlay.record(
-                    self.command,
+                    self.frame.command,
                     &self.overlay_items,
                     self.extent,
                     portrait_end.zip(particles.as_ref()),
@@ -2517,22 +2579,22 @@ impl Renderer {
                 )?;
             }
             drop(particles);
-            d.cmd_end_render_pass(self.command);
-            if let Some(timing) = &self.gpu_timing {
-                timing.end(self.command);
+            d.cmd_end_render_pass(self.frame.command);
+            if let Some(timing) = &self.frame.timing {
+                timing.end(self.frame.command);
             }
             if capture.is_some() {
                 self.record_capture(index);
             }
-            d.end_command_buffer(self.command)?;
-            let wait = [self.acquire];
+            d.end_command_buffer(self.frame.command)?;
+            let wait = [self.frame.acquire];
             let signal = [self.finished[index as usize]];
-            let commands = [self.command];
+            let commands = [self.frame.command];
             // Timing is opt-in. The stronger acquire wait ensures its TOP
             // timestamp starts after image availability rather than including
             // a GPU wait for presentation. Normal rendering keeps its existing
             // COLOR_ATTACHMENT_OUTPUT wait and has no timing queries at all.
-            let stages = [if self.gpu_timing.is_some() {
+            let stages = [if self.frame.timing.is_some() {
                 vk::PipelineStageFlags::TOP_OF_PIPE
             } else {
                 vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT
@@ -2546,9 +2608,11 @@ impl Renderer {
                 .last_submit
                 .checked_add(1)
                 .ok_or("Graphics submission serial exhausted")?;
-            d.reset_fences(&[self.fence])?;
-            d.queue_submit(self.ctx.queue, &[submit], self.fence)?;
+            d.reset_fences(&[self.frame.fence])?;
+            d.queue_submit(self.ctx.queue, &[submit], self.frame.fence)?;
             self.last_submit = serial;
+            self.previous_independent = independent;
+            self.upload_stats.overlapped_submissions += u64::from(overlap);
             self.particles_used = self.particles.is_some();
             if let Some(gpu) = &mut self.particles {
                 gpu.note_ground(ground_count);
@@ -2566,7 +2630,7 @@ impl Renderer {
                     );
                 }
             }
-            if let Some(timing) = &mut self.gpu_timing {
+            if let Some(timing) = &mut self.frame.timing {
                 timing.submitted();
             }
             let swaps = [self.swapchain];
@@ -2625,7 +2689,7 @@ impl Renderer {
                 .image(self.images[image_index as usize])
                 .subresource_range(color_range())];
             d.cmd_pipeline_barrier(
-                self.command,
+                self.frame.command,
                 vk::PipelineStageFlags::COLOR_ATTACHMENT_OUTPUT,
                 vk::PipelineStageFlags::TRANSFER,
                 vk::DependencyFlags::empty(),
@@ -2645,7 +2709,7 @@ impl Renderer {
                     depth: 1,
                 })];
             d.cmd_copy_image_to_buffer(
-                self.command,
+                self.frame.command,
                 self.images[image_index as usize],
                 vk::ImageLayout::TRANSFER_SRC_OPTIMAL,
                 self.readback,
@@ -2660,7 +2724,7 @@ impl Renderer {
                 .offset(0)
                 .size(vk::WHOLE_SIZE)];
             d.cmd_pipeline_barrier(
-                self.command,
+                self.frame.command,
                 vk::PipelineStageFlags::TRANSFER,
                 vk::PipelineStageFlags::HOST,
                 vk::DependencyFlags::empty(),
@@ -2677,7 +2741,7 @@ impl Renderer {
                 .image(self.images[image_index as usize])
                 .subresource_range(color_range())];
             d.cmd_pipeline_barrier(
-                self.command,
+                self.frame.command,
                 vk::PipelineStageFlags::TRANSFER,
                 vk::PipelineStageFlags::BOTTOM_OF_PIPE,
                 vk::DependencyFlags::empty(),
@@ -2696,7 +2760,7 @@ impl Renderer {
         // HOST_COHERENT memory needs no invalidate. Always unmap before fallible I/O.
         unsafe {
             let d = &self.ctx.device;
-            d.wait_for_fences(&[self.fence], true, u64::MAX)?;
+            d.wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
             let mapped =
                 d.map_memory(self.readback_memory, 0, bytes, vk::MemoryMapFlags::empty())?;
             ptr::copy_nonoverlapping(mapped.cast::<u8>(), pixels.as_mut_ptr(), length);
@@ -2796,14 +2860,10 @@ impl Drop for Renderer {
             self.ground.take();
             self.textures.take();
             self.material.take();
-            self.gpu_timing.take();
             let d = &self.ctx.device;
             d.destroy_buffer(self.buffer, None);
             d.free_memory(self.memory, None);
             self.charge.take();
-            d.destroy_semaphore(self.acquire, None);
-            d.destroy_fence(self.fence, None);
-            d.destroy_command_pool(self.pool, None);
         }
     }
 }

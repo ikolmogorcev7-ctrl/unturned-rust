@@ -1,4 +1,4 @@
-//! Two timestamp queries reused by the renderer's single frame in flight.
+//! Two timestamp queries per renderer slot, recycled after its fence.
 //! Query results are read after the existing draw fence; no WAIT flag, extra
 //! fence, host query reset, submission, allocation or idle wait is introduced.
 use super::{DeviceContext, Result};
