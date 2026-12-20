@@ -1,0 +1,134 @@
+{
+  "task": "GPU-075",
+  "base": "0801cfdc520a68e18ef2df09415d7c36be3748de5524435d7a03b9919ce74951",
+  "date": "2026-12-20",
+  "sourceSha256Utf8LfRelativeToRenderer": {
+    "allocations.rs": "20018fb62471efee6a9c8f94da08015f5f27b29c8e0ed905bd58645dbafd74bf",
+    "allocations/retire.rs": "d752a27f315ea4be2405ae8c3c7617a6669fc3572eb3a23098a23d98380168ad",
+    "allocations/tests.rs": "8292d10b770d37562e874b83fce896094f650be6360dc4218486bd46456495d8"
+  },
+  "host": "Windows x86_64, Intel Core i5-12400F, 6 cores, 12 logical processors. No affinity. Shared host.",
+  "checks": [
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--all-targets','--','-D','warnings','-D','clippy::undocumented_unsafe_blocks','-D','clippy::missing_safety_doc')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','--','renderer::allocations::','renderer::submission::','renderer::upload::tests::','renderer::material_memory_tests::','--test-threads=1','--nocapture')",
+      "basePassed": 18,
+      "headPassed": 28,
+      "failed": 0,
+      "ignored": 0
+    },
+    {
+      "env": {
+        "ALLOCATION_CPU_SAMPLES": "1"
+      },
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','--release','-p','native-client','--bin','native-client','--','renderer::allocations::','renderer::submission::','renderer::upload::tests::','renderer::material_memory_tests::','--test-threads=1','--nocapture')",
+      "runs": 3,
+      "passedPerRun": 28,
+      "failed": 0,
+      "ignored": 0
+    }
+  ],
+  "model": {
+    "cycles": 4096,
+    "frames": 2,
+    "queueCapacity": 4,
+    "overlay": 33554432,
+    "scene": 8388608,
+    "particles": 308736,
+    "peakBytes": 50949120,
+    "peakCount": 5,
+    "retired": 8192,
+    "finalBytes": 0,
+    "finalCount": 0,
+    "errors": 0,
+    "matchedRuns": 4,
+    "assumptions": "One fixed two-slot overlay plus at most two pairs of scene and particle stream reservations. Synthetic Vk memory properties. Two types on the same heap. Logical sizes without driver padding."
+  },
+  "rustSizeOfBytes": {
+    "ledger": 8,
+    "device_budget": 976,
+    "charge": 24,
+    "snapshot": 832,
+    "queue": 56,
+    "entry": 32,
+    "basis": "queue=Retire<Charge>, entry=(u64, Charge). No Arc metadata, capacity slack or system allocation overhead."
+  },
+  "timing": {
+    "unit": "ns per reserve/drop pair, percentiles of block means",
+    "cyclesPerBlock": 4096,
+    "warmupPairs": 16,
+    "pairedBlocks": 301,
+    "order": "alternating, identical inputs and black_box sink, one thread, no queue or serialization in timed body",
+    "paired_delta": "quantiles of per-block ledger minus baseline differences",
+    "runs": [
+      {
+        "baseline": {
+          "p50": 2.148,
+          "p95": 2.222,
+          "p99": 2.246
+        },
+        "ledger": {
+          "p50": 49.609,
+          "p95": 50.806,
+          "p99": 51.807
+        },
+        "paired_delta": {
+          "p50": 47.412,
+          "p95": 48.853,
+          "p99": 50.22
+        }
+      },
+      {
+        "baseline": {
+          "p50": 0.928,
+          "p95": 0.928,
+          "p99": 0.952
+        },
+        "ledger": {
+          "p50": 38.843,
+          "p95": 39.16,
+          "p99": 40.601
+        },
+        "paired_delta": {
+          "p50": 37.939,
+          "p95": 38.232,
+          "p99": 39.648
+        }
+      },
+      {
+        "baseline": {
+          "p50": 6.812,
+          "p95": 8.643,
+          "p99": 9.375
+        },
+        "ledger": {
+          "p50": 43.555,
+          "p95": 56.006,
+          "p99": 58.74
+        },
+        "paired_delta": {
+          "p50": 36.646,
+          "p95": 48.169,
+          "p99": 51.123
+        }
+      }
+    ]
+  },
+  "notRunLocally": [
+    "driver allocation / destruction and synchronization",
+    "GPU, windows, game, audio",
+    "full workspace suite",
+    "frame or FPS measurements"
+  ]
+}
