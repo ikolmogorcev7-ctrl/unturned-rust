@@ -152,9 +152,9 @@ impl ParticleGpu {
         portrait: &[Quad],
     ) -> Result<Prepared<'_>> {
         let draw = self.draw.as_ref().ok_or("Missing particle pipeline")?;
-        // SAFETY: no device reads after the wait. The frame holds the
-        // exclusive mapping borrow through all three camera passes.
         let stream = &self.streams[slot].0;
+        // SAFETY: the selected slot fence has completed. No other slot
+        // uses this buffer. The frame retains the mapping across all passes.
         let frame = unsafe { stream.upload(world, hands, portrait)? };
         Ok(Prepared {
             draw,
