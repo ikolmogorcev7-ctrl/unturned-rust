@@ -1,5 +1,5 @@
 use super::{
-    Action, ActionInfo, Error, HeldBank, HeldItem, Result, Usage,
+    Action, ActionInfo, CheckedClip, Error, HeldBank, HeldItem, Mode, Result, Usage,
     geometry::{Material, Mesh, Model, Texture},
     manifest::{self, FileRef, Index, Item, Table, bounded, label},
     require,
@@ -287,7 +287,7 @@ pub(super) struct Pool {
     pub textures: Cache<Texture>,
     pub models: Cache<Model>,
     // Store the original capacity charge, without revisiting animation keys.
-    pub clips: Vec<Option<(Arc<Clip>, usize)>>,
+    pub clips: Vec<Option<(Arc<CheckedClip>, usize)>>,
 }
 impl Pool {
     pub fn new(h: &Index) -> Result<Self> {
@@ -312,6 +312,8 @@ impl Pool {
             textures: &mut self.textures,
             clips: &mut self.clips,
             decodes: 0,
+            mode: Mode::Playback,
+            released: 0,
         }
     }
 }
@@ -326,7 +328,9 @@ pub(super) struct Loader<'a> {
     pub materials: &'a mut Cache<Material>,
     pub textures: &'a mut Cache<Texture>,
     pub models: &'a mut Cache<Model>,
-    clips: &'a mut Vec<Option<(Arc<Clip>, usize)>>,
+    clips: &'a mut Vec<Option<(Arc<CheckedClip>, usize)>>,
+    mode: Mode,
+    released: usize,
 }
 
 impl Loader<'_> {
@@ -335,7 +339,7 @@ impl Loader<'_> {
         self.decodes += 1;
         Ok(serde_json::from_slice(&bytes)?)
     }
-    fn clip(&mut self, key: &str) -> Result<Arc<Clip>> {
+    fn clip(&mut self, key: &str) -> Result<Arc<CheckedClip>> {
         let (j, f) = lookup(&self.index.clips, key)?;
         if let Some((c, _)) = &self.clips[j] {
             return Ok(c.clone());
@@ -343,8 +347,12 @@ impl Loader<'_> {
         let start = self.budget.0;
         let clip: Clip = self.decode(f)?;
         clip.check(&mut self.budget)?;
+        // Preserve the full graph's admission limit, even when keys are
+        // released. Only the retained cost is reduced, once per pool slot.
+        let (clip, released) = CheckedClip::retain(clip, self.mode, self.budget.0 - start)?;
         let clip = self.budget.shared(clip)?;
-        self.clips[j] = Some((clip.clone(), self.budget.0 - start));
+        self.released += released;
+        self.clips[j] = Some((clip.clone(), self.budget.0 - start - released));
         Ok(clip)
     }
     pub fn item(&mut self, i: &Item) -> Result<HeldItem> {
@@ -354,14 +362,13 @@ impl Loader<'_> {
         for s in i.actions.iter() {
             let clip = self.clip(&s.clip)?;
             require(
-                s.name == clip.name
-                    && s.duration_ticks == clip.duration_ticks
-                    && s.bindings.len() == clip.tracks.len(),
+                clip.identity() == (s.name, s.duration_ticks, s.bindings.len()),
                 "held action mismatch",
             )?;
             let mut bindings = self.budget.reserve(s.bindings.len())?;
-            for (track, &v) in clip.tracks.iter().zip(s.bindings.iter()) {
-                require(model.resolve(i, &track.path)? == v, "held binding mismatch")?;
+            for (k, &v) in s.bindings.iter().enumerate() {
+                let path = clip.path(k).ok_or(Error::Invalid("held track index"))?;
+                require(model.resolve(i, path)? == v, "held binding mismatch")?;
                 bindings.push(v);
             }
             actions.push(ActionInfo {
@@ -390,7 +397,7 @@ fn used<T>(cache: &[Option<T>]) -> usize {
     cache.iter().flatten().count()
 }
 
-pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<HeldBank> {
+pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>, mode: Mode) -> Result<HeldBank> {
     if let Some(ids) = ids {
         require(
             !ids.is_empty()
@@ -410,6 +417,7 @@ pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<Held
     }
     let mut pool = Pool::new(h)?;
     let mut l = pool.loader(&catalog);
+    l.mode = mode;
     l.usage = catalog.usage;
     l.budget.charge(size_of::<HeldBank>())?;
     let mut items = l.budget.reserve(ids.map_or(h.items.len(), <[u16]>::len))?;
@@ -422,7 +430,7 @@ pub(super) fn load(index: &Path, hash: &str, ids: Option<&[u16]>) -> Result<Held
     }
     items.sort_unstable_by_key(|i| i.id);
     let mut usage = l.usage;
-    usage.retained_bytes = l.budget.0;
+    usage.retained_bytes = l.budget.0 - l.released;
     usage.models = used(l.models);
     usage.meshes = used(l.meshes);
     usage.materials = used(l.materials);

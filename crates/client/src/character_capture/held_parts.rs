@@ -6,6 +6,8 @@
 pub mod cache;
 #[path = "held_parts/geometry.rs"]
 mod geometry;
+#[path = "held_parts/install.rs"]
+mod install;
 #[path = "held_parts/load.rs"]
 mod load;
 #[path = "held_parts/manifest.rs"]
@@ -18,7 +20,7 @@ mod tests;
 
 use geometry::Model;
 pub use geometry::{Material, Mesh, Part, ParticleAnchor, Texture};
-use sample::Clip;
+use install::{CheckedClip, Mode};
 pub use sample::{HeldPose, ParticlePose};
 use serde::Deserialize;
 use std::{fmt, path::Path, sync::Arc};
@@ -96,7 +98,7 @@ pub struct ActionInfo {
     pub duration_ticks: u16,
     pub clip_path_id: i64,
     bindings: Vec<Option<u8>>,
-    clip: Arc<Clip>,
+    clip: Arc<CheckedClip>,
 }
 
 impl ActionInfo {
@@ -105,7 +107,7 @@ impl ActionInfo {
         &self.bindings
     }
     pub fn track_path(&self, index: usize) -> Option<&str> {
-        self.clip.tracks.get(index).map(|t| t.path.as_str())
+        self.clip.path(index)
     }
 }
 
@@ -170,7 +172,13 @@ impl HeldBank {
     /// Read a stable directory. None requests the complete graph, Some a nonempty
     /// set of IDs and their dependencies. Obtain the digest outside the package.
     pub fn load(index: &Path, sha256: &str, ids: Option<&[u16]>) -> Result<Self> {
-        load::load(index, sha256, ids)
+        load::load(index, sha256, ids, Mode::Playback)
+    }
+
+    /// Check all selected dependencies and bindings, keeping only Rest
+    /// available for sampling. Animated poses require a playback lease.
+    pub(crate) fn for_install(index: &Path, sha256: &str, ids: &[u16]) -> Result<Self> {
+        load::load(index, sha256, Some(ids), Mode::Install)
     }
     pub fn items(&self) -> &[HeldItem] {
         &self.items

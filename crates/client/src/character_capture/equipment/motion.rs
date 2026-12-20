@@ -100,6 +100,17 @@ impl Motion {
         profile: &Path,
         slot: impl Fn(&str) -> Result<(usize, u32)>,
     ) -> Result<Option<Self>> {
+        Self::bind_with(bank, profile, slot, |path, hash, ids| {
+            Ok(HeldBank::for_install(path, hash, ids)?)
+        })
+    }
+
+    pub(super) fn bind_with(
+        bank: &mut Bank,
+        profile: &Path,
+        slot: impl Fn(&str) -> Result<(usize, u32)>,
+        load: impl FnOnce(&Path, &str, &[u16]) -> Result<HeldBank>,
+    ) -> Result<Option<Self>> {
         let ids: Vec<_> = bank
             .models
             .iter()
@@ -112,10 +123,10 @@ impl Motion {
             }
             return Err("Missing held index digest".into());
         };
-        let held = HeldBank::load(
+        let held = load(
             &profile.with_file_name("held").join("held.json"),
             hash,
-            Some(&ids),
+            &ids,
         )?;
         let mut slots = BTreeMap::new();
         for m in &mut bank.models {

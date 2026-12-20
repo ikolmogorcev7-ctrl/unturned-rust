@@ -8,6 +8,8 @@ use std::{
 
 #[path = "cache/tests.rs"]
 mod cache_tests;
+#[path = "install/tests.rs"]
+mod install_tests;
 
 const LOCAL_HELD_HASH: &str = "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f";
 const MODEL: &str = "11111111111111111111111111111111";
@@ -130,6 +132,15 @@ impl Package {
         (path, sha256(&bytes))
     }
 }
+// Deliberately drop the input directory: the queue failure test must not read.
+pub(super) fn warm_cache() -> cache::HeldCache {
+    let p = fixture().write();
+    let (path, hash) = p.write_index();
+    let mut cache = HeldBank::open_cache(&path, &hash, 1 << 20).unwrap();
+    drop(cache.request(77).unwrap());
+    cache
+}
+
 fn close(a: [f32; 3], b: [f32; 3]) {
     for (x, y) in a.into_iter().zip(b) {
         assert!((x - y).abs() < 2e-6, "{a:?}, {b:?}");
@@ -285,7 +296,10 @@ fn reject_invalid_indices_hierarchy_tracks_and_ranges() {
     ] {
         let mut f = fixture();
         change(&mut f);
-        assert!(f.write().load(None).is_err());
+        let p = f.write();
+        assert!(p.load(None).is_err());
+        let (path, hash) = p.write_index();
+        assert!(HeldBank::for_install(&path, &hash, &[77]).is_err());
     }
     let mut p = fixture().write();
     p.index["textures"][IMAGE]["width"] = json!(u64::MAX);

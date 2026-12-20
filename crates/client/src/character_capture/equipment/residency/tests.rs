@@ -106,6 +106,30 @@ fn fixture() -> (tempfile::TempDir, Gear) {
 }
 
 #[test]
+fn warm_selection_is_visible_on_first_sample_and_rejects_wrong_generation() {
+    let (_temp, mut gear) = fixture();
+    choose(&mut gear, 1, 21);
+    choose(&mut gear, 2, 22);
+    let initial = stats(&gear);
+    for i in [0, 1].into_iter().cycle().take(32) {
+        gear.select(Some(i)).unwrap();
+        assert!(!gear.held_ready());
+        gear.sample_parts(None).unwrap();
+        assert_eq!(gear.draw_slot(), Some(10 + i));
+        assert_eq!(gear.hand().unwrap().0.kind, (i + 1) as u16);
+    }
+    let warm = stats(&gear);
+    assert_eq!(warm.files, initial.files);
+    assert_eq!(warm.decodes, initial.decodes);
+    assert_eq!(warm.hits, initial.hits + 32);
+    gear.select(None).unwrap();
+    gear.motion.as_mut().unwrap().generation = "0".repeat(64);
+    gear.select(Some(0)).unwrap();
+    gear.sample_parts(None).unwrap();
+    assert!(gear.held_error().is_some() && gear.hand().is_none());
+}
+
+#[test]
 fn latest_selection_only_and_clear_while_waiting() {
     let (_temp, mut gear) = fixture();
     gear.select(Some(0)).unwrap();
@@ -276,15 +300,17 @@ fn verify_steam(
     full: &crate::held_parts::HeldBank,
     slots: &BTreeMap<String, (usize, u32)>,
 ) {
-    // The pinned equipment profile predates its emitter sidecar. Feed the
-    // matching independent bundle through the production binding checks.
-    let root = PathBuf::from(std::env::var_os("GPU061_SOURCE").unwrap());
-    let pins: super::super::particles::Pins = serde_json::from_value(json!({
-        "json_sha256":"e85a14b25e8e75913cade300d2d8c24e43fcc71c2f0e56cc1131c1d1161fd48d",
-        "rgba_sha256":"671a399da31e15c34dd16be08e02eec0d0099703116a76cf9a5dfea5979e575b"
-    }))
-    .unwrap();
-    gear.particles = Some(Box::new(pins.install_at(&root, full).unwrap()));
+    if gear.particles.is_none() {
+        // The pinned equipment profile predates its emitter sidecar. Feed the
+        // matching independent bundle through the production binding checks.
+        let root = PathBuf::from(std::env::var_os("GPU061_SOURCE").unwrap());
+        let pins: super::super::particles::Pins = serde_json::from_value(json!({
+            "json_sha256":"e85a14b25e8e75913cade300d2d8c24e43fcc71c2f0e56cc1131c1d1161fd48d",
+            "rgba_sha256":"671a399da31e15c34dd16be08e02eec0d0099703116a76cf9a5dfea5979e575b"
+        }))
+        .unwrap();
+        gear.particles = Some(Box::new(pins.install_at(&root, full).unwrap()));
+    }
     let mut previous = None;
     for (instance, id) in [(1, 1931), (2, 1931), (3, 1938), (4, 1978), (5, 79)] {
         let index = gear.models.iter().position(|m| m.kind == id).unwrap();
@@ -357,21 +383,48 @@ fn broken_generation_is_not_reopened_per_selection() {
 #[test]
 #[ignore = "CPU only, pinned NATIVE_INTERACTION_PROFILE 062 and GPU061_SOURCE 063"]
 fn local_equipment_residency() {
+    verify_residency("3c38c738f05b77ec9bba51d7a861c6d84a26d9d2e26e08ab42504f0718844b48");
+}
+
+const CURRENT_EQUIPMENT: &str = "30ab481afc92a80f2002c385175b6b8302fe435bfc4c06ef330641b0faec6baf";
+
+#[test]
+#[ignore = "CPU only, pinned NATIVE_INTERACTION_PROFILE with built-in particles"]
+fn local_current_residency() {
+    verify_residency(CURRENT_EQUIPMENT);
+}
+
+fn verify_residency(expected: &str) {
     use super::super::{Bank, InspectParts, motion::Motion};
     use std::{collections::BTreeSet, sync::Arc};
     let root = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
     let path = root.join("inventory/equipment.json");
     let bytes = fs::read(&path).unwrap();
-    assert_eq!(
-        sha256(&bytes),
-        "3c38c738f05b77ec9bba51d7a861c6d84a26d9d2e26e08ab42504f0718844b48"
-    );
+    assert_eq!(sha256(&bytes), expected);
     let read = || serde_json::from_slice::<Bank>(&bytes).unwrap();
     let mut source = read();
     let slots = action_slots(&root, &source);
     let slot = |name: &str| -> super::super::Result<_> { Ok(slots[name]) };
-    let reference = Motion::bind(&mut source, &path, slot).unwrap().unwrap();
+    let reference = Motion::bind_with(&mut source, &path, slot, |index, hash, ids| {
+        Ok(crate::held_parts::HeldBank::load(index, hash, Some(ids))?)
+    })
+    .unwrap()
+    .unwrap();
     let before = reference.bank.usage();
+    let headers = Motion::bind(&mut read(), &path, slot).unwrap().unwrap();
+    let after = headers.bank.usage();
+    assert_eq!(after.files, before.files);
+    assert_eq!(after.bytes_read, before.bytes_read);
+    assert_eq!(after.clips, before.clips);
+    assert!(after.retained_bytes < before.retained_bytes);
+    println!(
+        "installation {after:?} upload {:?}",
+        headers
+            .pack(&path, source.levels_sha256.as_ref().unwrap())
+            .unwrap()
+            .usage()
+    );
+    drop(headers);
     let upload = reference
         .pack(&path, source.levels_sha256.as_ref().unwrap())
         .unwrap();
@@ -486,4 +539,159 @@ fn local_equipment_residency() {
     assert!(gear.install(bad, &path, slot).is_err());
     assert_eq!(gear.draw_slot(), previous);
     assert!(gear.held_ready());
+}
+
+// Run in a fresh process, without keeping the oracle or a second upload alive.
+// Only the test waits. The frame path must never spin on a cold selection.
+#[test]
+#[ignore = "CPU only, pinned NATIVE_INTERACTION_PROFILE with built-in particles"]
+fn local_install_and_switch() {
+    let (mut gear, slots) = probe_gear();
+    let moving: Vec<_> = gear
+        .models
+        .iter()
+        .filter(|m| m.parts.is_some())
+        .map(|m| m.kind)
+        .collect();
+    assert_eq!(moving.len(), 170);
+    let mut instance = 0;
+    for id in [1931, 79] {
+        switch(&mut gear, &slots, &mut instance, "first", &[id]);
+    }
+    let warm = stats(&gear);
+    for id in [1931, 79].into_iter().cycle().take(128) {
+        switch(&mut gear, &slots, &mut instance, "warm", &[id]);
+    }
+    assert_eq!(stats(&gear).files, warm.files);
+    assert_eq!(stats(&gear).decodes, warm.decodes);
+    for &id in &moving {
+        switch(&mut gear, &slots, &mut instance, "sweep", &[id]);
+    }
+    for ids in moving.chunks(5) {
+        switch(&mut gear, &slots, &mut instance, "burst", ids);
+    }
+    assert!(stats(&gear).high_water_bytes <= BUDGET);
+    println!("probe_end {:?}", stats(&gear));
+}
+
+fn switch(
+    gear: &mut Gear,
+    slots: &BTreeMap<String, (usize, u32)>,
+    instance: &mut u32,
+    mode: &str,
+    ids: &[Id],
+) {
+    let target = *ids.last().unwrap();
+    let index = |gear: &Gear, id| gear.models.iter().position(|m| m.kind == id).unwrap();
+    let idx = index(gear, target);
+    let (slot, duration) = slots[&gear.models[idx].action];
+    let before = stats(gear);
+    let mut start = Instant::now();
+    let mut longest = Duration::ZERO;
+    for &id in ids {
+        *instance += 1;
+        let held = Some((*instance, id));
+        let next = index(gear, id);
+        start = Instant::now();
+        gear.select_particles(held).unwrap();
+        gear.select(Some(next)).unwrap();
+        gear.active.held = held;
+        longest = longest.max(start.elapsed());
+        assert!(gear.hand().is_none() && gear.draw_slot().is_none());
+    }
+    loop {
+        let poll = Instant::now();
+        let ready = gear.poll_held_for_test();
+        longest = longest.max(poll.elapsed());
+        if ready {
+            break;
+        }
+        assert!(gear.held_error().is_none(), "{:?}", gear.held_error());
+        assert!(start.elapsed() < Duration::from_secs(30));
+        std::thread::yield_now();
+    }
+    let ready = start.elapsed();
+    let phase = (ready.as_secs_f32() * 60.).min(duration as f32);
+    let sample = Instant::now();
+    gear.sample_parts(Some((slot, phase))).unwrap();
+    longest = longest.max(sample.elapsed());
+    let pose = start.elapsed();
+    assert!(gear.held_ready() && gear.held_error().is_none());
+    assert_eq!(gear.hand().unwrap().0.kind, target);
+    assert_eq!(gear.draw_slot(), Some(gear.draw_slots[idx]));
+    let after = stats(gear);
+    println!(
+        "probe_switch {mode} {target} {} {} {} {} {}",
+        ready.as_nanos(),
+        pose.as_nanos(),
+        longest.as_nanos(),
+        after.files - before.files,
+        after.misses - before.misses
+    );
+}
+
+fn probe_gear() -> (Gear, BTreeMap<String, (usize, u32)>) {
+    let root = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
+    let path = root.join("inventory/equipment.json");
+    let bytes = fs::read(&path).unwrap();
+    assert_eq!(sha256(&bytes), CURRENT_EQUIPMENT);
+    let bank = serde_json::from_slice::<super::super::Bank>(&bytes).unwrap();
+    drop(bytes);
+    let slots = action_slots(&root, &bank);
+    let mut gear = Gear::default();
+    println!("probe_begin");
+    let start = Instant::now();
+    gear.install(bank, &path, |name| Ok(slots[name])).unwrap();
+    println!("probe_install {}", start.elapsed().as_micros());
+    (gear, slots)
+}
+
+// Exactly one production poll per simulated frame, including the frame
+// of selection. The test clock sleeps only between frames.
+#[test]
+#[ignore = "CPU only, same profile, one pose sample per 60 Hz frame"]
+fn local_frame_switch() {
+    let (mut gear, slots) = probe_gear();
+    let mut instance = 0;
+    let mut run = |mode: &str, ids: &[Id]| {
+        let target = *ids.last().unwrap();
+        let mut start = Instant::now();
+        for &id in ids {
+            let idx = gear.models.iter().position(|m| m.kind == id).unwrap();
+            instance += 1;
+            let held = Some((instance, id));
+            start = Instant::now();
+            gear.select_particles(held).unwrap();
+            gear.select(Some(idx)).unwrap();
+            gear.active.held = held;
+        }
+        let model = &gear.models[gear.selected.unwrap()];
+        let (slot, duration) = slots[&model.action];
+        let mut frame = 0;
+        loop {
+            let time = (start.elapsed().as_secs_f32() * 60.).min(duration as f32);
+            gear.sample_parts(Some((slot, time))).unwrap();
+            assert!(gear.held_error().is_none());
+            if gear.held_ready() {
+                let elapsed = start.elapsed().as_nanos();
+                assert_eq!(gear.hand().unwrap().0.kind, target);
+                println!("frame {mode} {target} {frame} {elapsed}");
+                break;
+            }
+            assert!(gear.hand().is_none() && gear.draw_slot().is_none());
+            frame += 1;
+            assert!(frame < 180);
+            let due = Duration::from_secs_f64(f64::from(frame) / 60.);
+            std::thread::sleep(due.saturating_sub(start.elapsed()));
+        }
+    };
+    for id in [1931, 79] {
+        run("cold", &[id]);
+    }
+    for id in [1931, 79].into_iter().cycle().take(32) {
+        run("warm", &[id]);
+    }
+    for ids in [[13, 14, 95], [337, 15, 13], [14, 79, 1931]] {
+        run("burst", &ids);
+    }
 }

@@ -1,5 +1,6 @@
-//! A generation owns one checked index. Only the loader thread mutates its
-//! resident set. A Lease pins its model and all reachable parts until dropped.
+//! One checked index moves with the cache. Only the worker loads or evicts.
+//! An idle owner can reuse a resident entry without a thread round trip.
+//! A Lease pins its model and all reachable parts until dropped.
 //! Keep leases through presentation (including pending frames and portraits).
 use super::{
     Error, HeldBank, HeldItem, Result,
@@ -207,27 +208,45 @@ impl HeldCache {
         self.stats.high_water_bytes = self.stats.high_water_bytes.max(bytes);
     }
 
-    /// Synchronous, including potentially slow disk access. Use HeldLoader
-    /// from a frame loop. Failure never replaces a leased definition.
-    pub fn request(&mut self, id: u16) -> Result<Lease> {
-        let i = self
-            .catalog
+    fn index_of(&self, id: u16) -> Result<usize> {
+        self.catalog
             .index
             .items
             .binary_search_by_key(&id, |x| x.id)
-            .map_err(|_| Error::MissingItem(id))?;
+            .map_err(|_| Error::MissingItem(id))
+    }
+
+    fn advance(&mut self) -> Result<()> {
         self.clock = self
             .clock
             .checked_add(1)
             .ok_or(Error::Invalid("held request sequence exhausted"))?;
-        if let Some(e) = &mut self.entries[i] {
-            e.last = self.clock;
-            self.stats.hits = self.stats.hits.saturating_add(1);
-            return Ok(Lease {
-                item: e.item.clone(),
-                generation: self.generation.clone(),
-            });
+        Ok(())
+    }
+
+    // Only the hit may advance the clock here. A worker miss is charged once.
+    fn resident(&mut self, i: usize) -> Result<Option<Lease>> {
+        if self.entries[i].is_none() {
+            return Ok(None);
         }
+        self.advance()?;
+        let e = self.entries[i].as_mut().expect("checked resident entry");
+        e.last = self.clock;
+        self.stats.hits = self.stats.hits.saturating_add(1);
+        Ok(Some(Lease {
+            item: e.item.clone(),
+            generation: self.generation.clone(),
+        }))
+    }
+
+    /// Synchronous, including potentially slow disk access. Use HeldLoader
+    /// from a frame loop. Failure never replaces a leased definition.
+    pub fn request(&mut self, id: u16) -> Result<Lease> {
+        let i = self.index_of(id)?;
+        if let Some(lease) = self.resident(i)? {
+            return Ok(lease);
+        }
+        self.advance()?;
         self.stats.misses = self.stats.misses.saturating_add(1);
         // Keep the last working set until a validated replacement exists.
         // Staging is bounded independently by the same byte ceiling minus
@@ -466,10 +485,14 @@ fn retain<T>(slots: &mut [Option<Arc<T>>], heap: impl Fn(&T) -> usize) -> usize 
 pub struct HeldLoader {
     worker: Option<Worker>,
     busy: bool,
+    cache: Owner,
 }
+// A command transfers the only owner, even on a failed open or request.
+// No lock, snapshot or second set of pins on the presentation thread.
+type Owner = Option<Box<HeldCache>>;
 struct Worker {
-    tx: SyncSender<Command>,
-    rx: Receiver<Result<Reply>>,
+    tx: SyncSender<(Command, Owner)>,
+    rx: Receiver<(Result<Reply>, Owner)>,
     handle: JoinHandle<()>,
 }
 enum Command {
@@ -483,7 +506,7 @@ pub enum Reply {
     Trimmed(Stats),
 }
 
-fn process(cache: &mut Option<HeldCache>, cmd: Command) -> Result<Reply> {
+fn process(cache: &mut Owner, cmd: Command) -> Result<Reply> {
     if let Command::Open(path, hash, budget) = cmd {
         if cache.as_ref().is_some_and(|c| c.stats().pinned != 0) {
             return Err(Error::InUse);
@@ -501,7 +524,7 @@ fn process(cache: &mut Option<HeldCache>, cmd: Command) -> Result<Reply> {
             }
         }
         let reply = Reply::Opened(next.stats());
-        *cache = Some(next);
+        *cache = Some(Box::new(next));
         return Ok(reply);
     }
     let current = cache
@@ -523,9 +546,9 @@ impl HeldLoader {
         let handle = thread::Builder::new()
             .name("held-loader".into())
             .spawn(move || {
-                let mut cache = None;
-                while let Ok(cmd) = commands.recv() {
-                    if replies.send(process(&mut cache, cmd)).is_err() {
+                while let Ok((cmd, mut cache)) = commands.recv() {
+                    let result = process(&mut cache, cmd);
+                    if replies.send((result, cache)).is_err() {
                         break;
                     }
                 }
@@ -533,6 +556,7 @@ impl HeldLoader {
         Ok(Self {
             worker: Some(Worker { tx, rx, handle }),
             busy: false,
+            cache: None,
         })
     }
     pub fn busy(&self) -> bool {
@@ -543,10 +567,14 @@ impl HeldLoader {
             return Err(Error::Busy);
         }
         let worker = self.worker.as_ref().ok_or(Error::Stopped)?;
-        worker.tx.try_send(cmd).map_err(|e| match e {
-            TrySendError::Full(_) => Error::Busy,
-            TrySendError::Disconnected(_) => Error::Stopped,
-        })?;
+        if let Err(error) = worker.tx.try_send((cmd, self.cache.take())) {
+            let (reason, (_, owner)) = match error {
+                TrySendError::Full(message) => (Error::Busy, message),
+                TrySendError::Disconnected(message) => (Error::Stopped, message),
+            };
+            self.cache = owner;
+            return Err(reason);
+        }
         self.busy = true;
         Ok(())
     }
@@ -555,6 +583,23 @@ impl HeldLoader {
     pub fn try_open(&mut self, index: PathBuf, sha256: String, budget: usize) -> Result<()> {
         self.send(Command::Open(index, sha256, budget))
     }
+    /// A miss does not submit work or affect LRU order. Use only when idle.
+    pub(crate) fn try_resident(&mut self, id: u16) -> Result<Option<Lease>> {
+        if self.busy {
+            return Err(Error::Busy);
+        }
+        let Some(cache) = &mut self.cache else {
+            return Ok(None);
+        };
+        let index = cache.index_of(id)?;
+        cache.resident(index)
+    }
+
+    #[cfg(test)]
+    pub(crate) fn idle_stats(&self) -> Option<Stats> {
+        self.cache.as_ref().map(|cache| cache.stats())
+    }
+
     pub fn try_request(&mut self, id: u16) -> Result<()> {
         self.send(Command::Request(id))
     }
@@ -566,7 +611,10 @@ impl HeldLoader {
     pub fn poll(&mut self) -> Result<Option<Reply>> {
         let worker = self.worker.as_ref().ok_or(Error::Stopped)?;
         let result = match worker.rx.try_recv() {
-            Ok(reply) => reply.map(Some),
+            Ok((reply, owner)) => {
+                self.cache = owner;
+                reply.map(Some)
+            }
             Err(TryRecvError::Empty) => return Ok(None),
             Err(TryRecvError::Disconnected) => Err(Error::Stopped),
         };
@@ -606,7 +654,7 @@ fn drop_disconnects_a_full_reply_queue_before_join() {
     let (exited, done) = mpsc::channel();
     // Leave an unread error queued. Observe both disconnections from the
     // worker, with a deadline so an incorrect join order cannot hang CI.
-    replies.send(Err(Error::MissingItem(7))).unwrap();
+    assert!(replies.send((Err(Error::MissingItem(7)), None)).is_ok());
     let handle = thread::spawn(move || {
         let timeout = Duration::from_secs(10);
         assert!(matches!(
@@ -614,7 +662,7 @@ fn drop_disconnects_a_full_reply_queue_before_join() {
             Err(mpsc::RecvTimeoutError::Disconnected)
         ));
         let start = Instant::now();
-        while let Err(TrySendError::Full(_)) = replies.try_send(Err(Error::Stopped)) {
+        while let Err(TrySendError::Full(_)) = replies.try_send((Err(Error::Stopped), None)) {
             assert!(start.elapsed() < timeout);
             thread::yield_now();
         }
@@ -623,7 +671,38 @@ fn drop_disconnects_a_full_reply_queue_before_join() {
     drop(HeldLoader {
         worker: Some(Worker { tx, rx, handle }),
         busy: true,
+        cache: None,
     });
     done.try_recv()
         .expect("Drop returned before the worker exited");
+}
+
+#[test]
+fn rejected_send_keeps_the_same_resident_owner() {
+    let (tx, commands) = mpsc::sync_channel(1);
+    let (_replies, rx) = mpsc::sync_channel(1);
+    assert!(tx.try_send((Command::Trim, None)).is_ok());
+    let mut loader = HeldLoader {
+        worker: Some(Worker {
+            tx,
+            rx,
+            handle: thread::spawn(|| {}),
+        }),
+        busy: false,
+        cache: Some(Box::new(super::tests::warm_cache())),
+    };
+    let original = std::ptr::from_ref(loader.cache.as_deref().unwrap());
+    assert!(matches!(loader.try_request(77), Err(Error::Busy)));
+    assert_eq!(
+        original,
+        std::ptr::from_ref(loader.cache.as_deref().unwrap())
+    );
+    drop(commands);
+    assert!(matches!(loader.try_trim(), Err(Error::Stopped)));
+    assert_eq!(
+        original,
+        std::ptr::from_ref(loader.cache.as_deref().unwrap())
+    );
+    assert_eq!(loader.try_resident(77).unwrap().unwrap().item().id, 77);
+    loader.shutdown().unwrap();
 }

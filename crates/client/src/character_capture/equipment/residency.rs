@@ -73,8 +73,22 @@ impl Residency {
             && let Ok(io) = &mut self.loader
             && !io.busy()
         {
-            match io.try_request(id) {
-                Ok(()) => self.pending = Some(id),
+            match io.try_resident(id) {
+                Ok(Some(item)) => {
+                    if item.item().id != id || item.generation() != self.generation {
+                        self.terminal = Some(Error::Invalid("unexpected resident held item"));
+                        return;
+                    }
+                    #[cfg(test)]
+                    {
+                        self.stats = io.idle_stats().unwrap();
+                    }
+                    self.active = Some(item);
+                }
+                Ok(None) => match io.try_request(id) {
+                    Ok(()) => self.pending = Some(id),
+                    Err(e) => self.failed = Some(e),
+                },
                 Err(e) => self.failed = Some(e),
             }
         }
