@@ -5,7 +5,25 @@ struct Item {
     settings: vec4<f32>,     // viewport width, height, radius, glyph scale or sprite mode
     glyphs: array<vec4<u32>, 5>,
 }
-var<push_constant> item: Item;
+// Preserve the raw bits of the packed flags, UVs and text. The first
+// instance lives in the command, so the one-packet damage tint never
+// aliases a subsequent dashboard upload in the same submission.
+struct Words {
+    a: vec4<u32>,
+    b: vec4<u32>,
+    c: vec4<u32>,
+    d: vec4<u32>,
+    e: vec4<u32>,
+    f: vec4<u32>,
+    g: vec4<u32>,
+    h: vec4<u32>,
+}
+var<push_constant> head: Words;
+var<private> item: Item;
+fn unpack(p: Words) -> Item {
+    return Item(bitcast<vec4<f32>>(p.a), bitcast<vec4<f32>>(p.b),
+                bitcast<vec4<f32>>(p.c), array<vec4<u32>,5>(p.d,p.e,p.f,p.g,p.h));
+}
 @group(0) @binding(0) var atlas: texture_2d_array<f32>;
 @group(0) @binding(1) var atlas_sampler: sampler;
 
@@ -46,10 +64,36 @@ fn inspect_sample(uv: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> HeldSample {
 struct Vertex {
     @builtin(position) position: vec4<f32>,
     @location(0) uv: vec2<f32>,
+    @location(1) @interpolate(flat) a: vec4<u32>,
+    @location(2) @interpolate(flat) b: vec4<u32>,
+    @location(3) @interpolate(flat) c: vec4<u32>,
+    @location(4) @interpolate(flat) d: vec4<u32>,
+    @location(5) @interpolate(flat) e: vec4<u32>,
+    @location(6) @interpolate(flat) f: vec4<u32>,
+    @location(7) @interpolate(flat) g: vec4<u32>,
+    @location(8) @interpolate(flat) h: vec4<u32>,
+}
+
+fn output_vertex(p: vec4<f32>, uv: vec2<f32>, raw: Words) -> Vertex {
+    return Vertex(p, uv, raw.a, raw.b, raw.c, raw.d, raw.e, raw.f, raw.g, raw.h);
 }
 
 @vertex
-fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
+fn vs_main(
+    @builtin(vertex_index) index: u32,
+    @builtin(instance_index) instance: u32,
+    @location(0) a: vec4<u32>,
+    @location(1) b: vec4<u32>,
+    @location(2) c: vec4<u32>,
+    @location(3) d: vec4<u32>,
+    @location(4) e: vec4<u32>,
+    @location(5) f: vec4<u32>,
+    @location(6) g: vec4<u32>,
+    @location(7) h: vec4<u32>,
+) -> Vertex {
+    var raw = Words(a, b, c, d, e, f, g, h);
+    if instance == 0u { raw = head; }
+    item = unpack(raw);
     if item.settings.w == -3.0 {
         // Camera::wgsl_matrix and a square viewport. No division on the
         // host, even for an edge crossing the eye. Naga negates Y once.
@@ -57,7 +101,7 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
         let v = bitcast<vec4<f32>>(item.glyphs[i]);
         let uv = vec2<f32>(v.w,bitcast<vec4<f32>>(item.glyphs[3])[i]);
         let w = v.z;
-        return Vertex(vec4<f32>(v.xy, (w - 0.01) * (16.0 / 15.99), w), uv);
+        return output_vertex(vec4<f32>(v.xy, (w - 0.01) * (16.0 / 15.99), w), uv, raw);
     }
     let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
     var p = item.rect.xy + corner * item.rect.zw;
@@ -74,7 +118,7 @@ fn vs_main(@builtin(vertex_index) index: u32) -> Vertex {
     }
     let uv = p / item.settings.xy;
     let xy = vec2<f32>(2.0 * uv.x - 1.0, 1.0 - 2.0 * uv.y);
-    return Vertex(vec4<f32>(xy, 0.0, 1.0), vec2<f32>(0.0));
+    return output_vertex(vec4<f32>(xy, 0.0, 1.0), vec2<f32>(0.0), raw);
 }
 
 fn glyph_coverage(offset_px: vec2<f32>, scale: f32) -> f32 {
@@ -204,12 +248,17 @@ fn tooltip_color(offset: vec2<f32>) -> vec4<f32> {
 
 @fragment
 fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
+    item = unpack(Words(input.a, input.b, input.c, input.d, input.e, input.f, input.g, input.h));
+    // Material flags are now per-instance. Evaluate derivatives before
+    // branching, including at the boundary between two portrait materials.
+    let dx = dpdx(input.uv);
+    let dy = dpdy(input.uv);
     let pixel = input.position;
     if item.settings.w == -3.0 {
         var rgb = item.color.rgb;
         // Rigid equipment uses sheet pixels. Legacy solid attachments use (0,0).
         if (item.glyphs[3].w & 0x80000000u) != 0u {
-            let held = inspect_sample(input.uv, dpdx(input.uv), dpdy(input.uv));
+            let held = inspect_sample(input.uv, dx, dy);
             if !held.known || held.clipped { discard; }
             rgb = held.rgba.rgb;
         } else if item.settings.z < 0.0 && input.uv.y >= 512.0 {

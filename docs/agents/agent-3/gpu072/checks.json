@@ -1,0 +1,381 @@
+{
+  "task": "GPU-072",
+  "base": "df2b003916234b2cf4bb7be30d50368606db04eaf56dcf3f43acd1025963637e",
+  "scope": "Working UI overlay. CPU command stream and SPIR-V inspection. No local Vulkan execution.",
+  "sha256_lf": {
+    "overlay.rs": "1f96afc668793ef0021885231de30c52ff73b4ca37d8fcde7e202f8a331b525a",
+    "overlay.wgsl": "3f2a3c0a691d7d05aaf7f55a13a0c2157a3a3773f69a8379ec95022ecd47167a",
+    "overlay/instances.rs": "405e7b819a7f6078fc80bdc975ed0f30dc2af4a1eda1ee671166e88507606827",
+    "overlay/batches.rs": "db646a5b08b74be8ab79778354e40e37af3245f584a407af9d4092f4b44832d9",
+    "overlay/tests.rs": "809f30e04a3dcabfe52839151099e6f639348680300c5b6a61e2d08c19d0ea04"
+  },
+  "commands": {
+    "wrapper": "tools/dev.ps1 -Agent 3 -Jobs 2",
+    "cargo_args": {
+      "before_client": [
+        "test",
+        "--locked",
+        "-p",
+        "native-client",
+        "--bin",
+        "native-client",
+        "--",
+        "renderer::portrait_particles::",
+        "renderer::inspect::",
+        "renderer::overlay_clip::"
+      ],
+      "before_and_after_suites": [
+        "test",
+        "--locked",
+        "-p",
+        "native-client",
+        "--test",
+        "overlay_clip",
+        "--test",
+        "portrait_particles"
+      ],
+      "compile": [
+        "check",
+        "--locked",
+        "-p",
+        "native-client",
+        "--bin",
+        "native-client"
+      ],
+      "debug_before_lint_cleanup": [
+        "test",
+        "--locked",
+        "-p",
+        "native-client",
+        "--bin",
+        "native-client",
+        "--",
+        "renderer::overlay::",
+        "renderer::inspect::"
+      ],
+      "format": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "strict": [
+        "clippy",
+        "--locked",
+        "-p",
+        "native-client",
+        "--all-targets",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "release": [
+        "test",
+        "--locked",
+        "--release",
+        "-p",
+        "native-client",
+        "--bin",
+        "native-client",
+        "--",
+        "renderer::overlay::",
+        "renderer::inspect::",
+        "--test-threads=1",
+        "--nocapture"
+      ]
+    },
+    "release_env": {
+      "OVERLAY_CPU_SAMPLES": "1"
+    }
+  },
+  "results": {
+    "probe": "Agent3, Jobs=2, GPU lock not requested",
+    "before": {
+      "inspect": 1,
+      "clip": 7,
+      "particles": 6
+    },
+    "after": {
+      "clip": 7,
+      "particles": 6,
+      "release_passed_per_run": 8,
+      "release_runs": 2,
+      "debug_before_lint_cleanup": 8,
+      "fmt": "PASS",
+      "clippy": "PASS"
+    },
+    "intermediate": "Clippy flagged needless_range_loop in benchmark. Replaced with zipped iterators and repeated checks."
+  },
+  "cpu_evidence": {
+    "short_sequences": 256,
+    "additional_steam_boundaries": 1024,
+    "mixed": {
+      "source_packets": 32,
+      "skipped": 5,
+      "draws_before": 27,
+      "draws_after": 6,
+      "inline_bytes": 128,
+      "vertex_bytes": 3328,
+      "steam_calls": 1,
+      "includes_particle_draw_in_totals": false
+    },
+    "oversized": {
+      "packets": 131074,
+      "draws": 4,
+      "inline": 3,
+      "one_ordered_tail": 2
+    },
+    "memory": {
+      "slots_default": 1,
+      "slots_supported": [
+        1,
+        2
+      ],
+      "logical_bytes_per_slot": 16777216,
+      "allocation_padding_limit": 1048576,
+      "additional_resident_allocations": 1,
+      "overlay_install_peak_allocations": 2,
+      "inline_packet_bytes": 128,
+      "capacity_per_slot": 131072,
+      "old_ui_maps": 0,
+      "expected_map_calls_first_multi": 1,
+      "expected_map_calls_warm": 0,
+      "expected_map_calls_empty_hidden_singleton": 0,
+      "map_evidence": "CPU callback, simulated failure and retry. No device counters."
+    }
+  },
+  "benchmark": {
+    "system": "Windows x86_64, Intel Core i5-12400F, release",
+    "unit": "ns per synthetic list, quantiles of 21 paired block means, alternating order",
+    "iterations_per_block": "max(32, floor(131072 / max(n, 1)))",
+    "method": "Preallocated CPU sink. Old individual packet copies and draw markers versus compact spans and production command planner. Both write n * 128 bytes. No driver, GPU, presentation or FPS.",
+    "samples": [
+      [
+        {
+          "packets": 0,
+          "drawBefore": 0,
+          "drawAfter": 0,
+          "pushBefore": 0,
+          "pushAfter": 0,
+          "streamBytes": 0,
+          "p50old": 0.5,
+          "p95old": 0.77,
+          "p50new": 0.88,
+          "p95new": 2.22
+        },
+        {
+          "packets": 1,
+          "drawBefore": 1,
+          "drawAfter": 1,
+          "pushBefore": 1,
+          "pushAfter": 1,
+          "streamBytes": 0,
+          "p50old": 3.54,
+          "p95old": 8.39,
+          "p50new": 5.32,
+          "p95new": 11.54
+        },
+        {
+          "packets": 16,
+          "drawBefore": 16,
+          "drawAfter": 1,
+          "pushBefore": 16,
+          "pushAfter": 1,
+          "streamBytes": 1920,
+          "p50old": 85.51,
+          "p95old": 204.61,
+          "p50new": 42.96,
+          "p95new": 58.8
+        },
+        {
+          "packets": 256,
+          "drawBefore": 256,
+          "drawAfter": 1,
+          "pushBefore": 256,
+          "pushAfter": 1,
+          "streamBytes": 32640,
+          "p50old": 1461.72,
+          "p95old": 2601.56,
+          "p50new": 737.3,
+          "p95new": 867.58
+        },
+        {
+          "packets": 4096,
+          "drawBefore": 4096,
+          "drawAfter": 1,
+          "pushBefore": 4096,
+          "pushAfter": 1,
+          "streamBytes": 524160,
+          "p50old": 25931.25,
+          "p95old": 79593.75,
+          "p50new": 13465.62,
+          "p95new": 20303.12
+        },
+        {
+          "packets": 16384,
+          "drawBefore": 16384,
+          "drawAfter": 1,
+          "pushBefore": 16384,
+          "pushAfter": 1,
+          "streamBytes": 2097024,
+          "p50old": 125525,
+          "p95old": 245656.25,
+          "p50new": 99896.88,
+          "p95new": 114834.38
+        }
+      ],
+      [
+        {
+          "packets": 0,
+          "drawBefore": 0,
+          "drawAfter": 0,
+          "pushBefore": 0,
+          "pushAfter": 0,
+          "streamBytes": 0,
+          "p50old": 0.31,
+          "p95old": 0.31,
+          "p50new": 0.88,
+          "p95new": 0.92
+        },
+        {
+          "packets": 1,
+          "drawBefore": 1,
+          "drawAfter": 1,
+          "pushBefore": 1,
+          "pushAfter": 1,
+          "streamBytes": 0,
+          "p50old": 3.55,
+          "p95old": 3.61,
+          "p50new": 5.35,
+          "p95new": 5.41
+        },
+        {
+          "packets": 16,
+          "drawBefore": 16,
+          "drawAfter": 1,
+          "pushBefore": 16,
+          "pushAfter": 1,
+          "streamBytes": 1920,
+          "p50old": 49.44,
+          "p95old": 49.68,
+          "p50new": 29.22,
+          "p95new": 29.5
+        },
+        {
+          "packets": 256,
+          "drawBefore": 256,
+          "drawAfter": 1,
+          "pushBefore": 256,
+          "pushAfter": 1,
+          "streamBytes": 32640,
+          "p50old": 1888.09,
+          "p95old": 1941.99,
+          "p50new": 739.84,
+          "p95new": 751.17
+        },
+        {
+          "packets": 4096,
+          "drawBefore": 4096,
+          "drawAfter": 1,
+          "pushBefore": 4096,
+          "pushAfter": 1,
+          "streamBytes": 524160,
+          "p50old": 27115.62,
+          "p95old": 29131.25,
+          "p50new": 11750,
+          "p95new": 11934.38
+        },
+        {
+          "packets": 16384,
+          "drawBefore": 16384,
+          "drawAfter": 1,
+          "pushBefore": 16384,
+          "pushAfter": 1,
+          "streamBytes": 2097024,
+          "p50old": 120018.75,
+          "p95old": 128434.38,
+          "p50new": 94612.5,
+          "p95new": 100631.25
+        }
+      ]
+    ]
+  },
+  "spirv": {
+    "naga": "27.0.3",
+    "layout": "SPIR-V 1.0, locations with suffix f use Flat interpolation. VertexIndex=42, InstanceIndex=43. Input: eight uint4. Push constants in vertex only.",
+    "debug": [
+      {
+        "sha256": "ef6bc17f0521462c527518a3b10ba356bc9c7b2b5aebb4a6d8da6c46c243ac7b",
+        "size": 17816,
+        "version": 65536,
+        "stage": [
+          0
+        ],
+        "in": "0,1,2,3,4,5,6,7",
+        "out": "0,1f,2f,3f,4f,5f,6f,7f,8f",
+        "builtins": [
+          42,
+          43,
+          0
+        ],
+        "push": 1
+      },
+      {
+        "sha256": "646a93e85f9df97f751bba37fde690c91ad070720d120dfce68ec9c22de28f2b",
+        "size": 29808,
+        "version": 65536,
+        "stage": [
+          4
+        ],
+        "in": "0,1f,2f,3f,4f,5f,6f,7f,8f",
+        "out": "0",
+        "builtins": [
+          15
+        ],
+        "push": 0
+      }
+    ],
+    "release": [
+      {
+        "sha256": "deabcbf7d47410d0253ea51bcd710b4d5fb45a0bd6799ed08e567f0fa830d442",
+        "size": 15620,
+        "version": 65536,
+        "stage": [
+          0
+        ],
+        "in": "0,1,2,3,4,5,6,7",
+        "out": "0,1f,2f,3f,4f,5f,6f,7f,8f",
+        "builtins": [
+          42,
+          43,
+          0
+        ],
+        "push": 1
+      },
+      {
+        "sha256": "84506c127697e4379a713069eb7a142aba7cdb4b5aefe59b1e50456a6cafd9ce",
+        "size": 27368,
+        "version": 65536,
+        "stage": [
+          4
+        ],
+        "in": "0,1f,2f,3f,4f,5f,6f,7f,8f",
+        "out": "0",
+        "builtins": [
+          15
+        ],
+        "push": 0
+      }
+    ]
+  },
+  "not_run_locally": [
+    "GPU and synchronization validation",
+    "live before/after images",
+    "GPU timestamps, FPS and actual allocation requirements",
+    "two frames in flight",
+    "game, window, audio",
+    "spirv-val",
+    "workspace CI jobs"
+  ],
+  "handoff": "Lead checks device, tint + HUD, clipping, preview mesh with steam, overdraw and resize. Separate scene map at renderer.rs:2010 outside assignment."
+}
