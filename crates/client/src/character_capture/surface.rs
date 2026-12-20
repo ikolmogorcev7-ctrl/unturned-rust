@@ -91,7 +91,7 @@ impl PreviewSurface {
 
     pub(super) fn outfit(
         &mut self,
-        source: super::outfit::Clothing,
+        source: super::outfit::Clothing<'_>,
         gear: super::equipment::Gear,
     ) -> Result<super::outfit::Outfit> {
         let view = self.upload.as_ref().ok_or("Missing skin")?.view();

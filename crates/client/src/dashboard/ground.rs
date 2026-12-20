@@ -81,7 +81,7 @@ impl Map {
             if bytes.len() != PAGE_BYTES {
                 return Err("Invalid ground texture length".into());
             }
-            models.extend(&page.shapes, &bytes)?;
+            models.extend(&page.shapes, bytes)?;
             if let Some(anchors) = &page.particles {
                 if anchors.is_empty() || anchors.len() > crate::item_emitters::MAX_SOURCES {
                     return Err("Invalid ground particle count".into());

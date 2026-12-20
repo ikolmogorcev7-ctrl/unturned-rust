@@ -191,7 +191,7 @@ pub(crate) struct InspectMesh {
 impl Preview {
     pub(crate) fn prepare_outfit(
         &mut self,
-        source: outfit::Clothing,
+        source: outfit::Clothing<'_>,
         bank: Option<super::equipment::Bank>,
         profile: &std::path::Path,
     ) -> Result<Option<super::equipment::InspectParts>> {

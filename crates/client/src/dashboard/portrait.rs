@@ -220,11 +220,12 @@ impl Portrait {
             return Err("Invalid inventory atlas length".into());
         }
         theme.rgba.extend_from_slice(&pixels);
+        drop(pixels);
         let sheet = if let Some(&[x, y, w, h]) = art.regions.get("equipment") {
             if [x, w, h] != [0, SIDE, SIDE] || y != art.height {
                 return Err("Invalid equipment sheet".into());
             }
-            Some(theme.rgba[(y * SIDE * 4) as usize..].to_vec())
+            Some(&theme.rgba[(y * SIDE * 4) as usize..])
         } else {
             None
         };
@@ -248,7 +249,7 @@ impl Portrait {
                     .iter()
                     .filter(|m| db.schema != 4 || m.parts.is_none())
                     .map(|m| (m.kind, &m.shape)),
-                sheet.as_deref().unwrap_or_default(),
+                sheet.unwrap_or_default(),
             )?),
             _ => None,
         };

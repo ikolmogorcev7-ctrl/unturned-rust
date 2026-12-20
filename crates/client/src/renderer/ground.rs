@@ -60,21 +60,25 @@ impl GroundModels {
         sheet: &[u8],
     ) -> Result<Self> {
         let mut models = Self::default();
-        models.add(entries, sheet)?;
+        models.add(entries, sheet.into())?;
         Ok(models)
     }
 
     /// A world prefab can override the held shape, or define the only model
     /// for a material without an Equip action. When no sheet is supplied,
     /// reuse the first sheet for textured shapes. Colours require no sheet.
-    pub fn extend(&mut self, shapes: &[GroundShape], sheet: &[u8]) -> Result<()> {
-        self.add(shapes.iter().map(|m| (m.kind, &m.shape)), sheet)
+    pub fn extend<'a>(
+        &mut self,
+        shapes: &[GroundShape],
+        sheet: impl Into<std::borrow::Cow<'a, [u8]>>,
+    ) -> Result<()> {
+        self.add(shapes.iter().map(|m| (m.kind, &m.shape)), sheet.into())
     }
 
     fn add<'a>(
         &mut self,
         entries: impl Iterator<Item = (DefinitionId, &'a Attachment)>,
-        sheet: &[u8],
+        sheet: std::borrow::Cow<'_, [u8]>,
     ) -> Result<()> {
         let layer = if sheet.is_empty() {
             (!self.sheets.is_empty()).then_some(0.)
@@ -98,7 +102,9 @@ impl GroundModels {
             additions.insert(kind, Mesh::new(shape, layer)?);
         }
         if !sheet.is_empty() {
-            self.sheets.push(sheet.to_vec());
+            // Shared dashboard pages require one owned copy. A standalone
+            // page transfers its authenticated allocation directly.
+            self.sheets.push(sheet.into_owned());
         }
         self.meshes.append(&mut additions);
         Ok(())

@@ -87,7 +87,16 @@ fn world_overrides_mix_shared_uv_and_untextured_materials() {
     let sheet = vec![255; SIDE * SIDE * 4];
     let base = textured(1);
     let mut models = GroundModels::new(std::iter::once((base.kind, &base.shape)), &sheet).unwrap();
-    models.extend(&[textured(2)], &sheet).unwrap();
+    let incoming = sheet.as_ptr();
+    models.extend(&[textured(2)], sheet).unwrap();
+    let copied = if models.sheets[1].as_ptr() == incoming {
+        0
+    } else {
+        models.sheets[1].len()
+    };
+    eprintln!("page copied bytes={copied}");
+    assert_eq!(copied, 0);
+    assert_eq!(models.sheets[0], models.sheets[1]);
     models
         .extend(&[textured(1), shape(3, [1.; 3])], &[])
         .unwrap();

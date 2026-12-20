@@ -17,9 +17,9 @@ impl Equipped {
         usize::from(self.shirt) + 2 * usize::from(self.pants)
     }
 }
-pub(crate) struct Clothing {
+pub(crate) struct Clothing<'a> {
     pub layers: [Vec<u8>; 2],
-    pub sheet: Option<Vec<u8>>,
+    pub sheet: Option<&'a [u8]>,
     pub parts: [Attachment; 2],
     pub face_origin: [u32; 2],
 }
@@ -48,7 +48,7 @@ const PAGE: usize = 2 * IMAGE;
 impl Outfit {
     // Each 128x256 page has body, a bank of 32 face tiles, and material swatches.
     // Four body combinations use 512 KiB independent of the number of faces.
-    pub fn new(source: Clothing, base: &[u8], body_uv: &[u8], mut gear: Gear) -> Result<Self> {
+    pub fn new(source: Clothing<'_>, base: &[u8], body_uv: &[u8], mut gear: Gear) -> Result<Self> {
         let [fx, fy] = source.face_origin.map(|n| n as usize);
         if base.is_empty()
             || !base.len().is_multiple_of(IMAGE)
@@ -157,7 +157,7 @@ impl Outfit {
         }
         let mut width = SIDE as u32;
         if let Some(sheet) = source.sheet {
-            pixels = join_sheet(&pixels, &sheet)?;
+            pixels = join_sheet(&pixels, sheet)?;
             width += 256;
         }
         let positions = Vec::with_capacity(body_uv.len() / 8 + added);

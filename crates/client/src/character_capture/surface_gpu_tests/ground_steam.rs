@@ -20,7 +20,7 @@ fn exercise(dir: &Path, backend: &str) {
     let mut control: GroundShape = serde_json::from_value(row.clone()).unwrap();
     control.kind = 14;
     models
-        .extend(&[control], &fs::read(path.join("ground.rgba")).unwrap())
+        .extend(&[control], fs::read(path.join("ground.rgba")).unwrap())
         .unwrap();
     let scene = native_assets::cache::SceneCache::load(&PathBuf::from(
         std::env::var_os("NATIVE_INTERACTION_SCENE").unwrap(),
