@@ -189,6 +189,7 @@ pub struct Inventory {
     // cannot be moved, bound or equipped through a stale inventory cell.
     distant: BTreeMap<ItemId, Item>,
     revision: u64,
+    projection_changes: u64,
     next_id: ItemId,
 }
 
@@ -223,6 +224,12 @@ impl Inventory {
     pub fn hands(&self) -> Grid {
         self.hands
     }
+    /// Only changes to the authoritative inventory count for simulation seeds
+    /// and remote commands. A UI drag still uses revision() to detect stale cells.
+    pub fn gameplay_revision(&self) -> u64 {
+        self.revision - self.projection_changes
+    }
+
     pub fn nearby(&self) -> Grid {
         self.nearby
     }

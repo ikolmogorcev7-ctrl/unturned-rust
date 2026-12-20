@@ -75,6 +75,7 @@ impl InventoryCatalog {
             items: Vec::with_capacity(items.len()),
             distant: BTreeMap::new(),
             revision: 0,
+            projection_changes: 0,
             next_id: 1,
         };
         // Resolve worn containers before any contents, regardless of record order.

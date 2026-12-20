@@ -72,7 +72,7 @@ impl Actor {
     /// The caller can only request changes to carried or worn instances.
     /// Ground transfers require a separate authoritative visibility check.
     pub fn edit_carried(&mut self, edit: Edit) -> Option<Result<MoveResult, Reject>> {
-        if self.state.revision() != edit.revision {
+        if self.state.gameplay_revision() != edit.revision {
             return Some(Err(Reject::Stale));
         }
         let nearby = self.state.nearby().page;
@@ -91,6 +91,6 @@ impl Actor {
         if !allowed || !edit.valid() {
             return Some(Err(Reject::InvalidData));
         }
-        self.drag(edit.revision, edit.action, false)
+        self.drag(self.state.revision(), edit.action, false)
     }
 }

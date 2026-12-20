@@ -142,7 +142,7 @@ impl Session {
             stance: self.player.stance(),
             climbing: self.player.is_climbing(),
             vitals: self.life.vitals(),
-            revision: self.actor.state.revision(),
+            revision: self.actor.state.gameplay_revision(),
             held: self.actor.in_hand,
             using: self.actor.using.as_ref().map(|u| u.id()),
             gesture: self
@@ -453,6 +453,50 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn opening_nearby_only_invalidates_the_local_drag() {
+        use crate::inventory::{Action, Place};
+        let sim = Simulator::new(1).unwrap();
+        let mut closed = session();
+        let mut opened = session();
+        for game in [&mut opened, &mut closed] {
+            game.actor.state.spawn_ground(0, 13, 100, 0).unwrap();
+        }
+        let action = Action::Move(
+            1,
+            Place {
+                page: 2,
+                cell: [2, 0],
+                turn: 0,
+            },
+        );
+        let state = &mut opened.actor.state;
+        let local = state.revision();
+        assert!(state.refresh_nearby(|_| true).unwrap());
+        assert_eq!(state.gameplay_revision(), 1);
+        assert!(matches!(
+            opened.actor.drag(local, action, false),
+            Some(Err(Reject::Stale))
+        ));
+        assert_eq!(opened.snapshot(), closed.snapshot());
+        let command = Command {
+            inventory: Some(Edit {
+                revision: 1,
+                action,
+            }),
+            ..Command::default()
+        };
+        for game in [&mut opened, &mut closed] {
+            let result = game.step(&sim, 1, command, &Scene::default()).unwrap();
+            assert_eq!(result.inventory.unwrap().unwrap().id, 1);
+        }
+        assert!(opened.actor.state.refresh_nearby(|_| false).unwrap());
+        assert_eq!(opened.actor.state.revision(), 4);
+        assert_eq!(opened.actor.state.gameplay_revision(), 2);
+        assert_eq!(opened.snapshot(), closed.snapshot());
+        assert_eq!(opened.actor.state.item(1), closed.actor.state.item(1));
+    }
+
     #[test]
     fn inventory_commands_are_atomic_and_require_an_authorized_source() {
         use crate::inventory::{Action, Place};

@@ -108,6 +108,9 @@ impl Inventory {
             self.items.push(item);
         }
         self.revision = next;
+        // Count only completed projections. next_revision guarded both counters
+        // since projection_changes never exceeds revision.
+        self.projection_changes += 1;
         Ok(true)
     }
 

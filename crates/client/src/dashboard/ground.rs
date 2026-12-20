@@ -290,7 +290,7 @@ impl Ground {
                 body
             } else {
                 let spilled = !self.manual.contains(&id);
-                let (offset, angle) = scatter(id, state.revision(), yaw, spilled);
+                let (offset, angle) = scatter(id, state.gameplay_revision(), yaw, spilled);
                 let shape = self.shapes[&item.kind];
                 let key = (offset.to_array().map(f32::to_bits), item.kind);
                 let base = *cache
@@ -299,7 +299,7 @@ impl Ground {
                 if !spilled {
                     sounds.queue(item.kind, Cue::World(base));
                 }
-                let fall = shape.spawn(id, base, angle, state.revision());
+                let fall = shape.spawn(id, base, angle, state.gameplay_revision());
                 self.bodies
                     .insert(id, shape, fall, Origin::Released)
                     .map_err(|why| format!("Invalid released body: {why:?}"))?
@@ -567,6 +567,17 @@ mod tests {
             .unwrap();
         assert_eq!(ground.bodies.get(reward.id).unwrap().anchor, body.anchor);
         assert_eq!((ground.bodies.awake(), ground.render.len()), (1, 1));
+        // Recreate the same physics input with an extra view refresh before
+        // the first reconcile. Both scatter and orientation must agree.
+        ground.bodies = Dynamics::default();
+        ground
+            .reconcile(&state, &mut sounds, feet, 0., |base, offset, _| {
+                base + offset
+            })
+            .unwrap();
+        let other = ground.bodies.get(reward.id).unwrap();
+        assert_eq!(other.anchor, body.anchor);
+        assert_eq!(other.rotation, body.rotation);
         assert!(sounds.events.is_empty());
     }
 
