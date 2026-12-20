@@ -370,11 +370,15 @@ fn retain<T>(slots: &mut [Option<Arc<T>>], heap: impl Fn(&T) -> usize) -> usize 
 
 /// One outstanding command including an unread reply. Coalesce obsolete
 /// selections on the caller side, and check the returned ID before switching.
+/// Shutdown and Drop both join the worker. Destroy it outside the frame loop.
 pub struct HeldLoader {
+    worker: Option<Worker>,
+    busy: bool,
+}
+struct Worker {
     tx: SyncSender<Command>,
     rx: Receiver<Result<Reply>>,
-    worker: JoinHandle<()>,
-    busy: bool,
+    handle: JoinHandle<()>,
 }
 enum Command {
     Open(PathBuf, String, usize),
@@ -419,7 +423,7 @@ impl HeldLoader {
     pub fn spawn() -> Result<Self> {
         let (tx, commands) = mpsc::sync_channel(1);
         let (replies, rx) = mpsc::sync_channel(1);
-        let worker = thread::Builder::new()
+        let handle = thread::Builder::new()
             .name("held-loader".into())
             .spawn(move || {
                 let mut cache = None;
@@ -430,9 +434,7 @@ impl HeldLoader {
                 }
             })?;
         Ok(Self {
-            tx,
-            rx,
-            worker,
+            worker: Some(Worker { tx, rx, handle }),
             busy: false,
         })
     }
@@ -443,7 +445,8 @@ impl HeldLoader {
         if self.busy {
             return Err(Error::Busy);
         }
-        self.tx.try_send(cmd).map_err(|e| match e {
+        let worker = self.worker.as_ref().ok_or(Error::Stopped)?;
+        worker.tx.try_send(cmd).map_err(|e| match e {
             TrySendError::Full(_) => Error::Busy,
             TrySendError::Disconnected(_) => Error::Stopped,
         })?;
@@ -464,7 +467,8 @@ impl HeldLoader {
 
     /// Never wait for I/O. Both errors and replies consume the pending command.
     pub fn poll(&mut self) -> Result<Option<Reply>> {
-        let result = match self.rx.try_recv() {
+        let worker = self.worker.as_ref().ok_or(Error::Stopped)?;
+        let result = match worker.rx.try_recv() {
             Ok(reply) => reply.map(Some),
             Err(TryRecvError::Empty) => return Ok(None),
             Err(TryRecvError::Disconnected) => Err(Error::Stopped),
@@ -472,11 +476,57 @@ impl HeldLoader {
         self.busy = false;
         result
     }
-    /// Join only at shutdown, off the frame path. Ordinary drop disconnects
-    /// the channels and leaves the worker to finish its bounded current read.
-    pub fn shutdown(self) -> Result<()> {
-        drop(self.tx);
-        drop(self.rx);
-        self.worker.join().map_err(|_| Error::Stopped)
+    /// Wait for termination, reporting a worker panic as Stopped.
+    pub fn shutdown(mut self) -> Result<()> {
+        self.finish()
     }
+
+    fn finish(&mut self) -> Result<()> {
+        let Some(Worker { tx, rx, handle }) = self.worker.take() else {
+            return Ok(());
+        };
+        // Wake a receiver waiting for work and disconnect the reply queue
+        // before waiting, even if a command or unread reply is pending.
+        drop(tx);
+        drop(rx);
+        handle.join().map_err(|_| Error::Stopped)
+    }
+}
+
+impl Drop for HeldLoader {
+    fn drop(&mut self) {
+        // Never propagate a worker panic while the caller is unwinding.
+        let _ = self.finish();
+    }
+}
+
+#[test]
+fn drop_disconnects_a_full_reply_queue_before_join() {
+    use std::time::{Duration, Instant};
+
+    let (tx, commands) = mpsc::sync_channel(1);
+    let (replies, rx) = mpsc::sync_channel(1);
+    let (exited, done) = mpsc::channel();
+    // Leave an unread error queued. Observe both disconnections from the
+    // worker, with a deadline so an incorrect join order cannot hang CI.
+    replies.send(Err(Error::MissingItem(7))).unwrap();
+    let handle = thread::spawn(move || {
+        let timeout = Duration::from_secs(10);
+        assert!(matches!(
+            commands.recv_timeout(timeout),
+            Err(mpsc::RecvTimeoutError::Disconnected)
+        ));
+        let start = Instant::now();
+        while let Err(TrySendError::Full(_)) = replies.try_send(Err(Error::Stopped)) {
+            assert!(start.elapsed() < timeout);
+            thread::yield_now();
+        }
+        exited.send(()).unwrap();
+    });
+    drop(HeldLoader {
+        worker: Some(Worker { tx, rx, handle }),
+        busy: true,
+    });
+    done.try_recv()
+        .expect("Drop returned before the worker exited");
 }

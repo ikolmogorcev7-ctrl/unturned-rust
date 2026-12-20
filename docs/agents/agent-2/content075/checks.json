@@ -169,6 +169,15 @@
     "local_device_tests": false,
     "policy_cases": 1676
   },
+  "shutdown_review": {
+    "workload_commit": "0eae68db3b4f4bd65e61bda43b32f4884affe70922415cc18bc1e4751d06100f",
+    "after_synthetic": 19,
+    "unread_error": true,
+    "early_return_with_pending_request": ["present", "missing"],
+    "format": true,
+    "strict_clippy": true,
+    "workload_rerun": false
+  },
   "first_run": {
     "full_us": 31743787,
     "sequence_io": [

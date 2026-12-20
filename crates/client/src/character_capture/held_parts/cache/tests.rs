@@ -198,6 +198,30 @@ fn worker_backpressure_failed_reopen_and_generation_change() {
 }
 
 #[test]
+fn early_return_joins_real_worker_with_pending_success_or_error() {
+    fn leave(mut w: HeldLoader, id: u16) -> Result<()> {
+        w.try_request(id)?;
+        // Force an early return without polling, even if a reply is ready.
+        w.try_trim()?;
+        Ok(())
+    }
+
+    let p = shared();
+    let (path, hash) = p.write_index();
+    for id in [78, 999] {
+        let mut w = HeldLoader::spawn().unwrap();
+        w.try_open(path.clone(), hash.clone(), BUDGET).unwrap();
+        assert!(matches!(wait(&mut w), Ok(Reply::Opened(_))));
+        let (a, _) = request(&mut w, 77);
+        let mesh = Arc::downgrade(&a.item().parts()[0].mesh);
+        drop(a);
+        assert!(mesh.upgrade().is_some());
+        assert!(matches!(leave(w, id), Err(Error::Busy)));
+        assert!(mesh.upgrade().is_none(), "worker still owns the cache");
+    }
+}
+
+#[test]
 fn candidate_generation_must_supply_a_model_before_switching() {
     // A valid new index alone cannot guarantee valid model bytes.
     let live = fixture().write();
