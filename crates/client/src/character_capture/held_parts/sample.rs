@@ -183,6 +183,7 @@ impl HeldItem {
         if action != Action::Rest {
             let a = self.action(action).ok_or(Error::Unavailable(action))?;
             a.clip
+                .playable()?
                 .apply(&a.bindings, tick60, &mut pose, rotations.as_mut())?;
         }
         for (i, n) in self.model.nodes.iter().enumerate() {

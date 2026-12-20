@@ -161,6 +161,8 @@ fn worker_backpressure_failed_reopen_and_generation_change() {
     w.try_open(path.clone(), hash.clone(), BUDGET).unwrap();
     assert!(w.busy());
     assert!(matches!(w.try_request(77), Err(Error::Busy)));
+    assert!(matches!(w.try_resident(77), Err(Error::Busy)));
+    assert!(w.idle_stats().is_none());
     assert!(matches!(wait(&mut w), Ok(Reply::Opened(_))));
     assert!(!w.busy());
     let (active, first) = request(&mut w, 77);
@@ -176,7 +178,10 @@ fn worker_backpressure_failed_reopen_and_generation_change() {
     assert!(matches!(wait(&mut w), Err(Error::CacheBudget { .. })));
     w.try_request(900).unwrap();
     assert!(matches!(wait(&mut w), Err(Error::MissingItem(900))));
-    let (a, s) = request(&mut w, 77);
+    assert!(w.try_resident(78).unwrap().is_none());
+    let a = w.try_resident(77).unwrap().unwrap();
+    let s = w.idle_stats().unwrap();
+    assert_eq!(s.hits, first.hits + 1);
     assert_eq!(io(first), io(s));
     assert_eq!(a.generation(), hash);
     let texture = a.item().parts()[0].material.texture.clone().unwrap();
