@@ -197,17 +197,15 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-074"
+        "GPU-075"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-074.md",
-        "crates/client/src/renderer/culling.rs",
-        "crates/client/src/renderer/culling/visibility.rs",
-        "crates/client/src/renderer/culling/levels.rs",
-        "crates/client/src/renderer/culling/tests.rs",
-        "crates/client/src/renderer/culling/probe.rs",
-        "docs/agents/agent-3/gpu074/checks.json"
+        "docs/agents/agent-3/GPU-075.md",
+        "crates/client/src/renderer/allocations.rs",
+        "crates/client/src/renderer/allocations/tests.rs",
+        "crates/client/src/renderer/allocations/retire.rs",
+        "docs/agents/agent-3/gpu075/checks.json"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",

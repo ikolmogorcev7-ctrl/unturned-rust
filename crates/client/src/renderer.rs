@@ -1,4 +1,6 @@
 //! Small native Vulkan renderer. All GPU handles have one owner and are released in reverse order.
+#[path = "renderer/allocations.rs"]
+pub(crate) mod allocations;
 #[path = "renderer/blur.rs"]
 mod blur;
 #[path = "renderer/geometry_data.rs"]
