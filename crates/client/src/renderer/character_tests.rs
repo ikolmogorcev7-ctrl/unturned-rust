@@ -195,7 +195,7 @@ fn character_plan_checks_last_mesh_before_retained_phase_and_owns_indices() {
 
 #[test]
 fn character_cleanup_requires_completion_and_submission_errors_are_sticky() {
-    use super::character::{FrameGuard, idle_classification};
+    use super::{character::idle_classification, submission::FrameGuard};
     use ash::vk;
     assert_eq!(idle_classification(Ok(())), Ok(false));
     assert_eq!(
@@ -211,15 +211,13 @@ fn character_cleanup_requires_completion_and_submission_errors_are_sticky() {
     }
     let failed = std::cell::Cell::new(false);
     {
-        let mut frame = FrameGuard::new(&failed);
+        let frame = FrameGuard::new(&failed).unwrap();
         frame.completed();
     }
     assert!(!failed.get());
-    drop(FrameGuard::new(&failed));
+    drop(FrameGuard::new(&failed).unwrap());
     assert!(failed.get());
-    let mut later = FrameGuard::new(&failed);
-    later.completed();
-    drop(later);
+    assert!(FrameGuard::new(&failed).is_err());
     assert!(failed.get());
 }
 

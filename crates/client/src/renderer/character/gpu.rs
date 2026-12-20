@@ -244,6 +244,7 @@ impl CharacterGpu {
                 .instance
                 .get_physical_device_properties(ctx.physical)
         };
+        // SAFETY: ctx holds the live instance and its enumerated physical device.
         let memory = unsafe {
             ctx.base
                 .instance
@@ -954,6 +955,8 @@ impl Buffer {
             }
         }
         let mut bytes = vec![0u8; self.logical];
+        // SAFETY: The mapped, synchronized range covers this buffer. The destination is a
+        // separate initialized byte vector of exactly the copied length.
         unsafe {
             ptr::copy_nonoverlapping(map.ptr, bytes.as_mut_ptr(), bytes.len());
         }
@@ -1011,6 +1014,8 @@ impl Mapping<'_> {
 }
 impl Drop for Mapping<'_> {
     fn drop(&mut self) {
+        // SAFETY: map() creates exactly one guard per successful mapping.
+        // Its borrow keeps this allocation alive through this sole unmap.
         unsafe {
             self.device.unmap_memory(self.memory);
         }

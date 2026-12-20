@@ -52,6 +52,8 @@ unsafe extern "system" fn debug_callback(
         // the duration of this call. No pointer is retained.
         let message = unsafe { (*data).p_message };
         if !message.is_null() {
+            // SAFETY: The checked non-null message is NUL-terminated by Vulkan and borrowed only
+            // during this callback.
             let message = unsafe { CStr::from_ptr(message) }.to_string_lossy();
             eprintln!("GPU011 Vulkan {severity:?}: {message}");
             if let Ok(mut messages) = state.messages.lock()
@@ -78,10 +80,13 @@ impl InstanceOwner {
         // SAFETY: the dynamically loaded Entry is retained for all Vulkan use.
         let entry = unsafe { Entry::load()? };
         let loader_version =
+            // SAFETY: The Entry retains the loaded Vulkan library throughout loader version
+            // discovery.
             unsafe { entry.try_enumerate_instance_version()? }.unwrap_or(vk::API_VERSION_1_0);
         if loader_version < vk::API_VERSION_1_1 {
             return Err("GPU011 capability failure: Vulkan 1.1 loader required".into());
         }
+        // SAFETY: The Entry owns the loader. Enumeration uses ash-owned output storage.
         let layers = unsafe { entry.enumerate_instance_layer_properties()? };
         let has_layer = layers.iter().any(|layer| {
             // SAFETY: Vulkan layer_name is a fixed, null-terminated array.
@@ -92,7 +97,9 @@ impl InstanceOwner {
                 "GPU011 validation unavailable: VK_LAYER_KHRONOS_validation required".into(),
             );
         }
+        // SAFETY: The loader is live. A null layer selects global extensions.
         let mut available = unsafe { entry.enumerate_instance_extension_properties(None)? };
+        // SAFETY: The loader and the static NUL-terminated layer name outlive enumeration.
         available.extend(unsafe {
             entry.enumerate_instance_extension_properties(Some(VALIDATION_LAYER))?
         });
@@ -152,6 +159,8 @@ impl InstanceOwner {
             validation,
             alive: true,
         };
+        // SAFETY: The extension was enabled. The owner retains the instance and the callback data
+        // until messenger destruction.
         owner.debug = unsafe {
             owner
                 .debug_api
@@ -289,14 +298,18 @@ fn validate_limits(limits: &vk::PhysicalDeviceLimits) -> bool {
 impl RasterProbe {
     pub(super) fn new() -> Result<Self> {
         let instance = InstanceOwner::new()?;
+        // SAFETY: The probe holds the live instance owning every returned physical device.
         let physical_devices = unsafe { instance.instance.enumerate_physical_devices()? };
         let mut candidates = Vec::new();
         for physical in physical_devices {
+            // SAFETY: This physical handle was just enumerated on the same live instance.
             let properties = unsafe { instance.instance.get_physical_device_properties(physical) };
             if properties.api_version < vk::API_VERSION_1_1 || !validate_limits(&properties.limits)
             {
                 continue;
             }
+            // SAFETY: The instance owns this physical device and the requested format is a
+            // defined Vulkan format.
             let format = unsafe {
                 instance
                     .instance
@@ -307,6 +320,8 @@ impl RasterProbe {
             ) {
                 continue;
             }
+            // SAFETY: The instance owns this physical device and the requested format is a
+            // defined Vulkan format.
             let vertex_format = unsafe {
                 instance
                     .instance
@@ -318,6 +333,8 @@ impl RasterProbe {
             {
                 continue;
             }
+            // SAFETY: The enumerated device belongs to this instance. This query checks support
+            // before image creation.
             let Ok(image) = (unsafe {
                 instance
                     .instance
@@ -342,6 +359,8 @@ impl RasterProbe {
             {
                 continue;
             }
+            // SAFETY: The physical handle is from this instance. The returned heap table is a
+            // value copy.
             let memory = unsafe {
                 instance
                     .instance
@@ -356,6 +375,7 @@ impl RasterProbe {
             {
                 continue;
             }
+            // SAFETY: The enumerating instance remains live and ash supplies the family array.
             let families = unsafe {
                 instance
                     .instance
@@ -370,6 +390,8 @@ impl RasterProbe {
             };
             let mut maintenance = vk::PhysicalDeviceMaintenance3Properties::default();
             let mut extended = vk::PhysicalDeviceProperties2::default().push_next(&mut maintenance);
+            // SAFETY: The device supports 1.1 and the local maintenance structure remains linked
+            // and writable throughout the query.
             unsafe {
                 instance
                     .instance
@@ -409,7 +431,10 @@ impl RasterProbe {
             .queue_priorities(&priorities)];
         // Core f32 only: no optional features or device extensions are enabled.
         let create = vk::DeviceCreateInfo::default().queue_create_infos(&queues);
+        // SAFETY: The selected family belongs to this device. The queue descriptions and
+        // priorities live through creation.
         let device = unsafe { instance.instance.create_device(physical, &create, None)? };
+        // SAFETY: Index zero was requested at creation for this family of the new device.
         let queue = unsafe { device.get_device_queue(family, 0) };
         let mut probe = Self {
             owner: DeviceOwner {
@@ -453,6 +478,8 @@ impl RasterProbe {
             .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT)];
         // All child handles are recorded immediately, so partial initialization
         // is cleaned by Drop without leaking descriptors, pipelines or modules.
+        // SAFETY: All bindings and layout slices live through the calls. The probe owns the
+        // created handles and no descriptor sets are in flight.
         unsafe {
             self.descriptor_layout = device.create_descriptor_set_layout(
                 &vk::DescriptorSetLayoutCreateInfo::default().bindings(&bindings),
@@ -491,6 +518,8 @@ impl RasterProbe {
                 None,
             )?;
         }
+        // SAFETY: The pool covers the requested layouts. Descriptor writes refer to live, bound
+        // and range-checked buffers before submission.
         unsafe {
             let sizes = [vk::DescriptorPoolSize::default()
                 .ty(vk::DescriptorType::UNIFORM_BUFFER)
@@ -537,6 +566,8 @@ impl RasterProbe {
         };
         for bytes in code {
             let words = ash::util::read_spv(&mut std::io::Cursor::new(bytes))?;
+            // SAFETY: The aligned words come from the compiled probe shader and live through
+            // module creation on this device.
             modules.handles.push(unsafe {
                 device.create_shader_module(
                     &vk::ShaderModuleCreateInfo::default().code(&words),
@@ -621,12 +652,16 @@ impl RasterProbe {
             .layout(self.pipeline_layout)
             .render_pass(self.render_pass)
             .subpass(0)];
+        // SAFETY: The shader modules, render pass and layout belong to this device. All
+        // referenced pipeline state remains live until creation returns.
         match unsafe { device.create_graphics_pipelines(vk::PipelineCache::null(), &creates, None) }
         {
             Ok(pipelines) => self.pipeline = pipelines[0],
             Err((partial, error)) => {
                 for pipeline in partial {
                     if pipeline != vk::Pipeline::null() {
+                        // SAFETY: Only non-null partial results of this failed creation are
+                        // released. None were submitted or transferred to the owner.
                         unsafe { device.destroy_pipeline(pipeline, None) }
                     }
                 }
@@ -718,6 +753,8 @@ impl RasterProbe {
         };
         // All referenced buffers/image/framebuffer outlive submission. The guard
         // waits completion before they can drop on timeout/submit error paths.
+        // SAFETY: The preceding work is complete. This probe exclusively owns the fence, command
+        // pool and all bound resources through submission and readback.
         unsafe {
             device.reset_fences(&[self.fence])?;
             device.reset_command_pool(self.command_pool, vk::CommandPoolResetFlags::empty())?;
@@ -1012,6 +1049,8 @@ impl RasterProbe {
 
     pub(super) fn metadata(&self) -> Value {
         let properties = self.properties;
+        // SAFETY: Vulkan NUL-terminates the device name. Its properties structure outlives the
+        // borrowed string.
         let name = unsafe { CStr::from_ptr(properties.device_name.as_ptr()) }.to_string_lossy();
         let driver = properties.driver_version;
         let nvidia = (properties.vendor_id == 0x10de).then(|| {
@@ -1067,6 +1106,8 @@ impl RasterProbe {
         if !self.owner.alive {
             return;
         }
+        // SAFETY: Exclusive teardown waits for completion or device loss before destroying this
+        // probe’s handles on their creating device.
         unsafe {
             let device = &self.owner.device;
             cleanup_idle_or_abort(
@@ -1206,6 +1247,8 @@ struct ShaderModules<'a> {
 impl Drop for ShaderModules<'_> {
     fn drop(&mut self) {
         for &module in &self.handles {
+            // SAFETY: This owner retires each created shader module once after pipeline creation
+            // returns. Pipelines do not retain modules.
             unsafe { self.device.destroy_shader_module(module, None) }
         }
     }
@@ -1254,6 +1297,8 @@ impl<'a> FrameImage<'a> {
             framebuffer: vk::Framebuffer::null(),
             allocation_size: 0,
         };
+        // SAFETY: The queried format and dimensions support this attachment. The image owner
+        // binds compatible dedicated memory and keeps it through view and framebuffer use.
         unsafe {
             image.image = image.device.create_image(
                 &vk::ImageCreateInfo::default()
@@ -1338,6 +1383,8 @@ impl Drop for FrameImage<'_> {
     fn drop(&mut self) {
         // The pending-submission guard outlives this local on every error path.
         // Successful paths reached fence completion before destroying handles.
+        // SAFETY: The owner no longer submits work and waits before teardown. Its live handles
+        // are released in dependency order, skipping null handles after partial construction.
         unsafe {
             if self.framebuffer != vk::Framebuffer::null() {
                 self.device.destroy_framebuffer(self.framebuffer, None);
@@ -1474,6 +1521,8 @@ impl<'a> Buffer<'a> {
             allocation_size: 0,
             coherent: false,
         };
+        // SAFETY: The exclusive owner uses a checked nonzero size, selects a compatible memory
+        // type from the requirements and binds its own allocation at offset zero.
         unsafe {
             buffer.buffer = buffer.device.create_buffer(
                 &vk::BufferCreateInfo::default()
@@ -1562,6 +1611,8 @@ impl<'a> Buffer<'a> {
     }
     fn read(&self) -> Result<Vec<u8>> {
         let mapping = self.map()?;
+        // SAFETY: GPU writes have completed. The entire allocation is mapped and an offset-zero
+        // whole-range invalidate covers noncoherent atoms before the bounded host copy.
         unsafe {
             if !self.coherent {
                 // Whole mapped allocation, offset0, satisfies atom alignment even

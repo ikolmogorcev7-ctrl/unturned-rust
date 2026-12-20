@@ -12,6 +12,8 @@ pub(crate) mod inspect;
 mod particles;
 #[path = "renderer/portrait_particles.rs"]
 mod portrait_particles;
+#[path = "renderer/submission.rs"]
+mod submission;
 pub(crate) use ground::{GroundItem, GroundModels, GroundShape};
 #[path = "renderer/health.rs"]
 mod health;
@@ -623,7 +625,7 @@ pub struct Renderer {
     material: Option<MaterialGpu>,
     character: Option<character::CharacterGpu>,
     character_installations: u64,
-    character_submission_failed: std::cell::Cell<bool>,
+    submission_failed: std::cell::Cell<bool>,
     #[cfg(test)]
     character_install_fault: Option<character::CharacterInstallFault>,
     #[cfg(test)]
@@ -873,7 +875,7 @@ impl Renderer {
             material: None,
             character: None,
             character_installations: 0,
-            character_submission_failed: std::cell::Cell::new(false),
+            submission_failed: std::cell::Cell::new(false),
             #[cfg(test)]
             character_install_fault: None,
             #[cfg(test)]
@@ -984,11 +986,12 @@ impl Renderer {
             .character_installations
             .checked_add(1)
             .ok_or("Character installation counter overflow")?;
-        if self.character_submission_failed.get() {
-            return Err("Character submission failed; Renderer shutdown required".into());
-        }
+        submission::FrameGuard::check(&self.submission_failed)?;
         // A failed candidate must not mutate even the old success/completion
         // counters. Completion is waited here, and observed by explicit finish.
+        // SAFETY: this live fence belongs to ctx.device. Exclusive access to
+        // the renderer prevents a reset or destroy during the wait. Failed
+        // submissions are rejected above before the fence can be used again.
         unsafe {
             self.ctx
                 .device
@@ -1081,6 +1084,7 @@ impl Renderer {
         ])
     }
     fn allocation_room(&self, additional: u32) -> Result<()> {
+        // SAFETY: ctx keeps the instance that enumerated this physical device alive.
         let limit = unsafe {
             self.ctx
                 .base
@@ -1101,9 +1105,10 @@ impl Renderer {
 
     /// Completes preceding work on the existing frame fence, without device idle.
     pub(crate) fn finish_character(&mut self) -> Result<()> {
-        if self.character_submission_failed.get() {
-            return Err("Character submission failed; Renderer shutdown required".into());
-        }
+        submission::FrameGuard::check(&self.submission_failed)?;
+        // SAFETY: this live fence belongs to ctx.device. Exclusive access to
+        // the renderer prevents a reset or destroy during the wait. Failed
+        // submissions are rejected above before the fence can be used again.
         unsafe {
             self.ctx
                 .device
@@ -1223,6 +1228,7 @@ impl Renderer {
                 .map_or(0, |g| g.texture_allocation_count()),
         ])?;
         let total = checked_live_allocation_count(&[renderer, material, character])?;
+        // SAFETY: The test holds the live context that enumerated this physical device.
         let max = unsafe {
             self.ctx
                 .base
@@ -1255,6 +1261,7 @@ impl Renderer {
     }
     #[cfg(test)]
     pub(crate) fn character_device_for_test(&self) -> serde_json::Value {
+        // SAFETY: The test holds the live context that enumerated this physical device.
         let p = unsafe {
             self.ctx
                 .base
@@ -1374,9 +1381,7 @@ impl Renderer {
     }
 
     pub fn recreate(&mut self, window: &Window) -> Result<()> {
-        if self.character_submission_failed.get() {
-            return Err("Character submission failed; Renderer shutdown required".into());
-        }
+        submission::FrameGuard::check(&self.submission_failed)?;
         let size = window.inner_size();
         if size.width == 0 || size.height == 0 {
             return Ok(());
@@ -1951,9 +1956,7 @@ impl Renderer {
             )?;
         }
         let character_frame = character_input.and_then(CharacterInput::frame);
-        if self.character_submission_failed.get() {
-            return Err("Character submission failed; Renderer shutdown required".into());
-        }
+        submission::FrameGuard::check(&self.submission_failed)?;
         let checked_vp = if let Some(input) = character_input {
             let vp = input.camera(eye, target, self.dimensions())?;
             if let Some(frame) = character_frame {
@@ -2029,8 +2032,7 @@ impl Renderer {
         {
             self.create_ground_pipeline(Some(halo.mask.pass))?;
         }
-        let mut character_guard =
-            character_input.map(|_| character::FrameGuard::new(&self.character_submission_failed));
+        let guard = submission::FrameGuard::new(&self.submission_failed)?;
         // SAFETY: one frame in flight, fence protects vertex memory/command buffer/depth attachment reuse.
         // Presentation semaphores are per swapchain image and reused only after reacquiring that image.
         unsafe {
@@ -2091,9 +2093,7 @@ impl Renderer {
             ) {
                 Ok(v) => v,
                 Err(vk::Result::ERROR_OUT_OF_DATE_KHR) => {
-                    if let Some(guard) = &mut character_guard {
-                        guard.completed();
-                    }
+                    guard.completed();
                     return Ok(DrawOutcome {
                         presented: false,
                         needs_recreate: true,
@@ -2470,7 +2470,7 @@ impl Renderer {
                 }),
                 Err(e) => Err(e.into()),
             };
-            if let (true, Some(guard)) = (outcome.is_ok(), &mut character_guard) {
+            if outcome.is_ok() {
                 guard.completed();
             }
             outcome

@@ -64,6 +64,8 @@ unsafe extern "system" fn debug_callback(
         // the duration of this call. No pointer is retained.
         let message = unsafe { (*data).p_message };
         if !message.is_null() {
+            // SAFETY: The checked non-null message is NUL-terminated by Vulkan and borrowed only
+            // during this callback.
             let message = unsafe { CStr::from_ptr(message) }.to_string_lossy();
             eprintln!("GPU013 Vulkan {severity:?}: {message}");
             if let Ok(mut messages) = state.messages.lock()
@@ -90,10 +92,13 @@ impl InstanceOwner {
         // SAFETY: the dynamically loaded Entry is retained for all Vulkan use.
         let entry = unsafe { Entry::load()? };
         let loader_version =
+            // SAFETY: The Entry retains the loaded Vulkan library throughout loader version
+            // discovery.
             unsafe { entry.try_enumerate_instance_version()? }.unwrap_or(vk::API_VERSION_1_0);
         if loader_version < vk::API_VERSION_1_1 {
             return Err("GPU013 capability failure: Vulkan 1.1 loader required".into());
         }
+        // SAFETY: The Entry owns the loader. Enumeration uses ash-owned output storage.
         let layers = unsafe { entry.enumerate_instance_layer_properties()? };
         let has_layer = layers.iter().any(|layer| {
             // SAFETY: Vulkan layer_name is a fixed, null-terminated array.
@@ -104,7 +109,9 @@ impl InstanceOwner {
                 "GPU013 validation unavailable: VK_LAYER_KHRONOS_validation required".into(),
             );
         }
+        // SAFETY: The loader is live. A null layer selects global extensions.
         let mut available = unsafe { entry.enumerate_instance_extension_properties(None)? };
+        // SAFETY: The loader and the static NUL-terminated layer name outlive enumeration.
         available.extend(unsafe {
             entry.enumerate_instance_extension_properties(Some(VALIDATION_LAYER))?
         });
@@ -164,6 +171,8 @@ impl InstanceOwner {
             validation,
             alive: true,
         };
+        // SAFETY: The extension was enabled. The owner retains the instance and the callback data
+        // until messenger destruction.
         owner.debug = unsafe {
             owner
                 .debug_api
@@ -497,9 +506,11 @@ pub(super) fn check_input_bytes(
 impl DrawProbe {
     pub(super) fn new() -> Result<Self> {
         let instance = InstanceOwner::new()?;
+        // SAFETY: The probe holds the live instance owning every returned physical device.
         let physicals = unsafe { instance.instance.enumerate_physical_devices()? };
         let mut candidates = Vec::new();
         for physical in physicals {
+            // SAFETY: This physical handle was just enumerated on the same live instance.
             let properties = unsafe { instance.instance.get_physical_device_properties(physical) };
             if properties.api_version < vk::API_VERSION_1_1 {
                 continue;
@@ -507,6 +518,8 @@ impl DrawProbe {
             let Ok((storage_prefix, uniform_prefix)) = validate_limits(&properties.limits) else {
                 continue;
             };
+            // SAFETY: The instance owns this physical device and the requested format is a
+            // defined Vulkan format.
             let format = unsafe {
                 instance
                     .instance
@@ -518,6 +531,8 @@ impl DrawProbe {
                 continue;
             }
             let vertex_formats =
+                // SAFETY: The instance owns this physical device and the requested format is a
+                // defined Vulkan format.
                 [vk::Format::R32G32B32_SFLOAT, vk::Format::R32G32_SFLOAT].map(|format| unsafe {
                     instance
                         .instance
@@ -531,6 +546,8 @@ impl DrawProbe {
             if !formats_ok {
                 continue;
             }
+            // SAFETY: The enumerated device belongs to this instance. This query checks support
+            // before image creation.
             let Ok(image) = (unsafe {
                 instance
                     .instance
@@ -555,6 +572,8 @@ impl DrawProbe {
             {
                 continue;
             }
+            // SAFETY: The physical handle is from this instance. The returned heap table is a
+            // value copy.
             let memory = unsafe {
                 instance
                     .instance
@@ -569,6 +588,7 @@ impl DrawProbe {
             {
                 continue;
             }
+            // SAFETY: The enumerating instance remains live and ash supplies the family array.
             let families = unsafe {
                 instance
                     .instance
@@ -583,6 +603,8 @@ impl DrawProbe {
             };
             let mut maintenance = vk::PhysicalDeviceMaintenance3Properties::default();
             let mut extended = vk::PhysicalDeviceProperties2::default().push_next(&mut maintenance);
+            // SAFETY: The device supports 1.1 and the local maintenance structure remains linked
+            // and writable throughout the query.
             unsafe {
                 instance
                     .instance
@@ -646,7 +668,10 @@ impl DrawProbe {
             .queue_family_index(queue_family)
             .queue_priorities(&priorities)];
         let create = vk::DeviceCreateInfo::default().queue_create_infos(&queues);
+        // SAFETY: The selected family belongs to this device. The queue descriptions and
+        // priorities live through creation.
         let device = unsafe { instance.instance.create_device(physical, &create, None)? };
+        // SAFETY: Index zero was requested at creation for this family of the new device.
         let queue = unsafe { device.get_device_queue(queue_family, 0) };
         let mut probe = Self {
             owner: DeviceOwner {
@@ -704,6 +729,8 @@ impl DrawProbe {
                 .descriptor_type(vk::DescriptorType::UNIFORM_BUFFER)
                 .descriptor_count(1)
                 .stage_flags(vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT)];
+            // SAFETY: Both layouts use bindings matching the probe shaders. Their arrays outlive
+            // creation, and only the owner updates the descriptors before recording.
             unsafe {
                 self.compute_descriptor_layout = device.create_descriptor_set_layout(
                     &vk::DescriptorSetLayoutCreateInfo::default().bindings(&compute_bindings),
@@ -807,6 +834,8 @@ impl DrawProbe {
             include_bytes!(concat!(env!("OUT_DIR"), "/skin_draw_fs_main.spv")).as_slice(),
         ] {
             let words = ash::util::read_spv(&mut std::io::Cursor::new(bytes))?;
+            // SAFETY: The aligned words come from the compiled probe shader and live through
+            // module creation on this device.
             modules.handles.push(unsafe {
                 device.create_shader_module(
                     &vk::ShaderModuleCreateInfo::default().code(&words),
@@ -822,12 +851,16 @@ impl DrawProbe {
                     .name(c"cs_main"),
             )
             .layout(self.compute_layout)];
+        // SAFETY: The layout and compute module are live children of this device. Stage data
+        // remains valid throughout creation.
         match unsafe { device.create_compute_pipelines(vk::PipelineCache::null(), &compute, None) }
         {
             Ok(v) => self.compute_pipeline = v[0],
             Err((partial, error)) => {
                 for p in partial {
                     if p != vk::Pipeline::null() {
+                        // SAFETY: Only non-null partial results of this failed creation are
+                        // released. None were submitted or transferred to the owner.
                         unsafe { device.destroy_pipeline(p, None) }
                     }
                 }
@@ -924,6 +957,8 @@ impl DrawProbe {
             .layout(self.graphics_layout)
             .render_pass(self.render_pass)
             .subpass(0)];
+        // SAFETY: The shader modules, render pass and layout belong to this device. All
+        // referenced pipeline state remains live until creation returns.
         match unsafe {
             device.create_graphics_pipelines(vk::PipelineCache::null(), &graphics, None)
         } {
@@ -931,6 +966,8 @@ impl DrawProbe {
             Err((partial, error)) => {
                 for p in partial {
                     if p != vk::Pipeline::null() {
+                        // SAFETY: Only non-null partial results of this failed creation are
+                        // released. None were submitted or transferred to the owner.
                         unsafe { device.destroy_pipeline(p, None) }
                     }
                 }
@@ -960,6 +997,8 @@ impl DrawProbe {
         }
         self.check_validation()?;
         let device = &self.owner.device;
+        // SAFETY: The probe owns this live fence on this device. No concurrent reset or
+        // destruction can occur during the bounded wait.
         unsafe {
             device.wait_for_fences(&[self.fence], true, FENCE_TIMEOUT_NS)?;
         }
@@ -1086,6 +1125,8 @@ impl DrawProbe {
         for frame_index in 0..4 {
             // The previous fence establishes prior vertex reads and transfers
             // finished before host palette/canary/staging updates.
+            // SAFETY: The probe owns this live fence on this device. No concurrent reset or
+            // destruction can occur during the bounded wait.
             unsafe {
                 device.wait_for_fences(&[self.fence], true, FENCE_TIMEOUT_NS)?;
             }
@@ -1110,6 +1151,8 @@ impl DrawProbe {
                 armed: false,
                 lost_during_cleanup: &self.owner.lost_during_cleanup,
             };
+            // SAFETY: The preceding work is complete. This probe exclusively owns the fence,
+            // command pool and all bound resources through submission and readback.
             unsafe {
                 device.reset_fences(&[self.fence])?;
                 device.reset_command_pool(self.command_pool, vk::CommandPoolResetFlags::empty())?;
@@ -1525,6 +1568,8 @@ impl DrawProbe {
         let p = self.properties;
         let l = p.limits;
         let driver = p.driver_version;
+        // SAFETY: Vulkan NUL-terminates device_name. The copied properties remain live for this
+        // conversion.
         let name = unsafe { CStr::from_ptr(p.device_name.as_ptr()) }.to_string_lossy();
         let nvidia = (p.vendor_id == 0x10de).then(|| {
             format!(
@@ -1616,6 +1661,8 @@ impl DrawProbe {
         if !self.owner.alive {
             return;
         }
+        // SAFETY: The probe has exclusive device access. Cleanup verifies completion or device
+        // loss before retiring the owned Vulkan handles.
         unsafe {
             let d = &self.owner.device;
             cleanup_idle_or_abort(
@@ -1705,6 +1752,8 @@ struct ShaderModules<'a> {
 impl Drop for ShaderModules<'_> {
     fn drop(&mut self) {
         for &module in &self.handles {
+            // SAFETY: This owner retires each created shader module once after pipeline creation
+            // returns. Pipelines do not retain modules.
             unsafe { self.device.destroy_shader_module(module, None) }
         }
     }
@@ -1753,6 +1802,8 @@ impl<'a> FrameImage<'a> {
             framebuffer: vk::Framebuffer::null(),
             allocation_size: 0,
         };
+        // SAFETY: The queried format and dimensions support this attachment. The image owner
+        // binds compatible dedicated memory and keeps it through view and framebuffer use.
         unsafe {
             image.image = image.device.create_image(
                 &vk::ImageCreateInfo::default()
@@ -1838,6 +1889,8 @@ impl Drop for FrameImage<'_> {
         // The later-declared pending guard drops first and establishes completion
         // before this resource can drop on any error path.
         // Successful paths reached fence completion before destroying handles.
+        // SAFETY: The owner no longer submits work and waits before teardown. Its live handles
+        // are released in dependency order, skipping null handles after partial construction.
         unsafe {
             if self.framebuffer != vk::Framebuffer::null() {
                 self.device.destroy_framebuffer(self.framebuffer, None);
@@ -2018,6 +2071,8 @@ impl<'a> Buffer<'a> {
             allocation_size: 0,
             coherent: false,
         };
+        // SAFETY: The exclusive owner uses a checked nonzero size, selects a compatible memory
+        // type from the requirements and binds its own allocation at offset zero.
         unsafe {
             buffer.buffer = buffer.device.create_buffer(
                 &vk::BufferCreateInfo::default()
@@ -2106,6 +2161,8 @@ impl<'a> Buffer<'a> {
     }
     fn read(&self) -> Result<Vec<u8>> {
         let mapping = self.map()?;
+        // SAFETY: GPU writes have completed. The entire allocation is mapped and an offset-zero
+        // whole-range invalidate covers noncoherent atoms before the bounded host copy.
         unsafe {
             if !self.coherent {
                 // Whole mapped allocation, offset0, satisfies atom alignment even

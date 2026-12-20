@@ -103,7 +103,7 @@ jobs:
       - name: Formatting
         run: cargo fmt --all -- --check
       - name: Clippy
-        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings -D clippy::undocumented_unsafe_blocks -D clippy::missing_safety_doc
       - name: Tests
         run: cargo test --workspace --locked
       - name: Build native executables

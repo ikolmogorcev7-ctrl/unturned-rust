@@ -144,6 +144,8 @@ pub(super) fn exercise_cache(device: &ash::Device) -> Result<()> {
                     // SAFETY: this test is the sole owner, no module escaped
                     // and no pipeline build or GPU operation is in flight.
                     for (_, (vs, fs)) in programs.modules.get_mut().drain(..) {
+                        // SAFETY: These test modules belong to this device and were never
+                        // submitted. This iteration uniquely owns the pair.
                         unsafe {
                             device.destroy_shader_module(fs, None);
                             device.destroy_shader_module(vs, None);

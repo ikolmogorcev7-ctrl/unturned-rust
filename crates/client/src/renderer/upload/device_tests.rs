@@ -417,6 +417,7 @@ fn probe(context: &Context<'_>, timeline: bool) -> Result<()> {
     super::super::programs::exercise_cache(d)?;
     // SAFETY: each requested family enables index zero.
     let get = |family| Queue {
+        // SAFETY: Both candidate families were requested on this device with at least one queue.
         handle: unsafe { d.get_device_queue(family, 0) },
         family,
     };

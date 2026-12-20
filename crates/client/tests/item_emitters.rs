@@ -34,17 +34,23 @@ fn count_call() {
 unsafe impl GlobalAlloc for Meter {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         count_call();
+        // SAFETY: The caller supplies a valid layout. We forward it unchanged to System.
         unsafe { System.alloc(layout) }
     }
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
         count_call();
+        // SAFETY: System receives the same valid, non-zero layout, with no pointer retained.
         unsafe { System.alloc_zeroed(layout) }
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, size: usize) -> *mut u8 {
         count_call();
+        // SAFETY: The System block, original layout and requested size come directly from the
+        // caller.
         unsafe { System.realloc(ptr, layout, size) }
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
+        // SAFETY: The original pointer and layout return to the same System allocator exactly
+        // once.
         unsafe { System.dealloc(ptr, layout) }
     }
 }

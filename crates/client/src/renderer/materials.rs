@@ -883,6 +883,8 @@ impl MaterialGpu {
                     && group.layers.len() <= limits.max_image_array_layers as usize,
                 "device texture dimensions/layers limit",
             )?;
+            // SAFETY: the live instance enumerated ctx.physical. The encoding
+            // enum maps only to valid formats. This query requires no device work.
             let flags = unsafe {
                 ctx.base
                     .instance

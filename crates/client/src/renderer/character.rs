@@ -54,28 +54,3 @@ static CLEANUP_DEVICE_LOSSES: std::sync::atomic::AtomicUsize =
 pub(super) fn cleanup_device_losses() -> usize {
     CLEANUP_DEVICE_LOSSES.load(std::sync::atomic::Ordering::Relaxed)
 }
-
-/// A GPU/API failure after frame admission requires shutdown, not a CPU retry.
-/// This protects binary semaphore/fence reuse without changing legacy behavior.
-pub(super) struct FrameGuard<'a> {
-    failed: &'a std::cell::Cell<bool>,
-    armed: bool,
-}
-impl<'a> FrameGuard<'a> {
-    pub(super) fn new(failed: &'a std::cell::Cell<bool>) -> Self {
-        Self {
-            failed,
-            armed: true,
-        }
-    }
-    pub(super) fn completed(&mut self) {
-        self.armed = false;
-    }
-}
-impl Drop for FrameGuard<'_> {
-    fn drop(&mut self) {
-        if self.armed {
-            self.failed.set(true);
-        }
-    }
-}
