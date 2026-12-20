@@ -1,4 +1,5 @@
 mod animation_set;
+mod app_clock;
 mod audio;
 mod camera;
 mod character_capture;
@@ -421,7 +422,7 @@ struct App {
     yaw: f32,
     pitch: f32,
     last_frame: Instant,
-    accumulator: Duration,
+    render_alpha: f64,
     frames: u64,
     gpu: Option<GpuInfo>,
     error: Option<String>,
@@ -446,7 +447,7 @@ impl App {
         if self.args.player_smoke && !self.args.realtime_player_smoke {
             1.
         } else {
-            (self.accumulator.as_secs_f64() * 60.).clamp(0., 1.)
+            self.render_alpha
         }
     }
 
@@ -543,6 +544,21 @@ impl App {
             -self.yaw.cos() * self.pitch.cos(),
         )
     }
+    fn constrain_view(&mut self) {
+        if let Some(degrees) = self.args.look_smoke_degrees {
+            self.pitch = f32::from(degrees).to_radians();
+        }
+        if self.player.is_climbing() {
+            self.pitch = self.pitch.clamp(MIN_CLIMB_PITCH, MAX_CLIMB_PITCH);
+        } else {
+            let [minimum, maximum] = self.player.stance().pitch_limits_radians();
+            // Avoid the view matrix singularity at exactly vertical pitch.
+            self.pitch = self.pitch.clamp(minimum.max(-1.569), maximum.min(1.569));
+        }
+        if self.gestures.level_view() {
+            self.pitch = 0.;
+        }
+    }
     fn frame(&mut self) -> Result<(), Box<dyn Error>> {
         let profile =
             self.args.frames.is_some() || self.args.report.is_some() || self.args.gpu_timing;
@@ -550,43 +566,6 @@ impl App {
         let delta = (now - self.last_frame).min(Duration::from_millis(250));
         self.last_frame = now;
         let dt = delta.as_secs_f32();
-        let look_dt = if self.menu.is_open() || self.dashboard.open() {
-            0.
-        } else {
-            dt
-        };
-        if self.keys.contains(&KeyCode::ArrowLeft) {
-            self.yaw -= look_dt * self.vision.controls.yaw;
-        }
-        if self.keys.contains(&KeyCode::ArrowRight) {
-            self.yaw += look_dt * self.vision.controls.yaw;
-        }
-        if self.keys.contains(&KeyCode::ArrowUp) {
-            self.pitch += look_dt * self.vision.controls.pitch;
-        }
-        if self.keys.contains(&KeyCode::ArrowDown) {
-            self.pitch -= look_dt * self.vision.controls.pitch;
-        }
-        self.pitch = self.pitch.clamp(-1.569, 1.569);
-        if self.args.player_smoke && !self.args.realtime_player_smoke {
-            if self.last_scripted_frame != Some(self.frames) {
-                let start = Samples::start(profile);
-                self.step_player()?;
-                self.simulator.step(&mut self.world);
-                self.cpu.tick.stop(start);
-                self.last_scripted_frame = Some(self.frames);
-            }
-        } else {
-            self.accumulator += delta;
-            let step = Duration::from_secs_f64(1. / 60.);
-            while self.accumulator >= step {
-                let start = Samples::start(profile);
-                self.step_player()?;
-                self.simulator.step(&mut self.world);
-                self.cpu.tick.stop(start);
-                self.accumulator -= step;
-            }
-        }
         let prepare = Samples::start(profile);
         let camera_dt = if self.args.player_smoke && !self.args.realtime_player_smoke {
             1. / 60.
@@ -611,19 +590,6 @@ impl App {
                 &self.world.obstacles,
                 self.triangle_scene.as_ref(),
             ));
-        }
-        if let Some(degrees) = self.args.look_smoke_degrees {
-            self.pitch = f32::from(degrees).to_radians();
-        }
-        if self.player.is_climbing() {
-            self.pitch = self.pitch.clamp(MIN_CLIMB_PITCH, MAX_CLIMB_PITCH);
-        } else {
-            let [minimum, maximum] = self.player.stance().pitch_limits_radians();
-            // Avoid the view matrix singularity at exactly vertical pitch.
-            self.pitch = self.pitch.clamp(minimum.max(-1.569), maximum.min(1.569));
-        }
-        if self.gestures.level_view() {
-            self.pitch = 0.;
         }
         let forward = self.forward();
         self.update_title(now, false);
@@ -863,6 +829,16 @@ impl Args {
 }
 
 impl ApplicationHandler for App {
+    fn new_events(&mut self, event_loop: &ActiveEventLoop, _cause: winit::event::StartCause) {
+        if self.window.is_some()
+            && !event_loop.exiting()
+            && !self.scripted()
+            && let Err(error) = self.advance_realtime(Instant::now())
+        {
+            self.fail(event_loop, error);
+        }
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
@@ -944,6 +920,7 @@ impl ApplicationHandler for App {
                 self.renderer = Some(r);
                 self.window = Some(window);
                 self.last_frame = Instant::now();
+                self.input_started = self.last_frame;
                 self.fps_counter.reset_measurement();
                 self.update_title(Instant::now(), true);
             }
@@ -1097,6 +1074,12 @@ impl ApplicationHandler for App {
                 }
             }
             WindowEvent::RedrawRequested => {
+                if self.scripted()
+                    && let Err(e) = self.advance_script()
+                {
+                    self.fail(event_loop, e);
+                    return;
+                }
                 if let Err(e) = self.frame() {
                     self.fail(event_loop, e);
                 }
@@ -1122,6 +1105,7 @@ impl ApplicationHandler for App {
             self.yaw += delta.0 as f32 * 0.002 * self.vision.controls.yaw;
             self.pitch = (self.pitch - delta.1 as f32 * 0.002 * self.vision.controls.pitch)
                 .clamp(-1.569, 1.569);
+            self.constrain_view();
         }
     }
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
@@ -1137,7 +1121,12 @@ impl ApplicationHandler for App {
                 self.fail(event_loop, "World preview needs a visible, nonempty window");
             } else {
                 self.fps_counter.reset_measurement();
-                event_loop.set_control_flow(ControlFlow::Wait);
+                let wake = if self.scripted() {
+                    None
+                } else {
+                    self.next_wake()
+                };
+                event_loop.set_control_flow(wake.map_or(ControlFlow::Wait, ControlFlow::WaitUntil));
             }
         }
     }
@@ -1433,7 +1422,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         yaw,
         pitch,
         last_frame: Instant::now(),
-        accumulator: Duration::ZERO,
+        render_alpha: 0.,
         frames: 0,
         gpu: None,
         error: None,

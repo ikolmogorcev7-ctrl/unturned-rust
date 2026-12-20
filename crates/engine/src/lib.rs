@@ -31,7 +31,8 @@ pub use workers::Workers;
 
 pub const WORLD_SIZE: u8 = 64;
 pub const REGION_SIZE: f32 = 128.0;
-pub const FIXED_DT: f32 = 1.0 / 60.0;
+pub const FIXED_HZ: u32 = 60;
+pub const FIXED_DT: f32 = 1.0 / FIXED_HZ as f32;
 pub const BODY_HALF_SIZE: f32 = 0.5;
 /// Prototype state limits. Positions use the SDK's maximum world bounds;
 /// speed components are capped to keep all integration arithmetic finite.

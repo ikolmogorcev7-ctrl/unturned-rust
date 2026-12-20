@@ -10,11 +10,7 @@ use native_host::{
     regions::{self, Stream},
 };
 use native_host::{protocol::Inbox, save, udp::Udp};
-use std::{
-    net::SocketAddr,
-    path::PathBuf,
-    time::{Duration, Instant},
-};
+use std::{net::SocketAddr, path::PathBuf, time::Instant};
 
 /// Standalone 60 Hz simulation. No display, sound device or art files required.
 #[derive(Parser)]
@@ -93,7 +89,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     for step in 1..=args.ticks {
         let now = game.world().tick;
         if let Some(net) = &endpoint {
-            let deadline = start + Duration::from_nanos(step * 1_000_000_000 / 60);
+            let deadline = start + native_engine::simulation::clock::deadline(step);
             std::thread::sleep(deadline.saturating_duration_since(Instant::now()));
             net.drain(now, &mut inbox);
         }

@@ -18,7 +18,7 @@ impl App {
                 self.player.stance(),
                 self.jump_pending || self.keys.contains(&KeyCode::Space),
                 self.player.is_climbing(),
-                self.input_started.elapsed(),
+                native_engine::simulation::clock::deadline(self.player_ticks + 1),
             )
         };
         // The engine resolves automatic ladder entry before ground stance

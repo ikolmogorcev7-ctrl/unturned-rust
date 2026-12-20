@@ -393,4 +393,53 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn same_commands_at_different_presentation_rates_and_without_redraws() {
+        use crate::simulation::clock;
+        use std::time::Duration;
+        let mut baseline = None;
+        let sim = Simulator::new(1).unwrap();
+        for fps in [60_u64, 144, 30, 7, 0] {
+            let mut owner = session();
+            // The test compares commands at the same tick. The zero case
+            // delivers time once, then drains the outstanding bounded batches.
+            let mut trace = Vec::new();
+            for frame in 1..=(8 * fps).max(1) {
+                let elapsed = (frame * 1_000_000_000)
+                    .checked_div(fps)
+                    .map(Duration::from_nanos)
+                    .unwrap_or(Duration::from_secs(8));
+                loop {
+                    let batch = clock::due(elapsed, owner.world().tick, 8);
+                    for _ in 0..batch.steps {
+                        let tick = owner.world().tick + 1;
+                        let cmd = Command {
+                            axes: [0, 250],
+                            slot: (tick == 1).then_some(2),
+                            jump: tick == 15,
+                            primary: (61..=65).contains(&tick),
+                            ..Command::default()
+                        };
+                        let event = owner.step(&sim, tick, cmd, &Scene::default()).unwrap();
+                        trace.push((
+                            owner.snapshot(),
+                            event.started,
+                            matches!(event.outcome, Outcome::Consumed(_)),
+                        ));
+                    }
+                    if batch.steps < 8 {
+                        break;
+                    }
+                }
+            }
+            assert_eq!(trace.len(), 480);
+            assert_eq!(trace.iter().filter(|row| row.1).count(), 1);
+            assert_eq!(trace.iter().filter(|row| row.2).count(), 1);
+            if let Some(first) = &baseline {
+                assert!(first == &trace, "divergence at {fps} Hz");
+            } else {
+                baseline = Some(trace);
+            }
+        }
+    }
 }
