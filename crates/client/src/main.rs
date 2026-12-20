@@ -26,6 +26,7 @@ mod highlight;
 mod interaction;
 mod locomotion_probe;
 mod look_pose;
+mod platform_input;
 mod player_report;
 mod player_tick;
 mod profiling;
@@ -396,6 +397,7 @@ struct App {
     camera_height: CameraHeight,
     stance_controls: StanceControls,
     input_started: Instant,
+    inputs: platform_input::Inputs,
     stance_changes: u64,
     blocked_stand_attempts: u64,
     crouch_ticks: u64,
@@ -836,7 +838,7 @@ impl ApplicationHandler for App {
         if self.window.is_some()
             && !event_loop.exiting()
             && !self.scripted()
-            && let Err(error) = self.advance_realtime(Instant::now())
+            && let Err(error) = self.advance_realtime(Instant::now(), event_loop)
         {
             self.fail(event_loop, error);
         }
@@ -937,184 +939,31 @@ impl ApplicationHandler for App {
         }
     }
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
-        if !self.life.alive() {
-            match &event {
-                WindowEvent::KeyboardInput { event, .. } => {
-                    if event.state == ElementState::Pressed && !event.repeat {
-                        match event.physical_key {
-                            PhysicalKey::Code(KeyCode::Escape) => event_loop.exit(),
-                            PhysicalKey::Code(KeyCode::Enter) if !self.args.player_smoke => {
-                                self.respawn_local()
-                            }
-                            _ => {}
-                        }
-                    }
-                    return;
-                }
-                WindowEvent::MouseInput { .. } | WindowEvent::MouseWheel { .. } => return,
-                _ => {}
-            }
-        }
-        if self.dashboard_input(&event) {
-            return;
-        }
-        match self.menu_input(&event) {
-            Ok(true) => return,
-            Err(e) => {
+        if matches!(event, WindowEvent::RedrawRequested) {
+            if self.scripted()
+                && let Err(e) = self.advance_script()
+            {
                 self.fail(event_loop, e);
                 return;
             }
-            Ok(false) => {}
-        }
-        match event {
-            WindowEvent::CloseRequested => event_loop.exit(),
-            WindowEvent::Resized(_) => self.resized = true,
-            WindowEvent::Focused(true) => self.interaction.set_focused(true),
-            WindowEvent::Focused(false) => {
-                if !self.args.player_smoke {
-                    self.gestures.cancel();
-                    if let Some(preview) = &mut self.preview {
-                        preview.clear_pose_action();
-                    }
-                }
-                self.keys.clear();
-                self.interaction.set_focused(false);
-                self.jump_pending = false;
-                self.stance_controls.cancel_keys();
-                self.fps_counter.release_toggle_key();
-                self.capture_mouse(false);
+            if let Err(e) = self.frame() {
+                self.fail(event_loop, e);
             }
-            WindowEvent::MouseInput {
-                state,
-                button: button @ (MouseButton::Left | MouseButton::Right),
-                ..
-            } if !self.args.player_smoke => {
-                let pressed = state == ElementState::Pressed;
-                if !self.mouse_captured && pressed {
-                    if button == MouseButton::Left {
-                        self.capture_mouse(true);
-                    }
-                } else if !pressed || !self.player.is_climbing() {
-                    self.use_button(button, pressed);
-                }
+            if self.args.frames.is_some_and(|limit| self.frames >= limit) {
+                event_loop.exit();
             }
-            WindowEvent::KeyboardInput {
-                event,
-                is_synthetic,
-                ..
-            } => {
-                if let PhysicalKey::Code(key) = event.physical_key {
-                    if !self.args.accepts_key(key) {
-                        return;
-                    }
-                    let pressed = event.state == ElementState::Pressed;
-                    if pressed
-                        && (is_synthetic || event.repeat)
-                        && self.args.lean_keys.side(key).is_some()
-                    {
-                        return;
-                    }
-                    if key == KeyCode::F3 {
-                        if self
-                            .fps_counter
-                            .toggle_key(pressed, event.repeat, is_synthetic)
-                        {
-                            self.update_title(Instant::now(), true);
-                        }
-                        return;
-                    }
-                    if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
-                        if key == self.args.interact_key.key() {
-                            self.interaction.key_event(pressed);
-                        }
-                        let fixed_pose = self.gestures.constrained();
-                        if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
-                            self.gestures.queue(held_actions::Command::Cancel);
-                        }
-                        if pressed && let Some(preview) = &mut self.preview {
-                            if let Some(side) = self.args.lean_keys.side(key) {
-                                preview.select_shoulder(side);
-                            }
-                            if let Err(error) = preview.press(key, self.player_ticks) {
-                                self.fail(event_loop, error);
-                                return;
-                            }
-                        }
-                        let stance_key = match key {
-                            KeyCode::KeyX => Some(StanceKey::Crouch),
-                            KeyCode::KeyZ => Some(StanceKey::Prone),
-                            KeyCode::KeyO => Some(StanceKey::Combined),
-                            _ => None,
-                        };
-                        if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
-                            self.stance_controls.adopt(if key == KeyCode::KeyX {
-                                PlayerStance::Crouch
-                            } else {
-                                PlayerStance::Prone
-                            });
-                        } else if let Some(key) = stance_key {
-                            self.stance_controls.key_event(
-                                key,
-                                pressed,
-                                self.input_started.elapsed(),
-                            );
-                        }
-                    }
-                    if event.state == ElementState::Pressed {
-                        if key == KeyCode::Escape && !event.repeat && !is_synthetic {
-                            if self.mouse_captured {
-                                self.capture_mouse(false);
-                            } else {
-                                event_loop.exit();
-                            }
-                            return;
-                        }
-                        if key == KeyCode::Space
-                            && !event.repeat
-                            && !is_synthetic
-                            && !self.keys.contains(&key)
-                        {
-                            self.jump_pending = true;
-                        }
-                        self.keys.insert(key);
-                    } else {
-                        self.keys.remove(&key);
-                    }
-                }
-            }
-            WindowEvent::RedrawRequested => {
-                if self.scripted()
-                    && let Err(e) = self.advance_script()
-                {
-                    self.fail(event_loop, e);
-                    return;
-                }
-                if let Err(e) = self.frame() {
-                    self.fail(event_loop, e);
-                }
-                if self.args.frames.is_some_and(|limit| self.frames >= limit) {
-                    event_loop.exit();
-                }
-            }
-            _ => {}
+        } else {
+            self.receive_event(event_loop, event);
         }
     }
     fn device_event(
         &mut self,
-        _event_loop: &ActiveEventLoop,
+        event_loop: &ActiveEventLoop,
         _device_id: DeviceId,
         event: DeviceEvent,
     ) {
-        if !self.args.player_smoke
-            && self.mouse_captured
-            && !self.menu.is_open()
-            && !self.dashboard.open()
-            && let DeviceEvent::MouseMotion { delta } = event
-        {
-            self.yaw += delta.0 as f32 * 0.002 * self.vision.controls.yaw;
-            self.pitch = (self.pitch - delta.1 as f32 * 0.002 * self.vision.controls.pitch)
-                .clamp(-1.569, 1.569);
-            self.constrain_view();
+        if let DeviceEvent::MouseMotion { delta } = event {
+            self.receive_pointer(event_loop, delta);
         }
     }
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
@@ -1402,6 +1251,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         camera_height: CameraHeight::new(initial_eye_height),
         stance_controls: StanceControls::default(),
         input_started: Instant::now(),
+        inputs: platform_input::Inputs::default(),
         stance_changes: 0,
         blocked_stand_attempts: 0,
         crouch_ticks: 0,
@@ -1488,6 +1338,7 @@ fn run() -> Result<(), Box<dyn Error>> {
             frame_times_ms: &app.frame_times_ms,
             gpu_frame_times_ms: &app.gpu_frame_times_ms,
             cpu: app.cpu,
+            input_overflows: app.inputs.overflows,
             player: Some(player_report),
             scene: app.imported_scene.as_ref(),
             character_world,

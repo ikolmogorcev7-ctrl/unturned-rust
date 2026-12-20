@@ -13,13 +13,21 @@ impl App {
         self.input_started
             .checked_add(clock::deadline(self.player_ticks.checked_add(1)?))
     }
-    pub(super) fn advance_realtime(&mut self, now: Instant) -> Result<(), Box<dyn Error>> {
+    pub(super) fn advance_realtime(
+        &mut self,
+        now: Instant,
+        event_loop: &super::ActiveEventLoop,
+    ) -> Result<(), Box<dyn Error>> {
         let batch = clock::due(
             now.saturating_duration_since(self.input_started),
             self.player_ticks,
             MAX_TICKS_PER_VISIT,
         );
         for _ in 0..batch.steps {
+            self.dispatch_inputs(event_loop, clock::deadline(self.player_ticks + 1));
+            if event_loop.exiting() {
+                return Ok(());
+            }
             self.advance_tick()?;
         }
         self.render_alpha = batch.alpha;

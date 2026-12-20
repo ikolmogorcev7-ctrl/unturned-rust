@@ -20,6 +20,7 @@ struct Report {
     bodies: usize,
     checksum: u64,
     presented_frames: u64,
+    input_overflows: u64,
     gpu: Option<String>,
     gpu_allocations: Option<renderer::allocations::Snapshot>,
     gpu_after_shutdown: Option<renderer::allocations::Snapshot>,
@@ -174,6 +175,7 @@ impl GpuInfo {
 #[derive(Default)]
 pub(super) struct RunOutcome<'a> {
     pub(super) frames: u64,
+    pub(super) input_overflows: u64,
     pub(super) gpu: Option<GpuInfo>,
     pub(super) frame_times_ms: &'a [f64],
     pub(super) gpu_frame_times_ms: &'a [f64],
@@ -191,6 +193,7 @@ pub(super) fn finish(
 ) -> Result<(), Box<dyn Error>> {
     let RunOutcome {
         frames,
+        input_overflows,
         gpu,
         frame_times_ms,
         gpu_frame_times_ms,
@@ -219,6 +222,7 @@ pub(super) fn finish(
         bodies: world.bodies.len(),
         checksum: world.checksum(),
         presented_frames: frames,
+        input_overflows,
         gpu: gpu.as_ref().map(|info| info.name.clone()),
         gpu_allocations: gpu.as_ref().and_then(|i| i.before_shutdown),
         gpu_after_shutdown: gpu.as_ref().map(|i| i.ledger.snapshot()),
