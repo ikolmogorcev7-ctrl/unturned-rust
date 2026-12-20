@@ -4,6 +4,7 @@ mod inspect;
 mod motion;
 mod particles;
 pub(crate) mod picking;
+mod residency;
 use super::{CaptureMesh, Result, outfit::Attachment};
 pub(crate) use inspect::{InspectParts, Section};
 use native_engine::{
@@ -108,7 +109,10 @@ pub(crate) struct Gear {
     // Schema 4 borrows this single buffer only while its model is active.
     scratch: Vec<[f32; 3]>,
     stowed: Vec<(usize, usize, Socket)>,
-    motion: Option<motion::Motion>,
+    motion: Option<residency::Residency>,
+    pose_current: bool,
+    // prepare_outfit takes this once via its shared reference before upload.
+    inspect_parts: std::cell::Cell<Option<InspectParts>>,
     particles: Option<Box<particles::Steam>>,
     pub(super) packed: Option<crate::held_upload::HeldUpload>,
     pub(super) draw_slots: Vec<usize>,
@@ -194,13 +198,27 @@ impl Bank {
 impl Gear {
     pub(super) fn install(
         &mut self,
+        bank: Bank,
+        profile: &std::path::Path,
+        slot: impl Fn(&str) -> Result<(usize, u32)>,
+    ) -> Result<()> {
+        // Installation and retirement (including joining any prior worker)
+        // are outside the frame loop. Do not partially replace a good outfit.
+        let mut next = Self::default();
+        next.install_checked(bank, profile, slot)?;
+        *self = next;
+        Ok(())
+    }
+
+    fn install_checked(
+        &mut self,
         mut bank: Bank,
         profile: &std::path::Path,
         slot: impl Fn(&str) -> Result<(usize, u32)>,
     ) -> Result<()> {
-        self.motion = motion::Motion::bind(&mut bank, profile, slot)?;
+        let bound = motion::Motion::bind(&mut bank, profile, slot)?;
         if let Some(pins) = &bank.particles {
-            let motion = self.motion.as_ref().ok_or("Missing emitter models")?;
+            let motion = bound.as_ref().ok_or("Missing emitter models")?;
             self.particles = Some(Box::new(pins.install(profile, &motion.bank)?));
         }
         // The compact manifest carries no untrusted counts. Charge the real
@@ -216,7 +234,7 @@ impl Gear {
             .max()
             .unwrap_or(0);
         self.scratch.try_reserve_exact(compact)?;
-        if let Some(motion) = &self.motion {
+        if let Some(motion) = &bound {
             for model in &bank.models {
                 if let Some([count, _]) = model.compact {
                     self.scratch.resize(count, [0.; 3]);
@@ -246,7 +264,7 @@ impl Gear {
             .collect();
         self.packed = match bank.levels_sha256 {
             Some(pin) => Some(
-                self.motion
+                bound
                     .as_ref()
                     .ok_or("Missing motion bank")?
                     .pack(profile, &pin)?,
@@ -282,10 +300,28 @@ impl Gear {
         }
         self.anchors = bank.inspect;
         self.models = bank.models;
+        if let Some(full) = bound {
+            if self.models.iter().any(|m| m.compact.is_some()) {
+                let pack = self.packed.as_ref().ok_or("Missing texture levels")?;
+                self.inspect_parts
+                    .set(Some(InspectParts::build(&full.bank, pack)?));
+            }
+            self.motion = Some(full.into_stream(
+                profile,
+                bank.held_sha256.ok_or("Missing held index digest")?,
+            ));
+        }
         Ok(())
     }
 
     pub(super) fn select(&mut self, selected: Option<usize>) -> Result<()> {
+        let desired =
+            selected.and_then(|i| self.models[i].parts.as_ref().map(|_| self.models[i].kind));
+        if let Some(stream) = &mut self.motion {
+            stream.select(desired);
+        }
+        self.pose_current = false;
+        self.pose = Default::default();
         if self.selected == selected {
             return Ok(());
         }
@@ -298,29 +334,69 @@ impl Gear {
             && let Some([count, _]) = self.models[i].compact
         {
             self.scratch.resize(count, [0.; 3]);
-            let model = &mut self.models[i];
-            self.motion
-                .as_ref()
-                .ok_or("Missing compact item pose")?
-                .rest(model.kind, &mut self.scratch)?;
-            model.shape.vertices = std::mem::take(&mut self.scratch);
+            self.models[i].shape.vertices = std::mem::take(&mut self.scratch);
         }
-        self.pose = Default::default();
         self.selected = selected;
         Ok(())
     }
 
     pub(super) fn draw_slot(&self) -> Option<usize> {
-        self.selected.map(|i| self.draw_slots[i])
+        self.selected
+            .filter(|_| self.held_ready())
+            .map(|i| self.draw_slots[i])
     }
     pub(super) fn sample_parts(&mut self, phase: Option<(usize, f32)>) -> Result<()> {
-        if let Some(motion) = &self.motion
-            && let Some(i) = self.selected
+        let Some(stream) = &mut self.motion else {
+            return Ok(());
+        };
+        stream.poll();
+        if let Some(i) = self.selected
             && self.models[i].parts.is_some()
+            && let Some(item) = stream.item()
         {
-            self.pose = motion.sample(&mut self.models[i], phase)?;
+            let sampled = stream.sample(&mut self.models[i], phase).and_then(|pose| {
+                if let Some(steam) = &mut self.particles {
+                    steam.attach_if_needed(item)?;
+                }
+                Ok(pose)
+            });
+            match sampled {
+                Ok(pose) => {
+                    self.pose = pose;
+                    self.pose_current = true;
+                }
+                Err(error) => {
+                    stream.reject(error);
+                    self.pose_current = false;
+                    self.pose = Default::default();
+                    self.clear_particles()?;
+                }
+            }
         }
         Ok(())
+    }
+
+    /// True if the current selection may be drawn, including an empty hand.
+    pub(crate) fn held_ready(&self) -> bool {
+        self.selected.is_none_or(|i| {
+            self.models[i].parts.is_none() || (self.pose_current && self.held_error().is_none())
+        })
+    }
+
+    pub(crate) fn held_error(&self) -> Option<&crate::held_parts::Error> {
+        self.motion.as_ref()?.error()
+    }
+
+    /// CPU/GPU probes only. Poll without advancing hands or emitter clocks.
+    /// On success call sample_pose once at the original tick before drawing.
+    #[cfg(test)]
+    pub(crate) fn poll_held_for_test(&mut self) -> bool {
+        let Some(stream) = &mut self.motion else {
+            return true;
+        };
+        stream.poll();
+        self.selected
+            .is_none_or(|i| self.models[i].parts.is_none() || stream.item().is_some())
     }
 
     pub(super) fn hand_offset(&self) -> usize {
@@ -346,7 +422,7 @@ impl Gear {
     }
 
     fn hand(&self) -> Option<(&Model, Option<Socket>)> {
-        self.selected.map(|i| {
+        self.selected.filter(|_| self.held_ready()).map(|i| {
             let m = &self.models[i];
             (m, Some(m.hand))
         })
@@ -365,8 +441,8 @@ impl Gear {
         }
         // A shorter model never inherits positions from the previous one.
         let written = self
-            .selected
-            .map_or(0, |i| self.models[i].shape.vertices.len());
+            .hand()
+            .map_or(0, |(model, _)| model.shape.vertices.len());
         out.resize(out.len() + (self.capacity - written), [0.; 3]);
         Ok(())
     }

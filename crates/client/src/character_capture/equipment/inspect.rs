@@ -1,7 +1,8 @@
 //! Inventory view of schema 4 geometry. Only part descriptors survive setup.
-//! The pose stays in the hand stream and the original meshes are shared.
+//! The pose stays in the hand stream. Keep only the shared UVs and indices
+//! needed by the dashboard, never the positions, colors or animation data.
 use super::{Gear, Result};
-use crate::{held_material::HeldMaterial, held_parts::Mesh};
+use crate::{held_material::HeldMaterial, held_parts::HeldBank, held_upload::HeldUpload};
 use std::{collections::BTreeMap, sync::Arc};
 
 const SIDE: usize = 512;
@@ -13,9 +14,14 @@ pub(crate) struct InspectParts {
     pub row: usize,
 }
 
+pub(crate) struct PortraitMesh {
+    pub vertices: Box<[[f32; 2]]>,
+    pub indices: Box<[u32]>,
+}
+
 pub(crate) struct Section {
     pub first: usize,
-    pub mesh: Arc<Mesh>,
+    pub mesh: Arc<PortraitMesh>,
     pub material: HeldMaterial,
     pub address: u32,
     scale: [f32; 2],
@@ -24,7 +30,7 @@ pub(crate) struct Section {
 
 impl Section {
     pub fn uv(&self, index: usize) -> [f32; 2] {
-        let v = self.mesh.uv[index];
+        let v = self.mesh.vertices[index];
         std::array::from_fn(|i| {
             (v[i] * self.scale[i] + self.offset[i]) * self.material.rect[i + 2].max(1) as f32
         })
@@ -48,11 +54,15 @@ fn address(m: HeldMaterial, [first, count, _, _]: [u32; 4]) -> Result<u32> {
 
 impl InspectParts {
     pub(crate) fn prepare(gear: &Gear) -> Result<Option<Self>> {
-        if !gear.models.iter().any(|m| m.compact.is_some()) {
-            return Ok(None);
+        let prepared = gear.inspect_parts.take();
+        if prepared.is_none() && gear.models.iter().any(|m| m.compact.is_some()) {
+            return Err("Missing inventory part descriptors".into());
         }
-        let bank = &gear.motion.as_ref().ok_or("Missing pose bank")?.bank;
-        let pack = gear.packed.as_ref().ok_or("Missing texture levels")?;
+        Ok(prepared)
+    }
+
+    pub(super) fn build(bank: &HeldBank, pack: &HeldUpload) -> Result<Self> {
+        let mut meshes = BTreeMap::new();
         if usize::from(pack.side()) != SIDE || !pack.supports_srgb_view() {
             return Err("Incompatible inventory material atlas".into());
         }
@@ -77,7 +87,15 @@ impl InspectParts {
                 let material = pack.materials()[index];
                 sections.push(Section {
                     first: p.first_vertex,
-                    mesh: p.mesh.clone(),
+                    mesh: meshes
+                        .entry(Arc::as_ptr(&p.mesh))
+                        .or_insert_with(|| {
+                            Arc::new(PortraitMesh {
+                                vertices: p.mesh.uv.as_slice().into(),
+                                indices: p.mesh.indices.as_slice().into(),
+                            })
+                        })
+                        .clone(),
                     material,
                     address: address(material, pack.addresses()[index].0)?,
                     scale: p.material.scale,
@@ -113,11 +131,11 @@ impl InspectParts {
         ) {
             *dst = value;
         }
-        Ok(Some(Self {
+        Ok(Self {
             items,
             pixels,
             row: 0,
-        }))
+        })
     }
 
     pub fn install(&mut self, left: &mut Vec<u8>) -> Result<()> {
