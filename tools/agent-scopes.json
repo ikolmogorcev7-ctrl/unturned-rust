@@ -206,15 +206,17 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-077"
+        "GPU-078"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-077.md",
-        "crates/client/src/renderer/upload/frame_probe/secondary.rs",
-        "crates/client/src/renderer/upload/frame_probe/secondary/commands.rs",
-        "crates/client/src/renderer/upload/frame_probe/secondary/measure.rs",
-        "docs/agents/agent-3/gpu077/checks.json"
+        "docs/agents/agent-3/GPU-078.md",
+        "crates/client/src/renderer/catalog.rs",
+        "crates/client/src/renderer/catalog/data.rs",
+        "crates/client/src/renderer/catalog/gpu.rs",
+        "crates/client/src/renderer/catalog/tests.rs",
+        "crates/client/src/renderer/rect_mips.rs",
+        "docs/agents/agent-3/gpu078/checks.json"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
