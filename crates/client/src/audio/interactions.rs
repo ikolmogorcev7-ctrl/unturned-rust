@@ -4,11 +4,13 @@ use super::{
     mixer::{ClipId, PcmClip, Play},
     selection::{Definition, Rng},
 };
-use crate::character_cpu::{parse_generation, read_input};
+use crate::character_cpu::{open_regular, parse_generation, read_input};
 use glam::Vec3;
 use native_engine::inventory::DefinitionId;
 use serde::Deserialize;
 use std::{collections::BTreeMap, path::Path};
+
+mod stream;
 
 pub(super) const MAX_BYTES: usize = 40 * 1024 * 1024;
 const MAX_CLIPS: usize = 128;
@@ -46,6 +48,7 @@ struct Source {
 // The same clip can be played with different gain by a flask and a bottle.
 #[derive(Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 struct UseSettings {
     gain: f32,
     fixed_pitch: bool,
@@ -53,6 +56,7 @@ struct UseSettings {
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
+#[cfg_attr(test, derive(Debug, PartialEq))]
 struct Binding {
     kind: DefinitionId,
     inventory: Option<u16>,
@@ -101,19 +105,28 @@ impl Sounds {
         )?;
         let data: Manifest =
             serde_json::from_slice(&json).map_err(|e| format!("Item audio: {e}"))?;
-        let pcm = read_input(
-            &path.with_file_name("interactions.pcm"),
-            "item PCM",
-            MAX_BYTES,
-            Some(parse_generation(&data.pcm_sha256)?),
-        )?;
-        Self::decode(data, &pcm, offset)
+        let key = parse_generation(&data.pcm_sha256)?;
+        let (file, len) = open_regular(&path.with_file_name("interactions.pcm"), "item PCM")?;
+        stream::read(data, file, len, key, offset)
     }
 
-    fn decode(
+    #[cfg(test)]
+    fn decode(data: Manifest, pcm: &[u8], offset: usize) -> Result<(Self, Vec<PcmClip>), String> {
+        use sha2::{Digest, Sha256};
+        stream::read(
+            data,
+            pcm,
+            pcm.len() as u64,
+            Sha256::digest(pcm).into(),
+            offset,
+        )
+    }
+
+    fn assemble(
         data: Manifest,
-        mut pcm: &[u8],
+        mut remaining: usize,
         offset: usize,
+        mut read_clip: impl FnMut(Clip, usize) -> Result<PcmClip, String>,
     ) -> Result<(Self, Vec<PcmClip>), String> {
         if !matches!(data.schema, 1 | 2)
             || !(1..=MAX_CLIPS).contains(&data.clips.len())
@@ -123,7 +136,7 @@ impl Sounds {
             || data
                 .fracture
                 .is_some_and(|i| usize::from(i) >= data.definitions.len())
-            || pcm.len() > MAX_BYTES
+            || remaining > MAX_BYTES
             || offset > native_assets::cache::audio::MAX_CLIPS.saturating_sub(data.clips.len())
         {
             return Err("Invalid item audio catalog or unsupported UI bindings".into());
@@ -134,15 +147,10 @@ impl Sounds {
                 .checked_mul(usize::from(c.channels))
                 .and_then(|n| n.checked_mul(4))
                 .ok_or("PCM length overflow")?;
-            let (src, remaining) = pcm.split_at_checked(bytes).ok_or("Truncated item PCM")?;
-            pcm = remaining;
-            clips.push(PcmClip::from_interaction_pcm(
-                c.channels,
-                c.sample_rate,
-                src,
-            )?);
+            remaining = remaining.checked_sub(bytes).ok_or("Truncated item PCM")?;
+            clips.push(read_clip(c, bytes)?);
         }
-        if !pcm.is_empty() {
+        if remaining != 0 {
             return Err("Trailing item PCM".into());
         }
         let mut definitions = Vec::with_capacity(data.definitions.len());
@@ -281,7 +289,7 @@ fn attenuation(distance: f32, min: f32, max: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn fixture() -> Manifest {
+    pub(super) fn fixture() -> Manifest {
         serde_json::from_str(r#"{"schema":1,"pcm_sha256":"","clips":[{"channels":1,"sample_rate":44100,"frames":1}],
           "definitions":[{"clips":[0],"volume":0.5,"min_pitch":1,"max_pitch":1}],
           "items":[{"kind":93,"inventory":0,"wear":0,"equip":null,"use":0},{"kind":94,"inventory":0,"equip":0}],"ui":{}}"#).unwrap()
