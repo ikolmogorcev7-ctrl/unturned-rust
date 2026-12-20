@@ -3,9 +3,12 @@ use clap::Parser;
 use native_engine::{
     Simulator, World,
     inventory::actor::{MAX_RULES_BYTES, Scenario},
-    simulation::{Scene, Session},
+    simulation::Session,
 };
-use native_host::checkpoint::Journal;
+use native_host::{
+    checkpoint::Journal,
+    regions::{self, Stream},
+};
 use native_host::{protocol::Inbox, save, udp::Udp};
 use std::{
     net::SocketAddr,
@@ -28,6 +31,9 @@ struct Args {
     peer: Option<SocketAddr>,
     #[arg(long)]
     load: Option<PathBuf>,
+    /// Immutable region index, shared by a new session and its replays.
+    #[arg(long)]
+    regions: Option<PathBuf>,
     #[arg(long)]
     save: Option<PathBuf>,
     /// Restore a complete standalone session instead of importing a world.
@@ -42,9 +48,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
     let data = save::read_bounded(&args.rules, MAX_RULES_BYTES as u64)?;
     let sim = Simulator::new(args.workers as usize)?;
-    let (mut game, mut journal) = if let Some(path) = &args.resume {
-        let (journal, session) = Journal::restore(path, &data, &sim)?;
-        (session, args.checkpoint.as_ref().map(|_| journal))
+    let (mut game, mut journal, mut stream) = if let Some(path) = &args.resume {
+        let (journal, session, stream) =
+            Journal::restore_with_regions(path, &data, &sim, args.regions.as_deref())?;
+        (session, args.checkpoint.as_ref().map(|_| journal), stream)
     } else {
         let scenario =
             Scenario::load(&data).map_err(|e| format!("Invalid gameplay rules {e:?}"))?;
@@ -54,14 +61,26 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             .map(save::load)
             .transpose()?
             .unwrap_or_else(|| World::demo(42, 0));
+        let stream = args
+            .regions
+            .as_deref()
+            .map(|p| Stream::open(p, world.obstacles.clone()))
+            .transpose()?;
         let journal = args
             .checkpoint
             .as_ref()
-            .map(|_| Journal::new(&world, &data))
+            .map(|_| {
+                let journal = Journal::new(&world, &data)?;
+                match &stream {
+                    Some(s) => journal.with_stream(s),
+                    None => Ok(journal),
+                }
+            })
             .transpose()?;
         (
             Session::new(world, &scenario).map_err(|e| format!("Invalid starting state {e:?}"))?,
             journal,
+            stream,
         )
     };
     let mut endpoint = args
@@ -82,7 +101,8 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(j) = &mut journal {
             j.record(cmd)?;
         }
-        game.step(&sim, now + 1, cmd, &Scene::default())
+        let scene = regions::scene(stream.as_mut(), &game)?;
+        game.step(&sim, now + 1, cmd, &scene)
             .map_err(|e| format!("Tick rejected {e:?}"))?;
         if let Some(net) = &endpoint {
             net.publish(&game.snapshot());
@@ -90,6 +110,10 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     if let Some(mut net) = endpoint.take() {
         net.finish()?;
+    }
+    if let Some(loader) = stream.as_mut() {
+        loader.finish()?;
+        eprintln!("Region IO {:?}", loader.stats());
     }
     println!("{}", serde_json::to_string(&game.snapshot())?);
     if let Some((path, journal)) = args.checkpoint.zip(journal) {

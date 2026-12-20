@@ -2,7 +2,7 @@
 //! invalidate the index before returning a mutable reference. A saved world
 //! contains only the source array. Unchanged snapshots share both via Arc.
 use super::{Aabb, Node, NodeKind, build_bvh};
-use crate::{BODY_HALF_SIZE, POSITION_LIMITS};
+use crate::{BODY_HALF_SIZE, POSITION_LIMITS, regions::Mask};
 use std::ops::{Deref, DerefMut};
 use std::sync::{Arc, OnceLock};
 
@@ -93,6 +93,7 @@ impl BoxSource for [Aabb] {
         BoxView {
             all: self,
             index: None,
+            layers: None,
         }
     }
 }
@@ -109,7 +110,11 @@ impl BoxSource for Vec<Aabb> {
 impl BoxSource for Obstacles {
     fn view(&self) -> BoxView<'_> {
         let index = (self.len() >= INDEX_MIN).then(|| self.0.tree.get_or_init(|| Tree::new(self)));
-        BoxView { all: self, index }
+        BoxView {
+            all: self,
+            index,
+            layers: None,
+        }
     }
 }
 
@@ -117,6 +122,7 @@ impl BoxSource for Obstacles {
 pub struct BoxView<'a> {
     all: &'a [Aabb],
     index: Option<&'a Tree>,
+    layers: Option<(&'a [Mask], Mask)>,
 }
 
 fn invalid(b: &Aabb) -> bool {
@@ -127,6 +133,17 @@ fn outside(b: &Aabb) -> bool {
 }
 
 impl<'a> BoxView<'a> {
+    pub(crate) fn filtered(mut self, layers: &'a [Mask], mask: Mask) -> Self {
+        debug_assert_eq!(layers.len(), self.all.len());
+        self.layers = Some((layers, mask));
+        self
+    }
+    fn accepts(self, id: usize) -> bool {
+        self.layers
+            .is_none_or(|(layers, mask)| layers[id].intersects(mask))
+    }
+
+    /// Unfiltered source data. Query results always use its original ordinals.
     pub fn all(self) -> &'a [Aabb] {
         self.all
     }
@@ -164,7 +181,7 @@ impl<'a> BoxView<'a> {
         (0..count).filter_map(move |i| {
             let id = if self.index.is_some() { ids[i] } else { i };
             let b = &self.all[id];
-            (self.index.is_some() || overlap(b)).then_some((id, b))
+            (self.accepts(id) && (self.index.is_some() || overlap(b))).then_some((id, b))
         })
     }
 
@@ -189,7 +206,11 @@ impl<'a> BoxView<'a> {
         mut visit: impl FnMut(&Aabb),
     ) {
         let Some(tree) = self.index else {
-            self.all.iter().for_each(visit);
+            for (id, b) in self.all.iter().enumerate() {
+                if self.accepts(id) {
+                    visit(b);
+                }
+            }
             return;
         };
         let min = position.map(|x| x - BODY_HALF_SIZE);
@@ -204,7 +225,11 @@ impl<'a> BoxView<'a> {
             })
         };
         // Each candidate only narrows the allowed distance along this axis.
-        tree.traverse(0, &overlaps, &mut |id| visit(&self.all[id]));
+        tree.traverse(0, &overlaps, &mut |id| {
+            if self.accepts(id) {
+                visit(&self.all[id]);
+            }
+        });
     }
 }
 

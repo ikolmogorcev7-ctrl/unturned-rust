@@ -15,6 +15,7 @@ pub mod life;
 pub mod motion_audio;
 pub mod player;
 pub mod quests;
+pub mod regions;
 pub mod rig;
 pub mod simulation;
 pub mod stance;
@@ -36,7 +37,8 @@ pub const MAX_SPEED_COMPONENT: f32 = 10_000.0;
 const SAVE_VERSION: u32 = 1;
 
 /// U3 region `y` is the horizontal world Z axis, not world height.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Ord, PartialOrd, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct RegionCoordinate {
     pub x: u8,
     pub y: u8,
@@ -323,6 +325,25 @@ impl Simulator {
             });
         });
         world.tick = world.tick.saturating_add(1);
+    }
+
+    /// The player cell runs every tick. Its guard regions are collision
+    /// guards only. Distant demo bodies keep their last committed state.
+    pub(crate) fn step_active(&self, world: &mut World, window: &regions::Window) {
+        let source = window.query(regions::Mask::BODY);
+        let boxes = source.view();
+        let advance = |body: &mut Body| {
+            if window.active(body.position) {
+                integrate_body(body, boxes);
+            }
+        };
+        if world.bodies.len() <= 64 || self.workers() == 1 {
+            world.bodies.iter_mut().for_each(advance);
+        } else {
+            self.pool
+                .install(|| world.bodies.par_iter_mut().for_each(advance));
+        }
+        world.tick += 1;
     }
 
     /// Also used by scaling probes to distinguish a configured pool from

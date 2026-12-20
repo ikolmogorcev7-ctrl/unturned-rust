@@ -62,6 +62,7 @@ impl Command {
 
 #[derive(Default)]
 pub struct Scene<'a> {
+    pub regions: Option<&'a crate::regions::Window>,
     pub terrain: Option<&'a crate::terrain::HeightField>,
     pub triangles: Option<&'a crate::collision::StaticTriangleScene>,
     pub ladders: &'a [LadderVolume],
@@ -142,6 +143,9 @@ impl Session {
         if self.world.tick >= u64::MAX - 1
             || tick != self.world.tick + 1
             || !command.valid()
+            || scene.regions.is_some_and(|window| {
+                !window.active(self.player.position) || !window.matches(&self.world.obstacles)
+            })
             || scene.triangles.is_some() != scene.terrain.is_some()
         {
             return Err(Reject::InvalidData);
@@ -161,8 +165,12 @@ impl Session {
         }
         let environment = Environment::from_height(self.player.position[1], 0.);
         let movement = Movement::begin(&mut self.life, &self.player, input, environment);
+        let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
+        let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
         let world = DropWorld {
-            boxes: &self.world.obstacles,
+            boxes: movement_query
+                .as_ref()
+                .map_or(&self.world.obstacles as &dyn crate::BoxSource, |q| q),
             terrain: scene.terrain,
             triangles: scene.triangles,
         };
@@ -185,7 +193,10 @@ impl Session {
             .buttons
             .step(&mut self.actor, &mut self.life, tick, true, || {
                 Aim {
-                    world,
+                    world: DropWorld {
+                        boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
+                        ..world
+                    },
                     origin: Vec3::from_array(self.player.position)
                         + Vec3::Y * self.player.eye_height(),
                     direction: dir,
@@ -195,7 +206,11 @@ impl Session {
         let equipment = self
             .actor
             .step_equipment(&mut self.buttons, &self.life, tick);
-        sim.step(&mut self.world);
+        if let Some(window) = scene.regions {
+            sim.step_active(&mut self.world, window);
+        } else {
+            sim.step(&mut self.world);
+        }
         Ok(Events {
             jumped: moved.jumped,
             fractured: moved.fractured,

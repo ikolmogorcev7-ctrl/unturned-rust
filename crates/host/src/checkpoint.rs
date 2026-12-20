@@ -1,11 +1,12 @@
 //! Replay checkpoints for the deterministic, fixed-scene host. The record
 //! contains no paths and cannot inject inventory effects. Restore validates
 //! rules, file bounds and total replay work before advancing a fresh session.
+use crate::regions::{self, Stream};
 use crate::save::{MAX_SAVE, Writer, invalid, read_bounded, save_json, validate};
 use native_engine::{
     Simulator, World,
     inventory::actor::Scenario,
-    simulation::{Command, Scene, Session},
+    simulation::{Command, Session},
 };
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -30,6 +31,8 @@ struct Run {
 pub struct Journal {
     schema: u32,
     rules: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    regions: Option<[u8; 32]>,
     initial: World,
     ticks: u64,
     runs: Vec<Run>,
@@ -52,10 +55,18 @@ impl Journal {
         Ok(Self {
             schema: SCHEMA,
             rules: format!("{:x}", Sha256::digest(rules)),
+            regions: None,
             initial: world.clone(),
             ticks: 0,
             runs: Vec::new(),
         })
+    }
+    pub fn with_stream(mut self, stream: &Stream) -> io::Result<Self> {
+        if self.ticks != 0 || self.regions.is_some() {
+            return Err(invalid("region binding already fixed"));
+        }
+        self.regions = Some(stream.digest());
+        Ok(self)
     }
     pub fn record(&mut self, command: Command) -> io::Result<()> {
         if !command.valid() || !valid_cost(&self.initial, self.ticks.saturating_add(1)) {
@@ -92,6 +103,15 @@ impl Journal {
         })
     }
     pub fn restore(path: &Path, rules: &[u8], sim: &Simulator) -> io::Result<(Self, Session)> {
+        let (j, game, _) = Self::restore_with_regions(path, rules, sim, None)?;
+        Ok((j, game))
+    }
+    pub fn restore_with_regions(
+        path: &Path,
+        rules: &[u8],
+        sim: &Simulator,
+        index: Option<&Path>,
+    ) -> io::Result<(Self, Session, Option<Stream>)> {
         let bytes = read_bounded(path, MAX_SAVE)?;
         let Archive { journal, sha256 } = serde_json::from_slice(&bytes)?;
         validate(&journal.initial)?;
@@ -108,28 +128,31 @@ impl Journal {
         {
             return Err(invalid("incompatible or damaged session"));
         }
+        let mut stream = index
+            .map(|p| Stream::open(p, journal.initial.obstacles.clone()))
+            .transpose()?;
+        if stream.as_ref().map(Stream::digest) != journal.regions {
+            return Err(invalid("region manifest mismatch"));
+        }
         let scenario = Scenario::load(rules).map_err(|_| invalid("invalid scenario"))?;
         let mut session = Session::new(journal.initial.clone(), &scenario)
             .map_err(|_| invalid("invalid state"))?;
         for run in &journal.runs {
             for _ in 0..run.count {
+                let scene = regions::scene(stream.as_mut(), &session)?;
                 session
-                    .step(
-                        sim,
-                        session.world().tick + 1,
-                        run.command,
-                        &Scene::default(),
-                    )
+                    .step(sim, session.world().tick + 1, run.command, &scene)
                     .map_err(|_| invalid("invalid replay"))?;
             }
         }
-        Ok((journal, session))
+        Ok((journal, session, stream))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use native_engine::simulation::Scene;
     #[test]
     fn resume_in_progress_consumption_once_after_change_of_workers() {
         let src=br#"{"schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},

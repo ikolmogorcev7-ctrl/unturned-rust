@@ -1,0 +1,248 @@
+//! A single disk worker prepares immutable collision windows. At most one
+//! request is outstanding and at most one speculative window is retained.
+//! Only a real region transition waits for a missing result. Speculation
+//! cannot advance the world clock or replace a validated generation.
+use crate::save::{invalid, read_bounded};
+use crossbeam_channel::{Receiver, Sender, bounded};
+use native_engine::{
+    Obstacles, RegionCoordinate as Key,
+    regions::{GUARD, Region, Window},
+    simulation::{Scene, Session},
+};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    collections::BTreeMap,
+    io,
+    path::{Path, PathBuf},
+    sync::Arc,
+    thread::{self, JoinHandle},
+};
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Entry {
+    key: Key,
+    sha256: [u8; 32],
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Index {
+    schema: u8,
+    regions: Vec<Entry>,
+}
+#[derive(Default, Debug, Clone, Copy)]
+pub struct Stats {
+    pub reads: u64,
+    pub hits: u64,
+    pub evictions: u64,
+    pub resident: usize,
+}
+struct Reader {
+    base: Obstacles,
+    root: PathBuf,
+    index: BTreeMap<Key, [u8; 32]>,
+    live: BTreeMap<Key, Arc<Region>>,
+    stats: Stats,
+}
+impl Reader {
+    fn open(path: &Path, base: Obstacles) -> io::Result<(Self, [u8; 32])> {
+        let bytes = read_bounded(path, 1 << 20)?;
+        let index: Index = serde_json::from_slice(&bytes)?;
+        if index.schema != 1
+            || index.regions.len() > 4096
+            || index.regions.iter().any(|e| !e.key.valid())
+            || index.regions.windows(2).any(|p| p[0].key >= p[1].key)
+        {
+            return Err(invalid("invalid region index"));
+        }
+        let root = path
+            .canonicalize()?
+            .parent()
+            .ok_or_else(|| invalid("missing region directory"))?
+            .to_path_buf();
+        Ok((
+            Self {
+                base,
+                root,
+                index: index
+                    .regions
+                    .into_iter()
+                    .map(|e| (e.key, e.sha256))
+                    .collect(),
+                live: BTreeMap::new(),
+                stats: Stats::default(),
+            },
+            Sha256::digest(bytes).into(),
+        ))
+    }
+    fn load(&self, key: Key, hash: [u8; 32]) -> io::Result<Region> {
+        let path = self.root.join(format!("{}-{}.json", key.x, key.y));
+        if path.canonicalize()?.parent() != Some(self.root.as_path()) {
+            return Err(invalid("region outside directory"));
+        }
+        let data = read_bounded(&path, 128 << 10)?;
+        if <[u8; 32]>::from(Sha256::digest(&data)) != hash {
+            return Err(invalid("bad region digest"));
+        }
+        let r: Region = serde_json::from_slice(&data)?;
+        if r.key != key || !r.valid() {
+            return Err(invalid("bad region bounds or identity"));
+        }
+        Ok(r)
+    }
+    fn prepare(&mut self, center: Key) -> io::Result<(Window, Stats)> {
+        let mut next = BTreeMap::new();
+        let mut stats = self.stats;
+        for x in center.x.saturating_sub(GUARD)
+            ..=center
+                .x
+                .saturating_add(GUARD)
+                .min(native_engine::WORLD_SIZE - 1)
+        {
+            for y in center.y.saturating_sub(GUARD)
+                ..=center
+                    .y
+                    .saturating_add(GUARD)
+                    .min(native_engine::WORLD_SIZE - 1)
+            {
+                let key = Key { x, y };
+                let Some(&hash) = self.index.get(&key) else {
+                    continue;
+                };
+                let region = if let Some(r) = self.live.get(&key) {
+                    stats.hits += 1;
+                    Arc::clone(r)
+                } else {
+                    stats.reads += 1;
+                    Arc::new(self.load(key, hash)?)
+                };
+                next.insert(key, region);
+            }
+        }
+        let window = Window::new(center, &self.base, next.values().map(AsRef::as_ref))
+            .ok_or_else(|| invalid("bad region window"))?;
+        stats.evictions += self.live.keys().filter(|k| !next.contains_key(k)).count() as u64;
+        stats.resident = next.len();
+        self.live = next;
+        self.stats = stats;
+        Ok((window, stats))
+    }
+}
+type Reply = io::Result<(Window, Stats)>;
+pub struct Stream {
+    digest: [u8; 32],
+    tx: Option<Sender<Key>>,
+    rx: Receiver<Reply>,
+    worker: Option<JoinHandle<()>>,
+    current: Option<Window>,
+    requested: Option<Key>,
+    stats: Stats,
+}
+impl Stream {
+    pub fn open(path: &Path, base: Obstacles) -> io::Result<Self> {
+        let (mut reader, digest) = Reader::open(path, base)?;
+        let (tx, requests) = bounded(1);
+        let (results, rx) = bounded(1);
+        let worker = thread::Builder::new()
+            .name("region-loader".into())
+            .spawn(move || {
+                for key in requests {
+                    if results.send(reader.prepare(key)).is_err() {
+                        break;
+                    }
+                }
+            })?;
+        Ok(Self {
+            digest,
+            tx: Some(tx),
+            rx,
+            worker: Some(worker),
+            current: None,
+            requested: None,
+            stats: Stats::default(),
+        })
+    }
+    pub fn digest(&self) -> [u8; 32] {
+        self.digest
+    }
+    pub fn stats(&self) -> Stats {
+        self.stats
+    }
+    fn request(&mut self, key: Key) -> io::Result<()> {
+        self.tx
+            .as_ref()
+            .ok_or_else(|| invalid("stream stopped"))?
+            .try_send(key)
+            .map_err(|_| invalid("region queue unavailable"))?;
+        self.requested = Some(key);
+        Ok(())
+    }
+    pub fn prepare(&mut self, pos: [f32; 3], velocity: [f32; 3]) -> io::Result<&Window> {
+        let center = Key::checked(pos).ok_or_else(|| invalid("region outside world"))?;
+        if self.current.as_ref().is_none_or(|w| w.center() != center) {
+            if let Some(key) = self.requested.take() {
+                let reply = self
+                    .rx
+                    .recv()
+                    .map_err(|_| invalid("region worker stopped"))?;
+                if key == center {
+                    let (window, stats) = reply?;
+                    self.current = Some(window);
+                    self.stats = stats;
+                }
+            }
+            if self.current.as_ref().is_none_or(|w| w.center() != center) {
+                self.request(center)?;
+                let result = self
+                    .rx
+                    .recv()
+                    .map_err(|_| invalid("region worker stopped"))?;
+                self.requested = None;
+                let (window, stats) = result?;
+                self.current = Some(window);
+                self.stats = stats;
+            }
+        }
+        // A one-second lookahead is only a hint. Stale results are discarded.
+        if self.requested.is_none()
+            && let Some(ahead) = Key::checked(std::array::from_fn(|i| pos[i] + velocity[i]))
+            && ahead != center
+            && ahead.distance(center) == 1
+        {
+            self.request(ahead)?;
+        }
+        self.current
+            .as_ref()
+            .ok_or_else(|| invalid("missing current region"))
+    }
+    pub fn finish(&mut self) -> io::Result<()> {
+        // A single outstanding request always has room for its single reply.
+        self.tx.take();
+        if let Some(worker) = self.worker.take() {
+            worker
+                .join()
+                .map_err(|_| invalid("region worker panicked"))?;
+        }
+        Ok(())
+    }
+}
+impl Drop for Stream {
+    fn drop(&mut self) {
+        let _ = self.finish();
+    }
+}
+
+pub fn scene<'a>(stream: Option<&'a mut Stream>, game: &Session) -> io::Result<Scene<'a>> {
+    let Some(s) = stream else {
+        return Ok(Scene::default());
+    };
+    let frame = game.snapshot();
+    Ok(Scene {
+        regions: Some(s.prepare(frame.position, frame.velocity)?),
+        ..Scene::default()
+    })
+}
+
+#[cfg(test)]
+mod tests;
