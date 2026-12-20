@@ -1456,10 +1456,18 @@ fn dashboard_remembers_a_page_but_inventory_has_its_own_shortcut() {
 }
 
 #[test]
-fn english_unset_hint_preserves_the_working_zero_shortcut() {
+fn hotkey_permissions_are_unchanged_by_a_presentation_flag() {
     let mut p = panel();
-    assert_eq!(p.hotkey_hint(3), None);
     p.catalog.get_mut(&22).unwrap().details.usable = true;
+    p.context = Some((2, [615., 175.]));
+    p.key(Digit0, None, false);
+    assert_eq!(p.quick.key(2), None);
+    assert_eq!(p.hotkey_hint(2), None);
+}
+#[test]
+fn english_unset_hint_preserves_the_working_zero_shortcut() {
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
+    assert_eq!(p.hotkey_hint(3), None);
     assert_eq!(p.hotkey_hint(2), Some("[3-9]"));
     p.context = Some((2, [615., 175.]));
     p.key(Digit0, None, false);

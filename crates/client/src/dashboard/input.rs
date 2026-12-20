@@ -134,16 +134,11 @@ impl Panel {
             }
         };
         self.stop_drag();
-        self.apply(d.revision, action);
+        let can_draw = !self.climbing;
+        let event = self.actor.drag(d.revision, action, can_draw);
+        self.present_edit(d.revision, event, can_draw);
         if d.revision == self.state.revision() || from.page == nearby {
             return;
-        }
-        // The shortcut refers to the previous cell. Turning in place
-        // keeps that address, moving to a free cell invalidates it.
-        if let Action::Move(_, dest) = action
-            && (from.page != dest.page || from.cell != dest.cell)
-        {
-            self.quick.unbind(d.id);
         }
         if to.page < 2 {
             self.try_draw(d.id);
@@ -151,9 +146,6 @@ impl Panel {
             && from.page < 2
         {
             self.check_action(other);
-        } else if self.quick.selected == Some(d.id) {
-            // A successful explicit grid drag also stows a held item.
-            self.quick.selected = None;
         }
     }
     // PlayerDashboardInventoryUI.checkAction operates on the original item

@@ -2,7 +2,7 @@ use super::*;
 use native_engine::life::{Consumable, Effect, Life};
 
 fn busy() -> (Panel, Life) {
-    let mut p = panel();
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
     let mut life = Life::default();
     life.apply(Effect {
         food: -80,
@@ -11,7 +11,6 @@ fn busy() -> (Panel, Life) {
     p.in_hand = Some(2);
     p.equip_complete = true;
     p.quick.selected = Some(2);
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
     p.start_use(medical::Use::new(
         p.state.item(2).unwrap(),
         life.input_frame(),

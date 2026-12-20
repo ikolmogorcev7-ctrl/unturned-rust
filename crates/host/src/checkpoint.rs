@@ -240,4 +240,40 @@ mod tests {
         save_json(&path, &damaged).unwrap();
         assert!(Journal::restore(&path, src, &b).is_err());
     }
+    #[test]
+    fn replay_keeps_moved_cells_and_removed_shortcuts() {
+        use native_engine::inventory::{Action, Place, actor::Edit};
+        let src = include_bytes!("../tests/fixtures/rules.json");
+        let scenario = Scenario::load(src).unwrap();
+        let sim = Simulator::new(1).unwrap();
+        let mut game = Session::new(World::demo(42, 1), &scenario).unwrap();
+        let mut journal = Journal::new(game.world(), src).unwrap();
+        let id = game.actor().quick.iter().nth(2).unwrap().unwrap();
+        let to = Place {
+            page: 2,
+            cell: [2, 1],
+            turn: 0,
+        };
+        let cmd = Command {
+            inventory: Some(Edit {
+                revision: 0,
+                action: Action::Move(id, to),
+            }),
+            slot: Some(2),
+            ..Command::default()
+        };
+        journal.record(cmd).unwrap();
+        game.step(&sim, 1, cmd, &Scene::default()).unwrap();
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("moved");
+        let mut writer = Writer::default();
+        journal.submit(path.clone(), &mut writer).unwrap();
+        writer.finish().unwrap();
+        let (_, restored) = Journal::restore(&path, src, &Simulator::new(4).unwrap()).unwrap();
+        assert_eq!(game.actor().state, restored.actor().state);
+        assert_eq!(restored.actor().state.item(id).unwrap().place, Some(to));
+        assert_eq!(restored.actor().quick.iter().nth(2), Some(None));
+        assert_eq!(restored.actor().quick.selected, None);
+        assert_eq!(game.snapshot(), restored.snapshot());
+    }
 }

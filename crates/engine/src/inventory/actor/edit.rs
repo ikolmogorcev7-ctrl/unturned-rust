@@ -1,0 +1,96 @@
+//! A single item mutation at a known inventory revision. The wire contains
+//! only requests. A network client cannot grant items or certify its own reach.
+use super::{Action, Actor, ItemId, MoveResult, Reject};
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Edit {
+    pub revision: u64,
+    pub action: Action,
+}
+
+impl Edit {
+    pub fn valid(self) -> bool {
+        match self.action {
+            Action::Move(_, place) => place.turn < 4,
+            Action::Swap {
+                moving,
+                other,
+                turn,
+            } => moving != other && turn < 4,
+            Action::Give(_) | Action::Pickup(_) => false,
+            _ => true,
+        }
+    }
+}
+
+impl Actor {
+    pub fn bindable(&self, id: ItemId) -> bool {
+        self.state.item(id).is_some_and(|item| {
+            item.place
+                .is_some_and(|p| p.page >= 2 && p.page != self.state.nearby().page)
+                && self
+                    .rules
+                    .get(item.kind)
+                    .is_some_and(|r| r.usable && r.definition.slot.allows(self.state.hands().page))
+        })
+    }
+
+    /// An explicit player drag can stow an item and invalidate its binding.
+    /// Automatic relocation keeps bindings to carried instances.
+    pub fn drag(
+        &mut self,
+        revision: u64,
+        action: Action,
+        can_draw: bool,
+    ) -> Option<Result<MoveResult, Reject>> {
+        let start = match action {
+            Action::Move(id, to) => self
+                .state
+                .item(id)
+                .and_then(|i| i.place)
+                .map(|from| (id, from, to)),
+            _ => None,
+        };
+        let result = self.apply(revision, action, can_draw)?;
+        if result.is_ok()
+            && let Some((id, from, to)) = start
+            && from != to
+            && from.page != self.state.nearby().page
+        {
+            if from.page != to.page || from.cell != to.cell {
+                self.quick.unbind(id);
+            }
+            if to.page >= 2 && self.quick.selected == Some(id) {
+                self.quick.selected = None;
+            }
+        }
+        Some(result)
+    }
+
+    /// The caller can only request changes to carried or worn instances.
+    /// Ground transfers require a separate authoritative visibility check.
+    pub fn edit_carried(&mut self, edit: Edit) -> Option<Result<MoveResult, Reject>> {
+        if self.state.revision() != edit.revision {
+            return Some(Err(Reject::Stale));
+        }
+        let nearby = self.state.nearby().page;
+        let local = |id| {
+            self.state
+                .item(id)
+                .is_none_or(|item| item.place.is_none_or(|p| p.page != nearby))
+        };
+        let allowed = match edit.action {
+            Action::Move(id, p) => local(id) && p.page != nearby,
+            Action::Transfer(id, page) => local(id) && page != nearby,
+            Action::Swap { moving, other, .. } => local(moving) && local(other),
+            Action::Wear(id) | Action::Remove(id) | Action::SlotWeapon(id) => local(id),
+            Action::Pickup(_) | Action::Give(_) => false,
+        };
+        if !allowed || !edit.valid() {
+            return Some(Err(Reject::InvalidData));
+        }
+        self.drag(edit.revision, edit.action, false)
+    }
+}

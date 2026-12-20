@@ -107,4 +107,26 @@ mod tests {
         assert!(!q.take(5).jump);
         assert!(!q.push(u64::MAX, p));
     }
+    #[test]
+    fn only_a_single_non_privileged_inventory_intent_can_be_sent() {
+        let wire = |edit: &str| {
+            let frame = format!(
+                r#"{{"version":1,"tick":1,"command":{{"inventory":{{"revision":0,"action":{edit}}}}}}}"#
+            );
+            Input::decode(frame.as_bytes())
+        };
+        let request = wire(r#"{"move":[1,{"page":2,"cell":[1,0]}]}"#).unwrap();
+        let data = serde_json::to_vec(&request).unwrap();
+        assert_eq!(Input::decode(&data).unwrap().command, request.command);
+        for bad in [
+            r#"{"give":13}"#,
+            r#"{"pickup":1}"#,
+            r#"{"move":[1,{"page":2,"cell":[1,0],"turn":4}]}"#,
+            r#"{"swap":{"moving":1,"other":1,"turn":1}}"#,
+            r#"{"move":[1,{"page":2,"cell":[1,0],"quality":99}]}"#,
+            r#"{"remove":2,"wear":1}"#,
+        ] {
+            assert!(wire(bad).is_none(), "{bad}");
+        }
+    }
 }

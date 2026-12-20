@@ -183,15 +183,8 @@ impl Scenario {
         let mut actor = Actor::new(state, self.rules.clone());
         for (i, &id) in self.shortcuts.iter().enumerate() {
             if let Some(id) = id {
-                let item = actor.state.item(id).ok_or(Reject::UnknownItem)?;
-                if !item
-                    .place
-                    .is_some_and(|p| p.page >= 2 && p.page != actor.state.nearby().page)
-                    || !self.rules.get(item.kind).is_some_and(|r| {
-                        r.usable && r.definition.slot.allows(actor.state.hands().page)
-                    })
-                    || actor.quick.iter().any(|bound| bound == Some(id))
-                {
+                actor.state.item(id).ok_or(Reject::UnknownItem)?;
+                if !actor.bindable(id) || actor.quick.iter().any(|bound| bound == Some(id)) {
                     return Err(Reject::InvalidData);
                 }
                 actor.quick.assign(i, id);

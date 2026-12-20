@@ -207,15 +207,7 @@ impl Card {
 
 impl Panel {
     pub(super) fn bindable(&self, id: ItemId) -> bool {
-        self.state.item(id).is_some_and(|i| {
-            i.place
-                .is_some_and(|p| p.page >= 2 && p.page != self.state.nearby().page)
-                && self.catalog[&i.kind]
-                    .definition
-                    .slot
-                    .allows(self.state.hands().page)
-                && self.catalog[&i.kind].details.usable
-        })
+        self.actor.bindable(id)
     }
     // PlayerDashboardInventoryUI.cs:643–666. Hotkey_Unset in the English
     // locale omits 0 even though the last quick slot accepts it.

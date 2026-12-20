@@ -12,6 +12,8 @@ use crate::{
 };
 
 mod buttons;
+mod edit;
+pub use edit::Edit;
 mod rules;
 pub use buttons::{Buttons, Events as UseEvents};
 pub use rules::{GroundRule, MAX_RULES_BYTES, Rule, Rules, Scenario};
@@ -161,7 +163,9 @@ impl Actor {
         {
             self.quick.swapped(&self.state, moving, other);
         }
-        self.quick.reconcile(&self.state);
+        if result.is_ok() {
+            self.quick.reconcile(&self.state);
+        }
 
         Some(result.map(|id| {
             let place = self.state.item(id).and_then(|i| i.place);

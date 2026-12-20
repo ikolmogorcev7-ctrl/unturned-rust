@@ -484,7 +484,16 @@ impl Panel {
         self.commit_action(revision, action, !self.climbing);
     }
     fn commit_action(&mut self, revision: u64, action: Action, can_draw: bool) {
-        let Some(result) = self.actor.apply(revision, action, can_draw) else {
+        let event = self.actor.apply(revision, action, can_draw);
+        self.present_edit(revision, event, can_draw);
+    }
+    fn present_edit(
+        &mut self,
+        revision: u64,
+        event: Option<Result<native_engine::inventory::actor::MoveResult, Reject>>,
+        can_draw: bool,
+    ) {
+        let Some(result) = event else {
             return;
         };
         self.notice = match result {

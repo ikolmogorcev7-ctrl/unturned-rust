@@ -106,7 +106,7 @@ impl Definition {
     }
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, serde::Serialize, Eq, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Place {
     pub page: Page,
@@ -146,7 +146,8 @@ pub enum Reject {
     NotWearable,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, serde::Serialize)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Action {
     Move(ItemId, Place),
     /// Exchange two carried instances at their respective origins.
@@ -159,9 +160,11 @@ pub enum Action {
     SlotWeapon(ItemId),
     Transfer(ItemId, Page),
     /// Take a ground instance after the caller validates reach and line of sight.
+    #[serde(skip)]
     Pickup(ItemId),
     Wear(ItemId),
     Remove(ItemId),
+    #[serde(skip)]
     Give(DefinitionId),
 }
 

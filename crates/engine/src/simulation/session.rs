@@ -6,7 +6,7 @@ use crate::{
     ground::{Aim, DropWorld, WaterVolume},
     inventory::{
         ItemId, Reject,
-        actor::{Actor, Buttons, Scenario},
+        actor::{Actor, Buttons, Edit, Scenario},
         equipment::Change,
         use_action::Outcome,
     },
@@ -31,6 +31,8 @@ pub struct Command {
     pub secondary: bool,
     pub slot: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
+    pub inventory: Option<Edit>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub gesture: Option<crate::gestures::Command>,
 }
 impl Command {
@@ -39,6 +41,7 @@ impl Command {
             && self.yaw.unsigned_abs() <= 18000
             && self.pitch.unsigned_abs() <= 9000
             && self.slot.is_none_or(|n| n < 10)
+            && self.inventory.is_none_or(Edit::valid)
             && !matches!(self.gesture, Some(crate::gestures::Command::Select(n)) if n > usize::from(u8::MAX))
     }
     fn direction(self) -> (PlayerInput, LadderInput, Vec3) {
@@ -89,6 +92,9 @@ pub struct Snapshot {
 
 #[derive(Debug)]
 pub struct Events {
+    /// An unavailable or busy item ignores the request. A rejected edit
+    /// leaves movement and other valid intentions for this tick intact.
+    pub inventory: Option<Result<crate::inventory::actor::MoveResult, Reject>>,
     pub jumped: bool,
     pub fractured: bool,
     pub started: bool,
@@ -164,7 +170,11 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
+        let mut inventory = None;
         if self.life.alive() {
+            if let Some(edit) = command.inventory {
+                inventory = self.actor.edit_carried(edit);
+            }
             if let Some(slot) = command.slot
                 && self.actor.can_select()
             {
@@ -248,6 +258,7 @@ impl Session {
             sim.step(&mut self.world);
         }
         Ok(Events {
+            inventory,
             gesture,
             jumped: moved.jumped,
             fractured: moved.fractured,
@@ -440,6 +451,60 @@ mod tests {
             } else {
                 baseline = Some(trace);
             }
+        }
+    }
+    #[test]
+    fn inventory_commands_are_atomic_and_require_an_authorized_source() {
+        use crate::inventory::{Action, Place};
+        let sim = Simulator::new(1).unwrap();
+        let mut game = session();
+        let scene = Scene::default();
+        let at = Place {
+            page: 2,
+            cell: [2, 0],
+            turn: 0,
+        };
+        let cmd = |revision, action| Command {
+            inventory: Some(Edit { revision, action }),
+            ..Command::default()
+        };
+        let before = game.snapshot();
+        for action in [Action::Give(13), Action::Pickup(1)] {
+            assert!(game.step(&sim, 1, cmd(0, action), &scene).is_err());
+            assert_eq!(game.snapshot(), before);
+        }
+        let moved = game
+            .step(&sim, 1, cmd(0, Action::Move(1, at)), &scene)
+            .unwrap();
+        assert_eq!(moved.inventory.unwrap().unwrap().id, 1);
+        assert_eq!(game.actor().state.item(1).unwrap().place, Some(at));
+        let earlier = game.actor().state.clone();
+        let stale = game
+            .step(&sim, 2, cmd(0, Action::Transfer(1, 8)), &scene)
+            .unwrap();
+        assert!(matches!(stale.inventory, Some(Err(Reject::Stale))));
+        assert_eq!(game.actor().state, earlier);
+        let dropped = game
+            .step(&sim, 3, cmd(1, Action::Transfer(1, 8)), &scene)
+            .unwrap();
+        assert!(matches!(dropped.inventory, Some(Err(Reject::InvalidData))));
+        assert_eq!(game.actor().state, earlier);
+        // Only the local, spatially validated path may touch Nearby.
+        game.actor
+            .apply(1, Action::Transfer(1, 8), false)
+            .unwrap()
+            .unwrap();
+        let dropped = game.actor().state.clone();
+        for action in [Action::Transfer(1, 2), Action::Move(1, at), Action::Wear(1)] {
+            let edit = Edit {
+                revision: 2,
+                action,
+            };
+            assert!(matches!(
+                game.actor.edit_carried(edit),
+                Some(Err(Reject::InvalidData))
+            ));
+            assert_eq!(game.actor().state, dropped);
         }
     }
 }
