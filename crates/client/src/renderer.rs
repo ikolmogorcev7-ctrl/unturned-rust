@@ -580,6 +580,7 @@ pub struct UploadStats {
     pub static_uploads: u64,
     pub dynamic_uploads: u64,
     pub overlapped_submissions: u64,
+    pub captured_slot: Option<usize>,
 }
 
 #[derive(Default)]
@@ -2130,11 +2131,10 @@ impl Renderer {
         }
         let guard = submission::FrameGuard::new(&self.submission_failed)?;
         // An independent draw can only overlap another independent draw.
-        // On changes to static data, capture, or a switch to an owner with a
+        // On changes to static data, after readback, or on a switch to a
         // single mutable stream, wait for both slots before writing anything.
         let independent = self.other.is_some()
             && !upload_static
-            && capture.is_none()
             && geometry.is_some()
             && character_input.is_none()
             && self.character.is_none()
@@ -2170,8 +2170,12 @@ impl Renderer {
         unsafe {
             let d = &self.ctx.device;
             let start = self.track_waits.then(std::time::Instant::now);
-            if !overlap && let Some(other) = &self.other {
+            if !overlap && let Some(other) = &mut self.other {
                 d.wait_for_fences(&[other.fence], true, u64::MAX)?;
+                if let Some(timing) = &mut other.timing {
+                    // Inactive slots do not report samples in a later run.
+                    timing.discard();
+                }
             }
             d.wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
             let fence = start.map(|t| t.elapsed());
@@ -2402,8 +2406,8 @@ impl Renderer {
                     d.cmd_draw(self.frame.command, floor_vertices as u32, 1, 0, 0);
                 }
                 if !body_instances.is_empty() {
-                    // Binding 0 still starts at the static vertices. The prototype
-                    // follows the last cullable obstacle. Binding 1 changes each tick.
+                    // Set both base addresses explicitly. The prototype follows
+                    // the last obstacle. Neither input needs a first-vertex bias.
                     d.cmd_bind_pipeline(
                         self.frame.command,
                         vk::PipelineBindPoint::GRAPHICS,
@@ -2411,17 +2415,21 @@ impl Renderer {
                     );
                     d.cmd_bind_vertex_buffers(
                         self.frame.command,
-                        1,
-                        &[self.buffer],
-                        &[instance_start as u64],
+                        0,
+                        &[self.buffer, self.buffer],
+                        &[
+                            mem::size_of_val(geometry.static_vertices()) as u64,
+                            instance_start as u64,
+                        ],
                     );
                     d.cmd_draw(
                         self.frame.command,
                         crate::scene::BODY_VERTICES as u32,
                         body_instances.len() as u32,
-                        geometry.static_vertices().len() as u32,
+                        0,
                         0,
                     );
+                    d.cmd_bind_vertex_buffers(self.frame.command, 0, &[self.buffer], &[0]);
                     d.cmd_bind_pipeline(
                         self.frame.command,
                         vk::PipelineBindPoint::GRAPHICS,
@@ -2602,7 +2610,9 @@ impl Renderer {
             d.reset_fences(&[self.frame.fence])?;
             d.queue_submit(self.ctx.queue, &[submit], self.frame.fence)?;
             self.last_submit = serial;
-            self.previous_independent = independent;
+            // The readback target is unique. Even a failed present must
+            // drain this submission before reusing the target.
+            self.previous_independent = independent && capture.is_none();
             self.upload_stats.overlapped_submissions += u64::from(overlap);
             self.particles_used = self.particles.is_some();
             if let Some(gpu) = &mut self.particles {
@@ -2643,6 +2653,7 @@ impl Renderer {
                 Ok(present_suboptimal) => {
                     if let Some(path) = capture {
                         self.write_capture(path)?;
+                        self.upload_stats.captured_slot = Some(self.frame.index);
                         if let Some(gpu) = &mut self.character {
                             gpu.note_completion();
                         }

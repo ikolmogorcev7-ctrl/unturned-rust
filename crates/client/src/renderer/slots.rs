@@ -62,15 +62,16 @@ impl Drop for Slot {
 }
 
 /// Static vertices stay read-only. Slot zero appends instances to them, slot
-/// one writes backwards from the end of the coherent buffer. Keep each slot
-/// inside its own half even when instance counts change between frames.
+/// one starts halfway through the remaining space. Keep the base aligned
+/// and independent of instance count, even while the other slot is in use.
 pub(super) fn offset(capacity: usize, fixed: usize, dynamic: usize, slot: usize) -> Option<usize> {
-    if dynamic > capacity.checked_sub(fixed)? / 2 {
+    let half = (capacity.checked_sub(fixed)? / 2) & !3;
+    if dynamic > half || !fixed.is_multiple_of(4) {
         return None;
     }
     match slot {
         0 => Some(fixed),
-        1 => Some(capacity - dynamic),
+        1 => Some(fixed + half),
         _ => None,
     }
 }
@@ -94,6 +95,8 @@ mod tests {
             }
         }
         assert_eq!(offset(cap, 0, 512, 1), Some(512));
+        assert_eq!(offset(cap, 4, 24, 1), offset(cap, 4, 480, 1));
+        assert_eq!(offset(cap, 2, 24, 1), None);
         assert_eq!(offset(cap, 0, 513, 0), None);
         assert_eq!(offset(cap, usize::MAX, 0, 0), None);
         assert_eq!(offset(cap, 0, 0, 2), None);

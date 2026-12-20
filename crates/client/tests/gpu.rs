@@ -7,11 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-/// This checks pixels read back from Vulkan, rather than a CPU-generated preview.
-/// Keep it opt-in so normal unit tests work without a window system or Vulkan.
-#[test]
-#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
-fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_errors() {
+fn probe(args: &[&str]) -> (serde_json::Value, Vec<u8>) {
     let temp = tempfile::tempdir().expect("create isolated GPU test directory");
     let capture_path = temp.path().join("frame.png");
     let report_path = temp.path().join("report.json");
@@ -19,21 +15,7 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
     let stderr_path = temp.path().join("stderr.log");
     let mut child = Command::new(env!("CARGO_BIN_EXE_native-client"))
         .current_dir(temp.path())
-        .args([
-            "--frames",
-            "90",
-            "--player-smoke",
-            "--validation",
-            "--gpu-timing",
-            "--frames-in-flight",
-            "2",
-            "--gpu-memory-mib",
-            "512",
-            "--workers",
-            "2",
-            "--recreate-at-frame",
-            "30",
-        ])
+        .args(args)
         .arg("--capture")
         .arg(&capture_path)
         .arg("--report")
@@ -72,6 +54,70 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
     let report: serde_json::Value =
         serde_json::from_str(&report_text).expect("GPU report is valid JSON");
     println!("GPU report:\n{report_text}");
+    (
+        report,
+        fs::read(&capture_path).expect("GPU run wrote PNG capture"),
+    )
+}
+
+// Capture a frame on the alternate slot, without timestamps changing the
+// acquire stage. The following submission must drain, then overlap resumes.
+fn compare_instance_slots() {
+    let capture = |slots: &str| {
+        let (report, image) = probe(&[
+            "--frames",
+            "6",
+            "--validation",
+            "--player-smoke",
+            "--workers",
+            "2",
+            "--frames-in-flight",
+            slots,
+            "--capture-at-frame",
+            "2",
+        ]);
+        assert_eq!(report["validation_errors"], 0);
+        assert_eq!(report["validation_warnings"], 0);
+        assert_eq!(report["gpu_timing_requested"], false);
+        assert_eq!(report["presented_frames"], 6);
+        let mesh = &report["mesh"];
+        assert!(mesh["body_instances"].as_u64().unwrap() > 0);
+        assert_eq!(mesh["captured_slot"], if slots == "2" { 1 } else { 0 });
+        assert_eq!(
+            mesh["overlapped_submissions"],
+            if slots == "2" { 3 } else { 0 }
+        );
+        image
+    };
+    let single = capture("1");
+    let double = capture("2");
+    assert!(
+        single == double,
+        "second slot differs from single-slot image"
+    );
+}
+
+/// This checks pixels read back from Vulkan, rather than a CPU-generated preview.
+/// Keep it opt-in so normal unit tests work without a window system or Vulkan.
+#[test]
+#[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
+fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_errors() {
+    compare_instance_slots();
+    let (report, capture_bytes) = probe(&[
+        "--frames",
+        "90",
+        "--player-smoke",
+        "--validation",
+        "--gpu-timing",
+        "--frames-in-flight",
+        "2",
+        "--gpu-memory-mib",
+        "512",
+        "--workers",
+        "2",
+        "--recreate-at-frame",
+        "30",
+    ]);
     assert_eq!(report["mode"], "vulkan");
     assert_eq!(report["validation_enabled"], true);
     assert_eq!(report["validation_errors"], 0);
@@ -159,9 +205,7 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
         "report must identify the Vulkan device"
     );
 
-    let decoder = png::Decoder::new(BufReader::new(
-        File::open(&capture_path).expect("GPU run wrote PNG capture"),
-    ));
+    let decoder = png::Decoder::new(BufReader::new(std::io::Cursor::new(capture_bytes)));
     let mut reader = decoder.read_info().expect("decode PNG header");
     let mut pixels = vec![
         0;

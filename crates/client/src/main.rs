@@ -336,6 +336,9 @@ struct Args {
     /// Internal GPU probe for swapchain rebuilds without UI automation.
     #[arg(long, hide = true, requires = "frames", conflicts_with = "headless", value_parser = clap::value_parser!(u64).range(1..))]
     recreate_at_frame: Option<u64>,
+    /// Internal probe for readback from a particular presented frame (zero based).
+    #[arg(long, hide = true, requires_all = ["capture","frames"])]
+    capture_at_frame: Option<u64>,
     /// Require Khronos Vulkan validation layer and fail on validation errors.
     #[arg(long)]
     validation: bool,
@@ -688,7 +691,10 @@ impl App {
             selected.map(|i| (i.id, self.dashboard.highlight(i.kind))),
             (self.player_ticks as f64 + f64::from(alpha as f32)) / 60.,
         )?;
-        let capture = self.args.capture.as_deref().filter(|_| !self.captured);
+        let capture =
+            self.args.capture.as_deref().filter(|_| {
+                !self.captured && self.frames >= self.args.capture_at_frame.unwrap_or(0)
+            });
         let draw;
         r.measure_waits(profile);
         let outcome = if let Some(preview) = &mut self.preview {
