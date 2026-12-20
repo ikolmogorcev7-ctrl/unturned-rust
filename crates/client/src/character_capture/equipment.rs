@@ -120,6 +120,8 @@ pub(crate) struct Gear {
     anchors: Option<Vec<picking::Anchor>>,
     pose: crate::held_parts::HeldPose,
     pub models: Vec<Model>,
+    // Sorted lookup only. GPU ranges keep the authored model order.
+    by_kind: Vec<(DefinitionId, usize)>,
     pub(super) selected: Option<usize>,
     capacity: usize,
     // Schema 4 borrows this single buffer only while its model is active.
@@ -229,16 +231,46 @@ impl Bank {
     }
 }
 impl Gear {
+    pub(super) fn model_index(&self, id: DefinitionId) -> Option<usize> {
+        self.by_kind
+            .binary_search_by_key(&id, |k| k.0)
+            .ok()
+            .map(|n| self.by_kind[n].1)
+    }
+
+    pub(super) fn prefetch(&mut self, hints: [Option<DefinitionId>; 2]) {
+        let ids = hints.map(|id| {
+            id.filter(|&k| {
+                self.model_index(k)
+                    .is_some_and(|i| self.models[i].parts.is_some())
+            })
+        });
+        if let Some(stream) = &mut self.motion {
+            stream.prefetch(ids);
+        }
+    }
+
+    #[cfg(test)]
     pub(super) fn install(
         &mut self,
         bank: Bank,
         profile: &std::path::Path,
         slot: impl Fn(&str) -> Result<(usize, u32)>,
     ) -> Result<()> {
+        self.install_with_hints(bank, profile, slot, [None; 2])
+    }
+
+    pub(super) fn install_with_hints(
+        &mut self,
+        bank: Bank,
+        profile: &std::path::Path,
+        slot: impl Fn(&str) -> Result<(usize, u32)>,
+        hints: [Option<DefinitionId>; 2],
+    ) -> Result<()> {
         // Installation and retirement (including joining any prior worker)
         // are outside the frame loop. Do not partially replace a good outfit.
         let mut next = Self::default();
-        next.install_checked(bank, profile, slot)?;
+        next.install_checked(bank, profile, slot, hints)?;
         *self = next;
         Ok(())
     }
@@ -248,11 +280,12 @@ impl Gear {
         mut bank: Bank,
         profile: &std::path::Path,
         slot: impl Fn(&str) -> Result<(usize, u32)>,
+        hints: [Option<DefinitionId>; 2],
     ) -> Result<()> {
-        let bound = motion::Motion::bind(&mut bank, profile, slot)?;
+        let bound = motion::Motion::bind(&mut bank, profile, slot, hints)?;
         if let Some(pins) = &bank.particles {
             let motion = bound.as_ref().ok_or("Missing emitter models")?;
-            self.particles = Some(Box::new(pins.install(profile, &motion.bank)?));
+            self.particles = Some(Box::new(pins.install(profile, motion.bank())?));
         }
         // The compact manifest carries no untrusted counts. Charge the real
         // vertex and index ranges from the checked part bank before allocating.
@@ -336,16 +369,18 @@ impl Gear {
         }
         self.anchors = bank.inspect;
         self.models = bank.models;
+        self.by_kind.try_reserve_exact(self.models.len())?;
+        self.by_kind
+            .extend(self.models.iter().enumerate().map(|(i, m)| (m.kind, i)));
+        self.by_kind.sort_unstable_by_key(|e| e.0);
         if let Some(full) = bound {
             if self.models.iter().any(|m| m.compact.is_some()) {
                 let pack = self.packed.as_ref().ok_or("Missing texture levels")?;
                 self.inspect_parts
-                    .set(Some(InspectParts::build(&full.bank, pack)?));
+                    .set(Some(InspectParts::build(full.bank(), pack)?));
             }
-            self.motion = Some(full.into_stream(
-                profile,
-                bank.held_sha256.ok_or("Missing held index digest")?,
-            ));
+            self.motion =
+                Some(full.into_stream(bank.held_sha256.ok_or("Missing held index digest")?)?);
         }
         Ok(())
     }
@@ -464,10 +499,8 @@ impl Gear {
             }
         }
         if !hands {
-            for &(i, slot, socket) in &self.stowed {
-                if let Some(id) = self.paged[slot + 1]
-                    && self.stowed_visible(i, slot)
-                {
+            for (_, slot, socket) in self.visible_stowed() {
+                if let Some(id) = self.paged[slot + 1] {
                     out.requests[slot + 1] = Some(id);
                     out.poses[slot + 1] = Some((id, vp * socket.matrix(mesh)?.0));
                 }
@@ -475,6 +508,23 @@ impl Gear {
         }
         Ok(out)
     }
+    // Resolve only the two actual sockets for page and portrait draws.
+    // Preserve authored order for Inspect's overlapping pick targets.
+    fn visible_stowed(&self) -> impl Iterator<Item = (usize, usize, Socket)> {
+        let mut pair = std::array::from_fn::<_, 2, _>(|slot| {
+            let (_, kind) = self.active.weapons[slot]?;
+            let i = self.model_index(kind)?;
+            let socket = self.models[i].stow[slot]?;
+            self.stowed_visible(i, slot).then_some((i, slot, socket))
+        });
+        if let [Some(a), Some(b)] = pair
+            && a.0 > b.0
+        {
+            pair.swap(0, 1)
+        }
+        pair.into_iter().flatten()
+    }
+
     /// Two identical weapons have independent holsters. Only the drawn instance leaves its slot.
     fn stowed_visible(&self, i: usize, slot: usize) -> bool {
         let weapon = self.active.weapons[slot];
@@ -530,12 +580,9 @@ impl Gear {
         }
         let mut count = 0;
         let hand = self.hand().into_iter().map(|x| (x, 0));
-        let stowed = self.stowed.iter().map(|&(i, slot, s)| {
-            (
-                (&self.models[i], self.stowed_visible(i, slot).then_some(s)),
-                slot + 1,
-            )
-        });
+        let stowed = self
+            .visible_stowed()
+            .map(|(i, slot, s)| ((&self.models[i], Some(s)), slot + 1));
         for ((m, socket), slot) in hand.chain(stowed) {
             let active = slot == 0;
             let Some(socket) = socket else { continue };

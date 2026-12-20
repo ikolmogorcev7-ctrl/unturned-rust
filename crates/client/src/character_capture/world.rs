@@ -155,6 +155,7 @@ impl Cycles {
 pub(crate) struct Preview {
     mesh: CaptureMesh,
     outfit: Option<outfit::Outfit>,
+    initial_hints: [Option<u16>; 2],
     viewmodel: Option<crate::viewmodel::Viewmodel>,
     viewmodel_frames: u64,
     first_track: Option<FirstTrack>,
@@ -189,6 +190,15 @@ pub(crate) struct InspectMesh {
     pub steam: Option<crate::renderer::inspect::InspectSource>,
 }
 impl Preview {
+    /// Animation template IDs, independent of the page and the item instance.
+    /// Calling this never selects, restarts or samples an animation.
+    pub(crate) fn prefetch_held(&mut self, hints: [Option<u16>; 2]) {
+        self.initial_hints = hints;
+        if let Some(o) = &mut self.outfit {
+            o.gear.prefetch(hints);
+        }
+    }
+
     pub(crate) fn prepare_outfit(
         &mut self,
         source: outfit::Clothing<'_>,
@@ -210,10 +220,15 @@ impl Preview {
                     }
                 }
             }
-            gear.install(bank, profile, |id| {
-                let index = controls.action_slot(id)?;
-                Ok((index, controls.layer.duration(index)))
-            })?;
+            gear.install_with_hints(
+                bank,
+                profile,
+                |id| {
+                    let index = controls.action_slot(id)?;
+                    Ok((index, controls.layer.duration(index)))
+                },
+                self.initial_hints,
+            )?;
         }
         let inspect = super::equipment::InspectParts::prepare(&gear)?;
         self.outfit = Some(
@@ -222,6 +237,9 @@ impl Preview {
                 .ok_or("Missing clothing surface")?
                 .outfit(source, gear)?,
         );
+        // Hints were consumed by the new generation. The warm entries are
+        // reusable, without pinning a startup prediction indefinitely.
+        self.prefetch_held([None; 2]);
         Ok(inspect)
     }
     pub(crate) fn action_duration(&self, action: &str) -> Result<u32> {
@@ -318,9 +336,7 @@ impl Preview {
         if o.gear.active.held == loadout.held && !restart {
             return Ok(true);
         }
-        let selected = loadout
-            .held
-            .and_then(|(_, k)| o.gear.models.iter().position(|m| m.kind == k));
+        let selected = loadout.held.and_then(|(_, k)| o.gear.model_index(k));
         if let Some(control) = &mut self.controls {
             if let Some(i) = selected {
                 let model = &o.gear.models[i];
@@ -499,6 +515,7 @@ impl Preview {
         Ok(Some(Self {
             mesh,
             outfit: None,
+            initial_hints: [None; 2],
             viewmodel,
             viewmodel_frames: 0,
             first_track,
