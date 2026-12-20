@@ -126,11 +126,14 @@ impl Inventory {
         }
         item.place = self.auto_place(item.kind)?;
         if let Some(i) = index {
-            self.items[i] = item;
+            // Entry into a personal page is ordered by pickup, even if a
+            // proximity query projected this item into the list earlier.
+            // Replacement after consumption depends on this stable order.
+            self.items.remove(i);
         } else {
             self.distant.remove(&id);
-            self.items.push(item);
         }
+        self.items.push(item);
         Ok(())
     }
 }

@@ -496,6 +496,53 @@ mod tests {
         assert_eq!(demo.player.position[0], 31.);
     }
     #[test]
+    fn pickup_order_and_consumed_replacement_ignore_projection_history() {
+        use crate::inventory::Action;
+        let sim = Simulator::new(1).unwrap();
+        let mut baseline = None;
+        for project in [false, true] {
+            let mut game = session();
+            let state = &mut game.actor.state;
+            let older = state.spawn_ground(0, 13, 20, 0).unwrap();
+            let first = state.spawn_ground(1, 13, 100, 0).unwrap();
+            if project {
+                assert!(state.refresh_nearby(|_| true).unwrap());
+            }
+            for id in [first, older] {
+                game.actor
+                    .apply(game.actor.state.revision(), Action::Pickup(id), false)
+                    .unwrap()
+                    .unwrap();
+            }
+            for tick in 1..=433 {
+                game.step(
+                    &sim,
+                    tick,
+                    Command {
+                        slot: (tick == 1).then_some(2),
+                        primary: (61..=65).contains(&tick),
+                        ..Default::default()
+                    },
+                    &Scene::default(),
+                )
+                .unwrap();
+            }
+            let chosen = game.actor.quick.iter().nth(2).unwrap().unwrap();
+            let result = (
+                game.snapshot(),
+                chosen,
+                game.actor.state.item(chosen).unwrap().quality,
+            );
+            assert_eq!(chosen, first);
+            assert_eq!(result.2, 100);
+            if let Some(expected) = &baseline {
+                assert_eq!(expected, &result);
+            }
+            baseline = Some(result);
+        }
+    }
+
+    #[test]
     fn opening_nearby_only_invalidates_the_local_drag() {
         use crate::inventory::{Action, Place};
         let sim = Simulator::new(1).unwrap();
