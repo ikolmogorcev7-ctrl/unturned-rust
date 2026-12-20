@@ -18,25 +18,20 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-081"
+        "CONTENT-082"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-081.md",
-        "docs/agents/agent-2/content081/checks.json",
-        "crates/client/src/character_capture/held_parts.rs",
-        "crates/client/src/character_capture/held_parts/cache/tests.rs",
-        "crates/client/src/character_capture/held_parts/cache.rs",
-        "crates/client/src/character_capture/held_parts/geometry.rs",
-        "crates/client/src/character_capture/held_parts/load.rs",
-        "crates/client/src/character_capture/held_parts/manifest.rs",
-        "crates/client/src/character_capture/held_parts/sample.rs",
-        "crates/client/src/character_capture/held_parts/tests.rs",
-        "crates/client/src/character_capture/held_parts/install.rs",
-        "crates/client/src/character_capture/held_parts/install/tests.rs",
-        "crates/client/src/character_capture/equipment/motion.rs",
+        "docs/agents/agent-2/CONTENT-082.md",
+        "docs/agents/agent-2/content082/checks.json",
+        "crates/client/src/character_capture/equipment.rs",
         "crates/client/src/character_capture/equipment/residency.rs",
-        "crates/client/src/character_capture/equipment/residency/tests.rs"
+        "crates/client/src/character_capture/equipment/residency/tests.rs",
+        "crates/client/src/character_capture/held_parts/sample.rs",
+        "crates/client/src/character_capture/world.rs",
+        "crates/client/src/dashboard.rs",
+        "crates/client/src/dashboard/portrait.rs",
+        "crates/client/src/dashboard/portrait/residency.rs"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",

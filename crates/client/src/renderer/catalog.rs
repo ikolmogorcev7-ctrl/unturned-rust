@@ -77,6 +77,7 @@ pub(super) struct Stream {
     reads: u64,
     evictions: u64,
     completed: u64,
+    requests: [Option<u16>; 3],
     poses: [Option<(u16, Mat4)>; 3],
     draws: [std::cell::Cell<u64>; 3],
 }
@@ -113,6 +114,7 @@ impl Stream {
             reads: 0,
             evictions: 0,
             completed: 0,
+            requests: [None; 3],
             poses: [None; 3],
             draws: Default::default(),
         })
@@ -128,7 +130,7 @@ impl Stream {
         self.wanted.ids.clear();
         self.wanted.set.clear();
         self.wanted.bytes = 0;
-        for (id, _) in self.poses.into_iter().flatten() {
+        for id in self.requests.into_iter().flatten() {
             self.request(id)
         }
         if let Some(plan) = &r.overlay_plan {
@@ -383,8 +385,17 @@ impl Renderer {
         Some(self.pages.as_ref()?.live.get(&id)?.shape.clone())
     }
     pub(crate) fn page_poses(&mut self, poses: [Option<(u16, Mat4)>; 3]) {
+        self.page_pose_requests(poses.map(|v| v.map(|(id, _)| id)), poses);
+    }
+    /// A requested mesh can be prefetched before its joint pose is available.
+    pub(crate) fn page_pose_requests(
+        &mut self,
+        requests: [Option<u16>; 3],
+        poses: [Option<(u16, Mat4)>; 3],
+    ) {
         if let Some(p) = self.pages.as_mut() {
-            p.poses = poses
+            p.requests = requests;
+            p.poses = poses;
         }
     }
     pub(super) fn sync_pages(&mut self) -> Result<()> {
