@@ -701,6 +701,7 @@ struct Buffer {
     device: ash::Device,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     payload: usize,
     logical: usize,
     allocation: u64,
@@ -765,6 +766,7 @@ impl Buffer {
             device: ctx.device.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             payload,
             logical,
             allocation: 0,
@@ -864,12 +866,14 @@ impl Buffer {
                 )
                 .into());
             }
-            owner.memory = owner.device.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(kind),
-                None,
-            )?;
+            let info = vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(kind);
+            owner.charge = Some(
+                ctx.ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
+            owner.memory = owner.device.allocate_memory(&info, None)?;
             owner.allocation = req.size;
             owner.coherent = props.memory_types[kind as usize]
                 .property_flags

@@ -35,6 +35,7 @@ pub(super) struct Instances {
     device: ash::Device,
     pub buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     slots: usize,
     mapped: Cell<Option<NonNull<u8>>>,
 }
@@ -46,6 +47,7 @@ impl Instances {
             device: ctx.device.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             slots,
             mapped: Cell::new(None),
         };
@@ -65,6 +67,10 @@ impl Instances {
             let info = vk::MemoryAllocateInfo::default()
                 .allocation_size(req.size)
                 .memory_type_index(ctx.memory_type(req.memory_type_bits, flags)?);
+            owner.charge = Some(
+                ctx.ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
             owner.memory = ctx.device.allocate_memory(&info, None)?;
             ctx.device
                 .bind_buffer_memory(owner.buffer, owner.memory, 0)?;

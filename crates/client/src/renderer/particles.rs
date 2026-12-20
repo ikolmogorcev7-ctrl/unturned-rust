@@ -16,6 +16,8 @@ pub(super) struct ParticleGpu {
     // Drop descriptors before the image view to which they refer.
     draw: Option<ParticleDraw>,
     stream: ParticleStream,
+    // Field order keeps the reservation until the stream has freed its memory.
+    _charge: super::allocations::Charge,
     image: Textures,
     totals: Submitted,
 }
@@ -39,39 +41,70 @@ impl Renderer {
     }
 
     pub(crate) fn install_particles(&mut self, bank: Option<&ParticleBank>) -> Result<()> {
-        if self.particles.is_some() {
-            self.finish_character()?;
-        }
+        super::submission::FrameGuard::check(&self.submission_failed)?;
         let Some(bank) = bank else {
-            self.particles = None;
-            return Ok(());
+            return self.replace_particles(None);
         };
         // Image + staging. Staging is freed before the stream is created.
         // Old owners remain in the live count until the entire swap succeeds.
         self.allocation_room(2)?;
         let image = Textures::particle(&self.ctx, bank.size(), bank.rgba())?;
         let ctx = &self.ctx;
+        let mut charge = None;
         // SAFETY: this renderer owns the device through idle and destruction.
         // The memory selector uses the physical device from the same context.
         let stream = unsafe {
             ParticleStream::new(&ctx.device, |req, flags| {
                 self.allocation_room(image.live_memory_allocation_count() + 1)?;
-                ctx.memory_type(req.memory_type_bits, flags)
+                let index = ctx.memory_type(req.memory_type_bits, flags)?;
+                charge = Some(ctx.ledger.reserve(index, req.size)?);
+                Ok(index)
             })?
         };
         let mut candidate = ParticleGpu {
             draw: None,
             stream,
+            _charge: charge.ok_or("Missing particle stream allocation")?,
             image,
             totals: Submitted::default(),
         };
         candidate.recreate(&ctx.device, self.render_pass)?;
-        self.particles = Some(candidate);
+        self.replace_particles(Some(candidate))
+    }
+
+    fn replace_particles(&mut self, next: Option<ParticleGpu>) -> Result<()> {
+        if let Some(old) = self.particles.take() {
+            if self.particles_used {
+                // Publication is atomic. Even a rejected retirement must put
+                // the in-flight owner back before we return the error.
+                if let Err((err, old)) = self.retired_particles.push(self.last_submit, old) {
+                    self.particles = Some(old);
+                    return Err(err.into());
+                }
+            } else {
+                // SAFETY: this bank has no outstanding graphics submission.
+                // Its texture upload was completed before it became current.
+                unsafe {
+                    old.release_completed();
+                }
+            }
+        }
+        self.particles = next;
+        self.particles_used = false;
         Ok(())
     }
 }
 
 impl ParticleGpu {
+    /// # Safety
+    /// The bank must have no outstanding use, or the device must be lost.
+    pub(super) unsafe fn release_completed(mut self) {
+        // SAFETY: the owner is consumed and the last use is complete. The
+        // draw and stream fields are destroyed before their texture.
+        unsafe {
+            self.image.mark_complete();
+        }
+    }
     pub(super) fn note_ground(&mut self, quads: usize) {
         if quads > 0 {
             self.totals.ground.draws += 1;

@@ -759,6 +759,7 @@ pub(super) struct MaterialGpu {
     device: ash::Device,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     memory_allocation_bytes: u64,
     index_offset: u64,
     pub resources: Vec<Textures>,
@@ -902,6 +903,7 @@ impl MaterialGpu {
             device: ctx.device.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             memory_allocation_bytes: 0,
             index_offset: plan.stats.vertex_bytes,
             resources: Vec::new(),
@@ -939,16 +941,17 @@ impl MaterialGpu {
                 None,
             )?;
             let req = d.get_buffer_memory_requirements(gpu.buffer);
-            gpu.memory = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(ctx.memory_type(
-                        req.memory_type_bits,
-                        vk::MemoryPropertyFlags::HOST_VISIBLE
-                            | vk::MemoryPropertyFlags::HOST_COHERENT,
-                    )?),
-                None,
-            )?;
+            let info = vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(ctx.memory_type(
+                    req.memory_type_bits,
+                    vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+                )?);
+            gpu.charge = Some(
+                ctx.ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
+            gpu.memory = d.allocate_memory(&info, None)?;
             gpu.memory_allocation_bytes = req.size;
             d.bind_buffer_memory(gpu.buffer, gpu.memory, 0)?;
             let mapped = d.map_memory(gpu.memory, 0, size, vk::MemoryMapFlags::empty())?;

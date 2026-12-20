@@ -47,6 +47,7 @@ pub(super) struct LightGpu {
     device: ash::Device,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     memory_allocation_bytes: u64,
     pool: vk::DescriptorPool,
     pub layout: vk::DescriptorSetLayout,
@@ -111,6 +112,7 @@ impl LightGpu {
             device: ctx.device.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             memory_allocation_bytes: 0,
             pool: vk::DescriptorPool::null(),
             layout: vk::DescriptorSetLayout::null(),
@@ -132,16 +134,17 @@ impl LightGpu {
                 None,
             )?;
             let requirements = device.get_buffer_memory_requirements(light.buffer);
-            light.memory = device.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(requirements.size)
-                    .memory_type_index(ctx.memory_type(
-                        requirements.memory_type_bits,
-                        vk::MemoryPropertyFlags::HOST_VISIBLE
-                            | vk::MemoryPropertyFlags::HOST_COHERENT,
-                    )?),
-                None,
-            )?;
+            let info = vk::MemoryAllocateInfo::default()
+                .allocation_size(requirements.size)
+                .memory_type_index(ctx.memory_type(
+                    requirements.memory_type_bits,
+                    vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
+                )?);
+            light.charge = Some(
+                ctx.ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
+            light.memory = device.allocate_memory(&info, None)?;
             light.memory_allocation_bytes = requirements.size;
             device.bind_buffer_memory(light.buffer, light.memory, 0)?;
             let mapped =

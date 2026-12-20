@@ -275,6 +275,7 @@ struct DeviceContext {
     transfer: Option<(vk::Queue, u32)>,
     timeline: bool,
     programs: Programs,
+    ledger: allocations::Ledger,
     transfers: std::cell::Cell<TransferStats>,
     #[cfg(test)]
     requested_api: u32,
@@ -336,7 +337,7 @@ impl Drop for DeviceContext {
 }
 
 impl DeviceContext {
-    fn new(window: &Window, validation: bool) -> Result<Self> {
+    fn new(window: &Window, validation: bool, memory_limit: Option<u64>) -> Result<Self> {
         // SAFETY: Vulkan calls below use live handles, initialized create structures, and no borrowed allocations outlive the calls.
         unsafe {
             let entry = Entry::load().map_err(|e| format!("Vulkan loader unavailable: {e}"))?;
@@ -439,6 +440,13 @@ impl DeviceContext {
             let (physical, family, storage_buffer_class) =
                 selected.ok_or("No Vulkan GPU supports graphics and presentation on one queue")?;
             let props = base.instance.get_physical_device_properties(physical);
+            let ledger = allocations::Ledger::new(
+                &base
+                    .instance
+                    .get_physical_device_memory_properties(physical),
+                props.limits.max_memory_allocation_count,
+                memory_limit,
+            )?;
             let core = api.min(props.api_version);
             let mut timeline_features = vk::PhysicalDeviceTimelineSemaphoreFeatures::default();
             if core >= vk::API_VERSION_1_2 {
@@ -509,6 +517,7 @@ impl DeviceContext {
                 transfer,
                 timeline,
                 programs,
+                ledger,
                 transfers: Default::default(),
                 #[cfg(test)]
                 requested_api: api,
@@ -589,6 +598,7 @@ pub struct Renderer {
     present_mode: vk::PresentModeKHR,
     readback: vk::Buffer,
     readback_memory: vk::DeviceMemory,
+    readback_charge: Option<allocations::Charge>,
     extent: vk::Extent2D,
     views: Vec<vk::ImageView>,
     framebuffers: Vec<vk::Framebuffer>,
@@ -598,6 +608,11 @@ pub struct Renderer {
     outline: vk::Pipeline,
     ground: Option<Box<ground::GroundGpu>>,
     particles: Option<particles::ParticleGpu>,
+    // Single graphics fence. A bank installed after submission has no last
+    // use yet and may be replaced repeatedly without growing this queue.
+    retired_particles: allocations::Retire<particles::ParticleGpu>,
+    last_submit: u64,
+    particles_used: bool,
     bodies_pipeline: vk::Pipeline,
     ground_pipeline: vk::Pipeline,
     ground_mask: vk::Pipeline,
@@ -617,9 +632,11 @@ pub struct Renderer {
     fence: vk::Fence,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    charge: Option<allocations::Charge>,
     depth: vk::Image,
     depth_format: vk::Format,
     depth_memory: vk::DeviceMemory,
+    depth_charge: Option<allocations::Charge>,
     depth_view: vk::ImageView,
     uploaded_static_revision: Option<u64>,
     upload_stats: UploadStats,
@@ -642,6 +659,7 @@ pub struct Renderer {
 
 #[derive(Default)]
 struct TextureInit<'a> {
+    memory_limit: Option<u64>,
     material: Option<materials::Plan<'a>>,
     encoding: TextureEncoding,
     #[cfg(test)]
@@ -657,6 +675,26 @@ impl Renderer {
         scene: Option<&native_assets::cache::SceneCache>,
         gpu_timing: bool,
     ) -> Result<Self> {
+        Self::with_budget(
+            window,
+            validation,
+            capture_enabled,
+            uncapped,
+            scene,
+            gpu_timing,
+            None,
+        )
+    }
+
+    pub(crate) fn with_budget(
+        window: &Window,
+        validation: bool,
+        capture_enabled: bool,
+        uncapped: bool,
+        scene: Option<&native_assets::cache::SceneCache>,
+        gpu_timing: bool,
+        memory_limit: Option<u64>,
+    ) -> Result<Self> {
         Self::new_internal(
             window,
             validation,
@@ -664,7 +702,10 @@ impl Renderer {
             uncapped,
             scene,
             gpu_timing,
-            TextureInit::default(),
+            TextureInit {
+                memory_limit,
+                ..TextureInit::default()
+            },
         )
     }
 
@@ -781,6 +822,7 @@ impl Renderer {
             false,
             TextureInit {
                 material: None,
+                memory_limit: None,
                 encoding,
                 probe_lod,
             },
@@ -829,7 +871,7 @@ impl Renderer {
         gpu_timing: bool,
         texture_init: TextureInit<'_>,
     ) -> Result<Self> {
-        let ctx = DeviceContext::new(window, validation)?;
+        let ctx = DeviceContext::new(window, validation, texture_init.memory_limit)?;
         let mut r = Self {
             ctx,
             swapchain: vk::SwapchainKHR::null(),
@@ -840,6 +882,7 @@ impl Renderer {
             present_mode: vk::PresentModeKHR::FIFO,
             readback: vk::Buffer::null(),
             readback_memory: vk::DeviceMemory::null(),
+            readback_charge: None,
             extent: vk::Extent2D::default(),
             views: vec![],
             framebuffers: vec![],
@@ -849,6 +892,9 @@ impl Renderer {
             outline: vk::Pipeline::null(),
             ground: None,
             particles: None,
+            retired_particles: allocations::Retire::new(1)?,
+            last_submit: 0,
+            particles_used: false,
             bodies_pipeline: vk::Pipeline::null(),
             ground_pipeline: vk::Pipeline::null(),
             ground_mask: vk::Pipeline::null(),
@@ -868,9 +914,11 @@ impl Renderer {
             fence: vk::Fence::null(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             depth: vk::Image::null(),
             depth_format: vk::Format::UNDEFINED,
             depth_memory: vk::DeviceMemory::null(),
+            depth_charge: None,
             depth_view: vk::ImageView::null(),
             uploaded_static_revision: None,
             upload_stats: UploadStats::default(),
@@ -925,12 +973,15 @@ impl Renderer {
                     req.memory_type_bits,
                     vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
                 )?;
-                r.memory = d.allocate_memory(
-                    &vk::MemoryAllocateInfo::default()
-                        .allocation_size(req.size)
-                        .memory_type_index(kind),
-                    None,
-                )?;
+                let info = vk::MemoryAllocateInfo::default()
+                    .allocation_size(req.size)
+                    .memory_type_index(kind);
+                r.charge = Some(
+                    r.ctx
+                        .ledger
+                        .reserve(info.memory_type_index, info.allocation_size)?,
+                );
+                r.memory = d.allocate_memory(&info, None)?;
                 d.bind_buffer_memory(r.buffer, r.memory, 0)?;
             }
         }
@@ -1118,6 +1169,12 @@ impl Renderer {
                 .device
                 .wait_for_fences(&[self.fence], true, u64::MAX)?;
         }
+        self.retired_particles.complete(self.last_submit, |bank| {
+            // SAFETY: this renderer uses a single graphics fence. The wait
+            // above covers the last submitted use, including retired banks.
+            unsafe { bank.release_completed() }
+        })?;
+        self.particles_used = false;
         if let Some(gpu) = &mut self.character {
             gpu.note_completion();
         }
@@ -1322,6 +1379,9 @@ impl Renderer {
                 .map_or(0, culling::Visibility::scratch_bytes),
         )
     }
+    pub(crate) fn allocation_ledger(&self) -> allocations::Ledger {
+        self.ctx.ledger.clone()
+    }
     pub fn texture_stats(&self) -> TextureStats {
         self.textures
             .as_ref()
@@ -1406,6 +1466,9 @@ impl Renderer {
         // SAFETY: wait-idle makes swapchain resources unused before destroying/replacing them.
         unsafe {
             self.ctx.device.device_wait_idle()?;
+            self.retired_particles
+                .complete(self.last_submit, |bank| bank.release_completed())?;
+            self.particles_used = false;
             if let Some(gpu) = &mut self.character {
                 gpu.note_completion();
             }
@@ -1538,16 +1601,19 @@ impl Renderer {
                 )?;
                 let requirements = d.get_buffer_memory_requirements(self.readback);
                 self.allocation_room(1)?;
-                self.readback_memory = d.allocate_memory(
-                    &vk::MemoryAllocateInfo::default()
-                        .allocation_size(requirements.size)
-                        .memory_type_index(self.ctx.memory_type(
-                            requirements.memory_type_bits,
-                            vk::MemoryPropertyFlags::HOST_VISIBLE
-                                | vk::MemoryPropertyFlags::HOST_COHERENT,
-                        )?),
-                    None,
-                )?;
+                let info = vk::MemoryAllocateInfo::default()
+                    .allocation_size(requirements.size)
+                    .memory_type_index(self.ctx.memory_type(
+                        requirements.memory_type_bits,
+                        vk::MemoryPropertyFlags::HOST_VISIBLE
+                            | vk::MemoryPropertyFlags::HOST_COHERENT,
+                    )?);
+                self.readback_charge = Some(
+                    self.ctx
+                        .ledger
+                        .reserve(info.memory_type_index, info.allocation_size)?,
+                );
+                self.readback_memory = d.allocate_memory(&info, None)?;
                 d.bind_buffer_memory(self.readback, self.readback_memory, 0)?;
             }
             let depth_format = [vk::Format::D32_SFLOAT, vk::Format::D16_UNORM]
@@ -1579,15 +1645,18 @@ impl Renderer {
             )?;
             let req = d.get_image_memory_requirements(self.depth);
             self.allocation_room(1)?;
-            self.depth_memory = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(self.ctx.memory_type(
-                        req.memory_type_bits,
-                        vk::MemoryPropertyFlags::DEVICE_LOCAL,
-                    )?),
-                None,
-            )?;
+            let info = vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(
+                    self.ctx
+                        .memory_type(req.memory_type_bits, vk::MemoryPropertyFlags::DEVICE_LOCAL)?,
+                );
+            self.depth_charge = Some(
+                self.ctx
+                    .ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
+            self.depth_memory = d.allocate_memory(&info, None)?;
             d.bind_image_memory(self.depth, self.depth_memory, 0)?;
             self.depth_view = d.create_image_view(
                 &vk::ImageViewCreateInfo::default()
@@ -2073,6 +2142,9 @@ impl Renderer {
             let start = self.track_waits.then(std::time::Instant::now);
             d.wait_for_fences(&[self.fence], true, u64::MAX)?;
             let fence = start.map(|t| t.elapsed());
+            self.retired_particles
+                .complete(self.last_submit, |bank| bank.release_completed())?;
+            self.particles_used = false;
             if let Some(gpu) = &mut self.character {
                 gpu.note_completion();
             }
@@ -2470,8 +2542,14 @@ impl Renderer {
                 .wait_dst_stage_mask(&stages)
                 .command_buffers(&commands)
                 .signal_semaphores(&signal);
+            let serial = self
+                .last_submit
+                .checked_add(1)
+                .ok_or("Graphics submission serial exhausted")?;
             d.reset_fences(&[self.fence])?;
             d.queue_submit(self.ctx.queue, &[submit], self.fence)?;
+            self.last_submit = serial;
+            self.particles_used = self.particles.is_some();
             if let Some(gpu) = &mut self.particles {
                 gpu.note_ground(ground_count);
             }
@@ -2667,6 +2745,7 @@ impl Renderer {
             d.destroy_buffer(self.readback, None);
             self.readback = vk::Buffer::null();
             d.free_memory(self.readback_memory, None);
+            self.readback_charge.take();
             self.readback_memory = vk::DeviceMemory::null();
             for fb in self.framebuffers.drain(..) {
                 d.destroy_framebuffer(fb, None);
@@ -2690,6 +2769,7 @@ impl Renderer {
             d.destroy_image(self.depth, None);
             self.depth = vk::Image::null();
             d.free_memory(self.depth_memory, None);
+            self.depth_charge.take();
             self.depth_memory = vk::DeviceMemory::null();
             for view in self.views.drain(..) {
                 d.destroy_image_view(view, None);
@@ -2708,6 +2788,8 @@ impl Drop for Renderer {
         // SAFETY: children are destroyed after idle and before the device; command buffers are freed with the pool.
         unsafe {
             character::idle_before_cleanup(self.ctx.device.device_wait_idle());
+            self.retired_particles
+                .drain_after_idle(|bank| bank.release_completed());
             self.character.take();
             self.particles.take();
             self.destroy_swapchain();
@@ -2718,6 +2800,7 @@ impl Drop for Renderer {
             let d = &self.ctx.device;
             d.destroy_buffer(self.buffer, None);
             d.free_memory(self.memory, None);
+            self.charge.take();
             d.destroy_semaphore(self.acquire, None);
             d.destroy_fence(self.fence, None);
             d.destroy_command_pool(self.pool, None);

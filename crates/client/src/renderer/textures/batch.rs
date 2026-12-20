@@ -54,7 +54,7 @@ impl<'a> Batch<'a> {
                 budget_bytes: bytes.checked_add(1 << 20).ok_or("Staging size overflow")?,
                 available_allocations: 1,
             };
-            Uploads::new(&ctx.device, &mem, &limits, config)?
+            Uploads::new(&ctx.device, &mem, &limits, config, &ctx.ledger)?
         };
         Ok(Self {
             ctx,

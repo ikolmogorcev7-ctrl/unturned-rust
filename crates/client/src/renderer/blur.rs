@@ -21,6 +21,7 @@ pub(super) struct Background {
     pub(super) framebuffer: vk::Framebuffer,
     image: vk::Image,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     view: vk::ImageView,
     sampler: vk::Sampler,
     descriptor_layout: vk::DescriptorSetLayout,
@@ -106,6 +107,7 @@ impl Background {
             framebuffer: vk::Framebuffer::null(),
             image: vk::Image::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             view: vk::ImageView::null(),
             sampler: vk::Sampler::null(),
             descriptor_layout: vk::DescriptorSetLayout::null(),
@@ -135,15 +137,16 @@ impl Background {
                 None,
             )?;
             let req = d.get_image_memory_requirements(bg.image);
-            bg.memory = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(ctx.memory_type(
-                        req.memory_type_bits,
-                        vk::MemoryPropertyFlags::DEVICE_LOCAL,
-                    )?),
-                None,
-            )?;
+            let info = vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(
+                    ctx.memory_type(req.memory_type_bits, vk::MemoryPropertyFlags::DEVICE_LOCAL)?,
+                );
+            bg.charge = Some(
+                ctx.ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
+            bg.memory = d.allocate_memory(&info, None)?;
             d.bind_image_memory(bg.image, bg.memory, 0)?;
             bg.view = d.create_image_view(
                 &vk::ImageViewCreateInfo::default()

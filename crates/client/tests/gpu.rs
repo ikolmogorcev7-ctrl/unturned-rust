@@ -25,6 +25,8 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
             "--player-smoke",
             "--validation",
             "--gpu-timing",
+            "--gpu-memory-mib",
+            "512",
             "--workers",
             "2",
             "--recreate-at-frame",
@@ -86,6 +88,21 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
         report["swapchain_builds"].as_u64().unwrap() >= 2,
         "GPU probe must exercise swapchain rebuilding"
     );
+    let live = &report["gpu_allocations"];
+    let released = &report["gpu_after_shutdown"];
+    assert_eq!(live["total_limit"], 512 << 20);
+    assert!(live["total"]["current_count"].as_u64().unwrap() > 0);
+    assert!(live["total"]["current_bytes"].as_u64().unwrap() > 0);
+    assert!(live["total"]["peak_bytes"].as_u64().unwrap() <= 512 << 20);
+    assert_eq!(live["total"]["errors"], 0);
+    assert_eq!(released["total"]["current_count"], 0);
+    assert_eq!(released["total"]["current_bytes"], 0);
+    assert_eq!(released["total"]["peak_bytes"], live["total"]["peak_bytes"]);
+    assert!(!released["heaps"].as_array().unwrap().is_empty());
+    for heap in released["heaps"].as_array().unwrap() {
+        assert_eq!(heap["usage"]["current_count"], 0);
+        assert_eq!(heap["usage"]["current_bytes"], 0);
+    }
     let mesh = &report["mesh"];
     assert_eq!(mesh["static_geometry_builds"], 1);
     assert_eq!(

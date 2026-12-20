@@ -107,6 +107,8 @@ fn report_file_matches_stdout_and_confirms_headless_run_did_not_present_frames()
     assert_eq!(report["validation_enabled"], false);
     assert_eq!(report["validation_errors"], 0);
     assert!(report["gpu"].is_null());
+    assert!(report["gpu_allocations"].is_null());
+    assert!(report["gpu_after_shutdown"].is_null());
     assert!(report["average_fps"].is_null());
     assert!(report["p99_frame_ms"].is_null());
     assert_eq!(report["measured_frames"], 0);
@@ -122,6 +124,8 @@ fn report_file_matches_stdout_and_confirms_headless_run_did_not_present_frames()
 fn invalid_cli_inputs_fail_before_starting_a_run() {
     for args in [
         vec!["--headless", "--ticks", "0"],
+        vec!["--headless", "--gpu-memory-mib", "512"],
+        vec!["--headless", "--gpu-memory-mib", "0"],
         vec!["--headless", "--workers", "0"],
         vec!["--headless", "--workers", "65"],
         vec!["--headless", "--frames", "0"],

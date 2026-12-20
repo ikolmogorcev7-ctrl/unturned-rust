@@ -295,7 +295,9 @@ pub(super) struct Textures {
     pool: vk::DescriptorPool,
     image: vk::Image,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     image_allocation_bytes: u64,
+    last_use_complete: bool,
     view: vk::ImageView,
     sampler: vk::Sampler,
     pub stats: TextureStats,
@@ -307,6 +309,12 @@ pub(super) struct Textures {
 }
 
 impl Textures {
+    /// # Safety
+    /// All queue operations using this image must be finished and it may
+    /// never be submitted again before its owner is destroyed.
+    pub(super) unsafe fn mark_complete(&mut self) {
+        self.last_use_complete = true;
+    }
     pub(super) fn allocation_usage(
         &self,
     ) -> std::result::Result<TextureAllocationUsage, AllocationAccountingError> {
@@ -598,7 +606,9 @@ impl Textures {
             pool: vk::DescriptorPool::null(),
             image: vk::Image::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             image_allocation_bytes: 0,
+            last_use_complete: false,
             view: vk::ImageView::null(),
             sampler: vk::Sampler::null(),
             stats: TextureStats {
@@ -652,15 +662,16 @@ impl Textures {
                 None,
             )?;
             let req = d.get_image_memory_requirements(r.image);
-            r.memory = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(ctx.memory_type(
-                        req.memory_type_bits,
-                        vk::MemoryPropertyFlags::DEVICE_LOCAL,
-                    )?),
-                None,
-            )?;
+            let info = vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(
+                    ctx.memory_type(req.memory_type_bits, vk::MemoryPropertyFlags::DEVICE_LOCAL)?,
+                );
+            r.charge = Some(
+                ctx.ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
+            r.memory = d.allocate_memory(&info, None)?;
             r.image_allocation_bytes = req.size;
             d.bind_image_memory(r.image, r.memory, 0)?;
             let range = vk::ImageSubresourceRange::default()
@@ -786,7 +797,9 @@ impl Drop for Textures {
         // all commands first. Published descriptors may be referenced by draws.
         unsafe {
             let d = &self.device;
-            super::character::idle_before_cleanup(d.device_wait_idle());
+            if !self.last_use_complete {
+                super::character::idle_before_cleanup(d.device_wait_idle());
+            }
             d.destroy_descriptor_pool(self.pool, None);
             d.destroy_descriptor_set_layout(self.layout, None);
             d.destroy_sampler(self.sampler, None);

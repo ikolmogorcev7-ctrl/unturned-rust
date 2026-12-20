@@ -21,6 +21,8 @@ struct Report {
     checksum: u64,
     presented_frames: u64,
     gpu: Option<String>,
+    gpu_allocations: Option<renderer::allocations::Snapshot>,
+    gpu_after_shutdown: Option<renderer::allocations::Snapshot>,
     validation_enabled: bool,
     validation_errors: usize,
     capture: Option<PathBuf>,
@@ -104,6 +106,8 @@ struct MeshReport {
 }
 
 pub(super) struct GpuInfo {
+    ledger: renderer::allocations::Ledger,
+    pub(super) before_shutdown: Option<renderer::allocations::Snapshot>,
     name: String,
     present_mode: String,
     width: u32,
@@ -144,6 +148,8 @@ impl GpuInfo {
     pub(super) fn from_renderer(renderer: &Renderer, window: &Window) -> Self {
         let [width, height] = renderer.dimensions();
         Self {
+            ledger: renderer.allocation_ledger(),
+            before_shutdown: None,
             name: renderer.device_name().to_owned(),
             present_mode: format!("{:?}", renderer.present_mode()),
             width,
@@ -210,6 +216,8 @@ pub(super) fn finish(
         checksum: world.checksum(),
         presented_frames: frames,
         gpu: gpu.as_ref().map(|info| info.name.clone()),
+        gpu_allocations: gpu.as_ref().and_then(|i| i.before_shutdown),
+        gpu_after_shutdown: gpu.as_ref().map(|i| i.ledger.snapshot()),
         validation_enabled: args.validation && !args.headless,
         validation_errors: Renderer::validation_errors(),
         capture: args.capture.clone().or_else(|| args.character_png.clone()),

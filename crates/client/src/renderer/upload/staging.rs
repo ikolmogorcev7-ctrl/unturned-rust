@@ -26,6 +26,7 @@ pub(super) struct Staging {
     device: ash::Device,
     pub buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     mapped: Option<NonNull<u8>>,
     pub allocation: u64,
     coherent: bool,
@@ -37,11 +38,13 @@ impl Staging {
         device: &ash::Device,
         props: &vk::PhysicalDeviceMemoryProperties,
         layout: Layout,
+        ledger: &crate::renderer::allocations::Ledger,
     ) -> Result<Self> {
         let mut s = Self {
             device: device.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             mapped: None,
             allocation: 0,
             coherent: false,
@@ -63,6 +66,7 @@ impl Staging {
             let info = vk::MemoryAllocateInfo::default()
                 .allocation_size(req.size)
                 .memory_type_index(index);
+            s.charge = Some(ledger.reserve(info.memory_type_index, info.allocation_size)?);
             s.memory = device.allocate_memory(&info, None)?;
             s.allocation = req.size;
             device.bind_buffer_memory(s.buffer, s.memory, 0)?;

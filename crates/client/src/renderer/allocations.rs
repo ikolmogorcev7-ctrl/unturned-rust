@@ -1,12 +1,5 @@
 //! Per-device reservations for explicit VkDeviceMemory allocations.
 //! Heap sizes are physical bounds, not measurements of available memory.
-#![cfg_attr(
-    not(test),
-    allow(
-        dead_code,
-        reason = "GPU-075: device ownership and driver calls are integrated separately"
-    )
-)]
 
 #[path = "allocations/retire.rs"]
 mod retire;
@@ -14,11 +7,9 @@ mod retire;
 #[path = "allocations/tests.rs"]
 mod tests;
 
-#[cfg_attr(
-    not(test),
-    allow(unused_imports, reason = "Public to renderer owners at integration")
-)]
-pub(crate) use retire::{Retire, RetireError};
+pub(crate) use retire::Retire;
+#[cfg(test)]
+pub(crate) use retire::RetireError;
 
 use ash::vk;
 use serde::{Serialize, Serializer};

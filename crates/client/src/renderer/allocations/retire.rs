@@ -8,6 +8,7 @@ pub(crate) enum RetireError {
     Full,
     Stale,
     OutOfOrder,
+    #[cfg(test)]
     Overflow,
     Closed,
 }
@@ -51,6 +52,7 @@ impl<T> Retire<T> {
     pub(crate) fn len(&self) -> usize {
         self.pending.len()
     }
+    #[cfg(test)]
     pub(crate) fn completed(&self) -> u64 {
         self.completed
     }
@@ -80,6 +82,7 @@ impl<T> Retire<T> {
 
     /// For callers deriving a submission number from a known base. No
     /// wrapping and no implicit assumption about frames in flight.
+    #[cfg(test)]
     pub(crate) fn push_after(
         &mut self,
         base: u64,

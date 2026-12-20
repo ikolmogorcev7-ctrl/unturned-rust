@@ -337,6 +337,9 @@ struct Args {
     /// Require Khronos Vulkan validation layer and fail on validation errors.
     #[arg(long)]
     validation: bool,
+    /// Optional cap on all live explicit Vulkan allocations, including staging, in MiB.
+    #[arg(long, conflicts_with_all = ["headless","character_capture_cache","character_cpu_cache","audio_bank_test","audio_self_test"], value_parser = clap::value_parser!(u32).range(1..))]
+    gpu_memory_mib: Option<u32>,
     /// Measure GPU render commands with timestamp queries. Profiling gates
     /// acquisition at the top of the pipeline to exclude image-wait time.
     #[arg(long, conflicts_with = "headless")]
@@ -891,13 +894,14 @@ impl ApplicationHandler for App {
             self.fail(event_loop, error);
             return;
         }
-        match Renderer::new(
+        match Renderer::with_budget(
             &window,
             self.args.validation,
             self.args.capture.is_some() || self.args.character_png.is_some(),
             self.args.uncapped,
             self.imported_scene.as_ref(),
             self.args.gpu_timing,
+            self.args.gpu_memory_mib.map(|mib| u64::from(mib) << 20),
         ) {
             Ok(mut r) => {
                 r.set_workers(self.simulator.executor().clone());
@@ -1467,6 +1471,9 @@ fn run() -> Result<(), Box<dyn Error>> {
         })
         .transpose()?;
     // Drain and destroy Vulkan before publishing the report and any requested PNG.
+    if let (Some(info), Some(renderer)) = (&mut app.gpu, &app.renderer) {
+        info.before_shutdown = Some(renderer.allocation_ledger().snapshot());
+    }
     app.renderer.take();
     let character_world = preview
         .zip(stats)

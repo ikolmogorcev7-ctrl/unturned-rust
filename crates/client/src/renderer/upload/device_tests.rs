@@ -442,9 +442,23 @@ fn probe(context: &Context<'_>, timeline: bool) -> Result<()> {
         available_allocations: remaining,
     };
     let pixels: Vec<u8> = (0..SIZE * COUNT).map(|i| (i * 37 + i / 7) as u8).collect();
+    use super::super::allocations::Ledger;
+    // Force admission failure *after* obtaining the buffer requirements.
+    // The test device must still be usable and no memory charge may escape.
+    let tiny = Ledger::new(&memory, remaining, Some(1))?;
+    // SAFETY: same live queues and device as the actual upload below, no
+    // work has yet been submitted. Dropping the Result covers either path.
+    let denied = unsafe { Uploads::new(d, &memory, &props.limits, config, &tiny) };
+    assert!(denied.is_err());
+    let refused = tiny.snapshot().total;
+    assert_eq!(
+        (refused.current_bytes, refused.peak_count, refused.errors),
+        (0, 0, 1)
+    );
+    let ledger = Ledger::new(&memory, 1, Some(config.budget_bytes))?;
     // SAFETY: this test is the sole queue user. Resources is declared first,
     // so the uploader retires its work before any image or device is dropped.
-    let mut uploader = unsafe { Uploads::new(d, &memory, &props.limits, config)? };
+    let mut uploader = unsafe { Uploads::new(d, &memory, &props.limits, config, &ledger)? };
     let mut tokens = Vec::new();
     for pair in 0..3 {
         if pair == 2 && !uploader.wait(tokens[0], TIMEOUT)? {
@@ -493,7 +507,27 @@ fn probe(context: &Context<'_>, timeline: bool) -> Result<()> {
         "GPU073 {name:?} {:?} driver={} graphics={gfx} transfer={transfer:?} timeline={timeline} {stats:?}",
         props.device_type, props.driver_version
     );
-    drop(uploader);
+    let actual = ledger.snapshot().total;
+    assert_eq!(actual.current_count, 1);
+    assert!(actual.current_bytes >= 800);
+    let mut retired = super::super::allocations::Retire::new(1)?;
+    retired.push(1, uploader).map_err(|(e, _)| e)?;
+    assert_eq!(retired.complete(0, drop)?, 0);
+    assert_eq!(ledger.snapshot().total, actual);
+    assert_eq!(retired.complete(1, drop)?, 1);
+    let after = ledger.snapshot().total;
+    assert_eq!((after.current_count, after.current_bytes), (0, 0));
+    assert_eq!(after.peak_bytes, actual.current_bytes);
+    eprintln!("staging before retirement {actual:?}, after {after:?}");
+    // The same one-allocation budget must be reusable with identical costs.
+    for _ in 0..8 {
+        // SAFETY: previous uploader has been retired and no commands from
+        // these short-lived owners are submitted. Device is still live.
+        let again = unsafe { Uploads::new(d, &memory, &props.limits, config, &ledger)? };
+        assert_eq!(ledger.snapshot().total, actual);
+        drop(again);
+        assert_eq!(ledger.snapshot().total, after);
+    }
     resources.verify(graphics.handle, &pixels)
 }
 

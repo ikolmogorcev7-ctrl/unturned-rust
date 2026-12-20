@@ -15,6 +15,7 @@ pub(crate) struct GroundGpu {
     device: ash::Device,
     buffer: vk::Buffer,
     memory: vk::DeviceMemory,
+    charge: Option<crate::renderer::allocations::Charge>,
     static_bytes: u64,
     textures: Textures,
     light: [f32; 4],
@@ -63,6 +64,7 @@ impl GroundGpu {
             device: d.clone(),
             buffer: vk::Buffer::null(),
             memory: vk::DeviceMemory::null(),
+            charge: None,
             static_bytes,
             textures,
             light,
@@ -85,12 +87,14 @@ impl GroundGpu {
                 req.memory_type_bits,
                 vk::MemoryPropertyFlags::HOST_VISIBLE | vk::MemoryPropertyFlags::HOST_COHERENT,
             )?;
-            owner.memory = d.allocate_memory(
-                &vk::MemoryAllocateInfo::default()
-                    .allocation_size(req.size)
-                    .memory_type_index(kind),
-                None,
-            )?;
+            let info = vk::MemoryAllocateInfo::default()
+                .allocation_size(req.size)
+                .memory_type_index(kind);
+            owner.charge = Some(
+                ctx.ledger
+                    .reserve(info.memory_type_index, info.allocation_size)?,
+            );
+            owner.memory = d.allocate_memory(&info, None)?;
             d.bind_buffer_memory(owner.buffer, owner.memory, 0)?;
             let mut dst = d
                 .map_memory(owner.memory, 0, static_bytes, vk::MemoryMapFlags::empty())?

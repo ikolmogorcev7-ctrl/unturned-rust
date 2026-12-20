@@ -185,6 +185,7 @@ impl Uploads {
         memory: &vk::PhysicalDeviceMemoryProperties,
         limits: &vk::PhysicalDeviceLimits,
         config: Config,
+        ledger: &super::allocations::Ledger,
     ) -> Result<Self> {
         static NEXT: AtomicU64 = AtomicU64::new(1);
         // Unique across uploaders even after a device is recreated.
@@ -199,7 +200,7 @@ impl Uploads {
         let layout = Layout::new(config, limits)?;
         let mut slots = Vec::new();
         slots.try_reserve_exact(config.slots)?;
-        let staging = Staging::new(device, memory, layout)?;
+        let staging = Staging::new(device, memory, layout, ledger)?;
         for _ in 0..config.slots {
             let mut jobs = Vec::new();
             jobs.try_reserve_exact(plan::MAX_IMAGES)?;
