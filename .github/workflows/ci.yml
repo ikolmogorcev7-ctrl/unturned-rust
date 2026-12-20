@@ -106,6 +106,8 @@ jobs:
         run: cargo clippy --workspace --all-targets --locked -- -D warnings -D clippy::undocumented_unsafe_blocks -D clippy::missing_safety_doc
       - name: Tests
         run: cargo test --workspace --locked
+      - name: Compare deterministic session snapshots across worker counts
+        run: cargo run --quiet --locked -p native-host --example session_soak -- --ticks 300 --boxes 1024 --bodies 1024
       - name: Build native executables
         run: cargo build --locked -p native-client -p native-launcher -p native-assets
       - name: Standalone rules and deterministic checkpoint
