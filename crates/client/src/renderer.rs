@@ -633,7 +633,7 @@ pub struct Renderer {
     #[cfg(test)]
     character_candidate_report: character::CandidateReport,
     gpu_timing: Option<GpuTiming>,
-    #[cfg(test)]
+    visibility: Option<culling::Visibility>,
     culling_stats: culling::DrawStats,
     #[cfg(test)]
     texture_probe_lod: Option<f32>,
@@ -885,7 +885,7 @@ impl Renderer {
             gpu_timing: None,
             track_waits: false,
             completed_waits: None,
-            #[cfg(test)]
+            visibility: None,
             culling_stats: culling::DrawStats::default(),
             #[cfg(test)]
             texture_probe_lod: texture_init.probe_lod,
@@ -1306,6 +1306,19 @@ impl Renderer {
             textures: self.ctx.transfers.get(),
             ..self.upload_stats
         }
+    }
+    /// The caller shares its simulation pool. Without scratch storage we keep
+    /// the conservative serial path, including the same primitive order.
+    pub(crate) fn set_workers(&mut self, pool: native_engine::Workers) {
+        self.visibility = culling::Visibility::new(pool).ok();
+    }
+    pub(crate) fn visibility_stats(&self) -> (culling::DrawStats, usize) {
+        (
+            self.culling_stats,
+            self.visibility
+                .as_ref()
+                .map_or(0, culling::Visibility::scratch_bytes),
+        )
     }
     pub fn texture_stats(&self) -> TextureStats {
         self.textures
@@ -2266,16 +2279,20 @@ impl Renderer {
                         0,
                     );
                 }
-                let _stats = culling::for_each_object_draw(
-                    geometry,
-                    view_projection,
-                    culling_enabled,
-                    |range| d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0),
-                );
-                #[cfg(test)]
-                {
-                    self.culling_stats = _stats;
-                }
+                let emit = |range: std::ops::Range<u32>| {
+                    d.cmd_draw(self.command, range.end - range.start, 1, range.start, 0)
+                };
+                self.culling_stats = match &mut self.visibility {
+                    Some(v) => {
+                        v.for_each_object_draw(geometry, view_projection, culling_enabled, emit)
+                    }
+                    None => culling::for_each_object_draw(
+                        geometry,
+                        view_projection,
+                        culling_enabled,
+                        emit,
+                    ),
+                };
                 if let Some(ground) = &self.ground {
                     ground.record(self, false);
                 }

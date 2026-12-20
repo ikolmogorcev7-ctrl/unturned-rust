@@ -4,23 +4,14 @@ use crate::scene::SceneGeometry;
 use glam::{DMat4, Mat4};
 use std::ops::Range;
 
-// GPU-074 is staged independently of DeviceContext and renderer call sites.
 #[allow(
     dead_code,
     reason = "LOD metadata is supplied by the caller when available"
 )]
 #[path = "culling/levels.rs"]
 pub(crate) mod levels;
-#[allow(
-    dead_code,
-    reason = "GPU-074 renderer integration is staged separately"
-)]
 #[path = "culling/visibility.rs"]
 mod visibility;
-#[allow(
-    unused_imports,
-    reason = "GPU-074 renderer integration is staged separately"
-)]
 pub(crate) use visibility::Visibility;
 #[cfg(test)]
 #[path = "culling/tests.rs"]
@@ -112,10 +103,7 @@ impl Frustum {
 
 /// Per-frame static submission counts, including the uncullable terrain in
 /// vertices/draw_calls. Empty instance ranges and dynamic bodies are excluded.
-/// Main/report wiring is owned by Agent1; the GPU QA harness reads these locally.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-#[cfg_attr(test, derive(serde::Serialize))]
-#[cfg_attr(not(test), allow(dead_code))]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub(crate) struct DrawStats {
     pub submitted_objects: usize,
     pub culled_objects: usize,

@@ -87,6 +87,8 @@ impl From<&SceneCache> for SceneReport {
 
 #[derive(Clone, Copy, Default, serde::Serialize)]
 struct MeshReport {
+    last_static_draw: renderer::culling::DrawStats,
+    visibility_scratch_bytes: usize,
     scene_maps: u64,
     skipped_maps: u64,
     textures: renderer::TransferStats,
@@ -119,7 +121,10 @@ impl GpuInfo {
     ) {
         self.forced_swapchain_recreation = forced;
         let uploads = r.upload_stats();
+        let (last_static_draw, visibility_scratch_bytes) = r.visibility_stats();
         self.mesh = MeshReport {
+            last_static_draw,
+            visibility_scratch_bytes,
             scene_maps: uploads.scene_maps,
             skipped_maps: uploads.skipped_maps,
             textures: uploads.textures,

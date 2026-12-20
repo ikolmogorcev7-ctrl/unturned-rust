@@ -900,6 +900,7 @@ impl ApplicationHandler for App {
             self.args.gpu_timing,
         ) {
             Ok(mut r) => {
+                r.set_workers(self.simulator.executor().clone());
                 if let Some(mut models) = self.dashboard.take_models() {
                     models.light =
                         match self.args.character_light.map(|l| l.for_yaw(0.)).transpose() {
