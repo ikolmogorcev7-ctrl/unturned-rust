@@ -41,8 +41,12 @@ fn source(item: &HeldItem, view: View) -> Result<Source<'_>> {
 
 impl Pins {
     pub(super) fn install(&self, profile: &Path, held: &HeldBank) -> Result<Steam> {
+        self.install_at(&profile.with_file_name("held").join("particles"), held)
+    }
+
+    pub(super) fn install_at(&self, root: &Path, held: &HeldBank) -> Result<Steam> {
         let bank = ParticleBank::load(Some(Bundle {
-            root: &profile.with_file_name("held").join("particles"),
+            root,
             json_sha256: &self.json_sha256,
             rgba_sha256: &self.rgba_sha256,
         }))?
@@ -97,6 +101,23 @@ pub(super) struct Steam {
 }
 
 impl Steam {
+    pub(super) fn attach_if_needed(
+        &mut self,
+        item: &HeldItem,
+    ) -> std::result::Result<(), crate::held_parts::Error> {
+        if self.active.is_none()
+            && item.particle_anchor().is_some()
+            && self.select(Some(item)).is_err()
+        {
+            // A partial set of emitter keys must not survive the failure.
+            self.emitters.clear();
+            return Err(crate::held_parts::Error::Invalid(
+                "held emitter attachment failed",
+            ));
+        }
+        Ok(())
+    }
+
     fn select(&mut self, item: Option<&HeldItem>) -> Result<()> {
         self.count = 0;
         self.portrait_count = 0;
@@ -214,10 +235,16 @@ impl Gear {
         &mut self,
         held: Option<(ItemId, DefinitionId)>,
     ) -> Result<()> {
-        if let Some(steam) = &mut self.particles
-            && held != self.active.held
-        {
-            steam.select(held.and_then(|(_, id)| self.motion.as_ref()?.bank.item(id)))?;
+        if held != self.active.held {
+            // An instance can change while the definition remains the same.
+            self.clear_particles()?;
+        }
+        Ok(())
+    }
+
+    pub(super) fn clear_particles(&mut self) -> Result<()> {
+        if let Some(steam) = &mut self.particles {
+            steam.select(None)?;
         }
         Ok(())
     }

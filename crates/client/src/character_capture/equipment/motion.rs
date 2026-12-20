@@ -153,26 +153,14 @@ impl Motion {
         Ok(self.bank.sample(kind, Action::Rest, 0., out)?)
     }
 
-    pub(super) fn sample(
-        &self,
-        model: &mut Model,
-        phase: Option<(usize, f32)>,
-    ) -> Result<crate::held_parts::HeldPose> {
-        let item = self.bank.item(model.kind).ok_or("Missing moving item")?;
-        let (role, tick) = if let Some((slot, time)) = phase {
-            (
-                *self
-                    .slots
-                    .get(&(model.kind, slot))
-                    .ok_or("Unbound moving item action")?,
-                f64::from(time),
-            )
-        } else {
-            (Action::Rest, 0.)
-        };
-        // Same model positions feed the portrait, viewmodel and third person.
-        // Overwrite from rest each time, never multiply last frame's result.
-        Ok(item.sample_pose(role, tick, &mut model.shape.vertices)?)
+    pub(super) fn into_stream(self, profile: &Path, hash: String) -> super::residency::Residency {
+        // Inspection and upload no longer borrow the installation bank.
+        drop(self.bank);
+        super::residency::Residency::open(
+            profile.with_file_name("held").join("held.json"),
+            hash,
+            self.slots,
+        )
     }
 }
 
