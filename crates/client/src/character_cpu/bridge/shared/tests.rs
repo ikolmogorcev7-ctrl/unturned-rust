@@ -240,12 +240,23 @@ fn failed_reload_keeps_published_pose_and_can_retry() {
     let rev = mesh.revision().unwrap();
     let phase = mesh.overlay_phase();
     let cost = owner.stats().bytes;
-    let mut small = Cache::new(cost - 1);
+    let staging = owner.stats().staging_peak;
+    let mut small = Cache::with_staging(cost - 1, staging);
     assert!(
         mesh.install_overlays_cached(&cache, &rows, &masks, &mut small)
             .is_err()
     );
     assert_eq!(small.stats().bytes, 0);
+    assert_eq!(small.stats().prepares, 1);
+    // Fitting the retained pose is independent of being able to decode it.
+    let mut transient = Cache::with_staging(cost, staging - 1);
+    assert!(
+        mesh.install_overlays_cached(&cache, &rows, &masks, &mut transient)
+            .unwrap_err()
+            .contains("staging")
+    );
+    assert_eq!(transient.stats().prepares, 0);
+    assert_eq!(transient.stats().bytes, 0);
     let mut broken = file.clone();
     broken[0] ^= 1;
     fs::write(&path, &broken).unwrap();
@@ -287,8 +298,11 @@ fn failed_reload_keeps_published_pose_and_can_retry() {
             .is_err()
     );
     fs::write(&path, &file).unwrap();
-    mesh.install_overlays_cached(&cache, &rows, &masks, &mut Cache::new(cost))
+    let mut exact = Cache::with_staging(cost, staging);
+    mesh.install_overlays_cached(&cache, &rows, &masks, &mut exact)
         .unwrap();
+    assert_eq!(exact.stats().bytes, cost);
+    assert_eq!(exact.stats().staging_peak, staging);
 }
 
 #[test]

@@ -3,6 +3,7 @@
 //!
 //! Wire format: NATPCM01, u32-LE JSON length, compact JSON, contiguous f32-LE.
 //! Metadata describes byte offsets; no JSON floating-point PCM arrays are used.
+mod selection;
 use super::SourceFile;
 use crate::{import_map::is_link, source_io::plain_directory};
 use serde::{
@@ -139,6 +140,24 @@ impl AudioBank {
     }
 
     pub fn load(path: &Path) -> Result<Self> {
+        let (metadata, samples) = Self::load_parts(path, None)?;
+        Ok(Self { metadata, samples })
+    }
+
+    /// Validate the complete file, then retain only the clips reachable through
+    /// aliases used by a fixed scene. A silent scene may have zero clips, so
+    /// this playback-only view cannot be saved as a standalone bank.
+    pub fn load_for_surfaces(
+        path: &Path,
+        uses: impl Fn(&str) -> bool,
+    ) -> Result<(BankMetadata, Box<[f32]>)> {
+        Self::load_parts(path, Some(&uses))
+    }
+
+    fn load_parts(
+        path: &Path,
+        uses: Option<&dyn Fn(&str) -> bool>,
+    ) -> Result<(BankMetadata, Box<[f32]>)> {
         let input = checked_file_path(path, true)?;
         let mut file = fs::File::open(&input).map_err(text_error)?;
         let before = file.metadata().map_err(text_error)?;
@@ -164,7 +183,8 @@ impl AudioBank {
         json.try_reserve_exact(metadata_len).map_err(text_error)?;
         json.resize(metadata_len, 0);
         file.read_exact(&mut json).map_err(text_error)?;
-        let metadata: BankMetadata = serde_json::from_slice(&json).map_err(text_error)?;
+        let mut metadata: BankMetadata = serde_json::from_slice(&json).map_err(text_error)?;
+        drop(json);
         let pcm_bytes = validate_metadata(&metadata)?;
         let payload_start = HEADER_BYTES + metadata_len as u64;
         if before.len() != payload_start + pcm_bytes as u64 {
@@ -173,26 +193,41 @@ impl AudioBank {
         // The first pass checks every payload hash and sample using stack
         // buffers, before reserving any f32 PCM array from external metadata.
         validate_stream(&metadata, &mut file)?;
-        file.seek(SeekFrom::Start(payload_start))
-            .map_err(text_error)?;
-        let sample_count = pcm_bytes / 4;
+        metadata_json(&metadata)?;
+        let ranges = if let Some(uses) = uses {
+            selection::select(&mut metadata, uses)?
+        } else {
+            std::iter::once(0..pcm_bytes as u64).collect()
+        };
+        let sample_count = ranges
+            .iter()
+            .map(|r| ((r.end - r.start) / 4) as usize)
+            .sum();
         let mut samples = Vec::new();
         samples
             .try_reserve_exact(sample_count)
             .map_err(text_error)?;
         let mut bytes = [0; 65536];
-        let mut remaining = pcm_bytes;
-        while remaining != 0 {
-            let count = remaining.min(bytes.len());
-            file.read_exact(&mut bytes[..count]).map_err(text_error)?;
-            samples.extend(
-                bytes[..count]
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .map(|sample| f32::from_le_bytes([sample[0], sample[1], sample[2], sample[3]])),
-            );
-            remaining -= count;
+        for range in ranges {
+            file.seek(SeekFrom::Start(payload_start + range.start))
+                .map_err(text_error)?;
+            let mut remaining = (range.end - range.start) as usize;
+            while remaining != 0 {
+                let count = remaining.min(bytes.len());
+                file.read_exact(&mut bytes[..count]).map_err(text_error)?;
+                samples.extend(
+                    bytes[..count]
+                        .as_chunks::<4>()
+                        .0
+                        .iter()
+                        .map(|sample| f32::from_le_bytes(*sample)),
+                );
+                remaining -= count;
+            }
+        }
+        if uses.is_some() {
+            file.seek(SeekFrom::Start(before.len()))
+                .map_err(text_error)?;
         }
         let mut tail = [0; 1];
         if file.read(&mut tail).map_err(text_error)? != 0 {
@@ -205,7 +240,9 @@ impl AudioBank {
         checked_file_path(&input, true)?;
         // Rechecking hashes also catches same-length modification between the
         // streaming preflight and the retained-payload read.
-        Self::new(metadata, samples)
+        validate_samples(&metadata, &samples)?;
+        compact_metadata(&mut metadata);
+        Ok((metadata, samples.into_boxed_slice()))
     }
 
     /// Atomic create-new publication. The selected parent must already exist.
@@ -645,6 +682,48 @@ mod tests {
             },
             samples,
         )
+    }
+
+    #[test]
+    fn selected_audio_retains_aliases_repeats_and_nulls_but_rejects_bad_unused_pcm() {
+        let (mut meta, mut samples) = fixture();
+        for i in 1..5 {
+            let mut c = meta.clips[0].clone();
+            c.id = format!("clip{i}");
+            let part = [i as f32, -0., 0., 1.];
+            c.pcm_sha256 = pcm_sha256(&part);
+            c.pcm_offset = samples.len() as u64 * 4;
+            meta.clips.push(c);
+            samples.extend(part);
+        }
+        meta.definitions[0].clips = vec![Some(4), None, Some(1), Some(2), Some(4)];
+        meta.surfaces[0].unity_names.push("Floor".into());
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("bank.bin");
+        AudioBank::new(meta, samples)
+            .unwrap()
+            .save_new(&path)
+            .unwrap();
+        let (meta, pcm) = AudioBank::load_for_surfaces(&path, |s| s == "Floor").unwrap();
+        assert_eq!(
+            meta.definitions[0].clips,
+            [Some(2), None, Some(0), Some(1), Some(2)]
+        );
+        assert_eq!(meta.clips[2].pcm_offset, 32);
+        assert_eq!(pcm.len(), 12);
+        assert_eq!([pcm[0], pcm[4], pcm[8]], [1., 2., 4.]);
+        assert_eq!(pcm[1].to_bits(), (-0f32).to_bits());
+        let (empty, pcm) = AudioBank::load_for_surfaces(&path, |_| false).unwrap();
+        assert!(empty.clips.is_empty() && empty.surfaces.is_empty() && pcm.is_empty());
+        let mut bytes = fs::read(&path).unwrap();
+        let first = bytes.len() - 80;
+        bytes[first] ^= 1;
+        fs::write(&path, bytes).unwrap();
+        assert!(
+            AudioBank::load_for_surfaces(&path, |s| s == "Floor")
+                .unwrap_err()
+                .contains("hash")
+        );
     }
 
     #[test]

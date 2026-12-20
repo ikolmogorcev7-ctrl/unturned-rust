@@ -99,7 +99,7 @@ fn regional_replay_binds_index_and_preserves_a_boundary_crossing() {
             ..Default::default()
         };
         j.record(cmd).unwrap();
-        let tile = scene(Some(&mut loader), &game).unwrap();
+        let tile = scene(Some(&mut loader), &game, cmd).unwrap();
         game.step(&pool, tick, cmd, &tile).unwrap();
     }
     assert!(game.snapshot().position[0] < 0.);
@@ -118,4 +118,70 @@ fn regional_replay_binds_index_and_preserves_a_boundary_crossing() {
     bytes.push(b' ');
     fs::write(&path, bytes).unwrap();
     assert!(Journal::restore_with_regions(&save, rules, &pool, Some(&path)).is_err());
+}
+
+#[test]
+fn respawn_across_regions_streams_before_the_tick_and_replays() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = write_map(dir.path());
+    let rules =
+        include_str!("../../tests/fixtures/rules.json").replace("\"food\": 3", "\"virus\": 100");
+    let rules = rules.as_bytes();
+    let mut game = Session::new(World::demo(9, 0), &Scenario::load(rules).unwrap()).unwrap();
+    let mut loader = Stream::open(&path, game.world().obstacles.clone()).unwrap();
+    let mut journal = Journal::new(game.world(), rules)
+        .unwrap()
+        .with_stream(&loader)
+        .unwrap();
+    let pool = Simulator::new(1).unwrap();
+    for tick in 1..=20000 {
+        let dead = game.snapshot().vitals.health == 0;
+        let cmd = if dead {
+            assert!(game.snapshot().position[0] < 0.);
+            Command {
+                respawn: true,
+                ..Default::default()
+            }
+        } else {
+            Command {
+                axes: if tick <= 64 { [-1000, 0] } else { [0, 0] },
+                slot: (tick == 1).then_some(2),
+                primary: (61..=65).contains(&tick),
+                ..Default::default()
+            }
+        };
+        journal.record(cmd).unwrap();
+        let tile = scene(Some(&mut loader), &game, cmd).unwrap();
+        if dead {
+            assert_eq!(tile.regions.unwrap().center().x, 32);
+        }
+        game.step(&pool, tick, cmd, &tile).unwrap();
+        if dead {
+            assert_eq!(game.snapshot().vitals.health, 100);
+            let cmd = Command::default();
+            journal.record(cmd).unwrap();
+            game.step(
+                &pool,
+                tick + 1,
+                cmd,
+                &scene(Some(&mut loader), &game, cmd).unwrap(),
+            )
+            .unwrap();
+            let save = dir.path().join("respawn.save");
+            let mut writer = Writer::default();
+            journal.submit(save.clone(), &mut writer).unwrap();
+            writer.finish().unwrap();
+            let (_, restored, _) = Journal::restore_with_regions(
+                &save,
+                rules,
+                &Simulator::new(4).unwrap(),
+                Some(&path),
+            )
+            .unwrap();
+            assert_eq!(game.snapshot(), restored.snapshot());
+            assert_eq!(game.world(), restored.world());
+            return;
+        }
+    }
+    panic!("expected death after infection");
 }

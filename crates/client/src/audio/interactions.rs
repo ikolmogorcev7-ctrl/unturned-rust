@@ -13,7 +13,7 @@ use std::{collections::BTreeMap, path::Path};
 mod stream;
 
 pub(super) const MAX_BYTES: usize = 40 * 1024 * 1024;
-const MAX_CLIPS: usize = 128;
+const MAX_CLIPS: usize = native_assets::cache::audio::MAX_CLIPS;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Cue {
@@ -105,6 +105,7 @@ impl Sounds {
         )?;
         let data: Manifest =
             serde_json::from_slice(&json).map_err(|e| format!("Item audio: {e}"))?;
+        drop(json);
         let key = parse_generation(&data.pcm_sha256)?;
         let (file, len) = open_regular(&path.with_file_name("interactions.pcm"), "item PCM")?;
         stream::read(data, file, len, key, offset)

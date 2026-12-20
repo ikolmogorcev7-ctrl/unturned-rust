@@ -125,3 +125,64 @@ fn local_item_audio() {
         bytes.len() / 4
     );
 }
+
+#[test]
+#[ignore = "local movement bank and item PCM"]
+fn local_item_audio_remaps_scene_slots_and_keeps_mixer_output() {
+    let movement = PathBuf::from(env::var_os("NATIVE_MOVEMENT_BANK").unwrap());
+    let items = PathBuf::from(env::var_os("NATIVE_ITEM_SOUNDS").unwrap());
+    let hash = env::var("NATIVE_ITEM_SHA256").unwrap();
+    let item = Some((items.as_path(), hash.as_str()));
+    let (mut reference, full) = Playback::prepare(&movement, 42, item).unwrap();
+    let names = ["tile", "CONCRETE", "wood_static"];
+    let parts = AudioBank::load_for_surfaces(&movement, |s| {
+        names.iter().any(|name| name.eq_ignore_ascii_case(s))
+    })
+    .unwrap();
+    let (mut scene, subset) = Playback::prepare_parts(parts, 42, item).unwrap();
+    assert!(scene.pcm_bytes < reference.pcm_bytes && scene.clips < reference.clips);
+    let mut a = Mixer::new(full, 48000).unwrap();
+    let mut b = Mixer::new(subset, 48000).unwrap();
+    let render = |mix: &mut Mixer, router: &mut Playback, i: usize| {
+        let kind = [
+            MotionSoundKind::FootstepWalk,
+            MotionSoundKind::FootstepRun,
+            MotionSoundKind::Land,
+        ][i % 3];
+        let event = MotionSoundEvent {
+            kind,
+            gain: 0.2,
+            position: [0.; 3],
+            min_distance: 1.,
+            max_distance: 32.,
+        };
+        let name = names[(i / 3) % 3];
+        assert!(
+            router
+                .router
+                .dispatch(event, Some(name), [0.; 3], |p| mix.apply(Command::Play(p)))
+        );
+        let sounds = router.sounds.as_mut().unwrap();
+        sounds.dispatch(
+            Event {
+                kind: 13,
+                cue: Cue::Inventory,
+            },
+            Vec3::ZERO,
+            Vec3::ZERO,
+            |p| mix.apply(Command::Play(p)),
+        );
+        assert_eq!(sounds.stats.scheduled, (i + 1) as u64);
+    };
+    let mut audible = 0;
+    for i in 0..90 {
+        render(&mut a, &mut reference, i);
+        render(&mut b, &mut scene, i);
+        for _ in 0..4096 {
+            let frame = a.next_stereo();
+            assert_eq!(frame.map(f32::to_bits), b.next_stereo().map(f32::to_bits));
+            audible += usize::from(frame != [0.; 2]);
+        }
+    }
+    assert!(audible > 0);
+}

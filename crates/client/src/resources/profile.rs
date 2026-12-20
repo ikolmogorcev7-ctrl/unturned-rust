@@ -154,7 +154,7 @@ fn four_kinds() {
                 direct_time += start.elapsed();
                 let start = Instant::now();
                 let cached = cache
-                    .get_or_insert_with(&registry, key, |e| {
+                    .get_or_insert_with(&registry, key, 2 * entry.bytes, |e| {
                         ranges += 1;
                         range(&root, e)
                     })
@@ -179,7 +179,9 @@ fn four_kinds() {
                 direct_time += start.elapsed();
                 let start = Instant::now();
                 let cached = cache
-                    .get_or_load(&registry, key, &root, 64 * 1024, |b| inspect(key.kind, b))
+                    .get_or_load(&registry, key, &root, 64 * 1024, entry.bytes, |b| {
+                        inspect(key.kind, b)
+                    })
                     .unwrap();
                 cache_time += start.elapsed();
                 assert_eq!(direct, cached);

@@ -156,7 +156,30 @@ impl Playback {
         seed: u64,
         interactions: Option<(&Path, &str)>,
     ) -> Result<Self, String> {
-        let (mut playback, bank) = Self::prepare(path, seed, interactions)?;
+        Self::open(Self::prepare(path, seed, interactions)?)
+    }
+
+    pub(crate) fn load_scene(
+        path: &Path,
+        seed: u64,
+        interactions: Option<(&Path, &str)>,
+        contacts: Option<&super::contacts::ContactWorld>,
+        fixed: Option<&str>,
+    ) -> Result<Self, String> {
+        // Ladders override both the contact material and --audio-surface.
+        let names = contacts
+            .into_iter()
+            .flat_map(|c| c.materials())
+            .chain(fixed)
+            .chain(["Tile"])
+            .collect::<std::collections::BTreeSet<_>>();
+        let parts = AudioBank::load_for_surfaces(path, |alias| {
+            names.iter().any(|name| name.eq_ignore_ascii_case(alias))
+        })?;
+        Self::open(Self::prepare_parts(parts, seed, interactions)?)
+    }
+
+    fn open((mut playback, bank): (Self, Arc<ClipBank>)) -> Result<Self, String> {
         match NativeAudio::start(bank) {
             Ok(output) => playback.output = Some(output),
             Err(error) => playback.startup_error = Some(error),
@@ -169,8 +192,13 @@ impl Playback {
         seed: u64,
         interactions: Option<(&Path, &str)>,
     ) -> Result<(Self, Arc<ClipBank>), String> {
-        let bank = AudioBank::load(path)?;
-        let (metadata, samples) = bank.into_parts();
+        Self::prepare_parts(AudioBank::load(path)?.into_parts(), seed, interactions)
+    }
+    fn prepare_parts(
+        (metadata, samples): (BankMetadata, Box<[f32]>),
+        seed: u64,
+        interactions: Option<(&Path, &str)>,
+    ) -> Result<(Self, Arc<ClipBank>), String> {
         let samples = Arc::new(super::mixer::SampleBank(samples));
         let BankMetadata {
             clips,

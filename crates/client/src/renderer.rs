@@ -315,6 +315,7 @@ struct DeviceContext {
     timeline: bool,
     programs: Programs,
     ledger: allocations::Ledger,
+    budget_monitor: Option<allocations::Monitor>,
     transfers: std::cell::Cell<TransferStats>,
     frame_slots: usize,
     pending_upload: std::cell::RefCell<Option<(upload::Uploads, upload::Token)>>,
@@ -549,13 +550,18 @@ impl DeviceContext {
                             adapter_rank(props.device_type, local, api.min(props.api_version));
                         if best.is_none_or(|old| rank > old) {
                             best = Some(rank);
-                            selected = Some((physical, i as u32, storage_buffer_class));
+                            let budget = api.min(props.api_version) >= vk::API_VERSION_1_1
+                                && exts.iter().any(|e| {
+                                    CStr::from_ptr(e.extension_name.as_ptr())
+                                        == ash::ext::memory_budget::NAME
+                                });
+                            selected = Some((physical, i as u32, storage_buffer_class, budget));
                         }
                         break;
                     }
                 }
             }
-            let (physical, family, storage_buffer_class) =
+            let (physical, family, storage_buffer_class, budget) =
                 selected.ok_or("No Vulkan GPU supports graphics and presentation on one queue")?;
             let props = base.instance.get_physical_device_properties(physical);
             let ledger = allocations::Ledger::new(
@@ -592,6 +598,9 @@ impl DeviceContext {
                 );
             }
             let mut extensions = vec![ash::khr::swapchain::NAME.as_ptr()];
+            if budget {
+                extensions.push(ash::ext::memory_budget::NAME.as_ptr());
+            }
             if storage_buffer_class {
                 extensions.push(ash::khr::storage_buffer_storage_class::NAME.as_ptr());
             }
@@ -609,6 +618,8 @@ impl DeviceContext {
             let device = base.instance.create_device(physical, &info, None)?;
             let transfer = transfer.map(|f| (device.get_device_queue(f, 0), f));
             let queue = device.get_device_queue(family, 0);
+            let budget_monitor =
+                budget.then(|| allocations::Monitor::start(&base.instance, physical, &ledger));
             let swap_api = ash::khr::swapchain::Device::new(&base.instance, &device);
             let texture_anisotropy = if anisotropy_enabled {
                 props.limits.max_sampler_anisotropy.clamp(1., 8.)
@@ -636,6 +647,7 @@ impl DeviceContext {
                 timeline,
                 programs,
                 ledger,
+                budget_monitor,
                 transfers: Default::default(),
                 frame_slots: 1,
                 pending_upload: Default::default(),
@@ -1495,6 +1507,12 @@ impl Renderer {
                 .map_or(0, culling::Visibility::scratch_bytes),
         )
     }
+    pub(crate) fn update_budget(&mut self, force: bool) {
+        let ctx = &mut self.ctx;
+        if let Some(monitor) = &mut ctx.budget_monitor {
+            monitor.refresh(&ctx.base.instance, ctx.physical, &ctx.ledger, force);
+        }
+    }
     pub(crate) fn allocation_ledger(&self) -> allocations::Ledger {
         self.ctx.ledger.clone()
     }
@@ -1575,6 +1593,7 @@ impl Renderer {
     }
 
     pub fn recreate(&mut self, window: &Window) -> Result<()> {
+        self.update_budget(true);
         submission::FrameGuard::check(&self.submission_failed)?;
         let size = window.inner_size();
         if size.width == 0 || size.height == 0 {
@@ -2172,6 +2191,7 @@ impl Renderer {
                 geometry.is_some(),
             )?;
         }
+        self.update_budget(false);
         let character_frame = character_input.and_then(CharacterInput::frame);
         submission::FrameGuard::check(&self.submission_failed)?;
         let checked_vp = if let Some(input) = character_input {

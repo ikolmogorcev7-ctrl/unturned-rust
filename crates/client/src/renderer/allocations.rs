@@ -27,6 +27,7 @@ pub(crate) enum Error {
     CountLimit,
     TotalLimit,
     HeapLimit,
+    DriverBudget,
 }
 
 impl fmt::Display for Error {
@@ -70,6 +71,40 @@ pub(crate) struct Heap {
     pub size: u64,
     pub device_local: bool,
     pub usage: Usage,
+    /// Absent when VK_EXT_memory_budget is unavailable. The estimates belong
+    /// to the last driver query, even on a post-destruction ledger snapshot.
+    pub driver: Option<DriverBudget>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub(crate) struct DriverBudget {
+    pub budget_bytes: u64,
+    pub usage_bytes: u64,
+    pub available_bytes: u64,
+    pub peak_observed_usage_bytes: u64,
+    pub min_observed_available_bytes: u64,
+    pub samples: u64,
+    #[serde(skip)]
+    charged_at_query: u64,
+}
+
+impl Heap {
+    fn observe(&mut self, budget: u64, usage: u64) {
+        let available = budget.saturating_sub(usage);
+        self.driver = Some(DriverBudget {
+            budget_bytes: budget,
+            usage_bytes: usage,
+            available_bytes: available,
+            peak_observed_usage_bytes: self
+                .driver
+                .map_or(usage, |p| usage.max(p.peak_observed_usage_bytes)),
+            min_observed_available_bytes: self
+                .driver
+                .map_or(available, |p| available.min(p.min_observed_available_bytes)),
+            samples: self.driver.map_or(1, |p| p.samples.saturating_add(1)),
+            charged_at_query: self.usage.current_bytes,
+        });
+    }
 }
 
 /// Heap index is the Vulkan heap index. Keep unused array entries private
@@ -128,6 +163,14 @@ impl Snapshot {
             return Err(Error::HeapLimit);
         }
 
+        // The driver already includes resident allocations. Charge only
+        // the growth since the query and never spend a projected release.
+        if target.driver.is_some_and(|d| {
+            d.available_bytes == 0
+                || usage.current_bytes.saturating_sub(d.charged_at_query) > d.available_bytes
+        }) {
+            return Err(Error::DriverBudget);
+        }
         // Both totals, including peaks, are committed together.
         target.usage = usage;
         self.total = total;
@@ -180,6 +223,7 @@ impl Ledger {
                 size: h.size,
                 device_local: h.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL),
                 usage: Usage::default(),
+                driver: None,
             };
         }
         let mut heap_for_type = [0; vk::MAX_MEMORY_TYPES];
@@ -199,6 +243,13 @@ impl Ledger {
                 heaps,
             }),
         })))
+    }
+
+    fn observe(&self, estimate: &vk::PhysicalDeviceMemoryBudgetPropertiesEXT<'_>) {
+        let mut state = self.0.lock();
+        for i in 0..state.heaps.len {
+            state.heaps.entries[i].observe(estimate.heap_budget[i], estimate.heap_usage[i]);
+        }
     }
 
     /// Reserve the actual allocationSize immediately before allocation.
@@ -255,5 +306,45 @@ impl Drop for Charge {
         let mut state = self.device.lock();
         state.heaps.entries[self.heap].usage.release(self.size);
         state.total.release(self.size);
+    }
+}
+
+/// Owned by the render thread. No Vulkan handles escape into the shared
+/// allocation ledger, which remains readable after instance destruction.
+pub(super) struct Monitor {
+    last: std::time::Instant,
+}
+impl Monitor {
+    pub(super) fn start(
+        instance: &ash::Instance,
+        physical: vk::PhysicalDevice,
+        ledger: &Ledger,
+    ) -> Self {
+        Self::sample(instance, physical, ledger);
+        Self {
+            last: std::time::Instant::now(),
+        }
+    }
+    fn sample(instance: &ash::Instance, physical: vk::PhysicalDevice, ledger: &Ledger) {
+        let mut budget = vk::PhysicalDeviceMemoryBudgetPropertiesEXT::default();
+        let mut info = vk::PhysicalDeviceMemoryProperties2::default().push_next(&mut budget);
+        // SAFETY: created only for a live physical device on the same instance
+        // with core >= 1.1 and VK_EXT_memory_budget. The chain is stack-local.
+        unsafe {
+            instance.get_physical_device_memory_properties2(physical, &mut info);
+        }
+        ledger.observe(&budget);
+    }
+    pub(super) fn refresh(
+        &mut self,
+        instance: &ash::Instance,
+        physical: vk::PhysicalDevice,
+        ledger: &Ledger,
+        force: bool,
+    ) {
+        if force || self.last.elapsed() >= std::time::Duration::from_secs(1) {
+            Self::sample(instance, physical, ledger);
+            self.last = std::time::Instant::now();
+        }
     }
 }

@@ -10,7 +10,7 @@ pub enum StanceProbe {
 
 impl StanceProbe {
     pub fn desired(self, tick: u64, move_ticks: u64) -> PlayerStance {
-        if tick < 30 || (120..150).contains(&tick) || tick >= move_ticks + 30 {
+        if tick < 30 || (120..150).contains(&tick) || tick >= move_ticks.saturating_add(30) {
             PlayerStance::Stand
         } else {
             match self {
@@ -30,6 +30,27 @@ mod tests {
     use super::*;
     use crate::{Args, KeyCode};
     use clap::Parser;
+
+    #[test]
+    fn prolonged_traversal_is_not_capped_at_sixty_thousand_ticks() {
+        let args = Args::try_parse_from([
+            "client",
+            "--frames",
+            "1100000",
+            "--player-smoke",
+            "--smoke-move-ticks",
+            "1050000",
+        ])
+        .unwrap();
+        assert!(StanceProbe::moving(
+            1_000_001,
+            args.smoke_move_ticks.unwrap()
+        ));
+        assert_eq!(
+            StanceProbe::Prone.desired(1_000_001, u64::MAX),
+            PlayerStance::Prone
+        );
+    }
 
     #[test]
     fn smoke_never_accepts_live_stance_or_camera_keys() {

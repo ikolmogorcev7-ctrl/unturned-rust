@@ -166,7 +166,7 @@ impl Journal {
             .map_err(|_| invalid("invalid state"))?;
         for run in &journal.runs {
             for _ in 0..run.count {
-                let scene = regions::scene(stream.as_mut(), &session)?;
+                let scene = regions::scene(stream.as_mut(), &session, run.command)?;
                 session
                     .step(sim, session.world().tick + 1, run.command, &scene)
                     .map_err(|_| invalid("invalid replay"))?;

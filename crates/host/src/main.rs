@@ -103,7 +103,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         if let Some(j) = &mut journal {
             j.record(cmd)?;
         }
-        let scene = regions::scene(stream.as_mut(), &game)?;
+        let scene = regions::scene(stream.as_mut(), &game, cmd)?;
         game.step(&sim, now + 1, cmd, &scene)
             .map_err(|e| format!("Tick rejected {e:?}"))?;
         if let Some(net) = &endpoint

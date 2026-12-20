@@ -102,7 +102,7 @@ pub(super) fn prepare<T: Send + Sync + 'static>(
         let bytes = read_input(
             &row.file.path,
             &row.id,
-            limit.min(remaining),
+            limit.min(remaining).min(owner.stats().staging_budget),
             row.file.sha256,
         )?;
         if bytes.starts_with(clip::packed::MAGIC) != packed {
@@ -126,7 +126,11 @@ pub(super) fn prepare<T: Send + Sync + 'static>(
                 .sha256
                 .unwrap_or_else(|| Sha256::digest(&bytes).into()),
         }])?;
-        let gesture = owner.get_or_insert_with(&registry, key, |_| {
+        // Fixed workspace for the bounded tracks, nodes and binding tables.
+        // Packed keys have the same size as their wire records. Keep room
+        // for the original input and two expanded key arrays during binding.
+        let reservation = bytes.capacity() + 2 * limit + 128 * 1024;
+        let gesture = owner.get_or_insert_with(&registry, key, reservation, |_| {
             let fade = match row.role {
                 OverlayRole::Gesture(Some(h)) => Some(h.fade_ticks),
                 _ => None,

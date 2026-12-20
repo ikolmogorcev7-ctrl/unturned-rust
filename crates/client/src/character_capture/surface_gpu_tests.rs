@@ -10,6 +10,7 @@ mod portrait_steam;
 mod reference;
 mod selection;
 mod steam;
+mod switching;
 
 use crate::renderer::{
     CharacterHandle, CharacterMeshInput, CharacterPlan, CharacterSurfaceInput, Renderer,

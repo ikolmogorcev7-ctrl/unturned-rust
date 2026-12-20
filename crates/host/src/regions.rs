@@ -233,13 +233,17 @@ impl Drop for Stream {
     }
 }
 
-pub fn scene<'a>(stream: Option<&'a mut Stream>, game: &Session) -> io::Result<Scene<'a>> {
+pub fn scene<'a>(
+    stream: Option<&'a mut Stream>,
+    game: &Session,
+    command: native_engine::simulation::Command,
+) -> io::Result<Scene<'a>> {
     let Some(s) = stream else {
         return Ok(Scene::default());
     };
-    let frame = game.snapshot();
+    let (position, velocity) = game.region_request(command);
     Ok(Scene {
-        regions: Some(s.prepare(frame.position, frame.velocity)?),
+        regions: Some(s.prepare(position, velocity)?),
         ..Scene::default()
     })
 }

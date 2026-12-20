@@ -2,6 +2,16 @@
 use super::*;
 
 impl Preview {
+    pub(crate) fn check_held_frame(&self, held: Option<(u32, u16)>) -> bool {
+        let gear = &self.outfit.as_ref().unwrap().gear;
+        assert_eq!(gear.active.held, held);
+        assert!(gear.held_error().is_none(), "{:?}", gear.held_error());
+        assert_eq!(
+            gear.draw_slot().is_some(),
+            held.is_some() && gear.held_ready()
+        );
+        gear.held_ready()
+    }
     /// The harness compares a particular tick against a recorded pose. Disk
     /// completion must not advance that tick or perturb the emitter clock.
     pub(crate) fn wait_for_held_probe(&mut self) {

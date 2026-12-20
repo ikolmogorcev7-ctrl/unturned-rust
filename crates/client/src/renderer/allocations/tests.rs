@@ -425,3 +425,38 @@ fn driver_rejection_releases_budget_before_the_next_resize_attempt() {
         assert_eq!(ledger.snapshot().total.peak_bytes, 64);
     }
 }
+
+#[test]
+fn dynamic_budget_counts_residents_once_and_rejects_growth_atomically() {
+    let ledger = Ledger::new(&properties(500, 500), 20, Some(300)).unwrap();
+    let resident = ledger.reserve(0, 100).unwrap();
+    assert!(ledger.snapshot().heaps[0].driver.is_none());
+    let mut budget = vk::PhysicalDeviceMemoryBudgetPropertiesEXT::default();
+    budget.heap_budget[..2].copy_from_slice(&[200, 500]);
+    budget.heap_usage[0] = 170;
+    ledger.observe(&budget);
+    let next = ledger.reserve(1, 30).unwrap();
+    assert_eq!(ledger.reserve(0, 1).unwrap_err(), Error::DriverBudget);
+    assert_eq!(ledger.snapshot().total.peak_bytes, 130);
+    budget.heap_usage[0] = 220;
+    ledger.observe(&budget);
+    drop(next);
+    assert_eq!(ledger.reserve(1, 1).unwrap_err(), Error::DriverBudget);
+    let independent = ledger.reserve(2, 2).unwrap();
+    budget.heap_usage[0] = 100;
+    ledger.observe(&budget);
+    let estimate = ledger.snapshot().heaps[0].driver.unwrap();
+    assert_eq!(
+        (
+            estimate.min_observed_available_bytes,
+            estimate.peak_observed_usage_bytes,
+            estimate.available_bytes,
+            estimate.samples
+        ),
+        (0, 220, 100, 3)
+    );
+    let recovered = ledger.reserve(0, 100).unwrap();
+    assert_eq!(ledger.reserve(2, 99).unwrap_err(), Error::TotalLimit);
+    drop((resident, independent, recovered));
+    assert!(ledger.snapshot().released());
+}

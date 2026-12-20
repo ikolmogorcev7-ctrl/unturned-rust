@@ -1,5 +1,6 @@
 //! Bounded performance summaries and publication of a finished run.
 //! No drawing or gameplay changes take place here.
+mod process;
 use super::{
     Args,
     player_report::PlayerReport,
@@ -22,6 +23,7 @@ struct Report {
     presented_frames: u64,
     input_overflows: u64,
     gpu: Option<String>,
+    process_memory: Option<process::ProcessMemory>,
     gpu_allocations: Option<renderer::allocations::Snapshot>,
     gpu_after_shutdown: Option<renderer::allocations::Snapshot>,
     validation_enabled: bool,
@@ -35,10 +37,10 @@ struct Report {
     presentation: Summary,
     gpu_render: Summary,
     cpu: profiling::CpuReport,
-    measured_frames: usize,
+    measured_frames: u64,
     average_gpu_ms: Option<f64>,
     p99_gpu_ms: Option<f64>,
-    gpu_measured_frames: usize,
+    gpu_measured_frames: u64,
     gpu_timing_requested: bool,
     gpu_timestamp_scope: Option<&'static str>,
     width: u32,
@@ -179,8 +181,8 @@ pub(super) struct RunOutcome<'a> {
     pub(super) frames: u64,
     pub(super) input_overflows: u64,
     pub(super) gpu: Option<GpuInfo>,
-    pub(super) frame_times_ms: &'a [f64],
-    pub(super) gpu_frame_times_ms: &'a [f64],
+    pub(super) frame_times_ms: profiling::Samples,
+    pub(super) gpu_frame_times_ms: profiling::Samples,
     pub(super) cpu: CpuProfile,
     pub(super) player: Option<PlayerReport>,
     pub(super) scene: Option<&'a SceneCache>,
@@ -204,15 +206,10 @@ pub(super) fn finish(
         scene,
         character_world,
     } = outcome;
-    // Inter-present intervals start at frame 2. For longer runs, measure only
-    // frames after the first 30 warmup presentations.
-    let measured = if frames > 30 {
-        &frame_times_ms[29.min(frame_times_ms.len())..]
-    } else {
-        frame_times_ms
-    };
-    let presentation = Summary::measure(measured);
-    let gpu_render = Summary::measure(gpu_frame_times_ms);
+    let presentation = frame_times_ms.finish();
+    let gpu_render = gpu_frame_times_ms.finish();
+    let measured = presentation.count;
+    let gpu_frames = gpu_render.count;
     let mean = presentation.mean_ms;
     let p99_frame_ms = presentation.p99_ms;
     let average_gpu_ms = gpu_render.mean_ms;
@@ -226,6 +223,7 @@ pub(super) fn finish(
         presented_frames: frames,
         input_overflows,
         gpu: gpu.as_ref().map(|info| info.name.clone()),
+        process_memory: process::read(),
         gpu_allocations: gpu.as_ref().and_then(|i| i.before_shutdown),
         gpu_after_shutdown: gpu.as_ref().map(|i| i.ledger.snapshot()),
         validation_enabled: args.validation && !args.headless,
@@ -240,12 +238,12 @@ pub(super) fn finish(
         presentation,
         gpu_render,
         cpu: cpu.finish(),
-        measured_frames: measured.len(),
+        measured_frames: measured,
         average_gpu_ms,
         p99_gpu_ms,
-        gpu_measured_frames: gpu_frame_times_ms.len(),
+        gpu_measured_frames: gpu_frames,
         gpu_timing_requested: args.gpu_timing,
-        gpu_timestamp_scope: (!gpu_frame_times_ms.is_empty())
+        gpu_timestamp_scope: (gpu_frames > 0)
             .then_some("render_commands_excluding_acquire_present_and_capture"),
         width: gpu.as_ref().map_or(0, |info| info.width),
         height: gpu.as_ref().map_or(0, |info| info.height),

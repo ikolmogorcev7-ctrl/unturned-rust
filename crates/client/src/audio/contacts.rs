@@ -229,6 +229,16 @@ impl ContactWorld {
             }
         }
     }
+    /// Closed set of material names the immutable collision scene can return.
+    /// Include the full terrain palette even when terrain is reached via a mesh.
+    pub(super) fn materials(&self) -> impl Iterator<Item = &str> {
+        (0..self.boxes.len())
+            .map(SurfaceToken::Box)
+            .chain((0..self.triangles.len()).map(SurfaceToken::Triangle))
+            .chain((0..self.terrain_counts.len()).map(SurfaceToken::Terrain))
+            .filter_map(|token| self.material_name(token))
+    }
+
     pub(crate) fn report(&self) -> ContactReport {
         // Aggregation/strings happen only for reports, never inside a query.
         let mut selected_materials = BTreeMap::<String, u64>::new();

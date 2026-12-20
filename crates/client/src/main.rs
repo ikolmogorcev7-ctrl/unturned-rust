@@ -325,7 +325,7 @@ struct Args {
     #[arg(long, hide = true, requires = "player_smoke")]
     realtime_player_smoke: bool,
     /// Internal traversal probe; default scripted forward motion lasts 90 ticks.
-    #[arg(long, hide = true, requires = "player_smoke", value_parser = clap::value_parser!(u64).range(1..=60000))]
+    #[arg(long, hide = true, requires = "player_smoke", value_parser = clap::value_parser!(u64).range(1..))]
     smoke_move_ticks: Option<u64>,
     /// Script normal walking instead of holding sprint in a character preview.
     #[arg(long, hide = true, requires_all = ["player_smoke", "character_preview"])]
@@ -439,8 +439,8 @@ struct App {
     resized: bool,
     captured: bool,
     previous_present: Option<Instant>,
-    frame_times_ms: Vec<f64>,
-    gpu_frame_times_ms: Vec<f64>,
+    frame_times_ms: Samples,
+    gpu_frame_times_ms: Samples,
     cpu: CpuProfile,
     geometry: SceneGeometry,
     scene_feed: scene::feed::Feed,
@@ -721,7 +721,7 @@ impl App {
         if let Some(milliseconds) = r.take_gpu_frame_time_ms()
             && self.frames >= 30
         {
-            fps_counter::retain_sample(true, &mut self.gpu_frame_times_ms, milliseconds);
+            self.gpu_frame_times_ms.record(milliseconds);
         }
         if let Some(gpu) = &mut self.gpu {
             gpu.record_frame(r, &self.geometry, self.forced_recreation_done);
@@ -731,14 +731,12 @@ impl App {
             self.captured |= capture.is_some();
             let now = Instant::now();
             self.fps_counter.presented(now);
-            if let Some(previous) = self.previous_present.replace(now) {
-                fps_counter::retain_sample(
-                    self.args.frames.is_some()
-                        || self.args.report.is_some()
-                        || self.args.gpu_timing,
-                    &mut self.frame_times_ms,
-                    (now - previous).as_secs_f64() * 1000.,
-                );
+            if let Some(previous) = self.previous_present.replace(now)
+                && (self.args.frames.is_some()
+                    || self.args.report.is_some()
+                    || self.args.gpu_timing)
+            {
+                self.frame_times_ms.presented(self.frames, now - previous);
             }
         }
         self.resized = outcome.needs_recreate;
@@ -1210,12 +1208,14 @@ fn run() -> Result<(), Box<dyn Error>> {
         .audio_bank
         .as_deref()
         .map(|path| {
-            audio::Playback::load(
+            audio::Playback::load_scene(
                 path,
                 42,
                 args.item_audio
                     .as_deref()
                     .zip(args.item_audio_sha256.as_deref()),
+                contacts.as_ref(),
+                args.audio_surface.as_deref(),
             )
         })
         .transpose()
@@ -1293,8 +1293,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         resized: false,
         captured: false,
         previous_present: None,
-        frame_times_ms: vec![],
-        gpu_frame_times_ms: vec![],
+        frame_times_ms: Samples::default(),
+        gpu_frame_times_ms: Samples::default(),
         cpu: CpuProfile::default(),
         geometry,
         scene_feed,
@@ -1325,7 +1325,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         })
         .transpose()?;
     // Drain and destroy Vulkan before publishing the report and any requested PNG.
-    if let (Some(info), Some(renderer)) = (&mut app.gpu, &app.renderer) {
+    if let (Some(info), Some(renderer)) = (&mut app.gpu, &mut app.renderer) {
+        renderer.update_budget(true);
         info.before_shutdown = Some(renderer.allocation_ledger().snapshot());
     }
     app.renderer.take();
@@ -1341,8 +1342,8 @@ fn run() -> Result<(), Box<dyn Error>> {
         RunOutcome {
             frames: app.frames,
             gpu: app.gpu,
-            frame_times_ms: &app.frame_times_ms,
-            gpu_frame_times_ms: &app.gpu_frame_times_ms,
+            frame_times_ms: app.frame_times_ms,
+            gpu_frame_times_ms: app.gpu_frame_times_ms,
             cpu: app.cpu,
             input_overflows: app.inputs.overflows,
             player: Some(player_report),

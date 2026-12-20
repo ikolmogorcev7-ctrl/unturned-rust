@@ -130,12 +130,13 @@ pub struct Session {
     gestures: crate::gestures::HeldActions,
 }
 impl Session {
+    const SPAWN: [f32; 3] = [0.; 3];
     pub fn new(world: World, scenario: &Scenario) -> Result<Self, Reject> {
         world.validate().map_err(|_| Reject::InvalidData)?;
         Ok(Self {
             world,
             actor: scenario.spawn()?,
-            player: Player::spawn([0.; 3]),
+            player: Player::spawn(Self::SPAWN),
             life: Life::default(),
             buttons: Buttons::default(),
             gestures: crate::gestures::HeldActions::from_definitions(
@@ -170,6 +171,16 @@ impl Session {
         }
     }
 
+    /// Authoritative position and prefetch velocity for this tick. An exclusive
+    /// respawn replaces the dead body before physics or interaction queries.
+    pub fn region_request(&self, command: Command) -> ([f32; 3], [f32; 3]) {
+        if command.respawn && !self.life.alive() && command.valid() {
+            (Self::SPAWN, [0.; 3])
+        } else {
+            (self.player.position, self.player.velocity)
+        }
+    }
+
     /// Reject the whole input before changing any counter, latch, world or inventory.
     pub fn step(
         &mut self,
@@ -182,16 +193,15 @@ impl Session {
             || tick != self.world.tick + 1
             || !command.valid()
             || scene.regions.is_some_and(|window| {
-                !window.active(self.player.position)
+                !window.active(self.region_request(command).0)
                     || !window.matches(&self.world.obstacles)
-                    || (command.respawn && !self.life.alive() && !window.active([0.; 3]))
             })
             || scene.triangles.is_some() != scene.terrain.is_some()
         {
             return Err(Reject::InvalidData);
         }
         if command.respawn
-            && super::respawn(&mut self.player, &mut self.life, [0.; 3], scene.terrain)
+            && super::respawn(&mut self.player, &mut self.life, Self::SPAWN, scene.terrain)
         {
             self.buttons = Buttons::default();
         }
@@ -515,6 +525,45 @@ mod tests {
                 baseline = Some(trace);
             }
         }
+    }
+    #[test]
+    fn respawn_across_regions_requires_the_destination_window_and_preserves_a_failed_tick() {
+        let sim = Simulator::new(1).unwrap();
+        let mut game = session();
+        game.world.bodies.clear();
+        game.world.obstacles = Default::default();
+        game.player.position = [300., 0., 0.];
+        let make = |pos| {
+            crate::regions::Window::new(
+                crate::RegionCoordinate::checked(pos).unwrap(),
+                &game.world.obstacles,
+                [],
+            )
+            .unwrap()
+        };
+        let here = make(game.player.position);
+        let spawn = make([0.; 3]);
+        let scene = |w| Scene {
+            regions: Some(w),
+            ..Default::default()
+        };
+        let intent = Command {
+            respawn: true,
+            ..Default::default()
+        };
+        game.life.damage(30, false);
+        game.step(&sim, 1, intent, &scene(&here)).unwrap();
+        assert_eq!(game.snapshot().vitals.health, 70);
+        game.life.damage(100, false);
+        let before = game.snapshot();
+        assert!(game.step(&sim, 2, intent, &scene(&here)).is_err());
+        assert_eq!(before, game.snapshot());
+        game.step(&sim, 2, intent, &scene(&spawn)).unwrap();
+        assert!(spawn.active(game.snapshot().position));
+        assert_eq!(game.snapshot().vitals.health, 100);
+        assert_eq!(game.snapshot().revision, before.revision);
+        game.step(&sim, 3, Command::default(), &scene(&spawn))
+            .unwrap();
     }
     #[test]
     fn regional_floor_allows_crossing_cells_while_demo_floor_stays_bounded() {

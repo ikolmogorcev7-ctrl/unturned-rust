@@ -17,7 +17,8 @@ pub struct Stats {
     /// Separate admission limit for encoded bytes + one decoded candidate.
     pub staging_budget: usize,
     /// Admitted staging charges, including candidates rejected at publication.
-    /// Decoder scratch is format-specific.
+    /// Conservative reservations include explicit decoder workspace. This
+    /// is not a measurement of allocator overhead or parser internals.
     pub staging_peak: usize,
     pub peak_with_candidate: usize,
     /// Logical cache index storage, separate from Registry::metadata_bytes.
@@ -113,16 +114,18 @@ impl Cache {
     }
 
     /// The caller supplies a stable package root and the consumer's encoded
-    /// size limit. On hits neither the root nor the file is touched.
+    /// size limit. Reserve the declared output plus scratch before opening
+    /// anything. On hits neither the root nor the file is touched.
     pub fn get_or_load<T: ?Sized + Send + Sync + 'static>(
         &mut self,
         registry: &Registry,
         key: Key,
         root: &Path,
         limit: usize,
+        decode_budget: usize,
         decode: impl FnOnce(Vec<u8>) -> Result<(Arc<T>, usize), String>,
     ) -> Result<Arc<T>, String> {
-        self.resolve(registry, key, limit, true, |entry, stats| {
+        self.resolve(registry, key, limit, true, decode_budget, |entry, stats| {
             let root = root
                 .canonicalize()
                 .map_err(|e| format!("resource root: {e}"))?;
@@ -146,17 +149,26 @@ impl Cache {
 
     /// Trusted adapter for existing verified data. On a miss return the Arc
     /// associated with this exact entry and its retained payload size. Never
-    /// supply unverified bytes here. No second read or digest is performed.
+    /// supply unverified bytes here. Include any input retained during the
+    /// call and decoder scratch in prepare_budget. No second read or digest.
     pub fn get_or_insert_with<T: ?Sized + Send + Sync + 'static>(
         &mut self,
         registry: &Registry,
         key: Key,
+        prepare_budget: usize,
         prepare: impl FnOnce(&Entry) -> Result<(Arc<T>, usize), String>,
     ) -> Result<Arc<T>, String> {
-        self.resolve(registry, key, usize::MAX, false, |entry, stats| {
-            stats.prepares = stats.prepares.saturating_add(1);
-            prepare(entry)
-        })
+        self.resolve(
+            registry,
+            key,
+            usize::MAX,
+            false,
+            prepare_budget,
+            |entry, stats| {
+                stats.prepares = stats.prepares.saturating_add(1);
+                prepare(entry)
+            },
+        )
     }
 
     fn charge_staging(&mut self, n: usize) -> Result<(), String> {
@@ -177,6 +189,7 @@ impl Cache {
         key: Key,
         limit: usize,
         reads_input: bool,
+        reservation: usize,
         make: impl FnOnce(&Entry, &mut Stats) -> Result<(Arc<T>, usize), String>,
     ) -> Result<Arc<T>, String> {
         let result = (|| {
@@ -207,13 +220,15 @@ impl Cache {
             // The owner handles at most one synchronous prepare. A hit makes
             // no reservation. Raw input must fit before opening a file.
             let input = if reads_input { entry.bytes } else { 0 };
-            self.charge_staging(input)?;
-            let (value, bytes) = make(entry, &mut self.stats)?;
             self.charge_staging(
                 input
-                    .checked_add(bytes)
+                    .checked_add(reservation)
                     .ok_or("resource staging overflow")?,
             )?;
+            let (value, bytes) = make(entry, &mut self.stats)?;
+            if bytes > reservation {
+                return Err("resource decoder exceeded reservation".into());
+            }
             // Charge both index records, the erased handle and one format
             // string. Tree nodes, hash table slack and allocator headers are
             // outside this logical count. Entry count is bounded separately.

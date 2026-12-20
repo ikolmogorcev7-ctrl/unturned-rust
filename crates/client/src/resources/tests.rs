@@ -21,7 +21,7 @@ fn entry(id: u64) -> Entry {
 }
 
 fn prepared(cache: &mut Cache, registry: &Registry, id: u64) -> Result<Arc<u64>, String> {
-    cache.get_or_insert_with(registry, key(id), |e| Ok((Arc::new(e.key.id), 8)))
+    cache.get_or_insert_with(registry, key(id), 8, |e| Ok((Arc::new(e.key.id), 8)))
 }
 
 #[test]
@@ -87,27 +87,34 @@ fn aliases_share_prepared_slices_but_not_incompatible_types_formats_or_generatio
     let mut cache = Cache::new(64);
     let original: Arc<[u8]> = Arc::from(1u64.to_le_bytes());
     let a = cache
-        .get_or_insert_with(&registry, key(1), |_| Ok((original.clone(), 8)))
+        .get_or_insert_with(&registry, key(1), 8, |_| Ok((original.clone(), 8)))
         .unwrap();
     let b = cache
-        .get_or_load::<[u8]>(&registry, key(2), Path::new("not-opened"), 8, |_| panic!())
+        .get_or_load::<[u8]>(
+            &registry,
+            key(2),
+            Path::new("not-opened"),
+            8,
+            8,
+            |_| panic!(),
+        )
         .unwrap();
     assert!(Arc::ptr_eq(&original, &a) && Arc::ptr_eq(&a, &b));
     assert_eq!(
         cache
-            .get_or_insert_with::<Vec<u8>>(&registry, key(2), |_| panic!())
+            .get_or_insert_with::<Vec<u8>>(&registry, key(2), 8, |_| panic!())
             .unwrap_err(),
         "resource type conflict"
     );
     assert_eq!(
         cache
-            .get_or_load::<[u8]>(&registry, key(1), Path::new(""), 7, |_| panic!())
+            .get_or_load::<[u8]>(&registry, key(1), Path::new(""), 7, 8, |_| panic!())
             .unwrap_err(),
         "resource input limit exceeded"
     );
     assert!(
         cache
-            .get_or_insert_with::<[u8]>(&registry, key(10), |_| panic!())
+            .get_or_insert_with::<[u8]>(&registry, key(10), 8, |_| panic!())
             .is_err()
     );
     let s = cache.stats();
@@ -125,7 +132,7 @@ fn aliases_share_prepared_slices_but_not_incompatible_types_formats_or_generatio
     assert_eq!((s.files, s.bytes_read, s.decodes, s.prepares), (0, 0, 0, 1));
     for k in separate {
         let other: Arc<[u8]> = cache
-            .get_or_insert_with(&registry, k, |_| Ok((original.to_vec().into(), 8)))
+            .get_or_insert_with(&registry, k, 8, |_| Ok((original.to_vec().into(), 8)))
             .unwrap();
         assert!(!Arc::ptr_eq(&a, &other));
     }
@@ -148,9 +155,9 @@ fn authenticated_misses_and_failures_preserve_previous_values() {
     fs::write(root.join("1.bin"), 1u64.to_le_bytes()).unwrap();
     fs::write(root.join("2.bin"), 0u64.to_le_bytes()).unwrap();
     fs::write(root.join("3.bin"), 3u64.to_le_bytes()).unwrap();
-    let mut cache = Cache::new(8);
+    let mut cache = Cache::with_staging(8, 17);
     let load = |cache: &mut Cache, id| {
-        cache.get_or_load(&registry, key(id), root, 9, |data| {
+        cache.get_or_load(&registry, key(id), root, 9, 8, |data| {
             let n = data.capacity();
             Ok((Arc::new(data), n))
         })
@@ -164,7 +171,7 @@ fn authenticated_misses_and_failures_preserve_previous_values() {
     assert!(load(&mut cache, 4).is_err());
     fs::write(root.join("4.bin"), 4u64.to_le_bytes()).unwrap();
     let err =
-        cache.get_or_load::<Vec<u8>>(&registry, key(4), root, 8, |_| Err("bad decoder".into()));
+        cache.get_or_load::<Vec<u8>>(&registry, key(4), root, 8, 8, |_| Err("bad decoder".into()));
     assert_eq!(err.unwrap_err(), "bad decoder");
     for _ in 0..100 {
         assert_eq!(load(&mut cache, 1).unwrap().as_slice(), 1u64.to_le_bytes());
@@ -188,7 +195,7 @@ fn package_symlink_cannot_escape_the_root() {
     std::os::unix::fs::symlink(outside, root.join("1.bin")).unwrap();
     let registry = Registry::new(vec![entry(1)]).unwrap();
     let mut cache = Cache::new(8);
-    let result = cache.get_or_load::<u64>(&registry, key(1), &root, 8, |_| panic!());
+    let result = cache.get_or_load::<u64>(&registry, key(1), &root, 8, 8, |_| panic!());
     assert_eq!(result.unwrap_err(), "resource outside package");
 }
 
@@ -202,7 +209,7 @@ fn pinned_and_oversized_failures_are_transactional_and_overflow_safe() {
     for size in [9, 16, 17, usize::MAX] {
         assert!(
             cache
-                .get_or_insert_with(&registry, key(3), |_| Ok((Arc::new(3u64), size)))
+                .get_or_insert_with(&registry, key(3), size, |_| Ok((Arc::new(3u64), size)))
                 .is_err()
         );
     }
@@ -217,7 +224,9 @@ fn pinned_and_oversized_failures_are_transactional_and_overflow_safe() {
     assert_eq!(cache.clear_unused(), 1);
     let mut huge = Cache::new(usize::MAX);
     let active = huge
-        .get_or_insert_with(&registry, key(1), |_| Ok((Arc::new(1u64), usize::MAX)))
+        .get_or_insert_with(&registry, key(1), usize::MAX, |_| {
+            Ok((Arc::new(1u64), usize::MAX))
+        })
         .unwrap();
     assert!(prepared(&mut huge, &registry, 2).is_err());
     assert_eq!(huge.stats().bytes, usize::MAX);
@@ -270,7 +279,7 @@ fn large_table_and_small_payloads_keep_both_metadata_bounds() {
         let direct =
             crate::character_cpu::read_input(&path, "synthetic", 8, Some(row.sha256)).unwrap();
         let cached = cache
-            .get_or_load::<u64>(&registry, key(last), dir.path(), 8, |_| panic!())
+            .get_or_load::<u64>(&registry, key(last), dir.path(), 8, 8, |_| panic!())
             .unwrap();
         assert_eq!(cached.to_le_bytes(), direct.as_slice());
     }
@@ -303,7 +312,7 @@ fn large_table_and_small_payloads_keep_both_metadata_bounds() {
         };
         drop(
             cache
-                .get_or_insert_with(&next, k, |_| Ok((Arc::new(()), 0)))
+                .get_or_insert_with(&next, k, 0, |_| Ok((Arc::new(()), 0)))
                 .unwrap(),
         );
     }
@@ -324,7 +333,9 @@ fn separate_staging_limit_prevents_io_or_publication_without_losing_a_hit() {
     let registry = Registry::new(vec![entry(1), entry(2)]).unwrap();
     fs::write(root.path().join("2.bin"), 2u64.to_le_bytes()).unwrap();
     let load = |cache: &mut Cache| {
-        cache.get_or_load(&registry, key(2), root.path(), 8, |v| Ok((Arc::new(v), 8)))
+        cache.get_or_load(&registry, key(2), root.path(), 8, 8, |v| {
+            Ok((Arc::new(v), 8))
+        })
     };
     let mut tiny = Cache::with_staging(8, 7);
     assert!(load(&mut tiny).is_err());
@@ -333,6 +344,23 @@ fn separate_staging_limit_prevents_io_or_publication_without_losing_a_hit() {
     drop(prepared(&mut constrained, &registry, 1).unwrap());
     assert!(load(&mut constrained).is_err());
     assert_eq!(constrained.stats().evictions, 0);
+    assert_eq!(
+        (constrained.stats().files, constrained.stats().decodes),
+        (0, 0)
+    );
+    assert!(
+        constrained
+            .get_or_insert_with::<u64>(&registry, key(2), 16, |_| panic!("over budget"))
+            .is_err()
+    );
+    assert!(
+        constrained
+            .get_or_insert_with(&registry, key(2), 4, |_| Ok((Arc::new(2u64), 8)))
+            .is_err()
+    );
+    assert_eq!(constrained.stats().entries, 1);
+    assert_eq!(constrained.stats().evictions, 0);
+
     drop(prepared(&mut constrained, &registry, 1).unwrap());
     assert_eq!(constrained.stats().hits, 1);
     let mut exact = Cache::with_staging(8, 16);
