@@ -192,3 +192,56 @@ fn nearby_does_not_skip_the_holster_deadline() {
         assert_eq!(a.in_hand, Some(2));
     }
 }
+
+#[test]
+fn weapon_slots_require_a_usable_item_and_an_equipment_clock() {
+    let mut v = source();
+    v["catalog"] = json!([{"definition":{"id":900,"size":[1,1],"slot":"primary"},"usable":false}]);
+    v["items"] = json!([{"id":1,"kind":900,"place":{"page":0,"cell":[0,0]}}]);
+    v["shortcuts"] = json!([null, null, null, null, null, null, null, null]);
+    assert!(matches!(load(v.clone()), Err(Reject::InvalidData)));
+    v["catalog"][0]["usable"] = true.into();
+    v["catalog"][0]["equip_ticks"] = 5.into();
+    assert!(load(v).is_ok());
+}
+
+#[test]
+fn explicit_weapon_move_requests_draw_only_after_success() {
+    use crate::inventory::{Action, Place, actor::Edit};
+    let mut v = source();
+    v["catalog"] = json!([{"definition":{"id":900,"size":[1,1],"slot":"primary"},"usable":true,"equip_ticks":5}]);
+    v["items"] = json!([{"id":1,"kind":900,"place":{"page":2,"cell":[0,0]}}]);
+    v["shortcuts"] = json!([null, null, null, null, null, null, null, null]);
+    let rule = load(v).unwrap();
+    let mut host = rule.spawn().unwrap();
+    let mut local = rule.spawn().unwrap();
+    let action = Action::Move(
+        1,
+        Place {
+            page: 0,
+            cell: [0, 0],
+            turn: 0,
+        },
+    );
+    assert!(matches!(
+        host.edit_carried(Edit {
+            revision: 1,
+            action
+        }),
+        Some(Err(Reject::Stale))
+    ));
+    assert_eq!(host.quick.selected, None);
+    assert!(
+        host.edit_carried(Edit {
+            revision: 0,
+            action
+        })
+        .unwrap()
+        .unwrap()
+        .draw_requested
+    );
+    assert!(local.drag(0, action, true).unwrap().unwrap().draw_requested);
+    assert_eq!(host.quick.selected, Some(1));
+    assert_eq!(host.quick.selected, local.quick.selected);
+    assert_eq!(host.state, local.state);
+}

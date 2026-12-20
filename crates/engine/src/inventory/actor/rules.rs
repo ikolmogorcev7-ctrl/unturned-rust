@@ -149,10 +149,9 @@ impl Scenario {
         if raw.schema != 1
             || raw.catalog.is_empty()
             || raw.catalog.len() > u16::MAX as usize
-            || raw
-                .catalog
-                .iter()
-                .any(|r| r.usable != r.equip_ticks.is_some())
+            || raw.catalog.iter().any(|r| {
+                r.usable != r.equip_ticks.is_some() || (!r.usable && r.definition.slot.allows(0))
+            })
         {
             return Err(Reject::InvalidData);
         }

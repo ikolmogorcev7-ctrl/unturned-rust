@@ -49,12 +49,11 @@ impl Panel {
                     && let Some(index) = details::digit(key)
                 {
                     if let Some((id, _)) = self.context {
-                        if self.bindable(id) {
-                            self.quick.assign(index, id);
+                        if self.actor.bind_slot(index, Some(id)) {
                             self.context = None;
                         }
                     } else {
-                        self.quick.clear(index);
+                        self.actor.bind_slot(index, None);
                     }
                 }
             }
@@ -104,7 +103,10 @@ impl Panel {
         };
         let Some(from) = item.place else { return };
         let nearby = self.state.nearby().page;
-        let slot = self.catalog[&item.kind].definition.slot;
+        let Some(rule) = self.actor.rules().get(item.kind) else {
+            return;
+        };
+        let slot = rule.definition.slot;
         // PlayerDashboardInventoryUI.cs:1203–1319. A refused grid
         // placement retains the cursor. An eligible slot finishes the
         // drag first and checks the original selection before replacing.
@@ -136,70 +138,36 @@ impl Panel {
         self.stop_drag();
         let can_draw = !self.climbing;
         let event = self.actor.drag(d.revision, action, can_draw);
+        let close = matches!(event,Some(Ok(ref moved)) if moved.draw_requested);
         self.present_edit(d.revision, event, can_draw);
-        if d.revision == self.state.revision() || from.page == nearby {
-            return;
-        }
-        if to.page < 2 {
-            self.try_draw(d.id);
-        } else if let Action::Swap { other, .. } = action
-            && from.page < 2
-        {
-            self.check_action(other);
+        if close {
+            self.set_mode(Mode::Closed);
         }
     }
     // PlayerDashboardInventoryUI.checkAction operates on the original item
     // and page. A drag onto the image never performs the collider query.
     pub(super) fn check_action(&mut self, id: ItemId) {
         let revision = self.state.revision();
-        let Some(item) = self.state.item(id) else {
-            return;
-        };
-        let Some(place) = item.place else { return };
-        let entry = &self.catalog[&item.kind];
-        if place.page == self.state.nearby().page {
-            self.apply(revision, self.quick_transfer(id));
-        } else if entry.definition.storage.is_some() {
-            self.apply(revision, Action::Wear(id));
-        } else if entry.details.usable {
-            if self.quick.selected == Some(id) {
-                if self.using.is_none()
-                    && self.in_hand == Some(id)
-                    && self.equip_complete
-                    && !self.changing
-                {
-                    self.quick.selected = None;
-                }
-                return;
-            }
-            if !entry.definition.slot.allows(place.page) {
-                self.apply(revision, Action::SlotWeapon(id));
-                if self.state.revision() == revision {
-                    return;
-                }
-            }
-            self.try_draw(id);
+        let response = self.actor.activate(id);
+        self.present_edit(revision, response.edit, !self.climbing);
+        if response.draw_requested {
+            self.set_mode(Mode::Closed);
         }
     }
-
-    // The dashboard closes on a different equip request even when the
-    // equipment component is busy and refuses to switch the held item.
     pub(super) fn try_draw(&mut self, id: ItemId) {
-        if self.can_select() {
-            self.quick.selected = Some(id);
-        }
+        self.actor.request_draw(id);
         self.set_mode(Mode::Closed);
     }
-
     pub(super) fn select_key(&mut self, key: KeyCode) -> bool {
-        if !self.can_select() {
-            return details::digit(key).is_some()
-                || matches!(key, KeyCode::Digit1 | KeyCode::Digit2);
-        }
-        if !self.quick.choose(key) {
-            return false;
-        }
-        self.dirty = true;
+        let slot = match key {
+            KeyCode::Digit1 => 0,
+            KeyCode::Digit2 => 1,
+            _ => match details::digit(key) {
+                Some(n) => n + 2,
+                None => return false,
+            },
+        };
+        self.dirty |= self.actor.choose_slot(slot);
         true
     }
 
@@ -218,9 +186,8 @@ impl Panel {
             match action {
                 portrait::Pick::Remove(id) => self.apply(self.state.revision(), Action::Remove(id)),
                 portrait::Pick::Dequip => {
-                    if self.using.is_none() {
-                        self.quick.selected = None;
-                    }
+                    self.actor
+                        .control_carried(native_engine::inventory::actor::Control::Stow);
                 }
             }
         }

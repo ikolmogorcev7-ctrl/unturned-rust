@@ -140,7 +140,6 @@ pub(super) fn digit(key: KeyCode) -> Option<usize> {
 pub(super) trait Shortcuts {
     fn bindings(&self) -> impl Iterator<Item = (&'static str, ItemId)> + '_;
     fn key(&self, id: ItemId) -> Option<&'static str>;
-    fn choose(&mut self, key: KeyCode) -> bool;
 }
 impl Shortcuts for native_engine::inventory::actor::QuickSlots {
     fn bindings(&self) -> impl Iterator<Item = (&'static str, ItemId)> + '_ {
@@ -153,13 +152,6 @@ impl Shortcuts for native_engine::inventory::actor::QuickSlots {
     fn key(&self, id: ItemId) -> Option<&'static str> {
         self.bindings()
             .find_map(|(key, item)| (item == id).then_some(key))
-    }
-    fn choose(&mut self, key: KeyCode) -> bool {
-        match key {
-            KeyCode::Digit1 => self.toggle(0),
-            KeyCode::Digit2 => self.toggle(1),
-            _ => digit(key).is_some_and(|i| self.toggle(i + 2)),
-        }
     }
 }
 
@@ -217,39 +209,16 @@ impl Panel {
             .or_else(|| self.bindable(id).then_some("[3-9]"))
     }
 
-    pub(super) fn quick_transfer(&self, id: ItemId) -> Action {
-        // Only the authoritative inventory accepts a transfer. Missing and
-        // worn sources are rejected there before a destination is touched.
-        let page = self.state.item(id).and_then(|i| i.place).map(|p| p.page);
-        Action::Transfer(
-            id,
-            if page == Some(self.state.nearby().page) {
-                self.state.hands().page
-            } else {
-                self.state.nearby().page
-            },
-        )
-    }
     pub(super) fn actions(&self, id: ItemId) -> [Option<CardAction>; 2] {
         use CardAction::*;
-        let Some(item) = self.state.item(id) else {
-            return [None, None];
-        };
-        let Some(place) = item.place else {
-            return [None, None];
-        };
-        if place.page == self.state.nearby().page {
-            return [Some(Take), None];
-        }
-        let entry = &self.catalog[&item.kind];
-        let primary = if entry.definition.storage.is_some() {
-            Wear
-        } else if !entry.details.usable || !entry.definition.slot.allows(place.page) {
-            return [Some(Drop), None];
-        } else if self.quick.selected == Some(id) {
-            Dequip
-        } else {
-            Equip
+        use native_engine::inventory::actor::Interaction;
+        let primary = match self.actor.interaction(id) {
+            None => return [None, None],
+            Some(Interaction::Take) => return [Some(Take), None],
+            Some(Interaction::Wear) => Wear,
+            Some(Interaction::DropOnly | Interaction::SlotWeapon) => return [Some(Drop), None],
+            Some(Interaction::Equip) => Equip,
+            Some(Interaction::Stow) => Dequip,
         };
         [Some(primary), Some(Drop)]
     }

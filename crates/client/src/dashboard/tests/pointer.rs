@@ -14,9 +14,8 @@ fn held(p: &mut Panel, x: f32, y: f32) {
 fn dragging_from_an_item_to_the_portrait_never_starts_a_click() {
     for (size, portrait) in [([3440, 1440], [50., 310.]), ([1440, 810], [50., 166.])] {
         for button in [Left, Right] {
-            let mut p = panel();
+            let mut p = panel_with(|entries| entries[1].details.usable = true);
             p.layout = Layout::new(size, 1., &p.state);
-            p.catalog.get_mut(&22).unwrap().details.usable = true;
             let before = p.state.clone();
             let [x, y] = portrait;
             assert!(p.on_image(portrait));
@@ -151,7 +150,10 @@ fn modifier_is_sampled_on_click_and_right_click_uses_check_action() {
     p.mouse(Right, false);
     assert_eq!(p.context.unwrap().0, 2);
     p.key(Escape, None, false);
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    assert!(p.context.is_none());
+
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
+    p.cursor = Some([615., 175.]);
     p.control = true;
     right_click(&mut p);
     assert_eq!(p.quick.selected, Some(2));
@@ -228,8 +230,7 @@ fn actions_follow_card_width_in_both_layouts() {
 
 #[test]
 fn card_press_cannot_trigger_another_action_or_click_through() {
-    let mut p = panel();
-    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
     p.cursor = Some([615., 175.]);
     right_click(&mut p);
     let (id, origin) = p.context.unwrap();

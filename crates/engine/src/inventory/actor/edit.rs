@@ -53,7 +53,21 @@ impl Actor {
                 .map(|from| (id, from, to)),
             _ => None,
         };
-        let result = self.apply(revision, action, can_draw)?;
+        // The carried destination determines which instance can be requested
+        // after a successful move. Never equip on a refused drag or a ground move.
+        let draw = match action {
+            Action::Move(id, _) => start.and_then(|(_, from, to)| {
+                (from != to && from.page != self.state.nearby().page && to.page < 2).then_some(id)
+            }),
+            Action::Swap { moving, other, .. } => [moving, other].into_iter().find(|&id| {
+                self.state
+                    .item(if id == moving { other } else { moving })
+                    .and_then(|i| i.place)
+                    .is_some_and(|p| p.page < 2)
+            }),
+            _ => None,
+        };
+        let mut result = self.apply(revision, action, can_draw)?;
         if result.is_ok()
             && let Some((id, from, to)) = start
             && from != to
@@ -65,6 +79,13 @@ impl Actor {
             if to.page >= 2 && self.quick.selected == Some(id) {
                 self.quick.selected = None;
             }
+        }
+        if let Ok(ref mut moved) = result
+            && let Some(id) = draw
+            && revision != self.state.revision()
+        {
+            moved.draw_requested = true;
+            self.request_draw(id);
         }
         Some(result)
     }

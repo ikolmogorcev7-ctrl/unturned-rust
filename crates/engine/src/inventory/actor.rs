@@ -12,7 +12,9 @@ use crate::{
 };
 
 mod buttons;
+mod controls;
 mod edit;
+pub use controls::{Control, Interaction, Response};
 pub use edit::Edit;
 mod rules;
 pub use buttons::{Buttons, Events as UseEvents};
@@ -60,6 +62,7 @@ pub struct Actor {
 pub struct MoveResult {
     pub id: ItemId,
     pub picked_up: bool,
+    pub draw_requested: bool,
     pub sent_to_ground: bool,
 }
 
@@ -177,6 +180,7 @@ impl Actor {
             MoveResult {
                 id,
                 picked_up,
+                draw_requested: false,
                 sent_to_ground: !from_ground
                     && dropped
                     && matches!(action, Action::Move(..) | Action::Transfer(..)),

@@ -936,14 +936,14 @@ fn shortcuts_resolve_instances_and_quality_survives_moves() {
     e.details.show_quality = Some(true);
     p.quick.assign(0, 2);
     p.set_mode(Mode::Closed);
-    assert!(p.quick.choose(Digit3));
+    assert!(p.select_key(Digit3));
     assert_eq!(p.quick.selected, Some(2));
     p.quick.assign(7, 2);
     assert_eq!(p.quick.key(2), Some("0"));
     assert_eq!(p.quick.bindings().collect::<Vec<_>>(), [("0", 2)]);
-    p.quick.choose(Digit0);
+    p.select_key(Digit0);
     assert!(p.quick.selected.is_none());
-    p.quick.choose(Digit0);
+    p.select_key(Digit0);
     let at = Place {
         page: 3,
         cell: [0, 0],
@@ -1012,7 +1012,7 @@ fn pickup_preserves_busy_hands_and_never_draws_a_weapon_from_storage() {
     assert_eq!(p.state.weapon(0).unwrap().id, 1);
     assert_eq!(p.state.weapon(1).unwrap().id, 2);
     assert_eq!(p.quick.selected, Some(1));
-    p.quick.choose(Digit1);
+    p.select_key(Digit1);
     p.apply(p.state.revision(), Action::Give(21));
     let extra = p.state.items().last().unwrap().id;
     ctrl_click(&mut p, extra);
@@ -1472,8 +1472,23 @@ fn english_unset_hint_preserves_the_working_zero_shortcut() {
     p.context = Some((2, [615., 175.]));
     p.key(Digit0, None, false);
     assert_eq!(p.hotkey_hint(2), Some("0"));
-    assert!(p.quick.choose(Digit0));
+    assert!(p.select_key(Digit0));
     assert_eq!(p.quick.selected, Some(2));
     p.key(Digit0, None, false);
     assert_eq!(p.hotkey_hint(2), Some("[3-9]"));
+}
+
+#[test]
+fn presentation_flags_cannot_change_item_controls_or_shortcuts() {
+    let mut p = panel_with(|entries| entries[1].details.usable = true);
+    p.catalog.get_mut(&22).unwrap().details.usable = false;
+    p.catalog.get_mut(&21).unwrap().details.usable = true;
+    assert_eq!(p.actions(1), [Some(details::CardAction::Drop), None]);
+    assert_eq!(p.actions(2)[0], Some(details::CardAction::Equip));
+    p.check_action(1);
+    assert_eq!(p.mode, Mode::Inventory);
+    assert_eq!(p.quick.selected, None);
+    p.check_action(2);
+    assert_eq!(p.mode, Mode::Closed);
+    assert_eq!(p.quick.selected, Some(2));
 }

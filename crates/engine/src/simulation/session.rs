@@ -6,7 +6,7 @@ use crate::{
     ground::{Aim, DropWorld, WaterVolume},
     inventory::{
         ItemId, Reject,
-        actor::{Actor, Buttons, Edit, Scenario},
+        actor::{Actor, Buttons, Control, Edit, Scenario},
         equipment::Change,
         use_action::Outcome,
     },
@@ -32,6 +32,9 @@ pub struct Command {
     pub slot: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inventory: Option<Edit>,
+    /// Alternative to a drag or quickslot. Must match the carried revision.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub control: Option<(u64, Control)>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gesture: Option<crate::gestures::Command>,
 }
@@ -42,6 +45,9 @@ impl Command {
             && self.pitch.unsigned_abs() <= 9000
             && self.slot.is_none_or(|n| n < 10)
             && self.inventory.is_none_or(Edit::valid)
+            && self.control.is_none_or(|(_, choice)| {
+                self.inventory.is_none() && self.slot.is_none() && choice.valid()
+            })
             && !matches!(self.gesture, Some(crate::gestures::Command::Select(n)) if n > usize::from(u8::MAX))
     }
     fn direction(self) -> (PlayerInput, LadderInput, Vec3) {
@@ -175,10 +181,15 @@ impl Session {
             if let Some(edit) = command.inventory {
                 inventory = self.actor.edit_carried(edit);
             }
-            if let Some(slot) = command.slot
-                && self.actor.can_select()
-            {
-                self.actor.quick.toggle(usize::from(slot));
+            if let Some((revision, control)) = command.control {
+                inventory = if revision == self.actor.state.gameplay_revision() {
+                    self.actor.control_carried(control).edit
+                } else {
+                    Some(Err(Reject::Stale))
+                };
+            }
+            if let Some(slot) = command.slot {
+                self.actor.choose_slot(usize::from(slot));
             }
             if let Some(intent) = command.gesture {
                 // A wire-valid slot may be absent from this profile. Ignore only
@@ -540,6 +551,51 @@ mod tests {
             }
             baseline = Some(result);
         }
+    }
+
+    #[test]
+    fn controls_are_checked_against_carried_revision_without_ui() {
+        let sim = Simulator::new(1).unwrap();
+        let mut game = session();
+        let at = |revision, choice| Command {
+            control: Some((revision, choice)),
+            ..Default::default()
+        };
+        let bind = |index| Control::Bind {
+            index,
+            item: Some(1),
+        };
+        let scene = Scene::default();
+        assert!(game.step(&sim, 1, at(0, bind(8)), &scene).is_err());
+        assert!(
+            game.step(
+                &sim,
+                1,
+                Command {
+                    slot: Some(0),
+                    ..at(0, bind(2))
+                },
+                &scene
+            )
+            .is_err()
+        );
+        let stale = game.step(&sim, 1, at(1, bind(7)), &scene).unwrap();
+        assert!(matches!(stale.inventory, Some(Err(Reject::Stale))));
+        assert_eq!(game.actor.quick.iter().nth(9), Some(None));
+        game.step(&sim, 2, at(0, bind(7)), &scene).unwrap();
+        assert_eq!(game.actor.quick.iter().nth(9), Some(Some(1)));
+        game.step(&sim, 3, at(0, Control::Activate(1)), &scene)
+            .unwrap();
+        assert_eq!(game.actor.quick.selected, Some(1));
+        game.step(&sim, 4, at(0, Control::Stow), &scene).unwrap();
+        assert_eq!(game.actor.quick.selected, None);
+        game.actor.state.spawn_ground(0, 13, 100, 0).unwrap();
+        game.actor.state.refresh_nearby(|_| true).unwrap();
+        let denied = game
+            .step(&sim, 5, at(1, Control::Activate(2)), &scene)
+            .unwrap();
+        assert!(matches!(denied.inventory, Some(Err(Reject::InvalidData))));
+        assert!(game.actor.state.ground_item(2).is_some());
     }
 
     #[test]
