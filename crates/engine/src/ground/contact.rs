@@ -70,7 +70,13 @@ impl Contacts {
 }
 
 impl DropWorld<'_> {
-    pub(super) fn contacts(self, center: Vec3, frame: Mat3, half: Vec3) -> Contacts {
+    pub(super) fn contacts_with_floor(
+        self,
+        center: Vec3,
+        frame: Mat3,
+        half: Vec3,
+        flat: bool,
+    ) -> Contacts {
         let mut contacts = Contacts {
             points: [Contact::default(); LIMIT],
             len: 0,
@@ -93,6 +99,13 @@ impl DropWorld<'_> {
                 &mut contacts,
             );
         };
+        // The same implicit y=0 plane used by Movement in a standalone world.
+        if flat && lo.y <= 0. && hi.y >= 0. {
+            let a = [lo.x - 1., 0., lo.z - 1.];
+            let b = [hi.x + 1., 0., hi.z + 1.];
+            face([a, [a[0], 0., b[2]], b]);
+            face([a, b, [b[0], 0., a[2]]]);
+        }
         if let Some(scene) = self.triangles {
             scene.visit_bounds(lo.to_array(), hi.to_array(), &mut face);
         }

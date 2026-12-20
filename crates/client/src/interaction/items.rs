@@ -22,37 +22,12 @@ impl Scene<'_> {
     /// The drop starts half a metre in front of the player. Clamp its path
     /// before a wall, then find its initial anchor. Contact is solved separately.
     pub(super) fn settle(&self, feet: Vec3, offset: Vec3, radius: f32) -> Vec3 {
-        let start = feet + Vec3::Y;
-        let clearance = radius.clamp(0.1, 0.5);
-        let mut above = start;
-        if let Some(dir) = offset.try_normalize() {
-            let distance = sphere_distance(
-                start,
-                dir,
-                offset.length() + clearance,
-                self.boxes,
-                Some(self.triangles),
-                Some(self.terrain),
-                RAY_RADIUS,
-            );
-            above += dir * (distance - clearance).clamp(0., offset.length());
+        native_engine::ground::DropWorld {
+            boxes: self.boxes,
+            triangles: Some(self.triangles),
+            terrain: Some(self.terrain),
         }
-        // Keep the sphere of the original downward query. Remove its radius
-        // and the collision query's 2 mm skin from the resting height.
-        let depth = (above.y + 1024.).clamp(0.1, 2048.);
-        let travel = sphere_distance(
-            above,
-            -Vec3::Y,
-            depth,
-            self.boxes,
-            Some(self.triangles),
-            Some(self.terrain),
-            0.1,
-        );
-        if travel <= 0. || travel >= depth {
-            return above - Vec3::Y;
-        }
-        above - Vec3::Y * (travel + 0.102)
+        .settle(feet, offset, radius)
     }
 }
 

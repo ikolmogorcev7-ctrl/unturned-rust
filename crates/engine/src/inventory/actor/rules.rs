@@ -2,7 +2,7 @@
 //! The client can additionally verify a presentation against this numeric input.
 use super::{Actor, ItemAction, Reward};
 use crate::{
-    ground::Shape,
+    ground::{MapSpawn, Shape, WaterVolume},
     inventory::{Definition, DefinitionId, Grid, InventoryCatalog, Item, ItemId, Reject},
 };
 use glam::{Quat, Vec3};
@@ -59,10 +59,22 @@ pub struct Rule {
 
 #[derive(Clone, Debug)]
 pub struct Rules {
+    loot_seed: Option<u64>,
+    spawns: Option<Arc<[MapSpawn]>>,
+    waters: Option<Arc<[WaterVolume]>>,
     items: Arc<BTreeMap<DefinitionId, Rule>>,
     gestures: Option<Arc<[crate::gestures::Definition]>>,
 }
 impl Rules {
+    pub fn loot_seed(&self) -> Option<u64> {
+        self.loot_seed
+    }
+    pub fn waters(&self) -> Option<&[WaterVolume]> {
+        self.waters.as_deref()
+    }
+    pub fn spawns(&self) -> Option<&[MapSpawn]> {
+        self.spawns.as_deref()
+    }
     pub fn gestures(&self) -> Option<&[crate::gestures::Definition]> {
         self.gestures.as_deref()
     }
@@ -116,6 +128,9 @@ impl Rules {
             }
         }
         Ok(Self {
+            loot_seed: None,
+            spawns: None,
+            waters: None,
             items: Arc::new(map),
             gestures: None,
         })
@@ -129,6 +144,9 @@ struct Input {
     hands: Grid,
     nearby: Grid,
     catalog: Vec<Rule>,
+    loot_seed: Option<u64>,
+    spawns: Option<Vec<MapSpawn>>,
+    waters: Option<Vec<WaterVolume>>,
     gestures: Option<Vec<crate::gestures::Definition>>,
     items: Vec<Item>,
     shortcuts: [Option<ItemId>; 8],
@@ -156,6 +174,24 @@ impl Scenario {
             return Err(Reject::InvalidData);
         }
         let mut rules = Rules::new(raw.catalog)?;
+        rules.loot_seed = raw.loot_seed;
+        if let Some(waters) = raw.waters {
+            if waters.len() > 256 || !waters.iter().all(WaterVolume::valid) {
+                return Err(Reject::InvalidData);
+            }
+            rules.waters = Some(waters.into());
+        }
+        if let Some(spawns) = raw.spawns {
+            if spawns.len() > crate::inventory::MAX_LOCAL_ITEMS.saturating_sub(raw.items.len())
+                || rules.entries().any(|r| r.ground.is_none())
+                || spawns
+                    .iter()
+                    .any(|s| !s.valid() || rules.get(s.kind).is_none())
+            {
+                return Err(Reject::InvalidData);
+            }
+            rules.spawns = Some(spawns.into());
+        }
         if let Some(gestures) = raw.gestures {
             if !crate::gestures::Definition::valid(&gestures) {
                 return Err(Reject::InvalidData);

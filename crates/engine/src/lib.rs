@@ -16,6 +16,7 @@ pub mod life;
 pub mod motion_audio;
 pub mod player;
 pub mod quests;
+pub mod random;
 pub mod regions;
 pub mod rig;
 pub mod simulation;

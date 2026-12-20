@@ -6,7 +6,7 @@ use crate::{
 use glam::Vec3;
 use serde::Deserialize;
 
-#[derive(Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct WaterVolume {
     pub center: [f32; 3],

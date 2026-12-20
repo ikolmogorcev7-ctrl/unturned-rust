@@ -18,6 +18,15 @@ def load(root: Path, name: str, expected: str) -> dict:
     return json.loads(data)
 
 
+def bind_map(rules, ground, inventory):
+    """Export a numeric layout without any graphics or client paths."""
+    supported = {row["definition"]["id"] for row in rules["catalog"]}
+    quality = {row["definition"]["id"]: row.get("world_quality", {}) for row in inventory["catalog"]}
+    rules["spawns"] = [dict(s, world_quality=quality[s["kind"]])
+                       for s in ground["spawns"] if s["kind"] in supported]
+    rules["waters"] = ground.get("waters", [])
+
+
 def generate(root: Path, output: Path, inventory_sha: str, audio_sha: str) -> None:
     inventory = load(root, "inventory", inventory_sha)
     rules = load(root, "rules", inventory["rules_sha256"])
@@ -39,6 +48,8 @@ def generate(root: Path, output: Path, inventory_sha: str, audio_sha: str) -> No
             table["catalog"].append(row)
         next(item for item in table["items"] if item["kind"] == 13)["kind"] = ids[-1]
     next(item for item in ground["spawns"] if item["kind"] == 13)["kind"] = ids[-1]
+    if "spawns" in rules:
+        bind_map(rules, ground, inventory)
     binding = next(item for item in audio["items"] if item["kind"] == 13)
     audio["items"].extend({**binding, "kind": kind} for kind in ids)
 

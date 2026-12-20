@@ -31,8 +31,8 @@ struct Motion {
 }
 
 impl Motion {
-    fn advance(&mut self, world: DropWorld<'_>) {
-        self.asleep = self.fall.step(self.shape, world);
+    fn advance(&mut self, world: DropWorld<'_>, flat: bool) {
+        self.asleep = self.fall.step_with_floor(self.shape, world, flat);
     }
 }
 
@@ -40,14 +40,23 @@ impl Motion {
 pub struct Dynamics {
     // Canonical ID order for picking and publication is independent of task order.
     published: BTreeMap<ItemId, Body>,
+    pub(super) retained_ids: std::collections::HashSet<ItemId>,
     active: Vec<Motion>,
     pending: VecDeque<Motion>,
     sleeping: Vec<Motion>,
+    pub(super) flat: bool,
     prioritize: bool,
     focus: Vec3,
 }
 
 impl Dynamics {
+    pub fn standalone() -> Self {
+        Self {
+            flat: true,
+            ..Self::default()
+        }
+    }
+
     pub fn len(&self) -> usize {
         self.published.len()
     }
@@ -61,6 +70,15 @@ impl Dynamics {
 
     pub fn values(&self) -> impl ExactSizeIterator<Item = &Body> {
         self.published.values()
+    }
+
+    pub(crate) fn following(&self, id: ItemId) -> Option<&Body> {
+        use std::ops::Bound::{Excluded, Unbounded};
+        self.published
+            .range((Excluded(id), Unbounded))
+            .next()
+            .or_else(|| self.published.first_key_value())
+            .map(|(_, b)| b)
     }
 
     pub fn awake(&self) -> usize {
@@ -201,6 +219,7 @@ impl Dynamics {
         focus: Vec3,
         mut publish: impl FnMut(&Body),
     ) -> usize {
+        let flat = self.flat && world.terrain.is_none();
         self.admit(focus);
         let n = self.active.len();
         if n == 0 {
@@ -208,10 +227,12 @@ impl Dynamics {
         }
         if let Some(sim) = simulator {
             sim.executor()
-                .for_each_indexed(&mut self.active, PARALLEL_MIN, 16, |_, m| m.advance(world));
+                .for_each_indexed(&mut self.active, PARALLEL_MIN, 16, |_, m| {
+                    m.advance(world, flat)
+                });
         } else {
             for m in &mut self.active {
-                m.advance(world);
+                m.advance(world, flat);
             }
         }
         let mut next = 0;

@@ -15,7 +15,7 @@ import shutil
 import struct
 import tempfile
 
-from inventory_variants import load
+from inventory_variants import bind_map, load
 
 
 def stress(total, side):
@@ -148,6 +148,9 @@ def build(root, output, pin, sounds, records, test=False):
             for table in inventory, rules:
                 next(item for item in table["items"] if item["kind"] == 13)["kind"] = max(ids)
             next(item for item in ground["spawns"] if item["kind"] == 13)["kind"] = max(ids)
+        # Refresh the numeric map only if this profile pins its starts.
+        if "spawns" in rules:
+            bind_map(rules, ground, inventory)
         print("unique meshes", len(meshes), "unique textures", len(images), "pack", output,
               (dest / "items.pages").stat().st_size)
 

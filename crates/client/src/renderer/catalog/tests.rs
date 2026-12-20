@@ -124,3 +124,52 @@ fn tagged_icon_resolves_once_and_a_worker_can_stop_with_full_queues() {
     }
     drop(s);
 }
+
+#[test]
+fn foreground_preempts_old_visible_backlog_and_pressure_reuses_reply() {
+    let mut raw = Vec::new();
+    let mut rows = Vec::new();
+    for id in 1..=9 {
+        let (r, b) = record(id, id as u8);
+        rows.push(r);
+        raw.extend(b);
+    }
+    let mut stream = Stream::new(pack(rows, &raw).unwrap()).unwrap();
+    for id in 1..=8 {
+        stream.wanted.add(&stream.entries[&id])
+    }
+    stream.schedule(1).unwrap();
+    assert_eq!(stream.pending, Some(1));
+    stream.wanted.ids.insert(0, 9);
+    stream.wanted.set.insert(9);
+    let start = std::time::Instant::now();
+    let wait = |s: &mut Stream| loop {
+        if let Some(r) = s.take_result(2) {
+            break r;
+        }
+        assert!(start.elapsed().as_secs() < 5);
+        std::thread::yield_now()
+    };
+    assert_eq!(wait(&mut stream).0, 1);
+    stream.schedule(2).unwrap();
+    assert_eq!(stream.pending, Some(9));
+    let r = wait(&mut stream);
+    assert_eq!(r.0, 9);
+    stream.retry = Some(r);
+    stream.schedule(3).unwrap();
+    assert!(stream.pending.is_none());
+    assert_eq!(stream.take_result(3).unwrap().0, 9);
+    assert_eq!((stream.reads, stream.retries), (2, 1));
+    assert_eq!(stream.scratch_peak, stream.entries[&9].scratch());
+}
+
+#[test]
+fn largest_legal_decode_is_bounded_even_while_an_upload_is_deferred() {
+    let mut v = record(9, 1).0;
+    v["vertices"] = json!(65536);
+    let mut m: Meta = serde_json::from_value(v).unwrap();
+    m.count = 65_535;
+    m.width = 1024;
+    m.height = 1024;
+    assert!(m.scratch() <= SCRATCH && m.scratch() > m.charge());
+}

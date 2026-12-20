@@ -52,12 +52,19 @@ impl Shape {
 }
 
 mod contact;
+mod quality;
+pub use ownership::MapSpawn;
+pub use quality::WorldQuality;
 mod water;
 pub use water::{Aim, WaterVolume};
 mod dynamics;
 mod fall;
 pub use dynamics::{Dynamics, InsertError, Origin};
+mod clearance;
 mod interaction;
+mod ownership;
+pub use clearance::sphere_distance;
+pub use ownership::{GroundAction, GroundRequest, LooseSpawn, Release};
 mod ray;
 pub use contact::DropWorld;
 pub use fall::Fall;

@@ -4,7 +4,10 @@ use super::*;
 use native_engine::simulation::Movement;
 impl App {
     pub(super) fn step_player(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        if self.args.catalog_smoke {
+        if self.args.switch_smoke {
+            self.switches
+                .tick(&mut self.dashboard, self.player_ticks, self.frames)?;
+        } else if self.args.catalog_smoke {
             self.dashboard.catalog_probe(self.player_ticks)?;
         }
         let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);

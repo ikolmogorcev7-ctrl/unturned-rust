@@ -3,7 +3,10 @@
 use super::*;
 use crate::renderer::{GroundItem, GroundModels, GroundShape};
 use glam::Vec3;
-use native_engine::ground::{Body, DropWorld, Dynamics, Origin, Shape, scatter};
+use native_engine::ground::{
+    Body, DropWorld, Dynamics, GroundAction, GroundRequest, InteractionRay, LooseSpawn, Release,
+    Shape,
+};
 use std::collections::{BTreeSet, HashMap};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -236,45 +239,57 @@ impl Ground {
             }
         }
         require_colliders(panel.catalog.keys().copied(), &shapes)?;
-        let mut rng = quality::stream(seed);
+        let mut rng = quality::stream(panel.actor.rules().loot_seed().or(seed));
         let mut render = Vec::new();
         let mut bodies = Dynamics::default();
         let mut slots = HashMap::new();
+        let rules = panel.actor.rules().clone();
+        if rules.waters().is_some_and(|w| w != map.waters) {
+            return Err("Mismatched gameplay water volumes".into());
+        }
+        let mut matched = 0;
         for spawn in map.spawns {
-            let position = Vec3::from_array(spawn.position);
-            if !position.is_finite()
-                || !spawn.yaw.is_finite()
-                || spawn.quality.is_some_and(|q| q > 100)
-                || spawn.fill_percent > 100
-                || position
-                    .abs()
-                    .cmpgt(Vec3::from_array(native_engine::POSITION_LIMITS))
-                    .any()
-            {
-                return Err("Invalid world spawn".into());
-            }
-            // Keep the map table intact even in a partial content build.
             let Some(shape) = shapes.get(&spawn.kind) else {
+                if !(LooseSpawn {
+                    kind: spawn.kind,
+                    position: spawn.position,
+                    yaw: spawn.yaw,
+                    quality: spawn.quality.unwrap_or(100),
+                    fill_percent: spawn.fill_percent,
+                })
+                .valid()
+                {
+                    return Err("Invalid world spawn".into());
+                }
                 continue;
             };
-            let id = panel
-                .actor
-                .state
-                .spawn_ground(
-                    panel.actor.state.revision(),
-                    spawn.kind,
-                    panel.catalog[&spawn.kind]
-                        .world_quality
-                        .spawn(spawn.quality, &mut rng),
-                    spawn.fill_percent,
-                )
-                .map_err(|why| format!("Cannot spawn map item: {why:?}"))?;
-            let fall = shape.spawn(id, position, spawn.yaw, 0);
+            let spawn = native_engine::ground::MapSpawn {
+                kind: spawn.kind,
+                position: spawn.position,
+                yaw: spawn.yaw,
+                quality: spawn.quality,
+                fill_percent: spawn.fill_percent,
+                world_quality: panel.catalog[&spawn.kind].world_quality,
+            };
+            if rules
+                .spawns()
+                .is_some_and(|s| s.get(matched) != Some(&spawn))
+            {
+                return Err("Mismatched physical spawn".into());
+            }
+            matched += 1;
+            let spawn = spawn
+                .resolve(&mut rng)
+                .map_err(|why| format!("Invalid spawn {why:?}"))?;
             let body = bodies
-                .insert(id, *shape, fall, Origin::Map)
+                .place(&mut panel.actor.state, spawn, *shape)
                 .map_err(|why| format!("Invalid map body: {why:?}"))?;
+            let id = body.id;
             slots.insert(id, render.len());
             render.push(instance(panel.catalog[&spawn.kind].ground_id(), &body));
+        }
+        if rules.spawns().is_some_and(|s| s.len() != matched) {
+            return Err("Missing physical spawns".into());
         }
         Ok(Self {
             models: Some(models),
@@ -299,37 +314,26 @@ impl Ground {
         support: impl Fn(Vec3, Vec3, f32) -> Vec3,
     ) -> Result<()> {
         self.slots.clear();
-        self.slots.extend(
-            state
-                .ground_items()
-                .enumerate()
-                .map(|(i, item)| (item.id, i)),
-        );
-        self.bodies.retain(|id| self.slots.contains_key(&id));
         self.render.clear();
-        let mut cache = HashMap::new();
-        for item in state.ground_items() {
-            let id = item.id;
-            let body = if let Some(&body) = self.bodies.get(id) {
-                body
-            } else {
-                let spilled = !self.manual.contains(&id);
-                let (offset, angle) = scatter(id, state.gameplay_revision(), yaw, spilled);
-                let shape = self.shapes[&item.kind];
-                let key = (offset.to_array().map(f32::to_bits), item.kind);
-                let base = *cache
-                    .entry(key)
-                    .or_insert_with(|| support(feet, offset, shape.half.max_element()));
-                if !spilled {
-                    sounds.queue(item.kind, Cue::World(base));
-                }
-                let fall = shape.spawn(id, base, angle, state.gameplay_revision());
-                self.bodies
-                    .insert(id, shape, fall, Origin::Released)
-                    .map_err(|why| format!("Invalid released body: {why:?}"))?
-            };
-            self.render.push(instance(item.kind, &body));
-        }
+        self.bodies
+            .reconcile(
+                state,
+                Release {
+                    feet,
+                    yaw,
+                    manual: &|id| self.manual.contains(&id),
+                },
+                |id| self.shapes.get(&id).copied(),
+                support,
+                |item, body, cue| {
+                    if cue {
+                        sounds.queue(item.kind, Cue::World(body.anchor));
+                    }
+                    self.slots.insert(item.id, self.render.len());
+                    self.render.push(instance(item.kind, &body));
+                },
+            )
+            .map_err(|why| format!("Invalid released body: {why:?}"))?;
         self.manual.clear();
         self.eyes = None;
         self.revision = Some(state.revision());
@@ -426,6 +430,36 @@ impl Dashboard {
         }
     }
 
+    pub(crate) fn pick_at_tick(
+        &mut self,
+        item: Item,
+        feet: Vec3,
+        ray: InteractionRay,
+        trigger: Option<f32>,
+        world: DropWorld<'_>,
+    ) {
+        let Some((panel, _)) = self.active.as_deref_mut() else {
+            return;
+        };
+        let Some(g) = panel.ground.as_ref() else {
+            return;
+        };
+        if panel.actor.state.ground_item(item.id) != Some(item) {
+            return;
+        }
+        let rev = panel.actor.state.revision();
+        let req = GroundRequest {
+            revision: panel.actor.state.gameplay_revision(),
+            id: item.id,
+            action: GroundAction::Pick,
+        };
+        let event = g
+            .bodies
+            .interact(&mut panel.actor, req, feet, ray, trigger, world);
+        panel.present_edit(rev, event, !panel.actor.climbing);
+    }
+
+    #[cfg(test)]
     pub fn pickup(&mut self, id: ItemId, can_draw: bool) {
         if let Some((p, _)) = self.active.as_deref_mut() {
             p.commit_action(p.actor.state.revision(), Action::Pickup(id), can_draw);

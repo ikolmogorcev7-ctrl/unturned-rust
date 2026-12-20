@@ -349,7 +349,7 @@ impl Background {
             .dst_access_mask(vk::AccessFlags::DEPTH_STENCIL_ATTACHMENT_WRITE);
         // SAFETY: outside both passes on the single graphics queue. Finish
         // colour writes before sampling and guard the shared depth image
-        // against the next clear. The existing fence protects next-frame reuse.
+        // against the next clear. The external pass dependency also orders the next frame.
         unsafe {
             self.device.cmd_pipeline_barrier(
                 command,

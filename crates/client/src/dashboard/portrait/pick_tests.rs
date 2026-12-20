@@ -47,6 +47,8 @@ fn local_inspect_hits_follow_camera_and_only_act_on_click() {
         p.quick.selected = Some(id);
         let life = Life::default();
         d.sync_equipment(&mut preview, 0, &life).unwrap();
+        // Keep the test timeline fixed even if the worker has not run yet.
+        preview.wait_for_held_probe();
         for tick in 1..=60 {
             preview.sample_pose(tick, 1.).unwrap();
             d.inspect(&preview, tick, Some(Stand), 1. / 60.).unwrap();

@@ -19,7 +19,10 @@ use std::{
 };
 const BYTES: usize = 64 << 20;
 const LIMIT: usize = 640;
-const IN_FLIGHT: usize = 8;
+// One owner for a page in flight, from read reservation to submission.
+// The rest of the queue is the current view, never an old FIFO of disk jobs.
+const IN_FLIGHT: usize = 1;
+const SCRATCH: usize = 10 << 20;
 pub(super) const VIRTUAL: u32 = 1 << 31;
 // The menu uses integer atlas rectangles. Values beyond its physical
 // dimensions identify page-local icons until the frame is assembled.
@@ -35,7 +38,11 @@ pub(super) fn tag(p: &[u32; 32]) -> u16 {
         0
     }
 }
-type Reply = (u16, std::result::Result<Page, String>);
+enum ReadFailure {
+    Memory,
+    Invalid(String),
+}
+type Reply = (u16, std::result::Result<Page, ReadFailure>);
 struct Worker {
     tx: mpsc::SyncSender<u16>,
     rx: mpsc::Receiver<Reply>,
@@ -63,7 +70,10 @@ pub(super) struct Stream {
     pub entries: Arc<BTreeMap<u16, Meta>>,
     worker: Option<Worker>,
     join: Option<thread::JoinHandle<()>>,
-    pending: BTreeSet<u16>,
+    pending: Option<u16>,
+    retry: Option<(u16, Page)>,
+    scratch_peak: usize,
+    retries: u64,
     failed: BTreeSet<u16>,
     verified: BTreeSet<u16>,
     uploads: u64,
@@ -90,7 +100,13 @@ impl Stream {
             .name("item-pages".into())
             .spawn(move || {
                 while let Ok(id) = requests.recv() {
-                    let page = index.read(id).map_err(|e| e.to_string());
+                    let page = index.read(id).map_err(|e| {
+                        if e.is::<std::collections::TryReserveError>() {
+                            ReadFailure::Memory
+                        } else {
+                            ReadFailure::Invalid(e.to_string())
+                        }
+                    });
                     if send.send((id, page)).is_err() {
                         break;
                     }
@@ -100,7 +116,10 @@ impl Stream {
             entries,
             worker: Some(Worker { tx, rx }),
             join: Some(join),
-            pending: BTreeSet::new(),
+            pending: None,
+            retry: None,
+            scratch_peak: 0,
+            retries: 0,
             failed: BTreeSet::new(),
             verified: BTreeSet::new(),
             uploads: 0,
@@ -182,18 +201,78 @@ impl Stream {
     fn prepare(&mut self, r: &Renderer, items: &mut [[u32; 32]]) -> Result<()> {
         self.demand(r, items);
         let serial = r.last_submit + 1;
-        let worker = self.worker.as_ref().unwrap();
         for id in &self.wanted.ids {
             if let Some(slot) = self.live.get_mut(id) {
                 slot.last = serial
-            } else if serial >= self.pause_until
-                && self.pending.len() < IN_FLIGHT
-                && !self.pending.contains(id)
-                && worker.tx.try_send(*id).is_ok()
-            {
-                self.pending.insert(*id);
             }
         }
+        // Keep a decoded result across temporary pressure. A changed target
+        // takes precedence, including while an old transfer is retiring.
+        if self
+            .retry
+            .as_ref()
+            .is_some_and(|(id, _)| Some(*id) != self.next_missing())
+        {
+            self.retry = None;
+        }
+        self.admit(r, serial)?;
+        self.schedule(serial)
+    }
+    fn next_missing(&self) -> Option<u16> {
+        self.wanted
+            .ids
+            .iter()
+            .copied()
+            .find(|k| !self.live.contains_key(k) && !self.failed.contains(k))
+    }
+    fn schedule(&mut self, serial: u64) -> Result<()> {
+        if serial >= self.pause_until
+            && self.retry.is_none()
+            && self.pending.is_none()
+            && let Some(id) = self.next_missing()
+        {
+            let bytes = self.entries[&id].scratch();
+            if bytes > SCRATCH {
+                return Err("Page exceeds temporary memory limit".into());
+            }
+            self.worker
+                .as_ref()
+                .ok_or("Missing page worker")?
+                .tx
+                .try_send(id)
+                .map_err(|_| "Page worker unavailable")?;
+            self.pending = Some(id);
+            self.scratch_peak = self.scratch_peak.max(bytes)
+        }
+        Ok(())
+    }
+    fn take_result(&mut self, serial: u64) -> Option<(u16, Page)> {
+        if self.retry.is_some() {
+            self.retries += 1;
+            return self.retry.take();
+        }
+        let (id, reply) = self.worker.as_ref()?.rx.try_recv().ok()?;
+        debug_assert_eq!(self.pending, Some(id));
+        self.pending = None;
+        self.reads += 1;
+        match reply {
+            Ok(p) => {
+                self.verified.insert(id);
+                self.wanted.set.contains(&id).then_some((id, p))
+            }
+            Err(ReadFailure::Memory) => {
+                self.pause_until = serial.saturating_add(30);
+                self.pressure += 1;
+                None
+            }
+            Err(ReadFailure::Invalid(e)) => {
+                eprintln!("Item page {id}: {e}");
+                self.failed.insert(id);
+                None
+            }
+        }
+    }
+    fn admit(&mut self, r: &Renderer, serial: u64) -> Result<()> {
         r.ctx.retire_upload(false)?;
         if r.ctx.pending_upload.borrow().is_some() {
             return Ok(());
@@ -216,23 +295,7 @@ impl Stream {
         if serial < self.pause_until {
             return Ok(());
         }
-        let worker = self.worker.as_ref().unwrap();
-        // Never wait behind a previous upload. Admit at most one new surface a frame.
-        while let Ok((id, page)) = worker.rx.try_recv() {
-            self.pending.remove(&id);
-            self.reads += 1;
-            let page = match page {
-                Ok(p) => p,
-                Err(e) => {
-                    eprintln!("Item page {id}: {e}");
-                    self.failed.insert(id);
-                    continue;
-                }
-            };
-            self.verified.insert(id);
-            if !self.wanted.set.contains(&id) {
-                continue;
-            }
+        if let Some((id, page)) = self.take_result(serial) {
             let m = &self.entries[&id];
             let cost = m.charge();
             let mut victims = Vec::new();
@@ -253,7 +316,8 @@ impl Stream {
                     }
                 }
                 if retained + cost > BYTES || self.live.len() - victims.len() >= LIMIT {
-                    break;
+                    self.retry = Some((id, page));
+                    return Ok(());
                 }
             }
             // Allocation is transactional. A rejected candidate cannot destroy the
@@ -265,7 +329,8 @@ impl Stream {
             else {
                 self.pause_until = serial.saturating_add(30);
                 self.pressure += 1;
-                break;
+                self.retry = Some((id, page));
+                return Ok(());
             };
             for k in victims {
                 self.release(k)
@@ -281,7 +346,6 @@ impl Stream {
             );
             self.bytes += cost;
             self.high = self.high.max(self.bytes);
-            break;
         }
         Ok(())
     }
@@ -332,7 +396,7 @@ impl Drop for Stream {
             let _ = join.join();
         }
         eprintln!(
-            "item_pages definitions={} reads={} unique={} uploads={} pressure={} live={} peak_bytes={} evictions={} failures={} ground={} held={} ui={}",
+            "item_pages definitions={} reads={} unique={} uploads={} pressure={} live={} peak_bytes={} evictions={} failures={} scratch_peak={} retries={} ground={} held={} ui={}",
             self.entries.len(),
             self.reads,
             self.verified.len(),
@@ -342,6 +406,8 @@ impl Drop for Stream {
             self.high,
             self.evictions,
             self.failed.len(),
+            self.scratch_peak,
+            self.retries,
             self.draws[0].get(),
             self.draws[1].get(),
             self.draws[2].get()
@@ -380,6 +446,13 @@ impl Renderer {
                 }
             })
             .collect())
+    }
+    pub(crate) fn hand_page_available(&self, id: u16) -> bool {
+        self.pages.as_ref().is_some_and(|s| {
+            s.poses[0].is_some_and(|p| p.0 == id)
+                && s.wanted.set.contains(&id)
+                && s.live.contains_key(&id)
+        })
     }
     pub(crate) fn page_shape(&self, id: u16) -> Option<Arc<Attachment>> {
         Some(self.pages.as_ref()?.live.get(&id)?.shape.clone())

@@ -31,7 +31,18 @@ pub(crate) struct Meta {
     #[serde(skip)]
     offset: u64,
 }
+fn buffer<T>(n: usize) -> Result<Vec<T>> {
+    let mut v = Vec::new();
+    v.try_reserve_exact(n)?;
+    Ok(v)
+}
 impl Meta {
+    /// Input, decoded indexed mesh, and expanded triangles are live together
+    /// until admission. The device ledger accounts separately for staging.
+    pub(super) fn scratch(&self) -> usize {
+        self.length() + self.vertices as usize * 20 + self.count as usize * 40
+    }
+
     fn valid(&self) -> bool {
         let [x, y, w, h] = self.icon;
         self.id != 0
@@ -65,9 +76,9 @@ impl Meta {
         }
         let n = self.vertices as usize;
         let mut shape = Attachment {
-            vertices: Vec::with_capacity(n),
-            uv: Vec::with_capacity(n),
-            indices: Vec::with_capacity(self.count as usize),
+            vertices: buffer(n)?,
+            uv: buffer(n)?,
+            indices: buffer(self.count as usize)?,
             ..Default::default()
         };
         let split = n * 20 + self.count as usize * 4;
@@ -92,7 +103,7 @@ impl Meta {
         shape.indices.extend(data);
         let mut lo = Vec3::splat(f32::INFINITY);
         let mut hi = -lo;
-        let mut triangles = Vec::with_capacity(shape.indices.len());
+        let mut triangles = buffer(shape.indices.len())?;
         let pivot = Vec3::from(self.pivot);
         for &i in &shape.indices {
             let [x, y, z] = *shape.vertices.get(i as usize).ok_or("Invalid page index")?;
@@ -179,7 +190,8 @@ impl Index {
     pub(super) fn read(&mut self, id: u16) -> Result<Page> {
         let meta = self.entries.get(&id).ok_or("Missing item page")?;
         self.file.seek(SeekFrom::Start(meta.offset))?;
-        let mut bytes = vec![0; meta.length()];
+        let mut bytes = buffer(meta.length())?;
+        bytes.resize(meta.length(), 0);
         self.file.read_exact(&mut bytes)?;
         meta.decode(bytes)
     }

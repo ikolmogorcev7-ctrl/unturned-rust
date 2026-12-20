@@ -177,6 +177,7 @@ mod tests {
             stance: PlayerStance::Stand,
             climbing: false,
             vitals: Life::default().vitals(),
+            ground: None,
             held: None,
             using: None,
             gesture: None,

@@ -404,16 +404,18 @@ impl App {
                 self.interaction.cancel();
                 // Recheck identity, obstruction, and reach at the next tick.
                 // The release never falls through to a newly uncovered item.
-                if let Some(Candidate::Item { id, .. }) =
-                    scene.select(&self.player, view, self.dashboard.drops())
-                    && id == item.id
-                    && self.dashboard.ground_item(id) == Some(item)
-                    && self.dashboard.drop_body(id).is_some_and(|b| {
-                        b.within_pickup_range(Vec3::from_array(self.player.position))
-                    })
-                {
-                    self.dashboard.pickup(id, !self.player.is_climbing());
-                }
+                let trigger = scene.sample(&self.player, view).map(|h| h.hit.distance);
+                self.dashboard.pick_at_tick(
+                    item,
+                    Vec3::from_array(self.player.position),
+                    view,
+                    trigger,
+                    native_engine::ground::DropWorld {
+                        boxes: scene.boxes,
+                        terrain: Some(terrain),
+                        triangles: Some(triangles),
+                    },
+                );
                 return false;
             }
         };

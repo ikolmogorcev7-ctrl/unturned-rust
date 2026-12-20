@@ -1,5 +1,6 @@
 //! One player, one input sample per tick. The driver supplies time and a validated
 //! scene. Commands contain intentions only, never resulting positions or item effects.
+mod loose;
 use super::{ActionStart, Hands, Movement};
 use crate::{
     Player, PlayerInput, PlayerStance, Simulator, World,
@@ -14,6 +15,7 @@ use crate::{
     life::{Environment, Life, Vitals},
 };
 use glam::Vec3;
+pub use loose::GroundSnapshot;
 use serde::{Deserialize, Serialize};
 
 /// Fixed-size wire-safe controls. All orientation fields are in hundredths of degrees.
@@ -34,6 +36,8 @@ pub struct Command {
     pub slot: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inventory: Option<Edit>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ground: Option<crate::ground::GroundRequest>,
     /// Alternative to a drag or quickslot. Must match the carried revision.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub control: Option<(u64, Control)>,
@@ -56,6 +60,12 @@ impl Command {
             && self.yaw.unsigned_abs() <= 18000
             && self.pitch.unsigned_abs() <= 9000
             && self.slot.is_none_or(|n| n < 10)
+            && self.ground.is_none_or(|g| {
+                g.id != 0
+                    && self.inventory.is_none()
+                    && self.control.is_none()
+                    && self.slot.is_none()
+            })
             && self.inventory.is_none_or(Edit::valid)
             && self.control.is_none_or(|(_, choice)| {
                 self.inventory.is_none() && self.slot.is_none() && choice.valid()
@@ -102,6 +112,8 @@ pub struct Snapshot {
     pub climbing: bool,
     pub vitals: Vitals,
     pub revision: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ground: Option<GroundSnapshot>,
     pub held: Option<ItemId>,
     pub using: Option<ItemId>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -123,6 +135,7 @@ pub struct Events {
 
 pub struct Session {
     world: World,
+    loose: loose::Loose,
     actor: Actor,
     player: Player,
     life: Life,
@@ -133,9 +146,12 @@ impl Session {
     const SPAWN: [f32; 3] = [0.; 3];
     pub fn new(world: World, scenario: &Scenario) -> Result<Self, Reject> {
         world.validate().map_err(|_| Reject::InvalidData)?;
+        let mut actor = scenario.spawn()?;
+        let loose = loose::Loose::new(&mut actor)?;
         Ok(Self {
             world,
-            actor: scenario.spawn()?,
+            loose,
+            actor,
             player: Player::spawn(Self::SPAWN),
             life: Life::default(),
             buttons: Buttons::default(),
@@ -162,6 +178,7 @@ impl Session {
             climbing: self.player.is_climbing(),
             vitals: self.life.vitals(),
             revision: self.actor.state.gameplay_revision(),
+            ground: self.loose.snapshot(&self.actor),
             held: self.actor.in_hand,
             using: self.actor.using.as_ref().map(|u| u.id()),
             gesture: self
@@ -205,8 +222,53 @@ impl Session {
         {
             self.buttons = Buttons::default();
         }
+        let (input, ladder, dir) = command.direction();
+        let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
+        let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
+        let world = DropWorld {
+            boxes: movement_query
+                .as_ref()
+                .map_or(&self.world.obstacles as &dyn crate::BoxSource, |q| q),
+            terrain: scene.terrain,
+            triangles: scene.triangles,
+        };
+        let sight = DropWorld {
+            boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
+            ..world
+        };
+        let revision = self.actor.state.gameplay_revision();
         let mut inventory = None;
         if self.life.alive() {
+            if let Some(intent) = command.ground {
+                let feet = Vec3::from_array(self.player.position);
+                let eye = feet + Vec3::Y * self.player.eye_height();
+                let ray = crate::ground::InteractionRay {
+                    eye,
+                    direction: dir,
+                    third_person: false,
+                };
+                let trigger = crate::ladder::target_ladder(
+                    scene.ladders,
+                    eye.to_array(),
+                    dir.to_array(),
+                    ray.reach(),
+                )
+                .map(|hit| hit.distance);
+                inventory = if !self.loose.enabled
+                    || scene.regions.is_some_and(|w| {
+                        self.loose
+                            .bodies
+                            .get(intent.id)
+                            .is_some_and(|b| !w.active(b.base.to_array()))
+                    }) {
+                    Some(Err(Reject::InvalidData))
+                } else {
+                    self.loose
+                        .bodies
+                        .interact(&mut self.actor, intent, feet, ray, trigger, sight)
+                };
+                self.loose.ack = Some((tick, intent.id, matches!(inventory, Some(Ok(_)))));
+            }
             if let Some(edit) = command.inventory {
                 inventory = self.actor.edit_carried(edit);
             }
@@ -237,18 +299,8 @@ impl Session {
             self.actor.hands_busy(),
             command.stance,
         );
-        let (input, ladder, dir) = command.direction();
         let environment = Environment::from_height(self.player.position[1], 0.);
         let movement = Movement::begin(&mut self.life, &self.player, input, environment);
-        let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
-        let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
-        let world = DropWorld {
-            boxes: movement_query
-                .as_ref()
-                .map_or(&self.world.obstacles as &dyn crate::BoxSource, |q| q),
-            terrain: scene.terrain,
-            triangles: scene.triangles,
-        };
         movement.advance(
             &mut self.player,
             world,
@@ -270,7 +322,7 @@ impl Session {
         let hands = Hands {
             actor: &mut self.actor,
             buttons: &mut self.buttons,
-            waters: scene.waters,
+            waters: self.loose.rules.waters().unwrap_or(scene.waters),
             input_enabled: true,
         };
         let actions = actions.commit(
@@ -280,10 +332,7 @@ impl Session {
             &moved.motion,
             &mut self.life,
             Some(Aim {
-                world: DropWorld {
-                    boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
-                    ..world
-                },
+                world: sight,
                 origin: Vec3::from_array(self.player.position) + Vec3::Y * self.player.eye_height(),
                 direction: dir,
             }),
@@ -291,6 +340,33 @@ impl Session {
         let equipment = actions.hands.equipment;
         let use_events = actions.hands.action;
         let gesture = actions.gestures.gesture;
+        if self.loose.enabled {
+            let feet = Vec3::from_array(self.player.position);
+            // The picking tick retires its target before physics. Releases begin
+            // falling next tick, as on the local path.
+            if let Some(Ok(change)) = &inventory
+                && change.picked_up
+            {
+                self.loose.bodies.remove(change.id);
+            }
+            self.loose.bodies.step(Some(sim), world, feet, |_| {});
+            if self.actor.state.gameplay_revision() != revision {
+                let manual = inventory
+                    .as_ref()
+                    .and_then(|r| r.as_ref().ok())
+                    .filter(|m| m.sent_to_ground)
+                    .map(|m| m.id);
+                self.loose.sync(
+                    &self.actor,
+                    feet,
+                    (f32::from(command.yaw) * 0.01).to_radians(),
+                    manual,
+                    world,
+                )?;
+            }
+
+            self.loose.advance();
+        }
         if let Some(window) = scene.regions {
             sim.step_active(&mut self.world, window);
         } else {

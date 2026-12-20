@@ -43,6 +43,12 @@ impl Feedback {
 }
 
 impl Frame {
+    pub(super) fn probe(frame: u64) -> Self {
+        Self {
+            gray: if frame % 160 < 120 { 0.65 } else { 0. },
+            pain: if frame % 80 < 35 { 0.28 } else { 0. },
+        }
+    }
     fn tint(&self, size: [u32; 2]) -> Option<[u32; 32]> {
         (self.pain > 0.).then(|| {
             let [w, h] = size.map(|n| n as f32);

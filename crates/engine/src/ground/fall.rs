@@ -62,6 +62,14 @@ impl Fall {
 
     /// Advance exactly one simulation tick. Only supported bodies can sleep.
     pub fn step(&mut self, shape: Shape, world: DropWorld<'_>) -> bool {
+        self.step_with_floor(shape, world, false)
+    }
+    pub(super) fn step_with_floor(
+        &mut self,
+        shape: Shape,
+        world: DropWorld<'_>,
+        flat: bool,
+    ) -> bool {
         if self.quiet >= QUIET_TICKS {
             return true;
         }
@@ -88,7 +96,7 @@ impl Fall {
             self.center += self.velocity * dt;
             self.turn = (Quat::from_scaled_axis(self.spin * dt) * self.turn).normalize();
             let frame = Mat3::from_quat(self.turn * shape.orientation);
-            let mut contacts = world.contacts(self.center, frame, shape.half);
+            let mut contacts = world.contacts_with_floor(self.center, frame, shape.half, flat);
             let points = contacts.all();
             if points.is_empty() {
                 continue;

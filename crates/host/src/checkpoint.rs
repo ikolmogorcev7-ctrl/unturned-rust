@@ -33,6 +33,9 @@ pub struct Journal {
     rules: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     regions: Option<[u8; 32]>,
+    // Derived again from authenticated rules on restore. Never trust a count from disk.
+    #[serde(skip)]
+    map_items: usize,
     initial: World,
     ticks: u64,
     runs: Vec<Run>,
@@ -44,18 +47,21 @@ struct Archive {
     sha256: String,
 }
 
-fn valid_cost(world: &World, ticks: u64) -> bool {
+fn valid_cost(world: &World, map_items: usize, ticks: u64) -> bool {
     ticks <= MAX_TICKS
-        && ticks.saturating_mul(world.bodies.len() as u64) <= MAX_BODY_STEPS
+        && ticks.saturating_mul(world.bodies.len().saturating_add(map_items) as u64)
+            <= MAX_BODY_STEPS
         && world.tick.saturating_add(ticks) < u64::MAX
 }
 impl Journal {
     pub fn new(world: &World, rules: &[u8]) -> io::Result<Self> {
+        let scenario = Scenario::load(rules).map_err(|_| invalid("invalid scenario"))?;
         validate(world)?;
         Ok(Self {
             schema: SCHEMA,
             rules: format!("{:x}", Sha256::digest(rules)),
             regions: None,
+            map_items: scenario.rules.spawns().unwrap_or_default().len(),
             initial: world.clone(),
             ticks: 0,
             runs: Vec::new(),
@@ -75,7 +81,7 @@ impl Journal {
         let ticks = self
             .ticks
             .checked_add(additional)
-            .filter(|&n| valid_cost(&self.initial, n))
+            .filter(|&n| valid_cost(&self.initial, self.map_items, n))
             .ok_or_else(|| invalid("checkpoint would exceed replay ticks or body work"))?;
         let needed = if networked {
             ticks - self.ticks
@@ -96,7 +102,9 @@ impl Journal {
         Ok(())
     }
     pub fn record(&mut self, command: Command) -> io::Result<()> {
-        if !command.valid() || !valid_cost(&self.initial, self.ticks.saturating_add(1)) {
+        if !command.valid()
+            || !valid_cost(&self.initial, self.map_items, self.ticks.saturating_add(1))
+        {
             return Err(invalid("session replay limit or command"));
         }
         if let Some(run) = self.runs.last_mut()
@@ -140,10 +148,13 @@ impl Journal {
         index: Option<&Path>,
     ) -> io::Result<(Self, Session, Option<Stream>)> {
         let bytes = read_bounded(path, MAX_SAVE)?;
-        let Archive { journal, sha256 } = serde_json::from_slice(&bytes)?;
+        let Archive {
+            mut journal,
+            sha256,
+        } = serde_json::from_slice(&bytes)?;
         validate(&journal.initial)?;
         if journal.schema != SCHEMA
-            || !valid_cost(&journal.initial, journal.ticks)
+            || !valid_cost(&journal.initial, 0, journal.ticks)
             || journal.runs.len() > MAX_RUNS
             || journal
                 .runs
@@ -162,6 +173,8 @@ impl Journal {
             return Err(invalid("region manifest mismatch"));
         }
         let scenario = Scenario::load(rules).map_err(|_| invalid("invalid scenario"))?;
+        journal.map_items = scenario.rules.spawns().unwrap_or_default().len();
+        journal.check_horizon(0, false)?;
         let mut session = Session::new(journal.initial.clone(), &scenario)
             .map_err(|_| invalid("invalid state"))?;
         for run in &journal.runs {
@@ -182,7 +195,14 @@ mod tests {
     use native_engine::simulation::Scene;
     #[test]
     fn preflight_includes_history_body_work_and_worst_case_udp_changes() {
-        let mut j = Journal::new(&World::demo(7, 0), b"rules").unwrap();
+        let world = World::demo(7, 1024);
+        assert!(valid_cost(&world, 1024, MAX_BODY_STEPS / 2048));
+        assert!(!valid_cost(&world, 1024, MAX_BODY_STEPS / 2048 + 1));
+        let mut j = Journal::new(
+            &World::demo(7, 0),
+            include_bytes!("../tests/fixtures/rules.json"),
+        )
+        .unwrap();
         j.check_horizon(MAX_TICKS, false).unwrap();
         assert!(j.check_horizon(MAX_TICKS + 1, false).is_err());
         assert!(j.check_horizon(MAX_RUNS as u64 + 1, true).is_err());
@@ -192,7 +212,11 @@ mod tests {
         assert!(j.check_horizon(u64::MAX, true).is_err());
         assert!(j.check_horizon(MAX_RUNS as u64, true).is_err());
         j.check_horizon(MAX_TICKS - 1, false).unwrap();
-        let k = Journal::new(&World::demo(7, 1024), b"rules").unwrap();
+        let k = Journal::new(
+            &World::demo(7, 1024),
+            include_bytes!("../tests/fixtures/rules.json"),
+        )
+        .unwrap();
         k.check_horizon(MAX_BODY_STEPS / 1024, false).unwrap();
         assert!(k.check_horizon(MAX_BODY_STEPS / 1024 + 1, false).is_err());
     }

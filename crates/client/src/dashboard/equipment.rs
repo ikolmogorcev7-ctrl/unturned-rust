@@ -5,6 +5,18 @@ use native_engine::inventory::equipment::Change;
 use native_engine::life::Life;
 
 impl Dashboard {
+    pub(crate) fn switch_slot(&mut self, slot: usize) -> Option<(ItemId, DefinitionId, bool)> {
+        let p = &mut self.active.as_deref_mut()?.0;
+        if !p.actor.choose_slot(slot) {
+            return None;
+        }
+        p.dirty = true;
+        let item = p.actor.state.item(p.actor.quick.selected?)?;
+        Some((item.id, item.kind, p.catalog[&item.kind].paged))
+    }
+    pub(crate) fn hand_instance(&self) -> Option<ItemId> {
+        self.active.as_deref()?.0.in_hand
+    }
     #[cfg(test)]
     pub fn step_equipment(
         &mut self,
