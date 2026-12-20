@@ -137,9 +137,9 @@ fn local_baseline_use_outcomes() {
         panel.sounds = Default::default();
         let updates = panel.flags.revision();
         let mut life = Life::default();
-        let action = panel.treatment(0).unwrap().0;
+        let action = panel.treatment(0).unwrap();
         let expected_frame = (c.expected.threshold_s.unwrap() / 0.08).floor() as u64 + 1;
-        assert_eq!(action.finish_frame, expected_frame);
+        assert_eq!(action.finish_frame(), expected_frame);
         panel.start_use(action);
         assert_eq!(panel.sounds.events.len(), 1);
         while life.input_frame() < expected_frame {

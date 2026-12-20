@@ -12,9 +12,9 @@ fn busy() -> (Panel, Life) {
     p.equip_complete = true;
     p.quick.selected = Some(2);
     p.catalog.get_mut(&22).unwrap().details.usable = true;
-    p.start_use(medical::Use::flask(
+    p.start_use(medical::Use::new(
         p.state.item(2).unwrap(),
-        &life,
+        life.input_frame(),
         322,
         medical::Completion::Consume(
             Consumable {

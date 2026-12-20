@@ -8,6 +8,7 @@ fn main() {
     compile("src/renderer/halo.wgsl", "halo_");
     compile_held(&["src/renderer/overlay.wgsl"], "overlay_");
     compile("src/renderer/blur.wgsl", "blur_");
+    compile("src/renderer/grayscale.wgsl", "grayscale_");
     compile("src/renderer/material.wgsl", "material_");
     compile("src/renderer/lambert.wgsl", "lambert_");
     compile_compute("src/renderer/brdf_probe.wgsl");

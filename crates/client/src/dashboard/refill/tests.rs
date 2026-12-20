@@ -39,9 +39,8 @@ fn step(p: &mut Panel, life: &mut Life) {
 }
 
 #[test]
-fn rejected_pose_does_not_spend_contents_or_fill_a_tank() {
+fn transfer_commits_once_without_a_pose_or_audio() {
     let mut p = setup(22, 20, 1, 39);
-    let initial = p.state.clone();
     let life = Life::default();
     let mut tank = Reserve::new(Store::Tank, 4, 0).unwrap();
     let hit = Hit {
@@ -49,21 +48,12 @@ fn rejected_pose_does_not_spend_contents_or_fill_a_tank() {
         submerged: WaterKind::Empty,
         reserve: Some(&mut tank),
     };
-    assert!(
-        !p.try_flask(Button::Primary, Some(hit), &life, |clip| {
-            assert_eq!(clip, "Refill");
-            Ok::<_, ()>(false)
-        })
-        .unwrap()
-    );
-    assert_eq!(p.state, initial);
-    assert_eq!(tank.amount(), 0);
-    assert!(
-        p.try_flask(Button::Primary, None, &life, |_| Err(()))
-            .is_err()
-    );
-    assert_eq!(p.state, initial);
-    assert!(p.using.is_none() && p.sounds.events.is_empty());
+    assert!(p.try_flask(Button::Primary, Some(hit), &life));
+    assert_eq!(tank.amount(), 1);
+    assert_eq!(p.state.item(1).unwrap().water, WaterKind::Empty);
+    assert_eq!(p.use_clip(), Some("Refill"));
+    assert!(p.sounds.events.is_empty());
+    assert!(!p.try_flask(Button::Primary, None, &life));
 }
 
 #[test]
@@ -74,19 +64,12 @@ fn drinking_spends_now_and_applies_once_after_the_strict_deadline() {
         water: -1,
         ..Default::default()
     });
-    assert!(
-        p.try_flask(Button::Primary, None, &life, |name| Ok::<_, ()>(
-            name == "Use"
-        ))
-        .unwrap()
-    );
+    assert!(p.try_flask(Button::Primary, None, &life));
+    assert_eq!(p.use_clip(), Some("Use"));
     assert_eq!(p.message.as_ref().unwrap().text, "Empty");
     assert_eq!(p.state.item(1).unwrap().water, WaterKind::Empty);
     assert_eq!(p.sounds.events.len(), 1);
-    assert!(
-        !p.try_flask(Button::Primary, None, &life, |_| Ok::<_, ()>(true))
-            .unwrap()
-    );
+    assert!(!p.try_flask(Button::Primary, None, &life));
     for _ in 0..165 {
         step(&mut p, &mut life);
         let done = life.input_frame() >= 29;
@@ -145,9 +128,9 @@ fn check(row: &Value, reference: &Value, both: bool) {
             life.damage(100, false);
         }
         Some("busy") => {
-            p.using = Some(medical::Use::flask(
+            p.using = Some(medical::Use::new(
                 p.state.item(1).unwrap(),
-                &life,
+                life.input_frame(),
                 78,
                 medical::Completion::Transfer,
             ));
@@ -172,13 +155,12 @@ fn check(row: &Value, reference: &Value, both: bool) {
             submerged: WaterKind::try_from(t["volume"].as_u64().unwrap_or(0) as u8).unwrap(),
             reserve: tank.as_mut(),
         });
-        let accepted = p.use_target().is_some()
-            && p.try_flask(b, hit, &life, |name| {
-                assert!(animation.is_null());
-                animation = json!(name);
-                Ok::<_, ()>(true)
-            })
-            .unwrap();
+        let idle = p.using.is_none();
+        let accepted = p.use_target().is_some() && p.try_flask(b, hit, &life);
+        if idle && p.using.is_some() {
+            assert!(animation.is_null());
+            animation = json!(p.use_clip().unwrap());
+        }
         let wanted = &expected["accepted"];
         assert_eq!(
             accepted,

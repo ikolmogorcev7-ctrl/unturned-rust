@@ -20,7 +20,7 @@ struct Equipment {
     release: Option<u64>,
     last_stride: Option<(u64, [f32; 2])>,
 }
-const RELEASE_TICKS: u64 = 12;
+use native_engine::inventory::equipment::RELEASE_TICKS;
 const BLEND_IN: f32 = 6.;
 
 pub(super) struct PoseLayer {
@@ -208,6 +208,7 @@ impl PoseLayer {
     }
 
     /// Queried when a new instance is equipped, before any use or sprint.
+    #[cfg(test)]
     pub(super) fn held_duration(&self) -> Option<u32> {
         self.equipment.as_ref().map(|e| self.durations[e.slot])
     }

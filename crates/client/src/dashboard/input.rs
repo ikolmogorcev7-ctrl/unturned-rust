@@ -191,10 +191,22 @@ impl Panel {
     // The dashboard closes on a different equip request even when the
     // equipment component is busy and refuses to switch the held item.
     pub(super) fn try_draw(&mut self, id: ItemId) {
-        if self.using.is_none() {
+        if self.can_select() {
             self.quick.selected = Some(id);
         }
         self.set_mode(Mode::Closed);
+    }
+
+    pub(super) fn select_key(&mut self, key: KeyCode) -> bool {
+        if !self.can_select() {
+            return details::digit(key).is_some()
+                || matches!(key, KeyCode::Digit1 | KeyCode::Digit2);
+        }
+        if !self.quick.choose(key) {
+            return false;
+        }
+        self.dirty = true;
+        true
     }
 
     pub(super) fn inspect_click(&mut self) {
@@ -299,14 +311,7 @@ impl App {
                 if open {
                     panel.key(key, event.text.as_deref(), event.repeat);
                 } else if !event.repeat {
-                    if panel.using.is_some()
-                        && (details::digit(key).is_some()
-                            || matches!(key, KeyCode::Digit1 | KeyCode::Digit2))
-                    {
-                        return true;
-                    }
-                    if panel.quick.choose(key) {
-                        panel.dirty = true;
+                    if panel.select_key(key) {
                         return true;
                     }
                     // Preserve explicit wheel/lean remaps (M, Y or U) in gameplay.

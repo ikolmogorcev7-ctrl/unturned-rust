@@ -1,11 +1,15 @@
 //! Inventory state is independent of input, rendering and the player camera.
 //! Rectangle and rotation rules: U3 SDK c8f74c43, Inventory/Items.cs:396-521,
 //! Player/PlayerInventory.cs:701-791,1468-1533. See LICENSE.txt and THIRDPARTYNOTICES.txt.
+mod catalog;
+pub use catalog::InventoryCatalog;
+pub mod equipment;
 pub mod refill;
 mod swap;
+pub mod use_action;
 use crate::life::WaterKind;
 use serde::Deserialize;
-use std::collections::BTreeMap;
+use std::{collections::BTreeMap, sync::Arc};
 
 pub type ItemId = u32;
 pub type DefinitionId = u16;
@@ -175,7 +179,7 @@ pub struct Inventory {
     nearby: Grid,
     item_limit: usize,
     weapon_pages: bool,
-    definitions: BTreeMap<DefinitionId, Definition>,
+    definitions: Arc<BTreeMap<DefinitionId, Definition>>,
     items: Vec<Item>,
     // Outside Nearby. These instances count against the same budget and
     // cannot be moved, bound or equipped through a stale inventory cell.
@@ -195,87 +199,10 @@ impl Inventory {
         definitions: impl IntoIterator<Item = Definition>,
         items: Vec<Item>,
     ) -> Result<Self, Reject> {
-        use Reject::InvalidData;
-        if hands.page == nearby.page
-            || !valid_size(hands.size)
-            || !valid_size(nearby.size)
-            || items.len() > MAX_ITEMS
-        {
-            return Err(InvalidData);
+        if items.len() > MAX_ITEMS {
+            return Err(Reject::InvalidData);
         }
-        let mut this = Self {
-            hands,
-            nearby,
-            item_limit: MAX_ITEMS,
-            weapon_pages: false,
-            definitions: BTreeMap::new(),
-            items: Vec::with_capacity(items.len()),
-            distant: BTreeMap::new(),
-            revision: 0,
-            next_id: 1,
-        };
-        let mut pages = std::collections::BTreeSet::from([hands.page, nearby.page]);
-        for def in definitions {
-            if def.id == 0
-                || !valid_size(def.size)
-                || (def.initial_state != InitialState::Empty && !def.can_return())
-                || this.definitions.insert(def.id, def).is_some()
-            {
-                return Err(InvalidData);
-            }
-            if def.flask.is_some() && (def.storage.is_some() || def.slot != Slot::None) {
-                return Err(InvalidData);
-            }
-            if def.slot != Slot::None {
-                if def.storage.is_some() {
-                    return Err(InvalidData);
-                }
-                this.weapon_pages = true;
-            }
-            if let Some(grid) = def.storage {
-                if !valid_size(grid.size) || [hands.page, nearby.page].contains(&grid.page) {
-                    return Err(InvalidData);
-                }
-                pages.insert(grid.page);
-            }
-        }
-        if this.weapon_pages && (!pages.insert(0) || !pages.insert(1)) {
-            return Err(InvalidData);
-        }
-        if pages.len() > MAX_PAGES {
-            return Err(InvalidData);
-        }
-        // Resolve worn containers before any contents, regardless of record order.
-        for item in items
-            .iter()
-            .filter(|i| i.place.is_none())
-            .chain(items.iter().filter(|i| i.place.is_some()))
-        {
-            if item.id == 0
-                || item.quality > 100
-                || item.fill_percent > 100
-                || this.item(item.id).is_some()
-            {
-                return Err(InvalidData);
-            }
-            let def = this
-                .definition(item.kind)
-                .ok_or(Reject::UnknownDefinition)?;
-            if item.water != WaterKind::Empty && def.flask.is_none() {
-                return Err(InvalidData);
-            }
-            if let Some(p) = item.place {
-                this.check(None, def, p)?;
-            } else {
-                let grid = def.storage.ok_or(Reject::NotWearable)?;
-                if this.grid(grid.page).is_some() {
-                    return Err(Reject::Occupied);
-                }
-            }
-            this.items.push(*item);
-            this.next_id = this.next_id.max(item.id.checked_add(1).ok_or(InvalidData)?);
-        }
-        Ok(this)
+        InventoryCatalog::new(hands, nearby, definitions)?.instantiate(items)
     }
 
     /// Enable scrollable ground after validating the bounded source profile.

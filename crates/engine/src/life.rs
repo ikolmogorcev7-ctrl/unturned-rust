@@ -107,11 +107,30 @@ struct Times {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Life {
     stats: Vitals,
+    pain: Pain,
     phase: u8,
     frame: u64,
     last: Times,
     timers: exposure::Timers,
     sprinting: bool,
+}
+
+/// Latest single loss that triggers PlayerLifeUI.onDamaged. A second hit
+/// replaces it. Consumers observe the sequence without mutating simulation.
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
+pub struct Pain {
+    pub revision: u64,
+    pub loss: u8,
+}
+
+impl Pain {
+    fn record(&mut self, before: u8, after: u8) {
+        let loss = before.saturating_sub(after);
+        if loss > 5 {
+            self.revision = self.revision.wrapping_add(1);
+            self.loss = loss;
+        }
+    }
 }
 
 // Exact ratio between 60 Hz native steps and 80 ms PlayerInput frames.
@@ -136,6 +155,10 @@ impl Life {
         self.stats
     }
 
+    pub fn pain(&self) -> Pain {
+        self.pain
+    }
+
     pub fn alive(&self) -> bool {
         self.stats.health != 0
     }
@@ -145,7 +168,9 @@ impl Life {
             return;
         }
         let s = &mut self.stats;
+        let before = s.health;
         adjust(&mut s.health, effect.health);
+        self.pain.record(before, s.health);
         adjust(&mut s.food, effect.food);
         adjust(&mut s.water, effect.water);
         adjust(&mut s.immunity, effect.immunity);
@@ -178,7 +203,9 @@ impl Life {
         if !self.alive() || amount == 0 {
             return;
         }
-        self.stats.health = self.stats.health.saturating_sub(amount);
+        let before = self.stats.health;
+        self.stats.health = before.saturating_sub(amount);
+        self.pain.record(before, self.stats.health);
         if can_bleed && amount >= 20 && self.alive() {
             self.apply(Effect {
                 bleeding: Some(true),
@@ -308,7 +335,9 @@ impl Life {
                     s.oxygen -= 1;
                 }
             } else if due(now, &mut t.suffocate, 10) {
-                s.health = s.health.saturating_sub(10);
+                let before = s.health;
+                s.health = before.saturating_sub(10);
+                self.pain.record(before, s.health);
             }
         } else if air > 0. {
             s.asphyxiating = false;

@@ -8,6 +8,7 @@ use std::io::Cursor;
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Effect {
     Menu,
+    Grayscale,
     Filter,
     Composite,
 }
@@ -243,6 +244,10 @@ impl Background {
                 include_bytes!(concat!(env!("OUT_DIR"), "/blur_vs_main.spv")),
                 include_bytes!(concat!(env!("OUT_DIR"), "/blur_fs_main.spv")),
             ),
+            Effect::Grayscale => (
+                include_bytes!(concat!(env!("OUT_DIR"), "/grayscale_vs_main.spv")),
+                include_bytes!(concat!(env!("OUT_DIR"), "/grayscale_fs_main.spv")),
+            ),
             _ => (
                 include_bytes!(concat!(env!("OUT_DIR"), "/halo_vs_main.spv")),
                 include_bytes!(concat!(env!("OUT_DIR"), "/halo_fs_main.spv")),
@@ -289,6 +294,7 @@ impl Background {
             let info = vk::PipelineLayoutCreateInfo::default();
             let info = match effect {
                 Effect::Menu => info.set_layouts(&layouts[..1]),
+                Effect::Grayscale => info.set_layouts(&layouts[..1]).push_constant_ranges(&push),
                 _ => info.set_layouts(&layouts).push_constant_ranges(&push),
             };
             self.layout = d.create_pipeline_layout(&info, None)?;

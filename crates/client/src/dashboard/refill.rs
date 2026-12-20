@@ -104,43 +104,39 @@ impl Panel {
             .is_some_and(|i| self.catalog[&i.kind].details.refill.is_some())
     }
 
-    pub(super) fn try_flask<E>(
-        &mut self,
-        button: Button,
-        hit: Option<Hit<'_>>,
-        life: &Life,
-        play: impl FnOnce(&str) -> Result<bool, E>,
-    ) -> Result<bool, E> {
+    pub(super) fn try_flask(&mut self, button: Button, hit: Option<Hit<'_>>, life: &Life) -> bool {
         if self.changing
             || self.climbing
             || self.using.is_some()
             || !life.alive()
             || self.quick.selected != self.in_hand
         {
-            return Ok(false);
+            return false;
         }
         let Some(item) = self.in_hand.and_then(|id| self.state.item(id)) else {
-            return Ok(false);
+            return false;
         };
         let Some(clips) = &self.catalog[&item.kind].details.refill else {
-            return Ok(false);
+            return false;
         };
         let plan = match self.state.plan_refill(item.id, button, hit) {
-            Ok(Attempt::Empty) => return Ok(true),
+            Ok(Attempt::Empty) => return true,
             Ok(Attempt::Start(plan)) => plan,
-            _ => return Ok(false),
+            _ => return false,
         };
         let (clip, completion) = match plan.action() {
             Change::Transfer => (&clips.refill, medical::Completion::Transfer),
             Change::Drink { effect, .. } => (&clips.drink, medical::Completion::Drink(effect)),
         };
-        if !play(&clip.action)? {
-            return Ok(false);
-        }
         let water = plan.commit();
-        self.start_use(medical::Use::flask(item, life, clip.ticks, completion));
+        self.start_use(medical::Use::new(
+            item,
+            life.input_frame(),
+            clip.ticks,
+            completion,
+        ));
         self.show_message(MessageScope::Equipment, label(water), Instant::now());
-        Ok(true)
+        true
     }
 }
 

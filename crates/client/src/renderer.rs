@@ -13,6 +13,8 @@ mod particles;
 #[path = "renderer/portrait_particles.rs"]
 mod portrait_particles;
 pub(crate) use ground::{GroundItem, GroundModels, GroundShape};
+#[path = "renderer/health.rs"]
+mod health;
 #[path = "renderer/highlight.rs"]
 mod highlight;
 use highlight::{Halo, Pass};
@@ -482,6 +484,7 @@ pub struct Renderer {
     outline_unavailable: bool,
     overlay: Option<overlay::Pipeline>,
     background: Option<blur::Background>,
+    health: health::Health,
     overlay_items: Vec<[u32; 32]>,
     portrait: Option<inspect::Cached>,
     overlay_plan: Option<overlay_clip::Plan>,
@@ -731,6 +734,7 @@ impl Renderer {
             outline_unavailable: false,
             overlay: None,
             background: None,
+            health: health::Health::default(),
             overlay_items: Vec::new(),
             portrait: None,
             overlay_plan: None,
@@ -944,6 +948,7 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, particles::ParticleGpu::allocations),
             u32::from(self.background.is_some()),
+            self.health.allocations(),
             if self.halo.is_some() {
                 Halo::ALLOCATION_COUNT
             } else {
@@ -1086,6 +1091,7 @@ impl Renderer {
                 .as_ref()
                 .map_or(0, particles::ParticleGpu::allocations),
             u32::from(self.background.is_some()),
+            self.health.allocations(),
             if self.halo.is_some() {
                 Halo::ALLOCATION_COUNT
             } else {
@@ -2093,7 +2099,9 @@ impl Renderer {
                 .background
                 .as_ref()
                 .filter(|_| self.overlay_blur && !self.overlay_items.is_empty());
-            let (pass, framebuffer, extent) = background.map_or(
+            let gray = self.health.active();
+            let scene_target = background.or(gray);
+            let (pass, framebuffer, extent) = scene_target.map_or(
                 (
                     self.render_pass,
                     self.framebuffers[index as usize],
@@ -2190,7 +2198,12 @@ impl Renderer {
                     }
                     d.cmd_end_render_pass(self.command);
                     let blurred = halo.blur(self.command, extent, begin);
-                    begin(halo.resume(background.is_some()), framebuffer, extent, sky);
+                    begin(
+                        halo.resume(scene_target.is_some()),
+                        framebuffer,
+                        extent,
+                        sky,
+                    );
                     halo.composite(self.command, extent, blurred, style.alpha, color);
                 }
             }
@@ -2211,8 +2224,12 @@ impl Renderer {
             if let Some(bg) = background {
                 d.cmd_end_render_pass(self.command);
                 bg.make_readable(self.command);
-                // Presentation clears full-size depth. The filter only writes colour.
-                present();
+                // Both destinations clear full-size depth before drawing hands.
+                if let Some(target) = gray {
+                    begin(target.pass, target.framebuffer, target.extent, sky);
+                } else {
+                    present();
+                }
                 bg.draw(self.command);
             }
             if let Some(hands) = character_frame.filter(|_| first) {
@@ -2236,7 +2253,24 @@ impl Renderer {
                     p.record(self.command, true)?;
                 }
             }
+            if let Some(target) = gray {
+                d.cmd_end_render_pass(self.command);
+                target.make_readable(self.command);
+                present();
+                let mut params = [0.; 8];
+                params[0] = self.health.blend;
+                target.sample(self.command, &[target.set], Some(params));
+            }
             if let Some(overlay) = &self.overlay {
+                if let Some(tint) = &self.health.tint {
+                    overlay.record(
+                        self.command,
+                        std::slice::from_ref(tint),
+                        self.extent,
+                        None,
+                        None,
+                    )?;
+                }
                 // Blur renders the scene at a reduced extent. The overlay always
                 // targets the final framebuffer, including its depth attachment.
                 overlay.record(
@@ -2444,6 +2478,7 @@ impl Renderer {
         self.halo.take();
         self.outline_unavailable = false;
         self.background.take();
+        self.health = health::Health::default();
         self.overlay.take();
         self.portrait = None;
         self.overlay_plan = None;

@@ -30,14 +30,7 @@ pub(super) struct Treatment {
     pub reward: Option<Reward>,
 }
 
-/// One authored, unconditional grant on successful self-use.
-/// Items are new instances. Flags are player state, never inventory items.
-#[derive(Clone, Copy, Deserialize)]
-#[serde(rename_all = "snake_case", deny_unknown_fields)]
-pub(super) enum Reward {
-    Item(DefinitionId),
-    Flag { id: u16, value: bool },
-}
+pub(super) use native_engine::inventory::use_action::{Completion, Outcome, Reward, Use};
 
 pub(super) fn check_links(catalog: &Catalog) -> Result<(), String> {
     for (&kind, source) in catalog {
@@ -55,61 +48,11 @@ pub(super) fn check_links(catalog: &Catalog) -> Result<(), String> {
     Ok(())
 }
 
-#[derive(Clone, Copy)]
-pub(super) struct Use {
-    id: ItemId,
-    kind: DefinitionId,
-    finish_frame: u64,
-    completion: Completion,
-    fixed_pitch: bool,
-}
-
-#[derive(Clone, Copy)]
-pub(super) enum Completion {
-    Consume(Consumable, Option<Reward>),
-    Drink(native_engine::life::Effect),
-    Transfer,
-}
-
-impl Use {
-    pub(super) fn flask(item: Item, life: &Life, ticks: u32, completion: Completion) -> Self {
-        Self {
-            id: item.id,
-            kind: item.kind,
-            completion,
-            fixed_pitch: false,
-            finish_frame: life.input_frame().saturating_add(Life::use_frames(ticks)),
-        }
-    }
-}
-
 impl Panel {
-    // PlayerInventory 700–719, 802–823, 986–992 and PlayerClothing
-    // 381–388. Refuse changes to the occupied instance or its container
-    // at command time. Other items on the page remain interactive.
     pub(super) fn blocked_by_use(&self, action: Action) -> bool {
-        let Some(active) = self.using else {
-            return false;
-        };
-        match action {
-            Action::Move(id, _)
-            | Action::Transfer(id, _)
-            | Action::SlotWeapon(id)
-            | Action::Pickup(id) => id == active.id,
-            Action::Swap { moving, other, .. } => moving == active.id || other == active.id,
-            Action::Wear(id) | Action::Remove(id) => {
-                let storage = self
-                    .state
-                    .item(id)
-                    .and_then(|i| self.catalog[&i.kind].definition.storage);
-                let using = self.state.item(active.id).and_then(|i| i.place);
-                id == active.id
-                    || storage
-                        .zip(using)
-                        .is_some_and(|(slot, place)| slot.page == place.page)
-            }
-            Action::Give(_) => false,
-        }
+        self.using
+            .as_ref()
+            .is_some_and(|active| active.blocks(&self.state, action))
     }
 
     // PlayerEquipment 3085–3164, 3324–3353. The cursor gates the
@@ -119,7 +62,7 @@ impl Panel {
             .filter(|id| self.mode == Mode::Closed && self.quick.selected == Some(*id))
     }
 
-    fn treatment(&self, frame: u64) -> Option<(Use, &str)> {
+    fn treatment(&self, frame: u64) -> Option<Use> {
         if self.changing || self.climbing || self.using.is_some() {
             return None;
         }
@@ -129,12 +72,11 @@ impl Panel {
         }
         let d = &self.catalog[&item.kind].details;
         let t = d.treatment.as_ref()?;
-        let action = Use {
-            id: item.id,
-            kind: item.kind,
-            finish_frame: frame.saturating_add(Life::use_frames(t.ticks)),
-            fixed_pitch: t.fixed_pitch,
-            completion: Completion::Consume(
+        Some(Use::new(
+            item,
+            frame,
+            t.ticks,
+            Completion::Consume(
                 Consumable {
                     health: d.health,
                     food: d.food,
@@ -150,65 +92,53 @@ impl Panel {
                 },
                 t.reward,
             ),
-        };
-        Some((action, &t.action))
+        ))
+    }
+
+    pub(super) fn use_clip(&self) -> Option<&str> {
+        let action = self.using.as_ref()?;
+        let d = &self.catalog[&action.kind()].details;
+        Some(match action.completion() {
+            Completion::Consume(..) => &d.treatment.as_ref()?.action,
+            Completion::Drink(_) => &d.refill.as_ref()?.drink.action,
+            Completion::Transfer => &d.refill.as_ref()?.refill.action,
+        })
     }
 
     pub(super) fn start_use(&mut self, action: Use) {
-        self.using = Some(action);
-        if matches!(action.completion, Completion::Transfer) {
-            return;
+        if !matches!(action.completion(), Completion::Transfer) {
+            let fixed_pitch = self.catalog[&action.kind()]
+                .details
+                .treatment
+                .as_ref()
+                .is_some_and(|t| t.fixed_pitch);
+            self.sounds.queue(action.kind(), Cue::Use { fixed_pitch });
         }
-        self.sounds.queue(
-            action.kind,
-            Cue::Use {
-                fixed_pitch: action.fixed_pitch,
-            },
-        );
+        self.using = Some(action);
     }
 
     pub(super) fn advance_use(&mut self, life: &mut Life) {
-        let Some(action) = self.using else { return };
-        let current = self.quick.selected == Some(action.id) && self.in_hand == Some(action.id);
-        let valid = current && life.alive() && !self.climbing;
-        if valid && (!life.equipment_frame() || life.input_frame() < action.finish_frame) {
+        let Some(active) = self.using.as_ref() else {
+            return;
+        };
+        let active_id = active.id();
+        let consume = matches!(active.completion(), Completion::Consume(..));
+        let current = self.in_hand.filter(|id| self.quick.selected == Some(*id));
+        let revision = self.state.revision();
+        let outcome = Use::advance(
+            &mut self.using,
+            current.filter(|_| !self.climbing),
+            &mut self.state,
+            life,
+            &mut self.flags,
+        );
+        if !consume || matches!(outcome, Outcome::Waiting) {
             return;
         }
-        self.using = None;
-        let (changes, reward) = match action.completion {
-            Completion::Drink(effect) => {
-                if valid
-                    && self
-                        .state
-                        .item(action.id)
-                        .is_some_and(|i| i.kind == action.kind)
-                {
-                    life.apply(effect);
-                }
-                return;
-            }
-            Completion::Transfer => return,
-            Completion::Consume(changes, reward) => (changes, reward),
-        };
-        // Only a successful removal can grant the effect. Moving a similar
-        // item to this cell, death or a forced dequip never spends a substitute.
-        if current {
+        if current == Some(active_id) {
             self.quick.selected = None;
         }
-        let container = match reward {
-            Some(Reward::Item(kind)) => Some(kind),
-            _ => None,
-        };
-        let revision = self.state.revision();
-        if valid
-            && let Ok(spent) = self
-                .state
-                .consume_with_return(action.id, action.kind, container)
-        {
-            if let Some(Reward::Flag { id, value }) = reward {
-                self.flags.set(id, i16::from(value));
-            }
-            life.consume(changes, spent.item.quality);
+        if let Outcome::Consumed(spent) = outcome {
             self.quick.selected = spent.replacement;
             // Completion can remove the dragged item or relocate a spare.
             // Only keep a prior gesture on a completely unrelated instance.
@@ -247,20 +177,16 @@ pub(super) struct Primary {
     secondary_pending: Option<ItemId>,
     primary_latched: bool,
     secondary_latched: bool,
-    ready_frame: u64,
-    drawn: u64,
+    clock: native_engine::inventory::equipment::EquipClock,
 }
 
 impl Primary {
     pub(super) fn equip(&mut self, life: &Life, tick: u64, duration: Option<u32>) {
-        self.drawn = tick;
+        self.clock.equip(life, tick, duration);
         self.pending = None;
         self.secondary_pending = None;
         self.primary_latched = false;
         self.secondary_latched = false;
-        self.ready_frame = duration.map_or(u64::MAX, |ticks| {
-            life.input_frame().saturating_add(Life::equip_frames(ticks))
-        });
     }
 
     fn swap_held(&mut self, panel: &Panel, life: &Life) {
@@ -275,7 +201,7 @@ impl Primary {
     }
 
     pub(super) fn ready(&self, life: &Life) -> bool {
-        life.alive() && life.input_frame() >= self.ready_frame
+        self.clock.ready(life)
     }
 
     pub(super) fn release_latches(&mut self) {
@@ -304,14 +230,14 @@ impl Primary {
         self.sample(panel, life);
     }
 
-    fn step<E>(
+    fn step(
         &mut self,
         panel: &mut Panel,
         life: &mut Life,
         tick: u64,
         aim: Option<Aim<'_>>,
-        mut play: impl FnMut(&str) -> Result<bool, E>,
-    ) -> Result<(), E> {
+    ) -> bool {
+        let idle = panel.using.is_none();
         if !life.alive() {
             *self = Self::default();
         } else if life.equipment_frame() {
@@ -325,41 +251,30 @@ impl Primary {
                 .secondary_pending
                 .take()
                 .is_some_and(|id| panel.in_hand == Some(id));
-            if (primary || secondary)
-                && tick.saturating_sub(self.drawn) >= 6
-                && panel.using.is_none()
-            {
+            if (primary || secondary) && self.clock.can_start(tick) && panel.using.is_none() {
                 if panel.flask_equipped() {
                     // Primary can acknowledge an empty flask without starting a clip.
                     // Retry a rejected secondary while held, latch only successful starts.
                     if primary
-                        && panel.try_flask(
-                            Button::Primary,
-                            aim.and_then(|a| a.hit(panel)),
-                            life,
-                            &mut play,
-                        )?
+                        && panel.try_flask(Button::Primary, aim.and_then(|a| a.hit(panel)), life)
                     {
                         self.primary_latched = self.held && panel.mode == Mode::Closed;
                     }
                     if secondary && panel.using.is_none() {
                         let next = aim.and_then(|a| a.hit(panel));
-                        if panel.try_flask(Button::Secondary, next, life, &mut play)? {
+                        if panel.try_flask(Button::Secondary, next, life) {
                             self.secondary_latched =
                                 self.secondary_held && panel.mode == Mode::Closed;
                         }
                     }
-                } else if primary
-                    && let Some((action, name)) = panel.treatment(life.input_frame())
-                    && play(name)?
-                {
+                } else if primary && let Some(action) = panel.treatment(life.input_frame()) {
                     panel.start_use(action);
                 }
             }
             self.sample(panel, life);
         }
         panel.advance_use(life);
-        Ok(())
+        idle && panel.using.is_some()
     }
 }
 
@@ -412,18 +327,21 @@ impl Dashboard {
         tick: u64,
         climbing: bool,
         aim: Option<Aim<'_>>,
-        mut preview: Option<&mut crate::Preview>,
+        preview: Option<&mut crate::Preview>,
     ) -> Result<(), Box<dyn std::error::Error>> {
         if climbing {
             self.cancel_primary();
         }
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.climbing = climbing;
-            self.primary
-                .step(panel, life, tick, aim, |name| match &mut preview {
-                    Some(view) => view.use_held(name, tick),
-                    None => Ok(false),
-                })?;
+            panel.set_climbing(climbing);
+            // Presentation follows the gameplay decision. No view or an
+            // unavailable pose cannot veto an already accepted action.
+            if self.primary.step(panel, life, tick, aim)
+                && let Some(view) = preview
+                && let Some(name) = panel.use_clip()
+            {
+                view.use_held(name, tick)?;
+            }
         }
         Ok(())
     }
@@ -489,14 +407,10 @@ mod tests {
     fn equipment_step(p: &mut Panel, life: &mut Life, input: &mut Primary, tick: u64) -> bool {
         life.begin_tick(PlayerInput::default(), Default::default());
         life.finish_tick(false, false, None);
-        let mut played = false;
-        input
-            .step(p, life, tick, None, |name| {
-                assert_eq!(name, "apply");
-                played = true;
-                Ok::<_, ()>(true)
-            })
-            .unwrap();
+        let played = input.step(p, life, tick, None);
+        if played {
+            assert_eq!(p.use_clip(), Some("apply"));
+        }
         played
     }
 
@@ -642,7 +556,7 @@ mod tests {
             let mut p = setup(bones);
             let mut life = Life::default();
             life.hit(Hit::landing(-26.).unwrap()).unwrap();
-            let action = p.treatment(life.input_frame()).unwrap().0;
+            let action = p.treatment(life.input_frame()).unwrap();
             p.start_use(action);
             assert!(p.treatment(1).is_none());
             assert_eq!(p.sounds.events.len(), 1);
@@ -679,7 +593,7 @@ mod tests {
         for death in [true, false] {
             let mut p = setup(true);
             let mut life = Life::default();
-            let action = p.treatment(life.input_frame()).unwrap().0;
+            let action = p.treatment(life.input_frame()).unwrap();
             p.start_use(action);
             if death {
                 life.hit(Hit::new(Cause::Bullet, 100.)).unwrap();
@@ -721,7 +635,7 @@ mod tests {
             water: -80,
             ..Default::default()
         });
-        let action = p.treatment(life.input_frame()).unwrap().0;
+        let action = p.treatment(life.input_frame()).unwrap();
         p.start_use(action);
         for _ in 1..=138 {
             advance(&mut p, &mut life);
@@ -777,7 +691,7 @@ mod tests {
                 let mut p = with_reward(reward);
                 let mut life = Life::default();
                 p.flags.set(61, -1);
-                let action = p.treatment(0).unwrap().0;
+                let action = p.treatment(0).unwrap();
                 p.start_use(action);
                 for _ in 1..140 {
                     advance(&mut p, &mut life);
@@ -837,7 +751,7 @@ mod tests {
         let mut life = Life::default();
         for (id, expected) in [(2, Some(6)), (6, Some(7)), (7, Some(5)), (5, None)] {
             p.in_hand = Some(id);
-            let action = p.treatment(life.input_frame()).unwrap().0;
+            let action = p.treatment(life.input_frame()).unwrap();
             p.start_use(action);
             for _ in 1..=144 {
                 advance(&mut p, &mut life);
@@ -864,7 +778,7 @@ mod tests {
             broken: Some(true),
             ..Default::default()
         });
-        let action = p.treatment(life.input_frame()).unwrap().0;
+        let action = p.treatment(life.input_frame()).unwrap();
         p.start_use(action);
         for _ in 1..=101 {
             advance(&mut p, &mut life);

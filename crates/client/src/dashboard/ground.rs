@@ -396,7 +396,7 @@ impl Dashboard {
         let Some((p, _)) = self.active.as_deref_mut() else {
             return Ok(());
         };
-        p.climbing = climbing;
+        p.set_climbing(climbing);
         let Some(g) = p.ground.as_mut() else {
             return Ok(());
         };

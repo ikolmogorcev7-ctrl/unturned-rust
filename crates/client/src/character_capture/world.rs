@@ -224,16 +224,25 @@ impl Preview {
         );
         Ok(inspect)
     }
-    pub(crate) fn validate_use(&self, action: &str, duration: u32) -> Result<()> {
+    pub(crate) fn action_duration(&self, action: &str) -> Result<u32> {
         let control = self
             .controls
             .as_ref()
             .ok_or("Use requires equipment controls")?;
-        if control.layer.duration(control.action_slot(action)?) != duration {
+        Ok(control.layer.duration(control.action_slot(action)?))
+    }
+    pub(crate) fn validate_use(&self, action: &str, duration: u32) -> Result<()> {
+        if self.action_duration(action)? != duration {
             return Err("Use duration does not match clip".into());
         }
         Ok(())
     }
+    pub(crate) fn release_held(&mut self, tick: u64) {
+        if let Some(control) = &mut self.controls {
+            control.layer.releasing(tick);
+        }
+    }
+    #[cfg(test)]
     pub(crate) fn equip_duration(&self) -> Option<u32> {
         self.controls.as_ref()?.layer.held_duration()
     }
@@ -248,23 +257,19 @@ impl Preview {
         &mut self,
         loadout: super::equipment::Loadout,
         tick: u64,
-        can_release: bool,
+        restart: bool,
     ) -> Result<bool> {
         let Some(o) = &mut self.outfit else {
             return Ok(true);
         };
         o.gear.active.weapons = loadout.weapons;
-        if o.gear.active.held == loadout.held && !can_release {
+        if o.gear.active.held == loadout.held && !restart {
             return Ok(true);
         }
         let selected = loadout
             .held
             .and_then(|(_, k)| o.gear.models.iter().position(|m| m.kind == k));
         if let Some(control) = &mut self.controls {
-            let layer = &mut control.layer;
-            if can_release && layer.releasing(tick) {
-                return Ok(false);
-            }
             if let Some(i) = selected {
                 let model = &o.gear.models[i];
                 let sprint = match &model.sprint {

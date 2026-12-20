@@ -2,6 +2,7 @@
 //! pointer capture, the engine owns committed placements.
 mod card_scroll;
 mod details;
+mod equipment;
 mod ground;
 mod input;
 mod layout;
@@ -473,6 +474,20 @@ impl Panel {
         self.quick.selected.is_some() || self.in_hand.is_some()
     }
 
+    // PlayerEquipment.simulate_MustDequip. Remove the selection itself so
+    // leaving a ladder cannot silently draw the old item again. Slot bindings
+    // and inventory entries survive. The next fixed step updates both models.
+    fn set_climbing(&mut self, climbing: bool) {
+        self.climbing = climbing;
+        if climbing && self.quick.selected.take().is_some() {
+            self.dirty = true;
+        }
+    }
+
+    fn can_select(&self) -> bool {
+        !self.climbing && self.using.is_none()
+    }
+
     // Only usable items in a compatible page can go straight into a free
     // hand. In particular a spare weapon in a backpack stays packed.
     fn draw_acquired(&mut self, id: ItemId) {
@@ -702,7 +717,8 @@ pub(crate) struct Dashboard {
     restore: bool,
     owns_overlay: bool,
     last_hint: Option<crate::interaction::Hint>,
-    equipped_revision: Option<(u64, Option<ItemId>)>,
+    selection: native_engine::inventory::equipment::Selection,
+    equip_ticks: BTreeMap<DefinitionId, u32>,
     primary: medical::Primary,
     inspect_tick: Option<(u64, u64, Option<ItemId>)>,
 }
@@ -744,6 +760,7 @@ impl Dashboard {
         let pro_badge = profile.pro_badge;
         let (state, catalog) = profile.build()?;
         let mut panel = Panel::new(state, catalog);
+        let mut equip_ticks = BTreeMap::new();
         panel.pro_badge = pro_badge;
         panel.skillset = skillset;
         if let Some(name) = name {
@@ -809,6 +826,8 @@ impl Dashboard {
                     return Err("Equipment does not match usable catalog".into());
                 }
                 for model in &db.models {
+                    // Extract timings once from the validated legacy profile.
+                    equip_ticks.insert(model.kind, preview.action_duration(&model.action)?);
                     if let Some(parts) = &model.parts {
                         use crate::held_parts::Action;
                         let details = &panel.catalog[&model.kind].details;
@@ -862,6 +881,7 @@ impl Dashboard {
         }
         Ok(Self {
             active: Some(Box::new((panel, font))),
+            equip_ticks,
             ..Self::default()
         })
     }
@@ -911,53 +931,6 @@ impl Dashboard {
         self.active.as_deref().is_some_and(|(p, _)| p.hands_busy())
     }
 
-    pub fn sync_equipment(
-        &mut self,
-        preview: &mut crate::Preview,
-        ticks: u64,
-        life: &native_engine::life::Life,
-    ) -> Result<(), Box<dyn std::error::Error>> {
-        if let Some((panel, _)) = self.active.as_deref_mut()
-            && panel.portrait.is_some()
-            && (panel.changing
-                || self.equipped_revision != Some((panel.state.revision(), panel.quick.selected)))
-        {
-            preview.equip(panel.equipped());
-            let entry = |item: Item| (item.id, item.kind);
-            let can_release = self
-                .equipped_revision
-                .is_some_and(|(r, _)| r == panel.state.revision())
-                && panel.in_hand.is_some();
-            if !preview.set_loadout(
-                crate::character_capture::equipment::Loadout {
-                    held: panel
-                        .quick
-                        .selected
-                        .and_then(|id| panel.state.item(id))
-                        .map(entry),
-                    weapons: std::array::from_fn(|i| panel.state.weapon(i as u8).map(entry)),
-                },
-                ticks,
-                can_release,
-            )? {
-                panel.changing = true;
-                return Ok(());
-            }
-            panel.changing = false;
-            if panel.in_hand != panel.quick.selected {
-                self.primary.equip(life, ticks, preview.equip_duration());
-            }
-            panel.commit_selection(Instant::now());
-            if std::mem::take(&mut panel.pickup_gesture) && !panel.hands_busy() {
-                preview.pickup_gesture(ticks)?;
-            }
-            self.equipped_revision = Some((panel.state.revision(), panel.quick.selected));
-        }
-        if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.equip_complete = self.primary.ready(life);
-        }
-        Ok(())
-    }
     pub fn inventory_open(&self) -> bool {
         self.active
             .as_ref()

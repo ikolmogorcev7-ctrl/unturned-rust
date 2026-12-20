@@ -1,4 +1,5 @@
 mod busy;
+mod climb;
 pub(crate) mod local;
 mod pointer;
 mod swap;
@@ -1074,6 +1075,54 @@ fn world_pickup_respects_drawing_holding_and_stowing_another_instance() {
         assert_eq!(p.state.item(id).unwrap().place.unwrap().page, 2);
         assert_eq!((p.quick.selected, p.in_hand), (selected, held));
     }
+}
+
+#[test]
+fn ladder_stows_weapon_without_moving_it_and_requires_a_fresh_draw() {
+    for (id, slot, key) in [(1, 0, Digit1), (2, 1, Digit2)] {
+        let mut p = weapon_panel();
+        ctrl_click(&mut p, id);
+        ctrl_click(&mut p, id);
+        p.commit_selection(Instant::now());
+        assert_eq!(p.in_hand, Some(id));
+        let revision = p.state.revision();
+        let binding = p.quick.key(id).unwrap();
+        p.set_climbing(true);
+        assert_eq!(p.quick.selected, None);
+        p.commit_selection(Instant::now());
+        assert!(!p.hands_busy());
+        assert!(p.select_key(key));
+        assert!(!p.select_key(KeyW));
+        p.check_action(id);
+        assert!(!p.hands_busy());
+        p.set_climbing(true);
+        p.set_climbing(false);
+        assert!(!p.hands_busy());
+        assert_eq!(p.state.revision(), revision);
+        assert_eq!(p.state.weapon(slot).unwrap().id, id);
+        assert_eq!(p.quick.key(id), Some(binding));
+        assert!(p.select_key(key));
+        assert_eq!(p.quick.selected, Some(id));
+    }
+}
+
+#[test]
+fn ladder_blocks_card_and_quickslot_during_a_pending_draw() {
+    let mut p = panel();
+    p.catalog.get_mut(&22).unwrap().details.usable = true;
+    p.quick.assign(0, 2);
+    assert!(p.select_key(Digit3));
+    assert_eq!(p.quick.selected, Some(2));
+    p.set_climbing(true);
+    p.set_mode(Mode::Inventory);
+    p.try_draw(2);
+    assert_eq!(p.mode, Mode::Closed);
+    assert!(p.select_key(Digit3));
+    assert!(!p.hands_busy());
+    assert_eq!(p.quick.key(2), Some("3"));
+    p.set_climbing(false);
+    assert!(p.select_key(Digit3));
+    assert_eq!(p.quick.selected, Some(2));
 }
 
 #[test]

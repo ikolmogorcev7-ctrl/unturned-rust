@@ -9,6 +9,7 @@ mod gesture_clock;
 mod gesture_mask;
 mod gesture_menu;
 mod ground_motion;
+mod health_feedback;
 mod held_actions;
 #[path = "character_capture/held_material.rs"]
 pub mod held_material;
@@ -24,6 +25,8 @@ mod highlight;
 mod interaction;
 mod locomotion_probe;
 mod look_pose;
+mod player_report;
+use player_report::PlayerReport;
 mod pose_layer;
 mod projection;
 mod random;
@@ -439,42 +442,6 @@ struct MeshReport {
     dynamic_uploads: u64,
 }
 
-#[derive(serde::Serialize)]
-struct PlayerReport {
-    vitals: native_engine::life::Vitals,
-    audio: Option<audio::PlaybackReport>,
-    audio_contacts: Option<audio::contacts::ContactReport>,
-    audio_surface_override: Option<String>,
-    motion_sound: MotionSoundStats,
-    motion_sound_errors: u64,
-    position: [f32; 3],
-    velocity: [f32; 3],
-    grounded: bool,
-    camera_position: [f32; 3],
-    horizontal_distance: f32,
-    maximum_foot_height: f32,
-    jumps_started: u64,
-    ticks: u64,
-    scripted: bool,
-    climbing: bool,
-    climbing_ladder: Option<String>,
-    climb_ticks: u64,
-    ladder_attachments: u64,
-    ladder_exits: u64,
-    climb_up_distance: f32,
-    stance: &'static str,
-    collider_height: f32,
-    stance_changes: u64,
-    blocked_stand_attempts: u64,
-    crouch_ticks: u64,
-    prone_ticks: u64,
-    minimum_camera_height: f32,
-    camera_ceiling_clamps: u64,
-    camera_clearance_violations: Option<u64>,
-    horizontal_stall_ticks: Option<u64>,
-    maximum_horizontal_stall_ticks: Option<u64>,
-}
-
 struct GpuInfo {
     name: String,
     present_mode: String,
@@ -619,6 +586,7 @@ struct App {
     player: Player,
     life: native_engine::life::Life,
     vision: vision::VisionInput,
+    health_feedback: health_feedback::Feedback,
     motion_sound: MotionSoundTracker,
     motion_sound_errors: u64,
     playback: Option<audio::Playback>,
@@ -701,58 +669,6 @@ impl App {
     fn eye(&self) -> Vec3 {
         self.camera_sample(self.presentation_feet()).0
     }
-    fn player_report(&self) -> PlayerReport {
-        PlayerReport {
-            vitals: self.life.vitals(),
-            audio: self.playback.as_ref().map(audio::Playback::report),
-            audio_contacts: self
-                .contacts
-                .as_ref()
-                .map(audio::contacts::ContactWorld::report),
-            audio_surface_override: self.args.audio_surface.clone(),
-            motion_sound: self.motion_sound.stats(),
-            motion_sound_errors: self.motion_sound_errors,
-            position: self.player.position,
-            velocity: self.player.velocity,
-            grounded: self.player.grounded,
-            camera_position: self.eye().to_array(),
-            horizontal_distance: self.horizontal_distance,
-            maximum_foot_height: self.maximum_foot_height,
-            jumps_started: self.jumps_started,
-            ticks: self.player_ticks,
-            scripted: self.args.player_smoke,
-            climbing: self.player.is_climbing(),
-            climbing_ladder: self
-                .player
-                .climbing_ladder_index()
-                .and_then(|index| self.imported_scene.as_ref()?.ladders.get(index))
-                .map(|l| l.id.clone()),
-            climb_ticks: self.climb_ticks,
-            ladder_attachments: self.ladder_attachments,
-            ladder_exits: self.ladder_exits,
-            climb_up_distance: self.climb_up_distance,
-            stance: self.player.stance().as_str(),
-            collider_height: self.player.height(),
-            stance_changes: self.stance_changes,
-            blocked_stand_attempts: self.blocked_stand_attempts,
-            crouch_ticks: self.crouch_ticks,
-            prone_ticks: self.prone_ticks,
-            minimum_camera_height: self.minimum_camera_height,
-            camera_ceiling_clamps: self.camera_ceiling_clamps,
-            camera_clearance_violations: self
-                .args
-                .stance_smoke
-                .map(|_| self.camera_clearance_violations),
-            horizontal_stall_ticks: self
-                .args
-                .player_smoke
-                .then_some(self.horizontal_stall_ticks),
-            maximum_horizontal_stall_ticks: self
-                .args
-                .player_smoke
-                .then_some(self.maximum_horizontal_stall_ticks),
-        }
-    }
     fn use_button(&mut self, button: MouseButton, pressed: bool) {
         if (button == MouseButton::Left) != self.vision.controls.swap {
             self.dashboard.primary_button(pressed, &self.life);
@@ -810,6 +726,7 @@ impl App {
             Player::spawn([0., 0., 10.])
         };
         self.life = Default::default();
+        self.health_feedback = Default::default();
         self.vision.update(self.life.vision());
         self.dashboard.cancel_primary();
         self.dashboard.update_vitals(self.life.vitals());
@@ -1011,6 +928,8 @@ impl App {
             Some(aim),
             self.preview.as_mut(),
         )?;
+        self.dashboard
+            .step_equipment(self.preview.as_mut(), self.player_ticks + 1, &self.life)?;
         let dose_swap = self.vision.update(self.life.vision());
         if expired_swap != dose_swap {
             self.dashboard.swap_held_buttons(&self.life);
@@ -1139,6 +1058,9 @@ impl App {
             terrain: self.terrain.as_ref(),
             triangles: self.triangle_scene.as_ref(),
         });
+        // Publish drops and Nearby on the tick that changed inventory.
+        // A redraw can follow zero or several fixed steps.
+        self.sync_drops()?;
         self.player_ticks += 1;
         self.camera_motion.record_tick(motion.position);
         Ok(())
@@ -1263,11 +1185,6 @@ impl App {
             self.gpu = Some(GpuInfo::from_renderer(r, window));
             self.resized = false;
         }
-        self.sync_drops()?;
-        if let Some(preview) = &mut self.preview {
-            self.dashboard
-                .sync_equipment(preview, self.player_ticks, &self.life)?;
-        }
         self.dashboard.drain_sounds(
             self.playback.as_mut(),
             self.audio_listener,
@@ -1316,6 +1233,9 @@ impl App {
             camera_dt,
         );
         let r = self.renderer.as_mut().unwrap();
+        self.health_feedback
+            .update(&self.life, camera_dt)
+            .submit(r)?;
         r.set_ground(
             self.dashboard.ground_instances(),
             self.player.position,
@@ -1976,6 +1896,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         -0.12
     };
     let mut app = App {
+        health_feedback: Default::default(),
         vision: vision::VisionInput::new(args.loot_seed.or_else(|| args.player_smoke.then_some(0))),
         args,
         world,
