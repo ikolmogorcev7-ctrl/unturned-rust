@@ -144,7 +144,7 @@ fn foreground_preempts_old_visible_backlog_and_pressure_reuses_reply() {
     stream.wanted.set.insert(9);
     let start = std::time::Instant::now();
     let wait = |s: &mut Stream| loop {
-        if let Some(r) = s.take_result(2) {
+        if let Some(r) = s.take_result(2).unwrap() {
             break r;
         }
         assert!(start.elapsed().as_secs() < 5);
@@ -158,7 +158,7 @@ fn foreground_preempts_old_visible_backlog_and_pressure_reuses_reply() {
     stream.retry = Some(r);
     stream.schedule(3).unwrap();
     assert!(stream.pending.is_none());
-    assert_eq!(stream.take_result(3).unwrap().0, 9);
+    assert_eq!(stream.take_result(3).unwrap().unwrap().0, 9);
     assert_eq!((stream.reads, stream.retries), (2, 1));
     assert_eq!(stream.scratch_peak, stream.entries[&9].scratch());
 }
@@ -172,4 +172,253 @@ fn largest_legal_decode_is_bounded_even_while_an_upload_is_deferred() {
     m.width = 1024;
     m.height = 1024;
     assert!(m.scratch() <= SCRATCH && m.scratch() > m.charge());
+}
+
+fn sample_index() -> Index {
+    let (mut large, mut raw) = record(1, 1);
+    raw.resize(72 + 64 * 64 * 4, 1);
+    large["width"] = json!(64);
+    large["height"] = json!(64);
+    large["sha256"] = json!(native_assets::source::sha256(&raw));
+    let mut rows = vec![large];
+    for id in 2..=5 {
+        let (row, bytes) = record(id, id as u8);
+        raw.extend(bytes);
+        rows.push(row);
+    }
+    pack(rows, &raw).unwrap()
+}
+
+fn reply(s: &mut Stream, serial: u64) -> Option<(u16, Page)> {
+    let start = std::time::Instant::now();
+    loop {
+        let result = s.take_result(serial).unwrap();
+        if s.pending.is_none() {
+            return result;
+        }
+        assert!(start.elapsed().as_secs() < 5);
+        std::thread::yield_now()
+    }
+}
+
+#[test]
+fn refused_large_hand_yields_the_only_slot_then_recovers_first() {
+    use super::super::allocations::Ledger;
+    let mut props = vk::PhysicalDeviceMemoryProperties {
+        memory_heap_count: 1,
+        memory_type_count: 1,
+        ..Default::default()
+    };
+    props.memory_heaps[0].size = 32_768;
+    let ledger = Ledger::new(&props, 8, None).unwrap();
+    let occupied = ledger.reserve(0, 24_576).unwrap();
+    let mut s = Stream::new(sample_index()).unwrap();
+    s.requests[0] = Some(1);
+    s.request(1);
+    s.schedule(1).unwrap();
+    let (id, p) = reply(&mut s, 2).unwrap();
+    assert_eq!(id, 1);
+    let attempt = |bytes: usize| {
+        ledger.optional(
+            ledger
+                .reserve(0, bytes as u64)
+                .map(Some)
+                .map_err(Into::into),
+        )
+    };
+    let large = s.entries[&id].charge();
+    assert!(
+        s.finish_candidate(id, 2, p, attempt(large))
+            .unwrap()
+            .is_none()
+    );
+    s.schedule(2).unwrap();
+    assert!(s.retry.is_some() && s.pending.is_none());
+    assert!(s.take_result(3).unwrap().is_none());
+    for id in 2..=4 {
+        let serial = u64::from(id) + 2;
+        s.wanted = Demand::default();
+        s.request(1);
+        s.request(id);
+        s.schedule(serial).unwrap();
+        s.schedule(serial).unwrap();
+        assert_eq!(s.pending, Some(id));
+        assert!(s.retry.is_none());
+        let (actual, p) = reply(&mut s, serial).unwrap();
+        assert_eq!(actual, id);
+        let small = s.entries[&id].charge();
+        assert!(
+            s.finish_candidate(id, serial, p, attempt(small))
+                .unwrap()
+                .is_some()
+        );
+    }
+    drop(occupied);
+    assert_eq!(s.next_missing(31), Some(4));
+    s.schedule(32).unwrap();
+    let (id, p) = reply(&mut s, 32).unwrap();
+    assert_eq!(id, 1);
+    assert!(
+        s.finish_candidate(id, 32, p, attempt(large))
+            .unwrap()
+            .is_some()
+    );
+    assert_eq!(
+        (s.reads, s.pressure, ledger.snapshot().total.current_bytes),
+        (5, 1, 0)
+    );
+    assert!(s.backoff.is_empty() && s.failed.is_empty());
+}
+
+#[test]
+fn hints_are_ordered_after_requests_and_reserve_real_demand_without_visibility() {
+    let mut s = Stream::new(sample_index()).unwrap();
+    for id in [5, 2, 1] {
+        s.request(id);
+    }
+    s.requests = [Some(1), Some(2), None];
+    s.hints = [Some(4), Some(3)];
+    for id in [1, 2, 4, 3, 5] {
+        assert_eq!(s.next_missing(1), Some(id));
+        s.postpone(id, 1);
+    }
+    assert_eq!(s.next_missing(30), None);
+    assert_eq!(s.next_missing(31), Some(1));
+    assert_eq!(s.wanted.ids, [5, 2, 1]);
+    assert!(s.poses.iter().all(Option::is_none));
+    assert!(!s.wanted.set.contains(&4) && !s.wanted.set.contains(&3));
+    s.hints = [Some(3), Some(3)];
+    assert_eq!(s.hints_with_room(), [Some(3), None]);
+    s.hints = [Some(0), Some(99)];
+    assert_eq!(s.hints_with_room(), [None; 2]);
+    s.hints = [Some(4), Some(3)];
+    s.wanted.bytes = BYTES - s.entries[&4].charge();
+    assert_eq!(s.hints_with_room(), [Some(4), None]);
+    s.bytes = BYTES;
+    assert_eq!(s.hints_with_room(), [None; 2]);
+    s.bytes = 0;
+    s.wanted.ids.resize(LIMIT, 5);
+    assert_eq!(s.hints_with_room(), [None; 2]);
+}
+
+#[test]
+fn hand_switch_preempts_sent_hint_or_parked_page_and_cancellation_drops_both() {
+    let mut s = Stream::new(sample_index()).unwrap();
+    s.hints = [Some(1), None];
+    s.schedule(1).unwrap();
+    assert_eq!(s.pending, Some(1));
+    s.requests[0] = Some(2);
+    s.request(2);
+    assert!(reply(&mut s, 2).is_none());
+    s.schedule(2).unwrap();
+    let (id, p) = reply(&mut s, 3).unwrap();
+    assert_eq!(id, 2);
+    s.finish_candidate::<()>(id, 3, p, Ok(None)).unwrap();
+    s.request(3);
+    s.requests[0] = Some(3);
+    s.schedule(3).unwrap();
+    assert!(s.retry.is_none());
+    assert_eq!(s.pending, Some(3));
+    s.requests = [None; 3];
+    s.hints = [None; 2];
+    s.wanted = Demand::default();
+    assert!(reply(&mut s, 4).is_none());
+    s.schedule(4).unwrap();
+    assert!(s.pending.is_none() && s.retry.is_none());
+    s.hints[0] = Some(4);
+    s.schedule(5).unwrap();
+    s.retry = reply(&mut s, 5);
+    s.hints[0] = None;
+    s.schedule(6).unwrap();
+    assert!(s.pending.is_none() && s.retry.is_none());
+}
+
+#[test]
+fn persistent_pressure_is_bounded_and_partial_payload_is_never_reused() {
+    let mut s = Stream::new(sample_index()).unwrap();
+    s.request(1);
+    s.schedule(1).unwrap();
+    let (id, mut p) = reply(&mut s, 1).unwrap();
+    p.triangles = Vec::new();
+    let err = Vec::<u8>::new().try_reserve_exact(usize::MAX).unwrap_err();
+    assert!(
+        s.finish_candidate::<()>(id, 1, p, Err(err.into()))
+            .unwrap()
+            .is_none()
+    );
+    assert!(s.retry.is_none());
+    let mut serial = 1;
+    for delay in [30, 60, 120, 240, 480, 600, 600, 600] {
+        serial += delay;
+        assert_eq!(s.next_missing(serial - 1), None);
+        assert_eq!(s.next_missing(serial), Some(1));
+        s.postpone(1, serial);
+    }
+    s.postpone(1, u64::MAX - 1);
+    assert_eq!(s.backoff[&1].until, u64::MAX);
+    assert_eq!(s.backoff.len(), 1);
+    let device = vk::Result::ERROR_DEVICE_LOST;
+    let p = sample_index().read(1).unwrap();
+    let Err(err) = s.finish_candidate::<()>(1, serial, p, Err(device.into())) else {
+        panic!("lost device was downgraded to pressure");
+    };
+    assert_eq!(err.downcast_ref::<vk::Result>(), Some(&device));
+}
+
+#[test]
+fn worker_memory_is_transient_but_corruption_is_quarantined_and_disconnect_is_fatal() {
+    let mut s = Stream::new(sample_index()).unwrap();
+    let (tx, _requests) = mpsc::sync_channel(1);
+    let (send, rx) = mpsc::sync_channel(1);
+    s.worker = Some(Worker { tx, rx });
+    s.request(1);
+    s.request(2);
+    s.pending = Some(1);
+    send.send((1, Err(ReadFailure::Memory))).unwrap();
+    assert!(s.take_result(1).unwrap().is_none());
+    assert_eq!(s.next_missing(2), Some(2));
+    s.pending = Some(2);
+    send.send((2, Err(ReadFailure::Invalid("bad digest".into()))))
+        .unwrap();
+    assert!(s.take_result(2).unwrap().is_none());
+    assert_eq!(s.next_missing(3), None);
+    assert_eq!(s.next_missing(31), Some(1));
+    assert_eq!(s.failed, BTreeSet::from([2]));
+    drop(send);
+    assert!(s.take_result(32).is_err());
+}
+
+#[test]
+fn full_size_page_survives_split_hash_and_each_phase_including_rgba_copy_fits() {
+    let (mut row, tiny) = record(7, 17);
+    let mut raw = tiny[..60].to_vec();
+    raw.resize(65_536 * 20, 0);
+    for _ in 0..21_845 {
+        raw.extend_from_slice(&tiny[60..72]);
+    }
+    raw.resize(raw.len() + (4 << 20), 17);
+    row["vertices"] = json!(65_536);
+    row["count"] = json!(65_535);
+    row["width"] = json!(1024);
+    row["height"] = json!(1024);
+    row["sha256"] = json!(native_assets::source::sha256(&raw));
+    let mut index = pack(vec![row.clone()], &raw).unwrap();
+    let mut p = index.read(7).unwrap();
+    let shape = p.shape.vertices.capacity() * 12
+        + p.shape.uv.capacity() * 8
+        + p.shape.indices.capacity() * 4;
+    let expanded = p.triangles.capacity() * 36;
+    let rgba = p.pixels().len();
+    let peak = index.entries[&7].scratch();
+    assert_eq!(peak, 9_961_468);
+    assert!(raw.len() + shape <= peak);
+    assert!(shape + expanded + rgba <= peak);
+    assert!(shape + expanded + 2 * rgba > SCRATCH);
+    p.triangles = Vec::new();
+    assert_eq!(p.triangles.capacity(), 0);
+    assert_eq!(shape + 2 * rgba, peak);
+    assert!(peak <= SCRATCH);
+    assert!(p.pixels().iter().all(|&b| b == 17));
+    *raw.last_mut().unwrap() ^= 1;
+    assert!(pack(vec![row], &raw).unwrap().read(7).is_err());
 }

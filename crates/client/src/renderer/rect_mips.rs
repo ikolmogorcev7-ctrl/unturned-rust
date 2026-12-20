@@ -41,6 +41,7 @@ pub(crate) fn rect_mip_layout(
     }
     let (mut width, mut height, mut total) = (width, height, 0usize);
     let mut levels = Vec::new();
+    levels.try_reserve_exact(width.max(height).ilog2() as usize + 1)?;
     loop {
         let layer_bytes = (width as usize)
             .checked_mul(height as usize)

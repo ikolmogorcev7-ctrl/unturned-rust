@@ -4,6 +4,7 @@ use super::super::{Attachment, Result};
 
 use glam::{Mat4, Vec3};
 use serde::Deserialize;
+use sha2::{Digest, Sha256};
 use std::{
     collections::BTreeMap,
     fs::File,
@@ -37,10 +38,16 @@ fn buffer<T>(n: usize) -> Result<Vec<T>> {
     Ok(v)
 }
 impl Meta {
-    /// Input, decoded indexed mesh, and expanded triangles are live together
-    /// until admission. The device ledger accounts separately for staging.
+    fn geometry(&self) -> usize {
+        self.vertices as usize * 20 + self.count as usize * 4
+    }
+
+    /// Payload high-water mark. Indexed geometry and RGBA remain live.
+    /// The encoded mesh, expanded vertices and interface copy never overlap
+    /// one another. Vulkan staging is charged separately by the device ledger.
     pub(super) fn scratch(&self) -> usize {
-        self.length() + self.vertices as usize * 20 + self.count as usize * 40
+        let pixels = self.length() - self.geometry();
+        self.length() + self.geometry().max(self.count as usize * 36).max(pixels)
     }
 
     fn valid(&self) -> bool {
@@ -68,9 +75,16 @@ impl Meta {
         // Texture and expanded triangles on device, indexed geometry for Inspect.
         self.length() + self.count as usize * 36 + 28
     }
-    fn decode(&self, bytes: Vec<u8>) -> Result<Page> {
-        if bytes.len() != self.length()
-            || !native_assets::source::sha256(&bytes).eq_ignore_ascii_case(&self.sha256)
+    fn decode(&self, bytes: Vec<u8>, pixels: Vec<u8>) -> Result<Page> {
+        // Hash the same contiguous record in file order, without joining two
+        // buffers or keeping the encoded mesh alive during the upload.
+        let digest = Sha256::new()
+            .chain_update(&bytes)
+            .chain_update(&pixels)
+            .finalize();
+        if bytes.len() != self.geometry()
+            || pixels.len() != self.length() - self.geometry()
+            || !format!("{digest:x}").eq_ignore_ascii_case(&self.sha256)
         {
             return Err("Item page length or SHA-256 mismatch".into());
         }
@@ -81,8 +95,7 @@ impl Meta {
             indices: buffer(self.count as usize)?,
             ..Default::default()
         };
-        let split = n * 20 + self.count as usize * 4;
-        let mut data = bytes[..split]
+        let mut data = bytes
             .as_chunks::<4>()
             .0
             .iter()
@@ -101,6 +114,7 @@ impl Meta {
                 .push([u * self.width as f32, v * self.height as f32]);
         }
         shape.indices.extend(data);
+        drop(bytes);
         let mut lo = Vec3::splat(f32::INFINITY);
         let mut hi = -lo;
         let mut triangles = buffer(shape.indices.len())?;
@@ -133,8 +147,7 @@ impl Meta {
         Ok(Page {
             shape: Arc::new(shape),
             triangles,
-            bytes,
-            split,
+            pixels,
         })
     }
     pub(super) fn unbake(&self) -> Mat4 {
@@ -145,12 +158,11 @@ impl Meta {
 pub(super) struct Page {
     pub shape: Arc<Attachment>,
     pub triangles: Vec<[f32; 9]>,
-    bytes: Vec<u8>,
-    split: usize,
+    pixels: Vec<u8>,
 }
 impl Page {
     pub fn pixels(&self) -> &[u8] {
-        &self.bytes[self.split..]
+        &self.pixels
     }
 }
 pub(crate) struct Index {
@@ -190,9 +202,14 @@ impl Index {
     pub(super) fn read(&mut self, id: u16) -> Result<Page> {
         let meta = self.entries.get(&id).ok_or("Missing item page")?;
         self.file.seek(SeekFrom::Start(meta.offset))?;
-        let mut bytes = buffer(meta.length())?;
-        bytes.resize(meta.length(), 0);
-        self.file.read_exact(&mut bytes)?;
-        meta.decode(bytes)
+        let mut read = |len| -> Result<_> {
+            let mut bytes = buffer(len)?;
+            bytes.resize(len, 0);
+            self.file.read_exact(&mut bytes)?;
+            Ok(bytes)
+        };
+        let geometry = read(meta.geometry())?;
+        let pixels = read(meta.length() - meta.geometry())?;
+        meta.decode(geometry, pixels)
     }
 }

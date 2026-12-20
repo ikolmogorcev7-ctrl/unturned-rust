@@ -38,6 +38,20 @@ pub(super) fn tag(p: &[u32; 32]) -> u16 {
         0
     }
 }
+// Rate-limit each definition independently. Keep the first retry at 30
+// submitted frames and saturate at the normal idle lifetime.
+#[derive(Default)]
+struct Backoff {
+    until: u64,
+    delay: u64,
+}
+impl Backoff {
+    fn postpone(&mut self, serial: u64) {
+        self.delay = (self.delay * 2).clamp(30, 600);
+        self.until = serial.saturating_add(self.delay);
+    }
+}
+
 enum ReadFailure {
     Memory,
     Invalid(String),
@@ -77,7 +91,8 @@ pub(super) struct Stream {
     failed: BTreeSet<u16>,
     verified: BTreeSet<u16>,
     uploads: u64,
-    pause_until: u64,
+    backoff: BTreeMap<u16, Backoff>,
+    pressure_until: u64,
     pressure: u64,
     wanted: Demand,
     nearest: Vec<(u16, f32)>,
@@ -87,6 +102,7 @@ pub(super) struct Stream {
     reads: u64,
     evictions: u64,
     completed: u64,
+    hints: [Option<u16>; 2],
     requests: [Option<u16>; 3],
     poses: [Option<(u16, Mat4)>; 3],
     draws: [std::cell::Cell<u64>; 3],
@@ -123,7 +139,8 @@ impl Stream {
             failed: BTreeSet::new(),
             verified: BTreeSet::new(),
             uploads: 0,
-            pause_until: 0,
+            backoff: BTreeMap::new(),
+            pressure_until: 0,
             pressure: 0,
             wanted: Demand::default(),
             nearest: Vec::new(),
@@ -133,6 +150,7 @@ impl Stream {
             reads: 0,
             evictions: 0,
             completed: 0,
+            hints: [None; 2],
             requests: [None; 3],
             poses: [None; 3],
             draws: Default::default(),
@@ -206,30 +224,90 @@ impl Stream {
                 slot.last = serial
             }
         }
-        // Keep a decoded result across temporary pressure. A changed target
-        // takes precedence, including while an old transfer is retiring.
-        if self
-            .retry
-            .as_ref()
-            .is_some_and(|(id, _)| Some(*id) != self.next_missing())
-        {
-            self.retry = None;
-        }
+        self.reconcile_retry(serial);
         self.admit(r, serial)?;
         self.schedule(serial)
     }
-    fn next_missing(&self) -> Option<u16> {
-        self.wanted
-            .ids
-            .iter()
-            .copied()
-            .find(|k| !self.live.contains_key(k) && !self.failed.contains(k))
+
+    // Hints only reorder real demand or fill genuine slack. Reserve room for
+    // all currently wanted pages, including ones still waiting for memory.
+    fn hints_with_room(&self) -> [Option<u16>; 2] {
+        let mut bytes = self.wanted.bytes;
+        let mut slots = self.wanted.ids.len();
+        let mut accepted = [None; 2];
+        for (i, hint) in self.hints.into_iter().enumerate() {
+            let Some(id) = hint else { continue };
+            let Some(meta) = self.entries.get(&id) else {
+                continue;
+            };
+            if accepted[0] == hint || self.failed.contains(&id) {
+                continue;
+            }
+            if !self.wanted.set.contains(&id) {
+                let cost = meta.charge();
+                if slots >= LIMIT
+                    || bytes + cost > BYTES
+                    || (!self.live.contains_key(&id)
+                        && (self.live.len() >= LIMIT || self.bytes + cost > BYTES))
+                {
+                    continue;
+                }
+                slots += 1;
+                bytes += cost;
+            }
+            accepted[i] = hint;
+        }
+        accepted
     }
+
+    fn interested(&self, id: u16) -> bool {
+        self.wanted.set.contains(&id) || self.hints_with_room().contains(&Some(id))
+    }
+
+    fn ready(&self, id: u16, serial: u64) -> bool {
+        !self.live.contains_key(&id)
+            && !self.failed.contains(&id)
+            && self.backoff.get(&id).is_none_or(|b| serial >= b.until)
+    }
+
+    fn foreground(&self, serial: u64) -> Option<u16> {
+        self.requests
+            .into_iter()
+            .flatten()
+            .find(|id| self.wanted.set.contains(id) && self.ready(*id, serial))
+    }
+
+    fn next_missing(&self, serial: u64) -> Option<u16> {
+        self.foreground(serial).or_else(|| {
+            self.hints_with_room()
+                .into_iter()
+                .flatten()
+                .chain(self.wanted.ids.iter().copied())
+                .find(|&id| self.ready(id, serial))
+        })
+    }
+
+    // A parked payload and a worker job share the same single scratch slot.
+    // Yield it immediately on cancellation or when another ID can progress.
+    fn reconcile_retry(&mut self, serial: u64) {
+        if let Some((id, _)) = &self.retry
+            && (!self.interested(*id) || self.next_missing(serial).is_some_and(|next| next != *id))
+        {
+            self.retry = None;
+        }
+    }
+
+    fn postpone(&mut self, id: u16, serial: u64) {
+        self.backoff.entry(id).or_default().postpone(serial);
+        self.pressure_until = serial.saturating_add(30);
+        self.pressure += 1;
+    }
+
     fn schedule(&mut self, serial: u64) -> Result<()> {
-        if serial >= self.pause_until
-            && self.retry.is_none()
+        self.reconcile_retry(serial);
+        if self.retry.is_none()
             && self.pending.is_none()
-            && let Some(id) = self.next_missing()
+            && let Some(id) = self.next_missing(serial)
         {
             let bytes = self.entries[&id].scratch();
             if bytes > SCRATCH {
@@ -246,32 +324,72 @@ impl Stream {
         }
         Ok(())
     }
-    fn take_result(&mut self, serial: u64) -> Option<(u16, Page)> {
-        if self.retry.is_some() {
+    fn take_result(&mut self, serial: u64) -> Result<Option<(u16, Page)>> {
+        if let Some((id, _)) = &self.retry {
+            if !self.ready(*id, serial) {
+                return Ok(None);
+            }
             self.retries += 1;
-            return self.retry.take();
+            return Ok(self.retry.take());
         }
-        let (id, reply) = self.worker.as_ref()?.rx.try_recv().ok()?;
-        debug_assert_eq!(self.pending, Some(id));
-        self.pending = None;
+        let (id, reply) = match self
+            .worker
+            .as_ref()
+            .ok_or("Missing page worker")?
+            .rx
+            .try_recv()
+        {
+            Ok(reply) => reply,
+            Err(mpsc::TryRecvError::Empty) => return Ok(None),
+            Err(mpsc::TryRecvError::Disconnected) => return Err("Page worker stopped".into()),
+        };
+        if self.pending.take() != Some(id) {
+            return Err("Unexpected page worker reply".into());
+        }
         self.reads += 1;
         match reply {
             Ok(p) => {
                 self.verified.insert(id);
-                self.wanted.set.contains(&id).then_some((id, p))
+                let current =
+                    self.interested(id) && self.foreground(serial).is_none_or(|first| first == id);
+                Ok(current.then_some((id, p)))
             }
             Err(ReadFailure::Memory) => {
-                self.pause_until = serial.saturating_add(30);
-                self.pressure += 1;
-                None
+                self.postpone(id, serial);
+                Ok(None)
             }
             Err(ReadFailure::Invalid(e)) => {
                 eprintln!("Item page {id}: {e}");
+                self.backoff.remove(&id);
                 self.failed.insert(id);
-                None
+                Ok(None)
             }
         }
     }
+    fn finish_candidate<T>(
+        &mut self,
+        id: u16,
+        serial: u64,
+        page: Page,
+        result: Result<Option<T>>,
+    ) -> Result<Option<(T, Arc<Attachment>)>> {
+        match result {
+            Ok(Some(surface)) => {
+                self.backoff.remove(&id);
+                return Ok(Some((surface, page.shape)));
+            }
+            Err(e) if !e.is::<std::collections::TryReserveError>() => return Err(e),
+            _ => {}
+        }
+        self.postpone(id, serial);
+        // After a successful vertex copy the expanded array was freed.
+        // Only the worker may reconstruct it on a later attempt.
+        if !page.triangles.is_empty() {
+            self.retry = Some((id, page));
+        }
+        Ok(None)
+    }
+
     fn admit(&mut self, r: &Renderer, serial: u64) -> Result<()> {
         r.ctx.retire_upload(false)?;
         if r.ctx.pending_upload.borrow().is_some() {
@@ -279,12 +397,16 @@ impl Stream {
         }
         // Idle expiry is independent of admission. Only a small bounded
         // number of retired allocations can be destroyed on the same frame.
-        let ttl = if serial < self.pause_until { 8 } else { 600 };
-        if serial < self.pause_until || serial.is_multiple_of(30) {
+        let ttl = if serial < self.pressure_until { 8 } else { 600 };
+        if serial < self.pressure_until || serial.is_multiple_of(30) {
+            let warm = self.hints_with_room();
             let expired = self
                 .live
                 .iter()
-                .filter(|(_, v)| v.last.saturating_add(ttl) < self.completed)
+                .filter(|(k, v)| {
+                    v.last.saturating_add(ttl) < self.completed
+                        && (serial < self.pressure_until || !warm.contains(&Some(**k)))
+                })
                 .take(8)
                 .map(|(&id, _)| id)
                 .collect::<Vec<_>>();
@@ -292,10 +414,7 @@ impl Stream {
                 self.release(k)
             }
         }
-        if serial < self.pause_until {
-            return Ok(());
-        }
-        if let Some((id, page)) = self.take_result(serial) {
+        if let Some((id, mut page)) = self.take_result(serial)? {
             let m = &self.entries[&id];
             let cost = m.charge();
             let mut victims = Vec::new();
@@ -316,20 +435,21 @@ impl Stream {
                     }
                 }
                 if retained + cost > BYTES || self.live.len() - victims.len() >= LIMIT {
+                    self.postpone(id, serial);
                     self.retry = Some((id, page));
                     return Ok(());
                 }
             }
             // Allocation is transactional. A rejected candidate cannot destroy the
             // previous working set. The global ledger includes the overlap.
-            let Some(gpu) = r
-                .ctx
-                .ledger
-                .optional(gpu::Surface::upload(r, m, &page, self.allocations()).map(Some))?
+            let candidate = gpu::Surface::upload(r, m, &mut page, self.allocations());
+            let Some((gpu, shape)) = self.finish_candidate(
+                id,
+                serial,
+                page,
+                r.ctx.ledger.optional(candidate.map(Some)),
+            )?
             else {
-                self.pause_until = serial.saturating_add(30);
-                self.pressure += 1;
-                self.retry = Some((id, page));
                 return Ok(());
             };
             for k in victims {
@@ -340,7 +460,7 @@ impl Stream {
                 id,
                 Resident {
                     gpu,
-                    shape: page.shape,
+                    shape,
                     last: serial,
                 },
             );
@@ -373,7 +493,7 @@ impl Stream {
     }
     pub fn ground(&self, id: u16) -> Option<(vk::Buffer, vk::DescriptorSet)> {
         let g = &self.visible(id, 0)?.gpu;
-        Some((g.buffer, g.image.set))
+        Some((g.buffer(), g.image.set))
     }
     pub fn atlas(&self, id: u16) -> Option<vk::DescriptorSet> {
         Some(self.visible(id, 2)?.gpu.image.set)
@@ -415,6 +535,14 @@ impl Drop for Stream {
     }
 }
 impl Renderer {
+    /// Replace speculative IDs before drawing. Never creates a pose, draw or job here.
+    #[allow(dead_code, reason = "The client supplies hints at integration")]
+    pub(crate) fn prefetch_pages(&mut self, hints: [Option<u16>; 2]) {
+        if let Some(p) = self.pages.as_mut() {
+            p.hints = hints;
+        }
+    }
+
     // The rack deliberately changes presentation only. Ordinary map drops
     // are tested separately, without this mode.
     pub(crate) fn catalog_probe(
