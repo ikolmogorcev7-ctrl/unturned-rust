@@ -1,14 +1,30 @@
-//! One four-vertex strip per item, in painter's order. The atlas stays resident between frames.
+//! Instanced strips and portrait triangles, in painter's order.
+#[path = "overlay/batches.rs"]
+mod batches;
+#[path = "overlay/instances.rs"]
+mod instances;
+#[cfg(test)]
+#[path = "overlay/tests.rs"]
+mod tests;
+
 use super::overlay_clip::{Batch, Clip, Plan};
 use super::{DeviceContext, Result, TextureEncoding, Textures};
 use ash::vk;
+use batches::{Command, List};
+use instances::{Instances, STRIDE};
 use native_assets::cache::materials::resources::{Filter, MipFilter, Sampler, Wrap};
 use std::io::Cursor;
 
-const PUSH_BYTES: usize = size_of::<[u32; 32]>();
+type Packet = [u32; 32];
 
-fn stages() -> vk::ShaderStageFlags {
-    vk::ShaderStageFlags::VERTEX | vk::ShaderStageFlags::FRAGMENT
+fn attributes() -> [vk::VertexInputAttributeDescription; 8] {
+    std::array::from_fn(|i| {
+        vk::VertexInputAttributeDescription::default()
+            .binding(0)
+            .location(i as u32)
+            .format(vk::Format::R32G32B32A32_UINT)
+            .offset(i as u32 * 16)
+    })
 }
 
 struct Shader<'a> {
@@ -43,6 +59,7 @@ pub(super) struct Pipeline {
     handle: vk::Pipeline,
     atlas: Textures,
     mesh: vk::Pipeline,
+    instances: Instances,
 }
 
 impl Pipeline {
@@ -55,6 +72,18 @@ impl Pipeline {
         height: u32,
         rgba: &[u8],
     ) -> Result<Self> {
+        Self::with_slots(ctx, pass, width, height, rgba, 1)
+    }
+
+    pub(super) fn with_slots(
+        ctx: &DeviceContext,
+        pass: vk::RenderPass,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+        slots: usize,
+    ) -> Result<Self> {
+        instances::bytes(slots)?;
         let device = &ctx.device;
         let vertex = Shader::new(
             device,
@@ -74,7 +103,16 @@ impl Pipeline {
                 .module(fragment.handle)
                 .name(c"fs_main"),
         ];
-        let input = vk::PipelineVertexInputStateCreateInfo::default();
+        // Eight uint4 attributes, 128-byte stride and 34 varying components
+        // fit the Vulkan 1.0 core limits. Integer paths preserve all 32 words.
+        let bindings = [vk::VertexInputBindingDescription::default()
+            .binding(0)
+            .stride(STRIDE as u32)
+            .input_rate(vk::VertexInputRate::INSTANCE)];
+        let attributes = attributes();
+        let input = vk::PipelineVertexInputStateCreateInfo::default()
+            .vertex_binding_descriptions(&bindings)
+            .vertex_attribute_descriptions(&attributes);
         let assembly = vk::PipelineInputAssemblyStateCreateInfo::default()
             .topology(vk::PrimitiveTopology::TRIANGLE_STRIP);
         let viewport = vk::PipelineViewportStateCreateInfo::default()
@@ -102,9 +140,9 @@ impl Pipeline {
             .color_write_mask(vk::ColorComponentFlags::RGBA)];
         let blend = vk::PipelineColorBlendStateCreateInfo::default().attachments(&attachments);
         let ranges = [vk::PushConstantRange {
-            stage_flags: stages(),
+            stage_flags: vk::ShaderStageFlags::VERTEX,
             offset: 0,
-            size: PUSH_BYTES as u32,
+            size: STRIDE as u32,
         }];
         // Upload once per installation. Only sample level zero so filtered
         // access cannot blend neighbouring sprites through coarser mip levels.
@@ -124,6 +162,7 @@ impl Pipeline {
                 mip_bias: 0.,
             },
         )?;
+        let instances = Instances::new(ctx, slots)?;
         let layouts = [atlas.layout];
         let layout_info = vk::PipelineLayoutCreateInfo::default()
             .set_layouts(&layouts)
@@ -162,6 +201,7 @@ impl Pipeline {
                     handle: pipelines[0],
                     mesh: pipelines[1],
                     atlas,
+                    instances,
                 }),
                 Err((partial, error)) => {
                     // Partial results may include null handles, valid for destruction.
@@ -176,7 +216,7 @@ impl Pipeline {
     }
 
     pub(super) fn live_memory_allocation_count(&self) -> u32 {
-        self.atlas.live_memory_allocation_count()
+        self.atlas.live_memory_allocation_count() + 1
     }
 
     pub(super) fn record(
@@ -187,14 +227,41 @@ impl Pipeline {
         portrait: Option<(usize, &super::particles::Prepared<'_>)>,
         plan: Option<&Plan>,
     ) -> Result<()> {
-        if items.is_empty() {
+        self.record_slot(0, command, items, extent, portrait, plan)
+    }
+
+    /// Wait for this slot's fence before recording. The two existing calls
+    /// are an optional inline tint and at most one dashboard list per slot.
+    /// This is a frame slot, not a swapchain image index.
+    pub(super) fn record_slot(
+        &self,
+        slot: usize,
+        command: vk::CommandBuffer,
+        items: &[Packet],
+        extent: vk::Extent2D,
+        portrait: Option<(usize, &super::particles::Prepared<'_>)>,
+        plan: Option<&Plan>,
+    ) -> Result<()> {
+        let whole = [Batch {
+            packets: 0..items.len(),
+            clip: Clip::Full,
+        }];
+        let list = List::new(items, &whole, plan, portrait.map(|(end, _)| end))?;
+        let offset = self.instances.stage(slot, &list)?;
+        if list.visible == 0 {
             return Ok(());
         }
-        // SAFETY: the renderer calls this last inside its active compatible
-        // subpass, with full viewport and scissor set. An initialized array of
-        // u32 contains no padding. Vulkan copies the bytes during recording.
+
+        // SAFETY: recorded last in a compatible subpass with full viewport
+        // and scissor. The completed slot stays bound until submission retires.
         unsafe {
             let bind_ui = || {
+                self.device.cmd_bind_vertex_buffers(
+                    command,
+                    0,
+                    &[self.instances.buffer],
+                    &[offset],
+                );
                 self.device.cmd_bind_pipeline(
                     command,
                     vk::PipelineBindPoint::GRAPHICS,
@@ -230,92 +297,72 @@ impl Pipeline {
                 bind_ui();
             };
             bind_ui();
-            let mut in_mesh = false;
-            let whole = [Batch {
-                packets: 0..items.len(),
-                clip: Clip::Full,
-            }];
-            let mut active = Clip::Full;
-            for batch in plan.map_or(whole.as_slice(), Plan::batches) {
-                if batch.clip == Clip::Skip {
-                    continue;
-                }
-                // A mesh run cannot share a batch with a constrained scissor.
-                // Restore the UI before setting a possible following mask.
-                if in_mesh {
-                    restore();
-                    in_mesh = false;
-                }
-                if active != batch.clip {
-                    let scissor = match batch.clip {
-                        Clip::Full => vk::Rect2D::default().extent(extent),
-                        Clip::Scissor {
-                            offset: [x, y],
-                            extent: [width, height],
-                        } => vk::Rect2D {
-                            offset: vk::Offset2D { x, y },
-                            extent: vk::Extent2D { width, height },
-                        },
-                        Clip::Skip => unreachable!(),
-                    };
-                    self.device.cmd_set_scissor(command, 0, &[scissor]);
-                    active = batch.clip;
-                }
-                for index in batch.packets.clone() {
-                    let item = &items[index];
-                    let triangle = item[11] == (-3f32).to_bits();
-                    debug_assert!(!triangle || active == Clip::Full);
-                    if triangle != in_mesh {
-                        in_mesh = triangle;
-                        if triangle {
-                            // Only the foreground preview uses depth in this last pass.
-                            // Preserve all previously drawn colour and begin with empty depth.
-                            let clear = vk::ClearAttachment::default()
-                                .aspect_mask(vk::ImageAspectFlags::DEPTH)
-                                .clear_value(vk::ClearValue {
-                                    depth_stencil: vk::ClearDepthStencilValue {
-                                        depth: 1.,
-                                        stencil: 0,
-                                    },
-                                });
-                            let rect = vk::ClearRect::default()
-                                .rect(vk::Rect2D::default().extent(extent))
-                                .layer_count(1);
-                            self.device
-                                .cmd_clear_attachments(command, &[clear], &[rect]);
-                            // Retain the full square even as the panel slides partly off screen.
-                            viewport([item[0], item[1], item[8], item[9]].map(f32::from_bits));
-                            self.device.cmd_bind_pipeline(
-                                command,
-                                vk::PipelineBindPoint::GRAPHICS,
-                                self.mesh,
-                            );
-                        } else {
-                            restore();
-                        }
+            list.commands(|op| {
+                match op {
+                    Command::Scissor(clip) => {
+                        let scissor = match clip {
+                            Clip::Full => vk::Rect2D::default().extent(extent),
+                            Clip::Scissor {
+                                offset: [x, y],
+                                extent: [width, height],
+                            } => vk::Rect2D {
+                                offset: vk::Offset2D { x, y },
+                                extent: vk::Extent2D { width, height },
+                            },
+                            Clip::Skip => unreachable!(),
+                        };
+                        self.device.cmd_set_scissor(command, 0, &[scissor]);
                     }
-                    let bytes = std::slice::from_raw_parts(item.as_ptr().cast::<u8>(), PUSH_BYTES);
-                    self.device
-                        .cmd_push_constants(command, self.layout, stages(), 0, bytes);
-                    self.device
-                        .cmd_draw(command, if triangle { 3 } else { 4 }, 1, 0, 0);
-                    if let Some((end, batch)) = portrait
-                        && index + 1 == end
-                    {
-                        debug_assert!(in_mesh);
-                        // Preserve the portrait depth, then restore the atlas and full
-                        // viewport. UI strips use vertex_index and no vertex bindings.
+                    Command::BeginMesh(square) => {
+                        let clear = vk::ClearAttachment::default()
+                            .aspect_mask(vk::ImageAspectFlags::DEPTH)
+                            .clear_value(vk::ClearValue {
+                                depth_stencil: vk::ClearDepthStencilValue {
+                                    depth: 1.,
+                                    stencil: 0,
+                                },
+                            });
+                        let rect = vk::ClearRect::default()
+                            .rect(vk::Rect2D::default().extent(extent))
+                            .layer_count(1);
+                        self.device
+                            .cmd_clear_attachments(command, &[clear], &[rect]);
+                        viewport(square);
+                        self.device.cmd_bind_pipeline(
+                            command,
+                            vk::PipelineBindPoint::GRAPHICS,
+                            self.mesh,
+                        );
+                    }
+                    Command::Push(packet) => {
+                        // Contiguous initialized u32 words, copied at record time.
+                        let bytes =
+                            std::slice::from_raw_parts(packet.as_ptr().cast::<u8>(), STRIDE);
+                        self.device.cmd_push_constants(
+                            command,
+                            self.layout,
+                            vk::ShaderStageFlags::VERTEX,
+                            0,
+                            bytes,
+                        );
+                    }
+                    Command::Draw {
+                        vertices,
+                        count,
+                        first,
+                    } => {
+                        self.device.cmd_draw(command, vertices, count, 0, first);
+                    }
+                    Command::Steam => {
+                        let (_, batch) = portrait.ok_or("Missing Inspect particles")?;
                         batch.record_portrait(command)?;
-                        restore();
-                        in_mesh = false;
                     }
+                    // Steam uses a different vertex buffer and pipeline.
+                    Command::Restore => restore(),
                 }
-            }
-            if in_mesh || active != Clip::Full {
-                restore();
-            }
+                Ok(())
+            })
         }
-        Ok(())
     }
 }
 
