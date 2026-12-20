@@ -3,7 +3,7 @@
 use super::*;
 use crate::renderer::{GroundItem, GroundModels, GroundShape};
 use glam::Vec3;
-use native_engine::ground::{Body, DropWorld, Fall, Shape, scatter};
+use native_engine::ground::{Body, DropWorld, Dynamics, Origin, Shape, scatter};
 use std::collections::{BTreeSet, HashMap};
 
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -150,9 +150,8 @@ pub(super) struct Ground {
     scene: String,
     pub(super) waters: Vec<refill::WaterVolume>,
     pub(super) shapes: BTreeMap<DefinitionId, Shape>,
-    // Indices into render, remapped by ID only on a committed change.
-    falling: Vec<(usize, Fall)>,
-    pub bodies: BTreeMap<ItemId, Body>,
+    pub bodies: Dynamics,
+    slots: HashMap<ItemId, usize>,
     pub render: Vec<GroundItem>,
     revision: Option<u64>,
     eyes: Option<Vec3>,
@@ -215,8 +214,8 @@ impl Ground {
         require_colliders(panel.catalog.keys().copied(), &shapes)?;
         let mut rng = quality::stream(seed);
         let mut render = Vec::new();
-        let mut falling = Vec::new();
-        let mut bodies = BTreeMap::new();
+        let mut bodies = Dynamics::default();
+        let mut slots = HashMap::new();
         for spawn in map.spawns {
             let position = Vec3::from_array(spawn.position);
             if !position.is_finite()
@@ -247,10 +246,11 @@ impl Ground {
                 )
                 .map_err(|why| format!("Cannot spawn map item: {why:?}"))?;
             let fall = shape.spawn(id, position, spawn.yaw, 0);
-            let body = fall.body(id, *shape);
-            falling.push((render.len(), fall));
+            let body = bodies
+                .insert(id, *shape, fall, Origin::Map)
+                .map_err(|why| format!("Invalid map body: {why:?}"))?;
+            slots.insert(id, render.len());
             render.push(instance(spawn.kind, &body));
-            bodies.insert(id, body);
         }
         Ok(Self {
             models: Some(models),
@@ -259,7 +259,7 @@ impl Ground {
             shapes,
             bodies,
             render,
-            falling,
+            slots,
             revision: None,
             eyes: None,
             manual: BTreeSet::new(),
@@ -273,21 +273,20 @@ impl Ground {
         feet: Vec3,
         yaw: f32,
         support: impl Fn(Vec3, Vec3, f32) -> Vec3,
-    ) {
-        let mut previous = std::mem::take(&mut self.bodies);
-        let mut active: HashMap<_, _> = self
-            .falling
-            .drain(..)
-            .map(|(i, f)| (self.render[i].id, f))
-            .collect();
+    ) -> Result<()> {
+        self.slots.clear();
+        self.slots.extend(
+            state
+                .ground_items()
+                .enumerate()
+                .map(|(i, item)| (item.id, i)),
+        );
+        self.bodies.retain(|id| self.slots.contains_key(&id));
         self.render.clear();
         let mut cache = HashMap::new();
         for item in state.ground_items() {
             let id = item.id;
-            let body = if let Some(body) = previous.remove(&id) {
-                if let Some(fall) = active.remove(&id) {
-                    self.falling.push((self.render.len(), fall));
-                }
+            let body = if let Some(&body) = self.bodies.get(id) {
                 body
             } else {
                 let spilled = !self.manual.contains(&id);
@@ -301,15 +300,16 @@ impl Ground {
                     sounds.queue(item.kind, Cue::World(base));
                 }
                 let fall = shape.spawn(id, base, angle, state.revision());
-                self.falling.push((self.render.len(), fall));
-                fall.body(id, shape)
+                self.bodies
+                    .insert(id, shape, fall, Origin::Released)
+                    .map_err(|why| format!("Invalid released body: {why:?}"))?
             };
             self.render.push(instance(item.kind, &body));
-            self.bodies.insert(id, body);
         }
         self.manual.clear();
         self.eyes = None;
         self.revision = Some(state.revision());
+        Ok(())
     }
 }
 
@@ -323,9 +323,18 @@ fn instance(kind: DefinitionId, body: &Body) -> GroundItem {
 }
 
 impl Dashboard {
-    /// Advance only awake instances, once per simulation tick. The last
-    /// published transform is shared by picking, Nearby, silhouette and mesh.
+    #[cfg(test)]
     pub fn step_drops(&mut self, world: DropWorld<'_>) {
+        self.advance_drops(None, world, Vec3::ZERO);
+    }
+
+    /// Picking, Nearby, silhouette and mesh share the same committed transform.
+    pub fn advance_drops(
+        &mut self,
+        sim: Option<&native_engine::Simulator>,
+        world: DropWorld<'_>,
+        focus: Vec3,
+    ) {
         let Some(g) = self
             .active
             .as_deref_mut()
@@ -333,21 +342,13 @@ impl Dashboard {
         else {
             return;
         };
-        if g.falling.is_empty() {
-            return;
-        }
-        g.falling.retain_mut(|(i, fall)| {
-            let slot = &mut g.render[*i];
-            let Some(body) = g.bodies.get_mut(&slot.id) else {
-                return false;
-            };
-            let model = g.shapes[&slot.kind];
-            let asleep = fall.step(model, world);
-            *body = fall.body(slot.id, model);
+        if g.bodies.step(sim, world, focus, |body| {
+            let slot = &mut g.render[g.slots[&body.id]];
             *slot = instance(slot.kind, body);
-            !asleep
-        });
-        g.eyes = None;
+        }) != 0
+        {
+            g.eyes = None;
+        }
     }
 
     pub fn verify_map(&self, scene: Option<&[u8]>) -> Result<()> {
@@ -372,7 +373,7 @@ impl Dashboard {
     }
 
     pub fn drop_body(&self, id: ItemId) -> Option<&Body> {
-        self.ground()?.bodies.get(&id)
+        self.ground()?.bodies.get(id)
     }
 
     pub fn ground_instances(&self) -> &[GroundItem] {
@@ -417,7 +418,7 @@ impl Dashboard {
             return Ok(());
         };
         if g.revision != Some(p.actor.state.revision()) {
-            g.reconcile(&p.actor.state, &mut p.sounds, feet, yaw, support);
+            g.reconcile(&p.actor.state, &mut p.sounds, feet, yaw, support)?;
         }
         // Do not raycast thousands of drops when the UI is hidden.
         if p.mode != Mode::Inventory {
@@ -532,8 +533,8 @@ mod tests {
             scene: String::new(),
             waters: Vec::new(),
             shapes: BTreeMap::from([(21, shape)]),
-            falling: Vec::new(),
-            bodies: BTreeMap::new(),
+            bodies: Dynamics::default(),
+            slots: HashMap::new(),
             render: Vec::new(),
             revision: None,
             eyes: None,
@@ -541,20 +542,24 @@ mod tests {
         };
         let feet = Vec3::new(10., 4., -12.);
         let mut sounds = sounds::Pending::default();
-        ground.reconcile(&state, &mut sounds, feet, 0., |base, offset, _| {
-            assert_eq!(base, feet);
-            assert_eq!(offset.y, 0.);
-            assert!(offset.abs().max_element() <= 0.75);
-            base + offset
-        });
-        let body = ground.bodies[&reward.id];
+        ground
+            .reconcile(&state, &mut sounds, feet, 0., |base, offset, _| {
+                assert_eq!(base, feet);
+                assert_eq!(offset.y, 0.);
+                assert!(offset.abs().max_element() <= 0.75);
+                base + offset
+            })
+            .unwrap();
+        let body = *ground.bodies.get(reward.id).unwrap();
         assert_eq!(body.base, body.anchor + Vec3::Y * 0.75);
         assert!(state.refresh_nearby(|_| true).unwrap());
-        ground.reconcile(&state, &mut sounds, Vec3::ZERO, 1., |_, _, _| {
-            panic!("existing drop respawned")
-        });
-        assert_eq!(ground.bodies[&reward.id].anchor, body.anchor);
-        assert_eq!((ground.falling.len(), ground.render.len()), (1, 1));
+        ground
+            .reconcile(&state, &mut sounds, Vec3::ZERO, 1., |_, _, _| {
+                panic!("existing drop respawned")
+            })
+            .unwrap();
+        assert_eq!(ground.bodies.get(reward.id).unwrap().anchor, body.anchor);
+        assert_eq!((ground.bodies.awake(), ground.render.len()), (1, 1));
         assert!(sounds.events.is_empty());
     }
 

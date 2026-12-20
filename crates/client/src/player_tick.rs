@@ -303,11 +303,15 @@ impl App {
                 preview.record_motion(&motion, previous);
             }
         }
-        self.dashboard.step_drops(native_engine::ground::DropWorld {
-            boxes: &self.world.obstacles,
-            terrain: self.terrain.as_ref(),
-            triangles: self.triangle_scene.as_ref(),
-        });
+        self.dashboard.advance_drops(
+            Some(&self.simulator),
+            native_engine::ground::DropWorld {
+                boxes: &self.world.obstacles,
+                terrain: self.terrain.as_ref(),
+                triangles: self.triangle_scene.as_ref(),
+            },
+            Vec3::from_array(self.player.position),
+        );
         // Publish drops and Nearby on the tick that changed inventory.
         // A redraw can follow zero or several fixed steps.
         self.sync_drops()?;

@@ -13,7 +13,7 @@ const MAX_SEPARATION_SPEED: f32 = 10.;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Fall {
-    anchor: Vec3,
+    pub(super) anchor: Vec3,
     center: Vec3,
     turn: Quat,
     velocity: Vec3,
@@ -50,6 +50,10 @@ impl Shape {
 }
 
 impl Fall {
+    pub(super) fn wake(&mut self) {
+        self.quiet = 0;
+    }
+
     pub fn body(&self, id: ItemId, shape: Shape) -> Body {
         let mut body = shape.placed(id, self.center - self.turn * shape.center, self.turn);
         body.anchor = self.anchor;

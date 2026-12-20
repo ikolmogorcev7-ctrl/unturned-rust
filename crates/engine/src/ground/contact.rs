@@ -22,7 +22,7 @@ impl Default for DropWorld<'_> {
 }
 
 // Half a millimetre allows a resting face to share the load across seams.
-const SKIN: f32 = 0.0005;
+pub(super) const SKIN: f32 = 0.0005;
 // Four face contacts each for a floor and two adjoining walls.
 const LIMIT: usize = 12;
 

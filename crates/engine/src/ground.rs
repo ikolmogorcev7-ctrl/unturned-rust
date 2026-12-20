@@ -54,7 +54,9 @@ impl Shape {
 mod contact;
 mod water;
 pub use water::{Aim, WaterVolume};
+mod dynamics;
 mod fall;
+pub use dynamics::{Dynamics, InsertError, Origin};
 mod ray;
 pub use contact::DropWorld;
 pub use fall::Fall;

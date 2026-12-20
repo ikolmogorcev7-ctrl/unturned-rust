@@ -504,7 +504,7 @@ impl Panel {
                 if moved.picked_up
                     && let Some(g) = self.ground.as_mut()
                 {
-                    if let Some(body) = g.bodies.remove(&id)
+                    if let Some(body) = g.bodies.remove(id)
                         && let Some(item) = self.actor.state.item(id)
                     {
                         self.sounds.queue(item.kind, Cue::World(body.anchor));
