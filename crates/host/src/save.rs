@@ -11,7 +11,7 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
-const MAX_SAVE: u64 = 64 << 20;
+pub(crate) const MAX_SAVE: u64 = 64 << 20;
 const MAX_ENTRIES: usize = 262_144;
 const FORMAT: u32 = 2;
 
@@ -23,11 +23,11 @@ struct Envelope {
     world: World,
 }
 
-fn invalid(message: &str) -> io::Error {
+pub(crate) fn invalid(message: &str) -> io::Error {
     io::Error::new(io::ErrorKind::InvalidData, message)
 }
 
-fn validate(world: &World) -> io::Result<()> {
+pub(crate) fn validate(world: &World) -> io::Result<()> {
     if world.bodies.len() > MAX_ENTRIES || world.obstacles.len() > MAX_ENTRIES {
         return Err(invalid("world count exceeds save limit"));
     }
@@ -91,9 +91,12 @@ fn store(path: &Path, world: World) -> io::Result<()> {
         sha256: digest(&world)?,
         world,
     };
+    save_json(path, &archive)
+}
+pub(crate) fn save_json(path: &Path, archive: &impl Serialize) -> io::Result<()> {
     publish(path, |file| {
         let mut writer = io::BufWriter::new(file);
-        serde_json::to_writer(&mut writer, &archive)?;
+        serde_json::to_writer(&mut writer, archive)?;
         writer.flush()?;
         if writer.get_ref().metadata()?.len() > MAX_SAVE {
             return Err(invalid("world archive exceeds byte limit"));
@@ -110,6 +113,12 @@ pub struct Writer {
 }
 impl Writer {
     pub fn submit(&mut self, path: PathBuf, world: World) -> io::Result<()> {
+        self.job(move || store(&path, world))
+    }
+    pub(crate) fn job(
+        &mut self,
+        job: impl FnOnce() -> io::Result<()> + Send + 'static,
+    ) -> io::Result<()> {
         if self.worker.as_ref().is_some_and(|job| !job.is_finished()) {
             return Err(io::ErrorKind::WouldBlock.into());
         }
@@ -117,7 +126,7 @@ impl Writer {
         self.worker = Some(
             thread::Builder::new()
                 .name("world-save".into())
-                .spawn(move || store(&path, world))?,
+                .spawn(job)?,
         );
         Ok(())
     }

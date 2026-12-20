@@ -1,0 +1,179 @@
+//! Replay checkpoints for the deterministic, fixed-scene host. The record
+//! contains no paths and cannot inject inventory effects. Restore validates
+//! rules, file bounds and total replay work before advancing a fresh session.
+use crate::save::{MAX_SAVE, Writer, invalid, read_bounded, save_json, validate};
+use native_engine::{
+    Simulator, World,
+    inventory::actor::Scenario,
+    simulation::{Command, Scene, Session},
+};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{
+    io,
+    path::{Path, PathBuf},
+};
+
+const SCHEMA: u32 = 1;
+const MAX_TICKS: u64 = 216_000;
+const MAX_RUNS: usize = 65_536;
+const MAX_BODY_STEPS: u64 = 64 << 20;
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Run {
+    command: Command,
+    count: u32,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Journal {
+    schema: u32,
+    rules: String,
+    initial: World,
+    ticks: u64,
+    runs: Vec<Run>,
+}
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Archive {
+    journal: Journal,
+    sha256: String,
+}
+
+fn valid_cost(world: &World, ticks: u64) -> bool {
+    ticks <= MAX_TICKS
+        && ticks.saturating_mul(world.bodies.len() as u64) <= MAX_BODY_STEPS
+        && world.tick.saturating_add(ticks) < u64::MAX
+}
+impl Journal {
+    pub fn new(world: &World, rules: &[u8]) -> io::Result<Self> {
+        validate(world)?;
+        Ok(Self {
+            schema: SCHEMA,
+            rules: format!("{:x}", Sha256::digest(rules)),
+            initial: world.clone(),
+            ticks: 0,
+            runs: Vec::new(),
+        })
+    }
+    pub fn record(&mut self, command: Command) -> io::Result<()> {
+        if !command.valid() || !valid_cost(&self.initial, self.ticks.saturating_add(1)) {
+            return Err(invalid("session replay limit or command"));
+        }
+        if let Some(run) = self.runs.last_mut()
+            && run.command == command
+        {
+            run.count += 1;
+        } else {
+            if self.runs.len() >= MAX_RUNS {
+                return Err(invalid("too many command changes"));
+            }
+            self.runs.push(Run { command, count: 1 });
+        }
+        self.ticks += 1;
+        Ok(())
+    }
+    fn digest(&self) -> io::Result<String> {
+        let mut h = Sha256::new();
+        serde_json::to_writer(&mut h, self)?;
+        Ok(format!("{:x}", h.finalize()))
+    }
+    pub fn submit(self, path: PathBuf, writer: &mut Writer) -> io::Result<()> {
+        writer.job(move || {
+            let sha256 = self.digest()?;
+            save_json(
+                &path,
+                &Archive {
+                    journal: self,
+                    sha256,
+                },
+            )
+        })
+    }
+    pub fn restore(path: &Path, rules: &[u8], sim: &Simulator) -> io::Result<(Self, Session)> {
+        let bytes = read_bounded(path, MAX_SAVE)?;
+        let Archive { journal, sha256 } = serde_json::from_slice(&bytes)?;
+        validate(&journal.initial)?;
+        if journal.schema != SCHEMA
+            || !valid_cost(&journal.initial, journal.ticks)
+            || journal.runs.len() > MAX_RUNS
+            || journal
+                .runs
+                .iter()
+                .any(|r| r.count == 0 || !r.command.valid())
+            || journal.runs.iter().map(|r| u64::from(r.count)).sum::<u64>() != journal.ticks
+            || journal.rules != format!("{:x}", Sha256::digest(rules))
+            || sha256 != journal.digest()?
+        {
+            return Err(invalid("incompatible or damaged session"));
+        }
+        let scenario = Scenario::load(rules).map_err(|_| invalid("invalid scenario"))?;
+        let mut session = Session::new(journal.initial.clone(), &scenario)
+            .map_err(|_| invalid("invalid state"))?;
+        for run in &journal.runs {
+            for _ in 0..run.count {
+                session
+                    .step(
+                        sim,
+                        session.world().tick + 1,
+                        run.command,
+                        &Scene::default(),
+                    )
+                    .map_err(|_| invalid("invalid replay"))?;
+            }
+        }
+        Ok((journal, session))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn resume_in_progress_consumption_once_after_change_of_workers() {
+        let src=br#"{"schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
+        "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":true,"equip_ticks":30,"action":{"consume":{"ticks":322,"effect":{"food":55}}}}],
+        "items":[{"kind":13,"id":1,"place":{"page":2,"cell":[0,0]}}],"shortcuts":[1,null,null,null,null,null,null,null]}"#;
+        let scenario = Scenario::load(src).unwrap();
+        let a = Simulator::new(1).unwrap();
+        let b = Simulator::new(4).unwrap();
+        let mut original = Session::new(World::demo(42, 128), &scenario).unwrap();
+        let mut journal = Journal::new(original.world(), src).unwrap();
+        for tick in 1..=97 {
+            let cmd = Command {
+                primary: (60..68).contains(&tick),
+                slot: (tick == 1).then_some(2),
+                ..Command::default()
+            };
+            journal.record(cmd).unwrap();
+            original.step(&a, tick, cmd, &Scene::default()).unwrap();
+        }
+        assert_eq!(original.snapshot().using, Some(1));
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("checkpoint");
+        let mut w = Writer::default();
+        journal.submit(path.clone(), &mut w).unwrap();
+        w.finish().unwrap();
+        assert!(Journal::restore(&path, b"wrong rules", &b).is_err());
+        let (_, mut resumed) = Journal::restore(&path, src, &b).unwrap();
+        assert_eq!(original.snapshot(), resumed.snapshot());
+        for tick in 98..=452 {
+            original
+                .step(&a, tick, Command::default(), &Scene::default())
+                .unwrap();
+            resumed
+                .step(&b, tick, Command::default(), &Scene::default())
+                .unwrap();
+            assert_eq!(original.snapshot(), resumed.snapshot());
+            assert_eq!(original.actor().state, resumed.actor().state);
+        }
+        assert!(resumed.actor().state.items().is_empty());
+        assert_eq!(original.world().checksum(), resumed.world().checksum());
+        let mut damaged: Archive = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        damaged.journal.runs[0].count = u32::MAX;
+        damaged.sha256 = damaged.journal.digest().unwrap();
+        save_json(&path, &damaged).unwrap();
+        assert!(Journal::restore(&path, src, &b).is_err());
+    }
+}
