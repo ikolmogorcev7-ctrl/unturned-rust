@@ -28,11 +28,12 @@ mod look_pose;
 mod player_report;
 mod player_tick;
 mod profiling;
-use player_report::PlayerReport;
-use profiling::{CpuProfile, Samples, Summary};
+use profiling::{CpuProfile, Samples};
 mod pose_layer;
 mod projection;
 mod random;
+mod run_report;
+use run_report::{GpuInfo, RunOutcome, finish};
 mod renderer;
 pub mod resources;
 mod scene;
@@ -363,226 +364,6 @@ struct Args {
     /// Save this prototype's world JSON on successful exit.
     #[arg(long)]
     save: Option<PathBuf>,
-}
-
-#[derive(serde::Serialize)]
-struct Report {
-    mode: &'static str,
-    ticks: u64,
-    workers: usize,
-    bodies: usize,
-    checksum: u64,
-    presented_frames: u64,
-    gpu: Option<String>,
-    validation_enabled: bool,
-    validation_errors: usize,
-    capture: Option<PathBuf>,
-    present_mode: Option<String>,
-    average_fps: Option<f64>,
-    p99_frame_ms: Option<f64>,
-    presentation: Summary,
-    gpu_render: Summary,
-    cpu: profiling::CpuReport,
-    measured_frames: usize,
-    average_gpu_ms: Option<f64>,
-    p99_gpu_ms: Option<f64>,
-    gpu_measured_frames: usize,
-    gpu_timing_requested: bool,
-    gpu_timestamp_scope: Option<&'static str>,
-    width: u32,
-    height: u32,
-    player: Option<PlayerReport>,
-    mesh: MeshReport,
-    texture_upload: Option<renderer::TextureStats>,
-    cull_mode: Option<&'static str>,
-    swapchain_builds: u64,
-    forced_swapchain_recreation: bool,
-    vertex_stride: usize,
-    scene: Option<SceneReport>,
-    simulation_hz: u32,
-    monitor_refresh_hz: Option<f64>,
-    camera_interpolation_enabled: bool,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    character_world: Option<serde_json::Value>,
-}
-
-#[derive(serde::Serialize)]
-struct SceneReport {
-    map: String,
-    cache_schema: u32,
-    instances: usize,
-    source_files: usize,
-    terrain_dimensions: [usize; 2],
-    textures: usize,
-    texture_bytes: usize,
-    box_colliders: usize,
-    triangle_colliders: usize,
-    ladders: usize,
-    diagnostics: Vec<String>,
-}
-impl From<&SceneCache> for SceneReport {
-    fn from(scene: &SceneCache) -> Self {
-        Self {
-            map: scene.map.clone(),
-            cache_schema: scene.schema,
-            instances: scene.instances.len(),
-            source_files: scene.sources.len(),
-            terrain_dimensions: scene.terrain.dimensions,
-            textures: scene.textures.len(),
-            texture_bytes: scene.textures.iter().map(|t| t.rgba.len()).sum(),
-            box_colliders: scene.box_colliders.len(),
-            triangle_colliders: scene.triangle_colliders.len(),
-            ladders: scene.ladders.len(),
-            diagnostics: scene.diagnostics.clone(),
-        }
-    }
-}
-
-#[derive(Clone, Copy, Default, serde::Serialize)]
-struct MeshReport {
-    scene_maps: u64,
-    skipped_maps: u64,
-    textures: renderer::TransferStats,
-    static_vertices: usize,
-    dynamic_vertices: usize,
-    static_geometry_builds: u64,
-    dynamic_geometry_builds: u64,
-    uploaded_vertex_bytes: u64,
-    static_uploads: u64,
-    dynamic_uploads: u64,
-}
-
-struct GpuInfo {
-    name: String,
-    present_mode: String,
-    width: u32,
-    height: u32,
-    mesh: MeshReport,
-    texture_upload: renderer::TextureStats,
-    swapchain_builds: u64,
-    forced_swapchain_recreation: bool,
-    monitor_refresh_hz: Option<f64>,
-}
-impl GpuInfo {
-    fn from_renderer(renderer: &Renderer, window: &Window) -> Self {
-        let [width, height] = renderer.dimensions();
-        Self {
-            name: renderer.device_name().to_owned(),
-            present_mode: format!("{:?}", renderer.present_mode()),
-            width,
-            height,
-            mesh: MeshReport::default(),
-            texture_upload: renderer.texture_stats(),
-            swapchain_builds: renderer.swapchain_builds(),
-            forced_swapchain_recreation: false,
-            monitor_refresh_hz: window
-                .current_monitor()
-                .and_then(|m| m.refresh_rate_millihertz())
-                .filter(|v| *v > 0)
-                .map(|v| f64::from(v) / 1000.),
-        }
-    }
-}
-
-#[derive(Default)]
-struct RunOutcome<'a> {
-    frames: u64,
-    gpu: Option<GpuInfo>,
-    frame_times_ms: &'a [f64],
-    gpu_frame_times_ms: &'a [f64],
-    cpu: CpuProfile,
-    player: Option<PlayerReport>,
-    scene: Option<&'a SceneCache>,
-    character_world: Option<serde_json::Value>,
-}
-
-fn finish(
-    args: &Args,
-    world: World,
-    simulator: &Simulator,
-    outcome: RunOutcome<'_>,
-) -> Result<(), Box<dyn Error>> {
-    let RunOutcome {
-        frames,
-        gpu,
-        frame_times_ms,
-        gpu_frame_times_ms,
-        cpu,
-        player,
-        scene,
-        character_world,
-    } = outcome;
-    // Inter-present intervals start at frame 2. For longer runs, measure only
-    // frames after the first 30 warmup presentations.
-    let measured = if frames > 30 {
-        &frame_times_ms[29.min(frame_times_ms.len())..]
-    } else {
-        frame_times_ms
-    };
-    let presentation = Summary::measure(measured);
-    let gpu_render = Summary::measure(gpu_frame_times_ms);
-    let mean = presentation.mean_ms;
-    let p99_frame_ms = presentation.p99_ms;
-    let average_gpu_ms = gpu_render.mean_ms;
-    let p99_gpu_ms = gpu_render.p99_ms;
-    let report = Report {
-        mode: if args.headless { "headless" } else { "vulkan" },
-        ticks: world.tick,
-        workers: simulator.workers(),
-        bodies: world.bodies.len(),
-        checksum: world.checksum(),
-        presented_frames: frames,
-        gpu: gpu.as_ref().map(|info| info.name.clone()),
-        validation_enabled: args.validation && !args.headless,
-        validation_errors: Renderer::validation_errors(),
-        capture: args.capture.clone().or_else(|| args.character_png.clone()),
-        character_world,
-        present_mode: gpu.as_ref().map(|info| info.present_mode.clone()),
-        average_fps: mean.filter(|value| *value > 0.).map(|value| 1000. / value),
-        p99_frame_ms,
-        presentation,
-        gpu_render,
-        cpu: cpu.finish(),
-        measured_frames: measured.len(),
-        average_gpu_ms,
-        p99_gpu_ms,
-        gpu_measured_frames: gpu_frame_times_ms.len(),
-        gpu_timing_requested: args.gpu_timing,
-        gpu_timestamp_scope: (!gpu_frame_times_ms.is_empty())
-            .then_some("render_commands_excluding_acquire_present_and_capture"),
-        width: gpu.as_ref().map_or(0, |info| info.width),
-        height: gpu.as_ref().map_or(0, |info| info.height),
-        player,
-        mesh: gpu
-            .as_ref()
-            .map_or_else(MeshReport::default, |info| info.mesh),
-        texture_upload: gpu.as_ref().map(|info| info.texture_upload),
-        cull_mode: gpu.as_ref().map(|_| "BACK"),
-        swapchain_builds: gpu.as_ref().map_or(0, |info| info.swapchain_builds),
-        forced_swapchain_recreation: gpu
-            .as_ref()
-            .is_some_and(|info| info.forced_swapchain_recreation),
-        vertex_stride: std::mem::size_of::<scene::Vertex>(),
-        scene: scene.map(SceneReport::from),
-        simulation_hz: 60,
-        monitor_refresh_hz: gpu.as_ref().and_then(|g| g.monitor_refresh_hz),
-        camera_interpolation_enabled: !args.headless
-            && (!args.player_smoke || args.realtime_player_smoke),
-    };
-    let json = serde_json::to_string_pretty(&report)?;
-    println!("{json}");
-    if let Some(path) = &args.report {
-        std::fs::write(path, &json)?;
-    }
-    if report.validation_errors != 0 {
-        return Err("Vulkan validation reported errors".into());
-    }
-    if let Some(path) = &args.save {
-        let mut writer = native_host::save::Writer::default();
-        writer.submit(path.clone(), world)?;
-        writer.finish()?;
-    }
-    Ok(())
 }
 
 struct App {
@@ -975,20 +756,7 @@ impl App {
             fps_counter::retain_sample(true, &mut self.gpu_frame_times_ms, milliseconds);
         }
         if let Some(gpu) = &mut self.gpu {
-            gpu.forced_swapchain_recreation = self.forced_recreation_done;
-            let uploads = r.upload_stats();
-            gpu.mesh = MeshReport {
-                scene_maps: uploads.scene_maps,
-                skipped_maps: uploads.skipped_maps,
-                textures: uploads.textures,
-                static_vertices: self.geometry.static_vertices().len(),
-                dynamic_vertices: self.geometry.dynamic_vertices().len(),
-                static_geometry_builds: self.geometry.static_builds,
-                dynamic_geometry_builds: self.geometry.dynamic_builds,
-                uploaded_vertex_bytes: uploads.bytes,
-                static_uploads: uploads.static_uploads,
-                dynamic_uploads: uploads.dynamic_uploads,
-            };
+            gpu.record_frame(r, &self.geometry, self.forced_recreation_done);
         }
         if outcome.presented {
             self.frames += 1;
