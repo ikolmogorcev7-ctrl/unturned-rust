@@ -25,6 +25,8 @@ struct Report {
     gpu_after_shutdown: Option<renderer::allocations::Snapshot>,
     validation_enabled: bool,
     validation_errors: usize,
+    validation_warnings: usize,
+    cleanup_device_losses: usize,
     capture: Option<PathBuf>,
     present_mode: Option<String>,
     average_fps: Option<f64>,
@@ -222,6 +224,8 @@ pub(super) fn finish(
         gpu_after_shutdown: gpu.as_ref().map(|i| i.ledger.snapshot()),
         validation_enabled: args.validation && !args.headless,
         validation_errors: Renderer::validation_errors(),
+        validation_warnings: Renderer::validation_warnings(),
+        cleanup_device_losses: Renderer::character_cleanup_losses(),
         capture: args.capture.clone().or_else(|| args.character_png.clone()),
         character_world,
         present_mode: gpu.as_ref().map(|info| info.present_mode.clone()),
@@ -261,8 +265,19 @@ pub(super) fn finish(
     if let Some(path) = &args.report {
         std::fs::write(path, &json)?;
     }
-    if report.validation_errors != 0 {
-        return Err("Vulkan validation reported errors".into());
+    if report.validation_errors != 0
+        || report.cleanup_device_losses != 0
+        || report.gpu_after_shutdown.is_some_and(|s| !s.released())
+        || (report.validation_enabled && report.validation_warnings != 0)
+    {
+        return Err(format!(
+            "Vulkan teardown: errors={}, warnings={}, device losses={}, remaining={:?}",
+            report.validation_errors,
+            report.validation_warnings,
+            report.cleanup_device_losses,
+            report.gpu_after_shutdown.map(|s| s.total)
+        )
+        .into());
     }
     if let Some(path) = &args.save {
         let mut writer = native_host::save::Writer::default();

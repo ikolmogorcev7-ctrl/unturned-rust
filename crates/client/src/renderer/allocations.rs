@@ -103,6 +103,11 @@ pub(crate) struct Snapshot {
 }
 
 impl Snapshot {
+    pub(crate) fn released(&self) -> bool {
+        let empty = |u: &Usage| u.current_bytes == 0 && u.current_count == 0;
+        empty(&self.total) && self.heaps.iter().all(|h| empty(&h.usage))
+    }
+
     fn admit(&mut self, heap: usize, bytes: u64) -> Result<(), Error> {
         if bytes == 0 {
             return Err(Error::ZeroSize);
@@ -217,6 +222,17 @@ impl Ledger {
             heap,
             size,
         })
+    }
+
+    /// Publish the handle and receipt as a pair. A driver failure immediately
+    /// releases the reservation even if the swapchain owner survives the error.
+    pub(super) fn allocate(
+        &self,
+        info: &vk::MemoryAllocateInfo<'_>,
+        driver: impl FnOnce() -> Result<vk::DeviceMemory, vk::Result>,
+    ) -> super::Result<(vk::DeviceMemory, Charge)> {
+        let receipt = self.reserve(info.memory_type_index, info.allocation_size)?;
+        Ok((driver()?, receipt))
     }
 
     pub(crate) fn snapshot(&self) -> Snapshot {

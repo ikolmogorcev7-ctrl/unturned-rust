@@ -105,6 +105,8 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
         assert_eq!(heap["usage"]["current_count"], 0);
         assert_eq!(heap["usage"]["current_bytes"], 0);
     }
+    assert_eq!(report["validation_warnings"], 0);
+    assert_eq!(report["cleanup_device_losses"], 0);
     let mesh = &report["mesh"];
     assert!(mesh["overlapped_submissions"].as_u64().unwrap() >= 80);
     assert_eq!(mesh["static_geometry_builds"], 1);

@@ -404,3 +404,24 @@ fn paired_cpu_cost() {
         (0, 0, 0)
     );
 }
+
+#[test]
+fn driver_rejection_releases_budget_before_the_next_resize_attempt() {
+    let ledger = Ledger::new(&properties(64, 64), 1, Some(64)).unwrap();
+    let mut info = vk::MemoryAllocateInfo::default().allocation_size(64);
+    for kind in [2, 0] {
+        info.memory_type_index = kind;
+        let err = ledger
+            .allocate(&info, || {
+                assert!(!ledger.snapshot().released());
+                Err(vk::Result::ERROR_OUT_OF_DEVICE_MEMORY)
+            })
+            .unwrap_err();
+        assert_eq!(
+            err.downcast_ref::<vk::Result>(),
+            Some(&vk::Result::ERROR_OUT_OF_DEVICE_MEMORY)
+        );
+        assert!(ledger.snapshot().released());
+        assert_eq!(ledger.snapshot().total.peak_bytes, 64);
+    }
+}

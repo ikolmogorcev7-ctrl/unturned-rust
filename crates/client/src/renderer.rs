@@ -959,12 +959,12 @@ impl Renderer {
                 let info = vk::MemoryAllocateInfo::default()
                     .allocation_size(req.size)
                     .memory_type_index(kind);
-                r.charge = Some(
-                    r.ctx
-                        .ledger
-                        .reserve(info.memory_type_index, info.allocation_size)?,
-                );
-                r.memory = d.allocate_memory(&info, None)?;
+                let (memory, receipt) = r
+                    .ctx
+                    .ledger
+                    .allocate(&info, || d.allocate_memory(&info, None))?;
+                r.memory = memory;
+                r.charge = Some(receipt);
                 d.bind_buffer_memory(r.buffer, r.memory, 0)?;
             }
         }
@@ -1021,22 +1021,9 @@ impl Renderer {
             .character_installations
             .checked_add(1)
             .ok_or("Character installation counter overflow")?;
-        submission::FrameGuard::check(&self.submission_failed)?;
-        // A failed candidate must not mutate even the old success/completion
-        // counters. Completion is waited here, and observed by explicit finish.
-        // SAFETY: this live fence belongs to ctx.device. Exclusive access to
-        // the renderer prevents a reset or destroy during the wait. Failed
-        // submissions are rejected above before the fence can be used again.
-        unsafe {
-            self.ctx
-                .device
-                .wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
-            if let Some(other) = &self.other {
-                self.ctx
-                    .device
-                    .wait_for_fences(&[other.fence], true, u64::MAX)?;
-            }
-        }
+        // Reclaim banks before budgeting the candidate. A failed candidate
+        // must not change the previous character's completion counters.
+        self.wait_and_retire()?;
         let context = character::AllocationContext {
             other_live_allocations: self.character_other_allocations()?,
             old_character_allocations: self.character.as_ref().map_or(0, |g| g.allocation_count()),
@@ -1144,7 +1131,7 @@ impl Renderer {
     }
 
     /// Completes preceding work on the existing frame fence, without device idle.
-    pub(crate) fn finish_character(&mut self) -> Result<()> {
+    fn wait_and_retire(&mut self) -> Result<()> {
         submission::FrameGuard::check(&self.submission_failed)?;
         // SAFETY: this live fence belongs to ctx.device. Exclusive access to
         // the renderer prevents a reset or destroy during the wait. Failed
@@ -1165,6 +1152,10 @@ impl Renderer {
             unsafe { bank.release_completed() }
         })?;
         self.particles_used = false;
+        Ok(())
+    }
+    pub(crate) fn finish_character(&mut self) -> Result<()> {
+        self.wait_and_retire()?;
         if let Some(gpu) = &mut self.character {
             gpu.note_completion();
         }
@@ -1611,12 +1602,12 @@ impl Renderer {
                         vk::MemoryPropertyFlags::HOST_VISIBLE
                             | vk::MemoryPropertyFlags::HOST_COHERENT,
                     )?);
-                self.readback_charge = Some(
-                    self.ctx
-                        .ledger
-                        .reserve(info.memory_type_index, info.allocation_size)?,
-                );
-                self.readback_memory = d.allocate_memory(&info, None)?;
+                let (memory, receipt) = self
+                    .ctx
+                    .ledger
+                    .allocate(&info, || d.allocate_memory(&info, None))?;
+                self.readback_memory = memory;
+                self.readback_charge = Some(receipt);
                 d.bind_buffer_memory(self.readback, self.readback_memory, 0)?;
             }
             let depth_format = [vk::Format::D32_SFLOAT, vk::Format::D16_UNORM]
@@ -1654,12 +1645,12 @@ impl Renderer {
                     self.ctx
                         .memory_type(req.memory_type_bits, vk::MemoryPropertyFlags::DEVICE_LOCAL)?,
                 );
-            self.depth_charge = Some(
-                self.ctx
-                    .ledger
-                    .reserve(info.memory_type_index, info.allocation_size)?,
-            );
-            self.depth_memory = d.allocate_memory(&info, None)?;
+            let (memory, receipt) = self
+                .ctx
+                .ledger
+                .allocate(&info, || d.allocate_memory(&info, None))?;
+            self.depth_memory = memory;
+            self.depth_charge = Some(receipt);
             d.bind_image_memory(self.depth, self.depth_memory, 0)?;
             self.depth_view = d.create_image_view(
                 &vk::ImageViewCreateInfo::default()
