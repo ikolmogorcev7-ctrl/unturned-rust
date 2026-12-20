@@ -240,11 +240,48 @@ unsafe extern "system" fn debug_callback(
         VALIDATION_WARNINGS.fetch_add(1, Ordering::Relaxed);
     }
     if !data.is_null() {
-        // SAFETY: Vulkan owns callback data and guarantees its lifetime during this callback.
-        let message = unsafe { CStr::from_ptr((*data).p_message) };
-        eprintln!("Vulkan {severity:?}: {}", message.to_string_lossy());
+        // SAFETY: Vulkan owns the callback data for the duration of this call.
+        let raw = unsafe { (*data).p_message };
+        if !raw.is_null() {
+            // SAFETY: the non-null diagnostic is a NUL-terminated Vulkan string.
+            let message = unsafe { CStr::from_ptr(raw) };
+            write_diagnostic(&mut std::io::stderr(), severity, message);
+        }
     }
     vk::FALSE
+}
+
+// Losing stderr must not turn a recoverable diagnostic into an unwind
+// through the Vulkan callback. Atomic totals still record the issue.
+fn write_diagnostic(
+    output: &mut impl std::io::Write,
+    severity: vk::DebugUtilsMessageSeverityFlagsEXT,
+    message: &CStr,
+) {
+    let _ = writeln!(output, "Vulkan {severity:?}: {}", message.to_string_lossy());
+}
+
+#[test]
+fn diagnostic_sink_failure_and_absent_text_are_nonfatal() {
+    let severity = vk::DebugUtilsMessageSeverityFlagsEXT::INFO;
+    write_diagnostic(&mut &mut [][..], severity, c"closed");
+    let mut log = Vec::new();
+    write_diagnostic(&mut log, severity, c"example");
+    assert!(log.ends_with(b"example\n"));
+    let empty = vk::DebugUtilsMessengerCallbackDataEXT::default();
+    for data in [std::ptr::null(), &empty] {
+        // SAFETY: data is either absent or live with a null message and
+        // debug_callback ignores its user pointer.
+        let result = unsafe {
+            debug_callback(
+                severity,
+                vk::DebugUtilsMessageTypeFlagsEXT::GENERAL,
+                data,
+                std::ptr::null_mut(),
+            )
+        };
+        assert_eq!(result, vk::FALSE);
+    }
 }
 
 struct InstanceContext {

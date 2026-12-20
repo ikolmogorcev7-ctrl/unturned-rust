@@ -21,9 +21,13 @@ unsafe extern "system" fn report(
     // SAFETY: the test keeps this counter alive until instance destruction.
     // The callback reads only the current validation message.
     unsafe {
-        (*user.cast::<AtomicUsize>()).fetch_add(1, Ordering::Relaxed);
+        if !user.is_null() {
+            (*user.cast::<AtomicUsize>()).fetch_add(1, Ordering::Relaxed);
+        }
         if !data.is_null() && !(*data).p_message.is_null() {
-            eprintln!(
+            use std::io::Write as _;
+            let _ = writeln!(
+                std::io::stderr(),
                 "GPU-073 validation: {:?}",
                 CStr::from_ptr((*data).p_message)
             );

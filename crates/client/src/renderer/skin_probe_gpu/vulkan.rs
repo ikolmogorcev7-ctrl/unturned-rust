@@ -66,7 +66,8 @@ unsafe extern "system" fn debug_callback(
             // SAFETY: The checked non-null message is NUL-terminated by Vulkan and borrowed only
             // during this callback.
             let message = unsafe { CStr::from_ptr(message) }.to_string_lossy();
-            eprintln!("GPU012 Vulkan {severity:?}: {message}");
+            use std::io::Write as _;
+            let _ = writeln!(std::io::stderr(), "GPU012 Vulkan {severity:?}: {message}");
             if let Ok(mut messages) = state.messages.lock()
                 && messages.len() < 32
             {
