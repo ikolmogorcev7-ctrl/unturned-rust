@@ -215,10 +215,13 @@ impl Session {
             Movement::constrain_floor(&mut self.player);
         }
         let moved = movement.finish(&mut self.life, &self.player);
-        self.actor.set_climbing(self.player.is_climbing());
-        let use_events = self
-            .buttons
-            .step(&mut self.actor, &mut self.life, tick, true, || {
+        let actions = self.actor.step(
+            &mut self.buttons,
+            &mut self.life,
+            tick,
+            self.player.is_climbing(),
+            true,
+            || {
                 Aim {
                     world: DropWorld {
                         boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
@@ -229,10 +232,10 @@ impl Session {
                     direction: dir,
                 }
                 .hit(scene.waters)
-            });
-        let equipment = self
-            .actor
-            .step_equipment(&mut self.buttons, &self.life, tick);
+            },
+        );
+        let equipment = actions.equipment;
+        let use_events = actions.action;
         let can_gesture = !self.actor.hands_busy() && self.life.alive();
         let resolved = self.gestures.after_motion(&moved.motion, can_gesture);
         let gesture = if can_gesture {

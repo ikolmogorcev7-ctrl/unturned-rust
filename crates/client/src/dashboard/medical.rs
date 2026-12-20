@@ -167,6 +167,7 @@ impl Panel {
         }
     }
 
+    #[cfg(test)]
     fn step_use(
         &mut self,
         input: &mut Primary,
@@ -225,6 +226,51 @@ impl Dashboard {
         }
     }
 
+    pub fn advance_inventory(
+        &mut self,
+        life: &mut Life,
+        tick: u64,
+        climbing: bool,
+        aim: Option<Aim<'_>>,
+        mut preview: Option<&mut crate::Preview>,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let Some((panel, _)) = self.active.as_deref_mut() else {
+            return Ok(());
+        };
+        let waters = panel
+            .ground
+            .as_ref()
+            .map_or(&[][..], |g| g.waters.as_slice());
+        let events = panel.actor.step(
+            &mut self.primary,
+            life,
+            tick,
+            climbing,
+            panel.mode == Mode::Closed,
+            || aim.and_then(|a| a.hit(waters)),
+        );
+        panel.dirty |= events.deselected;
+        if events.action.started {
+            panel.present_start(events.action.water);
+            if let Some(view) = preview.as_deref_mut()
+                && let Some(name) = panel.use_clip()
+            {
+                view.use_held(name, tick)?;
+            }
+        }
+        if events.completed_consumption {
+            panel.show_completion(events.revision_before, events.action.outcome);
+        }
+        Self::present_equipment(
+            panel,
+            preview,
+            tick,
+            events.was_changing,
+            events.previous_hand,
+            events.equipment,
+        )
+    }
+
     pub fn cancel_primary(&mut self) {
         self.primary.cancel();
     }
@@ -235,6 +281,9 @@ impl Dashboard {
             .is_some_and(|(p, _)| p.using.is_some())
     }
 
+    /// Legacy sub-step used by isolated clip probes. The client and the
+    /// standalone session both execute Actor::step before any view updates.
+    #[cfg(test)]
     pub fn advance_use(
         &mut self,
         life: &mut Life,

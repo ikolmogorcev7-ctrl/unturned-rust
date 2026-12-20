@@ -172,15 +172,13 @@ impl App {
         // This frame's input was sampled before Life. Observe expiry and
         // a possible new dose separately, even on the same equipment frame.
         let expired_swap = self.vision.update(self.life.vision());
-        self.dashboard.advance_use(
+        self.dashboard.advance_inventory(
             &mut self.life,
             self.player_ticks + 1,
             climbing,
             Some(aim),
             self.preview.as_mut(),
         )?;
-        self.dashboard
-            .step_equipment(self.preview.as_mut(), self.player_ticks + 1, &self.life)?;
         let dose_swap = self.vision.update(self.life.vision());
         if expired_swap != dose_swap {
             self.dashboard.swap_held_buttons(&self.life);

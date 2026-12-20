@@ -1,8 +1,11 @@
 //! Adapt fixed-tick selection changes to optional character presentation.
 use super::*;
-use native_engine::{inventory::equipment::Change, life::Life};
+use native_engine::inventory::equipment::Change;
+#[cfg(test)]
+use native_engine::life::Life;
 
 impl Dashboard {
+    #[cfg(test)]
     pub fn step_equipment(
         &mut self,
         preview: Option<&mut crate::Preview>,
@@ -15,6 +18,17 @@ impl Dashboard {
         let was_changing = panel.changing;
         let old = panel.in_hand;
         let change = panel.actor.step_equipment(&mut self.primary, life, tick);
+        Self::present_equipment(panel, preview, tick, was_changing, old, change)
+    }
+
+    pub(super) fn present_equipment(
+        panel: &mut Panel,
+        preview: Option<&mut crate::Preview>,
+        tick: u64,
+        was_changing: bool,
+        old: Option<ItemId>,
+        change: Change,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         if change == Change::Apply {
             panel.show_selection(Instant::now(), old != panel.in_hand);
         }

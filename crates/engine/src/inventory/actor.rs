@@ -13,7 +13,7 @@ use crate::{
 
 mod buttons;
 mod rules;
-pub use buttons::Buttons;
+pub use buttons::{Buttons, Events as UseEvents};
 pub use rules::{GroundRule, MAX_RULES_BYTES, Rule, Rules, Scenario};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
@@ -28,6 +28,18 @@ pub enum ItemAction {
         drink: u32,
         transfer: u32,
     },
+}
+
+/// One committed inventory tick. Presentation may observe the outcome
+/// after all gameplay state is settled, or skip it entirely.
+pub struct TickEvents {
+    pub revision_before: u64,
+    pub deselected: bool,
+    pub completed_consumption: bool,
+    pub action: UseEvents,
+    pub previous_hand: Option<ItemId>,
+    pub was_changing: bool,
+    pub equipment: Change,
 }
 
 pub struct Actor {
@@ -174,6 +186,43 @@ impl Actor {
         }
         self.in_hand = self.quick.selected;
         true
+    }
+
+    /// Apply ladder restrictions, resolve pending actions and advance the
+    /// selection clock in that order. A UI can suppress new input samples,
+    /// but cannot suspend an action that has already started.
+    pub fn step(
+        &mut self,
+        buttons: &mut Buttons,
+        life: &mut Life,
+        tick: u64,
+        climbing: bool,
+        input_enabled: bool,
+        hit: impl FnMut() -> Option<Hit<'static>>,
+    ) -> TickEvents {
+        if climbing {
+            buttons.cancel();
+        }
+        let deselected = self.set_climbing(climbing);
+        let revision_before = self.state.revision();
+        let consuming = self
+            .using
+            .as_ref()
+            .is_some_and(|action| matches!(action.completion(), Completion::Consume(..)));
+        let action = buttons.step(self, life, tick, input_enabled, hit);
+        let completed_consumption = consuming && !matches!(action.outcome, Outcome::Waiting);
+        let previous_hand = self.in_hand;
+        let was_changing = self.changing;
+        let equipment = self.step_equipment(buttons, life, tick);
+        TickEvents {
+            revision_before,
+            deselected,
+            completed_consumption,
+            action,
+            previous_hand,
+            was_changing,
+            equipment,
+        }
     }
 
     pub fn step_equipment(&mut self, buttons: &mut Buttons, life: &Life, tick: u64) -> Change {
