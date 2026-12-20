@@ -102,11 +102,14 @@ fn layout_and_limits() {
         (48, 16)
     );
     assert_eq!(check_limits(1, 1, 1, 3), Ok(()));
+    for n in [255, 256, 257, MAX_SLOTS] {
+        assert_eq!(check_limits(n, 3, 3, 3), Ok(()));
+    }
     assert_eq!(check_limits(256, 50_000, 100_000, 150_000), Ok(()));
     for args in [
         [0, 3, 3, 3],
         [1, 0, 3, 3],
-        [257, 3, 3, 3],
+        [MAX_SLOTS + 1, 3, 3, 3],
         [1, 50_001, 50_001, 3],
         [1, 3, 100_001, 3],
         [1, 3, 3, 150_003],

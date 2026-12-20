@@ -11,7 +11,7 @@ use atlas::Layout;
 pub use atlas::Region;
 use std::{fmt, mem::size_of, ptr};
 
-const MAX_IDS: usize = 512;
+const MAX_IDS: usize = native_assets::cache::MAX_HELD_MODELS;
 const MAX_RESOURCES: usize = 1024;
 const MAX_PARTS: usize = 8192;
 const MAX_VERTICES: usize = 262_144;

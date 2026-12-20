@@ -121,6 +121,8 @@ pub(crate) struct CharacterGpu {
     device: ash::Device,
     handle: CharacterHandle,
     meshes: [Option<MeshGpu>; 2],
+    frame_slot: usize,
+    position_slots: usize,
     pipeline: Option<CharacterPipeline>,
     surface: Option<Surface>,
     stats: CharacterStats,
@@ -270,7 +272,9 @@ impl CharacterGpu {
         // All candidate resources remain local until the complete install
         // succeeds. The texture owner finishes its transfer before returning.
         let mut meshes = [None, None];
-        let (surface, pipeline) = {
+        // Preserve the per-character safety cap. A plan that cannot fit a
+        // second position range continues on the serial path.
+        let (surface, pipeline, position_slots) = {
             let mut budget = BufferBudget {
                 memory: &memory,
                 max_count: limits.max_memory_allocation_count,
@@ -282,6 +286,17 @@ impl CharacterGpu {
                 .surface
                 .map(|input| Surface::new(ctx, &plan, input, &mut budget))
                 .transpose()?;
+            let position_slots = if budget
+                .report
+                .candidate_allocation_backed_logical_bytes
+                .saturating_add(bytes.logical_bytes as u64)
+                .saturating_add(bytes.position_payload_bytes as u64)
+                <= MAX_STEADY_LOGICAL
+            {
+                ctx.frame_slots
+            } else {
+                1
+            };
             let pipeline = CharacterPipeline::new(
                 ctx,
                 pass,
@@ -306,7 +321,7 @@ impl CharacterGpu {
                     .ok_or("GPU014 index size overflow")?;
                 let position = Buffer::new(
                     ctx,
-                    position_bytes,
+                    position_bytes * position_slots,
                     vk::BufferUsageFlags::VERTEX_BUFFER,
                     &mut budget,
                 )?;
@@ -329,7 +344,7 @@ impl CharacterGpu {
                     index_count: plan.primary_indices(i) as u32,
                 });
             }
-            (surface, pipeline)
+            (surface, pipeline, position_slots)
         };
         let uv_upload_bytes = surface.as_ref().map_or(0, |s| s.uv.payload as u64);
         let texture_upload_bytes = surface.as_ref().map_or(0, |s| s.texture.stats.upload_bytes);
@@ -352,6 +367,7 @@ impl CharacterGpu {
             retained_cpu_mesh_metadata_bytes: bytes.retained_mesh_metadata_bytes as u64,
             initial_host_write_bytes: report.candidate_allocation_backed_logical_bytes
                 + bytes.payload_bytes as u64
+                + (position_slots - 1) as u64 * bytes.position_payload_bytes as u64
                 + uv_upload_bytes
                 + texture_upload_bytes,
             transient_geometry_heap_packing_bytes: 0,
@@ -375,6 +391,8 @@ impl CharacterGpu {
             device: ctx.device.clone(),
             handle: CharacterHandle::installed(plan),
             meshes,
+            position_slots,
+            frame_slot: 0,
             pipeline: Some(pipeline),
             surface,
             stats,
@@ -433,10 +451,22 @@ impl CharacterGpu {
     }
     /// Root waits the existing preceding-frame fence and validates before
     /// acquisition. This repeat validation also guarantees all-before-first-map.
-    pub(crate) fn upload_positions(&mut self, frame: &CharacterFrame<'_>, vp: &Mat4) -> Result<()> {
+    pub(crate) fn can_overlap(&self) -> bool {
+        // Noncoherent mappings flush the full allocation, so serialize
+        // access on those adapters even when two streams fit in the budget.
+        self.position_slots == 2 && self.meshes.iter().flatten().all(|m| m.position.coherent)
+    }
+    pub(crate) fn upload_positions(
+        &mut self,
+        slot: usize,
+        frame: &CharacterFrame<'_>,
+        vp: &Mat4,
+    ) -> Result<()> {
         self.validate_frame(frame, vp)?;
+        self.frame_slot = if self.position_slots == 1 { 0 } else { slot };
         for (mesh, positions) in self.meshes.iter().flatten().zip(frame.positions()) {
-            mesh.position.write_positions(positions)?;
+            mesh.position
+                .write_positions(self.frame_slot, self.position_slots, positions)?;
         }
         self.stats.position_frame_uploads += 1;
         self.stats.position_buffer_uploads += u64::from(self.stats.mesh_count);
@@ -553,6 +583,8 @@ impl CharacterGpu {
                     GUARD as u64,
                     vk::IndexType::UINT32,
                 );
+                let pos = (GUARD + self.frame_slot * (mesh.position.payload / self.position_slots))
+                    as u64;
                 // Draw the selected model first, preserving the original
                 // depth order. Its indices are local to both bound slices.
                 // All ranges are verified before installation, and a frame
@@ -569,7 +601,7 @@ impl CharacterGpu {
                             0,
                             &buffers,
                             &[
-                                GUARD as u64 + u64::from(draw.first_position) * 12,
+                                pos + u64::from(draw.first_position) * 12,
                                 start + u64::from(draw.first_uv) * stride,
                             ],
                         );
@@ -583,18 +615,14 @@ impl CharacterGpu {
                         );
                     }
                     // Restore both streams for the body or first-person prefix.
-                    self.device.cmd_bind_vertex_buffers(
-                        command,
-                        0,
-                        &buffers,
-                        &[GUARD as u64, start],
-                    );
+                    self.device
+                        .cmd_bind_vertex_buffers(command, 0, &buffers, &[pos, start]);
                 } else {
                     self.device.cmd_bind_vertex_buffers(
                         command,
                         0,
                         &[mesh.position.buffer],
-                        &[GUARD as u64],
+                        &[pos],
                     );
                 }
                 self.device.cmd_draw_indexed(
@@ -914,19 +942,23 @@ impl Buffer {
         }
         map.flush(self.coherent)
     }
-    fn write_positions(&self, positions: &[[f32; 3]]) -> Result<()> {
+    fn write_positions(&self, slot: usize, slots: usize, positions: &[[f32; 3]]) -> Result<()> {
         let len = positions
             .len()
             .checked_mul(12)
             .ok_or("GPU014 position byte overflow")?;
-        if len != self.payload {
+        if slot >= slots || len.checked_mul(slots) != Some(self.payload) {
             return Err("GPU014 position payload length".into());
         }
         let map = self.map()?;
         // SAFETY: all meshes/model/camera validated before the first map; Rust
         // array layout is12bytes, map covers guard+complete ordered payload.
         unsafe {
-            ptr::copy_nonoverlapping(positions.as_ptr().cast::<u8>(), map.ptr.add(GUARD), len);
+            ptr::copy_nonoverlapping(
+                positions.as_ptr().cast::<u8>(),
+                map.ptr.add(GUARD + slot * len),
+                len,
+            );
         }
         map.flush(self.coherent)
     }

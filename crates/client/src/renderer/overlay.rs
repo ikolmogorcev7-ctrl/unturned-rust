@@ -40,16 +40,6 @@ pub(super) struct Pipeline {
 impl Pipeline {
     /// One top-down, tightly packed RGBA8 layer. The texture owner checks
     /// dimensions, byte budgets and device limits before submitting the upload.
-    pub(super) fn new(
-        ctx: &DeviceContext,
-        pass: vk::RenderPass,
-        width: u32,
-        height: u32,
-        rgba: &[u8],
-    ) -> Result<Self> {
-        Self::with_slots(ctx, pass, width, height, rgba, 1)
-    }
-
     pub(super) fn with_slots(
         ctx: &DeviceContext,
         pass: vk::RenderPass,
@@ -181,17 +171,6 @@ impl Pipeline {
 
     pub(super) fn live_memory_allocation_count(&self) -> u32 {
         self.atlas.live_memory_allocation_count() + 1
-    }
-
-    pub(super) fn record(
-        &self,
-        command: vk::CommandBuffer,
-        items: &[[u32; 32]],
-        extent: vk::Extent2D,
-        portrait: Option<(usize, &super::particles::Prepared<'_>)>,
-        plan: Option<&Plan>,
-    ) -> Result<()> {
-        self.record_slot(0, command, items, extent, portrait, plan)
     }
 
     /// Wait for this slot's fence before recording. The two existing calls

@@ -171,6 +171,7 @@ impl Playback {
     ) -> Result<(Self, Arc<ClipBank>), String> {
         let bank = AudioBank::load(path)?;
         let (metadata, samples) = bank.into_parts();
+        let samples = Arc::new(super::mixer::SampleBank(samples));
         let BankMetadata {
             clips,
             definitions,
@@ -188,12 +189,13 @@ impl Playback {
             )
             .map_err(|_| "PCM count overflow")?;
             let end = start.checked_add(count).ok_or("PCM range overflow")?;
-            let pcm = samples
-                .get(start..end)
-                .ok_or("PCM range outside validated bank")?;
-            native_clips.push(PcmClip::new(clip.channels, clip.sample_rate, pcm.to_vec())?);
+            native_clips.push(PcmClip::from_bank(
+                clip.channels,
+                clip.sample_rate,
+                samples.clone(),
+                start..end,
+            )?);
         }
-        // Release source movement PCM before loading any interaction PCM.
         drop(samples);
         let mut bank = ClipBank::new(native_clips)?;
         let mut sounds = None;

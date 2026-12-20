@@ -342,6 +342,7 @@ impl App {
         // A redraw can follow zero or several fixed steps.
         self.sync_drops()?;
         self.player_ticks += 1;
+        self.tick_focus(climbing || (motion.sprinting && motion.requested_moving));
         self.camera_motion.record_tick(motion.position);
         Ok(())
     }

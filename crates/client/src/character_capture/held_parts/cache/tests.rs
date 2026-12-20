@@ -183,7 +183,10 @@ fn worker_backpressure_failed_reopen_and_generation_change() {
     drop(a);
     w.try_open(path, hash.clone(), BUDGET).unwrap();
     assert!(matches!(wait(&mut w), Err(Error::InUse)));
-    drop(texture);
+    let (unchanged, after) = request(&mut w, 77);
+    assert_eq!(io(s), io(after));
+    assert_eq!(s.evictions, after.evictions);
+    drop((texture, unchanged));
     p.index["items"][0]["inertia"] = json!(true);
     let (path, next) = p.write_index();
     assert_ne!(hash, next);
@@ -473,4 +476,29 @@ fn local_cache_workload() {
         drop((a, b));
         w.shutdown().unwrap();
     }
+}
+
+#[test]
+fn rejected_large_candidate_preserves_a_reusable_shared_entry() {
+    let mut p = shared();
+    p.index["items"][1]["instance_name"] = json!("a_longer_name_for_the_new_candidate");
+    p.index["items"][1]["actions"][0]["bindings"][0] = json!(null);
+    let (path, hash) = p.write_index();
+    let mut cache = HeldBank::open_cache(&path, &hash, BUDGET).unwrap();
+    drop(cache.request(77).unwrap());
+    let active = cache.request(78).unwrap();
+    let before = cache.stats();
+    drop((active, cache));
+    let mut cache = HeldBank::open_cache(&path, &hash, before.resident_bytes).unwrap();
+    drop(cache.request(77).unwrap());
+    let active = cache.request(78).unwrap();
+    assert!(matches!(cache.request(79), Err(Error::CacheBudget { .. })));
+    assert_eq!(cache.stats().evictions, 0);
+    assert_eq!(cache.stats().items, 2);
+    assert!(cache.stats().peak_with_candidate > before.resident_bytes);
+    assert!(cache.stats().peak_with_input >= cache.stats().peak_with_candidate);
+    assert!(cache.stats().staging_peak > 0);
+    drop(cache.request(77).unwrap());
+    assert_eq!(cache.stats().hits, 1);
+    assert_eq!(active.item().id, 78);
 }

@@ -413,6 +413,7 @@ struct App {
     maximum_horizontal_stall_ticks: u64,
     jump_pending: bool,
     interaction: interaction::Interaction,
+    interaction_aim: Option<camera::third::Follow>,
     mouse_captured: bool,
     menu: gesture_menu::Menu,
     dashboard: dashboard::Dashboard,
@@ -528,12 +529,18 @@ impl App {
     }
     // Local prototype respawn. Inventory and the static world stay in place.
     fn respawn_local(&mut self) {
-        self.player = if let (Some(scene), Some(terrain)) = (&self.imported_scene, &self.terrain) {
-            Player::spawn_on_terrain(scene.spawn, terrain)
-        } else {
-            Player::spawn([0., 0., 10.])
-        };
-        self.life = Default::default();
+        let spawn = self
+            .imported_scene
+            .as_ref()
+            .map_or([0., 0., 10.], |s| s.spawn);
+        if !native_engine::simulation::respawn(
+            &mut self.player,
+            &mut self.life,
+            spawn,
+            self.terrain.as_ref(),
+        ) {
+            return;
+        }
         self.health_feedback = Default::default();
         self.vision.update(self.life.vision());
         self.dashboard.cancel_primary();
@@ -650,7 +657,7 @@ impl App {
                 },
             )?;
         }
-        let hint = self.update_focus(self.preview.as_ref().and_then(Preview::current_view));
+        let hint = self.focus_hint(self.preview.as_ref().and_then(Preview::current_view));
         let selected = self.interaction.selected_item();
         self.geometry.highlight.update(
             selected
@@ -1225,6 +1232,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         -0.12
     };
     let mut app = App {
+        interaction_aim: args.player_view.map(camera::third::Follow::new),
         health_feedback: Default::default(),
         vision: vision::VisionInput::new(args.loot_seed.or_else(|| args.player_smoke.then_some(0))),
         args,

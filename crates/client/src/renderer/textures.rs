@@ -455,12 +455,13 @@ impl Textures {
         encoding: TextureEncoding,
         sampling: UploadSampling<'_>,
     ) -> Result<Self> {
+        let synchronous = matches!(sampling, UploadSampling::Particle);
         let prepared = Self::prepare_image(ctx, dimensions, source_layers, encoding, sampling)?;
         let mut batch = Batch::new(ctx, prepared.texture.stats.upload_bytes, 1)?;
         batch.stage(prepared)?;
         batch.submit()?;
         batch
-            .finish()?
+            .publish(synchronous)?
             .pop()
             .ok_or_else(|| "Missing uploaded texture".into())
     }

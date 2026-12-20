@@ -23,7 +23,10 @@ impl CharacterPlan {
         if sizes.is_empty() {
             return Ok(());
         }
-        if self.held.is_some() || sizes.len() > 256 || self.mesh_count() != 1 {
+        if self.held.is_some()
+            || sizes.len() > native_assets::cache::MAX_HELD_MODELS
+            || self.mesh_count() != 1
+        {
             return Err(Error::Budget);
         }
         let mesh = &self.meshes()[0];

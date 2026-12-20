@@ -317,3 +317,32 @@ fn large_table_and_small_payloads_keep_both_metadata_bounds() {
     assert_eq!(cache.clear_unused(), after.entries);
     assert_eq!(cache.stats().bytes, 0);
 }
+
+#[test]
+fn separate_staging_limit_prevents_io_or_publication_without_losing_a_hit() {
+    let root = tempfile::tempdir().unwrap();
+    let registry = Registry::new(vec![entry(1), entry(2)]).unwrap();
+    fs::write(root.path().join("2.bin"), 2u64.to_le_bytes()).unwrap();
+    let load = |cache: &mut Cache| {
+        cache.get_or_load(&registry, key(2), root.path(), 8, |v| Ok((Arc::new(v), 8)))
+    };
+    let mut tiny = Cache::with_staging(8, 7);
+    assert!(load(&mut tiny).is_err());
+    assert_eq!(tiny.stats().files, 0);
+    let mut constrained = Cache::with_staging(8, 15);
+    drop(prepared(&mut constrained, &registry, 1).unwrap());
+    assert!(load(&mut constrained).is_err());
+    assert_eq!(constrained.stats().evictions, 0);
+    drop(prepared(&mut constrained, &registry, 1).unwrap());
+    assert_eq!(constrained.stats().hits, 1);
+    let mut exact = Cache::with_staging(8, 16);
+    drop(prepared(&mut exact, &registry, 1).unwrap());
+    drop(load(&mut exact).unwrap());
+    assert_eq!(
+        (
+            exact.stats().staging_peak,
+            exact.stats().peak_with_candidate
+        ),
+        (16, 24)
+    );
+}

@@ -19,7 +19,7 @@ pub const VERTEX_WGSL: &str = include_str!("held_upload/vertex.wgsl");
 
 // CharacterPlan::set_held_ranges operates on unique models, not definitions.
 // These are necessary limits before adding the caller's mesh prefix.
-const MAX_SLOTS: usize = 256;
+const MAX_SLOTS: usize = native_assets::cache::MAX_HELD_MODELS;
 const MAX_VERTICES: usize = 100_000;
 const MAX_ACTIVE: usize = 50_000;
 const MAX_INDICES: usize = 150_000;

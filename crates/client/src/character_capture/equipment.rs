@@ -128,9 +128,26 @@ impl Bank {
             largest = largest.max(count);
             holsters =
                 holsters.saturating_add(count.saturating_mul(m.stow.iter().flatten().count()));
-            total = total.saturating_add(count);
+            // The checked packed ranges below count shared attachments once.
+            if self.levels_sha256.is_none() || m.parts.is_none() {
+                total = total.saturating_add(count);
+            }
         }
         holsters.saturating_add(largest) <= live && holsters.saturating_add(total) <= resident
+    }
+
+    fn ranges_fit(&self, sizes: &[[usize; 2]]) -> bool {
+        let mut totals = [0usize; 2];
+        for size in sizes.iter().copied().chain(
+            self.models
+                .iter()
+                .flat_map(|m| m.stow.iter().flatten().map(|_| m.size())),
+        ) {
+            for a in 0..2 {
+                totals[a] = totals[a].saturating_add(size[a]);
+            }
+        }
+        totals[0] <= 65_536 && totals[1] <= 150_000
     }
 
     pub fn validate(&self, mesh: &CaptureMesh) -> Result<()> {
@@ -143,7 +160,7 @@ impl Bank {
             ),
             (1, false, false) | (2, true, false) | (3 | 4, true, true)
         ) || self.models.is_empty()
-            || self.models.len() > 256
+            || self.models.len() > native_assets::cache::MAX_HELD_MODELS
             || !self.fits_budget(0, 8192, 65_536)
             || !self.fits_budget(1, 24_576, 150_000)
         {
@@ -262,12 +279,12 @@ impl Gear {
                     .filter_map(move |(slot, s)| s.map(|socket| (i, slot, socket)))
             })
             .collect();
-        self.packed = match bank.levels_sha256 {
+        self.packed = match bank.levels_sha256.as_ref() {
             Some(pin) => Some(
                 bound
                     .as_ref()
                     .ok_or("Missing motion bank")?
-                    .pack(profile, &pin)?,
+                    .pack(profile, pin)?,
             ),
             None => None,
         };
@@ -283,6 +300,9 @@ impl Gear {
         let base = self.sizes.len();
         if let Some(pack) = &self.packed {
             self.sizes.extend_from_slice(pack.sizes());
+        }
+        if !bank.ranges_fit(&self.sizes) {
+            return Err("Resolved equipment ranges exceed budget".into());
         }
         let mut next = 0;
         for model in &bank.models {
@@ -520,6 +540,9 @@ fn compact_models_resolve_trusted_sizes_before_the_stream_is_allocated() {
     m.shape.uv.clear();
     m.compact = Some([8192, 24_576]);
     assert!(db.fits_budget(0, 8192, 65_536) && db.fits_budget(1, 24_576, 150_000));
+    assert!(db.ranges_fit(&[[8192, 24576]]));
+    assert!(!db.ranges_fit(&[[8192, 24576]; 257]));
+    assert!(!db.ranges_fit(&[[usize::MAX, 0], [1, 0]]));
     db.models[0].compact = Some([8193, 24_579]);
     assert!(!db.fits_budget(0, 8192, 65_536));
     assert!(!db.fits_budget(1, 24_576, 150_000));

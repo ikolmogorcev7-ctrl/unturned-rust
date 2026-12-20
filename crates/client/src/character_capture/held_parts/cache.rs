@@ -39,6 +39,13 @@ pub struct Stats {
     /// decoding, worker stack, allocator headers and consumer-owned outputs.
     pub resident_bytes: usize,
     pub high_water_bytes: usize,
+    /// Maximum simultaneous charge for published data and the decoded
+    /// candidate, including candidates rejected before publication.
+    pub peak_with_candidate: usize,
+    /// Conservative serialized input plus candidate peak. An RGBA file
+    /// adopted by the candidate can appear in both parts of this bound.
+    pub staging_peak: usize,
+    pub peak_with_input: usize,
     pub items: usize,
     pub pinned: usize,
     pub hits: u64,
@@ -97,6 +104,8 @@ impl HeldBank {
         };
         let fixed = cache.fixed_cost()?;
         cache.stats.fixed_bytes = fixed;
+        cache.stats.staging_peak = cache.catalog.usage.largest_read;
+        cache.stats.peak_with_input = fixed.saturating_add(cache.stats.staging_peak);
         cache.publish(fixed);
         Ok(cache)
     }
@@ -194,6 +203,7 @@ impl HeldCache {
     }
     fn publish(&mut self, bytes: usize) {
         self.stats.resident_bytes = bytes;
+        self.stats.peak_with_candidate = self.stats.peak_with_candidate.max(bytes);
         self.stats.high_water_bytes = self.stats.high_water_bytes.max(bytes);
     }
 
@@ -234,6 +244,16 @@ impl HeldCache {
             .saturating_add(l.usage.bytes_read as u64);
         self.stats.decodes = self.stats.decodes.saturating_add(l.decodes as u64);
         let added = l.budget.0 - self.stats.fixed_bytes;
+        let staging = added.saturating_add(l.usage.largest_read);
+        self.stats.staging_peak = self.stats.staging_peak.max(staging);
+        self.stats.peak_with_input = self
+            .stats
+            .peak_with_input
+            .max(self.stats.resident_bytes.saturating_add(staging));
+        self.stats.peak_with_candidate = self
+            .stats
+            .peak_with_candidate
+            .max(self.stats.resident_bytes.saturating_add(added));
         let item = match result {
             Ok(item) => item,
             Err(e) => {
@@ -248,28 +268,21 @@ impl HeldCache {
             // validation data can be freed before dropping any usable item.
             self.sweep();
             needed = self.stats.resident_bytes + item_cost(&item);
-            while needed > self.stats.budget {
-                let Some(victim) = self
-                    .entries
-                    .iter()
-                    .enumerate()
-                    .filter_map(|(k, slot)| {
-                        let e = slot.as_ref()?;
-                        (Arc::strong_count(&e.item) == 1).then_some((e.last, k))
-                    })
-                    .min()
-                else {
-                    drop(item);
-                    self.sweep();
-                    return Err(Error::CacheBudget {
-                        limit: self.stats.budget,
-                        needed,
-                    });
-                };
-                self.remove(victim.1);
+            let plan = self.plan(needed, self.stats.budget);
+            let Ok(victims) = plan else {
+                drop(item);
                 self.sweep();
-                needed = self.stats.resident_bytes + item_cost(&item);
+                return Err(Error::CacheBudget {
+                    limit: self.stats.budget,
+                    needed,
+                });
+            };
+            for victim in victims {
+                self.remove(victim);
             }
+            self.sweep();
+            needed = self.stats.resident_bytes + item_cost(&item);
+            debug_assert!(needed <= self.stats.budget);
         }
         self.entries[i] = Some(Entry {
             item: item.clone(),
@@ -309,18 +322,7 @@ impl HeldCache {
             bytes += item_cost(&e.item);
         }
         let p = &mut self.pool;
-        bytes += retain(&mut p.models, |m| {
-            capacity(&m.parts)
-                + capacity(&m.nodes)
-                + m.nodes.iter().map(|n| n.name.capacity()).sum::<usize>()
-                + m.anchor.as_ref().map_or(0, |a| {
-                    ARC_HEADER
-                        + size_of_val(&**a)
-                        + a.model_guid.capacity()
-                        + a.prefab_path.capacity()
-                        + capacity(&a.chain)
-                })
-        });
+        bytes += retain(&mut p.models, models_heap);
         for slot in &mut p.clips {
             if let Some((c, n)) = slot {
                 if Arc::get_mut(c).is_some() {
@@ -330,15 +332,105 @@ impl HeldCache {
                 }
             }
         }
-        bytes += retain(&mut p.meshes, |m| {
-            capacity(&m.vertices)
-                + capacity(&m.indices)
-                + capacity(&m.uv)
-                + m.colors_unorm8.as_ref().map_or(0, capacity)
-        });
+        bytes += retain(&mut p.meshes, meshes_heap);
         bytes += retain(&mut p.materials, |m| m.shader.capacity());
         bytes += retain(&mut p.textures, |t| capacity(&t.rgba));
         self.stats.resident_bytes = bytes;
+    }
+}
+
+fn models_heap(m: &super::Model) -> usize {
+    capacity(&m.parts)
+        + capacity(&m.nodes)
+        + m.nodes.iter().map(|n| n.name.capacity()).sum::<usize>()
+        + m.anchor.as_ref().map_or(0, |a| {
+            ARC_HEADER
+                + size_of_val(&**a)
+                + a.model_guid.capacity()
+                + a.prefab_path.capacity()
+                + capacity(&a.chain)
+        })
+}
+fn meshes_heap(m: &super::Mesh) -> usize {
+    capacity(&m.vertices)
+        + capacity(&m.indices)
+        + capacity(&m.uv)
+        + m.colors_unorm8.as_ref().map_or(0, capacity)
+}
+
+// Simulate only reference releases. The pool owns one reference to each
+// dependency. A candidate, another item, or an external handle may own more.
+// Weak references are conservative pins, just like Arc::get_mut in sweep.
+#[derive(Default)]
+struct Releases(std::collections::HashMap<*const (), usize>);
+impl Releases {
+    fn last<T>(&mut self, value: &Arc<T>) -> bool {
+        let n = self.0.entry(Arc::as_ptr(value).cast()).or_default();
+        *n += 1;
+        Arc::weak_count(value) == 0 && Arc::strong_count(value) == *n + 1
+    }
+}
+fn cost<T>(_: &T, heap: usize) -> usize {
+    ARC_HEADER + size_of::<T>() + heap
+}
+
+impl HeldCache {
+    fn plan(&self, mut needed: usize, limit: usize) -> std::result::Result<Vec<usize>, ()> {
+        if needed <= limit {
+            return Ok(Vec::new());
+        }
+        let mut order: Vec<_> = self
+            .entries
+            .iter()
+            .enumerate()
+            .filter_map(|(i, e)| {
+                let e = e.as_ref()?;
+                (Arc::strong_count(&e.item) == 1 && Arc::weak_count(&e.item) == 0)
+                    .then_some((e.last, i))
+            })
+            .collect();
+        order.sort_unstable();
+        let mut refs = Releases::default();
+        let mut victims = Vec::new();
+        for (_, index) in order {
+            let item = &self.entries[index].as_ref().unwrap().item;
+            victims.push(index);
+            needed -= item_cost(item);
+            let model = &item.model;
+            if refs.last(model) {
+                needed -= cost(model.as_ref(), models_heap(model));
+                for part in &model.parts {
+                    if refs.last(&part.mesh) {
+                        needed -= cost(part.mesh.as_ref(), meshes_heap(&part.mesh));
+                    }
+                    let material = &part.material;
+                    if refs.last(material) {
+                        needed -= cost(material.as_ref(), material.shader.capacity());
+                        if let Some(texture) = &material.texture
+                            && refs.last(texture)
+                        {
+                            needed -= cost(texture.as_ref(), capacity(&texture.rgba));
+                        }
+                    }
+                }
+            }
+            for a in &item.actions {
+                if refs.last(&a.clip) {
+                    let (_, bytes) = self
+                        .pool
+                        .clips
+                        .iter()
+                        .flatten()
+                        .find(|(clip, _)| Arc::ptr_eq(clip, &a.clip))
+                        .ok_or(())?;
+                    needed -= bytes;
+                }
+            }
+            if needed <= limit {
+                return Ok(victims);
+            }
+        }
+        Err(())
     }
 }
 
@@ -398,8 +490,13 @@ fn process(cache: &mut Option<HeldCache>, cmd: Command) -> Result<Reply> {
         }
         let next = HeldBank::open_cache(&path, &hash, budget)?;
         if let Some(old) = cache {
-            old.trim();
-            if old.stats.resident_bytes != old.stats.fixed_bytes {
+            // Only reclaim dangling entries. A failed open must preserve
+            // every reusable handle, including all its decoded dependencies.
+            old.sweep();
+            if old
+                .plan(old.stats.resident_bytes, old.stats.fixed_bytes)
+                .is_err()
+            {
                 return Err(Error::InUse);
             }
         }

@@ -153,6 +153,7 @@ pub struct Usage {
     pub retained_bytes: usize,
     pub files: usize,
     pub bytes_read: usize,
+    pub largest_read: usize,
     pub meshes: usize,
     pub textures: usize,
     pub materials: usize,

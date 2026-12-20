@@ -168,7 +168,7 @@ fn shared_executor_matches_serial_across_words_scenes_and_cameras() {
     for threads in [1, 2, 4, 8] {
         let sim = Simulator::new(threads).unwrap();
         let mut frame = Visibility::new(sim.executor().clone()).unwrap();
-        assert_eq!(frame.scratch_bytes() != 0, threads == 4);
+        assert!(frame.scratch_bytes() > 0);
         assert!(!frame.admits(8191));
         assert_eq!(frame.admits(8192), threads == 4);
         frame.prepare_probe();
@@ -177,6 +177,7 @@ fn shared_executor_matches_serial_across_words_scenes_and_cameras() {
             0, 1, 32, 63, 64, 65, 127, 128, 129, 511, 512, 513, 8193, 10000, 64, 7,
         ] {
             let g = SceneGeometry::from_cache(&cache(&objects(n, "mixed"))).unwrap();
+            assert_eq!(g.object_tree.is_some(), n >= 512);
             let revision = g.static_revision();
             let ptr = g.static_vertices().as_ptr();
             for matrix in [

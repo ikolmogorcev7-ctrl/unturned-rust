@@ -14,6 +14,12 @@ pub struct Stats {
     pub bytes: usize,
     pub entries: usize,
     pub high_water_bytes: usize,
+    /// Separate admission limit for encoded bytes + one decoded candidate.
+    pub staging_budget: usize,
+    /// Admitted staging charges, including candidates rejected at publication.
+    /// Decoder scratch is format-specific.
+    pub staging_peak: usize,
+    pub peak_with_candidate: usize,
     /// Logical cache index storage, separate from Registry::metadata_bytes.
     pub metadata_bytes: usize,
     pub hits: u64,
@@ -86,12 +92,16 @@ pub struct Cache {
 
 impl Cache {
     pub fn new(budget: usize) -> Self {
+        Self::with_staging(budget, budget.saturating_mul(2))
+    }
+    pub fn with_staging(budget: usize, staging_budget: usize) -> Self {
         Self {
             slots: HashMap::new(),
             order: BTreeMap::new(),
             clock: 0,
             stats: Stats {
                 budget,
+                staging_budget,
                 metadata_bytes: size_of::<Self>(),
                 ..Stats::default()
             },
@@ -112,7 +122,7 @@ impl Cache {
         limit: usize,
         decode: impl FnOnce(Vec<u8>) -> Result<(Arc<T>, usize), String>,
     ) -> Result<Arc<T>, String> {
-        self.resolve(registry, key, limit, |entry, stats| {
+        self.resolve(registry, key, limit, true, |entry, stats| {
             let root = root
                 .canonicalize()
                 .map_err(|e| format!("resource root: {e}"))?;
@@ -143,10 +153,22 @@ impl Cache {
         key: Key,
         prepare: impl FnOnce(&Entry) -> Result<(Arc<T>, usize), String>,
     ) -> Result<Arc<T>, String> {
-        self.resolve(registry, key, usize::MAX, |entry, stats| {
+        self.resolve(registry, key, usize::MAX, false, |entry, stats| {
             stats.prepares = stats.prepares.saturating_add(1);
             prepare(entry)
         })
+    }
+
+    fn charge_staging(&mut self, n: usize) -> Result<(), String> {
+        if n > self.stats.staging_budget {
+            return Err("resource staging budget exceeded".into());
+        }
+        self.stats.staging_peak = self.stats.staging_peak.max(n);
+        self.stats.peak_with_candidate = self
+            .stats
+            .peak_with_candidate
+            .max(self.stats.bytes.saturating_add(n));
+        Ok(())
     }
 
     fn resolve<T: ?Sized + Send + Sync + 'static>(
@@ -154,6 +176,7 @@ impl Cache {
         registry: &Registry,
         key: Key,
         limit: usize,
+        reads_input: bool,
         make: impl FnOnce(&Entry, &mut Stats) -> Result<(Arc<T>, usize), String>,
     ) -> Result<Arc<T>, String> {
         let result = (|| {
@@ -181,7 +204,16 @@ impl Cache {
             }
 
             self.stats.misses = self.stats.misses.saturating_add(1);
+            // The owner handles at most one synchronous prepare. A hit makes
+            // no reservation. Raw input must fit before opening a file.
+            let input = if reads_input { entry.bytes } else { 0 };
+            self.charge_staging(input)?;
             let (value, bytes) = make(entry, &mut self.stats)?;
+            self.charge_staging(
+                input
+                    .checked_add(bytes)
+                    .ok_or("resource staging overflow")?,
+            )?;
             // Charge both index records, the erased handle and one format
             // string. Tree nodes, hash table slack and allocator headers are
             // outside this logical count. Entry count is bounded separately.

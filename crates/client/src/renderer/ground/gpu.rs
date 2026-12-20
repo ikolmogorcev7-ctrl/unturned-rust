@@ -21,7 +21,7 @@ pub(crate) struct GroundGpu {
     light: [f32; 4],
     frame: Frame,
     steam: Option<GroundSteam>,
-    uploaded: Vec<Instance>,
+    uploaded: [Vec<Instance>; 2],
 }
 
 impl GroundGpu {
@@ -58,7 +58,8 @@ impl GroundGpu {
             first += count;
         }
         let static_bytes = u64::from(first) * mem::size_of::<Vertex>() as u64;
-        let size = static_bytes + (MAX_VISIBLE * mem::size_of::<Instance>()) as u64;
+        let size = static_bytes
+            + (renderer.ctx.frame_slots * MAX_VISIBLE * mem::size_of::<Instance>()) as u64;
         let d = &ctx.device;
         let mut owner = Self {
             device: d.clone(),
@@ -70,7 +71,7 @@ impl GroundGpu {
             light,
             frame,
             steam,
-            uploaded: Vec::new(),
+            uploaded: Default::default(),
         };
         // SAFETY: size and all offsets are bounded by the validated model and
         // instance budgets. Each acquired handle belongs to owner immediately.
@@ -167,11 +168,12 @@ impl GroundGpu {
         self.frame.mask.map(|m| m.1)
     }
 
-    /// The caller has waited on the sole frame fence. VK_QUEUE_SUBMIT makes
+    /// The caller has waited on this slot’s frame fence. VK_QUEUE_SUBMIT makes
     /// preceding coherent host writes visible to vertex input in this frame.
-    pub(in crate::renderer) fn upload(&mut self) -> Result<()> {
+    pub(in crate::renderer) fn upload(&mut self, slot: usize) -> Result<()> {
+        let offset = self.static_bytes + (slot * MAX_VISIBLE * mem::size_of::<Instance>()) as u64;
         let current = &self.frame.instances;
-        if current.is_empty() || *current == self.uploaded {
+        if current.is_empty() || *current == self.uploaded[slot] {
             return Ok(());
         }
         let bytes = mem::size_of_val(current.as_slice());
@@ -181,17 +183,17 @@ impl GroundGpu {
             let dst = self.device.map_memory(
                 self.memory,
                 0,
-                self.static_bytes + bytes as u64,
+                offset + bytes as u64,
                 vk::MemoryMapFlags::empty(),
             )?;
             ptr::copy_nonoverlapping(
                 current.as_ptr().cast::<u8>(),
-                dst.cast::<u8>().add(self.static_bytes as usize),
+                dst.cast::<u8>().add(offset as usize),
                 bytes,
             );
             self.device.unmap_memory(self.memory);
         }
-        self.uploaded.clone_from(current);
+        self.uploaded[slot].clone_from(current);
         Ok(())
     }
 
@@ -219,7 +221,16 @@ impl GroundGpu {
                 &[self.textures.set],
                 &[],
             );
-            d.cmd_bind_vertex_buffers(cmd, 0, &[self.buffer; 2], &[0, self.static_bytes]);
+            d.cmd_bind_vertex_buffers(
+                cmd,
+                0,
+                &[self.buffer; 2],
+                &[
+                    0,
+                    self.static_bytes
+                        + (renderer.frame.index * MAX_VISIBLE * mem::size_of::<Instance>()) as u64,
+                ],
+            );
             // Keep the 64-byte view-projection matrix pushed by the scene.
             d.cmd_push_constants(
                 cmd,

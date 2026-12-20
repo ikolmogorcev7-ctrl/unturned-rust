@@ -15,11 +15,24 @@ const MAX_SECONDS: usize = 10;
 // Two original food clips run for 495,360 frames at 44,100 Hz.
 const MAX_INTERACTION_SECONDS: usize = 12;
 
+/// Only immutable sample ranges reach the device. Arc clones happen at installation.
+pub(super) struct SampleBank(pub Box<[f32]>);
+struct Samples {
+    bank: Arc<SampleBank>,
+    range: std::ops::Range<usize>,
+}
+impl std::ops::Deref for Samples {
+    type Target = [f32];
+    fn deref(&self) -> &[f32] {
+        &self.bank.0[self.range.clone()]
+    }
+}
+
 pub(crate) struct PcmClip {
     channels: u16,
     sample_rate: u32,
     frames: usize,
-    samples: Box<[f32]>,
+    samples: Samples,
 }
 
 impl fmt::Debug for PcmClip {
@@ -32,6 +45,19 @@ impl fmt::Debug for PcmClip {
 }
 
 impl PcmClip {
+    pub(super) fn from_bank(
+        channels: u16,
+        sample_rate: u32,
+        bank: Arc<SampleBank>,
+        range: std::ops::Range<usize>,
+    ) -> Result<Self, String> {
+        let slice = bank
+            .0
+            .get(range.clone())
+            .ok_or("PCM range outside validated bank")?;
+        let frames = Self::check_length(channels, sample_rate, slice.len(), MAX_SECONDS)?;
+        Self::checked(channels, sample_rate, frames, Samples { bank, range })
+    }
     pub(crate) fn new(channels: u16, sample_rate: u32, samples: Vec<f32>) -> Result<Self, String> {
         let frames = Self::check_length(channels, sample_rate, samples.len(), MAX_SECONDS)?;
         Self::from_frames(channels, sample_rate, frames, samples)
@@ -113,19 +139,27 @@ impl PcmClip {
         frames: usize,
         samples: Vec<f32>,
     ) -> Result<Self, String> {
+        let range = 0..samples.len();
+        let bank = Arc::new(SampleBank(samples.into_boxed_slice()));
+        Self::checked(channels, sample_rate, frames, Samples { bank, range })
+    }
+    fn checked(
+        channels: u16,
+        sample_rate: u32,
+        frames: usize,
+        samples: Samples,
+    ) -> Result<Self, String> {
         if samples
             .iter()
             .any(|sample| !sample.is_finite() || sample.abs() > 16.0)
         {
             return Err("PCM samples must be finite and in -16..16".into());
         }
-        // All budgets are checked before compaction; unused caller capacity is
-        // released and cannot inflate the bank's retained sample payload.
         Ok(Self {
             channels,
             sample_rate,
             frames,
-            samples: samples.into_boxed_slice(),
+            samples,
         })
     }
 
@@ -392,6 +426,19 @@ fn output_frame_budget(clip: &PcmClip, output_rate: u32, pitch: f32) -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn movement_uses_one_bank_and_holds_endpoints_inside_each_range() {
+        let bank = Arc::new(SampleBank(vec![1., 2., 3., 4.].into_boxed_slice()));
+        let a = PcmClip::from_bank(1, 8000, bank.clone(), 0..2).unwrap();
+        let b = PcmClip::from_bank(1, 8000, bank.clone(), 2..4).unwrap();
+        assert_eq!(a.samples.as_ptr(), bank.0.as_ptr());
+        assert_eq!(b.samples.as_ptr(), bank.0[2..].as_ptr());
+        assert!(PcmClip::from_bank(1, 8000, bank.clone(), 2..5).is_err());
+        drop(bank);
+        assert_eq!(a.interpolated_stereo(1.9), [2., 2.]);
+        assert_eq!(b.interpolated_stereo(0.), [3., 3.]);
+    }
 
     fn clip(channels: u16, rate: u32, samples: &[f32]) -> PcmClip {
         PcmClip::new(channels, rate, samples.to_vec()).unwrap()

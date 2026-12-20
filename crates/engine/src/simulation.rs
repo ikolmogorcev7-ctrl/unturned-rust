@@ -23,6 +23,25 @@ pub struct MovementEvents {
     pub motion: MotionState,
 }
 
+/// The caller supplies its trusted spawn, never a position from a client packet.
+/// Keep inventory, terrain and the simulation clock intact.
+pub fn respawn(
+    player: &mut Player,
+    life: &mut Life,
+    spawn: [f32; 3],
+    terrain: Option<&crate::terrain::HeightField>,
+) -> bool {
+    if life.alive() || !spawn.into_iter().all(f32::is_finite) {
+        return false;
+    }
+    *player = match terrain {
+        Some(ground) => Player::spawn_on_terrain(spawn, ground),
+        None => Player::spawn(spawn),
+    };
+    *life = Life::default();
+    true
+}
+
 impl Movement {
     pub fn begin(
         life: &mut Life,

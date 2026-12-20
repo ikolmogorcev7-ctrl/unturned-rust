@@ -316,6 +316,8 @@ struct DeviceContext {
     programs: Programs,
     ledger: allocations::Ledger,
     transfers: std::cell::Cell<TransferStats>,
+    frame_slots: usize,
+    pending_upload: std::cell::RefCell<Option<(upload::Uploads, upload::Token)>>,
     #[cfg(test)]
     requested_api: u32,
     name: String,
@@ -365,10 +367,41 @@ fn dedicated_queue_requires_timeline_support_and_a_separate_family() {
     assert_eq!(dedicated_transfer(&[], true), None);
 }
 
+// Rank only adapters which support this surface. A stable tie preserves the
+// platform preference. This is a startup heuristic, not a throughput estimate.
+fn adapter_rank(kind: vk::PhysicalDeviceType, local: u64, api: u32) -> (u8, u64, u32) {
+    use vk::PhysicalDeviceType as Kind;
+    (
+        match kind {
+            Kind::DISCRETE_GPU => 4,
+            Kind::INTEGRATED_GPU => 3,
+            Kind::VIRTUAL_GPU => 2,
+            Kind::CPU => 0,
+            _ => 1,
+        },
+        local,
+        api,
+    )
+}
+
+#[test]
+fn adapter_preference_is_independent_of_enumeration_order() {
+    use vk::PhysicalDeviceType as Kind;
+    let cpu = adapter_rank(Kind::CPU, u64::MAX, vk::API_VERSION_1_3);
+    let shared = adapter_rank(Kind::INTEGRATED_GPU, 16 << 30, vk::API_VERSION_1_3);
+    let low = adapter_rank(Kind::DISCRETE_GPU, 4 << 30, vk::API_VERSION_1_3);
+    let high = adapter_rank(Kind::DISCRETE_GPU, 8 << 30, vk::API_VERSION_1_2);
+    for order in [[cpu, shared, low, high], [high, low, shared, cpu]] {
+        assert_eq!(order.into_iter().max(), Some(high));
+    }
+    assert!(cpu < shared && shared < low);
+}
+
 impl Drop for DeviceContext {
     fn drop(&mut self) {
         // SAFETY: Renderer has already waited for all work and destroyed device children.
         unsafe {
+            self.pending_upload.get_mut().take();
             self.programs.destroy(&self.device);
             self.device.destroy_device(None);
         }
@@ -376,6 +409,27 @@ impl Drop for DeviceContext {
 }
 
 impl DeviceContext {
+    // A copy records a transfer-to-fragment barrier or a matching acquire
+    // on the graphics queue before any consumer can be submitted. Only the
+    // staging resources need to survive. Keep at most one allocation queued.
+    fn retire_upload(&self, before_next: bool) -> Result<()> {
+        let mut pending = self.pending_upload.borrow_mut();
+        if let Some((uploads, token)) = pending.as_mut() {
+            if !uploads.poll(*token)? {
+                if !before_next {
+                    return Ok(());
+                }
+                if !uploads.wait(*token, u64::MAX)? {
+                    return Err("Texture transfer timed out".into());
+                }
+                let mut stats = self.transfers.get();
+                stats.waits += 1;
+                self.transfers.set(stats);
+            }
+            pending.take();
+        }
+        Ok(())
+    }
     fn new(window: &Window, validation: bool, memory_limit: Option<u64>) -> Result<Self> {
         // SAFETY: Vulkan calls below use live handles, initialized create structures, and no borrowed allocations outlive the calls.
         unsafe {
@@ -439,6 +493,7 @@ impl DeviceContext {
                 None,
             )?;
             let mut selected = None;
+            let mut best = None;
             for physical in base.instance.enumerate_physical_devices()? {
                 let exts = base
                     .instance
@@ -455,7 +510,8 @@ impl DeviceContext {
                     .iter()
                     .enumerate()
                 {
-                    if q.queue_flags.contains(vk::QueueFlags::GRAPHICS)
+                    if q.queue_count > 0
+                        && q.queue_flags.contains(vk::QueueFlags::GRAPHICS)
                         && base.surface_api.get_physical_device_surface_support(
                             physical,
                             i as u32,
@@ -468,12 +524,35 @@ impl DeviceContext {
                             CStr::from_ptr(e.extension_name.as_ptr())
                                 == ash::khr::storage_buffer_storage_class::NAME
                         });
-                        selected = Some((physical, i as u32, storage_buffer_class));
+                        if base
+                            .surface_api
+                            .get_physical_device_surface_formats(physical, base.surface)?
+                            .is_empty()
+                            || base
+                                .surface_api
+                                .get_physical_device_surface_present_modes(physical, base.surface)?
+                                .is_empty()
+                        {
+                            break;
+                        }
+                        let props = base.instance.get_physical_device_properties(physical);
+                        let mem = base
+                            .instance
+                            .get_physical_device_memory_properties(physical);
+                        let local = mem.memory_heaps[..mem.memory_heap_count as usize]
+                            .iter()
+                            .filter(|h| h.flags.contains(vk::MemoryHeapFlags::DEVICE_LOCAL))
+                            .map(|h| h.size)
+                            .max()
+                            .unwrap_or_default();
+                        let rank =
+                            adapter_rank(props.device_type, local, api.min(props.api_version));
+                        if best.is_none_or(|old| rank > old) {
+                            best = Some(rank);
+                            selected = Some((physical, i as u32, storage_buffer_class));
+                        }
                         break;
                     }
-                }
-                if selected.is_some() {
-                    break;
                 }
             }
             let (physical, family, storage_buffer_class) =
@@ -558,6 +637,8 @@ impl DeviceContext {
                 programs,
                 ledger,
                 transfers: Default::default(),
+                frame_slots: 1,
+                pending_upload: Default::default(),
                 #[cfg(test)]
                 requested_api: api,
                 name,
@@ -605,6 +686,8 @@ pub(crate) struct TransferStats {
     pub submissions: u64,
     pub bytes: u64,
     pub max_staging_bytes: u64,
+    pub deferred: u64,
+    pub waits: u64,
     pub max_command_pools: usize,
 }
 
@@ -1185,8 +1268,8 @@ impl Renderer {
             }
         }
         self.retired_particles.complete(self.last_submit, |bank| {
-            // SAFETY: frames using particles are serialized. The wait
-            // above covers the last submitted use, including retired banks.
+            // SAFETY: both slot fences cover the last submitted use,
+            // including the final submission of any retired bank.
             unsafe { bank.release_completed() }
         })?;
         self.particles_used = false;
@@ -1385,13 +1468,18 @@ impl Renderer {
             ..self.upload_stats
         }
     }
-    /// The caller shares its simulation pool. Without scratch storage we keep
-    /// the conservative serial path, including the same primitive order.
-    /// Optional overlap for scene draws. Owners with a single mutable
-    /// allocation (including character streams) use the serial path.
+    /// Select the number of frames before allocating mutable streams.
     pub(crate) fn enable_second_frame(&mut self) -> Result<()> {
         if self.other.is_none() {
+            if self.character.is_some()
+                || self.overlay.is_some()
+                || self.particles.is_some()
+                || self.ground.is_some()
+            {
+                return Err("Select frame slots before installing draw resources".into());
+            }
             self.other = Some(slots::Slot::new(&self.ctx, 1, self.frame.timing.is_some())?);
+            self.ctx.frame_slots = 2;
         }
         Ok(())
     }
@@ -1445,12 +1533,13 @@ impl Renderer {
         if self.overlay.is_none() {
             // The image and its temporary staging buffer coexist during upload.
             self.allocation_room(2)?;
-            self.overlay = Some(overlay::Pipeline::new(
+            self.overlay = Some(overlay::Pipeline::with_slots(
                 &self.ctx,
                 self.render_pass,
                 width,
                 height,
                 rgba,
+                self.ctx.frame_slots,
             )?);
         }
         if with_menu_blur && self.background.is_none() {
@@ -2100,6 +2189,7 @@ impl Renderer {
         if self.material.is_some() && geometry.is_some() {
             return Err("Use draw_material for a MaterialScene renderer".into());
         }
+        self.ctx.retire_upload(false)?;
         let static_vertices = geometry.map_or(&[][..], SceneGeometry::upload_vertices);
         let body_instances = geometry.map_or(&[][..], SceneGeometry::body_instances);
         let static_bytes = mem::size_of_val(static_vertices);
@@ -2173,11 +2263,10 @@ impl Renderer {
         let independent = self.other.is_some()
             && !upload_static
             && geometry.is_some()
-            && character_input.is_none()
-            && self.character.is_none()
-            && self.ground.is_none()
-            && self.particles.is_none()
-            && self.overlay.is_none()
+            // The overlay, particle, item and pose streams are slot-local.
+            // Full-frame postprocess targets are shared across frame slots.
+            && !self.overlay_blur
+            && self.character.as_ref().is_none_or(|gpu| gpu.can_overlap())
             && selected.is_none()
             && self.health.blend == 0.
             && self.health.tint.is_none()
@@ -2216,11 +2305,16 @@ impl Renderer {
             }
             d.wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
             let fence = start.map(|t| t.elapsed());
+            // In overlap mode the immediately preceding submission may
+            // still be reading the other slot. All older work is complete.
+            let completed = self.last_submit.saturating_sub(u64::from(overlap));
             self.retired_particles
-                .complete(self.last_submit, |bank| bank.release_completed())?;
-            self.particles_used = false;
-            if let Some(gpu) = &mut self.character {
-                gpu.note_completion();
+                .complete(completed, |bank| bank.release_completed())?;
+            if !overlap {
+                self.particles_used = false;
+                if let Some(gpu) = &mut self.character {
+                    gpu.note_completion();
+                }
             }
             if let Some(timing) = &mut self.frame.timing {
                 timing.collect_completed()?;
@@ -2228,7 +2322,7 @@ impl Renderer {
             if geometry.is_some()
                 && let Some(ground) = &mut self.ground
             {
-                ground.upload()?;
+                ground.upload(self.frame.index)?;
             }
             // A frame using mutable streams waited for all prior reads. No batch persists
             // across a skipped frame or an out-of-date swapchain.
@@ -2259,7 +2353,7 @@ impl Renderer {
                     .particles
                     .as_ref()
                     .ok_or("Missing particle resources")?;
-                Some(gpu.stage(world, hands, portrait)?)
+                Some(gpu.stage(self.frame.index, world, hands, portrait)?)
             } else {
                 None
             };
@@ -2285,7 +2379,11 @@ impl Renderer {
                 self.character
                     .as_mut()
                     .ok_or("No character installed")?
-                    .upload_positions(frame, &checked_vp.ok_or("Missing checked character VP")?)?;
+                    .upload_positions(
+                        self.frame.index,
+                        frame,
+                        &checked_vp.ok_or("Missing checked character VP")?,
+                    )?;
             }
             // Static-only imports keep their vertex storage across frames
             // and swapchain rebuilds. Map only if this command writes data.
@@ -2596,7 +2694,8 @@ impl Renderer {
             }
             if let Some(overlay) = &self.overlay {
                 if let Some(tint) = &self.health.tint {
-                    overlay.record(
+                    overlay.record_slot(
+                        self.frame.index,
                         self.frame.command,
                         std::slice::from_ref(tint),
                         self.extent,
@@ -2606,7 +2705,8 @@ impl Renderer {
                 }
                 // Blur renders the scene at a reduced extent. The overlay always
                 // targets the final framebuffer, including its depth attachment.
-                overlay.record(
+                overlay.record_slot(
+                    self.frame.index,
                     self.frame.command,
                     &self.overlay_items,
                     self.extent,

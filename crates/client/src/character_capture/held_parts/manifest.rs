@@ -7,7 +7,7 @@ use serde::{
 use std::{fmt, marker::PhantomData, ops::Deref};
 
 pub(super) const NODES: usize = 64;
-pub(super) const ITEMS: usize = 512;
+pub(super) const ITEMS: usize = native_assets::cache::MAX_HELD_MODELS;
 pub(super) const KEYS: usize = 1024;
 pub(super) const TABLE: usize = 1024;
 

@@ -207,3 +207,21 @@ fn distributed_drops_keep_target_under_instance_and_geometry_budgets() {
     assert_eq!(dense.mask.unwrap().0.range.first, 3);
     assert!(dense.instances.len() <= 33);
 }
+
+#[test]
+fn bucketed_ground_keeps_exact_distance_boundaries_and_negative_cells() {
+    let mut frame = example();
+    let drops: Vec<_> = (0..4000)
+        .map(|id| item(id + 1, 7, id as f32 - 2000.))
+        .collect();
+    for x in [-1056.01, -32., -0.01, 0., 32., 1980.] {
+        frame.set(&drops, [x, 0., 0.5], None);
+        frame.prepare(Mat4::ZERO);
+        let reference: Vec<_> = drops
+            .iter()
+            .filter(|d| (d.position[0] - x).abs() <= 64.)
+            .map(|d| d.id)
+            .collect();
+        assert_eq!(frame.drawn().map(|d| d.id).collect::<Vec<_>>(), reference);
+    }
+}

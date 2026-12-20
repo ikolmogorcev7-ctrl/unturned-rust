@@ -46,6 +46,7 @@ pub struct SceneGeometry {
     imported: bool,
     base_vertices: usize,
     static_objects: Option<Vec<StaticObject>>,
+    pub(crate) object_tree: Option<crate::renderer::culling::Tree>,
     // Only explicit render selections are outlined. Physics trigger indices
     // are not indices into the drawable object list.
     pub(crate) outlined_object: Option<usize>,
@@ -120,6 +121,9 @@ impl SceneGeometry {
         Ok(Self {
             static_vertices,
             base_vertices: cache.terrain_vertices,
+            object_tree: objects
+                .as_deref()
+                .and_then(crate::renderer::culling::Tree::build),
             static_objects: objects,
             imported_objects: cache
                 .instances

@@ -100,7 +100,7 @@ impl Sounds {
         let json = read_input(
             path,
             "item audio",
-            256 * 1024,
+            4 * 1024 * 1024,
             Some(parse_generation(hash)?),
         )?;
         let data: Manifest =
@@ -130,8 +130,8 @@ impl Sounds {
     ) -> Result<(Self, Vec<PcmClip>), String> {
         if !matches!(data.schema, 1 | 2)
             || !(1..=MAX_CLIPS).contains(&data.clips.len())
-            || !(1..=256).contains(&data.definitions.len())
-            || !(1..=256).contains(&data.items.len())
+            || !(1..=native_assets::cache::MAX_DEFINITIONS).contains(&data.definitions.len())
+            || !(1..=native_assets::cache::MAX_DEFINITIONS).contains(&data.items.len())
             || !data.ui.is_empty()
             || data
                 .fracture
@@ -293,6 +293,34 @@ mod tests {
         serde_json::from_str(r#"{"schema":1,"pcm_sha256":"","clips":[{"channels":1,"sample_rate":44100,"frames":1}],
           "definitions":[{"clips":[0],"volume":0.5,"min_pitch":1,"max_pitch":1}],
           "items":[{"kind":93,"inventory":0,"wear":0,"equip":null,"use":0},{"kind":94,"inventory":0,"equip":0}],"ui":{}}"#).unwrap()
+    }
+    #[test]
+    fn many_bindings_reuse_one_clip_with_separate_definition_limits() {
+        for n in [
+            255,
+            256,
+            257,
+            native_assets::cache::MAX_DEFINITIONS,
+            native_assets::cache::MAX_DEFINITIONS + 1,
+        ] {
+            let mut manifest = fixture();
+            manifest.items = (1..=n)
+                .map(|id| Binding {
+                    kind: id as u16,
+                    inventory: Some(0),
+                    equip: None,
+                    wear: None,
+                    use_clip: None,
+                    use_settings: None,
+                })
+                .collect();
+            let result = Sounds::decode(manifest, &[0; 4], 1);
+            if n > native_assets::cache::MAX_DEFINITIONS {
+                assert!(result.is_err());
+            } else {
+                assert_eq!(result.unwrap().1.len(), 1);
+            }
+        }
     }
     #[test]
     fn consume_honors_fixed_pitch_and_uses_player_position() {

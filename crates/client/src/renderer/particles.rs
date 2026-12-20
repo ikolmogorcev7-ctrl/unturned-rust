@@ -1,4 +1,4 @@
-//! Persistent item particles, tied to the single in-flight renderer fence.
+//! Persistent item particles, with a mutable stream per frame slot.
 //! Only the pipeline and descriptors depend on the compatible render pass.
 use super::{Renderer, Result, Textures};
 use crate::{
@@ -15,9 +15,7 @@ const FS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/item_billboards_fs_m
 pub(super) struct ParticleGpu {
     // Drop descriptors before the image view to which they refer.
     draw: Option<ParticleDraw>,
-    stream: ParticleStream,
-    // Field order keeps the reservation until the stream has freed its memory.
-    _charge: super::allocations::Charge,
+    streams: Vec<(ParticleStream, super::allocations::Charge)>,
     image: Textures,
     totals: Submitted,
 }
@@ -50,21 +48,24 @@ impl Renderer {
         self.allocation_room(2)?;
         let image = Textures::particle(&self.ctx, bank.size(), bank.rgba())?;
         let ctx = &self.ctx;
-        let mut charge = None;
-        // SAFETY: this renderer owns the device through idle and destruction.
-        // The memory selector uses the physical device from the same context.
-        let stream = unsafe {
-            ParticleStream::new(&ctx.device, |req, flags| {
-                self.allocation_room(image.live_memory_allocation_count() + 1)?;
-                let index = ctx.memory_type(req.memory_type_bits, flags)?;
-                charge = Some(ctx.ledger.reserve(index, req.size)?);
-                Ok(index)
-            })?
-        };
+        let mut streams = Vec::with_capacity(ctx.frame_slots);
+        for slot in 0..ctx.frame_slots {
+            let mut charge = None;
+            // SAFETY: this renderer owns the device through idle and destruction.
+            // The memory selector uses the physical device from the same context.
+            let stream = unsafe {
+                ParticleStream::new(&ctx.device, |req, flags| {
+                    self.allocation_room(image.live_memory_allocation_count() + slot as u32 + 1)?;
+                    let index = ctx.memory_type(req.memory_type_bits, flags)?;
+                    charge = Some(ctx.ledger.reserve(index, req.size)?);
+                    Ok(index)
+                })?
+            };
+            streams.push((stream, charge.ok_or("Missing particle stream allocation")?));
+        }
         let mut candidate = ParticleGpu {
             draw: None,
-            stream,
-            _charge: charge.ok_or("Missing particle stream allocation")?,
+            streams,
             image,
             totals: Submitted::default(),
         };
@@ -129,7 +130,7 @@ impl ParticleGpu {
         count.quads += quads as u64;
     }
     pub(super) fn allocations(&self) -> u32 {
-        self.image.live_memory_allocation_count() + 1
+        self.image.live_memory_allocation_count() + self.streams.len() as u32
     }
     pub(super) fn release(&mut self) {
         self.draw.take();
@@ -145,6 +146,7 @@ impl ParticleGpu {
     /// The caller has waited for the sole previous frame fence.
     pub(super) unsafe fn stage(
         &self,
+        slot: usize,
         world: &[Quad],
         hands: &[Quad],
         portrait: &[Quad],
@@ -152,11 +154,12 @@ impl ParticleGpu {
         let draw = self.draw.as_ref().ok_or("Missing particle pipeline")?;
         // SAFETY: no device reads after the wait. The frame holds the
         // exclusive mapping borrow through all three camera passes.
-        let frame = unsafe { self.stream.upload(world, hands, portrait)? };
+        let stream = &self.streams[slot].0;
+        let frame = unsafe { stream.upload(world, hands, portrait)? };
         Ok(Prepared {
             draw,
             frame,
-            buffer: self.stream.buffer(),
+            buffer: stream.buffer(),
         })
     }
 }

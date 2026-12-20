@@ -42,10 +42,8 @@ impl Visibility {
     pub(crate) fn new(workers: Workers) -> Result<Self, TryReserveError> {
         let minimum = minimum_objects(workers.count());
         let mut words = Vec::new();
-        if minimum != usize::MAX {
-            words.try_reserve_exact(WORDS)?;
-            words.resize(WORDS, 0);
-        }
+        words.try_reserve_exact(WORDS)?;
+        words.resize(WORDS, 0);
         Ok(Self {
             workers,
             cached: None,
@@ -71,7 +69,9 @@ impl Visibility {
     ) -> DrawStats {
         if enabled
             && let Some(objects) = geometry.static_objects()
-            && self.admits(objects.len())
+            && (self.admits(objects.len())
+                || (geometry.object_tree.is_some()
+                    && objects.len().div_ceil(BITS) <= self.words.len()))
         {
             // Imported partitions are immutable. Reuse only an exact camera
             // match on the same scene revision, never an epsilon comparison.
@@ -83,7 +83,19 @@ impl Visibility {
                 let Some(frustum) = Frustum::new(matrix) else {
                     return for_each_object_draw(geometry, matrix, enabled, emit);
                 };
-                self.classify(objects, &frustum);
+                if let Some(tree) = &geometry.object_tree {
+                    #[cfg(test)]
+                    {
+                        self.builds += 1;
+                    }
+                    tree.classify(
+                        objects,
+                        &frustum,
+                        &mut self.words[..objects.len().div_ceil(BITS)],
+                    );
+                } else {
+                    self.classify(objects, &frustum);
+                }
                 self.cached = Some(key);
             }
             return reduce(
@@ -100,8 +112,7 @@ impl Visibility {
         len >= self.minimum && len.div_ceil(BITS) <= self.words.len()
     }
 
-    /// Only the forced timing/reference kernel needs storage for worker
-    /// counts which the renderer leaves serial.
+    /// Retained for timing probes which explicitly size the mask.
     #[cfg(test)]
     pub(super) fn prepare_probe(&mut self) {
         self.words.resize(WORDS, 0);

@@ -1,6 +1,11 @@
 //! Versioned local preview cache. Original content stays outside the repository.
 /// Native PCM and source sound bindings; independent of the scene schema.
 pub mod audio;
+/// Presentation metadata is independent of the number of carried objects.
+pub const MAX_DEFINITIONS: usize = 4096;
+/// A geometry package is separately limited by vertex/index and stream budgets.
+pub const MAX_HELD_MODELS: usize = 512;
+
 /// Bounded position-only character data; no source proof or native pose evaluation.
 pub mod character;
 /// Shared neutral material inputs. This does not change the scene-cache schema.

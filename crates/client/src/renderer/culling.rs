@@ -10,8 +10,11 @@ use std::ops::Range;
 )]
 #[path = "culling/levels.rs"]
 pub(crate) mod levels;
+#[path = "culling/tree.rs"]
+mod tree;
 #[path = "culling/visibility.rs"]
 mod visibility;
+pub(crate) use tree::Tree;
 pub(crate) use visibility::Visibility;
 #[cfg(test)]
 #[path = "culling/tests.rs"]

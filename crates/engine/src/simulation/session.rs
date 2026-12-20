@@ -27,6 +27,8 @@ pub struct Command {
     pub stance: PlayerStance,
     pub sprint: bool,
     pub jump: bool,
+    #[serde(skip_serializing_if = "is_false")]
+    pub respawn: bool,
     pub primary: bool,
     pub secondary: bool,
     pub slot: Option<u8>,
@@ -38,8 +40,18 @@ pub struct Command {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub gesture: Option<crate::gestures::Command>,
 }
+fn is_false(value: &bool) -> bool {
+    !*value
+}
 impl Command {
     pub fn valid(self) -> bool {
+        if self.respawn {
+            return self
+                == Self {
+                    respawn: true,
+                    ..Self::default()
+                };
+        }
         self.axes.into_iter().all(|v| v.unsigned_abs() <= 1000)
             && self.yaw.unsigned_abs() <= 18000
             && self.pitch.unsigned_abs() <= 9000
@@ -170,11 +182,18 @@ impl Session {
             || tick != self.world.tick + 1
             || !command.valid()
             || scene.regions.is_some_and(|window| {
-                !window.active(self.player.position) || !window.matches(&self.world.obstacles)
+                !window.active(self.player.position)
+                    || !window.matches(&self.world.obstacles)
+                    || (command.respawn && !self.life.alive() && !window.active([0.; 3]))
             })
             || scene.triangles.is_some() != scene.terrain.is_some()
         {
             return Err(Reject::InvalidData);
+        }
+        if command.respawn
+            && super::respawn(&mut self.player, &mut self.life, [0.; 3], scene.terrain)
+        {
+            self.buttons = Buttons::default();
         }
         let mut inventory = None;
         if self.life.alive() {
@@ -294,6 +313,40 @@ mod tests {
         )
         .unwrap();
         Session::new(World::demo(11, 1024), &rules).unwrap()
+    }
+    #[test]
+    fn respawn_is_exclusive_uses_server_spawn_and_cannot_heal_a_live_player() {
+        let sim = Simulator::new(1).unwrap();
+        let mut s = session();
+        let scene = Scene::default();
+        let command = Command {
+            respawn: true,
+            ..Command::default()
+        };
+        s.life.damage(37, false);
+        s.step(&sim, 1, command, &scene).unwrap();
+        assert_eq!(s.snapshot().vitals.health, 63);
+        s.life.damage(100, false);
+        s.player.position[0] = 10.;
+        let before = s.snapshot();
+        assert!(
+            s.step(
+                &sim,
+                2,
+                Command {
+                    primary: true,
+                    ..command
+                },
+                &scene
+            )
+            .is_err()
+        );
+        assert_eq!(s.snapshot(), before);
+        s.step(&sim, 2, command, &scene).unwrap();
+        let after = s.snapshot();
+        assert_eq!(after.vitals.health, 100);
+        assert!(after.position[0].abs() < 1.);
+        assert_eq!(after.revision, before.revision);
     }
     #[test]
     fn gesture_commands_run_without_render_or_animation_data() {

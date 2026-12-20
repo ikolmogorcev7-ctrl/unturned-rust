@@ -42,7 +42,7 @@ use std::{
 use typeface::Font;
 
 // The two 181-definition profiles with baseline actions measure 82,531 bytes.
-const MAX_INVENTORY_BYTES: usize = 96 * 1024;
+const MAX_INVENTORY_BYTES: usize = 4 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -160,7 +160,7 @@ impl Profile {
     fn build(mut self) -> Result<(Inventory, Catalog), String> {
         if !matches!(self.schema, 1 | 2)
             || self.catalog.is_empty()
-            || self.catalog.len() > 256
+            || self.catalog.len() > native_assets::cache::MAX_DEFINITIONS
             || self.catalog.iter().any(|e| {
                 (self.schema == 1 && e.icon == Icon::Other)
                     || !e.world_quality.valid()

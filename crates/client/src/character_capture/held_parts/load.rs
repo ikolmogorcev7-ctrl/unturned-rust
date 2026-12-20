@@ -217,6 +217,7 @@ fn authenticated(path: &Path, len: usize, hash: &str, usage: &mut Usage) -> Resu
         "held file length",
     )?;
     let mut f = File::open(path)?;
+    usage.largest_read = usage.largest_read.max(len);
     let mut bytes = allocate(len)?;
     bytes.resize(len, 0);
     f.read_exact(&mut bytes)?;

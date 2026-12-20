@@ -23,11 +23,12 @@ impl<'a> Batch<'a> {
         if !(1..=64).contains(&count) || !(4..=64 << 20).contains(&bytes) {
             return Err("Invalid aggregate image batch".into());
         }
+        ctx.retire_upload(true)?;
         let mut destinations = Vec::new();
         destinations.try_reserve_exact(count)?;
         // SAFETY: ctx owns the selected physical device, its queried limits and
         // live logical device. Its renderer thread alone submits to the queues.
-        // This temporary owner never escapes construction or outlives ctx.
+        // Ownership may move into ctx until the graphics queue retires the copy.
         let uploads = unsafe {
             let mem = ctx
                 .base
@@ -112,14 +113,25 @@ impl<'a> Batch<'a> {
         Ok(())
     }
 
-    pub(in super::super) fn finish(mut self) -> Result<Vec<Textures>> {
+    pub(in super::super) fn finish(self) -> Result<Vec<Textures>> {
+        self.publish(false)
+    }
+
+    pub(super) fn publish(mut self, synchronous: bool) -> Result<Vec<Textures>> {
         let token = self.ticket.ok_or("Missing image batch submission")?;
-        if !self.uploads.poll(token)? && !self.uploads.wait(token, u64::MAX)? {
+        let incomplete = !self.uploads.poll(token)?;
+        // A particle bank can be retired without a draw or an idle wait.
+        // Explicit memory caps keep their existing staging peak guarantee.
+        let defer = incomplete && !synchronous && self.ctx.ledger.snapshot().total_limit.is_none();
+        if incomplete && !defer && !self.uploads.wait(token, u64::MAX)? {
             return Err("Texture transfer timed out".into());
         }
         let stats = self.uploads.stats();
         if stats.batches != 1 || stats.images != self.destinations.len() as u64 {
             return Err("Texture upload accounting mismatch".into());
+        }
+        if defer {
+            self.ctx.retire_upload(true)?;
         }
         let mut totals = self.ctx.transfers.get();
         totals.images = totals.images.saturating_add(stats.images);
@@ -128,6 +140,11 @@ impl<'a> Batch<'a> {
         totals.bytes = totals.bytes.saturating_add(stats.bytes);
         totals.max_command_pools = totals.max_command_pools.max(stats.pools);
         totals.max_staging_bytes = totals.max_staging_bytes.max(stats.allocation_bytes);
+        totals.deferred += u64::from(defer);
+        totals.waits += u64::from(incomplete && !defer);
+        if defer {
+            self.ctx.pending_upload.replace(Some((self.uploads, token)));
+        }
         self.ctx.transfers.set(totals);
         #[cfg(test)]
         for t in &mut self.destinations {

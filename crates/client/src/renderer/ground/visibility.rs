@@ -34,6 +34,7 @@ pub(super) struct Frame {
     // Rebuild spatial buckets only if the drop list or focus changes.
     last: Vec<GroundItem>,
     drops: Vec<(GroundItem, Range)>,
+    buckets: BTreeMap<[i32; 2], Vec<usize>>,
     feet: Vec3,
     target: Option<(ItemId, [f32; 3])>,
     candidates: Vec<(usize, f32)>,
@@ -60,6 +61,7 @@ impl Frame {
         self.last.clear();
         self.last.extend_from_slice(drops);
         self.drops.clear();
+        self.buckets.clear();
         let mut cells = BTreeMap::<[i32; 3], u8>::new();
         // Insert the target first so the same placement is used for both
         // geometry and silhouette, even for thousands of coincident drops.
@@ -77,6 +79,13 @@ impl Frame {
             let cell = drop.position.map(|x| (x / CELL).floor() as i32);
             let count = cells.entry(cell).or_default();
             if *count < PER_CELL {
+                if drops.len() >= 512 {
+                    let [x, _, z] = drop.position.map(|x| (x / 32.).floor() as i32);
+                    self.buckets
+                        .entry([x, z])
+                        .or_default()
+                        .push(self.drops.len());
+                }
                 self.drops.push((drop, range));
                 *count += 1;
             }
@@ -99,11 +108,12 @@ impl Frame {
         }
         let frustum = Frustum::new(vp);
         let focus = self.target.map(|t| t.0);
-        for (index, (drop, mesh)) in self.drops.iter().enumerate() {
+        let mut consider = |index: usize| {
+            let (drop, mesh) = &self.drops[index];
             let p = Vec3::from_array(drop.position);
             let dist = self.feet.distance_squared(p);
             if dist > MAX_DISTANCE * MAX_DISTANCE {
-                continue;
+                return;
             }
             // Enclose the same rotated box used by the mask and geometry.
             let half = glam::Mat3::from_quat(drop.rotation).abs() * mesh.half;
@@ -111,10 +121,24 @@ impl Frame {
             if frustum.as_ref().is_some_and(|f| {
                 !f.visible([(center - half).to_array(), (center + half).to_array()])
             }) {
-                continue;
+                return;
             }
             self.candidates
                 .push((index, if Some(drop.id) == focus { -1. } else { dist }));
+        };
+        if self.buckets.is_empty() || !self.feet.is_finite() {
+            (0..self.drops.len()).for_each(consider);
+        } else {
+            // Include boundary contacts and a spare cell for floating-point rounding.
+            let [x, _, z] = self.feet.to_array().map(|x| (x / 32.).floor() as i32);
+            for u in x.saturating_sub(3)..=x.saturating_add(3) {
+                for (_, indices) in self
+                    .buckets
+                    .range([u, z.saturating_sub(3)]..=[u, z.saturating_add(3)])
+                {
+                    indices.iter().copied().for_each(&mut consider);
+                }
+            }
         }
         let nearest = |a: &(usize, f32), b: &(usize, f32)| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0));
         if self.candidates.len() > MAX_VISIBLE {

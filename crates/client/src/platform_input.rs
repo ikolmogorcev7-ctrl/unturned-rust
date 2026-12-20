@@ -211,11 +211,19 @@ impl App {
                     }
                     if !is_synthetic && !event.repeat && pressed != self.keys.contains(&key) {
                         if key == self.args.interact_key.key() {
-                            self.interaction.key_event(pressed);
+                            self.interaction.key_at(pressed, event_time);
                         }
                         let fixed_pose = self.gestures.constrained();
                         if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
                             self.gestures.queue(held_actions::Command::Cancel);
+                        }
+                        if pressed && let Some(aim) = &mut self.interaction_aim {
+                            if let Some(side) = self.args.lean_keys.side(key) {
+                                aim.choose_side(side);
+                            }
+                            if key == KeyCode::KeyH {
+                                aim.press(key);
+                            }
                         }
                         if pressed && let Some(preview) = &mut self.preview {
                             if let Some(side) = self.args.lean_keys.side(key) {
