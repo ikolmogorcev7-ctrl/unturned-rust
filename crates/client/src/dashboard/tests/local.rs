@@ -152,7 +152,16 @@ fn local_interaction_round_trip() {
     let hash = native_assets::source::sha256(&std::fs::read(&manifest).unwrap());
     let mut d = load("normal/inventory.json", 42);
     let initial = loot(&d);
-    assert_eq!(initial.len(), 4);
+    let rules = std::fs::read(dir.join("normal/rules.json")).unwrap();
+    let scenario = native_engine::inventory::actor::Scenario::load(&rules).unwrap();
+    let expected = scenario.rules.spawns().unwrap();
+    assert!(
+        initial
+            .iter()
+            .map(|item| item.kind)
+            .eq(expected.iter().map(|spawn| spawn.kind)),
+        "ground items must match the numeric profile in spawn order"
+    );
     assert_eq!(initial, loot(&load("normal/inventory.json", 42)));
     assert_ne!(initial, loot(&load("normal/inventory.json", 888)));
     assert!(
