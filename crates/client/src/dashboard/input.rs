@@ -197,19 +197,28 @@ impl Panel {
     // Reopening with Tab preserves the active page. A direct shortcut
     // must pick its own page even if the previous one is still sliding.
     pub(super) fn open_key(&mut self, key: KeyCode) -> bool {
-        let mode = match key {
-            KeyCode::Enter | KeyCode::NumpadEnter => Mode::Chat,
-            KeyCode::Tab => Mode::Inventory,
-            _ => {
-                let Some(page) = motion::shortcut(key) else {
-                    return false;
-                };
-                self.motion.selected = page;
-                Mode::Inventory
-            }
+        let Some((mode, page)) = opening(key) else {
+            return false;
         };
+        if let Some(page) = page {
+            self.motion.selected = page;
+        }
         self.set_mode(mode);
         true
+    }
+}
+
+fn opening(key: KeyCode) -> Option<(Mode, Option<usize>)> {
+    Some(match key {
+        KeyCode::Enter | KeyCode::NumpadEnter => (Mode::Chat, None),
+        KeyCode::Tab => (Mode::Inventory, None),
+        _ => (Mode::Inventory, Some(motion::shortcut(key)?)),
+    })
+}
+
+impl Dashboard {
+    pub(crate) fn may_open(&self, key: KeyCode) -> bool {
+        self.active.is_some() && opening(key).is_some()
     }
 }
 

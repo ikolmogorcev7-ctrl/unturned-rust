@@ -49,6 +49,9 @@ impl App {
         let profile =
             self.args.frames.is_some() || self.args.report.is_some() || self.args.gpu_timing;
         let start = Samples::start(profile);
+        // dispatch_inputs has already committed the mouse. Only smooth
+        // the additional change caused by holding a keyboard arrow.
+        let before = self.look();
         if !self.menu.is_open() && !self.dashboard.open() {
             let direction = |a, b| {
                 f32::from(i8::from(self.keys.contains(&a)) - i8::from(self.keys.contains(&b)))
@@ -61,9 +64,16 @@ impl App {
                 * self.vision.controls.pitch;
         }
         self.constrain_view();
+        let after_keys = self.look();
         self.step_player()?;
         self.simulator.step(&mut self.world);
         self.constrain_view();
+        self.key_turn = if self.look() == after_keys && !self.args.player_smoke {
+            [after_keys.yaw - before.yaw, after_keys.pitch - before.pitch]
+        } else {
+            // A ladder or stance correction takes effect immediately.
+            [0.; 2]
+        };
         self.cpu.tick.stop(start);
         Ok(())
     }

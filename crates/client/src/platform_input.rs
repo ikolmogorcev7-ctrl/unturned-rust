@@ -13,7 +13,11 @@ use std::{
 // At 8 kHz, one 60 Hz interval receives about 134 raw mouse reports.
 // Preserve down/up and intermediate moves (including cancelled drags).
 const CAPACITY: usize = 1024;
+mod look;
+
 enum Edge {
+    // The following raw motion may belong to a menu or a released cursor.
+    CaptureKey(WindowEvent),
     Pointer((f64, f64)),
     Window(WindowEvent),
 }
@@ -77,7 +81,20 @@ impl App {
             | WindowEvent::ModifiersChanged(_)
                 if !self.args.player_smoke =>
             {
-                self.enqueue(event_loop, Edge::Window(event));
+                let capture_key = matches!(&event,
+                    WindowEvent::KeyboardInput { event, is_synthetic: false, .. }
+                    if event.state.is_pressed() && !event.repeat
+                        && matches!(event.physical_key, PhysicalKey::Code(key)
+                            if key == KeyCode::Escape || key == self.menu_binding().key()
+                                || self.dashboard.may_open(key)));
+                self.enqueue(
+                    event_loop,
+                    if capture_key {
+                        Edge::CaptureKey(event)
+                    } else {
+                        Edge::Window(event)
+                    },
+                );
                 return;
             }
             WindowEvent::Focused(false) => self.inputs.queue.clear(),
@@ -91,16 +108,10 @@ impl App {
                 break;
             };
             match input {
-                Edge::Window(event) => self.handle_event(event_loop, event, at),
-                Edge::Pointer(delta)
-                    if self.mouse_captured && !self.menu.is_open() && !self.dashboard.open() =>
-                {
-                    self.yaw += delta.0 as f32 * 0.002 * self.vision.controls.yaw;
-                    self.pitch = (self.pitch - delta.1 as f32 * 0.002 * self.vision.controls.pitch)
-                        .clamp(-1.569, 1.569);
-                    self.constrain_view();
+                Edge::Window(event) | Edge::CaptureKey(event) => {
+                    self.handle_event(event_loop, event, at)
                 }
-                Edge::Pointer(_) => {}
+                Edge::Pointer(delta) => self.commit_pointer(delta),
             }
         }
     }

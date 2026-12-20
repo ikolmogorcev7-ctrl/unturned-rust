@@ -429,6 +429,7 @@ struct App {
     fps_counter: FpsCounter,
     yaw: f32,
     pitch: f32,
+    key_turn: [f32; 2],
     last_frame: Instant,
     render_alpha: f64,
     frames: u64,
@@ -546,28 +547,6 @@ impl App {
         self.error = Some(error.to_string());
         event_loop.exit();
     }
-    fn forward(&self) -> Vec3 {
-        Vec3::new(
-            self.yaw.sin() * self.pitch.cos(),
-            self.pitch.sin(),
-            -self.yaw.cos() * self.pitch.cos(),
-        )
-    }
-    fn constrain_view(&mut self) {
-        if let Some(degrees) = self.args.look_smoke_degrees {
-            self.pitch = f32::from(degrees).to_radians();
-        }
-        if self.player.is_climbing() {
-            self.pitch = self.pitch.clamp(MIN_CLIMB_PITCH, MAX_CLIMB_PITCH);
-        } else {
-            let [minimum, maximum] = self.player.stance().pitch_limits_radians();
-            // Avoid the view matrix singularity at exactly vertical pitch.
-            self.pitch = self.pitch.clamp(minimum.max(-1.569), maximum.min(1.569));
-        }
-        if self.gestures.level_view() {
-            self.pitch = 0.;
-        }
-    }
     fn frame(&mut self) -> Result<(), Box<dyn Error>> {
         let profile =
             self.args.frames.is_some() || self.args.report.is_some() || self.args.gpu_timing;
@@ -600,7 +579,7 @@ impl App {
                 self.triangle_scene.as_ref(),
             ));
         }
-        let forward = self.forward();
+        let look = self.presentation_look();
         self.update_title(now, false);
         let window = self.window.as_ref().ok_or("Frame without a live window")?;
         let size = window.inner_size();
@@ -650,8 +629,8 @@ impl App {
                 camera::third::Frame {
                     feet,
                     eye,
-                    yaw: self.yaw,
-                    pitch: self.pitch,
+                    yaw: look.yaw,
+                    pitch: look.pitch,
                     stance: self.player.stance(),
                     dt: camera_dt,
                     obstacles: &self.world.obstacles,
@@ -717,11 +696,11 @@ impl App {
             }
             self.cpu.prepare.stop(prepare);
             draw = Samples::start(profile);
-            preview.draw(r, &self.geometry, feet, self.yaw, self.frames)?
+            preview.draw(r, &self.geometry, feet, look.yaw, self.frames)?
         } else {
             self.cpu.prepare.stop(prepare);
             draw = Samples::start(profile);
-            r.draw(&self.geometry, eye, eye + forward, capture)?
+            r.draw(&self.geometry, eye, eye + look.forward(), capture)?
         };
         self.cpu.submit.stop(draw);
         if let Some(waits) = r.take_waits() {
@@ -1288,6 +1267,7 @@ fn run() -> Result<(), Box<dyn Error>> {
         fps_counter: FpsCounter::new(true),
         yaw,
         pitch,
+        key_turn: [0.; 2],
         last_frame: Instant::now(),
         render_alpha: 0.,
         frames: 0,

@@ -159,7 +159,7 @@ impl App {
         let fracture = outcome.fractured;
         let aim = dashboard::Aim {
             origin: Vec3::from_array(self.player.position) + Vec3::Y * self.player.eye_height(),
-            direction: self.forward(),
+            direction: self.look().forward(),
             world: native_engine::ground::DropWorld {
                 boxes: &self.world.obstacles,
                 terrain: self.terrain.as_ref(),
