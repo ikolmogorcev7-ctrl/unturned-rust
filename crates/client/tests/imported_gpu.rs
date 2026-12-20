@@ -1023,6 +1023,8 @@ fn profile_frustum_modes(
     assert_eq!(geometry.dynamic_builds, 0);
     assert_eq!(renderer.upload_stats().static_uploads, 1);
     assert_eq!(renderer.upload_stats().dynamic_uploads, 0);
+    assert_eq!(renderer.upload_stats().scene_maps, 1);
+    assert!(renderer.upload_stats().skipped_maps >= 1);
     serde_json::json!({
         "task": "GPU-001", "scene": cache.map, "gpu": renderer.device_name(),
         "dimensions": renderer.dimensions(),
@@ -1033,6 +1035,8 @@ fn profile_frustum_modes(
         "cpu_preparation_scope": "precomputed view-projection; frustum extraction, range planning and bounds tests with black-box range callback; percentiles of 21 batch means, excludes Vulkan recording/synchronization",
         "gpu_scope": "existing TOP_OF_PIPE..BOTTOM_OF_PIPE render timestamp queries; excludes readback",
         "static_uploads": renderer.upload_stats().static_uploads,
+        "scene_maps": renderer.upload_stats().scene_maps,
+        "maps_without_guard": renderer.upload_stats().scene_maps + renderer.upload_stats().skipped_maps,
         "dynamic_uploads": renderer.upload_stats().dynamic_uploads,
         "cpu_preparation": preparation,
         "blocks": blocks,
@@ -1193,6 +1197,8 @@ fn frustum_culling_matches_full_draws_after_rotation_and_resize() {
         assert_eq!(geometry.dynamic_builds, 0);
         assert_eq!(renderer.upload_stats().static_uploads, 1);
         assert_eq!(renderer.upload_stats().dynamic_uploads, 0);
+        assert_eq!(renderer.upload_stats().scene_maps, 1);
+        assert!(renderer.upload_stats().skipped_maps >= 1);
         assert_eq!(
             renderer.upload_stats().bytes as usize,
             cache.vertices.len() * std::mem::size_of::<scene::Vertex>()
@@ -1430,6 +1436,8 @@ fn texture_encoding_gpu_child() {
                 assert_eq!(after.upload_bytes, texture_stats.upload_bytes);
                 assert_eq!(renderer.upload_stats().static_uploads, 1);
                 assert_eq!(renderer.upload_stats().dynamic_uploads, 0);
+                assert_eq!(renderer.upload_stats().scene_maps, 1);
+                assert!(renderer.upload_stats().skipped_maps >= 1);
                 assert_eq!(geometry.static_revision(), revision);
                 assert_eq!((geometry.static_builds, geometry.dynamic_builds), (1, 0));
                 assert_eq!(renderer::Renderer::validation_errors(), 0);

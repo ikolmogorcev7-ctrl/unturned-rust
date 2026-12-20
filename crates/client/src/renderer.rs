@@ -457,6 +457,8 @@ pub struct DrawOutcome {
 #[derive(Clone, Copy, Default)]
 pub struct UploadStats {
     pub bytes: u64,
+    pub scene_maps: u64,
+    pub skipped_maps: u64,
     pub static_uploads: u64,
     pub dynamic_uploads: u64,
 }
@@ -2009,10 +2011,13 @@ impl Renderer {
                     .ok_or("No character installed")?
                     .upload_positions(frame, &checked_vp.ok_or("Missing checked character VP")?)?;
             }
-            if bytes > 0 {
+            // Static-only imports keep their vertex storage across frames
+            // and swapchain rebuilds. Map only if this command writes data.
+            if dynamic_bytes != 0 || (upload_static && static_bytes != 0) {
                 let mapped =
                     d.map_memory(self.memory, 0, bytes as u64, vk::MemoryMapFlags::empty())?;
-                if upload_static {
+                self.upload_stats.scene_maps += 1;
+                if upload_static && static_bytes != 0 {
                     ptr::copy_nonoverlapping(
                         static_vertices.as_ptr().cast::<u8>(),
                         mapped.cast::<u8>(),
@@ -2020,7 +2025,6 @@ impl Renderer {
                     );
                     self.upload_stats.bytes += static_bytes as u64;
                     self.upload_stats.static_uploads += 1;
-                    self.uploaded_static_revision = geometry.map(SceneGeometry::static_revision);
                 }
                 if dynamic_bytes != 0 {
                     ptr::copy_nonoverlapping(
@@ -2032,6 +2036,11 @@ impl Renderer {
                     self.upload_stats.dynamic_uploads += 1;
                 }
                 d.unmap_memory(self.memory);
+            } else if bytes != 0 {
+                self.upload_stats.skipped_maps += 1;
+            }
+            if upload_static {
+                self.uploaded_static_revision = geometry.map(SceneGeometry::static_revision);
             }
             d.reset_command_buffer(self.command, vk::CommandBufferResetFlags::empty())?;
             d.begin_command_buffer(self.command, &vk::CommandBufferBeginInfo::default())?;
