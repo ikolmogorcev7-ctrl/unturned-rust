@@ -93,3 +93,113 @@ fn local_ladder_clears_draw_and_pending_use_on_the_first_frame() {
         start += 12;
     }
 }
+
+// Host side reads only the numeric rules. On the other side, real local
+// presentation can run after a hand update but must not change its result.
+#[test]
+#[ignore = "local matching inventory and gameplay rules, no window or audio"]
+fn local_session_and_client_items_agree_every_tick() {
+    use native_engine::{
+        Simulator, World,
+        inventory::actor::{Control, Scenario},
+        simulation::{Command, Scene, Session},
+    };
+    let bytes = std::fs::read(std::env::var_os("NATIVE_GAMEPLAY_RULES").unwrap()).unwrap();
+    let rules = Scenario::load(&bytes).unwrap();
+    let mut session = Session::new(World::demo(42, 0), &rules).unwrap();
+    let sim = Simulator::new(1).unwrap();
+    let scene = Scene::default();
+    let id = session
+        .actor()
+        .state
+        .items()
+        .iter()
+        .find(|i| i.kind == 13 && i.place.is_some_and(|p| p.page == 2))
+        .unwrap()
+        .id;
+    let (mut client, mut view, _menu) = local::load_with_menu("inventory/inventory.json", 42);
+    let mut life = Life::default();
+    // The local profile can also allocate stationary world items. Rebuild
+    // these from the authored input, not from either revision counter. The
+    // tested consumption neither grants nor touches world instances, so the
+    // additions commute with the action. With no spawns this is an exact
+    // comparison of the two unmodified inventories.
+    #[derive(serde::Deserialize)]
+    struct Spawn {
+        kind: u16,
+        quality: Option<u8>,
+        fill_percent: u8,
+    }
+    #[derive(serde::Deserialize)]
+    struct Map {
+        spawns: Vec<Spawn>,
+    }
+    let dir = std::path::PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
+    let map: Map =
+        serde_json::from_slice(&std::fs::read(dir.join("inventory/ground.json")).unwrap()).unwrap();
+    let populated = |session: &Session| {
+        let mut expected = session.actor().state.clone();
+        for entry in &map.spawns {
+            if expected.definition(entry.kind).is_some() {
+                expected
+                    .spawn_ground(
+                        expected.revision(),
+                        entry.kind,
+                        entry.quality.expect("fixed-quality fixture"),
+                        entry.fill_percent,
+                    )
+                    .unwrap();
+            }
+        }
+        expected
+    };
+    assert_eq!(
+        client.active.as_deref().unwrap().0.state,
+        populated(&session)
+    );
+    let mut starts = 0;
+    let mut consumed = 0;
+    for tick in 1..=480 {
+        let control = (tick == 1).then(|| (session.snapshot().revision, Control::Activate(id)));
+        let primary = (60..=70).contains(&tick);
+        let host = session
+            .step(
+                &sim,
+                tick,
+                Command {
+                    primary,
+                    control,
+                    ..Default::default()
+                },
+                &scene,
+            )
+            .unwrap();
+        if tick == 1 {
+            client.active.as_deref_mut().unwrap().0.try_draw(id);
+        }
+        client.primary_button(primary, &life);
+        life.begin_tick(Default::default(), Default::default());
+        life.finish_tick(false, false, None);
+        let local = client.hands().unwrap().step(&mut life, tick, false, None);
+        assert_eq!(host.started, local.action.started, "start at {tick}");
+        assert_eq!(host.outcome, local.action.outcome, "completion at {tick}");
+        assert_eq!(host.equipment, local.equipment, "equipment at {tick}");
+        starts += usize::from(host.started);
+        consumed += usize::from(local.completed_consumption);
+        client
+            .present_inventory(tick, local, Some(&mut view))
+            .unwrap();
+        let panel = &client.active.as_deref().unwrap().0;
+        let snapshot = session.snapshot();
+        assert_eq!(snapshot.held, panel.in_hand, "selection at {tick}");
+        assert_eq!(
+            snapshot.using,
+            panel.using.as_ref().map(|u| u.id()),
+            "use at {tick}"
+        );
+        assert_eq!(snapshot.vitals, life.vitals(), "vitals at {tick}");
+        assert_eq!(populated(&session), panel.state, "inventory at {tick}");
+    }
+    assert_eq!((starts, consumed), (1, 1));
+    assert!(session.actor().state.item(id).is_none());
+}
