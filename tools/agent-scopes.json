@@ -33,6 +33,10 @@
         "crates/client/src/character_capture/held_parts/cache/tests.rs",
         "crates/client/src/character_capture/held_parts/load.rs",
         "crates/client/src/character_capture/held_parts.rs",
+        "crates/client/src/character_capture/held_parts/install.rs",
+        "crates/client/src/character_capture/held_parts/install/tests.rs",
+        "crates/client/src/character_capture/held_parts/cache/seed.rs",
+        "crates/client/src/character_capture/held_parts/cache/seed/tests.rs",
         "docs/agents/agent-2/content083/checks.json"
       ],
       "denied_paths": [
