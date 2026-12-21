@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import bounded_input
+from publish_directory import publish_files
 
 INVENTORY_LIMIT = 96 * 1024
 
@@ -107,10 +108,8 @@ def build(base, inventory_sha256, source, files_sha256, font, font_sha256, targe
     raw = encode(scene, 4 * 1024**2)
     info.update(ground_sha256=hashlib.sha256(raw).hexdigest(), distance_font_sha256=font_sha256)
     inventory = encode(info, INVENTORY_LIMIT)
-    target.mkdir(parents=True, exist_ok=False)
-    for name, blob in (("ground.rgba", tile), ("ground.json", raw), ("glyphs.r8", atlas),
-                       ("glyphs.json", metrics), ("inventory.json", inventory)):
-        (target / name).write_bytes(blob)
+    publish_files(target, {"ground.rgba": tile, "ground.json": raw, "glyphs.r8": atlas,
+                           "glyphs.json": metrics, "inventory.json": inventory})
     return hashlib.sha256(inventory).hexdigest()
 
 

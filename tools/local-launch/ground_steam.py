@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from item_world import checked, encode, indexed, INVENTORY_LIMIT
+from publish_directory import publish_files
 
 
 def markers(shapes, controls, recipes):
@@ -52,9 +53,7 @@ def build(base, inventory_sha256, controls, controls_sha256, target):
     inventory["ground_sha256"] = hashlib.sha256(payload).hexdigest()
     header = encode(inventory, INVENTORY_LIMIT)
     # Write only the replacement manifests into a new local directory.
-    target.mkdir(parents=True, exist_ok=False)
-    (target / "ground.json").write_bytes(payload)
-    (target / "inventory.json").write_bytes(header)
+    publish_files(target, {"ground.json": payload, "inventory.json": header})
     return hashlib.sha256(header).hexdigest()
 
 

@@ -8,6 +8,7 @@ import re
 from pathlib import Path
 
 from item_world import INVENTORY_LIMIT, checked, indexed
+from publish_directory import publish_files
 
 
 def box(row, layer, tag):
@@ -124,7 +125,6 @@ if __name__ == "__main__":
     parser.add_argument("overlay", type=Path)
     args = parser.parse_args()
     outputs = prepare(args.folder, args.source, args.sha256)
-    args.overlay.mkdir()
+    publish_files(args.overlay, outputs, parents=False)
     for name, blob in outputs.items():
-        (args.overlay / name).write_bytes(blob)
         print(name, len(blob), hashlib.sha256(blob).hexdigest())

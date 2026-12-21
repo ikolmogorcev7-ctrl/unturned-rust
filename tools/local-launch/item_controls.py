@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from item_world import checked, encode
+from publish_directory import publish_files
 
 SIDE = 512
 BOX = ("Box", "Box_Highlighted", "Box_Pressed")
@@ -150,10 +151,7 @@ def build(base, player_sha256, controls, controls_sha256, target, theme, craft=N
         add_craft(result, output, craft)
     raw = encode(result, 16384)
     player = encode({**profile, "style_sha256": digest(raw)}, 2048)
-    target.mkdir(parents=True, exist_ok=False)
-    (target / "atlas.rgba").write_bytes(output)
-    (target / "style.json").write_bytes(raw)
-    (target / "player.json").write_bytes(player)
+    publish_files(target, {"atlas.rgba": output, "style.json": raw, "player.json": player})
     return digest(player)
 
 

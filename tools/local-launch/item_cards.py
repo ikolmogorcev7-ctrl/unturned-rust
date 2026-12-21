@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from item_world import INVENTORY_LIMIT, checked, encode, indexed
+from publish_directory import publish_files
 
 
 def with_spacing(metrics, spacing):
@@ -105,9 +106,7 @@ def build(base, inventory_sha256, interface, interface_sha256, spacing, spacing_
     profile["distance_font_sha256"] = hashlib.sha256(metrics).hexdigest()
     raw = encode(profile, INVENTORY_LIMIT)
     # A two-file overlay. Preserve every other member of the verified kit.
-    target.mkdir(parents=True, exist_ok=False)
-    (target / "inventory.json").write_bytes(raw)
-    (target / "glyphs.json").write_bytes(metrics)
+    publish_files(target, {"inventory.json": raw, "glyphs.json": metrics})
     return hashlib.sha256(raw).hexdigest()
 
 

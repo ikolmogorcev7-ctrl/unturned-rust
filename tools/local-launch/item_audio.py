@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from bounded_input import checked
+from publish_directory import publish_files
 
 
 def unique(entries, key):
@@ -66,9 +67,7 @@ def build(source, events_sha256, target):
     payload = json.dumps(result, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()
     if len(payload) > 256 * 1024:
         raise ValueError("manifest too large")
-    target.mkdir(parents=True, exist_ok=False)
-    (target / "interactions.pcm").write_bytes(pcm)
-    (target / "interactions.json").write_bytes(payload)
+    publish_files(target, {"interactions.pcm": pcm, "interactions.json": payload})
     return hashlib.sha256(payload).hexdigest()
 
 
