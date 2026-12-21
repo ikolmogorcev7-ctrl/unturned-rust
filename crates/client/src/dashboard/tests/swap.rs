@@ -3,7 +3,10 @@ use super::*;
 #[test]
 fn exchange_keeps_inventory_open_and_stows_either_selected_item() {
     for held in [None, Some(1), Some(2)] {
-        let mut p = panel();
+        let mut p = panel_with(|items| {
+            items[0].details.usable = true;
+            items[1].details.usable = true;
+        });
         assert!(p.actor.inventory.bind_slot(0, Some(1)));
         assert!(p.actor.inventory.bind_slot(1, Some(2)));
         p.actor.inventory.fixture_select(held);
@@ -35,7 +38,10 @@ fn exchange_keeps_inventory_open_and_stows_either_selected_item() {
 
 #[test]
 fn shortcut_follows_the_cell_through_rotation_but_not_a_drag_to_empty_space() {
-    let mut p = panel();
+    let mut p = panel_with(|items| {
+        items[0].details.usable = true;
+        items[1].details.usable = true;
+    });
     assert!(p.actor.inventory.bind_slot(0, Some(2)));
     click(&mut p, 615., 175.);
     p.key(KeyR, None, false);
@@ -50,7 +56,10 @@ fn shortcut_follows_the_cell_through_rotation_but_not_a_drag_to_empty_space() {
 
 #[test]
 fn identical_kinds_preserve_bound_addresses_and_unrelated_selection() {
-    let mut p = panel();
+    let mut p = panel_with(|items| {
+        items[0].details.usable = true;
+        items[1].details.usable = true;
+    });
     let copy = p
         .actor
         .inventory

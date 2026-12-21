@@ -102,6 +102,15 @@ mod tests {
     }
 
     #[test]
+    fn first_sample_adopts_saved_intent_even_if_pose_differs() {
+        use PlayerStance::{Crouch, Prone, Stand};
+        for (actual, desired) in [(Crouch, Crouch), (Prone, Prone), (Crouch, Stand)] {
+            let mut controls = StanceControls::default();
+            controls.adopt(desired);
+            assert_eq!(sample(&mut controls, actual), desired);
+        }
+    }
+    #[test]
     fn toggles_use_intent_even_when_geometry_has_blocked_growth() {
         let mut controls = StanceControls::default();
         controls.key_event(StanceKey::Crouch, true, Duration::ZERO);

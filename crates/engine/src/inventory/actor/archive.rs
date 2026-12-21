@@ -50,12 +50,6 @@ impl Actor {
                 .selection
                 .valid_at(tick, kit.revision.saturating_sub(kit.projection))
             || kit.binding.is_some_and(|a| a.0 > tick || a.1 >= 8)
-            || kit.using.as_ref().is_some_and(|a| {
-                a.finish_frame()
-                    > life
-                        .input_frame()
-                        .saturating_add(Life::use_frames(super::rules::MAX_TICKS))
-            })
         {
             return Err(InvalidData);
         }
@@ -117,7 +111,7 @@ impl Actor {
         }
         if let Some(active) = &kit.using {
             let item = self.view.state.item(active.id()).ok_or(InvalidData)?;
-            if item.kind != active.kind() || self.held() != Some(active.id()) {
+            if item.kind != active.kind() || self.equipped_target() != Some(active.id()) {
                 return Err(InvalidData);
             }
             let action = self
@@ -125,11 +119,17 @@ impl Actor {
                 .get(item.kind)
                 .and_then(|r| r.action)
                 .ok_or(InvalidData)?;
-            match (action, active.completion()) {
-                (ItemAction::Consume { effect, reward, .. }, Completion::Consume(a, b))
-                    if (effect, reward) == (*a, *b) => {}
-                (ItemAction::Flask { .. }, Completion::Transfer) => (),
-                (ItemAction::Flask { .. }, Completion::Drink(effect)) => {
+            let ticks = match (action, active.completion()) {
+                (
+                    ItemAction::Consume {
+                        effect,
+                        reward,
+                        ticks,
+                    },
+                    Completion::Consume(a, b),
+                ) if (effect, reward) == (*a, *b) => ticks,
+                (ItemAction::Flask { transfer, .. }, Completion::Transfer) => transfer,
+                (ItemAction::Flask { drink, .. }, Completion::Drink(effect)) => {
                     let value = self
                         .view
                         .state
@@ -143,8 +143,15 @@ impl Actor {
                     {
                         return Err(InvalidData);
                     }
+                    drink
                 }
                 _ => return Err(InvalidData),
+            };
+            let now = life.input_frame();
+            if active.finish_frame() <= now
+                || active.finish_frame() > now.saturating_add(Life::use_frames(ticks))
+            {
+                return Err(InvalidData);
             }
         }
         self.view.using = kit.using;

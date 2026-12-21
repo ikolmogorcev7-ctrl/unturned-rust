@@ -65,7 +65,11 @@ impl Plan {
                         )));
                     }
                 }
-                if slot.map(location).transpose()?.as_ref() != Some(&key) {
+                let authorized = match slot {
+                    Some(input) if location(input)? == key => same_file::is_same_file(input, path)?,
+                    _ => false,
+                };
+                if !authorized {
                     return Err(io::Error::other(format!(
                         "refusing to overwrite an unrelated file {}",
                         path.display()

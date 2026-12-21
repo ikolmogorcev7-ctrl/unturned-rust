@@ -194,4 +194,113 @@ mod tests {
             }
         }
     }
+
+    #[test]
+    fn late_drop_round_trip_preserves_physical_ownership() {
+        use native_engine::ground::{GroundAction, GroundRequest};
+        let sim = Simulator::new(1).unwrap();
+        let d = tempfile::tempdir().unwrap();
+        for physical in [false, true] {
+            let mut profile: serde_json::Value =
+                serde_json::from_slice(include_bytes!("../tests/fixtures/rules.json")).unwrap();
+            if physical {
+                profile["catalog"][0]["ground"] = serde_json::json!({"half":[0.18,0.18,0.18],"center":[0,0.18,0],"height":0.18,"pivot":[0,0,0]});
+            }
+            let rules = serde_json::to_vec(&profile).unwrap();
+            let (mut original, _) = open(None, false, &rules, &sim, None).unwrap();
+            let file = d.path().join(physical.to_string());
+            let mut writer = Writer::default();
+            let scene = Scene::default();
+            original.step(&sim, 1, Command::default(), &scene).unwrap();
+            let command = Command {
+                ground: Some(GroundRequest {
+                    id: 1,
+                    revision: 0,
+                    action: GroundAction::Drop,
+                }),
+                ..Default::default()
+            };
+            original.step(&sim, 2, command, &scene).unwrap();
+            assert_eq!(original.actor().state.ground_item(1).is_some(), physical);
+            submit(
+                &mut writer,
+                file.clone(),
+                &original,
+                Sha256::digest(&rules).into(),
+                None,
+            )
+            .unwrap();
+            writer.finish().unwrap();
+            let (mut game, _) = open(Some(&file), true, &rules, &sim, None).unwrap();
+            for tick in 3..120 {
+                game.step(&sim, tick, Command::default(), &scene).unwrap();
+                original
+                    .step(&sim, tick, Command::default(), &scene)
+                    .unwrap();
+                assert_eq!(game.snapshot(), original.snapshot());
+                assert_eq!(game.actor().state, original.actor().state);
+            }
+        }
+    }
+
+    #[test]
+    fn mid_use_restores_once_and_invalid_deadlines_fail_even_with_valid_digest() {
+        let rules = include_bytes!("../tests/fixtures/rules.json");
+        let sim = Simulator::new(1).unwrap();
+        let scene = Scene::default();
+        let (mut original, _) = open(None, false, rules, &sim, None).unwrap();
+        let mut tick = 0;
+        while original.snapshot().using.is_none() {
+            tick += 1;
+            assert!(tick < 100);
+            let cmd = Command {
+                slot: (tick == 1).then_some(2),
+                primary: tick > 9,
+                ..Default::default()
+            };
+            original.step(&sim, tick, cmd, &scene).unwrap();
+        }
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("active");
+        let mut writer = Writer::default();
+        submit(
+            &mut writer,
+            file.clone(),
+            &original,
+            Sha256::digest(rules).into(),
+            None,
+        )
+        .unwrap();
+        writer.finish().unwrap();
+        let (mut game, _) = open(Some(&file), true, rules, &sim, None).unwrap();
+        let mut transitions = 0;
+        for t in tick + 1..tick + 60 {
+            let active = game.snapshot().using;
+            for g in [&mut original, &mut game] {
+                g.step(&sim, t, Command::default(), &scene).unwrap();
+            }
+            assert_eq!(game.snapshot(), original.snapshot());
+            assert_eq!(game.actor().state, original.actor().state);
+            transitions += u32::from(active.is_some() && game.snapshot().using.is_none());
+        }
+        assert_eq!(transitions, 1);
+        assert!(game.actor().state.item(1).is_none());
+        let doc: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let now = doc["session"]["state"]["life"]["frame"].as_u64().unwrap();
+        for invalid in [
+            now - 1,
+            now,
+            now + native_engine::life::Life::use_frames(12) + 1,
+        ] {
+            let mut broken = doc.clone();
+            *broken
+                .pointer_mut("/session/state/kit/using/finish_frame")
+                .unwrap() = invalid.into();
+            let mut archive: File = serde_json::from_value(broken).unwrap();
+            archive.sha256 = archive.session.digest().unwrap();
+            std::fs::write(&file, serde_json::to_vec(&archive).unwrap()).unwrap();
+            assert!(open(Some(&file), true, rules, &sim, None).is_err());
+        }
+    }
 }

@@ -383,3 +383,62 @@ fn sandbox_preserves_stance_intent_life_and_view_without_a_window() {
     assert_eq!(saved.life.vitals().health, 83);
     assert_eq!((saved.yaw, saved.pitch), (0.72, -0.22));
 }
+
+#[test]
+fn restored_first_tick_keeps_crouch_prone_or_blocked_stand_intent() {
+    use native_engine::{Aabb, Player, PlayerStance as Stance, World};
+    use native_host::save::{LocalPlayer, Writer, load_local};
+    let d = tempfile::tempdir().unwrap();
+    for (i, (pose, desired)) in [
+        (Stance::Crouch, Stance::Crouch),
+        (Stance::Prone, Stance::Prone),
+        (Stance::Crouch, Stance::Stand),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let file = d.path().join(i.to_string());
+        let mut writer = Writer::default();
+        let mut world = World::demo(42, 0);
+        world.obstacles.clear();
+        let local = LocalPlayer {
+            player: Player::spawn([0.; 3]),
+            desired: pose,
+            life: Default::default(),
+            gestures: Default::default(),
+            yaw: 0.,
+            pitch: 0.,
+        };
+        writer.submit_local(file.clone(), world, local).unwrap();
+        writer.finish().unwrap();
+        let step = |path: &std::path::Path, ticks: &str| {
+            successful_report(
+                client()
+                    .args(["--headless", "--ticks", ticks, "--load"])
+                    .arg(path)
+                    .arg("--save")
+                    .arg(path)
+                    .output()
+                    .unwrap(),
+            );
+        };
+        step(&file, "48");
+        let (mut world, local) = load_local(&file).unwrap();
+        let mut local = local.unwrap();
+        assert_eq!(local.player.stance(), pose);
+        local.desired = desired;
+        if desired == Stance::Stand {
+            world.obstacles.push(Aabb {
+                min: [-2., local.player.height() + 0.1, -2.],
+                max: [2., 3., 2.],
+            });
+        }
+        let next = file.with_extension("resume");
+        writer.submit_local(next.clone(), world, local).unwrap();
+        writer.finish().unwrap();
+        step(&next, "1");
+        let after = load_local(&next).unwrap().1.unwrap();
+        assert_eq!(after.player.stance(), pose);
+        assert_eq!(after.desired, desired);
+    }
+}

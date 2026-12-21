@@ -126,10 +126,26 @@ impl Loose {
         // Never skip the baseline or delay a drop/removal. Per-seat and
         // independent of how many snapshots are read in this tick.
         let priority = self.changed_id.or_else(|| {
-            if self.bodies.len() <= 60 || !tick.is_multiple_of(15) {
+            if self.bodies.len() <= 60 || !matches!(tick % 15, 0 | 7) {
                 return None;
             }
+            // Interleave nearest updates with a full round-robin of the
+            // local neighbourhood. Cell and within-cell order are stable.
+            // Neither pass queues every item or scans the global map.
             const COUNT: usize = 8;
+            if tick % 15 == 7 {
+                let local = || {
+                    self.bodies
+                        .candidates(feet)
+                        .filter(|b| b.pivot.distance_squared(feet) <= 16. * 16.)
+                };
+                let n = local().count();
+                if n <= COUNT {
+                    return None;
+                }
+                let id = local().nth(((tick / 15) % n as u64) as usize)?.id;
+                return (id != self.cursor).then_some(id);
+            }
             let mut nearest = [(f32::INFINITY, 0); COUNT];
             let mut n = 0;
             for body in self.bodies.candidates(feet) {
@@ -260,10 +276,10 @@ mod tests {
         let mut p = profile();
         let mut far = p["spawns"][0].clone();
         far["position"] = json!([100., 0., 0.]);
-        let mut many = vec![far; 992];
-        for i in 0..8 {
+        let mut many = vec![far; 988];
+        for i in 0..12 {
             let mut item = p["spawns"][0].clone();
-            item["position"] = json!([0., 0., -(9 - i)]);
+            item["position"] = json!([0., 0., -(13 - i)]);
             many.push(item);
         }
         p["spawns"] = json!(many);
@@ -275,10 +291,10 @@ mod tests {
         for t in 0..2000 {
             g.world.tick = t;
             let burst = g.snapshot().ground.unwrap();
-            if t % 1000 != 0 || t >= 1000 {
+            if (t % 1000 != 0 && t != 7) || t >= 1000 {
                 seen.insert(burst.sample.unwrap().id);
                 if let Some((id, Some(_))) = burst.change
-                    && id > 992
+                    && id > 988
                 {
                     if t <= 240 {
                         near.insert(id);
@@ -295,7 +311,7 @@ mod tests {
             g.loose.advance();
         }
         assert_eq!(earliest, Some(15));
-        assert_eq!(near.len(), 8);
+        assert_eq!(near.len(), 12);
         assert_eq!(seen.len(), 1000);
     }
     #[test]

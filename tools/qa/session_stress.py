@@ -12,6 +12,9 @@ import tempfile
 import time
 
 
+WIRE_VERSION = 2
+
+
 def profile(n):
     def spawn(i):
         # The first item is within reach. Other items fall outside the pickup volume.
@@ -45,7 +48,7 @@ def loopback(command, journal):
                         packet, sender = peer.recvfrom(1500)
                         assert len(packet) <= 1200 and sender == server
                         frame = json.loads(packet)
-                        assert frame["version"] == 1
+                        assert frame["version"] == WIRE_VERSION
                         if frame["snapshot"]["tick"] >= min_tick:
                             return frame["snapshot"]
 
@@ -61,7 +64,7 @@ def loopback(command, journal):
                     before = state["revision"]
                     tick = state["tick"] + 5
                     ground = dict(id=item["id"], revision=revision+rev, action=action)
-                    data = json.dumps(dict(version=1, tick=tick, command=dict(ground=ground))).encode()
+                    data = json.dumps(dict(version=WIRE_VERSION, tick=tick, command=dict(ground=ground))).encode()
                     for _ in range(2):
                         peer.sendto(data, server)
                     state = receive(tick)
@@ -108,7 +111,7 @@ def competition(command, players=8):
                 data, source = peers[i].recvfrom(1500)
                 assert len(data) <= 1200 and source == addresses[i]
                 doc = json.loads(data)
-                assert doc["version"] == 1
+                assert doc["version"] == WIRE_VERSION
                 if doc["snapshot"]["tick"] >= minimum:
                     return doc["snapshot"]
 
@@ -128,7 +131,7 @@ def competition(command, players=8):
                         if action == "nearby" and winner and i != winner:
                             continue
                         ground = dict(id=item["id"], revision=revision[i], action=action)
-                        data = json.dumps(dict(version=1, tick=tick, command=dict(ground=ground))).encode()
+                        data = json.dumps(dict(version=WIRE_VERSION, tick=tick, command=dict(ground=ground))).encode()
                         for _ in range(2):
                             peers[i].sendto(data, addresses[i])
                     packets.append(data)

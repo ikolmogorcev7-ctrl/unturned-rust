@@ -22,3 +22,23 @@ fn rules_survive_even_when_given_as_a_hard_link() {
         }
     }
 }
+
+#[test]
+fn different_files_with_equal_uppercase_names_are_never_the_same_slot() {
+    let dir = tempfile::tempdir().unwrap();
+    let first = dir.path().join("Stra\u{df}e.json");
+    let other = dir.path().join("STRASSE.json");
+    fs::write(&first, b"loaded").unwrap();
+    if other.exists() {
+        return;
+    } // A file system may fold both names.
+    fs::write(&other, b"unrelated").unwrap();
+    assert_eq!(
+        first.to_str().unwrap().to_uppercase(),
+        other.to_str().unwrap().to_uppercase()
+    );
+    let mut plan = native_host::outputs::Plan::default();
+    assert!(plan.check(Some(&other), Some(&first), &[]).is_err());
+    assert_eq!(fs::read(first).unwrap(), b"loaded");
+    assert_eq!(fs::read(other).unwrap(), b"unrelated");
+}

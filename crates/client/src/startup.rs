@@ -4,7 +4,9 @@ use super::*;
 pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
     let mut plan = native_host::outputs::Plan::default();
-    for path in [&args.report, &args.capture, &args.character_png] {
+    // Exclusive character captures use artifact::stage and publish with
+    // no replacement after validating the cache and the simple PNG name.
+    for path in [&args.report, &args.capture] {
         plan.check(path.as_deref(), None, &[])?;
     }
     plan.check(

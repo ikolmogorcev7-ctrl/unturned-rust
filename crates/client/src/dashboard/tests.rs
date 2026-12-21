@@ -605,7 +605,9 @@ fn card_is_clamped_and_action_buttons_do_not_overlap_the_text() {
 
 #[test]
 fn fill_message_expires_without_stowing_or_restarting_on_inventory_changes() {
-    let mut p = panel();
+    let mut p = panel_with(|items| {
+        items[1].details.usable = true;
+    });
     p.catalog.get_mut(&22).unwrap().details.fill_label = Some("Fuel".into());
     p.set_mode(Mode::Closed);
     let now = Instant::now();
@@ -631,7 +633,10 @@ fn fill_message_expires_without_stowing_or_restarting_on_inventory_changes() {
 
 #[test]
 fn each_fill_item_gets_its_own_message_and_switching_cancels_the_old_one() {
-    let mut p = panel();
+    let mut p = panel_with(|items| {
+        items[1].details.usable = true;
+        items[0].details.usable = true;
+    });
     p.catalog.get_mut(&21).unwrap().details.fill_label = Some("Water".into());
     let now = Instant::now();
     for id in [Some(1), Some(2), Some(1), None] {
@@ -937,9 +942,10 @@ fn scrolling_and_placement_reach_ground_rows_past_u16() {
 
 #[test]
 fn shortcuts_resolve_instances_and_quality_survives_moves() {
-    let mut p = panel();
+    let mut p = panel_with(|items| {
+        items[1].details.usable = true;
+    });
     let e = p.catalog.get_mut(&22).unwrap();
-    e.details.usable = true;
     e.details.show_quality = Some(true);
     assert!(p.actor.inventory.bind_slot(0, Some(2)));
     p.set_mode(Mode::Closed);
@@ -1383,7 +1389,9 @@ fn sounds_track_drag_edges_even_on_cancel_but_ignore_repeat_and_release() {
 
 #[test]
 fn clothing_sound_follows_actual_change_and_equip_is_not_replayed() {
-    let mut p = panel();
+    let mut p = panel_with(|items| {
+        items[1].details.usable = true;
+    });
     p.apply(0, Action::Remove(3));
     assert!(p.sounds.events.is_empty());
     p.apply(p.state.revision(), Action::Wear(3));

@@ -56,14 +56,14 @@ impl Peer {
         sent
     }
     pub fn report(&self, seat: usize, inbox: &Inbox) {
+        eprintln!("{}", self.diagnostics(seat, inbox));
+    }
+    fn diagnostics(&self, seat: usize, inbox: &Inbox) -> serde_json::Value {
         let s = &self.losses;
-        eprintln!(
-            "{}",
-            serde_json::json!({"event":"udp_input","seat":seat,"reception":inbox.1,
+        serde_json::json!({"event":"udp_input","seat":seat,"reception":inbox.1,
             "input_overflow":s.input_full.load(Relaxed),"malformed":s.malformed.load(Relaxed),
             "publish_busy":s.publish_busy.load(Relaxed),"send_loss":s.send_loss.load(Relaxed),
             "socket_errors":s.socket_errors.load(Relaxed),"on_missing":"neutral"})
-        );
     }
 }
 
@@ -200,16 +200,12 @@ async fn serve(
                 if let Some(n) = last {
                     let bytes = n?;
                     // Wait for socket readiness once, bounded even if the peer stalls.
-                    if let Ok(result) = tokio::time::timeout(
-                        Duration::from_millis(100),
+                    final_send(
                         socket.send(&outgoing[..bytes]),
+                        &losses,
+                        Duration::from_millis(100),
                     )
-                    .await
-                    {
-                        check_send(result, &losses)?;
-                    } else {
-                        losses.send_loss.fetch_add(1, Relaxed);
-                    }
+                    .await?;
                 }
                 return Ok(());
             }
@@ -247,6 +243,19 @@ async fn serve(
     }
 }
 
+async fn final_send(
+    send: impl std::future::Future<Output = io::Result<usize>>,
+    losses: &Losses,
+    limit: Duration,
+) -> io::Result<()> {
+    match tokio::time::timeout(limit, send).await {
+        Ok(result) => check_send(result, losses),
+        Err(_) => {
+            losses.send_loss.fetch_add(1, Relaxed);
+            Ok(())
+        }
+    }
+}
 fn check_send(result: io::Result<usize>, losses: &Losses) -> io::Result<()> {
     match result {
         Ok(_) => Ok(()),
@@ -283,6 +292,33 @@ mod tests {
             using: None,
             gesture: None,
             revision: 0,
+        }
+    }
+    #[test]
+    fn final_timeout_counts_once_in_the_same_report_as_a_network_loss() {
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        let mut endpoint = Udp::spawn(
+            "127.0.0.1:0".parse().unwrap(),
+            socket.local_addr().unwrap(),
+            &snapshot(),
+        )
+        .unwrap();
+        endpoint.finish().unwrap();
+        let peer = &endpoint.peers()[0];
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .enable_time()
+            .build()
+            .unwrap();
+        rt.block_on(final_send(
+            std::future::pending(),
+            &peer.losses,
+            Duration::ZERO,
+        ))
+        .unwrap();
+        for _ in 0..2 {
+            let report = peer.diagnostics(0, &Inbox::default());
+            assert_eq!(report["send_loss"], 1);
+            assert_eq!(report["socket_errors"], 0);
         }
     }
     #[test]

@@ -359,3 +359,70 @@ fn invalid_rule_and_reward_point_to_their_definition() {
         assert!(msg.contains("catalog[0]") && msg.contains("1931"), "{msg}");
     }
 }
+
+#[test]
+fn diagnostics_retain_the_input_order_for_catalog_instances_and_shortcuts() {
+    for (pointer, value, context) in [
+        (
+            "/catalog/1/definition/size",
+            json!([0, 1]),
+            "catalog[1] id=1930",
+        ),
+        ("/items/1/place/cell", json!([0, 0]), "items[1] id=2"),
+        ("/shortcuts/2", json!(1), "shortcuts[2] id=1"),
+    ] {
+        let mut v = source();
+        *v.pointer_mut(pointer).unwrap() = value;
+        let err = Scenario::load_detailed(&serde_json::to_vec(&v).unwrap())
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(err.contains(context), "{err}");
+    }
+}
+#[test]
+fn cannot_mix_rules_with_other_inventory_definitions() {
+    let state = load(source()).unwrap().spawn().unwrap().into_state();
+    let mut other = source();
+    other["catalog"][1]["definition"]["size"] = json!([1, 1]);
+    assert!(matches!(
+        Actor::new(state, load(other).unwrap().rules),
+        Err(Reject::InvalidData)
+    ));
+}
+
+#[test]
+fn restored_flask_uses_its_own_deadline_and_requires_the_selected_instance() {
+    use crate::inventory::use_action::{Completion, Use};
+    let scenario = load(source()).unwrap();
+    let mut actor = scenario.spawn().unwrap();
+    let life = Life::default();
+    let item = actor.state.item(2).unwrap();
+    actor.quick.selected = Some(2);
+    actor.in_hand = Some(2);
+    let mut water = WaterKind::Clean;
+    for (completion, ticks) in [
+        (Completion::Transfer, 78),
+        (Completion::Drink(water.take_drink(35).unwrap()), 138),
+    ] {
+        actor.view.using = Some(Use::new(item, 0, ticks, completion));
+        let data = serde_json::to_value(actor.freeze()).unwrap();
+        let resume = |v: Value| {
+            scenario
+                .spawn()
+                .unwrap()
+                .restore(serde_json::from_value(v).unwrap(), 0, &life)
+        };
+        assert!(resume(data.clone()).is_ok());
+        for (field, val) in [
+            ("/using/finish_frame", json!(0)),
+            ("/using/finish_frame", json!(Life::use_frames(ticks) + 1)),
+            ("/quick/selected", json!(1)),
+            ("/in_hand", json!(1)),
+        ] {
+            let mut bad = data.clone();
+            *bad.pointer_mut(field).unwrap() = val;
+            assert_eq!(resume(bad), Err(Reject::InvalidData), "{field}");
+        }
+    }
+}

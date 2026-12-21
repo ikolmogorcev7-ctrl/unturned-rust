@@ -285,7 +285,7 @@ fn card_press_cannot_trigger_another_action_or_click_through() {
 
 #[test]
 fn hands_and_nearby_headers_follow_equipment_readiness() {
-    let mut p = panel();
+    let mut p = panel_with(|items| items[1].details.usable = true);
     p.actor.inventory.fixture_hand(Some(2));
     p.actor.inventory.fixture_select(Some(2));
     click(&mut p, 560., 110.);

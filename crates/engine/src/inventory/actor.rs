@@ -122,10 +122,17 @@ impl Actor {
     pub fn rules(&self) -> &Rules {
         &self.rules
     }
-    pub fn new(state: Inventory, rules: Rules) -> Self {
+    pub fn new(state: Inventory, rules: Rules) -> Result<Self, Reject> {
+        if state.definitions.len() != rules.entries().len()
+            || rules
+                .entries()
+                .any(|r| state.definition(r.definition.id) != Some(r.definition))
+        {
+            return Err(Reject::InvalidData);
+        }
         let mut quick = QuickSlots::default();
         quick.reconcile(&state);
-        Self {
+        Ok(Self {
             binding: None,
             rules,
             quick,
@@ -139,7 +146,7 @@ impl Actor {
                 using: None,
             },
             selection: Selection::default(),
-        }
+        })
     }
 
     pub fn set_climbing(&mut self, climbing: bool) -> bool {
@@ -151,7 +158,9 @@ impl Actor {
         !self.view.climbing && self.view.using.is_none()
     }
     pub fn hands_busy(&self) -> bool {
-        self.selected().is_some() || self.held().is_some()
+        // A released item is immediately ineligible for actions. The hands
+        // remain reserved until the next equipment step acknowledges release.
+        self.selected().is_some() || self.in_hand.is_some()
     }
     pub fn blocked_by_use(&self, action: Action) -> bool {
         self.view
@@ -338,7 +347,7 @@ impl Actor {
         self.held().filter(|id| self.selected() == Some(*id))
     }
 
-    pub fn treatment(&self, frame: u64, rule: ItemAction) -> Option<Use> {
+    pub fn treatment(&self, frame: u64) -> Option<Use> {
         if self.view.changing || !self.can_select() {
             return None;
         }
@@ -347,7 +356,7 @@ impl Actor {
             ticks,
             effect,
             reward,
-        } = rule
+        } = self.rules.get(item.kind)?.action?
         else {
             return None;
         };
@@ -365,7 +374,6 @@ impl Actor {
     /// None means rejected. An empty primary press succeeds without starting an action.
     pub fn try_flask(
         &mut self,
-        rule: ItemAction,
         button: Button,
         hit: Option<Hit<'_>>,
         life: &Life,
@@ -374,7 +382,7 @@ impl Actor {
             return None;
         }
         let item = self.view.state.item(self.equipped_target()?)?;
-        let ItemAction::Flask { drink, transfer } = rule else {
+        let ItemAction::Flask { drink, transfer } = self.rules.get(item.kind)?.action? else {
             return None;
         };
         if drink == 0 || transfer == 0 {

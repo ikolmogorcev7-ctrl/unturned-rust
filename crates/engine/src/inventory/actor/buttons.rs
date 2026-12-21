@@ -127,23 +127,21 @@ impl Buttons {
                 match action {
                     ItemAction::Flask { .. } => {
                         if primary
-                            && let Some(result) =
-                                actor.try_flask(action, Button::Primary, hit(), life)
+                            && let Some(result) = actor.try_flask(Button::Primary, hit(), life)
                         {
                             water = result;
                             self.primary_latched = self.held && input_enabled;
                         }
                         if secondary
                             && actor.using.is_none()
-                            && let Some(result) =
-                                actor.try_flask(action, Button::Secondary, hit(), life)
+                            && let Some(result) = actor.try_flask(Button::Secondary, hit(), life)
                         {
                             water = result;
                             self.secondary_latched = self.secondary_held && input_enabled;
                         }
                     }
                     ItemAction::Consume { .. } if primary => {
-                        actor.view.using = actor.treatment(life.input_frame(), action);
+                        actor.view.using = actor.treatment(life.input_frame());
                     }
                     _ => {}
                 }

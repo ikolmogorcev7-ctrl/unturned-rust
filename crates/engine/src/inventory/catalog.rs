@@ -16,42 +16,49 @@ impl InventoryCatalog {
         nearby: Grid,
         definitions: impl IntoIterator<Item = Definition>,
     ) -> Result<Self, Reject> {
+        Self::new_indexed(hands, nearby, definitions).map_err(|(_, reason)| reason)
+    }
+    pub(super) fn new_indexed(
+        hands: Grid,
+        nearby: Grid,
+        definitions: impl IntoIterator<Item = Definition>,
+    ) -> Result<Self, (Option<usize>, Reject)> {
         use Reject::InvalidData;
         if hands.page == nearby.page || !valid_size(hands.size) || !valid_size(nearby.size) {
-            return Err(InvalidData);
+            return Err((None, InvalidData));
         }
         let mut by_id = BTreeMap::new();
         let mut weapon_pages = false;
         let mut pages = std::collections::BTreeSet::from([hands.page, nearby.page]);
-        for def in definitions {
+        for (index, def) in definitions.into_iter().enumerate() {
             if def.id == 0
                 || !valid_size(def.size)
                 || (def.initial_state != InitialState::Empty && !def.can_return())
                 || by_id.insert(def.id, def).is_some()
             {
-                return Err(InvalidData);
+                return Err((Some(index), InvalidData));
             }
             if def.flask.is_some() && (def.storage.is_some() || def.slot != Slot::None) {
-                return Err(InvalidData);
+                return Err((Some(index), InvalidData));
             }
             if def.slot != Slot::None {
                 if def.storage.is_some() {
-                    return Err(InvalidData);
+                    return Err((Some(index), InvalidData));
                 }
                 weapon_pages = true;
             }
             if let Some(grid) = def.storage {
                 if !valid_size(grid.size) || [hands.page, nearby.page].contains(&grid.page) {
-                    return Err(InvalidData);
+                    return Err((Some(index), InvalidData));
                 }
                 pages.insert(grid.page);
             }
         }
         if weapon_pages && (!pages.insert(0) || !pages.insert(1)) {
-            return Err(InvalidData);
+            return Err((None, InvalidData));
         }
         if pages.len() > MAX_PAGES {
-            return Err(InvalidData);
+            return Err((None, InvalidData));
         }
         Ok(Self {
             hands,
@@ -62,9 +69,16 @@ impl InventoryCatalog {
     }
 
     pub fn instantiate(&self, items: Vec<Item>) -> Result<Inventory, Reject> {
+        self.instantiate_indexed(items)
+            .map_err(|(_, reason)| reason)
+    }
+    pub(super) fn instantiate_indexed(
+        &self,
+        items: Vec<Item>,
+    ) -> Result<Inventory, (usize, Reject)> {
         use Reject::InvalidData;
         if items.len() > MAX_ITEMS {
-            return Err(InvalidData);
+            return Err((MAX_ITEMS, InvalidData));
         }
         let mut this = Inventory {
             hands: self.hands,
@@ -79,34 +93,37 @@ impl InventoryCatalog {
             next_id: 1,
         };
         // Resolve worn containers before any contents, regardless of record order.
-        for item in items
+        for (index, item) in items
             .iter()
-            .filter(|i| i.place.is_none())
-            .chain(items.iter().filter(|i| i.place.is_some()))
+            .enumerate()
+            .filter(|(_, i)| i.place.is_none())
+            .chain(items.iter().enumerate().filter(|(_, i)| i.place.is_some()))
         {
             if item.id == 0
                 || item.quality > 100
                 || item.fill_percent > 100
                 || this.item(item.id).is_some()
             {
-                return Err(InvalidData);
+                return Err((index, InvalidData));
             }
             let def = this
                 .definition(item.kind)
-                .ok_or(Reject::UnknownDefinition)?;
+                .ok_or((index, Reject::UnknownDefinition))?;
             if item.water != WaterKind::Empty && def.flask.is_none() {
-                return Err(InvalidData);
+                return Err((index, InvalidData));
             }
             if let Some(p) = item.place {
-                this.check(None, def, p)?;
+                this.check(None, def, p).map_err(|reason| (index, reason))?;
             } else {
-                let grid = def.storage.ok_or(Reject::NotWearable)?;
+                let grid = def.storage.ok_or((index, Reject::NotWearable))?;
                 if this.grid(grid.page).is_some() {
-                    return Err(Reject::Occupied);
+                    return Err((index, Reject::Occupied));
                 }
             }
             this.items.push(*item);
-            this.next_id = this.next_id.max(item.id.checked_add(1).ok_or(InvalidData)?);
+            this.next_id = this
+                .next_id
+                .max(item.id.checked_add(1).ok_or((index, InvalidData))?);
         }
         Ok(this)
     }

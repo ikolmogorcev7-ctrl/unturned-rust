@@ -174,6 +174,12 @@ pub enum RuleLoadError {
     },
 }
 impl RuleLoadError {
+    fn reason(&self) -> Reject {
+        match self {
+            Self::Invalid { reason, .. } => *reason,
+            Self::Json(_) => Reject::InvalidData,
+        }
+    }
     fn invalid(section: &'static str) -> Self {
         Self::Invalid {
             section,
@@ -231,10 +237,7 @@ pub struct Scenario {
 }
 impl Scenario {
     pub fn load(bytes: &[u8]) -> Result<Self, Reject> {
-        Self::load_detailed(bytes).map_err(|e| match e {
-            RuleLoadError::Invalid { reason, .. } => reason,
-            RuleLoadError::Json(_) => Reject::InvalidData,
-        })
+        Self::load_detailed(bytes).map_err(|e| e.reason())
     }
     pub fn load_detailed(bytes: &[u8]) -> Result<Self, RuleLoadError> {
         use RuleLoadError as ErrAt;
@@ -311,9 +314,17 @@ impl Scenario {
             }
             rules.gestures = Some(gestures.into());
         }
-        let catalog =
-            InventoryCatalog::new(raw.hands, raw.nearby, rules.entries().map(|r| r.definition))
-                .map_err(|_| ErrAt::invalid("catalog layout"))?;
+        let catalog = InventoryCatalog::new_indexed(
+            raw.hands,
+            raw.nearby,
+            raw.catalog.iter().map(|r| r.definition),
+        )
+        .map_err(|(index, reason)| ErrAt::Invalid {
+            section: "catalog",
+            index,
+            id: index.map(|i| raw.catalog[i].definition.id.into()),
+            reason,
+        })?;
         let scenario = Self {
             geometry: raw.geometry,
             rules,
@@ -321,19 +332,18 @@ impl Scenario {
             items: raw.items,
             shortcuts: raw.shortcuts,
         };
-        scenario.spawn().map_err(|reason| ErrAt::Invalid {
-            section: "items or shortcuts",
-            index: None,
-            id: None,
-            reason,
-        })?;
+        scenario.spawn_detailed()?;
         Ok(scenario)
     }
 
     pub fn spawn(&self) -> Result<Actor, Reject> {
+        self.spawn_detailed().map_err(|e| e.reason())
+    }
+    fn spawn_detailed(&self) -> Result<Actor, RuleLoadError> {
         let state = self
             .catalog
-            .instantiate(self.items.clone())?
+            .instantiate_indexed(self.items.clone())
+            .map_err(|(i, reason)| RuleLoadError::at("items", i, self.items[i].id, reason))?
             .with_growing_nearby();
         self.bind(state, self.shortcuts)
     }
@@ -360,18 +370,24 @@ impl Scenario {
             self.catalog.instantiate(items)?.with_growing_nearby(),
             shortcuts,
         )
+        .map_err(|e| e.reason())
     }
     fn bind(
         &self,
         state: crate::inventory::Inventory,
         shortcuts: [Option<ItemId>; 8],
-    ) -> Result<Actor, Reject> {
-        let mut actor = Actor::new(state, self.rules.clone());
+    ) -> Result<Actor, RuleLoadError> {
+        let mut actor = Actor::new(state, self.rules.clone())
+            .map_err(|_| RuleLoadError::invalid("catalog mismatch"))?;
         for (i, &id) in shortcuts.iter().enumerate() {
             if let Some(id) = id {
-                actor.state.item(id).ok_or(Reject::UnknownItem)?;
+                let err = |reason| RuleLoadError::at("shortcuts", i, id, reason);
+                actor
+                    .state
+                    .item(id)
+                    .ok_or_else(|| err(Reject::UnknownItem))?;
                 if !actor.bindable(id) || actor.quick.iter().any(|bound| bound == Some(id)) {
-                    return Err(Reject::InvalidData);
+                    return Err(err(Reject::InvalidData));
                 }
                 actor.quick.assign(i, id);
             }

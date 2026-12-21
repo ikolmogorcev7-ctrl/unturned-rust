@@ -90,8 +90,7 @@ impl Panel {
 
     #[cfg(test)]
     fn treatment(&self, frame: u64) -> Option<Use> {
-        let kind = self.state.item(self.held()?)?.kind;
-        self.actor.treatment(frame, self.catalog[&kind].action()?)
+        self.actor.treatment(frame)
     }
 
     pub(super) fn use_clip(&self) -> Option<&str> {
@@ -347,10 +346,15 @@ mod tests {
             ticks: if bones { 98 } else { 138 },
             ..Default::default()
         });
+        equipped(p)
+    }
+
+    fn equipped(mut p: Panel) -> Panel {
         p.actor = Actor::new(
             p.actor.inventory.into_state(),
             legacy_rules(&p.catalog, &BTreeMap::new()).unwrap(),
         )
+        .unwrap()
         .into();
         assert!(p.actor.inventory.bind_slot(0, Some(2)));
         p.actor.inventory.fixture_select(Some(2));
@@ -399,6 +403,7 @@ mod tests {
                     p.actor.inventory.into_state(),
                     legacy_rules(&p.catalog, &BTreeMap::new()).unwrap(),
                 )
+                .unwrap()
                 .into();
                 assert!(p.actor.inventory.bind_slot(0, Some(2)));
                 p.actor.inventory.fixture_select(Some(2));
@@ -597,6 +602,7 @@ mod tests {
         d.water = 20;
         d.treatment.as_mut().unwrap().fixed_pitch = true;
         assert!(d.valid());
+        let mut p = equipped(p);
         let mut life = Life::default();
         life.apply(Effect {
             food: -80,
@@ -656,7 +662,7 @@ mod tests {
             },
         ] {
             for complete in [true, false] {
-                let mut p = with_reward(reward);
+                let mut p = equipped(with_reward(reward));
                 let mut life = Life::default();
                 p.actor.inventory.fixture_mut().flags.set(61, -1);
                 let action = p.treatment(0).unwrap();

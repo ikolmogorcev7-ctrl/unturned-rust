@@ -53,14 +53,7 @@ impl Panel {
 
     #[cfg(test)]
     pub(super) fn try_flask(&mut self, button: Button, hit: Option<Hit<'_>>, life: &Life) -> bool {
-        let Some(rule) = self
-            .held()
-            .and_then(|id| self.state.item(id))
-            .and_then(|i| self.catalog[&i.kind].action())
-        else {
-            return false;
-        };
-        let Some(water) = self.actor.inventory.try_flask(rule, button, hit, life) else {
+        let Some(water) = self.actor.inventory.try_flask(button, hit, life) else {
             return false;
         };
         if let Some(water) = water {

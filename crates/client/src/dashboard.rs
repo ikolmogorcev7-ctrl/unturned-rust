@@ -375,7 +375,7 @@ impl Panel {
     #[cfg(test)]
     fn new(state: Inventory, catalog: Catalog) -> Self {
         let rules = legacy_rules(&catalog, &BTreeMap::new()).unwrap();
-        Self::with_actor(Actor::new(state, rules), catalog)
+        Self::with_actor(Actor::new(state, rules).unwrap(), catalog)
     }
     fn with_actor(actor: Actor, catalog: Catalog) -> Self {
         Self {
@@ -846,6 +846,7 @@ impl Dashboard {
             actor
         } else {
             Actor::new(state, legacy_rules(&catalog, &BTreeMap::new())?)
+                .map_err(|_| "incompatible inventory rules")?
         };
         let mut panel = Panel::with_actor(actor, catalog);
         let mut equip_ticks = BTreeMap::new();
@@ -972,6 +973,7 @@ impl Dashboard {
                 panel.actor.inventory.into_state(),
                 legacy_rules(&panel.catalog, &equip_ticks)?,
             )
+            .map_err(|_| "incompatible inventory timings")?
             .into();
         }
         for (i, key) in shortcuts.into_iter().enumerate() {
