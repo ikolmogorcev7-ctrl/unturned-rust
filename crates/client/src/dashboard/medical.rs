@@ -252,6 +252,7 @@ impl Dashboard {
 
     /// Lend the simulation its state for one tick. No visual or audio callback
     /// runs until after the action, items and gesture state have all committed.
+    #[cfg(test)]
     pub fn hands(&mut self) -> Option<native_engine::simulation::Hands<'_>> {
         let (panel, _) = self.active.as_deref_mut()?;
         Some(panel.hands())

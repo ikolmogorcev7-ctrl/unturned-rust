@@ -189,24 +189,26 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
                 boxes: &world.obstacles,
                 ..Default::default()
             };
-            native_engine::simulation::PlayerTick {
-                tick: world.tick + 1,
-                input: PlayerInput::default(),
-                ladder: Default::default(),
-                desired: local.desired,
-                direction: -Vec3::Z,
-                world: scene,
-                sight: scene,
-                ladders: &[],
-                attached: false,
-                regions: false,
-            }
-            .simulate(
+            native_engine::simulation::Session::advance_player(
+                native_engine::simulation::PlayerTick {
+                    tick: world.tick + 1,
+                    input: PlayerInput::default(),
+                    ladder: Default::default(),
+                    desired: local.desired,
+                    direction: -Vec3::Z,
+                    world: scene,
+                    sight: scene,
+                    ladders: &[],
+                    attached: false,
+                    regions: false,
+                },
                 &mut local.player,
                 &mut local.life,
                 &mut local.gestures,
                 None,
-            );
+                None,
+            )
+            .map_err(|why| format!("Headless player step: {why:?}"))?;
             simulator.step(&mut world);
             outcome.cpu.tick.stop(start);
         }

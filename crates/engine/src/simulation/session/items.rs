@@ -15,6 +15,9 @@ use std::collections::BTreeSet;
 
 pub struct ItemSession {
     pub(super) physics: Dynamics,
+    // Last ownership revision represented by the single-player bodies.
+    // Nearby projection and private cell edits do not change this revision.
+    pub(super) published: Option<u64>,
     // More than one local edit can precede the next fixed physics step.
     manual: BTreeSet<ItemId>,
 }
@@ -22,6 +25,7 @@ impl Default for ItemSession {
     fn default() -> Self {
         Self {
             physics: Dynamics::standalone(),
+            published: None,
             manual: BTreeSet::new(),
         }
     }
@@ -64,6 +68,8 @@ pub enum ItemCommand<'a> {
     Grid(GridCommand, Option<ItemView<'a>>, Option<usize>),
 }
 
+mod phase;
+pub use phase::{BodyUpdate, GroundTick};
 mod grid;
 pub use grid::GridCommand;
 
@@ -172,6 +178,10 @@ impl InventoryPlayer {
 }
 
 impl ItemSession {
+    pub fn initialized(&self) -> bool {
+        self.published.is_some()
+    }
+
     /// Publish authored spawns and initially loose inventory at the actual
     /// spawn point, before any input, movement, or step of the fall solver.
     pub fn initialize(
@@ -189,7 +199,9 @@ impl ItemSession {
             shape,
             |p, delta, r| world.settle(p, delta, r),
             |item, body, _| publish(item, body),
-        )
+        )?;
+        self.published = Some(actor.ground_revision());
+        Ok(())
     }
 
     pub fn place(

@@ -121,15 +121,12 @@ fn shortcuts_drag_and_ground_share_the_tick_and_reject_the_same_targets() {
             &mut player,
             &mut life,
             &mut gestures,
-            world,
+            (&sim, world),
             tick,
             cmd,
         );
-        p.ground
-            .as_mut()
-            .unwrap()
-            .advance(Some(&sim), world, player.position.into());
-        sync(&mut p);
+        let eyes = Vec3::from_array(player.position) + Vec3::Y * player.eye_height();
+        p.project_nearby(eyes, |a, b| world.visible(a, b)).unwrap();
         if matches!(tick, 4 | 7 | 9) {
             let bytes = serde_json::to_vec(&host.freeze()).unwrap();
             host = serde_json::from_slice::<SessionSave>(&bytes)
@@ -169,7 +166,7 @@ fn projected_map_item_and_unprojected_host_agree_on_binding_rejection() {
     let world = DropWorld::default();
     p.initialize_ground(&player, world).unwrap();
     p.set_mode(Mode::Inventory);
-    sync(&mut p);
+    show_nearby(&mut p);
     assert!(p.state.item(1).is_some());
     assert!(host.actor().state.item(1).is_none());
     assert!(host.actor().state.ground_item(1).is_some());
@@ -272,7 +269,7 @@ fn drag_precedes_slot_even_when_keys_arrive_first_or_the_move_fails() {
                     &mut player,
                     &mut life,
                     &mut gestures,
-                    world,
+                    (&sim, world),
                     tick,
                     cmd,
                 );
@@ -303,7 +300,7 @@ fn open_card(p: &mut Panel) {
     p.set_mode(Mode::Inventory);
     p.motion
         .advance(Instant::now() + Duration::from_secs(1), true);
-    sync(p);
+    show_nearby(p);
     let b = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
     p.cursor = Some([b.x + 10., b.y + 10.]);
     p.mouse(Right, true);

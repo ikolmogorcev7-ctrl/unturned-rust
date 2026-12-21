@@ -6,7 +6,10 @@ use glam::Vec3;
 use native_engine::ground::{
     Body, DropWorld, GroundAction, GroundRequest, InteractionRay, LooseSpawn, Shape,
 };
-use native_engine::simulation::ItemSession;
+use native_engine::simulation::{
+    BodyUpdate, GroundTick, ItemSession, PlayerTick, Session, TickOutcome,
+};
+use native_engine::{Player, Simulator, gestures::HeldActions, life::Life};
 use std::collections::{BTreeSet, HashMap};
 
 use crate::renderer::ground::GroundWindow;
@@ -156,9 +159,11 @@ pub(super) struct Ground {
     pub(super) waters: Vec<refill::WaterVolume>,
     pub(super) shapes: BTreeMap<DefinitionId, Shape>,
     pub bodies: ItemSession,
+    updates: Vec<BodyUpdate>,
     slots: HashMap<ItemId, usize>,
     pub render: Vec<GroundItem>,
     window: GroundWindow,
+    #[cfg(test)]
     ground_revision: Option<u64>,
     eyes: Option<Vec3>,
 }
@@ -299,11 +304,14 @@ impl Ground {
             bodies,
             render,
             slots,
+            #[cfg(test)]
             ground_revision: None,
+            updates: Vec::new(),
             eyes: None,
         })
     }
 
+    #[cfg(test)]
     fn advance(
         &mut self,
         sim: Option<&native_engine::Simulator>,
@@ -322,6 +330,7 @@ impl Ground {
         }
     }
 
+    #[cfg(test)]
     fn reconcile(
         &mut self,
         state: &Inventory,
@@ -381,6 +390,7 @@ impl Dashboard {
     }
 
     /// Picking, Nearby, silhouette and mesh share the same committed transform.
+    #[cfg(test)]
     pub fn advance_drops(
         &mut self,
         sim: Option<&native_engine::Simulator>,
@@ -487,6 +497,7 @@ impl Dashboard {
         }
     }
 
+    #[cfg(test)]
     pub fn sync_ground(
         &mut self,
         feet: Vec3,
@@ -513,7 +524,7 @@ impl Panel {
         let Some(g) = self.ground.as_mut() else {
             return Ok(());
         };
-        if g.ground_revision.is_some() {
+        if g.bodies.initialized() {
             return Ok(());
         }
         g.render.clear();
@@ -532,7 +543,10 @@ impl Panel {
             )
             .map_err(|why| format!("Invalid initial ground item: {why:?}"))?;
         g.window.rebuild(&g.render);
-        g.ground_revision = Some(self.actor.ground_revision());
+        #[cfg(test)]
+        {
+            g.ground_revision = Some(self.actor.ground_revision());
+        }
         Ok(())
     }
 
@@ -565,6 +579,7 @@ impl Panel {
         self.present_edit(rev, event);
     }
 
+    #[cfg(test)]
     fn sync_ground(
         &mut self,
         feet: Vec3,
@@ -583,6 +598,13 @@ impl Panel {
                 instance.kind = self.catalog[&instance.kind].ground_id();
             }
         }
+        self.project_nearby(eyes, clear)
+    }
+
+    fn project_nearby(&mut self, eyes: Vec3, clear: impl Fn(Vec3, Vec3) -> bool) -> Result<()> {
+        let Some(g) = self.ground.as_mut() else {
+            return Ok(());
+        };
         // Do not raycast thousands of drops when the UI is hidden.
         if self.mode != Mode::Inventory {
             g.eyes = None;
@@ -618,6 +640,8 @@ impl Panel {
         Ok(())
     }
 }
+
+mod phase;
 
 #[cfg(test)]
 mod parity;
@@ -704,6 +728,7 @@ mod tests {
             render: Vec::new(),
             window: Default::default(),
             ground_revision: None,
+            updates: Vec::new(),
             eyes: None,
         };
         let feet = Vec3::new(10., 4., -12.);

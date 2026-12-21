@@ -58,22 +58,18 @@ fn setup(seed: u64, water: Option<u8>, nearby: bool) -> (Scenario, Panel, Sessio
         slots: HashMap::new(),
         render: vec![],
         window: Default::default(),
+        updates: Vec::new(),
         ground_revision: None,
         eyes: None,
     });
     (scenario, panel, host)
 }
 
-fn sync(panel: &mut Panel) {
+fn show_nearby(panel: &mut Panel) {
     let world = DropWorld::default();
+    let eyes = Vec3::Y * Player::spawn([0.; 3]).eye_height();
     panel
-        .sync_ground(
-            Vec3::ZERO,
-            Vec3::Y * Player::spawn([0.; 3]).eye_height(),
-            0.,
-            |a, b, r| world.settle(a, b, r),
-            |a, b| world.visible(a, b),
-        )
+        .project_nearby(eyes, |a, b| world.visible(a, b))
         .unwrap();
 }
 
@@ -186,7 +182,7 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                 }
                 181 => {
                     p.set_mode(Mode::Inventory);
-                    sync(&mut p);
+                    show_nearby(&mut p);
                     assert_eq!(p.ground.as_ref().unwrap().bodies.awake(), 0);
                     cmd.ground = request(GroundAction::Nearby);
                     p.check_action(1);
@@ -206,7 +202,7 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                 matches!(tick, 3 | 4 | 181 | 182)
             );
             let event = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
-            PlayerTick {
+            let input = PlayerTick {
                 tick,
                 input: Default::default(),
                 desired: cmd.stance,
@@ -220,14 +216,22 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                 ladders: &[],
                 attached: false,
                 regions: false,
+            };
+            p.advance_player(
+                &sim,
+                input,
+                &mut player,
+                &mut life,
+                &mut gestures,
+                (f32::from(cmd.yaw) * 0.01).to_radians(),
+            )
+            .unwrap();
+            // The body and receipt exist before any refresh of Nearby.
+            compare(&p, &host);
+            let eyes = Vec3::from_array(player.position) + Vec3::Y * player.eye_height();
+            for _ in 0..2 {
+                p.project_nearby(eyes, |a, b| world.visible(a, b)).unwrap();
             }
-            .simulate(&mut player, &mut life, &mut gestures, Some(p.hands()));
-            p.ground
-                .as_mut()
-                .unwrap()
-                .advance(Some(&sim), world, Vec3::ZERO);
-            sync(&mut p);
-            sync(&mut p); // second presentation must never emit a second cue
             compare(&p, &host);
             let pickup = (tick == 2 && water.is_none()) || tick == 181;
             let released = tick == 4 || tick == 182;
@@ -282,13 +286,14 @@ fn move_local(
     player: &mut Player,
     life: &mut Life,
     gestures: &mut native_engine::gestures::HeldActions,
-    world: DropWorld<'_>,
+    scene: (&Simulator, DropWorld<'_>),
     tick: u64,
     cmd: Command,
 ) {
+    let (sim, world) = scene;
     let forward = cmd.axes[1];
     let speed = f32::from(forward) * 0.001;
-    PlayerTick {
+    let input = PlayerTick {
         tick,
         input: native_engine::PlayerInput {
             wish_direction: [0., -speed],
@@ -305,8 +310,16 @@ fn move_local(
         ladders: &[],
         attached: false,
         regions: false,
-    }
-    .simulate(player, life, gestures, Some(p.hands()));
+    };
+    p.advance_player(
+        sim,
+        input,
+        player,
+        life,
+        gestures,
+        (f32::from(cmd.yaw) * 0.01).to_radians(),
+    )
+    .unwrap();
 }
 
 #[test]
@@ -344,7 +357,7 @@ fn startup_places_nearby_before_the_first_movement_or_fall() {
                 &mut player,
                 &mut life,
                 &mut gestures,
-                world,
+                (&sim, world),
                 tick,
                 cmd,
             );
@@ -372,15 +385,6 @@ fn startup_places_nearby_before_the_first_movement_or_fall() {
                     host.snapshot().ground.unwrap().sample.unwrap().base
                 );
             }
-            p.ground.as_mut().unwrap().advance(Some(&sim), world, feet);
-            p.sync_ground(
-                feet,
-                feet + Vec3::Y * player.eye_height(),
-                1.,
-                |a, b, r| world.settle(a, b, r),
-                |a, b| world.visible(a, b),
-            )
-            .unwrap();
             p.initialize_ground(&player, world).unwrap();
             compare(&p, &host);
             let body = p.ground.as_ref().unwrap().bodies.get(1).unwrap();
@@ -404,7 +408,7 @@ fn nearby_clicks_use_tick_geometry_and_never_redirect_to_a_new_projection() {
             let mut player = Player::spawn([0.; 3]);
             p.initialize_ground(&player, DropWorld::default()).unwrap();
             p.set_mode(Mode::Inventory);
-            sync(&mut p);
+            show_nearby(&mut p);
             let item = p.state.item(1).unwrap();
             let revision = p.state.revision();
             let target = Place {
@@ -498,7 +502,7 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
     let world = DropWorld::default();
     p.initialize_ground(&player, world).unwrap();
     p.set_mode(Mode::Inventory);
-    sync(&mut p);
+    show_nearby(&mut p);
     let revision = p.state.revision();
     // Keep an old projection for this test. Only physical reach can veto
     // the click, not a revision change. Move both simulations independently.
@@ -513,15 +517,12 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
             &mut player,
             &mut life,
             &mut gestures,
-            world,
+            (&sim, world),
             tick,
             cmd,
         );
         assert_eq!(player.position, host.snapshot().position);
-        p.ground
-            .as_mut()
-            .unwrap()
-            .advance(Some(&sim), world, player.position.into());
+
         compare(&p, &host);
     }
     assert!(player.position[2] > 2.);
@@ -566,7 +567,7 @@ fn projected_commands_do_not_claim_hidden_items_or_replace_a_pending_drag() {
     assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
     assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
     p.set_mode(Mode::Inventory);
-    sync(&mut p);
+    show_nearby(&mut p);
     let target = Place {
         page: 2,
         cell: [3, 1],
@@ -609,7 +610,7 @@ fn pointer_drag_between_click_and_tick_survives_only_unchanged_ownership() {
         p.set_mode(Mode::Inventory);
         p.motion
             .advance(Instant::now() + Duration::from_secs(1), true);
-        sync(&mut p);
+        show_nearby(&mut p);
         point_at(&mut p, 1);
         let before = p.state.revision();
         p.control = true;
@@ -642,7 +643,7 @@ fn pointer_drag_between_click_and_tick_survives_only_unchanged_ownership() {
             assert!(!p.pickup_gesture);
             assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
         } else {
-            sync(&mut p);
+            show_nearby(&mut p);
             assert!(p.drag.is_none(), "pickup left an obsolete pointer drag");
             let item = p.state.item(1).unwrap();
             assert_eq!(item.place.unwrap().page, 2);
@@ -666,18 +667,19 @@ fn pointer_drag_between_click_and_tick_survives_only_unchanged_ownership() {
 #[test]
 fn held_pointer_action_is_independent_of_draw_frequency() {
     use winit::event::MouseButton::Left;
+    let sim = Simulator::new(1).unwrap();
     for pickup in [true, false] {
         for hold in [true, false] {
             let run = |draws| {
                 let (_, mut p, _) = setup(7, (!pickup).then_some(2), false);
-                let player = Player::spawn([0.; 3]);
+                let mut player = Player::spawn([0.; 3]);
                 let world = DropWorld::default();
                 p.initialize_ground(&player, world).unwrap();
                 p.layout = Layout::new([3440, 1440], 1., &p.state);
                 p.set_mode(Mode::Inventory);
                 let now = Instant::now() + Duration::from_secs(1);
                 p.motion.advance(now, true);
-                sync(&mut p);
+                show_nearby(&mut p);
                 let r = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
                 let [x, y] = [r.x + r.width * 0.5, r.y + r.height * 0.5];
                 let rev = p.state.gameplay_revision();
@@ -697,7 +699,16 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
                 }
                 p.mouse(Left, false);
                 p.commit_item_input(1, true, &player, world);
-                sync(&mut p);
+                move_local(
+                    &mut p,
+                    &mut player,
+                    &mut Life::default(),
+                    &mut Default::default(),
+                    (&sim, world),
+                    1,
+                    Command::default(),
+                );
+                show_nearby(&mut p);
                 (
                     p.state.gameplay_revision() - rev,
                     p.ground.as_ref().unwrap().bodies.get(1).is_some(),
@@ -735,3 +746,70 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
 
 mod buttons;
 mod carried;
+
+/// Stop at the simulation boundary, before any preview, sound or Nearby pass.
+/// A subsequent frame may never be drawn (minimized window or failed preview).
+#[test]
+fn moving_drop_is_complete_before_presentation_or_nearby_refresh() {
+    let sim = Simulator::new(1).unwrap();
+    let (sc, mut p, mut host) = setup(83, Some(2), false);
+    let mut player = Player::spawn([0.; 3]);
+    let mut life = Life::default();
+    let mut gestures = Default::default();
+    let world = DropWorld::default();
+    p.initialize_ground(&player, world).unwrap();
+    p.set_mode(Mode::Closed);
+    let initial = player.position;
+    let mut capacity = 0;
+    for tick in 1..=180 {
+        let mut cmd = Command::default();
+        if tick == 1 {
+            cmd.axes = [0, 1000];
+            cmd.ground = Some(GroundRequest {
+                revision: p.state.gameplay_revision(),
+                id: 1,
+                action: GroundAction::Drop,
+            });
+            p.apply(p.state.revision(), p.quick_transfer(1));
+        }
+        assert_eq!(p.commit_item_input(tick, true, &player, world), tick == 1);
+        let remote = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+        if tick == 1 {
+            assert!(remote.inventory.unwrap().unwrap().sent_to_ground);
+        }
+        move_local(
+            &mut p,
+            &mut player,
+            &mut life,
+            &mut gestures,
+            (&sim, world),
+            tick,
+            cmd,
+        );
+        assert_eq!(player.position, host.snapshot().position);
+        let g = p.ground.as_ref().unwrap();
+        assert_eq!(g.bodies.len(), 1, "release missing at tick {tick}");
+        let body = g.bodies.get(1).unwrap();
+        if tick == 1 {
+            assert_ne!(player.position, initial);
+            assert_eq!(body.base, body.anchor + Vec3::Y * 0.75);
+            capacity = g.updates.capacity();
+        }
+        assert!(g.updates.is_empty());
+        assert_eq!(g.updates.capacity(), capacity);
+        assert_eq!(g.eyes, None);
+        assert_eq!(p.sounds.events.len(), 1);
+        assert_eq!(p.sounds.events[0].cue, Cue::World(body.anchor));
+        compare(&p, &host);
+        if matches!(tick, 1 | 60 | 170) {
+            let bytes = serde_json::to_vec(&host.freeze()).unwrap();
+            host = serde_json::from_slice::<SessionSave>(&bytes)
+                .unwrap()
+                .restore(&sc)
+                .unwrap();
+        }
+    }
+    let g = p.ground.as_ref().unwrap();
+    assert_eq!(g.bodies.awake(), 0);
+    assert_eq!((g.render.len(), g.slots.len()), (1, 1));
+}

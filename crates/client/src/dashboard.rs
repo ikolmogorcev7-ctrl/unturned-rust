@@ -552,6 +552,7 @@ impl Panel {
         self.chat.message(response);
         self.dirty = true;
     }
+    #[cfg(test)]
     fn set_climbing(&mut self, climbing: bool) {
         self.dirty |= self.actor.inventory.set_climbing(climbing);
     }

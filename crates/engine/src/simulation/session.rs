@@ -488,24 +488,35 @@ impl Session {
         } else {
             false
         };
-        let done = super::PlayerTick {
-            tick,
-            input,
-            ladder,
-            desired: command.stance,
-            direction: dir,
-            world,
-            sight,
-            ladders: scene.ladders,
-            attached,
-            regions: scene.regions.is_some(),
-        }
-        .simulate(
+        let yaw = (f32::from(command.yaw) * 0.01).to_radians();
+        let ground = (self.loose.enabled && batch.is_none()).then_some(items::GroundTick {
+            bodies: &mut self.loose.bodies,
+            simulator: sim,
+            world: items,
+            regions: scene.regions,
+            yaw,
+            legacy: None,
+            updates: None,
+        });
+        let done = Self::advance_player(
+            super::PlayerTick {
+                tick,
+                input,
+                ladder,
+                desired: command.stance,
+                direction: dir,
+                world,
+                sight,
+                ladders: scene.ladders,
+                attached,
+                regions: scene.regions.is_some(),
+            },
             &mut self.player,
             &mut self.life,
             &mut self.gestures,
             Some(self.actor.hands(scene.waters, true)),
-        );
+            ground,
+        )?;
         let moved = done.movement;
         let hands = done.hands.expect("session has hands");
         let equipment = hands.equipment;
@@ -524,7 +535,6 @@ impl Session {
         };
         if self.loose.enabled {
             let feet = Vec3::from_array(self.player.position);
-            let yaw = (f32::from(command.yaw) * 0.01).to_radians();
             let moved = events.inventory.as_ref().and_then(|r| r.as_ref().ok());
             if let Some(item) = moved.filter(|m| m.picked_up || m.sent_to_ground) {
                 self.loose.changed(item.id);
@@ -568,14 +578,6 @@ impl Session {
                         |a, b, r| items.settle(a, b, r),
                         |_, _, _| {},
                     )?;
-                }
-            } else {
-                self.loose
-                    .bodies
-                    .physics
-                    .step_in(Some(sim), items, feet, scene.regions, |_| {});
-                if changed {
-                    self.loose.sync(&self.actor, feet, yaw, items)?;
                 }
             }
             self.loose.advance();

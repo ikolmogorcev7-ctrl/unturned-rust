@@ -87,6 +87,7 @@ impl SessionSave {
             &game.actor,
             game.map.as_ref().map(|m| &m.terrain),
         )?;
+        game.loose.bodies.published = Some(game.actor.ground_revision());
         game.loose.cursor = self.cursor;
         game.loose.recent = loose::Changes::resume(self.recent)?;
         game.loose.changed_id = self.changed_id;

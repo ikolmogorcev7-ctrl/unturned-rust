@@ -123,22 +123,6 @@ impl Loose {
         self.advance();
         Ok(())
     }
-    pub fn sync(
-        &mut self,
-        actor: &Actor,
-        feet: Vec3,
-        yaw: f32,
-        world: DropWorld<'_>,
-    ) -> Result<(), Reject> {
-        self.bodies.reconcile(
-            &actor.state,
-            feet,
-            yaw,
-            |id| actor.rules().get(id)?.ground?.shape().ok(),
-            |a, b, r| world.settle(a, b, r),
-            |_, _, _| {},
-        )
-    }
     /// Repeat recent ownership changes without interrupting the rotating
     /// baseline. A drop followed by a pickup supersedes the older notice.
     pub fn changed(&mut self, id: ItemId) {
@@ -314,14 +298,45 @@ mod tests {
             Some(&mut game.loose.bodies),
             ItemCommand::Ground(release, None),
         );
-        game.loose.sync(&game.actor, feet, 0., sight).unwrap();
+        let sim = Simulator::new(1).unwrap();
+        let passes = game.loose.bodies.reconciliations;
+        crate::simulation::GroundTick {
+            bodies: &mut game.loose.bodies,
+            simulator: &sim,
+            world: sight,
+            regions: None,
+            yaw: 0.,
+            legacy: None,
+            updates: None,
+        }
+        .finish(&game.actor, feet)
+        .unwrap();
+        assert_eq!(game.loose.bodies.reconciliations, passes + 1);
         let dropped = *game.loose.bodies.get(id).unwrap();
         assert_eq!(game.loose.bodies.len(), 2);
         let (offset, _) =
             crate::ground::scatter(id, game.actor.state.gameplay_revision(), 0., false);
         assert_eq!(dropped.anchor, sight.settle(feet, offset, 0.18));
         assert_eq!(game.actor.state.ground_item(id).unwrap().quality, 47);
-        game.loose.sync(&game.actor, Vec3::X, 1., sight).unwrap();
+        let mut updates = vec![crate::simulation::BodyUpdate::Reset];
+        crate::simulation::GroundTick {
+            bodies: &mut game.loose.bodies,
+            simulator: &sim,
+            world: sight,
+            regions: None,
+            yaw: 1.,
+            legacy: None,
+            updates: Some(&mut updates),
+        }
+        .finish(&game.actor, Vec3::X)
+        .unwrap();
+        assert_eq!(game.loose.bodies.reconciliations, passes + 1);
+        assert!(!updates.is_empty());
+        assert!(
+            updates
+                .iter()
+                .all(|u| matches!(u, crate::simulation::BodyUpdate::Moved { .. }))
+        );
         assert_eq!(game.loose.bodies.get(id).unwrap().anchor, dropped.anchor);
     }
 

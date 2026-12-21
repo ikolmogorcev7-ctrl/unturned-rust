@@ -1,10 +1,10 @@
 //! Authoritative order for an offline window, headless run or network seat.
-use super::{ActionStart, GestureEvents, Hands, Movement, MovementEvents};
+use super::{ActionStart, GestureEvents, GroundTick, Hands, Movement, MovementEvents, Session};
 use crate::{
     Player, PlayerInput, PlayerStance,
     gestures::HeldActions,
     ground::{Aim, DropWorld},
-    inventory::actor::TickEvents,
+    inventory::{Reject, actor::TickEvents},
     ladder::{LadderInput, LadderVolume},
     life::{Environment, Life, Vision},
 };
@@ -31,33 +31,39 @@ pub struct TickOutcome {
     pub before_dose: Vision,
 }
 
-impl PlayerTick<'_> {
-    pub fn simulate(
-        self,
+impl Session {
+    /// Advance the borrowed seat and its loose items before presentation.
+    /// A roster with several seats supplies its own shared ground phase once.
+    pub fn advance_player(
+        step: PlayerTick<'_>,
         player: &mut Player,
         life: &mut Life,
         gestures: &mut HeldActions,
         mut hands: Option<Hands<'_>>,
-    ) -> TickOutcome {
+        ground: Option<GroundTick<'_>>,
+    ) -> Result<TickOutcome, Reject> {
+        if ground.is_some() && hands.is_none() {
+            return Err(Reject::InvalidData);
+        }
         if let Some(hands) = &mut hands {
             hands.begin_tick(life);
         }
         let busy = hands.as_ref().is_some_and(|h| h.actor.hands_busy());
         let using = hands.as_ref().is_some_and(|h| h.actor.using.is_some());
-        let actions = ActionStart::begin(gestures, player, life.alive(), busy, self.desired);
+        let actions = ActionStart::begin(gestures, player, life.alive(), busy, step.desired);
         let requested = actions.requested;
         let environment = Environment::from_height(player.position[1], 0.);
-        let movement = Movement::begin(life, player, self.input, environment);
-        if !self.attached || !life.alive() {
+        let movement = Movement::begin(life, player, step.input, environment);
+        if !step.attached || !life.alive() {
             movement.advance(
                 player,
-                self.world,
-                self.ladder,
-                if using { &[] } else { self.ladders },
+                step.world,
+                step.ladder,
+                if using { &[] } else { step.ladders },
             );
         }
-        if self.world.terrain.is_none() {
-            if self.regions {
+        if step.world.terrain.is_none() {
+            if step.regions {
                 Movement::constrain_extent(player, crate::POSITION_LIMITS[0]);
             } else {
                 Movement::constrain_floor(player)
@@ -66,20 +72,23 @@ impl PlayerTick<'_> {
         let input = movement.input;
         let movement = movement.finish(life, player);
         let before_dose = life.vision();
-        let (hands, gestures) = if let Some(hands) = hands {
+        let (hands, gestures) = if let Some(hands) = &mut hands {
             let aim = Aim {
-                world: self.sight,
+                world: step.sight,
                 origin: Vec3::from_array(player.position) + Vec3::Y * player.eye_height(),
-                direction: self.direction,
+                direction: step.direction,
             };
             let frame = actions.commit(
-                self.tick,
+                step.tick,
                 hands,
                 gestures,
                 &movement.motion,
                 life,
                 Some(aim),
             );
+            if let Some(drops) = ground {
+                drops.finish(hands.actor, player.position.into())?;
+            }
             (Some(frame.hands), frame.gestures)
         } else {
             (
@@ -87,13 +96,13 @@ impl PlayerTick<'_> {
                 actions.finish(gestures, &movement.motion, life, false),
             )
         };
-        TickOutcome {
+        Ok(TickOutcome {
             movement,
             input,
             hands,
             gestures,
             requested,
             before_dose,
-        }
+        })
     }
 }

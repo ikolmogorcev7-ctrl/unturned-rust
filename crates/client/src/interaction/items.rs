@@ -21,6 +21,7 @@ impl Scene<'_> {
 
     /// The drop starts half a metre in front of the player. Clamp its path
     /// before a wall, then find its initial anchor. Contact is solved separately.
+    #[cfg(test)]
     pub(super) fn settle(&self, feet: Vec3, offset: Vec3, radius: f32) -> Vec3 {
         native_engine::ground::DropWorld {
             boxes: self.boxes,
@@ -28,29 +29,6 @@ impl Scene<'_> {
             terrain: Some(self.terrain),
         }
         .settle(feet, offset, radius)
-    }
-}
-
-impl App {
-    pub(crate) fn sync_drops(&mut self) -> Result<(), Box<dyn std::error::Error>> {
-        let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) else {
-            return Ok(());
-        };
-        let scene = Scene {
-            terrain,
-            triangles,
-            boxes: &self.world.obstacles,
-            ladders: &self.ladders,
-        };
-        let feet = Vec3::from_array(self.player.position);
-        self.dashboard.sync_ground(
-            feet,
-            feet + Vec3::Y * self.player.eye_height(),
-            self.yaw,
-            self.player.is_climbing(),
-            |from, to, r| scene.settle(from, to, r),
-            |from, to| scene.clear(from, to, RAY_RADIUS),
-        )
     }
 }
 

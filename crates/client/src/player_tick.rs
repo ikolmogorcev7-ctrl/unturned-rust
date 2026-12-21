@@ -120,7 +120,7 @@ impl App {
             terrain: self.terrain.as_ref(),
             triangles: self.triangle_scene.as_ref(),
         };
-        let result = native_engine::simulation::PlayerTick {
+        let input_tick = native_engine::simulation::PlayerTick {
             tick,
             input,
             ladder: ladder_input,
@@ -131,13 +131,15 @@ impl App {
             ladders: &self.ladders,
             attached,
             regions: false,
-        }
-        .simulate(
+        };
+        let result = self.dashboard.advance_player(
+            &self.simulator,
+            input_tick,
             &mut self.player,
             &mut self.life,
             &mut self.gestures,
-            self.dashboard.hands(),
-        );
+            self.yaw,
+        )?;
         let input = result.input;
         let pose_request = result.requested;
         let outcome = result.movement;
@@ -329,18 +331,15 @@ impl App {
                 preview.record_motion(&motion, previous);
             }
         }
-        self.dashboard.advance_drops(
-            Some(&self.simulator),
+        // Nearby is a view of already committed bodies.
+        self.dashboard.project_nearby(
+            &self.player,
             native_engine::ground::DropWorld {
                 boxes: &self.world.obstacles,
                 terrain: self.terrain.as_ref(),
                 triangles: self.triangle_scene.as_ref(),
             },
-            Vec3::from_array(self.player.position),
-        );
-        // Publish drops and Nearby on the tick that changed inventory.
-        // A redraw can follow zero or several fixed steps.
-        self.sync_drops()?;
+        )?;
         self.player_ticks += 1;
         self.tick_focus(climbing || (motion.sprinting && motion.requested_moving));
         self.camera_motion.record_tick(motion.position);

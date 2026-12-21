@@ -128,7 +128,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         }
         p.commit_item_input(tick, life.alive(), &player, world);
         let remote = host.step(&sim, tick, cmd, &scene).unwrap();
-        let local = PlayerTick {
+        let input = PlayerTick {
             tick,
             input: Default::default(),
             desired: cmd.stance,
@@ -142,10 +142,12 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
             ladders: &[],
             attached: false,
             regions: false,
-        }
-        .simulate(&mut player, &mut life, &mut gestures, Some(p.hands()))
-        .hands
-        .unwrap();
+        };
+        let local = p
+            .advance_player(&sim, input, &mut player, &mut life, &mut gestures, 0.)
+            .unwrap()
+            .hands
+            .unwrap();
         assert_eq!(
             local.action.started, remote.started,
             "{case:?} {button:?} first={mouse_first} short={short} tick {tick}"

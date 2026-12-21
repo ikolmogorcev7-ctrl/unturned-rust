@@ -119,7 +119,7 @@ impl ActionStart {
     pub fn commit(
         self,
         tick: u64,
-        mut hands: Hands<'_>,
+        hands: &mut Hands<'_>,
         gestures: &mut HeldActions,
         motion: &MotionState,
         life: &mut Life,
