@@ -53,9 +53,10 @@ pub(super) struct Pointer {
 impl Pointer {
     // EventSystem in GameStartup.unity:1105 uses 5 physical pixels. In
     // ProcessMouseEvent, ReleaseMouse precedes ProcessDrag. Sample the
-    // pointer once per held frame, never the final movement on button up.
-    pub(super) fn frame(&mut self, cursor: Option<[f32; 2]>) {
-        let Some([x, y]) = cursor else { return };
+    // pointer once per held tick, never the final movement on button up.
+    pub(super) fn held_tick(&mut self, cursor: Option<[f32; 2]>) -> bool {
+        let Some([x, y]) = cursor else { return false };
+        let mut cancelled = false;
         for pending in &mut self.pending {
             if let Some(press) = pending
                 && press.widget.in_scroll_view()
@@ -64,9 +65,11 @@ impl Pointer {
                 let dy = y - press.start[1];
                 if dx * dx + dy * dy >= 25. {
                     *pending = None;
+                    cancelled = true;
                 }
             }
         }
+        cancelled
     }
     pub(super) fn clear(&mut self) {
         *self = Self::default();

@@ -3,6 +3,12 @@
 use super::{ActiveEventLoop, App, Edge, Inputs, WindowEvent};
 
 impl Inputs {
+    fn preview_end(&self, completed: u64) -> Option<std::time::Duration> {
+        // During catch-up a later tick may contain a return to the start
+        // position. Keep that move queued until its own input interval.
+        self.only_motion()
+            .then(|| native_engine::simulation::clock::deadline(completed.saturating_add(1)))
+    }
     fn only_motion(&self) -> bool {
         !self.queue.is_empty()
             && self.queue.iter().all(|(_, edge)| {
@@ -22,12 +28,12 @@ impl App {
         if !self.mouse_captured
             && !self.args.player_smoke
             && (self.dashboard.open() || self.menu.is_open())
-            && self.inputs.only_motion()
+            && let Some(end) = self.inputs.preview_end(self.player_ticks)
         {
             // No gameplay edges in this batch. Raw relative motion is ignored
             // while a UI owns the pointer. Absolute positions and CursorLeft
             // follow their normal path, including drag, scroll and hover.
-            self.dispatch_inputs(events, std::time::Duration::MAX);
+            self.dispatch_inputs(events, end);
         }
     }
 }
@@ -87,8 +93,8 @@ mod tests {
                         drain(q, deadline(tick), p);
                     }
                 }
-                if queues[1].only_motion() {
-                    drain(&mut queues[1], Duration::MAX, &mut positions[1]);
+                if let Some(end) = queues[1].preview_end(tick) {
+                    drain(&mut queues[1], end, &mut positions[1]);
                 }
                 assert_eq!(positions[1], Some(raw));
                 for i in 0..2 {
@@ -100,6 +106,21 @@ mod tests {
             assert_eq!(positions, [Some(1000); 2]);
             assert_eq!(tick, 60);
         }
+    }
+
+    #[test]
+    fn preview_does_not_merge_an_excursion_and_return_across_backlogged_ticks() {
+        let mut q = Inputs::default();
+        let mut pos = Some(20);
+        assert!(q.push(deadline(9), movement(26)));
+        assert!(q.push(deadline(10), movement(20)));
+        let end = q.preview_end(8).unwrap();
+        drain(&mut q, end, &mut pos);
+        assert_eq!(pos, Some(26));
+        drain(&mut q, deadline(9), &mut pos);
+        assert_eq!(pos, Some(26));
+        drain(&mut q, deadline(10), &mut pos);
+        assert_eq!(pos, Some(20));
     }
 
     #[test]

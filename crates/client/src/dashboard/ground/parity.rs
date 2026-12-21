@@ -591,3 +591,151 @@ fn projected_commands_do_not_claim_hidden_items_or_replace_a_pending_drag() {
     assert_eq!(p.sounds.events.len(), 1);
     assert!(p.ground.as_ref().unwrap().bodies.is_empty());
 }
+
+#[test]
+fn pointer_drag_between_click_and_tick_survives_only_unchanged_ownership() {
+    use winit::event::MouseButton::Left;
+    let point_at = |p: &mut Panel, id| {
+        let rect = p
+            .layout
+            .item(p.state.item(id).unwrap(), &p.catalog)
+            .unwrap();
+        p.cursor = Some([rect.x + rect.width * 0.5, rect.y + rect.height * 0.5]);
+        assert_eq!(p.hover(), Some(id));
+    };
+    let click = |p: &mut Panel| {
+        p.mouse(Left, true);
+        p.mouse(Left, false);
+    };
+    for blocked in [true, false] {
+        let (_, mut p, _) = setup(7, None, false);
+        let mut player = Player::spawn([0.; 3]);
+        let world = DropWorld::default();
+        p.initialize_ground(&player, world).unwrap();
+        p.layout = Layout::new([3440, 1440], 1., &p.state);
+        p.set_mode(Mode::Inventory);
+        p.motion
+            .advance(Instant::now() + Duration::from_secs(1), true);
+        sync(&mut p);
+        point_at(&mut p, 1);
+        let before = p.state.revision();
+        p.control = true;
+        click(&mut p);
+        p.control = false;
+        assert!(p.drag.is_none());
+        click(&mut p);
+        assert_eq!(p.drag.map(|d| (d.id, d.revision)), Some((1, before)));
+        assert_eq!(p.sounds.events.len(), 1);
+        assert_eq!(p.sounds.events[0].cue, Cue::Inventory);
+        if blocked {
+            player.position[0] = 10.;
+        } else {
+            // A third press has not yet been released when ownership changes.
+            p.mouse(Left, true);
+        }
+        assert!(p.commit_ground_input(true, &player, world));
+        assert!(!p.commit_ground_input(true, &player, world));
+        let world_cues = |p: &Panel| {
+            p.sounds
+                .events
+                .iter()
+                .filter(|e| matches!(e.cue, Cue::World(_)))
+                .count()
+        };
+        if blocked {
+            assert_eq!(p.drag.map(|d| (d.id, d.revision)), Some((1, before)));
+            assert_eq!(p.state.revision(), before);
+            assert_eq!(world_cues(&p), 0);
+            assert!(!p.pickup_gesture);
+            assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
+        } else {
+            sync(&mut p);
+            assert!(p.drag.is_none(), "pickup left an obsolete pointer drag");
+            let item = p.state.item(1).unwrap();
+            assert_eq!(item.place.unwrap().page, 2);
+            assert_eq!(p.state.revision(), before + 1);
+            assert!(p.ground.as_ref().unwrap().bodies.is_empty());
+            assert!(std::mem::take(&mut p.pickup_gesture));
+            assert_eq!(world_cues(&p), 1);
+            point_at(&mut p, 1);
+            p.mouse(Left, false);
+            assert!(p.drag.is_none());
+            click(&mut p);
+            assert_eq!(p.drag.map(|d| (d.id, d.revision)), Some((1, before + 1)));
+            assert!(!p.commit_ground_input(true, &player, world));
+            assert!(!p.pickup_gesture);
+            assert_eq!(p.state.item(1), Some(item));
+            assert_eq!(world_cues(&p), 1);
+        }
+    }
+}
+
+#[test]
+fn held_pointer_action_is_independent_of_draw_frequency() {
+    use winit::event::MouseButton::Left;
+    for pickup in [true, false] {
+        for hold in [true, false] {
+            let run = |draws| {
+                let (_, mut p, _) = setup(7, (!pickup).then_some(2), false);
+                let player = Player::spawn([0.; 3]);
+                let world = DropWorld::default();
+                p.initialize_ground(&player, world).unwrap();
+                p.layout = Layout::new([3440, 1440], 1., &p.state);
+                p.set_mode(Mode::Inventory);
+                let now = Instant::now() + Duration::from_secs(1);
+                p.motion.advance(now, true);
+                sync(&mut p);
+                let r = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
+                let [x, y] = [r.x + r.width * 0.5, r.y + r.height * 0.5];
+                let rev = p.state.gameplay_revision();
+                p.control = true;
+                p.cursor = Some([x, y]);
+                p.mouse(Left, true);
+                assert!(!p.commit_ground_input(true, &player, world));
+                p.cursor = Some([x + 6., y]);
+                assert_eq!(p.hover(), Some(1));
+                for _ in 0..draws {
+                    p.prepare_overlay(now);
+                }
+                // Release before the next tick wins over this final move.
+                if hold {
+                    assert!(!p.commit_ground_input(true, &player, world));
+                    p.cursor = Some([x, y]);
+                }
+                p.mouse(Left, false);
+                p.commit_ground_input(true, &player, world);
+                sync(&mut p);
+                (
+                    p.state.gameplay_revision() - rev,
+                    p.ground.as_ref().unwrap().bodies.get(1).is_some(),
+                    p.state.ground_item(1).is_some(),
+                    p.sounds
+                        .events
+                        .iter()
+                        .filter(|e| matches!(e.cue, Cue::World(_)))
+                        .count(),
+                    p.pickup_gesture,
+                )
+            };
+            let outcome = run(0);
+            for renders in [1, 4] {
+                assert_eq!(
+                    run(renders),
+                    outcome,
+                    "pickup {pickup} held {hold} draws {renders}"
+                );
+            }
+            let on_ground = pickup == hold;
+            assert_eq!(
+                outcome,
+                (
+                    u64::from(!hold),
+                    on_ground,
+                    on_ground,
+                    usize::from(!hold),
+                    pickup && !hold
+                )
+            );
+        }
+    }
+}

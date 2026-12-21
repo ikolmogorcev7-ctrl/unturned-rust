@@ -591,6 +591,15 @@ impl Panel {
         let Some(result) = event.response.edit else {
             return;
         };
+        // Another pointer gesture can start after queuing the command.
+        // Never allow a later release to act on an obsolete projection.
+        if self
+            .drag
+            .is_some_and(|d| d.revision != self.state.revision())
+        {
+            self.pointer.clear();
+            self.stop_drag();
+        }
         self.notice = match result {
             Ok(moved) => {
                 if revision != self.state.revision()

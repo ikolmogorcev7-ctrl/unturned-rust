@@ -7,7 +7,11 @@ fn release(p: &mut Panel, button: MouseButton, x: f32, y: f32) {
 }
 fn held(p: &mut Panel, x: f32, y: f32) {
     p.cursor = Some([x, y]);
-    p.pointer.frame(p.cursor);
+    p.commit_ground_input(
+        true,
+        &native_engine::Player::spawn([0.; 3]),
+        Default::default(),
+    );
 }
 
 #[test]
@@ -39,7 +43,7 @@ fn dragging_from_an_item_to_the_portrait_never_starts_a_click() {
 }
 
 #[test]
-fn scroll_rect_cancellation_uses_held_frames_and_physical_pixels() {
+fn scroll_rect_cancellation_uses_held_ticks_and_physical_pixels() {
     for scale in [0.75, 1., 1.5] {
         for (dx, dy, click) in [
             (0., 0., true),
@@ -244,7 +248,13 @@ fn card_button_focus_outlives_press_but_not_another_target_or_reopen() {
         p.cursor = Some(pos);
         p.mouse(button, true);
         assert_eq!(p.control_sprite(action, false), 2);
-        held(&mut p, pos[0] + 5., pos[1]);
+        // The window already drew the held sprite before the tick.
+        p.dirty = false;
+        held(&mut p, pos[0] + 6., pos[1]);
+        assert!(p.dirty);
+        p.dirty = false;
+        held(&mut p, pos[0] + 6., pos[1]);
+        assert!(!p.dirty);
         // A scroll cancels the click and releases the pressed sprite.
         assert_eq!(p.control_sprite(action, false), 1);
         release(&mut p, button, pos[0], pos[1]);

@@ -528,6 +528,18 @@ impl Canvas<'_> {
         portrait
     }
 }
+impl Panel {
+    pub(super) fn prepare_overlay(&mut self, now: Instant) {
+        self.dirty |= self.motion.advance(now, self.mode == Mode::Inventory);
+        if self.motion.selected == 1 || self.context.is_some() {
+            self.refresh_recipes();
+        }
+        self.card_frame();
+        self.update_deadlines(now);
+        self.update_hint(now);
+    }
+}
+
 impl Dashboard {
     /// Keep the quick slots underneath the ring in the same overlay pass.
     pub fn draw_hotbar(&self, list: &mut Vec<[u32; 32]>, theme: &Theme) {
@@ -559,14 +571,7 @@ impl Dashboard {
         };
         let open = p.mode != Mode::Closed;
         let now = Instant::now();
-        p.dirty |= p.motion.advance(now, p.mode == Mode::Inventory);
-        if p.motion.selected == 1 || p.context.is_some() {
-            p.refresh_recipes();
-        }
-        p.pointer.frame(p.cursor);
-        p.card_frame();
-        p.update_deadlines(now);
-        p.update_hint(now);
+        p.prepare_overlay(now);
         let dashboard = p.mode == Mode::Inventory || p.motion.visible();
         if menu.is_open() && p.dirty {
             menu.invalidate();

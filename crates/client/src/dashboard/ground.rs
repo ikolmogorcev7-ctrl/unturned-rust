@@ -547,12 +547,15 @@ impl Panel {
         Ok(())
     }
 
-    fn commit_ground_input(
+    pub(super) fn commit_ground_input(
         &mut self,
         alive: bool,
         player: &native_engine::Player,
         world: DropWorld<'_>,
     ) -> bool {
+        // Input dispatch has already handled releases up to this tick.
+        // Sample only presses that are still held, even with no draw.
+        self.dirty |= self.pointer.held_tick(self.cursor);
         let Some(cmd) = self.pending_ground.take() else {
             return false;
         };
