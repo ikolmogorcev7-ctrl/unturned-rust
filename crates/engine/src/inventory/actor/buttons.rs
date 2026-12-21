@@ -1,7 +1,6 @@
 //! Button sampling uses equipment frames. Opening a menu suppresses new
 //! samples, without dropping an already queued click for this instance.
 use super::{Actor, Button, Hit, ItemAction, ItemId, Life, Outcome, WaterKind};
-use crate::inventory::equipment::EquipClock;
 
 pub struct Events {
     pub started: bool,
@@ -17,15 +16,36 @@ pub struct Buttons {
     secondary_pending: Option<ItemId>,
     primary_latched: bool,
     secondary_latched: bool,
-    clock: EquipClock,
 }
 
 impl Buttons {
-    pub(crate) fn valid_at(&self, tick: u64, life: &Life) -> bool {
-        self.clock.valid_at(tick, life, super::rules::MAX_TICKS)
+    pub(crate) fn valid_at(&self, tick: u64, life: &Life, actor: &Actor) -> bool {
+        let draw_matches = actor.held().is_none_or(|id| {
+            actor.equip_complete == actor.clock.ready(life)
+                && (!life.alive()
+                    || actor
+                        .state
+                        .item(id)
+                        .and_then(|it| actor.rules.get(it.kind)?.equip_ticks)
+                        .is_some_and(|duration| actor.clock.matches_draw(tick, life, duration)))
+        });
+        draw_matches
+            && actor.clock.valid_at(tick, life, super::rules::MAX_TICKS)
+            && [self.pending, self.secondary_pending]
+                .into_iter()
+                .flatten()
+                .all(|id| Some(id) == actor.ready_target(life))
+            && (actor.using.is_none() || actor.clock.ready(life))
     }
-    pub fn equip(&mut self, life: &Life, tick: u64, duration: Option<u32>) {
-        self.clock.equip(life, tick, duration);
+    pub(super) fn retain_pending(&mut self, target: Option<ItemId>) {
+        if self.pending != target {
+            self.pending = None;
+        }
+        if self.secondary_pending != target {
+            self.secondary_pending = None;
+        }
+    }
+    pub(super) fn on_equip(&mut self) {
         self.pending = None;
         self.secondary_pending = None;
         self.primary_latched = false;
@@ -43,17 +63,13 @@ impl Buttons {
         }
     }
 
-    pub fn ready(&self, life: &Life) -> bool {
-        self.clock.ready(life)
-    }
-
     pub fn release_latches(&mut self) {
         self.primary_latched = false;
         self.secondary_latched = false;
     }
 
     pub fn sample(&mut self, target: Option<ItemId>, life: &Life) {
-        if self.ready(life)
+        if life.alive()
             && let Some(item) = target
         {
             if self.held && !self.primary_latched {
@@ -109,6 +125,7 @@ impl Buttons {
         }
         if !life.alive() {
             *self = Self::default();
+            actor.clock = Default::default();
         } else if life.equipment_frame() {
             let primary = self
                 .pending
@@ -119,9 +136,9 @@ impl Buttons {
                 .take()
                 .is_some_and(|id| actor.in_hand == Some(id));
             if (primary || secondary)
-                && self.clock.can_start(tick)
+                && actor.clock.can_start(tick)
                 && idle
-                && let Some(item) = actor.equipped_target().and_then(|id| actor.state.item(id))
+                && let Some(item) = actor.ready_target(life).and_then(|id| actor.state.item(id))
                 && let Some(action) = actor.rules.get(item.kind).and_then(|rule| rule.action)
             {
                 match action {
@@ -146,7 +163,7 @@ impl Buttons {
                     _ => {}
                 }
             }
-            self.sample(actor.equipped_target().filter(|_| input_enabled), life);
+            self.sample(actor.ready_target(life).filter(|_| input_enabled), life);
         }
         let outcome = actor.advance(life);
         Events {

@@ -2,7 +2,7 @@
 //! audio, animation, wall-clock time or renderer are inputs here.
 use super::{
     Action, DefinitionId, Grant, Inventory, ItemId, Reject,
-    equipment::{Change, Selection},
+    equipment::{Change, EquipClock, Selection},
     refill::{Action as RefillAction, Attempt, Button, Hit},
     use_action::{Completion, Outcome, Reward, Use},
 };
@@ -57,6 +57,7 @@ pub struct Actor {
     pub(crate) quick: QuickSlots,
     pub(crate) in_hand: Option<ItemId>,
     selection: Selection,
+    pub(crate) clock: EquipClock,
 }
 /// Borrowed by presentation. Only validated engine operations can mutate it.
 pub struct ActorView {
@@ -151,6 +152,7 @@ impl Actor {
                 using: None,
             },
             selection: Selection::default(),
+            clock: EquipClock::default(),
         })
     }
 
@@ -342,10 +344,21 @@ impl Actor {
                 .in_hand
                 .and_then(|id| self.view.state.item(id))
                 .and_then(|item| self.rules.get(item.kind)?.equip_ticks);
-            buttons.equip(life, tick, ticks);
+            self.clock.equip(life, tick, ticks);
+            buttons.on_equip();
         }
-        self.view.equip_complete = buttons.ready(life);
+        self.view.equip_complete = self.clock.ready(life);
+        buttons.retain_pending(self.equipped_target());
         change
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    pub fn fixture_equip(&mut self, life: &Life, tick: u64, ticks: u32) {
+        self.clock.equip(life, tick, Some(ticks));
+    }
+
+    pub fn ready_target(&self, life: &Life) -> Option<ItemId> {
+        self.equipped_target().filter(|_| self.clock.ready(life))
     }
 
     pub fn equipped_target(&self) -> Option<ItemId> {

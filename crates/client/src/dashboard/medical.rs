@@ -82,9 +82,9 @@ impl Entry {
 }
 
 impl Panel {
-    pub(super) fn use_target(&self) -> Option<ItemId> {
+    pub(super) fn use_target(&self, life: &Life) -> Option<ItemId> {
         self.actor
-            .equipped_target()
+            .ready_target(life)
             .filter(|_| self.mode == Mode::Closed)
     }
 
@@ -204,28 +204,28 @@ impl Panel {
 impl Dashboard {
     pub fn primary_button(&mut self, down: bool, life: &Life) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            let target = panel.use_target();
+            let target = panel.use_target(life);
             panel.actor.buttons.input(down, target, life);
         }
     }
 
     pub fn secondary_button(&mut self, down: bool, life: &Life) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            let target = panel.use_target();
+            let target = panel.use_target(life);
             panel.actor.buttons.secondary(down, target, life);
         }
     }
 
     pub fn swap_held_buttons(&mut self, life: &Life) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            let target = panel.use_target();
+            let target = panel.use_target(life);
             panel.actor.buttons.swap_held(target, life);
         }
     }
 
     pub(super) fn resume_buttons(&mut self, life: &Life) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            let target = panel.use_target();
+            let target = panel.use_target(life);
             panel.actor.buttons.sample(target, life);
         }
     }
@@ -414,8 +414,8 @@ mod tests {
                 }
                 let base = life.input_frame();
                 let mut input = Primary::default();
-                input.equip(&life, offset, Some(draw));
-                input.input(true, p.use_target(), &life);
+                p.actor.inventory.fixture_equip(&life, offset, draw);
+                input.input(true, p.use_target(&life), &life);
                 let mut plays = 0;
                 let end = ready + 1 + periods;
                 for tick in offset + 1..offset + 501 {
@@ -443,19 +443,19 @@ mod tests {
         let mut p = setup(false);
         let mut life = Life::default();
         let mut input = Primary::default();
-        input.equip(&life, 0, Some(30));
+        p.actor.inventory.fixture_equip(&life, 0, 30);
         for tick in 1..=34 {
             if tick == 31 {
                 // Raw draw clip is over, but only six input periods passed.
-                input.input(true, p.use_target(), &life);
-                input.input(false, p.use_target(), &life);
+                input.input(true, p.use_target(&life), &life);
+                input.input(false, p.use_target(&life), &life);
             }
             assert!(!equipment_step(&mut p, &mut life, &mut input, tick));
         }
         assert_eq!(life.input_frame(), 7);
         assert!(p.sounds.events.is_empty());
-        input.input(true, p.use_target(), &life);
-        input.input(false, p.use_target(), &life);
+        input.input(true, p.use_target(&life), &life);
+        input.input(false, p.use_target(&life), &life);
         for tick in 35..=39 {
             assert_eq!(
                 equipment_step(&mut p, &mut life, &mut input, tick),
@@ -472,20 +472,20 @@ mod tests {
             let mut p = setup(false);
             let mut life = Life::default();
             let mut input = Primary::default();
-            input.equip(&life, 0, Some(30));
+            p.actor.inventory.fixture_equip(&life, 0, 30);
             for tick in 1..=34 {
                 assert!(!equipment_step(&mut p, &mut life, &mut input, tick));
             }
             assert_eq!(life.input_frame(), 7);
             if before {
-                input.input(true, p.use_target(), &life);
+                input.input(true, p.use_target(&life), &life);
             }
             p.set_mode(Mode::Inventory);
             input.release_latches();
-            input.input(false, p.use_target(), &life);
+            input.input(false, p.use_target(&life), &life);
             if !before {
-                input.input(true, p.use_target(), &life);
-                input.input(false, p.use_target(), &life);
+                input.input(true, p.use_target(&life), &life);
+                input.input(false, p.use_target(&life), &life);
             }
             for tick in 35..=200 {
                 let start = equipment_step(&mut p, &mut life, &mut input, tick);
@@ -507,8 +507,8 @@ mod tests {
             let mut p = setup(false);
             let mut life = Life::default();
             let mut input = Primary::default();
-            input.input(true, p.use_target(), &life);
-            input.input(false, p.use_target(), &life);
+            input.input(true, p.use_target(&life), &life);
+            input.input(false, p.use_target(&life), &life);
             if death {
                 life.damage(100, false);
             } else {

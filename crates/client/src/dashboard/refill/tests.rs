@@ -43,11 +43,11 @@ fn inventory_cursor_never_queues_a_new_flask_press() {
     let mut p = setup(337, 35, 2, 100);
     p.set_mode(Mode::Inventory);
     assert_eq!(p.actor.equipped_target(), Some(1));
-    assert_eq!(p.use_target(), None);
     let mut buttons = medical::Input::default();
     let mut life = Life::default();
-    buttons.input(true, p.use_target(), &life);
-    buttons.input(false, p.use_target(), &life);
+    assert_eq!(p.use_target(&life), None);
+    buttons.input(true, p.use_target(&life), &life);
+    buttons.input(false, p.use_target(&life), &life);
     p.set_mode(Mode::Closed);
     for tick in 1..30 {
         life.begin_tick(Default::default(), Default::default());
@@ -179,7 +179,7 @@ fn check(row: &Value, reference: &Value, both: bool) {
             reserve: tank.as_mut(),
         });
         let idle = p.using.is_none();
-        let accepted = p.use_target().is_some() && p.try_flask(b, hit, &life);
+        let accepted = p.use_target(&life).is_some() && p.try_flask(b, hit, &life);
         if idle && p.using.is_some() {
             assert!(animation.is_null());
             animation = json!(p.use_clip().unwrap());

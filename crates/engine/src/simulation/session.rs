@@ -160,9 +160,43 @@ pub struct Session {
     life: Life,
     gestures: crate::gestures::HeldActions,
 }
+/// Bind base geometry before the host prepares regional colliders. A
+/// prepared session cannot be stepped or observed until its drops exist.
+pub struct PreparedSession(Session);
+impl PreparedSession {
+    pub fn spawn(&self) -> [f32; 3] {
+        self.0.player.position
+    }
+    pub fn obstacles(&self) -> &crate::Obstacles {
+        &self.0.world.obstacles
+    }
+    pub fn start(self, region: Option<&crate::regions::Window>) -> Result<Session, Reject> {
+        if region.is_some_and(|w| !w.matches(self.obstacles()) || !w.active(self.spawn())) {
+            return Err(Reject::InvalidData);
+        }
+        let mut game = self.0;
+        let query = region.map(|w| w.query(crate::regions::Mask::ITEM));
+        let initial = DropWorld {
+            boxes: query
+                .as_ref()
+                .map_or(&game.world.obstacles as &dyn crate::BoxSource, |q| q),
+            terrain: game.map.as_ref().map(|m| &m.terrain),
+            triangles: game.map.as_ref().map(|m| &m.triangles),
+        };
+        game.loose.initialize(
+            &mut game.actor.inventory,
+            game.player.position.into(),
+            initial,
+        )?;
+        Ok(game)
+    }
+}
 impl Session {
     const SPAWN: [f32; 3] = [0.; 3];
-    pub fn new(mut world: World, scenario: &Scenario) -> Result<Self, Reject> {
+    pub fn new(world: World, scenario: &Scenario) -> Result<Self, Reject> {
+        Self::prepare(world, scenario)?.start(None)
+    }
+    pub fn prepare(mut world: World, scenario: &Scenario) -> Result<PreparedSession, Reject> {
         let map = scenario
             .geometry
             .clone()
@@ -179,14 +213,9 @@ impl Session {
             Player::spawn(Self::SPAWN)
         };
         world.validate().map_err(|_| Reject::InvalidData)?;
-        let mut actor = scenario.spawn()?;
-        let initial = DropWorld {
-            boxes: &world.obstacles,
-            terrain: map.as_ref().map(|m| &m.terrain),
-            triangles: map.as_ref().map(|m| &m.triangles),
-        };
-        let loose = loose::Loose::new(&mut actor, player.position.into(), initial)?;
-        Ok(Self {
+        let actor = scenario.spawn()?;
+        let loose = loose::Loose::empty(&actor);
+        Ok(PreparedSession(Self {
             world,
             loose,
             actor: actor.into(),
@@ -196,7 +225,7 @@ impl Session {
             gestures: crate::gestures::HeldActions::from_definitions(
                 scenario.rules.gestures().unwrap_or_default(),
             ),
-        })
+        }))
     }
     fn spawn_point(&self) -> [f32; 3] {
         self.map.as_ref().map_or(Self::SPAWN, |m| m.spawn)
@@ -304,6 +333,7 @@ impl Session {
         if command.respawn && super::respawn(&mut self.player, &mut self.life, spawn, scene.terrain)
         {
             self.actor.buttons = Buttons::default();
+            self.actor.inventory.clock = Default::default();
         }
         let (input, ladder, dir) = command.direction();
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));

@@ -136,6 +136,6 @@ pub mod geometry;
 pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands, InventoryPlayer};
 mod session;
 pub use session::{
-    BindingAck, Command, Events, Scene, Session, SessionSave, Snapshot,
+    BindingAck, Command, Events, PreparedSession, Scene, Session, SessionSave, Snapshot,
     roster::{MAX_PLAYERS, Roster},
 };

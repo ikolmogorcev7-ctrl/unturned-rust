@@ -185,3 +185,104 @@ fn respawn_across_regions_streams_before_the_tick_and_replays() {
     }
     panic!("expected death after infection");
 }
+
+#[test]
+fn initial_nearby_waits_for_item_support_before_first_snapshot_and_survives_reload() {
+    use crate::session_save;
+    use native_engine::ground::{GroundAction, GroundRequest};
+    use serde_json::json;
+    let sim = Simulator::new(1).unwrap();
+    let mut profile: serde_json::Value =
+        serde_json::from_slice(include_bytes!("../../tests/fixtures/rules.json")).unwrap();
+    profile["items"][0]["place"]["page"] = json!(8);
+    profile["shortcuts"][0] = json!(null);
+    profile["geometry"] = json!({"spawn":[100.,4.,100.],
+        "terrain":{"origin":[90.,90.],"spacing":1.,"dimensions":[21,21],"heights":vec![4.;441]},
+        "box_colliders":[],"triangle_colliders":[],"ladders":[]});
+    profile["catalog"][0]["ground"] =
+        json!({"half":[0.02,0.02,0.02],"center":[0,0,0],"height":0.02,"pivot":[0,0,0]});
+    let rules = serde_json::to_vec(&profile).unwrap();
+    for mask in [Mask::ITEM, Mask::PLAYER] {
+        let root = tempfile::tempdir().unwrap();
+        let key = Key { x: 32, y: 32 };
+        let area = Region {
+            schema: 1,
+            key,
+            colliders: vec![Collider {
+                id: 1,
+                mask,
+                bounds: Aabb {
+                    min: [98., 4.83, 98.],
+                    max: [102., 4.87, 102.],
+                },
+            }],
+        };
+        let bytes = serde_json::to_vec(&area).unwrap();
+        let entry = Entry {
+            key,
+            sha256: Sha256::digest(&bytes).into(),
+        };
+        fs::write(root.path().join("32-32.json"), bytes).unwrap();
+        let index = root.path().join("index.json");
+        fs::write(
+            &index,
+            serde_json::to_vec(&Index {
+                schema: 1,
+                regions: vec![entry],
+            })
+            .unwrap(),
+        )
+        .unwrap();
+        let (mut original, mut stream) =
+            session_save::open(None, false, &rules, &sim, Some(&index)).unwrap();
+        let y = |game: &Session| game.snapshot().ground.unwrap().sample.unwrap().base[1];
+        let first = y(&original);
+        assert_eq!(first > 5.5, mask == Mask::ITEM, "{first}");
+        for tick in 1..=8 {
+            let frame = scene(stream.as_mut(), &original, Command::default()).unwrap();
+            original
+                .step(&sim, tick, Command::default(), &frame)
+                .unwrap();
+        }
+        assert!(y(&original) < first);
+        let path = root.path().join("in-flight.json");
+        let mut writer = Writer::default();
+        session_save::submit(
+            &mut writer,
+            path.clone(),
+            &original,
+            Sha256::digest(&rules).into(),
+            stream.as_ref(),
+        )
+        .unwrap();
+        writer.finish().unwrap();
+        let (mut resumed, mut second) =
+            session_save::open(Some(&path), true, &rules, &sim, Some(&index)).unwrap();
+        assert_eq!(original.snapshot(), resumed.snapshot());
+        for tick in 9..=90 {
+            for (game, loader) in [(&mut original, &mut stream), (&mut resumed, &mut second)] {
+                let frame = scene(loader.as_mut(), game, Command::default()).unwrap();
+                game.step(&sim, tick, Command::default(), &frame).unwrap();
+            }
+            assert_eq!(original.snapshot(), resumed.snapshot());
+        }
+        assert_eq!(y(&resumed) > 4.8, mask == Mask::ITEM);
+        let pick = Command {
+            ground: Some(GroundRequest {
+                id: 1,
+                revision: resumed.snapshot().revision,
+                action: GroundAction::Nearby,
+            }),
+            ..Default::default()
+        };
+        let frame = scene(second.as_mut(), &resumed, pick).unwrap();
+        assert!(
+            resumed
+                .step(&sim, 91, pick, &frame)
+                .unwrap()
+                .inventory
+                .unwrap()
+                .is_ok()
+        );
+    }
+}

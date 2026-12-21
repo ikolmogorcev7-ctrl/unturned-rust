@@ -132,11 +132,24 @@ pub fn open(
     } else {
         World::demo(42, 0)
     };
-    let game = Session::new(initial, &scenario)
-        .map_err(|e| invalid(&format!("invalid starting state {e:?}")))?;
-    let stream = index
-        .map(|p| Stream::open(p, game.world().obstacles.clone()))
+    start(initial, &scenario, index)
+}
+
+pub(crate) fn start(
+    initial: World,
+    scenario: &Scenario,
+    index: Option<&Path>,
+) -> io::Result<(Session, Option<Stream>)> {
+    let bad = |e| invalid(&format!("invalid starting state {e:?}"));
+    let prepared = Session::prepare(initial, scenario).map_err(bad)?;
+    let mut stream = index
+        .map(|p| Stream::open(p, prepared.obstacles().clone()))
         .transpose()?;
+    let window = stream
+        .as_mut()
+        .map(|s| s.prepare(prepared.spawn(), [0.; 3]))
+        .transpose()?;
+    let game = prepared.start(window).map_err(bad)?;
     Ok((game, stream))
 }
 
@@ -332,6 +345,94 @@ mod tests {
             std::fs::write(&file, serde_json::to_vec(&archive).unwrap()).unwrap();
             assert!(open(Some(&file), true, rules, &sim, None).is_err());
         }
+    }
+
+    #[test]
+    fn pending_input_and_drink_agree_with_the_actor_and_committed_water() {
+        use native_engine::{inventory::use_action::Outcome, life::WaterKind};
+        use serde_json::json;
+        let mut profile: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../tests/fixtures/rules.json")).unwrap();
+        profile["catalog"] = json!([{"definition":{"id":337,"size":[2,2],"flask":{"clean_water":35}},
+            "usable":true,"equip_ticks":28,"action":{"flask":{"drink":138,"transfer":78}}}]);
+        profile["items"] = json!([{"id":2,"kind":337,"water":2,"place":{"page":2,"cell":[0,0]}}]);
+        profile["shortcuts"] = json!([null, 2, null, null, null, null, null, null]);
+        let rules = serde_json::to_vec(&profile).unwrap();
+        let sim = Simulator::new(1).unwrap();
+        let scene = Scene::default();
+        let d = tempfile::tempdir().unwrap();
+        let mut original = open(None, false, &rules, &sim, None).unwrap().0;
+        let cycle = |s: &Session, edits: &[(&str, u64)]| {
+            let path = d.path().join(format!("tick-{}", s.snapshot().tick));
+            let mut writer = Writer::default();
+            submit(
+                &mut writer,
+                path.clone(),
+                s,
+                Sha256::digest(&rules).into(),
+                None,
+            )
+            .unwrap();
+            writer.finish().unwrap();
+            let game = open(Some(&path), true, &rules, &sim, None).unwrap().0;
+            let good = std::fs::read(&path).unwrap();
+            for &(field, bad) in edits {
+                let mut doc: serde_json::Value = serde_json::from_slice(&good).unwrap();
+                *doc.pointer_mut(field).unwrap() = bad.into();
+                let mut file: File = serde_json::from_value(doc).unwrap();
+                file.sha256 = file.session.digest().unwrap();
+                std::fs::write(&path, serde_json::to_vec(&file).unwrap()).unwrap();
+                assert!(
+                    open(Some(&path), true, &rules, &sim, None).is_err(),
+                    "{field}"
+                );
+            }
+            game
+        };
+        let mut starts = Vec::new();
+        for t in 1..=35 {
+            let c = Command {
+                slot: (t == 1).then_some(3),
+                primary: t == 30,
+                ..Default::default()
+            };
+            if original.step(&sim, t, c, &scene).unwrap().started {
+                starts.push(t);
+            }
+            match t {
+                9 => {
+                    original = cycle(
+                        &original,
+                        &[
+                            ("/session/state/buttons/pending", 2),
+                            ("/session/state/buttons/secondary_pending", 2),
+                            ("/session/state/buttons/clock/ready_frame", 1),
+                            ("/session/state/buttons/clock/ready_frame", 60),
+                        ],
+                    )
+                }
+                30 => original = cycle(&original, &[("/session/state/buttons/pending", 1)]),
+                _ => {}
+            }
+        }
+        assert_eq!(starts, [34]);
+        assert_eq!(
+            original.actor().state.item(2).unwrap().water,
+            WaterKind::Empty
+        );
+        let mut resumed = cycle(&original, &[("/session/state/kit/items/0/water", 2)]);
+        let mut finishes = 0;
+        for t in 36..=220 {
+            let event = resumed.step(&sim, t, Command::default(), &scene).unwrap();
+            finishes += usize::from(matches!(event.outcome, Outcome::Finished));
+            original.step(&sim, t, Command::default(), &scene).unwrap();
+            assert_eq!(resumed.snapshot(), original.snapshot());
+        }
+        assert_eq!(finishes, 1);
+        assert_eq!(
+            resumed.actor().state.item(2).unwrap().water,
+            WaterKind::Empty
+        );
     }
 
     #[test]

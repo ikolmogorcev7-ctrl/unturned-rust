@@ -168,18 +168,15 @@ impl Journal {
         {
             return Err(invalid("incompatible or damaged session"));
         }
-        let mut stream = index
-            .map(|p| Stream::open(p, journal.initial.obstacles.clone()))
-            .transpose()?;
-        if stream.as_ref().map(Stream::digest) != journal.regions {
-            return Err(invalid("region manifest mismatch"));
-        }
         let scenario = Scenario::load_detailed(rules)
             .map_err(|e| invalid(&format!("invalid scenario: {e}")))?;
         journal.map_items = scenario.rules.spawns().unwrap_or_default().len();
         journal.check_horizon(0, false)?;
-        let mut session = Session::new(journal.initial.clone(), &scenario)
-            .map_err(|_| invalid("invalid state"))?;
+        let (mut session, mut stream) =
+            crate::session_save::start(journal.initial.clone(), &scenario, index)?;
+        if stream.as_ref().map(Stream::digest) != journal.regions {
+            return Err(invalid("region manifest mismatch"));
+        }
         for run in &journal.runs {
             for _ in 0..run.count {
                 let scene = regions::scene(stream.as_mut(), &session, run.command)?;

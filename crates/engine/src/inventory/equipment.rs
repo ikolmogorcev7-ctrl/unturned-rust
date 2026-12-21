@@ -65,6 +65,17 @@ impl EquipClock {
                         .input_frame()
                         .saturating_add(Life::equip_frames(maximum)))
     }
+    pub(crate) fn matches_draw(&self, tick: u64, life: &Life, duration: u32) -> bool {
+        if self.drawn == 0 {
+            // A respawn resets the equipment clock for retained items.
+            return self.ready_frame == 0 && life.frames_ago(tick).is_none();
+        }
+        tick.checked_sub(self.drawn)
+            .and_then(|elapsed| life.frames_ago(elapsed))
+            .is_some_and(|base| {
+                self.ready_frame == base.saturating_add(Life::equip_frames(duration))
+            })
+    }
     pub fn equip(&mut self, life: &Life, tick: u64, duration: Option<u32>) {
         self.drawn = tick;
         self.ready_frame = duration.map_or(u64::MAX, |ticks| {

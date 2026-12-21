@@ -77,7 +77,7 @@ fn replay(
             actor.set_climbing(climb && (110..170).contains(&t));
             actor.step_equipment(&mut input, &life, t);
             if t == 90 || t == 100 {
-                input.input(t == 90, actor.equipped_target(), &life);
+                input.input(t == 90, actor.ready_target(&life), &life);
             }
             let was = actor.using.is_some();
             input.step(&mut actor, &mut life, t, true, || None);
@@ -400,12 +400,11 @@ fn restored_flask_uses_its_own_deadline_and_requires_the_selected_instance() {
     let item = actor.state.item(2).unwrap();
     actor.quick.selected = Some(2);
     actor.in_hand = Some(2);
-    let mut water = WaterKind::Clean;
-    for (completion, ticks) in [
-        (Completion::Transfer, 78),
-        (Completion::Drink(water.take_drink(35).unwrap()), 138),
-    ] {
-        actor.view.using = Some(Use::new(item, 0, ticks, completion));
+    // A transfer can end with contents. Drinking already committed the
+    // empty state and is exercised through the real action in session_save.
+    {
+        let ticks = 78;
+        actor.view.using = Some(Use::new(item, 0, ticks, Completion::Transfer));
         let data = serde_json::to_value(actor.freeze()).unwrap();
         let resume = |v: Value| {
             scenario
@@ -434,18 +433,41 @@ fn drink_cannot_commit_during_equip() {
     let mut buttons = Buttons::default();
     let before = actor.state.clone();
     assert!(actor.quick.toggle(3));
-    for t in 1..=4 {
+    let mut starts = Vec::new();
+    for t in 1..=50 {
         life.begin_tick(Default::default(), Default::default());
         life.finish_tick(false, false, None);
+        if t == 10 {
+            buttons = Buttons::default();
+        }
         actor.step_equipment(&mut buttons, &life, t);
-        assert!(!actor.equip_complete);
         assert_eq!(actor.equipped_target(), Some(2));
-        buttons.input(true, actor.equipped_target(), &life);
-        buttons.step(&mut actor, &mut life, t, true, || None);
-        assert!(actor.using.is_none());
-        assert_eq!(actor.state.revision(), before.revision());
-        assert_eq!(actor.state.item(2), before.item(2));
+        if t == 10 || t == 15 || t == 20 || t == 24 {
+            // Even another input source supplying an ID cannot bypass
+            // the actor's own equip clock on a valid equipment frame.
+            buttons.input(true, actor.equipped_target(), &life);
+            buttons.input(false, actor.equipped_target(), &life);
+        }
+        if t == 30 {
+            buttons.input(true, actor.ready_target(&life), &life);
+            buttons.input(false, actor.ready_target(&life), &life);
+        }
+        if buttons
+            .step(&mut actor, &mut life, t, true, || None)
+            .started
+        {
+            starts.push(t);
+        }
+        assert_eq!(actor.equip_complete, t >= 29);
+        if t <= 29 {
+            assert!(actor.using.is_none());
+            assert_eq!(actor.state.revision(), before.revision());
+            assert_eq!(actor.state.item(2), before.item(2));
+        }
     }
+    assert_eq!(starts, [34]);
+    assert_eq!(actor.state.item(2).unwrap().water, WaterKind::Empty);
+    assert_eq!(actor.state.revision(), before.revision() + 1);
 }
 
 #[test]

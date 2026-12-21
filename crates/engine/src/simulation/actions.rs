@@ -44,7 +44,7 @@ impl InventoryPlayer {
         }
     }
     pub fn sample_buttons(&mut self, primary: bool, secondary: bool, life: &Life) {
-        let target = self.inventory.equipped_target();
+        let target = self.inventory.ready_target(life);
         self.buttons.input(primary, target, life);
         self.buttons.secondary(secondary, target, life);
     }

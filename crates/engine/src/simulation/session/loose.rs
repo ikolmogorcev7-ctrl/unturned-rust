@@ -82,10 +82,25 @@ pub(super) struct Loose {
     pub ack: Option<(u64, ItemId, bool)>,
 }
 impl Loose {
-    pub fn new(actor: &mut Actor, feet: Vec3, world: DropWorld<'_>) -> Result<Self, Reject> {
-        let mut bodies = Dynamics::standalone();
-        let enabled = actor.rules().entries().all(|r| r.ground.is_some());
-        let rules = actor.rules().clone();
+    pub fn empty(actor: &Actor) -> Self {
+        Self {
+            bodies: Dynamics::standalone(),
+            enabled: actor.rules().entries().all(|r| r.ground.is_some()),
+            rules: actor.rules().clone(),
+            cursor: 0,
+            recent: Default::default(),
+            changed_id: None,
+            ack: None,
+        }
+    }
+
+    pub fn initialize(
+        &mut self,
+        actor: &mut Actor,
+        feet: Vec3,
+        world: DropWorld<'_>,
+    ) -> Result<(), Reject> {
+        let rules = &self.rules;
         let mut rng = crate::random::Rng::new(rules.loot_seed().unwrap_or_default());
         for &entry in rules.spawns().unwrap_or_default() {
             let spawn = entry.resolve(&mut rng)?;
@@ -94,22 +109,13 @@ impl Loose {
                 .and_then(|r| r.ground)
                 .ok_or(Reject::InvalidData)?
                 .shape()?;
-            actor.place_map_item(&mut bodies, spawn, shape)?;
+            actor.place_map_item(&mut self.bodies, spawn, shape)?;
         }
-        let mut result = Self {
-            enabled,
-            rules,
-            bodies,
-            cursor: 0,
-            recent: Default::default(),
-            changed_id: None,
-            ack: None,
-        };
-        if enabled {
-            result.sync(actor, feet, 0., None, world)?;
+        if self.enabled {
+            self.sync(actor, feet, 0., None, world)?;
         }
-        result.advance();
-        Ok(result)
+        self.advance();
+        Ok(())
     }
     pub fn sync(
         &mut self,

@@ -296,6 +296,14 @@ impl Life {
         self.frame
     }
 
+    /// The equip clock resets on death. Only ticks in this life may
+    /// contribute to the draw deadline in a checkpoint.
+    pub(crate) fn frames_ago(&self, elapsed_ticks: u64) -> Option<u64> {
+        let phase = u128::from(self.frame) * u128::from(INPUT_STEP) + u128::from(self.phase);
+        let at_draw = phase.checked_sub(u128::from(elapsed_ticks) * u128::from(NATIVE_STEP))?;
+        u64::try_from(at_draw / u128::from(INPUT_STEP)).ok()
+    }
+
     /// PlayerEquipment.cs 269–275, 1647–1649. The next input may start a
     /// use once at least this many input periods have elapsed since Equip.
     pub fn equip_frames(ticks: u32) -> u64 {

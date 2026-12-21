@@ -37,12 +37,10 @@ impl<T> Producer<T> {
     }
 }
 impl<T> Consumer<T> {
-    pub fn latest<R>(&self, read: impl FnOnce(&T) -> R) -> Option<R> {
-        let mut slot = self.ready.try_recv().ok()?;
-        if let Ok(newer) = self.ready.try_recv() {
-            let _ = self.free.try_send(slot);
-            slot = newer;
-        }
+    /// Accepted snapshots can carry different one-shot events. Never
+    /// replace one accepted event with another while draining the pair.
+    pub fn try_read<R>(&self, read: impl FnOnce(&T) -> R) -> Option<R> {
+        let slot = self.ready.try_recv().ok()?;
         let result = read(&slot);
         let _ = self.free.try_send(slot);
         Some(result)
@@ -122,13 +120,16 @@ impl<T> Reader<T> {
 mod tests {
     use super::*;
     #[test]
-    fn slow_reader_drops_work_without_reallocating() {
+    fn slow_reader_rejects_excess_and_preserves_accepted_order() {
         let (p, r) = pair([vec![0; 128], vec![0; 128]]);
         for i in 0..1000 {
             assert!(p.publish(|s| s.fill(i)));
             assert!(p.publish(|s| s.fill(i + 1)));
             assert!(!p.publish(|_| panic!("backpressure must precede preparation")));
-            assert_eq!(r.latest(|s| s.iter().all(|v| *v == i + 1)), Some(true));
+            for n in [i, i + 1] {
+                assert_eq!(r.try_read(|s| s.iter().all(|v| *v == n)), Some(true));
+            }
+            assert!(r.try_read(|_| ()).is_none());
         }
         drop(r);
         assert!(!p.publish(|_| {}));

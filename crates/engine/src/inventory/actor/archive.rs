@@ -129,7 +129,9 @@ impl Actor {
                     Completion::Consume(a, b),
                 ) if (effect, reward) == (*a, *b) => ticks,
                 (ItemAction::Flask { transfer, .. }, Completion::Transfer) => transfer,
-                (ItemAction::Flask { drink, .. }, Completion::Drink(effect)) => {
+                (ItemAction::Flask { drink, .. }, Completion::Drink(effect))
+                    if item.water == WaterKind::Empty =>
+                {
                     let value = self
                         .view
                         .state

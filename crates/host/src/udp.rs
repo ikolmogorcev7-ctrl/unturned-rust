@@ -193,15 +193,23 @@ async fn serve(
         timer.tick().await;
         match shutdown.try_recv() {
             Ok(final_frame) => {
-                let last = match final_frame {
-                    Some(s) => Some(State::encode(&s, &mut outgoing)),
-                    None => frames.latest(|s| State::encode(s, &mut outgoing)),
-                };
-                if let Some(n) = last {
-                    let bytes = n?;
-                    // Wait for socket readiness once, bounded even if the peer stalls.
+                // No subsequent publish is possible after stop. Honour
+                // already accepted events before sending the final state.
+                for _ in 0..2 {
+                    let Some(n) = frames.try_read(|s| State::encode(s, &mut outgoing)) else {
+                        break;
+                    };
                     final_send(
-                        socket.send(&outgoing[..bytes]),
+                        socket.send(&outgoing[..n?]),
+                        &losses,
+                        Duration::from_millis(100),
+                    )
+                    .await?;
+                }
+                if let Some(frame) = final_frame {
+                    let n = State::encode(&frame, &mut outgoing)?;
+                    final_send(
+                        socket.send(&outgoing[..n]),
                         &losses,
                         Duration::from_millis(100),
                     )
@@ -237,7 +245,12 @@ async fn serve(
                 Err(e) => return Err(e),
             }
         }
-        if let Some(bytes) = frames.latest(|s| State::encode(s, &mut outgoing)) {
+        // The channel owns two slots. Bound work even if both are
+        // continuously refilled while the socket is draining.
+        for _ in 0..2 {
+            let Some(bytes) = frames.try_read(|s| State::encode(s, &mut outgoing)) else {
+                break;
+            };
             check_send(socket.try_send(&outgoing[..bytes?]), &losses)?;
         }
     }
@@ -321,6 +334,33 @@ mod tests {
             assert_eq!(report["socket_errors"], 0);
         }
     }
+    #[test]
+    fn two_accepted_updates_survive_the_final_snapshot() {
+        let socket = std::net::UdpSocket::bind("127.0.0.1:0").unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        let mut endpoint = Udp::spawn(
+            "127.0.0.1:0".parse().unwrap(),
+            socket.local_addr().unwrap(),
+            &snapshot(),
+        )
+        .unwrap();
+        let mut frame = snapshot();
+        for tick in 43..=44 {
+            frame.tick = tick;
+            assert!(endpoint.publish(&frame));
+        }
+        frame.tick = 45;
+        endpoint.finish_with(frame).unwrap();
+        let mut b = [0; DATAGRAM];
+        for expected in 43..=45 {
+            let n = socket.recv(&mut b).unwrap();
+            let doc: serde_json::Value = serde_json::from_slice(&b[..n]).unwrap();
+            assert_eq!(doc["snapshot"]["tick"], expected);
+        }
+    }
+
     #[test]
     fn shutdown_sends_a_single_tick_even_before_the_first_poll() {
         for explicit in [false, true] {
