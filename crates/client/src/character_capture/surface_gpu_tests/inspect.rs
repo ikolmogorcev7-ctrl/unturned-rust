@@ -5,6 +5,9 @@ use super::*;
 const SIZE: [u32; 2] = [1440, 810];
 
 fn exercise(dir: &Path, backend: &str) {
+    sweep(dir, backend, false);
+}
+fn sweep(dir: &Path, backend: &str, recipes: bool) {
     let (mut events, mut window, mut renderer) = renderer_at(backend, SIZE);
     assert_eq!(renderer.dimensions(), SIZE);
     let plan = CharacterPlan::new(
@@ -18,7 +21,7 @@ fn exercise(dir: &Path, backend: &str) {
     .unwrap();
     let handle = renderer.install_character(Arc::new(plan)).unwrap();
     let mut n = 0;
-    crate::dashboard::icon_probe::inspect_can(&mut renderer, |r| {
+    let mut capture = |r: &mut Renderer| {
         events.pump_app_events(Some(Duration::ZERO), &mut window);
         let frame = handle.frame(n + 1, &[&QUAD], &[Affine::IDENTITY]).unwrap();
         let path = dir.join(format!("inspect-{n}.png"));
@@ -28,8 +31,14 @@ fn exercise(dir: &Path, backend: &str) {
         assert!(outcome.presented && !outcome.needs_recreate);
         r.finish_character().unwrap();
         n += 1;
-    });
-    assert_eq!(n, 11);
+    };
+    if recipes {
+        crate::dashboard::icon_probe::inspect_recipes(&mut renderer, &mut capture);
+        assert_eq!(n, 9);
+    } else {
+        crate::dashboard::icon_probe::inspect_can(&mut renderer, &mut capture);
+        assert_eq!(n, 11);
+    }
     renderer.remove_character().unwrap();
     drop(renderer);
     drop(window);
@@ -139,4 +148,79 @@ fn can_in_full_inventory() {
         module_path!().split_once("::").unwrap().1
     );
     supervise("INSPECT", &name, exercise, verify);
+}
+
+#[test]
+#[ignore = "local recipe overlay, NATIVE_INTERACTION_PROFILE and CRAFT_BACKEND, tools/dev.ps1 -Gpu"]
+fn crafting_with_inventory() {
+    let name = format!(
+        "{}::crafting_with_inventory",
+        module_path!().split_once("::").unwrap().1
+    );
+    supervise(
+        "CRAFT",
+        &name,
+        |d, b| sweep(d, b, true),
+        |dir, _| {
+            let mut shots = std::collections::BTreeSet::new();
+            for n in 0..9 {
+                let data = std::fs::read(dir.join(format!("inspect-{n}.png"))).unwrap();
+                assert!(
+                    data.starts_with(b"\x89PNG")
+                        && shots.insert(native_assets::source::sha256(&data))
+                );
+            }
+            println!("crafting captures {}", dir.display());
+        },
+    );
+}
+
+#[test]
+#[ignore = "local Tutorial scene, recipe profile and 3440x1440 Vulkan surface"]
+fn crafting_wide_reference() {
+    let name = format!(
+        "{}::crafting_wide_reference",
+        module_path!().split_once("::").unwrap().1
+    );
+    supervise(
+        "CRAFT",
+        &name,
+        |dir, backend| {
+            let path = std::env::var_os("NATIVE_INTERACTION_SCENE").unwrap();
+            let scene =
+                native_assets::cache::SceneCache::load(&std::path::PathBuf::from(path)).unwrap();
+            let geometry = crate::scene::SceneGeometry::from_cache(&scene).unwrap();
+            let (mut events, mut window, mut renderer) =
+                renderer_with_scene(backend, [3440, 1440], Some(&scene));
+            assert_eq!(renderer.dimensions(), [3440, 1440]);
+            let mut n = 0;
+            crate::dashboard::icon_probe::inspect_wide_recipes(&mut renderer, |r, preview| {
+                events.pump_app_events(Some(Duration::ZERO), &mut window);
+                preview.draw_craft_probe(
+                    r,
+                    &geometry,
+                    &scene,
+                    &dir.join(format!("inspect-{n}.png")),
+                );
+                n += 1;
+            });
+            assert_eq!(n, 6);
+            renderer.remove_character().unwrap();
+            drop(renderer);
+            drop(window);
+            drop(events);
+            assert_eq!(validation(), [0; 3]);
+        },
+        |dir, _| {
+            let mut shots = std::collections::BTreeSet::new();
+            for n in 0..6 {
+                let data = std::fs::read(dir.join(format!("inspect-{n}.png"))).unwrap();
+                assert!(
+                    data.starts_with(b"\x89PNG")
+                        && shots.insert(native_assets::source::sha256(&data))
+                );
+            }
+            println!("wide crafting captures {}", dir.display());
+        },
+    );
 }

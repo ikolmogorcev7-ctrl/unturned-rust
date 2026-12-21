@@ -19,6 +19,8 @@ const MAX_CLIPS: usize = native_assets::cache::audio::MAX_CLIPS;
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Cue {
     Inventory,
+    Wrench,
+    Rip,
     World(Vec3),
     Wear,
     Equip,
@@ -76,6 +78,8 @@ struct Manifest {
     definitions: Vec<Source>,
     items: Vec<Binding>,
     ui: BTreeMap<String, u16>,
+    rip: Option<u16>,
+    wrench: Option<u16>,
     fracture: Option<u16>,
 }
 
@@ -90,6 +94,8 @@ pub(crate) struct Stats {
 pub(super) struct Sounds {
     items: BTreeMap<DefinitionId, Binding>,
     definitions: Vec<Definition>,
+    rip: Option<u16>,
+    wrench: Option<u16>,
     fracture: Option<u16>,
     effect_rng: Rng,
     rng: Rng,
@@ -141,9 +147,10 @@ impl Sounds {
             || !(1..=native_assets::cache::MAX_DEFINITIONS).contains(&data.definitions.len())
             || !(1..=native_assets::cache::MAX_DEFINITIONS).contains(&data.items.len())
             || !data.ui.is_empty()
-            || data
-                .fracture
-                .is_some_and(|i| usize::from(i) >= data.definitions.len())
+            || [data.fracture, data.rip, data.wrench]
+                .into_iter()
+                .flatten()
+                .any(|i| usize::from(i) >= data.definitions.len())
             || if indexed {
                 remaining > index::MAX_FILE || offset > MAX_CLIPS
             } else {
@@ -202,6 +209,8 @@ impl Sounds {
                 definitions,
                 rng: Rng::new(0x6974656D),
                 fracture: data.fracture,
+                wrench: data.wrench,
+                rip: data.rip,
                 effect_rng: Rng::new(0x426F6E65),
                 stats: Stats::default(),
             },
@@ -218,10 +227,19 @@ impl Sounds {
         feet: Vec3,
         submit: impl FnOnce(Play) -> bool,
     ) {
+        if matches!(event.cue, Cue::Rip | Cue::Wrench) {
+            let sound = if event.cue == Cue::Rip {
+                self.rip
+            } else {
+                self.wrench
+            };
+            return self.effect(sound, listener.distance(feet), submit);
+        }
         let item = self.items.get(&event.kind);
         let binding = item.and_then(|b| match event.cue {
             Cue::Inventory | Cue::World(_) => b.inventory,
             Cue::Wear => b.wear,
+            Cue::Rip | Cue::Wrench => None,
             Cue::Equip => b.equip,
             Cue::Use { .. } => b.use_clip,
         });
@@ -232,6 +250,7 @@ impl Sounds {
         };
         let (level, pitch) = match event.cue {
             Cue::Inventory => (0.2, s.pitch),
+            Cue::Rip | Cue::Wrench => return,
             Cue::World(p) => (0.25 * attenuation(listener.distance(p), 0.5, 8.), s.pitch),
             Cue::Wear => (attenuation(listener.distance(feet), 1., 32.), s.pitch),
             Cue::Use { fixed_pitch } => {
@@ -261,9 +280,11 @@ impl Sounds {
     // PlayerLife.breakLegs -> Bones. The effect belongs to the player, with
     // its own random pitch stream and no item id or inventory dependency.
     pub fn fracture(&mut self, distance: f32, submit: impl FnOnce(Play) -> bool) {
-        let Some(s) = self
-            .fracture
-            .and_then(|i| self.definitions[usize::from(i)].select(&mut self.effect_rng))
+        self.effect(self.fracture, distance, submit);
+    }
+    fn effect(&mut self, sound: Option<u16>, distance: f32, submit: impl FnOnce(Play) -> bool) {
+        let Some(s) =
+            sound.and_then(|i| self.definitions[usize::from(i)].select(&mut self.effect_rng))
         else {
             self.stats.unavailable += 1;
             return;
@@ -457,6 +478,34 @@ mod tests {
         );
         assert_eq!(sounds.stats.rejected, 1);
     }
+    #[test]
+    fn craft_effects_are_single_events_without_an_item_binding() {
+        for cue in [Cue::Rip, Cue::Wrench] {
+            let mut bad = fixture();
+            if cue == Cue::Rip {
+                bad.rip = Some(1);
+            } else {
+                bad.wrench = Some(1);
+            }
+            assert!(Sounds::decode(bad, &[0; 4], 17).is_err());
+            let mut data = fixture();
+            if cue == Cue::Rip {
+                data.rip = Some(0);
+            } else {
+                data.wrench = Some(0);
+            }
+            let (mut sounds, _) = Sounds::decode(data, &[0; 4], 17).unwrap();
+            let event = Event { kind: 500, cue };
+            sounds.dispatch(event, Vec3::ZERO, Vec3::X * 4.25, |play| {
+                assert_eq!(play.gain, 0.25);
+                assert_eq!(play.clip, ClipId(17));
+                true
+            });
+            sounds.dispatch(event, Vec3::ZERO, Vec3::X * 8., |_| panic!("out of range"));
+            assert_eq!((sounds.stats.scheduled, sounds.stats.inaudible), (1, 1));
+        }
+    }
+
     #[test]
     fn fracture_binding_is_optional_checked_and_attenuated() {
         let mut data = fixture();

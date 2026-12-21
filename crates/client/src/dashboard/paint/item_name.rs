@@ -21,14 +21,21 @@ fn hint_rect(point: [f32; 2], size: [f32; 2], width: f32, scale: f32) -> Rect {
 
 impl Canvas<'_> {
     pub(super) fn item_name(&mut self, point: [f32; 2], entry: &Entry) {
+        self.outlined_hint(point, &entry.name, entry.rarity().ink());
+    }
+
+    pub(super) fn outlined_hint(&mut self, point: [f32; 2], text: &str, ink: Ink) {
         let s = self.s;
-        let text = &entry.name;
-        let tracking = 12. * 0.15 * s;
-        let gaps = text.chars().count().saturating_sub(1);
-        let width = self.font.width(text, s) + tracking * gaps as f32;
+        let mut metrics = self.font.metrics();
+        metrics.spacing += 15.;
+        let mut line = [crate::renderer::card_text::Line::EMPTY];
+        if metrics.layout(text, 12., f32::MAX, &mut line).is_err() {
+            return;
+        }
+        let width = line[0].width * s;
         let r = inset(hint_rect(point, self.size, width + 10. * s, s), 5. * s);
         let style = TextStyle {
-            tracking,
+            tracking: 12. * 0.15 * s,
             outlined: text.chars().all(|c| self.font.get(c).distance_scale > 0.),
             ..Default::default()
         };
@@ -43,7 +50,15 @@ impl Canvas<'_> {
                 self.glyphs(row, text, black, s, r.x + dx * s, style);
             }
         }
-        self.glyphs(r, text, entry.rarity().ink(), s, r.x, style);
+        if style.outlined {
+            let baseline = r.y + r.height * 0.5 + self.font.baseline * s;
+            let result = metrics.visit(text, &line[0], 12., |_, ch, x| {
+                self.letter(ch, [r.x + x * s, baseline], ink, s, style);
+            });
+            debug_assert!(result.is_ok());
+        } else {
+            self.glyphs(r, text, ink, s, r.x, style);
+        }
     }
 }
 

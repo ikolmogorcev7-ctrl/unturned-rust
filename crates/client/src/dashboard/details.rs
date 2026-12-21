@@ -160,16 +160,17 @@ pub(super) struct Card {
     pub preview: Rect,
     pub info: Rect,
     pub actions: Rect,
-    pub buttons: [Rect; 2],
+    pub buttons: [Rect; ACTIONS],
 }
+const ACTIONS: usize = 3;
 impl Card {
     pub fn new(layout: &Layout, [x, y]: [f32; 2], size: Size) -> Self {
         let wide = size[0] > size[1];
         let (w, h) = if wide { (530., 390.) } else { (490., 330.) };
         let [sw, sh] = layout.size;
         let s = layout.scale.min(sw / w).min(sh / h);
-        let x = (x - w * s * 0.5).clamp(0., (sw - w * s).max(0.));
-        let y = (y - h * s * 0.5).clamp(0., (sh - h * s).max(0.));
+        let x = (x / s - w * 0.5).clamp(0., (sw / s - w).max(0.)).floor() * s;
+        let y = (y / s - h * 0.5).clamp(0., (sh / s - h).max(0.)).floor() * s;
         let make = |a: f32, b: f32, c: f32, d: f32| rect(x + a * s, y + b * s, c * s, d * s);
         let (preview, info, bx, by) = if wide {
             (
@@ -192,7 +193,7 @@ impl Card {
             info,
             actions: make(bx, by, w - 280., 150.),
             // The action column keeps its 280-unit width offset in both layouts.
-            buttons: [by, by + 40.].map(|top| make(bx, top, w - 280., 30.)),
+            buttons: std::array::from_fn(|i| make(bx, by + 40. * i as f32, w - 280., 30.)),
         }
     }
 }
@@ -209,18 +210,26 @@ impl Panel {
             .or_else(|| self.bindable(id).then_some("[3-9]"))
     }
 
-    pub(super) fn actions(&self, id: ItemId) -> [Option<CardAction>; 2] {
+    pub(super) fn actions(&self, id: ItemId) -> [Option<CardAction>; ACTIONS] {
         use CardAction::*;
         use native_engine::inventory::actor::Interaction;
-        let primary = match self.actor.interaction(id) {
-            None => return [None, None],
-            Some(Interaction::Take) => return [Some(Take), None],
-            Some(Interaction::Wear) => Wear,
-            Some(Interaction::DropOnly | Interaction::SlotWeapon) => return [Some(Drop), None],
-            Some(Interaction::Equip) => Equip,
-            Some(Interaction::Stow) => Dequip,
+        let mut actions = [None; ACTIONS];
+        let first = match self.actor.interaction(id) {
+            None => return actions,
+            Some(Interaction::Take) => {
+                actions[0] = Some(Take);
+                return actions;
+            }
+            Some(Interaction::Wear) => Some(Wear),
+            Some(Interaction::DropOnly | Interaction::SlotWeapon) => None,
+            Some(Interaction::Equip) => Some(Equip),
+            Some(Interaction::Stow) => Some(Dequip),
         };
-        [Some(primary), Some(Drop)]
+        let i = usize::from(first.is_some());
+        actions[0] = first;
+        actions[i] = Some(Drop);
+        actions[i + 1] = self.actor.card_recipe(id).map(Recipe);
+        actions
     }
     pub(super) fn selection_card(&self, id: ItemId, pos: [f32; 2]) -> Card {
         let Some(e) = self.state.item(id).and_then(|i| self.catalog.get(&i.kind)) else {
@@ -232,7 +241,7 @@ impl Panel {
                 preview: empty,
                 info: empty,
                 actions: empty,
-                buttons: [empty; 2],
+                buttons: [empty; ACTIONS],
             };
         };
         let mut card = Card::new(&self.layout, pos, e.definition.size);
@@ -264,6 +273,7 @@ impl Panel {
         // Nearby closes the card even when a pickup fails.
         let revision = self.state.revision();
         match self.actions(id)[n] {
+            Some(CardAction::Recipe(r)) => self.recipe_click(r),
             Some(CardAction::Equip) => self.try_draw(id),
             Some(CardAction::Dequip) => {
                 self.check_action(id);
@@ -287,6 +297,7 @@ impl Panel {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum CardAction {
+    Recipe(native_engine::inventory::actor::Recipe),
     Take,
     Drop,
     Wear,
@@ -294,14 +305,21 @@ pub(super) enum CardAction {
     Dequip,
 }
 impl CardAction {
-    pub fn label(self) -> &'static str {
+    pub fn label(self, p: &Panel) -> std::borrow::Cow<'static, str> {
         match self {
+            Self::Recipe(r)
+                if r.operation == native_engine::inventory::actor::Operation::Purify =>
+            {
+                "Repair"
+            }
+            Self::Recipe(r) => return format!("Craft {}", p.catalog[&r.product].name).into(),
             Self::Take => "Take",
             Self::Drop => "Drop",
             Self::Wear => "Wear",
             Self::Equip => "Equip",
             Self::Dequip => "Dequip",
         }
+        .into()
     }
 }
 

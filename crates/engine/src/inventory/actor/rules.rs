@@ -59,6 +59,7 @@ pub struct Rule {
 
 #[derive(Clone, Debug)]
 pub struct Rules {
+    pub(super) book: Arc<super::craft::Book>,
     loot_seed: Option<u64>,
     spawns: Option<Arc<[MapSpawn]>>,
     waters: Option<Arc<[WaterVolume]>>,
@@ -131,6 +132,7 @@ impl Rules {
             }
         }
         Ok(Self {
+            book: Arc::default(),
             loot_seed: None,
             spawns: None,
             waters: None,
@@ -148,6 +150,8 @@ struct Input {
     hands: Grid,
     nearby: Grid,
     catalog: Vec<Rule>,
+    #[serde(default)]
+    recipes: Vec<super::Recipe>,
     loot_seed: Option<u64>,
     spawns: Option<Vec<MapSpawn>>,
     waters: Option<Vec<WaterVolume>>,
@@ -179,6 +183,7 @@ impl Scenario {
             return Err(Reject::InvalidData);
         }
         let mut rules = Rules::new(raw.catalog)?;
+        rules.book = Arc::new(super::craft::Book::checked(&rules, raw.recipes)?);
         rules.loot_seed = raw.loot_seed;
         if let Some(waters) = raw.waters {
             if waters.len() > 256 || !waters.iter().all(WaterVolume::valid) {

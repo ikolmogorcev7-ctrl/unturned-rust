@@ -13,6 +13,8 @@ use crate::{
 
 mod buttons;
 mod controls;
+mod craft;
+pub use craft::{Offer, Operation, Recipe};
 mod edit;
 pub use controls::{Control, Interaction, Response};
 pub use edit::Edit;

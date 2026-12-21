@@ -287,3 +287,186 @@ pub(crate) fn stew_frame(
     assert!(d.draw(r, menu, preview.face_index(), None).unwrap());
     assert_eq!(r.portrait_camera().is_some(), open);
 }
+
+// Use the release rules and art, with a deterministic test-only inventory.
+pub(crate) fn inspect_recipes(r: &mut Renderer, mut capture: impl FnMut(&mut Renderer)) {
+    use serde_json::json;
+    use winit::event::MouseButton::{Left, Right};
+    let (mut d, mut preview, mut menu) =
+        super::super::tests::local::load_with_menu("inventory/inventory.json", 42);
+    menu.prepare(r, preview.gesture_ids(), true).unwrap();
+    let dir = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
+    let mut raw: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.join("inventory/rules.json")).unwrap()).unwrap();
+    raw["items"] = json!([
+        {"id":1,"kind":337,"quality":0,"water":3,"place":{"page":2,"cell":[0,0]}},
+        {"id":2,"kind":392,"place":{"page":2,"cell":[2,0]}},
+        {"id":3,"kind":66,"place":{"page":2,"cell":[3,0]}},
+        {"id":4,"kind":66,"place":{"page":2,"cell":[4,0]}},
+        {"id":5,"kind":1931,"place":{"page":2,"cell":[2,1]}}
+    ]);
+    raw["shortcuts"] = json!([null, null, null, null, null, null, null, null]);
+    let actor = Scenario::load(&serde_json::to_vec(&raw).unwrap())
+        .unwrap()
+        .spawn()
+        .unwrap();
+    d.active.as_deref_mut().unwrap().0.actor = actor.into();
+    d.resize(r.dimensions(), 1.);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    p.set_mode(Mode::Inventory);
+    let advance = |p: &mut Panel| {
+        p.motion
+            .advance(Instant::now() + Duration::from_secs(1), true);
+    };
+    advance(p);
+    preview.sample_pose(0, 1.).unwrap();
+    d.inspect(
+        &preview,
+        0,
+        Some(native_engine::stance::PlayerStance::Stand),
+        0.25,
+    )
+    .unwrap();
+    let mut show = |d: &mut Dashboard| {
+        assert!(d.draw(r, &mut menu, preview.face_index(), None).unwrap());
+        capture(r);
+    };
+
+    let click = |d: &mut Dashboard, button, x, y| {
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        p.cursor = Some([x, y]);
+        p.mouse(button, true);
+        p.mouse(button, false);
+    };
+    click(&mut d, Right, 465., 171.);
+    show(&mut d);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    assert_eq!(p.context.unwrap().0, 1);
+    p.cursor = Some([555., 271.]);
+    p.dirty = true;
+    show(&mut d);
+    d.active.as_deref_mut().unwrap().0.mouse(Left, true);
+    show(&mut d);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    p.mouse(Left, false);
+    advance(p);
+    assert_eq!(p.motion.selected, 1);
+    show(&mut d);
+    click(&mut d, Left, 840., 160.);
+    show(&mut d);
+    click(&mut d, Left, 1305., 735.);
+    assert_eq!(d.active.as_deref().unwrap().0.state.revision(), 0);
+    d.commit_recipe(true);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    assert_eq!(
+        p.state.item(1).unwrap().water,
+        native_engine::life::WaterKind::Clean
+    );
+    assert!(p.state.item(2).is_none());
+    p.select(0);
+    advance(p);
+    click(&mut d, Right, 615., 171.);
+    show(&mut d);
+    click(&mut d, Left, 680., 231.);
+    d.commit_recipe(true);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    assert_eq!(p.state.revision(), 2);
+    assert_eq!(p.state.item(6).unwrap().kind, 393);
+    assert_eq!(p.sounds.events.len(), 2);
+    assert_eq!(p.sounds.events[1].cue, Cue::Rip);
+    click(&mut d, Right, 565., 171.);
+    show(&mut d);
+    click(&mut d, Left, 250., 125.);
+    click(&mut d, Right, 565., 225.);
+    show(&mut d);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    assert_eq!(p.context.unwrap().0, 5);
+    p.cursor = Some([790., 92.]);
+    p.wheel(winit::event::MouseScrollDelta::LineDelta(0., -1.));
+    show(&mut d);
+    assert!(d.active.as_deref().unwrap().0.card_scroll.views[0].offset > 0.);
+}
+
+pub(crate) fn inspect_wide_recipes(
+    r: &mut Renderer,
+    mut capture: impl FnMut(&mut Renderer, &mut crate::Preview),
+) {
+    use crate::character_capture::equipment::Loadout;
+    use winit::{event::MouseButton::Left, keyboard::KeyCode};
+    let (mut d, mut preview, mut menu) =
+        super::super::tests::local::load_with_menu("inventory/inventory.json", 42);
+    menu.prepare(r, preview.gesture_ids(), true).unwrap();
+    preview.install(r).unwrap();
+    let dir = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
+    let mut raw: serde_json::Value =
+        serde_json::from_slice(&fs::read(dir.join("inventory/rules.json")).unwrap()).unwrap();
+    raw["items"] = serde_json::json!([
+        {"id":1,"kind":337,"quality":0,"water":3,"place":{"page":2,"cell":[0,0]}},
+        {"id":2,"kind":392,"place":{"page":2,"cell":[2,0]}},
+        {"id":3,"kind":392,"place":{"page":2,"cell":[3,0]}}
+    ]);
+    raw["shortcuts"] = serde_json::json!([null, null, null, null, null, null, null, null]);
+    let actor = Scenario::load(&serde_json::to_vec(&raw).unwrap())
+        .unwrap()
+        .spawn()
+        .unwrap();
+    d.active.as_deref_mut().unwrap().0.actor = actor.into();
+    d.resize(r.dimensions(), 1.);
+    assert!(
+        preview
+            .set_loadout(
+                Loadout {
+                    held: Some((1, 337)),
+                    ..Default::default()
+                },
+                0,
+                false
+            )
+            .unwrap()
+    );
+    preview.wait_for_held_probe();
+    for tick in 0..=120 {
+        preview.sample_pose(tick, 1.).unwrap();
+    }
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    assert!(p.open_key(KeyCode::KeyY));
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(2), true);
+    let click = |d: &mut Dashboard, x, y| {
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        p.cursor = Some([x, y]);
+        p.mouse(Left, true);
+        p.mouse(Left, false);
+    };
+    let mut show = |d: &mut Dashboard| {
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        p.cursor = Some([3200., 710.]);
+        p.dirty = true;
+        assert!(d.draw(r, &mut menu, preview.face_index(), None).unwrap());
+        capture(r, &mut preview);
+    };
+    show(&mut d);
+    click(&mut d, 110., 335.);
+    show(&mut d);
+    click(&mut d, 1840., 210.);
+    show(&mut d);
+    click(&mut d, 3300., 1405.);
+    show(&mut d);
+    click(&mut d, 3300., 1405.);
+    show(&mut d);
+
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    assert_eq!(p.craft.selected, Some(337));
+    assert_eq!(p.craft.selected().unwrap().available, 2);
+    p.cursor = Some([3290., 1370.]);
+    p.dirty = true;
+    p.recipe_hint(Instant::now() - Duration::from_secs(1));
+    d.draw(r, &mut menu, preview.face_index(), None).unwrap();
+    capture(r, &mut preview);
+    click(&mut d, 3290., 1370.);
+    d.commit_recipe(true);
+    let p = &mut d.active.as_deref_mut().unwrap().0;
+    assert_eq!(p.state.item(1).unwrap().quality, 100);
+    assert_eq!(p.state.items().len(), 2);
+    assert_eq!(p.sounds.events.len(), 1);
+}

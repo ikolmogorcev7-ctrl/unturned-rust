@@ -17,13 +17,23 @@ pub enum Interaction {
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Control {
     Activate(ItemId),
+    Craft {
+        product: super::DefinitionId,
+        all: bool,
+    },
     Stow,
-    Bind { index: u8, item: Option<ItemId> },
+    Bind {
+        index: u8,
+        item: Option<ItemId>,
+    },
 }
 
 impl Control {
     pub fn valid(self) -> bool {
-        !matches!(self, Self::Bind { index: 8.., .. })
+        !matches!(
+            self,
+            Self::Bind { index: 8.., .. } | Self::Craft { product: 0, .. }
+        )
     }
 }
 
@@ -127,8 +137,24 @@ impl Actor {
         result
     }
 
+    pub fn control_at(&mut self, revision: u64, control: Control) -> Response {
+        if revision != self.state.gameplay_revision() {
+            return Response {
+                edit: Some(Err(Reject::Stale)),
+                draw_requested: false,
+            };
+        }
+        self.control_carried(control)
+    }
+
     pub fn control_carried(&mut self, control: Control) -> Response {
         match control {
+            Control::Craft { product, all } => {
+                return Response {
+                    edit: Some(self.craft(product, all)),
+                    draw_requested: false,
+                };
+            }
             Control::Stow => {
                 if self.can_select() {
                     self.quick.selected = None;

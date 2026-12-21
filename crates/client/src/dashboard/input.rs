@@ -27,6 +27,9 @@ impl Panel {
     }
     pub(super) fn key(&mut self, key: KeyCode, text: Option<&str>, repeat: bool) {
         self.dirty = true;
+        if self.search_key(key, text) {
+            return;
+        }
         if self.mode == Mode::Chat {
             self.chat.caret_origin = None;
         }
@@ -201,6 +204,10 @@ impl Panel {
             return false;
         };
         if let Some(page) = page {
+            if page == 1 {
+                self.craft.reset();
+                self.refresh_recipes();
+            }
             self.motion.selected = page;
         }
         self.set_mode(mode);
@@ -229,8 +236,14 @@ impl App {
         }
         if let Some((panel, _)) = self.dashboard.active.as_deref_mut() {
             match event {
-                WindowEvent::ModifiersChanged(mods) => panel.control = mods.state().control_key(),
-                WindowEvent::Focused(false) => panel.control = false,
+                WindowEvent::ModifiersChanged(mods) => {
+                    panel.control = mods.state().control_key();
+                    panel.shift = mods.state().shift_key();
+                }
+                WindowEvent::Focused(false) => {
+                    panel.control = false;
+                    panel.shift = false;
+                }
                 _ => {}
             }
         }

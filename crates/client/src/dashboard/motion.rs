@@ -63,9 +63,15 @@ impl Motion {
     }
     pub fn button(&self, i: usize, l: &Layout) -> Rect {
         let s = l.scale;
-        let width = (l.size[0] - 50. * s) / TABS.len() as f32;
+        let column = (l.size[0] - 20. * s) / TABS.len() as f32;
+        let width = column
+            - if i == 0 || i + 1 == TABS.len() {
+                5.
+            } else {
+                10.
+            } * s;
         layout::rect(
-            10. * s + i as f32 * (width + 10. * s),
+            (if i == 0 { 10. } else { 15. }) * s + i as f32 * column,
             10. * s - ((1. - self.bar) * l.size[1]).round(),
             width,
             50. * s,
@@ -85,6 +91,10 @@ impl Panel {
             self.rotating = false;
             self.scrolling = None;
             self.item_hint = None;
+            if index == 1 {
+                self.craft.reset();
+                self.refresh_recipes();
+            }
             self.motion.selected = index;
             self.motion.restart_clock(Instant::now());
             self.dirty = true;

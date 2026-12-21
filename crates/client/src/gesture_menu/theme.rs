@@ -25,10 +25,22 @@ pub(crate) struct Style {
     schema: u8,
     sha256: String,
     pub buttons: [Region; 3],
+    pub controls: Option<Controls>,
     pub cursor: Region,
     pub lock: Region,
     pub faces: [Region; 32],
     pub labels: Vec<Label>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct Controls {
+    pub track: Region,
+    pub craft: Option<[Region; 17]>,
+    pub background: [u8; 3],
+    pub foreground: [u8; 3],
+    pub font: [u8; 3],
+    pub bad: [u8; 3],
 }
 
 #[derive(Deserialize)]
@@ -55,16 +67,22 @@ fn fits([x, y, w, h]: Region) -> bool {
 }
 
 impl Style {
-    pub(crate) fn first_free_row(&self) -> u32 {
+    fn regions(&self) -> impl Iterator<Item = &Region> {
         self.buttons
             .iter()
             .chain([&self.cursor, &self.lock])
             .chain(&self.faces)
             .chain(self.labels.iter().flat_map(|l| &l.variants))
-            .map(|r| r[1] + r[3])
-            .max()
-            .unwrap_or(0)
-            + 2
+            .chain(self.controls.iter().map(|c| &c.track))
+            .chain(
+                self.controls
+                    .iter()
+                    .filter_map(|c| c.craft.as_ref())
+                    .flatten(),
+            )
+    }
+    pub(crate) fn first_free_row(&self) -> u32 {
+        self.regions().map(|r| r[1] + r[3]).max().unwrap_or(0) + 2
     }
     fn validate(&self) -> Result<(), String> {
         if self.schema != 1
@@ -74,18 +92,21 @@ impl Style {
                 .into_iter()
                 .chain([self.cursor, self.lock])
                 .any(|r| !fits(r) || r[2..] != [20, 20])
+            || self.controls.as_ref().is_some_and(|c| {
+                c.track[2..] != [8, 8]
+                    || c.craft.is_some_and(|icons| {
+                        icons
+                            .iter()
+                            .zip([40; 14].into_iter().chain([20; 3]))
+                            .any(|(r, n)| r[2..] != [n, n])
+                    })
+            })
             || self.faces.iter().any(|&r| !fits(r) || r[2..] != [16, 16])
         {
             return Err("Invalid gesture atlas sprites".into());
         }
         let mut used = Vec::new();
-        for r in self
-            .buttons
-            .iter()
-            .chain([&self.cursor, &self.lock])
-            .chain(&self.faces)
-            .chain(self.labels.iter().flat_map(|l| &l.variants))
-        {
+        for r in self.regions() {
             let &[x, y, w, h] = r;
             if !fits(*r)
                 || used
@@ -187,6 +208,37 @@ pub(crate) fn centered(b: Rect, width: f32, height: f32) -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn optional_track_uses_the_same_bounds_and_font_reservation_as_the_theme() {
+        let faces: Vec<_> = (0..32).map(|i| [16 * i, 20, 16, 16]).collect();
+        let mut input = serde_json::json!({
+            "schema": 1, "sha256": "unused", "labels": [], "faces": faces,
+            "buttons": [[0,0,20,20], [20,0,20,20], [40,0,20,20]],
+            "cursor": [60,0,20,20], "lock": [80,0,20,20],
+        });
+        let old: Style = serde_json::from_value(input.clone()).unwrap();
+        old.validate().unwrap();
+        assert_eq!(old.first_free_row(), 38);
+        input["controls"] = serde_json::json!({
+            "track":[100,40,8,8], "font":[1,2,3], "bad":[4,5,6],
+            "background":[7,8,9], "foreground":[10,11,12],
+        });
+        let current: Style = serde_json::from_value(input.clone()).unwrap();
+        current.validate().unwrap();
+        assert_eq!(current.first_free_row(), 50);
+        for r in [
+            [99, 0, 8, 8],
+            [0, 35, 8, 8],
+            [505, 40, 8, 8],
+            [100, 40, 8, 7],
+            [u32::MAX, 0, 8, 8],
+        ] {
+            input["controls"]["track"] = serde_json::json!(r);
+            let invalid: Style = serde_json::from_value(input.clone()).unwrap();
+            assert!(invalid.validate().is_err());
+        }
+    }
+
     #[test]
     fn atlas_regions_require_complete_nonempty_rows() {
         assert!(fits([496, 496, 16, 16]));

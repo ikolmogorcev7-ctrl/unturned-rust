@@ -1,8 +1,35 @@
 //! Layout and actions share the same rectangles in details::Card.
 use super::*;
 use card_label::{Label, Role};
+use pointer::Control;
+
+#[derive(Clone, Copy)]
+struct Colors {
+    background: Ink,
+    foreground: Ink,
+    font: Ink,
+    bad: Ink,
+}
 
 impl Canvas<'_> {
+    fn colors(&self) -> Colors {
+        if let Some(c) = &self.theme.style.controls {
+            Colors {
+                background: portrait::ink(c.background),
+                foreground: portrait::ink(c.foreground),
+                font: portrait::ink(c.font),
+                bad: portrait::ink(c.bad),
+            }
+        } else {
+            Colors {
+                background: WHITE,
+                foreground: foreground(),
+                font: portrait::ink([255, 175, 0]),
+                bad: portrait::ink([191, 31, 31]),
+            }
+        }
+    }
+
     pub(super) fn selection(
         &mut self,
         p: &Panel,
@@ -15,8 +42,9 @@ impl Canvas<'_> {
         let size = entry.definition.size;
         let card = p.selection_card(id, pos);
         let s = self.s;
-        self.panel(card.panel, false);
-        self.panel(card.preview, false);
+        let colors = self.colors();
+        self.panel_tinted(card.panel, false, colors.background);
+        self.panel_tinted(card.preview, false, colors.background);
         let b = card.preview;
         if let Some(preview) = self.art.and_then(|m| m.packed_card(entry.definition.id)) {
             let [w, h] = preview.size.map(|v| v as f32);
@@ -60,22 +88,40 @@ impl Canvas<'_> {
             crate::gesture_menu::paint::translate_y(&mut self.list[start..], -info.offset * s);
         }
         clips.push(start..self.list.len(), area(view.mask), 0.)?;
-        self.card_bar(view, p.cursor, p.card_scroll.bar_pressed(0));
+        self.card_bar(view, p, 0, colors);
         let start = self.list.len();
         let view = actions.area(card.actions);
-        for (b, action) in card.buttons.into_iter().zip(p.actions(id)) {
+        for (i, (b, action)) in card.buttons.into_iter().zip(p.actions(id)).enumerate() {
             if let Some(text) = action {
-                self.panel(
-                    b,
-                    p.cursor
-                        .is_some_and(|c| view.mask.contains(c) && b.contains(c)),
+                let hover = p
+                    .cursor
+                    .is_some_and(|c| view.mask.contains(c) && b.contains(c));
+                let mut background = colors.background;
+                if let details::CardAction::Recipe(r) = text
+                    && !p.craft.available(r)
+                {
+                    background[3] *= 0.5;
+                }
+                let state = p.control_sprite(Control::Action(id, i), hover);
+                self.list.push(sprite(
+                    self.size,
+                    area(b),
+                    self.theme.style.buttons[state],
+                    background,
+                    9. * s,
+                ));
+                let caption = Label::plain(format_args!("{}", text.label(p)), colors.font);
+                let label = rect(
+                    b.x + 5. * s,
+                    b.y + 3. * s,
+                    b.width - 10. * s,
+                    b.height - 6. * s,
                 );
-                let caption = Label::plain(format_args!("{}", text.label()), GOLD);
-                self.card_label(inset(b, 5. * s), &caption, Role::Action);
+                self.card_label(label, &caption, Role::Action);
             }
         }
         clips.push(start..self.list.len(), area(view.mask), 0.)?;
-        self.card_bar(view, p.cursor, p.card_scroll.bar_pressed(1));
+        self.card_bar(view, p, 1, colors);
         Ok(info)
     }
 
@@ -90,7 +136,7 @@ impl Canvas<'_> {
         let title = Label::plain(format_args!("{}", entry.name), entry.rarity().ink());
         self.card_label(name, &title, Role::Name);
         if let Some(hotkey) = hotkey {
-            let hint = Label::plain(format_args!("Hotkey: {hotkey}"), GOLD);
+            let hint = Label::plain(format_args!("Hotkey: {hotkey}"), self.colors().font);
             self.card_label(
                 rect(b.x + 10. * s, b.y + 8. * s, b.width - 20. * s, 24. * s),
                 &hint,
@@ -99,19 +145,30 @@ impl Canvas<'_> {
         }
     }
 
-    fn card_bar(&mut self, view: card_scroll::Area, cursor: Option<[f32; 2]>, pressed: bool) {
+    fn card_bar(&mut self, view: card_scroll::Area, p: &Panel, i: usize, colors: Colors) {
         if let Some((track, thumb)) = view.bar {
-            self.fill(track, [0., 0., 0., 0.72], 2.);
-            let index = if pressed {
-                2
+            if let Some(controls) = &self.theme.style.controls {
+                self.list.push(crate::gesture_menu::paint::sliced_sprite(
+                    self.size,
+                    area(track),
+                    controls.track,
+                    colors.background,
+                    3. * self.s,
+                    3.,
+                ));
             } else {
-                usize::from(cursor.is_some_and(|c| thumb.contains(c)))
-            };
+                self.fill(track, [0., 0., 0., 0.72], 2.);
+            }
+            // The track and thumb share one selectable. Only the thumb swaps.
+            let hover = p
+                .cursor
+                .is_some_and(|c| track.contains(c) || thumb.contains(c));
+            let index = p.control_sprite(Control::Bar(i), hover);
             self.list.push(sprite(
                 self.size,
                 area(thumb),
                 self.theme.style.buttons[index],
-                foreground(),
+                colors.foreground,
                 9. * self.s,
             ));
         }
@@ -122,6 +179,7 @@ impl Canvas<'_> {
     fn description(&mut self, info: Rect, entry: &Entry, item: Item) -> f32 {
         let d = &entry.details;
         let s = self.s;
+        let colors = self.colors();
         let step = self.font.line_step;
         let height = self.font.line_box;
         let mut rows = 0usize;
@@ -147,8 +205,8 @@ impl Canvas<'_> {
             );
         }
         let neutral = portrait::ink([180; 3]);
-        let positive = portrait::ink([255, 175, 0]);
-        let negative = portrait::ink([191, 31, 31]);
+        let positive = colors.font;
+        let negative = colors.bad;
         if !d.description.is_empty() {
             next(true, Label::rich(&d.description, neutral));
         }
@@ -162,7 +220,7 @@ impl Canvas<'_> {
             let percent = item.fill_percent;
             next(
                 true,
-                Label::plain(format_args!("{label}: {percent}%"), GOLD),
+                Label::plain(format_args!("{label}: {percent}%"), colors.font),
             );
         }
         let drink = entry.definition.flask.and_then(|flask| {
@@ -306,8 +364,9 @@ fn local_card_rich_text_uses_the_captured_palette_for_each_run() {
         assert!(visible.ends_with(&expected), "card {kind}");
     };
     let neutral = [180; 3];
-    let positive = [255, 175, 0];
-    let negative = [191, 31, 31];
+    let controls = menu.theme().unwrap().style.controls.as_ref();
+    let positive = controls.map_or([255, 175, 0], |c| c.font);
+    let negative = controls.map_or([191, 31, 31], |c| c.bad);
     check(
         14,
         WaterKind::Empty,

@@ -18,6 +18,7 @@ mod hotbar;
 mod icons;
 mod item_name;
 pub(super) mod life;
+mod recipes;
 mod selection;
 type Ink = [f32; 4];
 const GOLD: Ink = [1., 0.423, 0., 1.];
@@ -339,7 +340,11 @@ impl Canvas<'_> {
         for (i, &(_, name)) in motion::TABS.iter().enumerate() {
             let r = p.motion.button(i, &p.layout);
             self.panel(r, p.cursor.is_some_and(|c| r.contains(c)));
-            self.title(r, name, GOLD);
+            self.title(
+                rect(r.x + 45. * s, r.y, r.width - 45. * s, r.height),
+                name,
+                GOLD,
+            );
             self.tab_icon(inset(rect(r.x, r.y, r.height, r.height), 5. * s), i);
         }
         for (i, &(_, name)) in motion::TABS.iter().enumerate() {
@@ -349,6 +354,8 @@ impl Canvas<'_> {
             let start = self.list.len();
             if i == 0 {
                 portrait = self.inventory(p, face);
+            } else if i == 1 && p.actor.has_recipes() {
+                self.recipes(p);
             } else {
                 let b = rect(10. * s, 70. * s, w - 20. * s, h - 80. * s);
                 self.fill(b, [0., 0., 0., 0.2], 9.);
@@ -553,6 +560,9 @@ impl Dashboard {
         let open = p.mode != Mode::Closed;
         let now = Instant::now();
         p.dirty |= p.motion.advance(now, p.mode == Mode::Inventory);
+        if p.motion.selected == 1 || p.context.is_some() {
+            p.refresh_recipes();
+        }
         p.pointer.frame(p.cursor);
         p.card_frame();
         p.update_deadlines(now);

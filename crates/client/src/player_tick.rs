@@ -10,6 +10,7 @@ impl App {
         } else if self.args.catalog_smoke {
             self.dashboard.catalog_probe(self.player_ticks)?;
         }
+        self.dashboard.commit_recipe(self.life.alive());
         let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);
         let scripted_moving = if self.args.stance_smoke.is_some() {
             StanceProbe::moving(self.player_ticks, move_ticks)

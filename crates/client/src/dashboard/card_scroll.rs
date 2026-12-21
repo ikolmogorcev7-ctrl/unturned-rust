@@ -67,6 +67,7 @@ enum Grip {
     Thumb,
     Track,
     FirstFrame,
+    TrackStopped,
 }
 
 #[derive(Clone, Copy)]
@@ -99,14 +100,14 @@ impl Scroll {
         self.hold = None;
     }
 
-    pub fn bar_pressed(&self, index: usize) -> bool {
-        self.hold.is_some_and(|h| {
-            h.view == index && matches!(h.grip, Grip::Track | Grip::FirstFrame | Grip::Thumb)
-        })
+    pub fn pressed_bar(&self) -> Option<usize> {
+        self.hold
+            .filter(|h| !matches!(h.grip, Grip::Pending | Grip::Content))
+            .map(|h| h.view)
     }
 
-    // True means the scrollbar, not a button, owns the click.
-    pub fn press(&mut self, card: &Card, cursor: [f32; 2]) -> bool {
+    // Only the scrollbar takes exclusive ownership of the click.
+    pub fn press(&mut self, card: &Card, cursor: [f32; 2]) -> Option<usize> {
         self.release();
         for (index, bounds) in [card.info, card.actions].into_iter().enumerate() {
             let view = self.views[index];
@@ -136,9 +137,9 @@ impl Scroll {
                     h.grip = Grip::FirstFrame;
                 }
             }
-            return self.bar_pressed(index);
+            return self.pressed_bar();
         }
-        false
+        None
     }
 
     fn frame(&mut self, card: &Card, cursor: [f32; 2]) -> bool {
@@ -170,16 +171,19 @@ impl Scroll {
             Grip::FirstFrame => {
                 // The initial click already moved the content. The repeat
                 // coroutine waits for the end of the first frame.
-                h.grip = Grip::Track;
-                if moved {
-                    self.hold = None;
-                }
+                h.grip = if moved {
+                    Grip::TrackStopped
+                } else {
+                    Grip::Track
+                };
                 return false;
             }
+            Grip::TrackStopped => return false,
             Grip::Track => {
                 if moved {
-                    self.hold = None;
-                    return true;
+                    // Stop paging, but keep the pressed sprite until pointer up.
+                    h.grip = Grip::TrackStopped;
+                    return false;
                 }
                 if thumb.contains(h.origin) {
                     return false;
@@ -247,7 +251,13 @@ impl Panel {
             // wheel distance to a column behind the modal.
             return;
         }
-        if let Some(cursor) = self.inventory_cursor() {
+        if let Some(cursor) = self.craft_cursor() {
+            let layout = self.craft_layout();
+            if layout.rows.contains(cursor) {
+                self.craft.scroll(-lines.signum() as isize, layout.count);
+                self.dirty = true;
+            }
+        } else if let Some(cursor) = self.inventory_cursor() {
             self.scrolling = None;
             self.layout.wheel(cursor[0], lines);
             self.dirty = true;
@@ -358,12 +368,36 @@ mod tests {
     }
 
     #[test]
+    fn moving_off_the_track_stops_paging_but_keeps_focus_until_deselection() {
+        let mut p = sample(1.);
+        let bar = pointer::Control::Bar(0);
+        p.cursor = Some([690., 154.]);
+        p.mouse(Right, true);
+        assert_eq!(p.control_sprite(bar, false), 0);
+        p.mouse(Right, false);
+        p.mouse(Left, true);
+        near(offset(&p, 0), 61.414);
+        p.cursor = Some([400., 70.]);
+        for _ in 0..3 {
+            p.card_frame();
+            near(offset(&p, 0), 61.414);
+            assert_eq!(p.control_sprite(bar, false), 2);
+        }
+        p.mouse(Left, false);
+        assert_eq!(p.control_sprite(bar, false), 1);
+        p.mouse(Left, true);
+        assert_eq!(p.control_sprite(bar, false), 0);
+        p.mouse(Left, false);
+        assert!(p.context.is_some());
+    }
+
+    #[test]
     fn thumb_drag_preserves_grip_even_outside_and_already_on_limit() {
         for scale in [1., 1.25] {
             let mut p = sample(scale);
             p.cursor = Some([690. * scale, 37. * scale]);
             p.mouse(Left, true);
-            assert!(p.card_scroll.bar_pressed(0));
+            assert_eq!(p.card_scroll.pressed_bar(), Some(0));
             for dy in [1., 43., 121., -8.] {
                 p.cursor = Some([70. * scale, (37. + dy) * scale]);
                 p.card_frame();

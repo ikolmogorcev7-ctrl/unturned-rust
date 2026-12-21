@@ -7,6 +7,7 @@ use winit::event::MouseButton::{self, Left, Right};
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Widget {
     Tab(usize),
+    Craft(craft::Button),
     Dismiss(ItemId),
     Action(ItemId, usize),
     Portrait,
@@ -20,7 +21,10 @@ impl Widget {
     fn in_scroll_view(self) -> bool {
         match self {
             Self::Item(_, page) | Self::Grid(page) => page >= 2,
-            Self::Header(_) | Self::Action(..) | Self::Background(Some(_)) => true,
+            Self::Header(_)
+            | Self::Craft(craft::Button::Row(_))
+            | Self::Action(..)
+            | Self::Background(Some(_)) => true,
             _ => false,
         }
     }
@@ -34,9 +38,16 @@ struct Press {
     dragging: Option<ItemId>,
 }
 
+#[derive(PartialEq, Eq, Clone, Copy)]
+pub(super) enum Control {
+    Action(ItemId, usize),
+    Bar(usize),
+}
+
 #[derive(Default)]
 pub(super) struct Pointer {
     pending: [Option<Press>; 2],
+    focus: Option<Control>,
 }
 
 impl Pointer {
@@ -58,11 +69,30 @@ impl Pointer {
         }
     }
     pub(super) fn clear(&mut self) {
-        self.pending = [None; 2];
+        *self = Self::default();
     }
 }
 
 impl Panel {
+    // ButtonEx uses its pressed sprite for either button. The scrollbar
+    // accepts only the left one. Selection survives the end of the press.
+    pub(super) fn control_sprite(&self, control: Control, hover: bool) -> usize {
+        let pressed = match control {
+            Control::Action(id, index) => self
+                .pointer
+                .pending
+                .iter()
+                .flatten()
+                .any(|p| p.widget == Widget::Action(id, index)),
+            Control::Bar(i) => self.card_scroll.pressed_bar() == Some(i),
+        };
+        if pressed {
+            2
+        } else {
+            usize::from(hover || self.pointer.focus == Some(control))
+        }
+    }
+
     // Precedence follows the UI hierarchy. Item buttons stop intercepting
     // both mouse buttons while dragging. The grid underneath is one handler.
     fn widget(&self, screen: [f32; 2]) -> Option<Widget> {
@@ -86,6 +116,9 @@ impl Panel {
             (0..motion::TABS.len()).find(|&i| self.motion.button(i, &self.layout).contains(screen))
         {
             return Some(Widget::Tab(i));
+        }
+        if self.motion.selected == 1 {
+            return self.craft_hit().map(Widget::Craft);
         }
         let c = self.inventory_cursor()?;
         if self.on_image(c) {
@@ -172,26 +205,34 @@ impl Panel {
         let revision = self.state.revision();
         let dragging = self.drag.map(|d| d.id);
         if pressed {
+            self.craft.editing = false;
             self.item_hint = None;
             self.notice = None;
+            self.pointer.focus = None;
             if button == Left {
                 if let Some((id, pos)) = self.context {
-                    if self
+                    if let Some(i) = self
                         .card_scroll
                         .press(&self.selection_card(id, pos), screen)
                     {
+                        self.pointer.focus = Some(Control::Bar(i));
                         return;
                     }
                 } else if self.begin_slide() {
                     return;
                 }
             }
-            self.pointer.pending[index] = self.widget(screen).map(|widget| Press {
-                widget,
-                start: screen,
-                revision,
-                dragging,
-            });
+            if let Some(widget) = self.widget(screen) {
+                if let Widget::Action(id, i) = widget {
+                    self.pointer.focus = Some(Control::Action(id, i));
+                }
+                self.pointer.pending[index] = Some(Press {
+                    widget,
+                    start: screen,
+                    revision,
+                    dragging,
+                });
+            }
         } else if let Some(press) = pending
             && press.revision == revision
             && press.dragging == dragging
@@ -212,6 +253,10 @@ impl Panel {
                 }
             }
             (Widget::Tab(i), Left) => self.select(i),
+            (Widget::Craft(b), Left) => self.craft_click(b),
+            (Widget::Craft(craft::Button::Preference(id)), Right) => {
+                self.cycle_preference(id, true)
+            }
             (Widget::Portrait, Left) => self.inspect_click(),
             (Widget::Item(id, _), _) => self.item_click(id, button, screen),
             (Widget::Grid(_), Left) if self.drag.is_some() => self.finish_drag(),
@@ -271,6 +316,8 @@ impl Panel {
         } else if button == Right {
             self.scrolling = None;
             self.rotating = false;
+            self.pointer.clear();
+            self.refresh_recipes();
             self.card_scroll
                 .open(self.actions(id).iter().flatten().count());
             self.context = Some((id, screen));

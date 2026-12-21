@@ -395,6 +395,52 @@ impl Preview {
 // The same pose is submitted bare, with the live stream, then bare again.
 // This exercises both camera slots without a second clock or a world save.
 impl Preview {
+    pub(crate) fn draw_craft_probe(
+        &mut self,
+        r: &mut Renderer,
+        geometry: &crate::scene::SceneGeometry,
+        scene: &native_assets::cache::SceneCache,
+        path: &std::path::Path,
+    ) {
+        let vm = self.viewmodel.as_ref().unwrap();
+        let projection = vm.projection(&self.mesh, r.dimensions()).unwrap();
+        let outfit = self.outfit.as_mut().unwrap();
+        outfit.sample_pose(&self.mesh, true).unwrap();
+        let positions = [outfit.positions()];
+        let mut frame = self
+            .handle
+            .as_ref()
+            .unwrap()
+            .frame(
+                self.mesh.revision().unwrap(),
+                &positions,
+                &[Affine::IDENTITY],
+            )
+            .unwrap()
+            .with_held(outfit.gear.draw_slot())
+            .unwrap()
+            .with_outfit_page(0, outfit.face_origin, 0)
+            .unwrap()
+            .with_viewmodel(projection, vm.indices)
+            .unwrap();
+        if self.light.is_some() {
+            frame = frame.with_surface_light([0., 0., 1., 1.]).unwrap();
+        }
+        let eye = Vec3::from(scene.spawn) + Vec3::Y * 1.65;
+        let yaw = scene.yaw_degrees.to_radians();
+        let result = r
+            .draw_player_view(
+                geometry,
+                eye,
+                eye + Vec3::new(yaw.sin(), -0.1, -yaw.cos()),
+                Vec3::Y,
+                Some(path),
+                Some(&frame),
+            )
+            .unwrap();
+        assert!(result.presented && !result.needs_recreate);
+        r.finish_character().unwrap();
+    }
     pub(crate) fn draw_steam_probe(
         &mut self,
         r: &mut Renderer,

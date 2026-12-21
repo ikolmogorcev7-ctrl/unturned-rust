@@ -1,6 +1,7 @@
 mod art_scale;
 mod busy;
 mod climb;
+mod craft;
 pub(crate) mod local;
 mod pointer;
 mod swap;
@@ -68,7 +69,7 @@ fn vanished_item_cannot_receive_a_late_rotation_drop_or_card_click() {
     assert!(p.drag.is_none());
     assert!(p.sounds.events.is_empty());
     p.context = Some((gone, pos));
-    assert_eq!(p.actions(gone), [None; 2]);
+    assert_eq!(p.actions(gone), [None; 3]);
     assert!(!p.selection_card(gone, pos).panel.contains(pos));
     p.card_click(gone, pos, pos);
     assert!(p.context.is_none());
@@ -574,7 +575,7 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
     p.apply(p.state.revision(), Action::Remove(3));
     assert_eq!(p.quick.key(2), None);
     assert!(!p.bindable(2));
-    assert_eq!(p.actions(2), [Some(details::CardAction::Take), None]);
+    assert_eq!(p.actions(2), [Some(details::CardAction::Take), None, None]);
 }
 
 #[test]
@@ -1487,7 +1488,7 @@ fn presentation_flags_cannot_change_item_controls_or_shortcuts() {
     let mut p = panel_with(|entries| entries[1].details.usable = true);
     p.catalog.get_mut(&22).unwrap().details.usable = false;
     p.catalog.get_mut(&21).unwrap().details.usable = true;
-    assert_eq!(p.actions(1), [Some(details::CardAction::Drop), None]);
+    assert_eq!(p.actions(1), [Some(details::CardAction::Drop), None, None]);
     assert_eq!(p.actions(2)[0], Some(details::CardAction::Equip));
     p.check_action(1);
     assert_eq!(p.mode, Mode::Inventory);

@@ -1,6 +1,7 @@
 //! Local dashboard. No file reads during input or painting. The window owns
 //! pointer capture, the engine owns committed placements.
 mod card_scroll;
+mod craft;
 mod details;
 mod equipment;
 mod ground;
@@ -355,6 +356,8 @@ struct Panel {
     context: Option<(ItemId, [f32; 2])>,
     card_scroll: card_scroll::Scroll,
     control: bool,
+    shift: bool,
+    craft: craft::Craft,
     chat: Chat,
     notice: Option<&'static str>,
     message: Option<HudMessage>,
@@ -408,6 +411,8 @@ impl Panel {
             context: None,
             card_scroll: Default::default(),
             control: false,
+            shift: false,
+            craft: craft::Craft::default(),
             chat: Chat::default(),
             notice: None,
             message: None,
@@ -448,6 +453,7 @@ impl Panel {
         self.next_height += (target - self.next_height) * t;
     }
     fn set_mode(&mut self, mode: Mode) {
+        self.craft.editing = false;
         if mode == Mode::Chat {
             self.chat.caret_origin = None;
             self.motion = motion::Motion::default();
@@ -674,6 +680,7 @@ impl Panel {
     // Recheck hit testing only on input or layout changes. The single deadline
     // must invalidate a cached overlay even if the pointer never moves.
     fn update_hint(&mut self, now: Instant) {
+        self.recipe_hint(now);
         if self.dirty {
             let target = if self.mode == Mode::Inventory
                 && self.drag.is_none()

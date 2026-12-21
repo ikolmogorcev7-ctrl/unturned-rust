@@ -229,12 +229,48 @@ fn actions_follow_card_width_in_both_layouts() {
 }
 
 #[test]
+fn card_button_focus_outlives_press_but_not_another_target_or_reopen() {
+    use crate::dashboard::pointer::Control;
+    for button in [Left, Right] {
+        let mut p = panel_with(|entries| entries[1].details.usable = true);
+        p.cursor = Some([615., 175.]);
+        right_click(&mut p);
+        let (id, origin) = p.context.unwrap();
+        let [b, other, ..] = p.selection_card(id, origin).buttons;
+        let action = Control::Action(id, 0);
+        let pos = [b.x + 8., b.y + 8.];
+        assert_eq!(p.control_sprite(action, false), 0);
+        assert_eq!(p.control_sprite(action, true), 1);
+        p.cursor = Some(pos);
+        p.mouse(button, true);
+        assert_eq!(p.control_sprite(action, false), 2);
+        held(&mut p, pos[0] + 5., pos[1]);
+        // A scroll cancels the click and releases the pressed sprite.
+        assert_eq!(p.control_sprite(action, false), 1);
+        release(&mut p, button, pos[0], pos[1]);
+        assert_eq!(p.context, Some((id, origin)));
+        assert_eq!(p.control_sprite(action, false), 1);
+        down(&mut p, other.x + 8., other.y + 8.);
+        assert_eq!(p.control_sprite(action, false), 0);
+        release(&mut p, Left, pos[0], pos[1]);
+        assert_eq!(p.control_sprite(Control::Action(id, 1), false), 1);
+        p.key(Escape, None, false);
+        p.cursor = Some(origin);
+        right_click(&mut p);
+        assert_eq!(p.context, Some((id, origin)));
+        assert_eq!(p.control_sprite(Control::Action(id, 1), false), 0);
+        assert_eq!(p.state.revision(), 0);
+        assert!(p.quick.selected.is_none());
+    }
+}
+
+#[test]
 fn card_press_cannot_trigger_another_action_or_click_through() {
     let mut p = panel_with(|entries| entries[1].details.usable = true);
     p.cursor = Some([615., 175.]);
     right_click(&mut p);
     let (id, origin) = p.context.unwrap();
-    let [equip, drop] = p.selection_card(id, origin).buttons;
+    let [equip, drop, ..] = p.selection_card(id, origin).buttons;
     down(&mut p, equip.x + 10., equip.y + 10.);
     release(&mut p, Left, drop.x + 10., drop.y + 10.);
     assert_eq!(p.context, Some((id, origin)));
@@ -348,4 +384,15 @@ fn a_grid_too_short_for_a_rotated_item_keeps_it_on_the_cursor() {
     assert_eq!(p.sounds.events.len(), 2);
     p.key(Escape, None, false);
     assert_eq!(p.sounds.events.len(), 3);
+}
+
+#[test]
+fn card_anchor_truncates_after_clamp_in_logical_coordinates() {
+    let p = panel();
+    let layout = Layout::new([1440, 810], 1.25, &p.state);
+    let at = |point| details::Card::new(&layout, point, [1, 1]).panel;
+    let r = at([612.9, 274.4]);
+    assert_eq!([r.x, r.y], [306.25, 67.5]);
+    let r = at([-1., 3000.]);
+    assert_eq!([r.x, r.y], [0., 397.5]);
 }

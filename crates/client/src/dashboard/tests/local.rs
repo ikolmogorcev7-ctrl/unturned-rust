@@ -37,7 +37,13 @@ pub(crate) fn load_with_menu(profile: &str, seed: u64) -> (Dashboard, crate::Pre
         ("gesture-theme", "ui/player.json"),
         ("inventory-profile", profile),
     ] {
-        let path = dir.join(file);
+        let path = if flag == "gesture-theme" {
+            std::env::var_os("NATIVE_TEST_THEME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| dir.join(file))
+        } else {
+            dir.join(file)
+        };
         let sha = native_assets::source::sha256(&std::fs::read(&path).unwrap());
         argv.extend([
             format!("--{flag}"),

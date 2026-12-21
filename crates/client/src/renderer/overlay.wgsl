@@ -236,6 +236,16 @@ fn tooltip_color(offset: vec2<f32>) -> vec4<f32> {
     let width = 0.2 * ratio_a * scale;
     let face = 1.0 - saturate(0.5 + d * 0.70710678) * sqrt(min(1.0, width));
     let outline = saturate(0.5 + width - d * 0.70710678);
+    // Colorful backdrops use Font_Outline. Its 25% edge and hard,
+    // offset 75% underlay differ from the opaque tooltip material.
+    if item.glyphs[1].x == 1u {
+        let shifted = tooltip_distance(offset - vec2<f32>(0.0, 0.075 * ratio_c * span));
+        let shadow = 0.75 * saturate(0.5 + 0.1 * ratio_a * scale - shifted * 0.70710678);
+        let edge_alpha = mix(0.25, 1.0, face) * outline;
+        let coverage = edge_alpha + (1.0 - edge_alpha) * shadow;
+        let color = item.color.rgb * (face * outline / max(coverage, 0.00001));
+        return vec4<f32>(color, item.color.a * coverage);
+    }
     let shift = vec2<f32>(0.0, 0.05 * ratio_c * span);
     let shadow_d = tooltip_distance(offset - shift);
     let bias = (0.1 * ratio_a + 0.05 * ratio_c) * scale;

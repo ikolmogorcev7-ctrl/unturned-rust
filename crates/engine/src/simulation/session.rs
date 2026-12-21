@@ -331,11 +331,7 @@ impl Session {
                 inventory = self.actor.edit_carried(edit);
             }
             if let Some((revision, control)) = command.control {
-                inventory = if revision == self.actor.state.gameplay_revision() {
-                    self.actor.control_carried(control).edit
-                } else {
-                    Some(Err(Reject::Stale))
-                };
+                inventory = self.actor.control_at(revision, control).edit;
             }
             if let Some(slot) = command.slot {
                 self.actor.choose_slot(usize::from(slot));
@@ -801,6 +797,52 @@ mod tests {
             );
             assert_eq!(chosen, first);
             assert_eq!(result.2, 100);
+            if let Some(expected) = &baseline {
+                assert_eq!(expected, &result);
+            }
+            baseline = Some(result);
+        }
+    }
+
+    #[test]
+    fn headless_crafting_replays_and_rejects_repeated_revision_on_every_worker_count() {
+        let rules = Scenario::load(
+            br#"{
+           "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
+           "catalog":[{"definition":{"id":200,"size":[1,1]},"usable":false},
+           {"definition":{"id":201,"size":[1,1]},"usable":true,"equip_ticks":18}],
+           "recipes":[{"product":201,"material":200,"count":2,"operation":"combine"}],
+           "items":[{"kind":200,"id":1,"place":{"page":2,"cell":[0,0]}},
+                    {"kind":200,"id":2,"place":{"page":2,"cell":[1,0]}}],
+           "shortcuts":[null,null,null,null,null,null,null,null]}"#,
+        )
+        .unwrap();
+        let mut baseline = None;
+        for workers in [1, 2, 4, 8] {
+            let sim = Simulator::new(workers).unwrap();
+            let mut s = Session::new(World::demo(11, 1024), &rules).unwrap();
+            let command = Command {
+                control: Some((
+                    0,
+                    Control::Craft {
+                        product: 201,
+                        all: true,
+                    },
+                )),
+                ..Default::default()
+            };
+            let scene = Scene::default();
+            let accepted = s.step(&sim, 1, command, &scene).unwrap();
+            assert_eq!(accepted.inventory.unwrap().unwrap().id, 3);
+            let retry = s.step(&sim, 2, command, &scene).unwrap();
+            assert!(matches!(retry.inventory, Some(Err(Reject::Stale))));
+            for t in 3..=128 {
+                s.step(&sim, t, Command::default(), &scene).unwrap();
+            }
+            assert_eq!(s.actor.state.items().len(), 1);
+            assert_eq!(s.actor.state.item(3).unwrap().kind, 201);
+            assert_eq!(s.actor.quick.selected, Some(3));
+            let result = (s.snapshot(), s.actor.inventory.state);
             if let Some(expected) = &baseline {
                 assert_eq!(expected, &result);
             }

@@ -189,13 +189,24 @@ pub(crate) fn sprite(
     tint: Ink,
     border: f32,
 ) -> Item {
+    sliced_sprite(extent, rect, source, tint, border, 9.)
+}
+
+pub(crate) fn sliced_sprite(
+    extent: [f32; 2],
+    rect: [f32; 4],
+    source: Region,
+    tint: Ink,
+    border: f32,
+    inset_texels: f32,
+) -> Item {
     let [x, y, w, h] = source;
     let uv = [x, y, x + w, y + h].map(|v| v as f32 / SIDE as f32);
     let mut out = packet(extent, rect, tint, 0., if border > 0. { -2. } else { -1. });
     out[12..16].copy_from_slice(&uv.map(f32::to_bits));
     if border > 0. {
         out[16..20].fill(border.to_bits());
-        out[20..24].fill((9. / SIDE as f32).to_bits());
+        out[20..24].fill((inset_texels / SIDE as f32).to_bits());
     }
     out
 }
