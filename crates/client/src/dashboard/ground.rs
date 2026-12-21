@@ -3,9 +3,7 @@
 use super::*;
 use crate::renderer::{GroundItem, GroundModels, GroundShape};
 use glam::Vec3;
-use native_engine::ground::{
-    Body, DropWorld, GroundAction, GroundRequest, InteractionRay, LooseSpawn, Shape,
-};
+use native_engine::ground::{Body, DropWorld, GroundAction, GroundRequest, LooseSpawn, Shape};
 use native_engine::simulation::{
     BodyUpdate, GroundTick, ItemSession, PlayerTick, Session, TickOutcome,
 };
@@ -476,18 +474,11 @@ impl Dashboard {
         }
     }
 
-    pub(crate) fn pick_at_tick(
-        &mut self,
-        item: Item,
-        feet: Vec3,
-        ray: InteractionRay,
-        trigger: Option<f32>,
-        world: DropWorld<'_>,
-    ) {
+    pub(crate) fn pick_at_tick(&mut self, item: Item, view: ItemView<'_>) {
         let Some((panel, _)) = self.active.as_deref_mut() else {
             return;
         };
-        panel.pick_at_tick(item, feet, ray, trigger, world);
+        panel.pick_at_tick(item, view);
     }
 
     #[cfg(test)]
@@ -550,14 +541,7 @@ impl Panel {
         Ok(())
     }
 
-    fn pick_at_tick(
-        &mut self,
-        item: Item,
-        feet: Vec3,
-        ray: InteractionRay,
-        trigger: Option<f32>,
-        world: DropWorld<'_>,
-    ) {
+    fn pick_at_tick(&mut self, item: Item, view: ItemView<'_>) {
         if self.actor.state.ground_item(item.id) != Some(item) {
             return;
         }
@@ -567,15 +551,7 @@ impl Panel {
             id: item.id,
             action: GroundAction::Pick,
         };
-        let event = self.item_command(ItemCommand::Ground(
-            req,
-            Some(ItemView {
-                feet,
-                ray,
-                trigger,
-                sight: world,
-            }),
-        ));
+        let event = self.item_command(ItemCommand::Ground(req, Some(view)));
         self.present_edit(rev, event);
     }
 

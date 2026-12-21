@@ -143,28 +143,17 @@ impl Scene<'_> {
             triangles: self.triangles,
         }
     }
-    fn clear(&self, from: Vec3, to: Vec3, radius: f64) -> bool {
-        let path = to - from;
-        let Some(dir) = path.try_normalize() else {
-            return false;
-        };
-        sphere_distance(
-            from,
-            dir,
-            path.length(),
-            self.boxes,
-            Some(self.triangles),
-            Some(self.terrain),
-            radius,
-        ) >= path.length()
-    }
-
+    #[cfg(test)]
     fn hover(&self, player: &Player, view: InteractionRay) -> Option<LadderHit> {
         self.reach().hover(player, view)
     }
 
+    #[cfg(test)]
     fn sample(&self, player: &Player, view: InteractionRay) -> Option<Hover> {
-        let hit = self.hover(player, view)?;
+        Some(self.label(view, self.hover(player, view)?))
+    }
+
+    fn label(&self, view: InteractionRay, hit: LadderHit) -> Hover {
         let volume = &self.ladders[hit.ladder_index];
         let target = Target::from_box(volume.center(), volume.axes(), volume.half_extents());
         // Ladder triggers are separate from solid scene geometry. Sample the
@@ -184,7 +173,7 @@ impl Scene<'_> {
                 )
             },
         );
-        Some(Hover { view, hit, center })
+        Hover { view, hit, center }
     }
 
     #[cfg(test)]
@@ -293,29 +282,30 @@ impl App {
             terrain,
             triangles,
         };
-        let current = InteractionRay::from_player(
-            &self.player,
-            self.look().forward(),
-            self.interaction_aim.third_person(),
-        );
+        let direction = self.look().forward();
+        let third = self.interaction_aim.third_person();
         let focus = match focus {
-            Choice::Ladder(f) => Focus { view: current, ..f },
+            Choice::Ladder(f) => Focus {
+                view: InteractionRay::from_player(&self.player, direction, third),
+                ..f
+            },
             Choice::Item { item, .. } => {
-                let view = current;
                 self.interaction.cancel();
-                // Recheck identity, obstruction, and reach at the next tick.
-                // The release never falls through to a newly uncovered item.
-                let trigger = scene.sample(&self.player, view).map(|h| h.hit.distance);
+                // Recast against the current scene. A stored item identity
+                // cannot fall through to a newly uncovered item or ladder.
                 self.dashboard.pick_at_tick(
                     item,
-                    Vec3::from_array(self.player.position),
-                    view,
-                    trigger,
-                    native_engine::ground::DropWorld {
-                        boxes: scene.boxes,
-                        terrain: Some(terrain),
-                        triangles: Some(triangles),
-                    },
+                    native_engine::simulation::ItemView::aimed(
+                        &self.player,
+                        direction,
+                        third,
+                        scene.ladders,
+                        native_engine::ground::DropWorld {
+                            boxes: scene.boxes,
+                            terrain: Some(terrain),
+                            triangles: Some(triangles),
+                        },
+                    ),
                 );
                 return false;
             }

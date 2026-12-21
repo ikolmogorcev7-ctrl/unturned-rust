@@ -22,7 +22,7 @@ impl Dashboard {
 
     pub fn project_nearby(&mut self, player: &Player, sight: DropWorld<'_>) -> Result<()> {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            let eyes = Vec3::from_array(player.position) + Vec3::Y * player.eye_height();
+            let eyes = native_engine::ground::InteractionRay::eyes(player);
             panel.project_nearby(eyes, |a, b| sight.visible(a, b))?;
         }
         Ok(())

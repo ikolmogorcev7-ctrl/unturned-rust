@@ -152,13 +152,9 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                         cmd.yaw = 9000;
                     }
                     cmd.ground = request(GroundAction::Pick);
-                    let ray = InteractionRay::from_player(&player, dir, false);
                     p.pick_at_tick(
                         p.state.ground_item(1).unwrap(),
-                        Vec3::ZERO,
-                        ray,
-                        None,
-                        world,
+                        ItemView::aimed(&player, dir, false, &[], world),
                     );
                 }
                 3 => {
@@ -744,6 +740,7 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
     }
 }
 
+mod aim;
 mod buttons;
 mod carried;
 
@@ -792,6 +789,14 @@ fn moving_drop_is_complete_before_presentation_or_nearby_refresh() {
         let body = g.bodies.get(1).unwrap();
         if tick == 1 {
             assert_ne!(player.position, initial);
+            // Both drivers use the same phase. Check its release origin independently.
+            let (offset, _) =
+                native_engine::ground::scatter(1, p.state.gameplay_revision(), 0., false);
+            assert_eq!(
+                body.anchor,
+                world.settle(player.position.into(), offset, 0.18)
+            );
+            assert_ne!(body.anchor, world.settle(initial.into(), offset, 0.18));
             assert_eq!(body.base, body.anchor + Vec3::Y * 0.75);
             capacity = g.updates.capacity();
         }

@@ -10,11 +10,37 @@ pub struct InteractionRay {
     pub third_person: bool,
 }
 
+/// The same nearest visible target for hover, a pickup and a ladder entry.
+/// A stored intention still has to name this exact item or ladder.
+pub enum RayTarget {
+    Item(ItemId),
+    Ladder(crate::ladder::LadderHit),
+}
+
 impl InteractionRay {
+    /// Fixed eye position shared by aim, ladder checks and Nearby.
+    pub fn eyes(player: &crate::Player) -> Vec3 {
+        Vec3::from_array(player.position) + Vec3::Y * player.eye_height()
+    }
+
+    pub fn target<'a>(
+        self,
+        player: &crate::Player,
+        ladders: &[crate::ladder::LadderVolume],
+        sight: super::DropWorld<'_>,
+        drops: impl IntoIterator<Item = &'a Body>,
+    ) -> Option<RayTarget> {
+        let ladder = self.ladder(player, ladders, sight);
+        let limit = ladder.as_ref().map(|hit| hit.distance);
+        self.item(drops, limit, |from, to| sight.visible(from, to))
+            .map(RayTarget::Item)
+            .or_else(|| ladder.map(RayTarget::Ladder))
+    }
+
     /// Camera interpolation and third-person camera offsets are visual only.
     pub fn from_player(player: &crate::Player, direction: Vec3, third_person: bool) -> Self {
         Self {
-            eye: Vec3::from_array(player.position) + Vec3::Y * player.eye_height(),
+            eye: Self::eyes(player),
             direction,
             third_person,
         }

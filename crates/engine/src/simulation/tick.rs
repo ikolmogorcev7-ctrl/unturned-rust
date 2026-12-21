@@ -75,7 +75,7 @@ impl Session {
         let (hands, gestures) = if let Some(hands) = &mut hands {
             let aim = Aim {
                 world: step.sight,
-                origin: Vec3::from_array(player.position) + Vec3::Y * player.eye_height(),
+                origin: crate::ground::InteractionRay::eyes(player),
                 direction: step.direction,
             };
             let frame = actions.commit(

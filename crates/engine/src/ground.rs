@@ -69,7 +69,7 @@ pub use ownership::{GroundAction, GroundRequest, LooseSpawn, Release};
 mod ray;
 pub use contact::DropWorld;
 pub use fall::Fall;
-pub use interaction::InteractionRay;
+pub use interaction::{InteractionRay, RayTarget};
 
 impl Body {
     pub fn nearby(self, eyes: Vec3, clear: impl FnOnce(Vec3, Vec3) -> bool) -> bool {

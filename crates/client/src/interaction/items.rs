@@ -10,13 +10,11 @@ impl Scene<'_> {
         view: InteractionRay,
         drops: impl Iterator<Item = &'a Body>,
     ) -> Option<Candidate> {
-        let ladder = self.sample(player, view);
-        if let Some(id) = view.item(drops, ladder.map(|l| l.hit.distance), |from, to| {
-            self.clear(from, to, RAY_RADIUS)
-        }) {
-            return Some(Candidate::Item { id });
-        }
-        ladder.map(Candidate::Ladder)
+        use native_engine::ground::RayTarget;
+        Some(match self.reach().target(player, view, drops)? {
+            RayTarget::Item(id) => Candidate::Item { id },
+            RayTarget::Ladder(hit) => Candidate::Ladder(self.label(view, hit)),
+        })
     }
 
     /// The drop starts half a metre in front of the player. Clamp its path
@@ -110,6 +108,56 @@ mod tests {
                 Some(Candidate::Item { id: 3, .. })
             ));
         }
+    }
+
+    #[test]
+    fn winning_item_does_not_probe_a_ladder_label() {
+        use native_engine::{BoxSource, BoxView};
+        use std::sync::atomic::{AtomicUsize, Ordering};
+
+        // An empty scene that also records each access to collision boxes.
+        struct Queries(AtomicUsize);
+        impl BoxSource for Queries {
+            fn view(&self) -> BoxView<'_> {
+                self.0.fetch_add(1, Ordering::Relaxed);
+                [].view()
+            }
+        }
+        let (terrain, triangles, ladders) = setup();
+        let calls = Queries(AtomicUsize::new(0));
+        let scene = Scene {
+            terrain: &terrain,
+            triangles: &triangles,
+            ladders: &ladders,
+            boxes: &calls,
+        };
+        let player = Player::spawn([0., 0., 3.]);
+        let ray = view(Vec3::new(0., 1.5, 3.), -Vec3::Z, false);
+        let front = [item(2, 1.)];
+        assert!(scene.hover(&player, ray).is_some());
+        let ladder = calls.0.swap(0, Ordering::Relaxed);
+        let plain = Scene {
+            ladders: &[],
+            ..scene
+        };
+        assert!(matches!(
+            plain.select(&player, ray, front.iter()),
+            Some(Candidate::Item { id: 2 })
+        ));
+        let item = calls.0.swap(0, Ordering::Relaxed);
+        assert!(matches!(
+            scene.select(&player, ray, front.iter()),
+            Some(Candidate::Item { id: 2 })
+        ));
+        let both = calls.0.swap(0, Ordering::Relaxed);
+        eprintln!("collision views for item {item}, ladder {ladder}, combined {both}");
+        assert_eq!(both, item + ladder);
+        // Keep computing the exposed span when the ladder actually wins.
+        assert!(matches!(
+            scene.select(&player, ray, std::iter::empty()),
+            Some(Candidate::Ladder(_))
+        ));
+        assert!(calls.0.load(Ordering::Relaxed) > ladder);
     }
 
     #[test]

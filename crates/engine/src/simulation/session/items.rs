@@ -39,11 +39,39 @@ impl std::ops::Deref for ItemSession {
     }
 }
 
+/// A query against the scene at execution time. Only aimed interactions
+/// compete with ladders. Nearby remains a distance and visibility check.
 pub struct ItemView<'a> {
-    pub feet: Vec3,
-    pub ray: InteractionRay,
-    pub trigger: Option<f32>,
-    pub sight: DropWorld<'a>,
+    player: &'a crate::Player,
+    aim: Option<(InteractionRay, &'a [crate::ladder::LadderVolume])>,
+    sight: DropWorld<'a>,
+}
+
+impl<'a> ItemView<'a> {
+    pub fn aimed(
+        player: &'a crate::Player,
+        direction: Vec3,
+        third_person: bool,
+        ladders: &'a [crate::ladder::LadderVolume],
+        sight: DropWorld<'a>,
+    ) -> Self {
+        Self {
+            player,
+            aim: Some((
+                InteractionRay::from_player(player, direction, third_person),
+                ladders,
+            )),
+            sight,
+        }
+    }
+
+    pub fn nearby(player: &'a crate::Player, sight: DropWorld<'a>) -> Self {
+        Self {
+            player,
+            aim: None,
+            sight,
+        }
+    }
 }
 
 /// Only Ground, Carried, Slot and Control can originate on the wire. The local
@@ -260,24 +288,23 @@ impl ItemSession {
         let Some(body) = self.get(id) else {
             return Err(Reject::UnknownItem);
         };
-        let Some(ItemView {
-            feet,
-            ray,
-            trigger,
-            sight: world,
-        }) = view
-        else {
+        let Some(ItemView { player, aim, sight }) = view else {
             return Err(Reject::InvalidData);
         };
         let allowed = match action {
-            GroundAction::Nearby => body.nearby(ray.eye, |a, b| world.visible(a, b)),
-            _ => {
-                ray.item(self.candidates(ray.eye), trigger, |a, b| {
-                    world.visible(a, b)
-                }) == Some(id)
+            GroundAction::Nearby => {
+                body.nearby(InteractionRay::eyes(player), |a, b| sight.visible(a, b))
             }
+            GroundAction::Pick => {
+                let (ray, ladders) = aim.ok_or(Reject::InvalidData)?;
+                matches!(
+                    ray.target(player, ladders, sight, self.candidates(ray.eye)),
+                    Some(crate::ground::RayTarget::Item(target)) if target == id
+                )
+            }
+            GroundAction::Drop => false,
         };
-        if !allowed || !body.within_pickup_range(feet) {
+        if !allowed || !body.within_pickup_range(player.position.into()) {
             return Err(Reject::InvalidData);
         }
         Ok(())

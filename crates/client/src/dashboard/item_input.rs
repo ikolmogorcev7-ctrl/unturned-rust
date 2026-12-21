@@ -3,7 +3,7 @@
 use super::*;
 use native_engine::{
     Player,
-    ground::{DropWorld, InteractionRay},
+    ground::DropWorld,
     inventory::actor::{Control, Recipe},
 };
 
@@ -135,18 +135,9 @@ impl Panel {
             PendingItem::Recipe(revision, recipe, all) => {
                 self.commit_recipe(tick, revision, recipe, all)
             }
-            PendingItem::Grid(cmd, slot) => self.commit_grid(
-                cmd,
-                Some(ItemView {
-                    feet: player.position.into(),
-                    // Nearby uses the eye, not the direction of a ray pick.
-                    ray: InteractionRay::from_player(player, glam::Vec3::NEG_Z, false),
-                    trigger: None,
-                    sight: world,
-                }),
-                slot,
-                may_close,
-            ),
+            PendingItem::Grid(cmd, slot) => {
+                self.commit_grid(cmd, Some(ItemView::nearby(player, world)), slot, may_close)
+            }
             PendingItem::Slot(slot) => {
                 self.dirty |= self.item_command(ItemCommand::Slot(slot)).slot_changed;
             }

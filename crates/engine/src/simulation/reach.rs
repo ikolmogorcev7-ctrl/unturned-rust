@@ -20,7 +20,7 @@ pub struct Entry {
     pub yaw: f32,
 }
 const RAY_RADIUS: f64 = 0.00001;
-use crate::ground::{InteractionRay, REACH};
+use crate::ground::{InteractionRay, REACH, RayTarget};
 const RADIUS: f64 = PLAYER_HALF_WIDTH as f64;
 
 impl Reach<'_> {
@@ -48,6 +48,15 @@ impl Reach<'_> {
         }
     }
 
+    pub fn target<'a>(
+        &self,
+        player: &Player,
+        view: InteractionRay,
+        drops: impl Iterator<Item = &'a crate::ground::Body>,
+    ) -> Option<RayTarget> {
+        view.target(player, self.ladders, self.sight_world(), drops)
+    }
+
     pub fn hover(&self, player: &Player, view: InteractionRay) -> Option<LadderHit> {
         view.ladder(player, self.ladders, self.sight_world())
     }
@@ -61,7 +70,7 @@ impl Reach<'_> {
             return None;
         }
         let point = Vec3::from_array(focus.point);
-        let eye = Vec3::from_array(player.position) + Vec3::Y * player.eye_height();
+        let eye = InteractionRay::eyes(player);
         let hit = target_ladder(
             self.ladders,
             eye.to_array(),
@@ -121,14 +130,10 @@ impl Reach<'_> {
         drops: impl Iterator<Item = &'a crate::ground::Body>,
     ) -> Option<f32> {
         // Recast at activation, including items that arrived after hover.
-        let hit = self.hover(player, view)?;
-        if hit.ladder_index != index
-            || view
-                .item(drops, Some(hit.distance), |a, b| {
-                    self.sight_world().visible(a, b)
-                })
-                .is_some()
-        {
+        let RayTarget::Ladder(hit) = self.target(player, view, drops)? else {
+            return None;
+        };
+        if hit.ladder_index != index {
             return None;
         }
         let entry = self.approach(player, hit)?;

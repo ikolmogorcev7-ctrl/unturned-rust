@@ -403,15 +403,6 @@ impl Session {
         }
         if alive {
             if let Some(intent) = command.ground {
-                let feet = Vec3::from_array(self.player.position);
-                let ray = crate::ground::InteractionRay::from_player(
-                    &self.player,
-                    dir,
-                    command.third_person,
-                );
-                let trigger = ray
-                    .ladder(&self.player, scene.ladders, sight)
-                    .map(|hit| hit.distance);
                 inventory = if !self.loose.recent.accepts(intent.id) {
                     // Apply backpressure before ownership changes, never after.
                     Some(Err(Reject::Full))
@@ -427,12 +418,13 @@ impl Session {
                         self.loose.enabled.then_some(&mut self.loose.bodies),
                         ItemCommand::Ground(
                             intent,
-                            Some(ItemView {
-                                feet,
-                                ray,
-                                trigger,
+                            Some(ItemView::aimed(
+                                &self.player,
+                                dir,
+                                command.third_person,
+                                scene.ladders,
                                 sight,
-                            }),
+                            )),
                         ),
                     );
                     pickup = event.pickup;

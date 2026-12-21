@@ -265,16 +265,7 @@ mod tests {
                     revision,
                     action: GroundAction::Nearby,
                 },
-                Some(ItemView {
-                    feet,
-                    ray: crate::ground::InteractionRay::from_player(
-                        &game.player,
-                        Vec3::NEG_Z,
-                        false,
-                    ),
-                    trigger: None,
-                    sight,
-                }),
+                Some(ItemView::nearby(&game.player, sight)),
             )
         };
         let mut run = |cmd| game.actor.item_command(Some(&mut game.loose.bodies), cmd);
