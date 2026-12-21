@@ -48,13 +48,18 @@ impl App {
             .renderer
             .as_mut()
             .ok_or("Frame without an initialized renderer")?;
-        if !self.forced_recreation_done && self.args.recreate_at_frame == Some(self.frames) {
-            self.resized = true;
-            self.forced_recreation_done = true;
-        }
-        if self.resized {
+        let forced =
+            !self.forced_recreation_done && self.args.recreate_at_frame == Some(self.frames);
+        if self.resized || forced {
+            let previous_builds = r.swapchain_builds();
             r.recreate(window)?;
             r.drain_gpu_times(&mut self.gpu_frame_times_ms);
+            // The window can shrink to zero between size checks. In that case
+            // recreate returns Ok without a build. Retry at the same frame.
+            if r.swapchain_builds() == previous_builds {
+                return Ok(());
+            }
+            self.forced_recreation_done |= forced;
             if let Some(p) = &self.preview {
                 self.menu.prepare(
                     r,
@@ -144,7 +149,7 @@ impl App {
         )?;
         let capture =
             self.args.capture.as_deref().filter(|_| {
-                !self.captured && self.frames >= self.args.capture_at_frame.unwrap_or(0)
+                !self.captured && self.frames == self.args.capture_at_frame.unwrap_or(0)
             });
         let draw;
         r.measure_waits(profile);
