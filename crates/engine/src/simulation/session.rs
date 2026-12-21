@@ -511,6 +511,9 @@ impl Session {
             }
             let changed = self.actor.ground_revision() != ground_revision;
             if let Some(group) = batch {
+                // Use the first player's completed movement, just as a solo
+                // step does. Exchanging seats must not replace this origin.
+                let focus = *group.first_feet.get_or_insert(feet);
                 let manual = moved
                     .filter(|m| m.sent_to_ground && self.loose.bodies.take_manual(m.id))
                     .map(|m| m.id);
@@ -532,13 +535,10 @@ impl Session {
                 }
                 let item_query = scene.regions.map(|w| w.query(crate::regions::Mask::ITEM));
                 let items = scene.geometry(&self.world, item_query.as_ref());
-                self.loose.bodies.physics.step_in(
-                    Some(sim),
-                    items,
-                    group.focus,
-                    scene.regions,
-                    |_| {},
-                );
+                self.loose
+                    .bodies
+                    .physics
+                    .step_in(Some(sim), items, focus, scene.regions, |_| {});
                 if group.changed {
                     self.loose.bodies.physics.reconcile_sources(
                         &self.actor.state,

@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 pub const MAX_PLAYERS: usize = 8;
 pub(super) struct Batch {
     pub last: bool,
-    pub focus: Vec3,
+    pub first_feet: Option<Vec3>,
     pub changed: bool,
     pub drops: BTreeMap<ItemId, (Vec3, f32, Option<ItemId>, u64)>,
 }
@@ -101,7 +101,7 @@ impl Roster {
         }
         let mut batch = Batch {
             last: false,
-            focus: Vec3::from_array(self.game.player.position),
+            first_feet: None,
             changed: false,
             drops: BTreeMap::new(),
         };
@@ -128,14 +128,71 @@ mod tests {
     use serde_json::json;
 
     fn physical_scenario(n: usize) -> Scenario {
-        let spawn =
-            json!({"kind":13,"position":[64.,0.,32.],"yaw":0.,"quality":80,"fill_percent":100});
+        scenario_at(vec![[64., 0., 32.]; n])
+    }
+
+    fn scenario_at(positions: Vec<[f32; 3]>) -> Scenario {
+        let spawns: Vec<_> = positions.into_iter().map(|position|
+            json!({"kind":13,"position":position,"yaw":0.,"quality":80,"fill_percent":100})
+        ).collect();
         let p = json!({"schema":1,"hands":{"page":2,"size":[3,1]},"nearby":{"page":8,"size":[8,3]},
             "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":false,
             "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.18,0.],"pivot":[0.,0.,0.],"height":0.18}}],
             "items":[{"id":1,"kind":13,"place":{"page":2,"cell":[0,0]}}],
-            "shortcuts":[null,null,null,null,null,null,null,null],"spawns":vec![spawn;n]});
+            "shortcuts":[null,null,null,null,null,null,null,null],"spawns":spawns});
         Scenario::load_detailed(&serde_json::to_vec(&p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn first_ground_batch_uses_seat_zero_after_movement_for_every_roster_size() {
+        let sim = Simulator::new(2).unwrap();
+        // Of 97 spawns, only 96 start falling on the first tick. The last
+        // two are equidistant until seat zero moves towards negative Z.
+        let mut positions = vec![[0.; 3]; 95];
+        positions.extend([[0., 0., 2.], [0., 0., -2.]]);
+        let rules = scenario_at(positions);
+        let traces = [1, 2, MAX_PLAYERS].map(|seats| {
+            let mut world = World::demo(7, 0);
+            world.obstacles.clear();
+            let mut group = Roster::new(world, &rules, seats).unwrap();
+            let mut commands = vec![Command::default(); seats];
+            commands[0].axes = [0, 1000];
+            let poses = |g: &Roster| {
+                [97, 98].map(|id| {
+                    let b = g.game.loose.bodies.get(id).unwrap();
+                    (b.base, b.rotation)
+                })
+            };
+            let initial = poses(&group);
+            assert_eq!(
+                [97, 98].map(|id| group.game.loose.bodies.get(id).unwrap().anchor.z),
+                [2., -2.]
+            );
+            group.step(&sim, 1, &commands).unwrap();
+            let feet = group.snapshot(0).unwrap().position;
+            assert!(feet[2] < 0.);
+            let first = poses(&group);
+            assert_eq!(group.game.loose.bodies.waiting(), 1);
+            commands[0] = Command::default();
+            group.step(&sim, 2, &commands).unwrap();
+            let second = poses(&group);
+            assert_eq!(group.game.loose.bodies.waiting(), 0);
+            (feet, initial, first, second)
+        });
+        let falling = |a: [(Vec3, glam::Quat); 2], b: [(Vec3, glam::Quat); 2]| {
+            [0, 1].map(|i| b[i].0.y < a[i].0.y)
+        };
+        assert_eq!(
+            traces.map(|(_, initial, first, second)| (
+                falling(initial, first),
+                falling(first, second)
+            )),
+            [([false, true], [true, true]); 3],
+        );
+        let (_, initial, first, _) = traces[0];
+        assert_eq!(first[0], initial[0]);
+        assert_eq!(traces[0], traces[1]);
+        assert_eq!(traces[0], traces[2]);
     }
 
     #[test]
