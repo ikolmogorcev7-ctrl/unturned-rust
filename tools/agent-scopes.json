@@ -18,18 +18,22 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-085"
+        "CONTENT-086"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-085.md",
-        "tools/local-launch/held_clips.py",
-        "tools/local-launch/test_held_clips.py",
+        "docs/agents/agent-2/CONTENT-086.md",
         "tools/local-launch/medical.py",
-        "tools/local-launch/item_colliders.py",
-        "tools/local-launch/test_item_colliders.py",
-        "tools/local-launch/bounded_input.py",
-        "tools/local-launch/test_bounded_input.py"
+        "tools/local-launch/item_audio.py",
+        "tools/local-launch/item_world.py",
+        "tools/local-launch/ground_steam.py",
+        "tools/local-launch/item_cards.py",
+        "tools/local-launch/item_controls.py",
+        "tools/local-launch/item_flasks.py",
+        "tools/local-launch/item_inspect.py",
+        "tools/local-launch/life_hud.py",
+        "tools/local-launch/publish_directory.py",
+        "tools/local-launch/test_publish_directory.py"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -198,20 +202,15 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-080"
+        "GPU-081"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-080.md",
-        "crates/client/src/renderer.rs",
-        "crates/client/src/renderer/frame.rs",
-        "crates/client/src/renderer/gpu_timing.rs",
-        "crates/client/src/renderer/slots.rs",
-        "crates/client/src/renderer/swapchain.rs",
-        "crates/client/src/presentation.rs",
+        "docs/agents/agent-3/GPU-081.md",
+        "crates/client/src/options.rs",
         "crates/client/src/startup.rs",
-        "crates/client/src/profiling.rs",
-        "crates/client/src/run_report.rs"
+        "crates/client/src/presentation.rs",
+        "crates/client/tests/cli.rs"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
