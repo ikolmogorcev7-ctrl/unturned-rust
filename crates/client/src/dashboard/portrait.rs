@@ -89,6 +89,21 @@ fn resolve_tiles(
         })
         .collect()
 }
+fn portrait_light(normal: Vec3) -> f32 {
+    0.57 + 0.30 * normal.z.abs() + 0.13 * normal.y.abs()
+}
+
+// The existing triangle packet has one lighting word. The high byte tags
+// three UNORM8 intensities as a positive value >= 2. Rigid items retain
+// negative float lighting and the same material/UV fields.
+fn portrait_lights(vertices: [[i8; 4]; 3]) -> u32 {
+    let [a, b, c] = vertices.map(|[x, y, z, _]| {
+        let n = Vec3::new(x as f32, y as f32, z as f32).normalize_or_zero();
+        (portrait_light(n) * 255.).round() as u32
+    });
+    0x4000_0000 | a | (b << 8) | (c << 16)
+}
+
 impl Portrait {
     pub fn update_pose(&mut self, preview: &crate::Preview) -> Result<()> {
         preview.inspect_pose(&mut self.body, &mut self.art.attachments)
@@ -449,16 +464,14 @@ impl Portrait {
                 if !screen.iter().all(|v| v.is_finite()) {
                     continue;
                 }
-                let normal = (world[1] - world[0])
-                    .cross(world[2] - world[0])
-                    .normalize_or_zero();
-                let lighting = 0.57 + 0.30 * normal.z.abs() + 0.13 * normal.y.abs();
-                packet[10] = if worn.is_some() || held.is_some() {
-                    -lighting
+                packet[10] = if worn.is_none() && held.is_none() {
+                    portrait_lights(ids.map(|i| self.body.normals[i]))
                 } else {
-                    lighting
-                }
-                .to_bits();
+                    let normal = (world[1] - world[0])
+                        .cross(world[2] - world[0])
+                        .normalize_or_zero();
+                    (-portrait_light(normal)).to_bits()
+                };
                 let textured = worn.filter(|part| !part.uv.is_empty());
                 let rgb = worn.filter(|part| part.uv.is_empty()).map_or(skin, |part| {
                     let [a, b, c, _] = part.colors[ids[0]];
@@ -573,6 +586,13 @@ fn intersect(ray: &Ray, [a, b, c]: [Vec3; 3], nearest: f32) -> Option<(f32, Vec3
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn portrait_normal_word_preserves_corner_order_and_stays_outside_flat_range() {
+        let w = super::portrait_lights([[127, 0, 0, 0], [0, -127, 0, 0], [0, 0, 127, 0]]);
+        assert_eq!(w.to_le_bytes(), [145, 179, 222, 64]);
+        assert!(f32::from_bits(w) >= 2.);
+    }
+
     #[test]
     fn orbit_advances_offscreen_and_uses_previous_height() {
         use native_engine::stance::PlayerStance::*;

@@ -547,3 +547,66 @@ fn static_world_retains_a_single_output_and_no_swing_metadata() {
     assert_eq!(mesh.revision().unwrap(), 1);
     assert!(mesh.pose_sample().is_none());
 }
+
+#[test]
+fn bind_normals_follow_weights_without_translation_or_pose_accumulation() {
+    for slot in 0..2 {
+        let mut data = world_fixture();
+        data.nodes[0].translation_bits = [4., -7., 2.].map(f32::to_bits);
+        let source = &mut data.skins[slot];
+        source.positions_bits = [[0., 0., 0.], [0., 1., 0.], [0., 0., 1.]]
+            .map(|v| v.map(f32::to_bits))
+            .to_vec();
+        let mut mesh = moving(data, slot, "1,z,90,4");
+        let storage = mesh.normals().as_ptr();
+        assert_eq!(mesh.normals(), &[[127, 0, 0, 0]; 3]);
+        for tick in [4, 4, 8] {
+            mesh.sample_pose(tick, 1.).unwrap();
+            let revision = mesh.revision().unwrap();
+            mesh.update_normals().unwrap();
+            assert_eq!(mesh.revision().unwrap(), revision);
+            assert_eq!(storage, mesh.normals().as_ptr());
+            if tick == 4 {
+                assert_eq!(mesh.normals()[0], [120, 40, 0, 0]);
+                if slot == 0 {
+                    assert_eq!(mesh.normals()[2], [90, 90, 0, 0]);
+                }
+            } else {
+                assert_eq!(mesh.normals(), &[[127, 0, 0, 0]; 3]);
+            }
+        }
+    }
+}
+
+#[test]
+fn bind_normals_respect_split_corners_and_source_handedness() {
+    let mut data = world_fixture();
+    let s = &mut data.skins[0];
+    s.positions_bits = [
+        [0., 0., 0.],
+        [1., 0., 0.],
+        [0., 1., 0.],
+        [0., 0., 0.],
+        [0., 1., 0.],
+        [0., 0., 1.],
+    ]
+    .map(|v| v.map(f32::to_bits))
+    .to_vec();
+    s.weight_bits = s.weight_bits.repeat(2);
+    s.palette_slots = s.palette_slots.repeat(2);
+    s.source_index_count = 6;
+    s.triangle_indices = vec![0, 1, 2, 3, 4, 5];
+    s.submeshes[2].first_byte = 6;
+    s.submeshes[2].first_vertex = 3;
+    let mesh = moving(data, 0, "1,z,90,4");
+    assert_eq!(&mesh.normals()[..3], &[[0, 0, -127, 0]; 3]);
+    assert_eq!(&mesh.normals()[3..], &[[127, 0, 0, 0]; 3]);
+}
+
+#[test]
+fn degenerate_rest_faces_request_the_geometric_fallback() {
+    let mut data = world_fixture();
+    data.skins[0].positions_bits.fill([0; 3]);
+    let mesh = moving(data, 0, "1,z,90,4");
+    assert_eq!(mesh.normals(), &[[0; 4]; 3]);
+}

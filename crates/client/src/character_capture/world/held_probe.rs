@@ -267,7 +267,11 @@ impl Preview {
             .with_viewmodel(glam::Mat4::IDENTITY, 3)
             .unwrap();
         if self.light.is_some() {
-            frame = frame.with_surface_light([0., 0., 1., 1.]).unwrap()
+            frame = frame
+                .with_surface_light([0., 0., 1., 1.])
+                .unwrap()
+                .with_normals(self.mesh.normals())
+                .unwrap()
         }
         let path = dir.join(format!("item-{i}.png"));
         let result = r
@@ -424,7 +428,11 @@ impl Preview {
             .with_viewmodel(projection, vm.indices)
             .unwrap();
         if self.light.is_some() {
-            frame = frame.with_surface_light([0., 0., 1., 1.]).unwrap();
+            frame = frame
+                .with_surface_light([0., 0., 1., 1.])
+                .unwrap()
+                .with_normals(self.mesh.normals())
+                .unwrap();
         }
         let eye = Vec3::from(scene.spawn) + Vec3::Y * 1.65;
         let yaw = scene.yaw_degrees.to_radians();
@@ -503,7 +511,11 @@ impl Preview {
             frame = frame.with_viewmodel(projection, vm.indices).unwrap();
         }
         if self.light.is_some() {
-            frame = frame.with_surface_light([0., 0., 1., 1.]).unwrap();
+            frame = frame
+                .with_surface_light([0., 0., 1., 1.])
+                .unwrap()
+                .with_normals(self.mesh.normals())
+                .unwrap();
         }
         let result = r
             .draw_with_character(scene, eye, target, Some(path), &frame)

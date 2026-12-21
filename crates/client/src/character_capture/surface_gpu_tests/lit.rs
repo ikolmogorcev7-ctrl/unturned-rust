@@ -260,13 +260,16 @@ fn inspect(dir: &Path, case: Case) -> Value {
            "center":&rgba[center..center+4], "expected":case.rgb, "max_rgb_error":error})
 }
 
-fn resident(r: &mut Renderer, points: Triangle, draws: u64, generation: u64) {
+fn resident(r: &mut Renderer, points: Triangle, draws: u64, generation: u64, lit: bool) {
     let snap = r.character_snapshot_for_test().unwrap();
     let s = snap.stats;
     assert!(snap.pipeline_ready);
     assert_eq!(s.pipeline_generation, generation);
     assert_eq!((s.mesh_count, s.buffer_count), (1, 3));
-    assert_eq!((s.guard_bytes, s.logical_bytes), (384, 456));
+    let normals = if lit { 12 } else { 0 };
+    assert_eq!(s.normal_capacity_per_slot, normals);
+    assert_eq!(s.normal_upload_bytes, 0);
+    assert_eq!((s.guard_bytes, s.logical_bytes), (384, 456 + normals));
     assert!(s.allocation_bytes >= s.logical_bytes && s.texture_allocation_bytes > 0);
     assert_eq!(
         r.character_live_allocation_counts_for_test().unwrap()["character"],
@@ -290,10 +293,9 @@ fn resident(r: &mut Renderer, points: Triangle, draws: u64, generation: u64) {
     );
     verify_guarded(&snap.uv0.unwrap().guarded_bytes, UV.as_flattened());
     let bytes = points.map(|p| p.map(f32::to_ne_bytes));
-    verify_guarded(
-        &mesh.position.guarded_bytes,
-        bytes.as_flattened().as_flattened(),
-    );
+    let mut payload = bytes.as_flattened().as_flattened().to_vec();
+    payload.resize(payload.len() + normals as usize, 0);
+    verify_guarded(&mesh.position.guarded_bytes, &payload);
 }
 
 fn reject_missing_inputs(r: &mut Renderer, handle: &CharacterHandle, dir: &Path) {
@@ -373,7 +375,7 @@ fn exercise(dir: &Path, backend: &str) {
         );
         r.finish_character().unwrap();
         assert_eq!(r.character_installations(), if unlit { 2 } else { 1 });
-        resident(&mut r, case.points, draws, pipeline);
+        resident(&mut r, case.points, draws, pipeline, !unlit);
         frames.push(json!({"phase":case.name, "comparison":inspect(dir,case),
             "stats":r.character_stats(), "installations":r.character_installations(), "swapchain_builds":r.swapchain_builds()}));
         if draws == 1 && !unlit {
@@ -427,4 +429,25 @@ fn lights_deformed_surface() {
         module_path!().split_once("::").unwrap().1
     );
     supervise("GPU031", &test, exercise, verify_receipt);
+}
+
+#[test]
+fn required_normal_prefix_is_checked_before_upload() {
+    let mut plan = CharacterPlan::new_lit_surface(GENERATION, &[mesh()]).unwrap();
+    assert!(plan.set_normal_count(4).is_err());
+    plan.set_normal_count(3).unwrap();
+    let h = CharacterHandle::installed(Arc::new(plan));
+    let frame = || {
+        h.frame(1, &[&FLAT], &[Affine::IDENTITY])
+            .unwrap()
+            .with_surface_light([0., 0., 1., 0.5])
+            .unwrap()
+    };
+    assert!(frame().validate_for(&h, &Mat4::IDENTITY).is_err());
+    assert!(frame().with_normals(&[[0; 4]; 2]).is_err());
+    frame()
+        .with_normals(&[[0, 0, 127, 0]; 3])
+        .unwrap()
+        .validate_for(&h, &Mat4::IDENTITY)
+        .unwrap();
 }

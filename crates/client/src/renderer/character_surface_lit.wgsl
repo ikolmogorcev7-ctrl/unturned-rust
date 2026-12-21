@@ -1,4 +1,4 @@
-// Optional two-sided flat lighting for the diagnostic character surface.
+// Two-sided lighting with an optional skinned normal stream for the diagnostic character surface.
 struct Push {
     mvp: mat4x4<f32>,
     light: vec4<f32>, // xyz: unit direction toward source in model space, w: ambient
@@ -12,12 +12,13 @@ struct VertexOut {
     @location(0) uv: vec2<f32>,
     @location(1) local_position: vec3<f32>,
     @location(2) @interpolate(flat) layer: u32,
+    @location(3) normal: vec3<f32>,
 }
 
 @vertex
 fn vs_main(@location(0) position: vec3<f32>, @location(1) uv: vec2<f32>,
-           @builtin(instance_index) layer: u32) -> VertexOut {
-    return VertexOut(push.mvp * vec4<f32>(position, 1.0), uv, position, layer);
+           @location(4) normal: vec4<f32>, @builtin(instance_index) layer: u32) -> VertexOut {
+    return VertexOut(push.mvp * vec4<f32>(position, 1.0), uv, position, layer, normal.xyz);
 }
 
 @fragment
@@ -50,7 +51,8 @@ fn fs_main(in: VertexOut) -> @location(0) vec4<f32> {
         }
     }
     let texel = textureSampleLevel(colour, colour_sampler, uv, i32(layer), 0.0);
-    let face = cross(dpdy(in.local_position), dpdx(in.local_position));
+    let plane = cross(dpdy(in.local_position), dpdx(in.local_position));
+    let face = select(plane, in.normal, dot(in.normal,in.normal) > 1e-8);
     let length_squared = dot(face, face);
     var direct = 0.0;
     // Only positive normal f32 lengths are safe under flush-to-zero.

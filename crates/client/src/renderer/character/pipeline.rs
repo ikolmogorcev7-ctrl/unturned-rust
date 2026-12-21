@@ -50,8 +50,9 @@ impl CharacterPipeline {
         if equipped && !textured {
             return Err("Missing equipment texture".into());
         }
-        let inputs = if textured { 2 } else { 1 };
-        let attributes_needed = if equipped { 4 } else { inputs };
+        let normals = lit_surface || equipped;
+        let inputs = 1 + u32::from(textured) + u32::from(normals);
+        let attributes_needed = inputs + if equipped { 2 } else { 0 };
         // SAFETY: this physical device and instance belong to the existing live
         // context; no optional feature, extension or API-version request changes.
         let limits = unsafe {
@@ -92,6 +93,11 @@ impl CharacterPipeline {
                 stride: if equipped { 16 } else { 8 },
                 input_rate: vk::VertexInputRate::VERTEX,
             },
+            vk::VertexInputBindingDescription {
+                binding: 2,
+                stride: 4,
+                input_rate: vk::VertexInputRate::VERTEX,
+            },
         ];
         let attributes = [
             vk::VertexInputAttributeDescription {
@@ -104,6 +110,12 @@ impl CharacterPipeline {
                 location: 1,
                 binding: 1,
                 format: vk::Format::R32G32_SFLOAT,
+                offset: 0,
+            },
+            vk::VertexInputAttributeDescription {
+                location: 4,
+                binding: 2,
+                format: vk::Format::R8G8B8A8_SNORM,
                 offset: 0,
             },
             vk::VertexInputAttributeDescription {

@@ -183,6 +183,17 @@ impl Shape {
 }
 
 impl Memory {
+    pub(super) fn extend(&mut self, f: impl FnOnce(&mut Budget) -> Result<()>) -> Result<()> {
+        let mut budget = Budget {
+            requested: self.bridge_cumulative_requested_bytes,
+            charged: self.bridge_cumulative_capacity_bytes,
+        };
+        f(&mut budget)?;
+        self.bridge_cumulative_requested_bytes = budget.requested;
+        self.bridge_cumulative_capacity_bytes = budget.charged;
+        Ok(())
+    }
+
     pub(super) fn finish(mut self, budget: Budget) -> Result<Self> {
         if self.bridge_cumulative_requested_bytes != budget.requested {
             return Err("Character bridge reservation disagrees with preflight".into());

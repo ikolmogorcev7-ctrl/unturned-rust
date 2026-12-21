@@ -84,6 +84,8 @@ pub(crate) struct CharacterStats {
     pub position_frame_uploads: u64,
     pub position_buffer_uploads: u64,
     pub position_upload_bytes: u64,
+    pub normal_upload_bytes: u64,
+    pub normal_capacity_per_slot: u64,
     pub submitted_frames: u64,
     pub submitted_draws: u64,
     pub held_draws: u64,
@@ -274,7 +276,7 @@ impl CharacterGpu {
         let mut meshes = [None, None];
         // Preserve the per-character safety cap. A plan that cannot fit a
         // second position range continues on the serial path.
-        let (surface, pipeline, position_slots) = {
+        let (surface, pipeline, position_slots, normal_bytes) = {
             let mut budget = BufferBudget {
                 memory: &memory,
                 max_count: limits.max_memory_allocation_count,
@@ -286,11 +288,21 @@ impl CharacterGpu {
                 .surface
                 .map(|input| Surface::new(ctx, &plan, input, &mut budget))
                 .transpose()?;
+            // The normal stream shares the mapped position buffer and its
+            // existing frame fence. Reserve every indexed vertex, even though
+            // only the body's prefix needs updating. Zero means flat shading.
+            let normals = plan.lit_surface() || surface.as_ref().is_some_and(|s| s.table.is_some());
+            let normal_bytes = if normals {
+                bytes.position_payload_bytes / 12 * 4
+            } else {
+                0
+            };
             let position_slots = if budget
                 .report
                 .candidate_allocation_backed_logical_bytes
                 .saturating_add(bytes.logical_bytes as u64)
                 .saturating_add(bytes.position_payload_bytes as u64)
+                .saturating_add(2 * normal_bytes as u64)
                 <= MAX_STEADY_LOGICAL
             {
                 ctx.frame_slots
@@ -312,7 +324,7 @@ impl CharacterGpu {
             for (i, mesh) in plan.meshes().iter().enumerate() {
                 let position_bytes = mesh
                     .vertex_count()
-                    .checked_mul(12)
+                    .checked_mul(if normals { 16 } else { 12 })
                     .ok_or("GPU014 position size overflow")?;
                 let index_bytes = mesh
                     .indices()
@@ -344,7 +356,7 @@ impl CharacterGpu {
                     index_count: plan.primary_indices(i) as u32,
                 });
             }
-            (surface, pipeline, position_slots)
+            (surface, pipeline, position_slots, normal_bytes)
         };
         let uv_upload_bytes = surface.as_ref().map_or(0, |s| s.uv.payload as u64);
         let texture_upload_bytes = surface.as_ref().map_or(0, |s| s.texture.stats.upload_bytes);
@@ -358,6 +370,7 @@ impl CharacterGpu {
             mesh_count: plan.mesh_count() as u32,
             buffer_count: report.candidate_allocations_created,
             position_payload_bytes: bytes.position_payload_bytes as u64,
+            normal_capacity_per_slot: normal_bytes as u64,
             index_payload_bytes: bytes.index_payload_bytes as u64,
             guard_bytes: bytes.guard_bytes as u64
                 + u64::from(surface.is_some()) * (2 * GUARD) as u64,
@@ -367,6 +380,7 @@ impl CharacterGpu {
             retained_cpu_mesh_metadata_bytes: bytes.retained_mesh_metadata_bytes as u64,
             initial_host_write_bytes: report.candidate_allocation_backed_logical_bytes
                 + bytes.payload_bytes as u64
+                + (normal_bytes * position_slots) as u64
                 + (position_slots - 1) as u64 * bytes.position_payload_bytes as u64
                 + uv_upload_bytes
                 + texture_upload_bytes,
@@ -440,6 +454,10 @@ impl CharacterGpu {
             .checked_add(self.stats.position_payload_bytes)
             .ok_or("GPU014 byte counter overflow")?;
         self.stats
+            .normal_upload_bytes
+            .checked_add(std::mem::size_of_val(frame.normals) as u64)
+            .ok_or("Character normal byte counter overflow")?;
+        self.stats
             .submitted_frames
             .checked_add(1)
             .ok_or("GPU014 submit counter overflow")?;
@@ -465,9 +483,14 @@ impl CharacterGpu {
         self.validate_frame(frame, vp)?;
         self.frame_slot = if self.position_slots == 1 { 0 } else { slot };
         for (mesh, positions) in self.meshes.iter().flatten().zip(frame.positions()) {
-            mesh.position
-                .write_positions(self.frame_slot, self.position_slots, positions)?;
+            mesh.position.write_positions(
+                self.frame_slot,
+                self.position_slots,
+                positions,
+                frame.normals,
+            )?;
         }
+        self.stats.normal_upload_bytes += std::mem::size_of_val(frame.normals) as u64;
         self.stats.position_frame_uploads += 1;
         self.stats.position_buffer_uploads += u64::from(self.stats.mesh_count);
         self.stats.position_upload_bytes += self.stats.position_payload_bytes;
@@ -590,6 +613,14 @@ impl CharacterGpu {
                 // All ranges are verified before installation, and a frame
                 // can only name a slot in this exact immutable plan.
                 if let Some(surface) = &self.surface {
+                    if self.stats.normal_capacity_per_slot != 0 {
+                        self.device.cmd_bind_vertex_buffers(
+                            command,
+                            2,
+                            &[mesh.position.buffer],
+                            &[pos + frame.positions()[i].len() as u64 * 12],
+                        );
+                    }
                     let buffers = [mesh.position.buffer, surface.uv.buffer];
                     let (start, stride) = surface
                         .table
@@ -942,23 +973,35 @@ impl Buffer {
         }
         map.flush(self.coherent)
     }
-    fn write_positions(&self, slot: usize, slots: usize, positions: &[[f32; 3]]) -> Result<()> {
+    fn write_positions(
+        &self,
+        slot: usize,
+        slots: usize,
+        positions: &[[f32; 3]],
+        normals: &[[i8; 4]],
+    ) -> Result<()> {
         let len = positions
             .len()
             .checked_mul(12)
             .ok_or("GPU014 position byte overflow")?;
-        if slot >= slots || len.checked_mul(slots) != Some(self.payload) {
-            return Err("GPU014 position payload length".into());
+        let normal_len = std::mem::size_of_val(normals);
+        let stride = self.payload / slots;
+        if slot >= slots
+            || !self.payload.is_multiple_of(slots)
+            || len > stride
+            || normal_len > stride - len
+        {
+            return Err("GPU014 position/normal payload length".into());
         }
         let map = self.map()?;
         // SAFETY: all meshes/model/camera validated before the first map; Rust
         // array layout is12bytes, map covers guard+complete ordered payload.
         unsafe {
-            ptr::copy_nonoverlapping(
-                positions.as_ptr().cast::<u8>(),
-                map.ptr.add(GUARD + slot * len),
-                len,
-            );
+            let base = map.ptr.add(GUARD + slot * stride);
+            ptr::copy_nonoverlapping(positions.as_ptr().cast::<u8>(), base, len);
+            if normal_len != 0 {
+                ptr::copy_nonoverlapping(normals.as_ptr().cast::<u8>(), base.add(len), normal_len);
+            }
         }
         map.flush(self.coherent)
     }

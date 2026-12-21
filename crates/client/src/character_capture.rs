@@ -71,6 +71,9 @@ fn build_outfitted_plan(
             tint: TINT,
         }],
     )?;
+    if lit {
+        plan.set_normal_count(mesh.normals().len())?;
+    }
     plan.set_held_ranges(&sizes)?;
     Ok((Arc::new(plan), index_count))
 }

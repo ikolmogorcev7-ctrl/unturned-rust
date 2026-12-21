@@ -162,6 +162,7 @@ pub(crate) struct CharacterPlan {
     meshes: Vec<CharacterMeshPlan>,
     bytes: CharacterPlanBytes,
     lit_surface: bool,
+    normal_count: usize,
     pub(super) cull_body: bool,
     surface_layers: usize,
     held: Option<held::Selections>,
@@ -200,6 +201,16 @@ impl CharacterPlan {
         let mut plan = Self::new(content_generation, inputs)?;
         plan.lit_surface = true;
         Ok(plan)
+    }
+
+    /// Only the skinned prefix uses authored lighting. Rigid attachments use
+    /// the zero-filled tail for the lifetime of the installation.
+    pub(crate) fn set_normal_count(&mut self, count: usize) -> Result<(), CharacterError> {
+        if !self.lit_surface || count > self.meshes[0].vertex_count() {
+            return Err(CharacterError::PositionCount { mesh: 0 });
+        }
+        self.normal_count = count;
+        Ok(())
     }
 
     pub(super) fn lit_surface(&self) -> bool {
@@ -247,6 +258,7 @@ impl CharacterPlan {
             meshes,
             bytes,
             lit_surface: false,
+            normal_count: 0,
             cull_body: false,
             surface_layers: 1,
             held: None,
@@ -387,6 +399,7 @@ impl CharacterHandle {
             positions,
             renderer_worlds,
             surface_light: None,
+            normals: &[],
             surface_layer: 0,
             viewmodel: None,
             particles: &[],
@@ -410,6 +423,7 @@ pub(crate) struct CharacterFrame<'a> {
     positions: &'a [&'a [[f32; 3]]],
     renderer_worlds: &'a [Affine],
     surface_light: Option<[f32; 4]>,
+    pub(super) normals: &'a [[i8; 4]],
     surface_layer: u32,
     viewmodel: Option<(Mat4, u32)>,
     held: Option<held::Draw>,
@@ -418,6 +432,14 @@ pub(crate) struct CharacterFrame<'a> {
     pub(in crate::renderer) portrait: &'a [crate::item_billboards::Quad],
 }
 impl<'a> CharacterFrame<'a> {
+    pub(crate) fn with_normals(mut self, normals: &'a [[i8; 4]]) -> Result<Self, CharacterError> {
+        if normals.len() != self.handle.plan.normal_count {
+            return Err(CharacterError::PositionCount { mesh: 0 });
+        }
+        self.normals = normals;
+        Ok(self)
+    }
+
     pub(crate) fn with_particles(
         mut self,
         quads: &'a [crate::item_billboards::Quad],
@@ -540,6 +562,9 @@ impl<'a> CharacterFrame<'a> {
             return Err(CharacterError::WrongInstallation);
         }
         self.validate_surface_light()?;
+        if self.normals.len() != installed.plan.normal_count {
+            return Err(CharacterError::PositionCount { mesh: 0 });
+        }
         validate_frame_inputs(&installed.plan, self.positions, self.renderer_worlds)?;
         validate_view_projection(view_projection)?;
         for mesh in 0..self.renderer_worlds.len() {

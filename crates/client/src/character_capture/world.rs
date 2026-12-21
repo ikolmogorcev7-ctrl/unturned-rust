@@ -181,6 +181,7 @@ pub(crate) struct Preview {
 
 /// Small standing pose captured before ownership of UVs and indices passes to Vulkan.
 pub(crate) struct InspectMesh {
+    pub normals: Vec<[i8; 4]>,
     pub positions: Vec<[f32; 3]>,
     pub uv: Vec<[f32; 2]>,
     pub indices: Vec<u32>,
@@ -373,6 +374,7 @@ impl Preview {
         }
         body.steam = o.gear.inspect_source();
         body.positions.copy_from_slice(self.mesh.positions()?);
+        body.normals.copy_from_slice(self.mesh.normals());
         body.spine = self.mesh.inspect_anchor()?;
         for (name, src) in ["vest", "pack"].into_iter().zip(&o.parts) {
             let dst = parts.get_mut(name).ok_or("Missing inspection attachment")?;
@@ -399,6 +401,7 @@ impl Preview {
             return Err("Inspect requires matching UVs".into());
         }
         Ok(InspectMesh {
+            normals: self.mesh.normals().to_vec(),
             positions: self.mesh.positions()?.to_vec(),
             uv,
             indices: self.mesh.indices_mut().to_vec(),
@@ -795,6 +798,9 @@ impl Preview {
         } else {
             self.mesh.sample_pose(ticks, alpha)?;
         }
+        if self.light.is_some() || self.outfit.is_some() {
+            self.mesh.update_normals()?;
+        }
         if let Some(o) = &mut self.outfit {
             let phase = self.mesh.overlay_phase().and_then(|(slot, time)| {
                 let owner = self.controls.as_ref()?.layer.action_owner(slot)?;
@@ -889,7 +895,9 @@ impl Preview {
             None => frame,
         };
         let frame = match light {
-            Some(light) => frame.with_surface_light(light)?,
+            Some(light) => frame
+                .with_surface_light(light)?
+                .with_normals(self.mesh.normals())?,
             None => frame,
         };
         let capture = self

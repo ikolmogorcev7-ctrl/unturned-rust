@@ -4,6 +4,7 @@ pub(super) mod clip;
 #[cfg(test)]
 mod fixtures;
 mod memory;
+mod normals;
 mod remote;
 mod shared;
 mod swing;
@@ -59,6 +60,7 @@ struct SkinReport {
 #[derive(Debug)]
 pub(crate) struct CaptureMesh {
     output: MeshOutput,
+    normals: normals::Normals,
     triangles: Vec<u32>,
     pub(crate) generation: [u8; 32],
     pub(crate) skin_ordinal: usize,
@@ -711,6 +713,11 @@ fn select_mesh(
     )?;
     let world = native(frame.renderer(skin_ordinal), "Character capture renderer")?.world();
     let revision = frame.revision();
+    let mut normals = normals::Normals::default();
+    if matches!(origin, Origin::PlayerRoot(_)) {
+        normals = normals::Normals::new(source, &mut evaluated.report.memory)?;
+        normals.update(&evaluated.candidate, skin_ordinal)?;
+    }
     // Topology belongs to the installed plan. Even the moving path needs
     // neither the input cache nor the CPU index arrays after installation.
     let triangles = std::mem::take(&mut evaluated.definition.meshes[skin_ordinal].triangles);
@@ -750,6 +757,7 @@ fn select_mesh(
         }
     };
     Ok(CaptureMesh {
+        normals,
         generation: *cache.generation(),
         skin_ordinal,
         skin_count: evaluated.report.skin_count,

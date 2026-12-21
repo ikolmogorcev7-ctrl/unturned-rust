@@ -28,12 +28,13 @@ struct Out {
     @location(2) @interpolate(flat) layer: u32,
     @location(3) @interpolate(flat) material: u32,
     @location(4) color: vec4<f32>,
+    @location(5) normal: vec3<f32>,
 }
 
 @vertex
-fn vs_main(v: HeldVertexInput, @builtin(instance_index) layer: u32) -> Out {
+fn vs_main(v: HeldVertexInput, @location(4) normal: vec4<f32>, @builtin(instance_index) layer: u32) -> Out {
     let item = held_vertex(v, push.mvp);
-    return Out(item.clip, item.uv_px, item.local_position, layer, item.material, item.color);
+    return Out(item.clip, item.uv_px, item.local_position, layer, item.material, item.color, normal.xyz);
 }
 
 fn outfit(uv0: vec2<f32>, selection: u32) -> vec4<f32> {
@@ -57,7 +58,10 @@ fn outfit(uv0: vec2<f32>, selection: u32) -> vec4<f32> {
 fn fs_main(in: Out) -> @location(0) vec4<f32> {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
-    let face = cross(dpdy(in.local_position), dpdx(in.local_position));
+    let plane = cross(dpdy(in.local_position), dpdx(in.local_position));
+    // Held draws use local indices and can address the body's prefix.
+    let skinned = in.material == 0xffffffffu && dot(in.normal,in.normal) > 1e-8;
+    let face = select(plane, in.normal, skinned);
     var albedo: vec3<f32>;
     if in.material == 0xffffffffu {
         let base = outfit(in.uv, in.layer);

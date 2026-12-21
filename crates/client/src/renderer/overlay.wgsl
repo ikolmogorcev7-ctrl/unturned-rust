@@ -72,10 +72,11 @@ struct Vertex {
     @location(6) @interpolate(flat) f: vec4<u32>,
     @location(7) @interpolate(flat) g: vec4<u32>,
     @location(8) @interpolate(flat) h: vec4<u32>,
+    @location(9) illumination: f32,
 }
 
 fn output_vertex(p: vec4<f32>, uv: vec2<f32>, raw: Words) -> Vertex {
-    return Vertex(p, uv, raw.a, raw.b, raw.c, raw.d, raw.e, raw.f, raw.g, raw.h);
+    return Vertex(p, uv, raw.a, raw.b, raw.c, raw.d, raw.e, raw.f, raw.g, raw.h, 1.0);
 }
 
 @vertex
@@ -101,7 +102,12 @@ fn vs_main(
         let v = bitcast<vec4<f32>>(item.glyphs[i]);
         let uv = vec2<f32>(v.w,bitcast<vec4<f32>>(item.glyphs[3])[i]);
         let w = v.z;
-        return output_vertex(vec4<f32>(v.xy, (w - 0.01) * (16.0 / 15.99), w), uv, raw);
+        var vertex = output_vertex(vec4<f32>(v.xy, (w - 0.01) * (16.0 / 15.99), w), uv, raw);
+        vertex.illumination = abs(item.settings.z);
+        if item.settings.z >= 2.0 {
+            vertex.illumination = unpack4x8unorm(raw.c.z)[i];
+        }
+        return vertex;
     }
     let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
     var p = item.rect.xy + corner * item.rect.zw;
@@ -293,7 +299,7 @@ fn fs_main(input: Vertex) -> @location(0) vec4<f32> {
                 rgb=mix(rgb,pants.rgb,pants.a);
             }
         }
-        return vec4<f32>(rgb*abs(item.settings.z),1.0);
+        return vec4<f32>(rgb*input.illumination,1.0);
     }
     let offset_px = pixel.xy - item.rect.xy;
     if item.settings.w == -6.0 {
