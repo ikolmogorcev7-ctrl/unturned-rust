@@ -27,7 +27,10 @@ def save(path, data):
 
 
 def skeleton(path):
-    data = path.read_bytes()
+    return parse_skeleton(path.read_bytes())
+
+
+def parse_skeleton(data):
     if data[:8] != b"UPOSCHR1":
         raise ValueError("Unrecognized skeleton")
     offset = 148
@@ -54,7 +57,10 @@ def skeleton(path):
 
 
 def read_curves(path, action="Use", *, full_path=False):
-    text = path.read_text(encoding="utf-8")
+    return parse_curves(path.read_text(encoding="utf-8"), path, action, full_path=full_path)
+
+
+def parse_curves(text, path, action, *, full_path):
     if "m_Legacy: 1" not in text or re.search(r"weightedMode: [^0]", text):
         raise ValueError(f"Unsupported clip {path}")
     if not re.search(rf"^  m_Name: {re.escape(action)}$", text, re.M):

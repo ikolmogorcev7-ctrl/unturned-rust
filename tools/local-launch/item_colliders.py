@@ -85,10 +85,11 @@ def sources(items, prefabs, kinds):
     for path in sorted(items.rglob("*.dat")):
         if path.stem.lower() not in ("asset", path.parent.name.lower()):
             continue
-        data = path.read_bytes()
+        original = path.read_bytes()
+        data = original.removeprefix(b"\xef\xbb\xbf")
         if re.search(rb"^Pro\b", data, re.M | re.I):
             continue  # ItemManager rejects Pro drops
-        ids = re.findall(rb"^ID[ \t]+(\d+)\b", data.removeprefix(b"\xef\xbb\xbf"), re.M | re.I)
+        ids = re.findall(rb"^ID[ \t]+(\d+)\b", data, re.M | re.I)
         if not any(int(i) in kinds for i in ids):
             continue
         require(len(ids) == 1, f"ambiguous ID in {path}")
@@ -116,7 +117,7 @@ def sources(items, prefabs, kinds):
         result[kind] = (collider, {
             "kind": kind, "prefab": relative, "dat": path.relative_to(items).as_posix(),
             "prefab_sha256": hashlib.sha256(raw).hexdigest(),
-            "dat_sha256": hashlib.sha256(data).hexdigest(),
+            "dat_sha256": hashlib.sha256(original).hexdigest(),
         })
     require(result.keys() == kinds, f"missing source IDs {sorted(kinds - result.keys())}")
     return [result[i] for i in sorted(result)]
