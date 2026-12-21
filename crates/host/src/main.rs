@@ -49,7 +49,24 @@ struct Args {
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let args = Args::parse();
+    run(Args::parse(), |endpoint, game, inbox| {
+        if let Some(mut net) = endpoint {
+            let result = net.finish_with(game.snapshot());
+            net.peers()[0].report(0, inbox);
+            result?;
+        }
+        Ok(())
+    })
+}
+
+fn run(
+    args: Args,
+    finish_udp: impl FnOnce(
+        Option<Udp>,
+        &native_engine::simulation::Session,
+        &Inbox,
+    ) -> std::io::Result<()>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let mut plan = native_host::outputs::Plan::default();
     let inputs = [Some(args.rules.as_path()), args.regions.as_deref()];
     plan.check(
@@ -91,11 +108,16 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             format_args!("{:x}", Sha256::digest(&data))
         )
     })?;
+    if let Some(id) = game.item_below_standalone_floor() {
+        eprintln!(
+            "Ground item {id} below standalone floor. Recovering submerged items on physics activation."
+        );
+    }
     game.world().checked_end_tick(args.ticks)?;
     let dest = args.checkpoint.or(args.save);
     let mut writer = save::Writer::from_plan(plan);
     let digest = Sha256::digest(&data).into();
-    let mut endpoint = args
+    let endpoint = args
         .listen
         .zip(args.peer)
         .map(|(local, peer)| Udp::spawn(local, peer, &game.snapshot()))
@@ -130,22 +152,79 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
             net.publish(&game.snapshot());
         }
     }
-    if let Some(mut net) = endpoint.take() {
-        net.finish_with(game.snapshot())?;
-        net.peers()[0].report(0, &inbox);
-    }
-    if let Some(loader) = stream.as_mut() {
-        loader.finish()?;
+    // Only reached after a successful final tick. Shutdown errors must not
+    // skip the independent save or turn a failed run into a success report.
+    let network = finish_udp(endpoint, &game, &inbox);
+    let regions = stream.as_mut().map_or(Ok(()), |loader| {
+        let result = loader.finish();
         eprintln!("Region IO {:?}", loader.stats());
+        result
+    });
+    let summary = game.snapshot();
+    let publish = (|| {
+        writer.finish()?;
+        if let Some(path) = dest {
+            session_save::submit(&mut writer, path, &game, digest, stream.as_ref())?;
+        } else if let Some(path) = args.save_world {
+            writer.submit(path, game.into_world())?;
+        }
+        writer.finish()
+    })();
+    let failures = [("UDP", network), ("region IO", regions), ("save", publish)]
+        .into_iter()
+        .filter_map(|(name, result)| result.err().map(|error| format!("{name}: {error}")))
+        .collect::<Vec<_>>();
+    if !failures.is_empty() {
+        return Err(failures.join(", ").into());
     }
-    let summary = serde_json::to_string(&game.snapshot())?;
-    writer.finish()?;
-    if let Some(path) = dest {
-        session_save::submit(&mut writer, path, &game, digest, stream.as_ref())?;
-    } else if let Some(path) = args.save_world {
-        writer.submit(path, game.into_world())?;
-    }
-    writer.finish()?;
-    println!("{summary}");
+    println!("{}", serde_json::to_string(&summary)?);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::{fs, io};
+
+    #[test]
+    fn udp_shutdown_does_not_skip_the_final_save_or_hide_a_slot_collision() {
+        let temp = tempfile::tempdir().unwrap();
+        let rules = temp.path().join("rules.json");
+        let bytes = include_bytes!("../tests/fixtures/rules.json");
+        fs::write(&rules, bytes).unwrap();
+        for flag in ["--save", "--save-world", "--checkpoint"] {
+            for collision in [false, true] {
+                let path = temp.path().join(format!("{flag}-{collision}.json"));
+                let args = Args::parse_from([
+                    "host",
+                    "--rules",
+                    rules.to_str().unwrap(),
+                    "--ticks",
+                    "1",
+                    flag,
+                    path.to_str().unwrap(),
+                ]);
+                let result = run(args, |_, game, _| {
+                    assert_eq!(game.world().tick, 1);
+                    if collision {
+                        fs::write(&path, b"other slot").unwrap();
+                    }
+                    Err(io::Error::other("udp stopped"))
+                });
+                let message = result.unwrap_err().to_string();
+                assert!(message.contains("UDP: udp stopped"), "{message}");
+                assert_eq!(message.contains("save:"), collision, "{message}");
+                if collision {
+                    assert_eq!(fs::read(path).unwrap(), b"other slot");
+                } else if flag == "--save-world" {
+                    assert_eq!(save::load(&path).unwrap().tick, 1);
+                } else {
+                    let sim = Simulator::new(1).unwrap();
+                    let (restored, _) =
+                        session_save::open(Some(&path), true, bytes, &sim, None).unwrap();
+                    assert_eq!(restored.world().tick, 1);
+                }
+            }
+        }
+    }
 }

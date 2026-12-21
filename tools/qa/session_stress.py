@@ -160,6 +160,8 @@ def competition(command, players=8):
 
 
 def main():
+    if not __debug__:
+        raise SystemExit("session_stress requires assertions. Disable -O and PYTHONOPTIMIZE.")
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", type=Path)
     parser.add_argument("--ticks", type=int, default=216000)
