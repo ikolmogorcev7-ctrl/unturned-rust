@@ -89,24 +89,38 @@ impl Inventory {
             .copied()
     }
 
-    /// Query each ground ID once. Keep unchanged cells in place so a new
-    /// drop cannot move another item out from under the pointer. No change
-    /// means no revision, no re-layout and no temporary occupancy map.
+    #[cfg(any(test, feature = "test-fixtures"))]
     pub fn refresh_nearby(
         &mut self,
         mut visible: impl FnMut(ItemId) -> bool,
     ) -> Result<bool, Reject> {
+        let ids = self
+            .ground_items()
+            .map(|item| item.id)
+            .filter(|id| visible(*id))
+            .collect();
+        self.project_ids(&ids, |_| {})
+    }
+
+    /// Check the previous projection and only the IDs supplied by the spatial
+    /// index. Keep occupied cells stable and place arrivals in ascending ID order.
+    pub(super) fn project_ids(
+        &mut self,
+        ids: &BTreeSet<ItemId>,
+        mut visit: impl FnMut(ItemId),
+    ) -> Result<bool, Reject> {
         let leaving: BTreeSet<_> = self
             .items
             .iter()
-            .filter(|item| self.is_ground(item) && !visible(item.id))
+            .filter(|item| self.is_ground(item))
             .map(|item| item.id)
+            .inspect(|id| visit(*id))
+            .filter(|id| !ids.contains(id))
             .collect();
-        let mut arriving: Vec<_> = self
-            .distant
-            .values()
-            .filter(|item| visible(item.id))
-            .copied()
+        let mut arriving: Vec<_> = ids
+            .iter()
+            .inspect(|id| visit(**id))
+            .filter_map(|id| self.distant.get(id).copied())
             .collect();
         if leaving.is_empty() && arriving.is_empty() {
             return Ok(false);

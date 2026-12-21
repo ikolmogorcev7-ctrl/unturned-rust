@@ -1591,3 +1591,26 @@ fn presentation_flags_cannot_change_item_controls_or_shortcuts() {
     assert_eq!(p.mode, Mode::Closed);
     assert_eq!(p.selected(), Some(2));
 }
+
+#[test]
+fn legacy_profile_cannot_assign_external_pages_to_hands_or_storage() {
+    for (hands, nearby, storage) in [(7, 8, 3), (2, 7, 3), (2, 8, 7)] {
+        let v = serde_json::json!({"schema":1,"font_sha256":"test",
+            "hands":{"page":hands,"size":[5,3]},"nearby":{"page":nearby,"size":[8,3]},
+            "catalog":[{"name":"Bag","icon":"pack","definition":{"id":23,"size":[2,2],"storage":{"page":storage,"size":[7,4]}}}],
+            "items":[]});
+        let msg = serde_json::from_value::<Profile>(v)
+            .unwrap()
+            .build()
+            .err()
+            .unwrap();
+        assert!(
+            msg.contains(if storage == 7 {
+                "catalog[0] id=23"
+            } else {
+                "hands/nearby"
+            }),
+            "{msg}"
+        );
+    }
+}

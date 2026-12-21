@@ -514,7 +514,7 @@ impl Dashboard {
             let changed = p
                 .actor
                 .inventory
-                .project_nearby(|id| seen.contains(&id))
+                .project_nearby(&seen)
                 .map_err(|why| format!("Nearby: {why:?}"))?;
             g.eyes = Some(eyes);
             if changed {

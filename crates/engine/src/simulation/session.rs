@@ -180,7 +180,12 @@ impl Session {
         };
         world.validate().map_err(|_| Reject::InvalidData)?;
         let mut actor = scenario.spawn()?;
-        let loose = loose::Loose::new(&mut actor)?;
+        let initial = DropWorld {
+            boxes: &world.obstacles,
+            terrain: map.as_ref().map(|m| &m.terrain),
+            triangles: map.as_ref().map(|m| &m.triangles),
+        };
+        let loose = loose::Loose::new(&mut actor, player.position.into(), initial)?;
         Ok(Self {
             world,
             loose,
@@ -302,6 +307,7 @@ impl Session {
         }
         let (input, ladder, dir) = command.direction();
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
+        let item_query = scene.regions.map(|w| w.query(crate::regions::Mask::ITEM));
         let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
         let world = DropWorld {
             boxes: movement_query
@@ -309,6 +315,10 @@ impl Session {
                 .map_or(&self.world.obstacles as &dyn crate::BoxSource, |q| q),
             terrain: scene.terrain,
             triangles: scene.triangles,
+        };
+        let items = DropWorld {
+            boxes: item_query.as_ref().map_or(world.boxes, |q| q),
+            ..world
         };
         let sight = DropWorld {
             boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
@@ -334,15 +344,19 @@ impl Session {
                 let trigger = ray
                     .ladder(&self.player, scene.ladders, sight)
                     .map(|hit| hit.distance);
-                inventory = if !self.loose.enabled
+                inventory = if !self.loose.recent.accepts(intent.id) {
+                    // Apply backpressure before ownership changes, never after.
+                    Some(Err(Reject::Full))
+                } else if !self.loose.enabled
                     || (self.actor.using.is_some()
                         && intent.action == crate::ground::GroundAction::Pick)
                     || scene.regions.is_some_and(|w| {
                         self.loose
                             .bodies
                             .get(intent.id)
-                            .is_some_and(|b| !w.active(b.base.to_array()))
-                    }) {
+                            .is_some_and(|b| !w.supports_item(b.base.to_array()))
+                    })
+                {
                     Some(Err(Reject::InvalidData))
                 } else {
                     self.loose.bodies.interact(
@@ -389,6 +403,7 @@ impl Session {
             let view =
                 crate::ground::InteractionRay::from_player(&self.player, dir, command.third_person);
             let reach = super::reach::Reach {
+                sight: sight.boxes,
                 terrain,
                 triangles,
                 ladders: scene.ladders,
@@ -397,7 +412,13 @@ impl Session {
             self.life.alive()
                 && self.actor.using.is_none()
                 && reach
-                    .activate(&mut self.player, view, index.into(), ladder.forward)
+                    .activate(
+                        &mut self.player,
+                        view,
+                        index.into(),
+                        ladder.forward,
+                        self.loose.bodies.candidates(view.eye),
+                    )
                     .is_some()
         } else {
             false
@@ -466,7 +487,7 @@ impl Session {
                 }
                 self.loose
                     .bodies
-                    .step(Some(sim), world, group.focus, |_| {});
+                    .step_in(Some(sim), items, group.focus, scene.regions, |_| {});
                 if group.changed {
                     self.loose.bodies.reconcile_sources(
                         &self.actor.state,
@@ -475,14 +496,16 @@ impl Session {
                             Some((p, a, m == Some(id), r))
                         },
                         |kind| self.loose.rules.get(kind)?.ground?.shape().ok(),
-                        |a, b, r| world.settle(a, b, r),
+                        |a, b, r| items.settle(a, b, r),
                         |_, _, _| {},
                     )?;
                 }
             } else {
-                self.loose.bodies.step(Some(sim), world, feet, |_| {});
+                self.loose
+                    .bodies
+                    .step_in(Some(sim), items, feet, scene.regions, |_| {});
                 if changed {
-                    self.loose.sync(&self.actor, feet, yaw, manual, world)?;
+                    self.loose.sync(&self.actor, feet, yaw, manual, items)?;
                 }
             }
             self.loose.advance();

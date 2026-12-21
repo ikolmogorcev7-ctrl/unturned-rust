@@ -70,16 +70,7 @@ impl LocalPlayer {
         if !self.life.valid_at(tick) {
             return Err(invalid("invalid local player clock"));
         }
-        if !self.yaw.is_finite()
-            || !self.pitch.is_finite()
-            || self
-                .player
-                .position
-                .iter()
-                .zip(native_engine::POSITION_LIMITS)
-                .any(|(x, max)| !x.is_finite() || x.abs() > max)
-            || self.player.velocity.iter().any(|v| !v.is_finite())
-        {
+        if !self.yaw.is_finite() || !self.pitch.is_finite() || !self.player.valid_for_restore(0) {
             return Err(invalid("invalid local player"));
         }
         Ok(())

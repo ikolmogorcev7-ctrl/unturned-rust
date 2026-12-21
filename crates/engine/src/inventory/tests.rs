@@ -772,3 +772,32 @@ fn slot_weapon_swaps_at_the_source_cell_rotates_and_falls_back_atomically() {
     inv.apply(1, Action::SlotWeapon(1)).unwrap();
     assert_eq!(inv.weapon(1).unwrap().id, 1);
 }
+
+#[test]
+fn nearby_visits_only_the_previous_projection_and_index_hits() {
+    for distant in [1_000, 10_000] {
+        let mut inv = Inventory::new(grid(2, [1, 1]), grid(8, [4, 3]), [def(1, [1, 1])], vec![])
+            .unwrap()
+            .with_growing_nearby();
+        for _ in 0..(12 + distant) {
+            inv.spawn_ground(inv.revision(), 1, 100, 0).unwrap();
+        }
+        let visible = (1..=12).rev().collect();
+        let mut visits = 0;
+        assert!(inv.project_ids(&visible, |_| visits += 1).unwrap());
+        assert_eq!(visits, 12);
+        let before = inv.clone();
+        let mut visits = 0;
+        assert!(!inv.project_ids(&visible, |_| visits += 1).unwrap());
+        assert_eq!(visits, 24);
+        assert_eq!(inv, before);
+        let mut visits = 0;
+        assert!(
+            inv.project_ids(&(2..=13).collect(), |_| visits += 1)
+                .unwrap()
+        );
+        assert_eq!(visits, 24);
+        assert_eq!(inv.item(13).unwrap().place, before.item(1).unwrap().place);
+        assert_eq!(inv.item(2), before.item(2));
+    }
+}

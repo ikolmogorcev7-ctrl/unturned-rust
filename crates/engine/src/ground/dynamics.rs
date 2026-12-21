@@ -47,6 +47,7 @@ pub struct Dynamics {
     active: Vec<Motion>,
     pending: VecDeque<Motion>,
     sleeping: Vec<Motion>,
+    pending_region: Option<crate::RegionCoordinate>,
     pub(super) flat: bool,
     prioritize: bool,
     focus: Vec3,
@@ -206,7 +207,7 @@ impl Dynamics {
         self.active.len() - first
     }
 
-    fn admit(&mut self, focus: Vec3) {
+    fn admit(&mut self, focus: Vec3, region: Option<&crate::regions::Window>) {
         if self.pending.is_empty() {
             return;
         }
@@ -215,7 +216,11 @@ impl Dynamics {
         } else {
             MAP_BATCH
         };
-        if self.prioritize || focus.distance_squared(self.focus) >= 64. {
+        let center = region.map(|w| w.center());
+        let rank = self.prioritize || focus.distance_squared(self.focus) >= 64.;
+        let outside =
+            |m: &Motion| region.is_some_and(|w| !w.supports_item(m.fall.anchor.to_array()));
+        if rank {
             self.prioritize = false;
             self.focus = focus;
             // Keep the normal small map's original order. Give interaction-range
@@ -229,8 +234,21 @@ impl Dynamics {
                 });
             }
         }
-        self.active
-            .extend(self.pending.drain(..count.min(self.pending.len())));
+        if rank || self.pending_region != center {
+            self.pending_region = center;
+            if region.is_some() {
+                // Stable partition only on a change of window or ranking.
+                // Otherwise inspecting the front suffices even for an idle map.
+                self.pending.make_contiguous().sort_by_key(outside);
+            }
+        }
+        let ready = self
+            .pending
+            .iter()
+            .take(count)
+            .take_while(|m| !outside(m))
+            .count();
+        self.active.extend(self.pending.drain(..ready));
     }
 
     /// Only changed poses are published. All reads and worker writes finish
@@ -240,27 +258,51 @@ impl Dynamics {
         simulator: Option<&Simulator>,
         world: DropWorld<'_>,
         focus: Vec3,
+        publish: impl FnMut(&Body),
+    ) -> usize {
+        self.step_in(simulator, world, focus, None, publish)
+    }
+
+    pub(crate) fn step_in(
+        &mut self,
+        simulator: Option<&Simulator>,
+        world: DropWorld<'_>,
+        focus: Vec3,
+        region: Option<&crate::regions::Window>,
         mut publish: impl FnMut(&Body),
     ) -> usize {
         let flat = self.flat && world.terrain.is_none();
-        self.admit(focus);
+        self.admit(focus, region);
+        let available = |m: &Motion| {
+            region.is_none_or(|w| w.supports_item(self.published[&m.id].center.to_array()))
+        };
+        let advance = |m: &mut Motion| {
+            if available(m) {
+                m.advance(world, flat)
+            }
+        };
         let n = self.active.len();
         if n == 0 {
             return 0;
         }
         if let Some(sim) = simulator {
             sim.executor()
-                .for_each_indexed(&mut self.active, PARALLEL_MIN, 16, |_, m| {
-                    m.advance(world, flat)
-                });
+                .for_each_indexed(&mut self.active, PARALLEL_MIN, 16, |_, m| advance(m));
         } else {
             for m in &mut self.active {
-                m.advance(world, flat);
+                advance(m);
             }
         }
         let mut next = 0;
+        let mut advanced = 0;
         for i in 0..n {
             let m = &self.active[i];
+            if region.is_some_and(|w| !w.supports_item(self.published[&m.id].center.to_array())) {
+                self.active.swap(i, next);
+                next += 1;
+                continue;
+            }
+            advanced += 1;
             let body = m.fall.body(m.id, m.shape);
             if let Some(previous) = self.published.get_mut(&m.id) {
                 self.index.update(previous, &body);
@@ -273,7 +315,7 @@ impl Dynamics {
             }
         }
         self.sleeping.extend(self.active.drain(next..));
-        n
+        advanced
     }
 }
 

@@ -110,6 +110,22 @@ mod tests {
             scene.select(&player, camera, [behind].iter()),
             Some(Candidate::Ladder(_))
         ));
+        let mut current = player.clone();
+        let entry = scene.entry(&player, camera).unwrap();
+        let before = current.position;
+        assert!(
+            scene
+                .reach()
+                .activate(&mut current, camera, entry.index, 0., [front].iter())
+                .is_none()
+        );
+        assert_eq!(current.position, before);
+        assert!(
+            scene
+                .reach()
+                .activate(&mut current, camera, entry.index, 0., [behind].iter())
+                .is_some()
+        );
         for drops in [[behind, front, nearest], [nearest, front, behind]] {
             assert!(matches!(
                 scene.select(&player, camera, drops.iter()),

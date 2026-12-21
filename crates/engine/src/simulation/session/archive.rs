@@ -17,6 +17,11 @@ pub struct SessionSave {
     ack: Option<(u64, ItemId, bool)>,
 }
 impl Session {
+    /// Saves rebuild ladders exclusively from the bound profile.
+    pub fn valid_controller(&self) -> bool {
+        self.player
+            .valid_for_restore(self.map.as_ref().map_or(0, |m| m.ladders.len()))
+    }
     pub fn freeze(&self) -> SessionSave {
         SessionSave {
             world: self.world.clone(),
@@ -27,7 +32,7 @@ impl Session {
             buttons: self.actor.buttons.clone(),
             physics: self.loose.bodies.freeze(),
             cursor: self.loose.cursor,
-            recent: self.loose.recent.clone(),
+            recent: self.loose.recent.freeze(),
             changed_id: self.loose.changed_id,
             ack: self.loose.ack,
         }
@@ -40,15 +45,7 @@ impl SessionSave {
     pub fn restore(self, scenario: &Scenario) -> Result<Session, Reject> {
         if !self.life.valid_at(self.world.tick)
             || !self.buttons.valid_at(self.world.tick, &self.life)
-            || self.recent.len() > roster::MAX_PLAYERS * 3
-            || self.recent.iter().any(|p| !(1..=3).contains(&p.1))
             || self.ack.is_some_and(|p| p.0 > self.world.tick)
-            || self
-                .player
-                .position
-                .iter()
-                .zip(crate::POSITION_LIMITS)
-                .any(|(x, max)| x.abs() > max)
         {
             return Err(Reject::InvalidData);
         }
@@ -60,9 +57,12 @@ impl SessionSave {
         game.gestures.restore(self.gestures)?;
         game.life = self.life;
         game.player = self.player;
+        if !game.valid_controller() {
+            return Err(Reject::InvalidData);
+        }
         game.loose.bodies = crate::ground::Dynamics::resume(self.physics, &game.actor)?;
         game.loose.cursor = self.cursor;
-        game.loose.recent = self.recent;
+        game.loose.recent = loose::Changes::resume(self.recent)?;
         game.loose.changed_id = self.changed_id;
         game.loose.ack = self.ack;
         Ok(game)

@@ -22,17 +22,67 @@ pub struct Sample {
     pub base: [f32; 3],
     pub rotation: [f32; 4],
 }
+/// One outstanding position per ID, with a bound independent of elapsed
+/// session time. A new state for the same ID replaces its pending repeats.
+#[derive(Default)]
+pub(super) struct Changes {
+    order: std::collections::VecDeque<ItemId>,
+    remaining: std::collections::BTreeMap<ItemId, u8>,
+}
+impl Changes {
+    const LIMIT: usize = crate::inventory::MAX_LOCAL_ITEMS;
+    pub(super) fn accepts(&self, id: ItemId) -> bool {
+        self.order.len() < Self::LIMIT || self.remaining.contains_key(&id)
+    }
+    fn publish(&mut self, id: ItemId) {
+        debug_assert!(self.accepts(id));
+        if self.remaining.insert(id, 3).is_none() {
+            self.order.push_back(id);
+        }
+    }
+    fn advance(&mut self) -> Option<ItemId> {
+        let id = self.order.pop_front()?;
+        let n = self.remaining.get_mut(&id).expect("queued change");
+        if *n > 1 {
+            *n -= 1;
+            self.order.push_back(id);
+        } else {
+            self.remaining.remove(&id);
+        }
+        Some(id)
+    }
+    pub(super) fn freeze(&self) -> std::collections::VecDeque<(ItemId, u8)> {
+        self.order
+            .iter()
+            .map(|&id| (id, self.remaining[&id]))
+            .collect()
+    }
+    pub(super) fn resume(data: std::collections::VecDeque<(ItemId, u8)>) -> Result<Self, Reject> {
+        if data.len() > Self::LIMIT {
+            return Err(Reject::InvalidData);
+        }
+        let mut result = Self::default();
+        for (id, n) in data {
+            if id == 0 || !(1..=3).contains(&n) || result.remaining.insert(id, n).is_some() {
+                return Err(Reject::InvalidData);
+            }
+            result.order.push_back(id);
+        }
+        Ok(result)
+    }
+}
+
 pub(super) struct Loose {
     pub enabled: bool,
     pub rules: crate::inventory::actor::Rules,
     pub bodies: Dynamics,
     pub(super) cursor: ItemId,
-    pub(super) recent: std::collections::VecDeque<(ItemId, u8)>,
+    pub(super) recent: Changes,
     pub(super) changed_id: Option<ItemId>,
     pub ack: Option<(u64, ItemId, bool)>,
 }
 impl Loose {
-    pub fn new(actor: &mut Actor) -> Result<Self, Reject> {
+    pub fn new(actor: &mut Actor, feet: Vec3, world: DropWorld<'_>) -> Result<Self, Reject> {
         let mut bodies = Dynamics::standalone();
         let enabled = actor.rules().entries().all(|r| r.ground.is_some());
         let rules = actor.rules().clone();
@@ -56,7 +106,7 @@ impl Loose {
             ack: None,
         };
         if enabled {
-            result.sync(actor, Vec3::ZERO, 0., None, DropWorld::default())?;
+            result.sync(actor, feet, 0., None, world)?;
         }
         result.advance();
         Ok(result)
@@ -84,19 +134,10 @@ impl Loose {
     /// Repeat recent ownership changes without interrupting the rotating
     /// baseline. A drop followed by a pickup supersedes the older notice.
     pub fn changed(&mut self, id: ItemId) {
-        self.recent.retain(|(old, _)| *old != id);
-        if self.recent.len() >= super::roster::MAX_PLAYERS * 3 {
-            self.recent.pop_back();
-        }
-        self.recent.push_front((id, 3));
+        self.recent.publish(id);
     }
     pub fn advance(&mut self) {
-        self.changed_id = self.recent.pop_front().map(|(id, repeats)| {
-            if repeats > 1 {
-                self.recent.push_back((id, repeats - 1));
-            }
-            id
-        });
+        self.changed_id = self.recent.advance();
         self.cursor = self.bodies.following(self.cursor).map_or(0, |b| b.id);
     }
     pub fn snapshot(
@@ -271,6 +312,206 @@ mod tests {
         }
     }
 
+    #[test]
+    fn region_item_contacts_wait_for_loaded_geometry_and_use_the_item_mask() {
+        use crate::regions::{Collider, Mask, Region, Window};
+        let sim = Simulator::new(1).unwrap();
+        for mask in [Mask::ITEM, Mask::PLAYER] {
+            let mut p = profile();
+            let mut spawn = p["spawns"][0].clone();
+            spawn["position"] = json!([520., 4., 8.]);
+            p["catalog"][0]["ground"]["center"] = json!([0., 0., 0.]);
+            p["spawns"] = json!([spawn]);
+            let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+            let mut g = Session::new(World::demo(42, 0), &sc).unwrap();
+            let key = crate::RegionCoordinate::checked([520., 0., 8.]).unwrap();
+            let home = Window::new(
+                crate::RegionCoordinate::checked([0.; 3]).unwrap(),
+                &g.world.obstacles,
+                [],
+            )
+            .unwrap();
+            let platform = Region {
+                schema: 1,
+                key,
+                colliders: vec![Collider {
+                    id: 1,
+                    mask,
+                    bounds: Aabb {
+                        min: [515., 1., 3.],
+                        max: [525., 3., 13.],
+                    },
+                }],
+            };
+            let away = Window::new(key, &g.world.obstacles, [&platform]).unwrap();
+            let height = |g: &Session| g.loose.bodies.values().next().unwrap().base.y;
+            let mut y = height(&g);
+            for t in 1..=370 {
+                let loaded = t == 121 || t > 241;
+                if t == 121 || t == 242 {
+                    g.player.position = [522., 0., 12.];
+                }
+                if t == 122 {
+                    g.player.position = [0.; 3];
+                }
+                let scene = Scene {
+                    regions: Some(if loaded { &away } else { &home }),
+                    ..Default::default()
+                };
+                g.step(&sim, t, Command::default(), &scene).unwrap();
+                if !loaded {
+                    assert_eq!(height(&g), y);
+                }
+                if t == 121 {
+                    assert!(height(&g) < y);
+                    y = height(&g);
+                }
+            }
+            assert_eq!(height(&g) > 3., mask == Mask::ITEM, "{}", height(&g));
+        }
+    }
+
+    #[test]
+    fn ladder_command_rechecks_nearer_items_sight_and_capsule() {
+        use crate::regions::{Collider, Mask, Region, Window};
+        let sim = Simulator::new(1).unwrap();
+        let terrain =
+            crate::terrain::HeightField::new([0.; 2], 1., [21, 21], vec![0.; 441]).unwrap();
+        let triangles = crate::collision::StaticTriangleScene::new(vec![]).unwrap();
+        let ladders = [crate::ladder::LadderVolume::new(
+            [5., 2., 5.],
+            [5., 2., 5.],
+            [0.575, 0.075, 2.],
+            [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]],
+        )
+        .unwrap()];
+        for (blocked, mask, attaches) in [
+            (false, Mask::ITEM, true),
+            (true, Mask::ITEM, false),
+            (false, Mask::AIM, false),
+            (false, Mask::PLAYER, false),
+        ] {
+            let mut p = profile();
+            let mut drop = p["spawns"][0].clone();
+            drop["position"] = json!([5., crate::Player::spawn([0.; 3]).eye_height() - 0.75, 6.]);
+            p["spawns"] = if blocked { json!([drop]) } else { json!([]) };
+            p["catalog"][0]["ground"]["center"] = json!([0., 0., 0.]);
+            let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+            let mut g = Session::new(World::demo(42, 0), &sc).unwrap();
+            g.player = crate::Player::spawn_on_terrain([5., 0., 8.], &terrain);
+            let key = crate::RegionCoordinate::checked(g.player.position).unwrap();
+            let wall = Region {
+                schema: 1,
+                key,
+                colliders: vec![Collider {
+                    id: 1,
+                    mask,
+                    bounds: Aabb {
+                        min: [4., 0., 6.5],
+                        max: [6., 3., 7.],
+                    },
+                }],
+            };
+            let window = Window::new(key, &g.world.obstacles, [&wall]).unwrap();
+            let scene = Scene {
+                regions: Some(&window),
+                terrain: Some(&terrain),
+                triangles: Some(&triangles),
+                ladders: &ladders,
+                ..Default::default()
+            };
+            g.step(
+                &sim,
+                1,
+                Command {
+                    ladder_target: Some(0),
+                    ..Default::default()
+                },
+                &scene,
+            )
+            .unwrap();
+            assert_eq!(g.player.is_climbing(), attaches, "{mask:?} {blocked}");
+        }
+    }
+
+    #[test]
+    fn initial_nearby_uses_the_mapped_spawn_instead_of_the_origin() {
+        let mut p = profile();
+        p["spawns"] = json!([]);
+        p["items"] = json!([{"id":7,"kind":13,"place":{"page":8,"cell":[0,0]}}]);
+        p["geometry"] = json!({"spawn":[100.,4.,100.],
+            "terrain":{"origin":[90.,90.],"spacing":1.,"dimensions":[21,21],"heights":vec![4.;441]},
+            "box_colliders":[],"triangle_colliders":[],"ladders":[]});
+        let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+        let g = Session::new(World::demo(42, 0), &sc).unwrap();
+        let drop = g.loose.bodies.get(7).unwrap();
+        assert!(drop.anchor.distance(g.player.position.into()) < 2.);
+        assert!(drop.anchor.y >= 4.);
+    }
+    #[test]
+    fn observer_sees_all_removals_across_a_burst_of_real_pickups() {
+        let sim = Simulator::new(1).unwrap();
+        let mut p = profile();
+        let spawn = p["spawns"][0].clone();
+        p["spawns"] = json!(vec![spawn; 32]);
+        let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+        let mut group = crate::simulation::Roster::new(World::demo(42, 0), &sc, 8).unwrap();
+        let mut notices = std::collections::BTreeMap::new();
+        // Seat 7 is a pure observer and never receives a personal acknowledgement.
+        let mut next = 1;
+        for tick in 1..=96 {
+            let mut commands = [Command::default(); 8];
+            for (seat, command) in commands[..7].iter_mut().enumerate() {
+                if next <= 32 {
+                    *command = cmd(
+                        next,
+                        group.snapshot(seat).unwrap().revision,
+                        GroundAction::Nearby,
+                    );
+                    next += 1;
+                }
+            }
+            group.step(&sim, tick, &commands).unwrap();
+            let ground = group.snapshot(7).unwrap().ground.unwrap();
+            assert!(ground.last_request.is_none());
+            assert_eq!(ground.count, 33 - next as usize);
+            let (id, removed) = ground.change.unwrap();
+            assert!(removed.is_none());
+            *notices.entry(id).or_insert(0) += 1;
+        }
+        assert_eq!(notices.len(), 32);
+        assert!(notices.values().all(|n| *n == 3));
+    }
+
+    #[test]
+    fn bursts_from_eight_seats_never_discard_pending_removals() {
+        let mut g = session();
+        let mut notices = std::collections::BTreeMap::new();
+        for tick in 0..96 {
+            if tick < 4 {
+                for seat in 0..8 {
+                    g.loose.changed(100 + tick * 8 + seat);
+                }
+            }
+            if tick == 4 {
+                g.loose.recent = Changes::resume(g.loose.recent.freeze()).unwrap();
+            }
+            g.loose.advance();
+            let (id, removed) = g.snapshot().ground.unwrap().change.unwrap();
+            assert!(removed.is_none());
+            *notices.entry(id).or_insert(0) += 1;
+        }
+        assert_eq!(notices.len(), 32);
+        assert!(notices.values().all(|n| *n == 3));
+        assert!(g.loose.recent.order.is_empty());
+        for id in 1..=Changes::LIMIT as u32 {
+            g.loose.changed(id);
+        }
+        assert!(!g.loose.recent.accepts(u32::MAX));
+        assert!(g.loose.recent.accepts(1));
+        g.loose.changed(1);
+        assert_eq!(g.loose.recent.order.len(), Changes::LIMIT);
+    }
     #[test]
     fn priority_pose_does_not_starve_baseline_or_displace_real_changes() {
         let mut p = profile();

@@ -21,6 +21,7 @@ pub enum Control {
         product: super::DefinitionId,
         all: bool,
     },
+    /// Clear the selection from the portrait, including during equip.
     Stow,
     Bind {
         index: u8,
@@ -108,8 +109,8 @@ impl Actor {
         true
     }
 
-    /// The caller owns the current local proximity query. A remote request
-    /// cannot authorize pickup from a client's projected inventory.
+    /// Hands header and item action require a fully equipped item. By
+    /// contrast the portrait's Stow command cancels a pending selection.
     pub fn request_stow(&mut self) -> Result<(), Reject> {
         if self.can_select()
             && self.equipped_target().is_some()

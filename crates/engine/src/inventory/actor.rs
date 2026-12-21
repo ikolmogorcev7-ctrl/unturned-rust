@@ -86,8 +86,11 @@ impl Actor {
         self.view.state
     }
 
-    pub fn project_nearby(&mut self, visible: impl FnMut(ItemId) -> bool) -> Result<bool, Reject> {
-        self.view.state.refresh_nearby(visible)
+    pub fn project_nearby(
+        &mut self,
+        visible: &std::collections::BTreeSet<ItemId>,
+    ) -> Result<bool, Reject> {
+        self.view.state.project_ids(visible, |_| {})
     }
     pub fn place_map_item(
         &mut self,
@@ -123,10 +126,12 @@ impl Actor {
         &self.rules
     }
     pub fn new(state: Inventory, rules: Rules) -> Result<Self, Reject> {
-        if state.definitions.len() != rules.entries().len()
-            || rules
-                .entries()
-                .any(|r| state.definition(r.definition.id) != Some(r.definition))
+        if !super::InventoryCatalog::player_pages(state.hands(), state.nearby())
+            || state.definitions.len() != rules.entries().len()
+            || rules.entries().any(|r| {
+                !super::InventoryCatalog::player_storage(r.definition)
+                    || state.definition(r.definition.id) != Some(r.definition)
+            })
         {
             return Err(Reject::InvalidData);
         }
@@ -347,7 +352,11 @@ impl Actor {
         self.held().filter(|id| self.selected() == Some(*id))
     }
 
-    pub fn treatment(&self, frame: u64) -> Option<Use> {
+    #[cfg(feature = "test-fixtures")]
+    pub fn fixture_treatment(&self, frame: u64) -> Option<Use> {
+        self.treatment(frame)
+    }
+    fn treatment(&self, frame: u64) -> Option<Use> {
         if self.view.changing || !self.can_select() {
             return None;
         }
@@ -372,7 +381,17 @@ impl Actor {
     }
 
     /// None means rejected. An empty primary press succeeds without starting an action.
-    pub fn try_flask(
+    #[cfg(feature = "test-fixtures")]
+    pub fn fixture_flask(
+        &mut self,
+        button: Button,
+        hit: Option<Hit<'_>>,
+        life: &Life,
+    ) -> Option<Option<WaterKind>> {
+        self.try_flask(button, hit, life)
+    }
+
+    fn try_flask(
         &mut self,
         button: Button,
         hit: Option<Hit<'_>>,

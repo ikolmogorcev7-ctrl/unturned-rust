@@ -188,7 +188,7 @@ impl RuleLoadError {
             reason: Reject::InvalidData,
         }
     }
-    fn at(section: &'static str, index: usize, id: u32, reason: Reject) -> Self {
+    pub(super) fn at(section: &'static str, index: usize, id: u32, reason: Reject) -> Self {
         Self::Invalid {
             section,
             index: Some(index),
@@ -207,9 +207,13 @@ impl std::fmt::Display for RuleLoadError {
                 id,
                 reason,
             } => {
-                write!(f, "schema 1 {section}")?;
+                let (name, field) = section.split_once('.').unwrap_or((section, ""));
+                write!(f, "schema 1 {name}")?;
                 if let Some(i) = index {
                     write!(f, "[{i}]")?;
+                }
+                if !field.is_empty() {
+                    write!(f, ".{field}")?;
                 }
                 if let Some(id) = id {
                     write!(f, " id={id}")?;
@@ -248,7 +252,7 @@ impl Scenario {
         if raw.schema != 1 {
             return Err(ErrAt::invalid("unsupported schema"));
         }
-        if raw.hands.page != 2 || raw.nearby.page != 8 {
+        if !InventoryCatalog::player_pages(raw.hands, raw.nearby) {
             return Err(ErrAt::invalid("hands/nearby layout"));
         }
         if raw.catalog.is_empty() || raw.catalog.len() > u16::MAX as usize {
@@ -260,9 +264,7 @@ impl Scenario {
             if !ids.insert(id)
                 || r.usable != r.equip_ticks.is_some()
                 || (!r.usable && r.definition.slot.allows(0))
-                || r.definition
-                    .storage
-                    .is_some_and(|g| !matches!(g.page, 3..=6))
+                || !InventoryCatalog::player_storage(r.definition)
             {
                 return Err(ErrAt::at("catalog", i, id.into(), Reject::InvalidData));
             }
@@ -284,14 +286,20 @@ impl Scenario {
                 id: Some(id.into()),
                 reason,
             })?;
-        rules.book = Arc::new(
-            super::craft::Book::checked(&rules, raw.recipes)
-                .map_err(|_| ErrAt::invalid("recipes"))?,
-        );
+        rules.book = Arc::new(super::craft::Book::checked(&rules, raw.recipes)?);
         rules.loot_seed = raw.loot_seed;
         if let Some(waters) = raw.waters {
-            if waters.len() > 256 || !waters.iter().all(WaterVolume::valid) {
-                return Err(ErrAt::invalid("waters"));
+            if let Some(i) = waters
+                .iter()
+                .enumerate()
+                .position(|(i, w)| i >= 256 || !w.valid())
+            {
+                return Err(ErrAt::Invalid {
+                    section: "waters",
+                    index: Some(i),
+                    id: None,
+                    reason: Reject::InvalidData,
+                });
             }
             rules.waters = Some(waters.into());
         }

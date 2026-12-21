@@ -30,41 +30,45 @@ pub(super) struct Book {
 }
 
 impl Book {
-    pub fn checked(rules: &super::Rules, recipes: Vec<Recipe>) -> Result<Self, Reject> {
+    pub fn checked(
+        rules: &super::Rules,
+        recipes: Vec<Recipe>,
+    ) -> Result<Self, super::RuleLoadError> {
         let mut book = Self::default();
-        if recipes.len() > rules.entries().len() {
-            return Err(Reject::InvalidData);
-        }
-        for r in recipes {
+        for (index, r) in recipes.into_iter().enumerate() {
+            let at = |field, id: DefinitionId, reason| {
+                super::RuleLoadError::at(field, index, id.into(), reason)
+            };
             let input = rules
                 .get(r.material)
-                .ok_or(Reject::UnknownDefinition)?
+                .ok_or_else(|| at("recipes.material", r.material, Reject::UnknownDefinition))?
                 .definition;
             let output = rules
                 .get(r.product)
-                .ok_or(Reject::UnknownDefinition)?
+                .ok_or_else(|| at("recipes.product", r.product, Reject::UnknownDefinition))?
                 .definition;
+            if !input.can_return() || r.product == r.material {
+                return Err(at("recipes.material", r.material, Reject::InvalidData));
+            }
+            if match r.operation {
+                Operation::Combine => r.count < 2,
+                Operation::Purify => r.count != 1,
+            } {
+                return Err(at("recipes.count", r.product, Reject::InvalidData));
+            }
             // Combining produces one small object, guaranteed to fit a freed cell.
             // Larger outputs need a separate placement/overflow policy.
             let card = match r.operation {
-                Operation::Combine
-                    if output.can_return() && output.size == [1, 1] && r.count >= 2 =>
-                {
-                    r.material
-                }
-                Operation::Purify
-                    if r.count == 1 && (output.can_return() || output.flask.is_some()) =>
-                {
-                    r.product
-                }
-                _ => return Err(Reject::InvalidData),
+                Operation::Combine if output.can_return() && output.size == [1, 1] => r.material,
+                Operation::Purify if output.can_return() || output.flask.is_some() => r.product,
+                _ => return Err(at("recipes.product", r.product, Reject::InvalidData)),
             };
-            if !input.can_return()
-                || r.product == r.material
-                || book.cards.insert(card, r.product).is_some()
-                || book.recipes.insert(r.product, r).is_some()
-            {
-                return Err(Reject::InvalidData);
+            // Unique, known products bound the book by the catalogue size.
+            if book.recipes.insert(r.product, r).is_some() {
+                return Err(at("recipes.product", r.product, Reject::InvalidData));
+            }
+            if book.cards.insert(card, r.product).is_some() {
+                return Err(at("recipes", card, Reject::InvalidData));
             }
         }
         Ok(book)

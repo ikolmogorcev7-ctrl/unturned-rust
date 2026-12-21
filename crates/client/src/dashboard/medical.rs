@@ -90,7 +90,7 @@ impl Panel {
 
     #[cfg(test)]
     fn treatment(&self, frame: u64) -> Option<Use> {
-        self.actor.treatment(frame)
+        self.actor.fixture_treatment(frame)
     }
 
     pub(super) fn use_clip(&self) -> Option<&str> {

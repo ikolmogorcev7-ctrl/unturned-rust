@@ -11,6 +11,16 @@ pub struct InventoryCatalog {
 }
 
 impl InventoryCatalog {
+    /// Both profile layouts refer to the same personal and world pages.
+    /// Generic grids can still be used separately from a player.
+    pub fn player_pages(hands: Grid, nearby: Grid) -> bool {
+        hands.page == *PERSONAL_PAGES.start() && nearby.page == 8
+    }
+    pub fn player_storage(def: Definition) -> bool {
+        def.storage
+            .is_none_or(|g| g.page != *PERSONAL_PAGES.start() && PERSONAL_PAGES.contains(&g.page))
+    }
+
     pub fn new(
         hands: Grid,
         nearby: Grid,

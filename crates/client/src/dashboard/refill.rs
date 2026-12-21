@@ -53,7 +53,7 @@ impl Panel {
 
     #[cfg(test)]
     pub(super) fn try_flask(&mut self, button: Button, hit: Option<Hit<'_>>, life: &Life) -> bool {
-        let Some(water) = self.actor.inventory.try_flask(button, hit, life) else {
+        let Some(water) = self.actor.inventory.fixture_flask(button, hit, life) else {
             return false;
         };
         if let Some(water) = water {

@@ -155,6 +155,11 @@ impl Window {
     pub fn query(&self, mask: Mask) -> Query<'_> {
         Query { window: self, mask }
     }
+    /// Loose objects may straddle a region seam within interaction range.
+    /// Keep the outer guard row for contact queries across their own edges.
+    pub(crate) fn supports_item(&self, position: [f32; 3]) -> bool {
+        RegionCoordinate::checked(position).is_some_and(|c| c.distance(self.center) < GUARD)
+    }
     pub fn active(&self, position: [f32; 3]) -> bool {
         RegionCoordinate::checked(position) == Some(self.center)
     }

@@ -153,6 +153,49 @@ pub struct Player {
 }
 
 impl Player {
+    /// Reject impossible serialized controller phases before any integration.
+    /// The two jump fields are set and cleared together by the movement code.
+    pub fn valid_for_restore(&self, ladder_count: usize) -> bool {
+        let bounded = |v: [f32; 3]| {
+            v.into_iter()
+                .zip(POSITION_LIMITS)
+                .all(|(x, max)| x.is_finite() && x.abs() <= max)
+        };
+        let phase = match (self.source_jump_remaining, self.jump_takeoff_y) {
+            (None, None) => true,
+            (Some(dt), Some(y)) => {
+                dt > 1e-12
+                    && dt <= SDK_MOVEMENT_INTERVAL
+                    && y.is_finite()
+                    && y.abs() <= POSITION_LIMITS[1]
+                    && !self.grounded
+                    && !self.is_climbing()
+            }
+            _ => false,
+        };
+        phase
+            && self.climbing_ladder.is_none_or(|i| i < ladder_count)
+            && bounded(self.position)
+            && self
+                .stance_rise_cooldown
+                .is_none_or(|t| t <= Self::rise_cooldown_ticks())
+            && self
+                .velocity
+                .iter()
+                .chain(&self.blocked_drive)
+                .chain(&self.pending_ladder_boost)
+                .all(|v| v.is_finite() && v.abs() <= TERMINAL_SPEED)
+            && self
+                .climb_normal
+                .iter()
+                .all(|v| v.is_finite() && v.abs() <= 1.001)
+            && self.ladder_exit.as_ref().is_none_or(|e| {
+                bounded(e.origin) && e.forward.iter().all(|v| v.is_finite() && v.abs() <= 1.001)
+            })
+    }
+    fn rise_cooldown_ticks() -> u32 {
+        (f64::from(RISE_COOLDOWN_SECONDS) / f64::from(FIXED_DT)).round() as u32
+    }
     /// Spawns within prototype bounds. Spawn outside solid obstacles: initial
     /// penetrations are not resolved by this swept collision controller.
     pub fn spawn(position: [f32; 3]) -> Self {
@@ -304,8 +347,7 @@ impl Player {
             return StanceChange::BlockedByCooldown;
         }
         // The source updates lastStance before querying height clearance.
-        self.stance_rise_cooldown =
-            Some((f64::from(RISE_COOLDOWN_SECONDS) / f64::from(FIXED_DT)).round() as u32);
+        self.stance_rise_cooldown = Some(Self::rise_cooldown_ticks());
         let mut candidate = self.clone();
         candidate.stance = target;
         let (center, half) = candidate.collision_box();

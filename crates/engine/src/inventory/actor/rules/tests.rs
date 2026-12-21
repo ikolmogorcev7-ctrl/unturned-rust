@@ -317,7 +317,7 @@ fn schema_one_pages_and_errors_are_explicit() {
         .err()
         .unwrap()
         .to_string();
-    assert!(msg.contains("items.kind[0] id=999"));
+    assert!(msg.contains("items[0].kind id=999"));
     let err = |b: &[u8]| Scenario::load_detailed(b).err().unwrap().to_string();
     assert_ne!(err(b"{"), err(br#"{"schema":1,"hands":{}}"#));
 }
@@ -425,4 +425,45 @@ fn restored_flask_uses_its_own_deadline_and_requires_the_selected_instance() {
             assert_eq!(resume(bad), Err(Reject::InvalidData), "{field}");
         }
     }
+}
+
+#[test]
+fn drink_cannot_commit_during_equip() {
+    let mut actor = load(source()).unwrap().spawn().unwrap();
+    let mut life = Life::default();
+    let mut buttons = Buttons::default();
+    let before = actor.state.clone();
+    assert!(actor.quick.toggle(3));
+    for t in 1..=4 {
+        life.begin_tick(Default::default(), Default::default());
+        life.finish_tick(false, false, None);
+        actor.step_equipment(&mut buttons, &life, t);
+        assert!(!actor.equip_complete);
+        assert_eq!(actor.equipped_target(), Some(2));
+        buttons.input(true, actor.equipped_target(), &life);
+        buttons.step(&mut actor, &mut life, t, true, || None);
+        assert!(actor.using.is_none());
+        assert_eq!(actor.state.revision(), before.revision());
+        assert_eq!(actor.state.item(2), before.item(2));
+    }
+}
+
+#[test]
+fn recipe_and_water_failures_keep_the_input_path_and_cause() {
+    let check = |v: &Value, detail: &str| {
+        let why = Scenario::load_detailed(&serde_json::to_vec(v).unwrap())
+            .err()
+            .unwrap()
+            .to_string();
+        assert_eq!(why, format!("schema 1 {detail}"));
+    };
+    let mut p = source();
+    p["recipes"] = json!([{"product":1930,"material":65535,"count":2,"operation":"combine"}]);
+    check(&p, "recipes[0].material id=65535: UnknownDefinition");
+    p["recipes"][0]["material"] = json!(1930);
+    p["recipes"][0]["product"] = json!(65534);
+    check(&p, "recipes[0].product id=65534: UnknownDefinition");
+    let mut p = source();
+    p["waters"] = json!([{"center":[0,0,0],"size":[1,1,1],"water":1},{"center":[0,0,0],"size":[0,1,1],"water":1}]);
+    check(&p, "waters[1]: InvalidData");
 }

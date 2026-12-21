@@ -136,6 +136,7 @@ const RAY_RADIUS: f64 = 0.00001;
 impl Scene<'_> {
     fn reach(&self) -> Reach<'_> {
         Reach {
+            sight: self.boxes,
             ladders: self.ladders,
             boxes: self.boxes,
             terrain: self.terrain,
@@ -193,9 +194,10 @@ impl Scene<'_> {
     fn approach(&self, player: &Player, focus: LadderHit) -> Option<Entry> {
         self.reach().approach(player, focus)
     }
+    #[cfg(test)]
     fn activate(&self, player: &mut Player, focus: Focus, forward: f32) -> Option<f32> {
         self.reach()
-            .activate(player, focus.view, focus.index, forward)
+            .activate(player, focus.view, focus.index, forward, std::iter::empty())
     }
 }
 
@@ -318,7 +320,13 @@ impl App {
                 return false;
             }
         };
-        let Some(yaw) = scene.activate(&mut self.player, focus, forward) else {
+        let Some(yaw) = scene.reach().activate(
+            &mut self.player,
+            focus.view,
+            focus.index,
+            forward,
+            self.dashboard.candidates(focus.view.eye),
+        ) else {
             return false;
         };
         self.interaction.cancel();

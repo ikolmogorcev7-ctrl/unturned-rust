@@ -50,6 +50,9 @@ pub fn submit(
     }
     writer.finish()?;
     save::validate(game.world())?;
+    if !game.valid_controller() {
+        return Err(invalid("invalid session player"));
+    }
     let image = Image {
         schema: 3,
         rules,
@@ -151,6 +154,9 @@ mod tests {
             profile["items"][0]["place"]["page"] = 8.into();
             profile["shortcuts"][0] = serde_json::Value::Null;
             if physical {
+                profile["geometry"] = serde_json::json!({"spawn":[100.,4.,100.],
+                    "terrain":{"origin":[90.,90.],"spacing":1.,"dimensions":[21,21],"heights":vec![4.;441]},
+                    "box_colliders":[],"triangle_colliders":[],"ladders":[]});
                 profile["catalog"][0]["ground"] = serde_json::json!({"half":[0.18,0.18,0.18],"center":[0,0.18,0],"height":0.18,"pivot":[0,0,0]});
             }
             let rules = serde_json::to_vec(&profile).unwrap();
@@ -179,11 +185,35 @@ mod tests {
                 assert_eq!(game.snapshot(), original.snapshot());
                 assert_eq!(game.actor().state, original.actor().state);
             }
+            if physical {
+                use native_engine::ground::{GroundAction, GroundRequest};
+                for session in [&mut original, &mut game] {
+                    let pick = Command {
+                        ground: Some(GroundRequest {
+                            id: 1,
+                            revision: session.snapshot().revision,
+                            action: GroundAction::Nearby,
+                        }),
+                        ..Default::default()
+                    };
+                    assert!(
+                        session
+                            .step(&sim, 40, pick, &Scene::default())
+                            .unwrap()
+                            .inventory
+                            .unwrap()
+                            .is_ok()
+                    );
+                    assert!(session.actor().state.ground_item(1).is_none());
+                }
+            }
             let valid = std::fs::read(&file).unwrap();
             for (key, value) in [
                 ("/session/state/life/phase", 255),
                 ("/session/state/life/last/food", 999),
                 ("/session/state/buttons/clock/drawn", 999),
+                ("/session/state/player/climbing_ladder", 0),
+                ("/session/state/player/stance_rise_cooldown", 999),
             ] {
                 let mut document: serde_json::Value = serde_json::from_slice(&valid).unwrap();
                 *document.pointer_mut(key).unwrap() = value.into();
@@ -297,6 +327,61 @@ mod tests {
             *broken
                 .pointer_mut("/session/state/kit/using/finish_frame")
                 .unwrap() = invalid.into();
+            let mut archive: File = serde_json::from_value(broken).unwrap();
+            archive.sha256 = archive.session.digest().unwrap();
+            std::fs::write(&file, serde_json::to_vec(&archive).unwrap()).unwrap();
+            assert!(open(Some(&file), true, rules, &sim, None).is_err());
+        }
+    }
+
+    #[test]
+    fn valid_jump_resumes_and_impossible_intervals_are_rejected_before_simulation() {
+        let rules = include_bytes!("../tests/fixtures/rules.json");
+        let sim = Simulator::new(1).unwrap();
+        let scene = Scene::default();
+        let (mut original, _) = open(None, false, rules, &sim, None).unwrap();
+        original.step(&sim, 1, Command::default(), &scene).unwrap();
+        original
+            .step(
+                &sim,
+                2,
+                Command {
+                    jump: true,
+                    ..Default::default()
+                },
+                &scene,
+            )
+            .unwrap();
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("jump");
+        let mut writer = Writer::default();
+        submit(
+            &mut writer,
+            file.clone(),
+            &original,
+            Sha256::digest(rules).into(),
+            None,
+        )
+        .unwrap();
+        writer.finish().unwrap();
+        let (mut game, _) = open(Some(&file), true, rules, &sim, None).unwrap();
+        let valid: serde_json::Value =
+            serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+        let field = "/session/state/player/source_jump_remaining";
+        assert!(valid.pointer(field).unwrap().as_f64().unwrap() > 0.);
+        for t in 3..120 {
+            game.step(&sim, t, Command::default(), &scene).unwrap();
+            original.step(&sim, t, Command::default(), &scene).unwrap();
+            assert_eq!(game.snapshot(), original.snapshot());
+        }
+        for interval in [
+            serde_json::Value::Null,
+            (-1e30).into(),
+            0.into(),
+            0.081.into(),
+        ] {
+            let mut broken = valid.clone();
+            *broken.pointer_mut(field).unwrap() = interval;
             let mut archive: File = serde_json::from_value(broken).unwrap();
             archive.sha256 = archive.session.digest().unwrap();
             std::fs::write(&file, serde_json::to_vec(&archive).unwrap()).unwrap();

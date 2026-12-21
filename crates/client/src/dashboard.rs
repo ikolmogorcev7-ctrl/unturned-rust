@@ -177,6 +177,21 @@ fn legacy_rules(catalog: &Catalog, ticks: &BTreeMap<DefinitionId, u32>) -> Resul
 
 impl Profile {
     fn build(mut self) -> Result<(Inventory, Catalog), String> {
+        use native_engine::inventory::InventoryCatalog;
+        if !InventoryCatalog::player_pages(self.hands, self.nearby) {
+            return Err("Invalid inventory hands/nearby layout".into());
+        }
+        if let Some((i, entry)) = self
+            .catalog
+            .iter()
+            .enumerate()
+            .find(|(_, e)| !InventoryCatalog::player_storage(e.definition))
+        {
+            return Err(format!(
+                "Invalid inventory catalog[{i}] id={} storage page",
+                entry.definition.id
+            ));
+        }
         if !matches!(self.schema, 1 | 2)
             || self.catalog.is_empty()
             || self.catalog.len() > native_assets::cache::MAX_DEFINITIONS

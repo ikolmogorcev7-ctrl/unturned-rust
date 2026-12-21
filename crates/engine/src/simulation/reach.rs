@@ -9,6 +9,7 @@ use crate::{
 use glam::Vec3;
 pub struct Reach<'a> {
     pub ladders: &'a [LadderVolume],
+    pub sight: &'a dyn crate::BoxSource,
     pub boxes: &'a dyn crate::BoxSource,
     pub triangles: &'a StaticTriangleScene,
     pub terrain: &'a HeightField,
@@ -39,16 +40,16 @@ impl Reach<'_> {
         ) >= path.length()
     }
 
+    fn sight_world(&self) -> crate::ground::DropWorld<'_> {
+        crate::ground::DropWorld {
+            boxes: self.sight,
+            terrain: Some(self.terrain),
+            triangles: Some(self.triangles),
+        }
+    }
+
     pub fn hover(&self, player: &Player, view: InteractionRay) -> Option<LadderHit> {
-        view.ladder(
-            player,
-            self.ladders,
-            crate::ground::DropWorld {
-                boxes: self.boxes,
-                triangles: Some(self.triangles),
-                terrain: Some(self.terrain),
-            },
-        )
+        view.ladder(player, self.ladders, self.sight_world())
     }
 
     pub fn entry(&self, player: &Player, view: InteractionRay) -> Option<Entry> {
@@ -111,14 +112,26 @@ impl Reach<'_> {
         })
     }
 
-    pub fn activate(
+    pub fn activate<'a>(
         &self,
         player: &mut Player,
         view: InteractionRay,
         index: usize,
         forward: f32,
+        drops: impl Iterator<Item = &'a crate::ground::Body>,
     ) -> Option<f32> {
-        let entry = self.entry(player, view)?;
+        // Recast at activation, including items that arrived after hover.
+        let hit = self.hover(player, view)?;
+        if hit.ladder_index != index
+            || view
+                .item(drops, Some(hit.distance), |a, b| {
+                    self.sight_world().visible(a, b)
+                })
+                .is_some()
+        {
+            return None;
+        }
+        let entry = self.approach(player, hit)?;
         if entry.index != index {
             return None;
         }
