@@ -66,7 +66,7 @@ impl Renderer {
             if self.material.is_some() || static_vertices.len() < crate::scene::BODY_VERTICES {
                 return Err("Missing body prototype".into());
             }
-            self.create_scene_pipeline(Program::Bodies, None, true)?;
+            self.create_scene_pipeline(Program::Bodies, None)?;
         }
         let ground_color = if let (Some(_), Some(gpu)) = (geometry, &mut self.ground) {
             let color = gpu.prepare(view_projection);
@@ -102,7 +102,7 @@ impl Renderer {
                 halo = ledger.optional(result)?;
             }
             if let Some(halo) = halo {
-                self.create_scene_pipeline(Program::Outline, Some(halo.mask.pass), false)?;
+                self.create_scene_pipeline(Program::Outline, Some(halo.mask.pass))?;
                 self.halo = Some(halo);
                 self.outline_retry.recovered("Outline");
             } else {

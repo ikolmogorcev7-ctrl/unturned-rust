@@ -498,6 +498,7 @@ fn imported_mips_filter_distant_checker_and_cull_reverse_faces_after_recreation(
     assert_eq!(report["presented_frames"], 90);
     assert_eq!(report["bodies"], 0);
     assert_eq!(report["cull_mode"], "BACK");
+    assert_eq!(report.get("ground_cull"), Some(&serde_json::Value::Null));
     assert_eq!(report["forced_swapchain_recreation"], true);
     assert!(report["swapchain_builds"].as_u64().unwrap() >= 2);
     let texture = &report["texture_upload"];
@@ -851,18 +852,20 @@ fn draw_frustum_frame(
     target: glam::Vec3,
     capture: Option<&std::path::Path>,
     enabled: bool,
-) {
+) -> renderer::PipelineCulling {
     for _ in 0..8 {
         let outcome = renderer
             .draw_for_culling_test(geometry, eye, target, capture, enabled)
             .expect("draw culling verification frame");
+        // A suboptimal presentation may immediately rebuild the swapchain.
+        let culling = renderer.pipeline_culling();
         if outcome.needs_recreate {
             renderer
                 .recreate(window)
                 .expect("recreate verification swapchain");
         }
         if outcome.presented {
-            return;
+            return culling;
         }
     }
     panic!("culling verification did not present after swapchain retries");
@@ -1204,6 +1207,16 @@ fn frustum_culling_matches_full_draws_after_rotation_and_resize() {
             cache.vertices.len() * std::mem::size_of::<scene::Vertex>()
         );
         assert!(renderer.swapchain_builds() >= 3);
+        if synthetic && !fallback {
+            check_ground_culling(
+                &mut renderer,
+                &geometry,
+                window.window.as_ref().unwrap(),
+                eye,
+                forward,
+                temp.path(),
+            );
+        }
         drop(renderer);
         assert_eq!(renderer::Renderer::validation_errors(), initial_errors);
     }
@@ -1211,6 +1224,82 @@ fn frustum_culling_matches_full_draws_after_rotation_and_resize() {
         "GPU001_PIXEL_JSON={}",
         serde_json::to_string(&records).unwrap()
     );
+}
+
+// Reuse the synthetic camera after the existing pixel and upload comparisons.
+// Mirrored triangles have opposite winding. Both must survive ground rasterization.
+fn check_ground_culling(
+    renderer: &mut renderer::Renderer,
+    geometry: &scene::SceneGeometry,
+    window: &winit::window::Window,
+    eye: glam::Vec3,
+    forward: glam::Vec3,
+    directory: &std::path::Path,
+) {
+    use ash::vk::CullModeFlags as Cull;
+    let shape = renderer::Attachment {
+        // The ground basis maps (x, y, z) to (x, -z, y).
+        vertices: vec![
+            [-0.75, 0., 0.],
+            [-0.125, 0., 0.],
+            [-0.4375, 0., -1.],
+            [0.75, 0., 0.],
+            [0.125, 0., 0.],
+            [0.4375, 0., -1.],
+        ],
+        indices: (0..6).collect(),
+        colors: [[0, 0, 255, 255]; 3]
+            .into_iter()
+            .chain([[0, 255, 0, 255]; 3])
+            .collect(),
+        uv: vec![],
+    };
+    let models = renderer::GroundModels::new(std::iter::once((1, &shape)), &[]).unwrap();
+    renderer.install_ground(models, None).unwrap();
+    renderer
+        .set_ground(
+            &[renderer::GroundItem {
+                id: 1,
+                kind: 1,
+                position: (eye + forward * 3. - glam::Vec3::Y * 0.5).to_array(),
+                rotation: glam::Quat::IDENTITY,
+            }],
+            eye.to_array(),
+            None,
+            0.,
+        )
+        .unwrap();
+    for phase in ["initial", "rebuilt"] {
+        if phase == "rebuilt" {
+            renderer.recreate(window).unwrap();
+        }
+        let before = renderer.pipeline_culling();
+        assert_eq!(before.scene, Some(Cull::BACK));
+        assert_eq!(before.ground, None);
+        let path = directory.join(format!("ground-cull-{phase}.png"));
+        let after = draw_frustum_frame(
+            renderer,
+            geometry,
+            window,
+            eye,
+            eye + forward,
+            Some(&path),
+            true,
+        );
+        assert_eq!(after.scene, Some(Cull::BACK));
+        assert_eq!(after.ground, Some(Cull::NONE));
+        let ([width, height], bytes) = read_frustum_pixels(&path);
+        // At the midline, both triangle interiors span |x|=0.28125..0.59375
+        // at distance 3. Sample midway using the scene's vertical FOV.
+        let offset = (0.4375 * height as f64 / (6. * 32.5_f64.to_radians().tan())).round() as u32;
+        for (x, expected) in [
+            (width / 2 - offset, [0, 0, 255]),
+            (width / 2 + offset, [0, 255, 0]),
+        ] {
+            let i = ((height / 2 * width + x) * 4) as usize;
+            assert_eq!(bytes[i..i + 3], expected, "ground {phase} column {x}");
+        }
+    }
 }
 
 /// Authored RGBA8 bytes only. Both arrays have two levels and independent

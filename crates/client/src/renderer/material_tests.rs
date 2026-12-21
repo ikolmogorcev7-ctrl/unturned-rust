@@ -8,10 +8,21 @@ use native_assets::cache::materials::{
     vertices::{UvChannel, VertexChannel},
 };
 
+#[test]
+fn synthetic_input_is_exclusive_and_validated_before_device_setup() {
+    use super::super::SceneSource;
+    let (cache, plan) = SceneSource::Cache(None).prepare().unwrap();
+    assert!(cache.is_none() && plan.is_none());
+    let scene = MaterialScene::new(fixtures::input()).unwrap();
+    let (cache, plan) = SceneSource::Synthetic(&scene).prepare().unwrap();
+    assert!(cache.is_none());
+    assert_eq!(plan.unwrap().stats.draws, 2);
+}
+
 fn reject(input: SceneInput, diagnostic: &str) {
     let scene =
         MaterialScene::new(input).expect("backend-negative input must be structurally valid");
-    let error = match prepare(&scene) {
+    let error = match super::super::SceneSource::Synthetic(&scene).prepare() {
         Ok(_) => panic!("unsupported input accepted; expected {diagnostic}"),
         Err(error) => error.to_string(),
     };

@@ -89,7 +89,6 @@ mod material_pipeline;
 #[cfg(test)]
 #[path = "renderer/material_v2_gpu_tests.rs"]
 mod material_v2_gpu_tests;
-#[allow(dead_code)]
 #[path = "renderer/materials.rs"]
 mod materials;
 #[path = "renderer/overlay.rs"]
@@ -126,10 +125,14 @@ pub(crate) use character::validate_player_camera;
 pub(crate) use character::{CharacterFrame, CharacterHandle, CharacterPlan};
 use glam::{Mat4, Vec3};
 use gpu_timing::GpuTiming;
+#[cfg(test)]
 pub use lighting::LightStats;
 use materials::MaterialGpu;
+#[cfg(test)]
 pub use materials::MaterialStats;
+#[cfg(test)]
 pub(crate) use materials::{AllocationAccountingError, MaterialAllocationSummary};
+pub(crate) use pipelines::PipelineCulling;
 use raw_window_handle::{HasDisplayHandle, HasWindowHandle};
 use std::{
     error::Error,
@@ -140,6 +143,7 @@ use std::{
     sync::atomic::{AtomicUsize, Ordering},
 };
 pub(crate) use textures::TextureEncoding;
+#[cfg(test)]
 pub use textures::TextureSamplingStats;
 pub use textures::TextureStats;
 use textures::Textures;
@@ -172,6 +176,7 @@ pub(crate) struct CharacterSurfaceInput<'a> {
 #[derive(Clone, Copy)]
 enum CharacterProfile {
     Legacy,
+    #[cfg(test)]
     Material,
 }
 fn validate_character_profile(
@@ -180,13 +185,17 @@ fn validate_character_profile(
     has_legacy_geometry: bool,
 ) -> Result<()> {
     match (profile, has_material, has_legacy_geometry) {
-        (CharacterProfile::Legacy, false, _) | (CharacterProfile::Material, true, false) => Ok(()),
+        (CharacterProfile::Legacy, false, _) => Ok(()),
+        #[cfg(test)]
+        (CharacterProfile::Material, true, false) => Ok(()),
         (CharacterProfile::Legacy, true, _) => {
             Err("MaterialScene+character mixing is unsupported".into())
         }
+        #[cfg(test)]
         (CharacterProfile::Material, false, _) => {
             Err("Material character profile requires MaterialScene".into())
         }
+        #[cfg(test)]
         (CharacterProfile::Material, true, true) => {
             Err("Material character profile rejects legacy geometry".into())
         }
@@ -195,6 +204,7 @@ fn validate_character_profile(
 #[derive(Clone, Copy)]
 enum CharacterInput<'frame, 'data> {
     Legacy(&'frame CharacterFrame<'data>),
+    #[cfg(test)]
     Material(&'frame CharacterFrame<'data>),
     Player(Option<&'frame CharacterFrame<'data>>, Vec3),
 }
@@ -202,12 +212,15 @@ impl<'frame, 'data> CharacterInput<'frame, 'data> {
     fn profile(self) -> CharacterProfile {
         match self {
             Self::Legacy(_) | Self::Player(..) => CharacterProfile::Legacy,
+            #[cfg(test)]
             Self::Material(_) => CharacterProfile::Material,
         }
     }
     fn frame(self) -> Option<&'frame CharacterFrame<'data>> {
         match self {
-            Self::Legacy(frame) | Self::Material(frame) => Some(frame),
+            Self::Legacy(frame) => Some(frame),
+            #[cfg(test)]
+            Self::Material(frame) => Some(frame),
             Self::Player(frame, _) => frame,
         }
     }
@@ -219,7 +232,9 @@ impl<'frame, 'data> CharacterInput<'frame, 'data> {
     ) -> std::result::Result<Mat4, character::CharacterError> {
         match self {
             Self::Player(_, up) => validate_player_camera(eye, target, up, extent),
-            Self::Legacy(_) | Self::Material(_) => character::validate_camera(eye, target, extent),
+            Self::Legacy(_) => character::validate_camera(eye, target, extent),
+            #[cfg(test)]
+            Self::Material(_) => character::validate_camera(eye, target, extent),
         }
     }
 }
@@ -759,6 +774,7 @@ pub struct Renderer {
     render_pass: vk::RenderPass,
     pipeline_layout: vk::PipelineLayout,
     pipeline: vk::Pipeline,
+    pipeline_culling: PipelineCulling,
     outline: vk::Pipeline,
     ground: Option<Box<ground::GroundGpu>>,
     pages: Option<Box<catalog::Stream>>,
@@ -808,10 +824,31 @@ pub struct Renderer {
     texture_probe_lod: Option<f32>,
 }
 
+enum SceneSource<'a> {
+    Cache(Option<&'a native_assets::cache::SceneCache>),
+    #[cfg(test)]
+    Synthetic(&'a native_assets::cache::materials::scene::MaterialScene),
+}
+
+impl<'a> SceneSource<'a> {
+    fn prepare(
+        self,
+    ) -> Result<(
+        Option<&'a native_assets::cache::SceneCache>,
+        Option<materials::Plan<'a>>,
+    )> {
+        let (cache, material) = match self {
+            Self::Cache(cache) => (cache, None),
+            #[cfg(test)]
+            Self::Synthetic(input) => (None, Some(input)),
+        };
+        Ok((cache, material.map(materials::prepare).transpose()?))
+    }
+}
+
 #[derive(Default)]
-struct TextureInit<'a> {
+struct TextureInit {
     memory_limit: Option<u64>,
-    material: Option<materials::Plan<'a>>,
     encoding: TextureEncoding,
     #[cfg(test)]
     probe_lod: Option<f32>,
@@ -851,7 +888,7 @@ impl Renderer {
             validation,
             capture_enabled,
             uncapped,
-            scene,
+            SceneSource::Cache(scene),
             gpu_timing,
             TextureInit {
                 memory_limit,
@@ -859,10 +896,13 @@ impl Renderer {
             },
         )
     }
+}
 
+// Only verification targets can supply a synthetic scene or use its draw API.
+#[cfg(test)]
+impl Renderer {
     /// Execute only the supported synthetic template from the shared validated
     /// contract. Unsupported readiness/semantics fail before GPU setup.
-    #[allow(dead_code)]
     pub fn from_material_scene(
         window: &Window,
         validation: bool,
@@ -871,22 +911,17 @@ impl Renderer {
         scene: &native_assets::cache::materials::scene::MaterialScene,
         gpu_timing: bool,
     ) -> Result<Self> {
-        let plan = materials::prepare(scene)?;
         Self::new_internal(
             window,
             validation,
             capture_enabled,
             uncapped,
-            None,
+            SceneSource::Synthetic(scene),
             gpu_timing,
-            TextureInit {
-                material: Some(plan),
-                ..TextureInit::default()
-            },
+            TextureInit::default(),
         )
     }
 
-    #[allow(dead_code)]
     pub fn material_stats(&self) -> MaterialStats {
         self.material
             .as_ref()
@@ -894,10 +929,6 @@ impl Renderer {
     }
 
     /// Successful requested allocations owned by MaterialGpu only; no GPU query.
-    #[allow(
-        dead_code,
-        reason = "Optional GPU016 observability entry point awaiting root consumer"
-    )]
     pub(crate) fn material_allocation_summary(
         &self,
     ) -> std::result::Result<Option<MaterialAllocationSummary>, AllocationAccountingError> {
@@ -907,7 +938,6 @@ impl Renderer {
             .transpose()
     }
 
-    #[cfg(test)]
     pub(crate) fn material_allocation_requirements_for_test(
         &self,
     ) -> std::result::Result<Option<MaterialAllocationSummary>, AllocationAccountingError> {
@@ -917,14 +947,12 @@ impl Renderer {
             .transpose()
     }
 
-    #[allow(dead_code)]
     pub fn material_sampler_stats(&self) -> &[TextureSamplingStats] {
         self.material
             .as_ref()
             .map_or(&[], |material| material.sampling_stats.as_slice())
     }
 
-    #[allow(dead_code)]
     pub fn material_light_stats(&self) -> LightStats {
         self.material
             .as_ref()
@@ -932,7 +960,6 @@ impl Renderer {
             .map_or_else(LightStats::default, |lighting| lighting.stats)
     }
 
-    #[cfg(test)]
     pub(crate) fn light_residency_for_test(&self) -> u64 {
         self.material
             .as_ref()
@@ -940,7 +967,6 @@ impl Renderer {
             .map_or(0, |lighting| lighting.residency)
     }
 
-    #[allow(dead_code)]
     pub fn draw_material(
         &mut self,
         eye: Vec3,
@@ -953,7 +979,6 @@ impl Renderer {
         self.draw_inner(None, eye, target, capture, false, None)
     }
 
-    #[cfg(test)]
     #[allow(dead_code)]
     pub(crate) fn new_texture_test(
         window: &Window,
@@ -969,10 +994,9 @@ impl Renderer {
             true,
             true,
             true,
-            Some(scene),
+            SceneSource::Cache(Some(scene)),
             false,
             TextureInit {
-                material: None,
                 memory_limit: None,
                 encoding,
                 probe_lod,
@@ -980,13 +1004,11 @@ impl Renderer {
         )
     }
 
-    #[cfg(test)]
     #[allow(dead_code)]
     pub(crate) fn target_format_for_test(&self) -> vk::Format {
         self.format
     }
 
-    #[cfg(test)]
     #[allow(dead_code)]
     pub(crate) fn texture_residency_for_test(&self) -> u64 {
         self.textures
@@ -994,7 +1016,6 @@ impl Renderer {
             .map_or(0, |textures| textures.residency)
     }
 
-    #[cfg(test)]
     #[allow(dead_code)]
     pub(crate) fn texture_uploads_for_test(&self) -> u64 {
         self.textures
@@ -1002,7 +1023,6 @@ impl Renderer {
             .map_or(0, |textures| textures.uploads)
     }
 
-    #[cfg(test)]
     pub(crate) fn material_residency_for_test(&self) -> Vec<(u64, u64)> {
         self.material.as_ref().map_or_else(Vec::new, |material| {
             material
@@ -1012,16 +1032,19 @@ impl Renderer {
                 .collect()
         })
     }
+}
 
+impl Renderer {
     fn new_internal(
         window: &Window,
         validation: bool,
         capture_enabled: bool,
         uncapped: bool,
-        scene: Option<&native_assets::cache::SceneCache>,
+        source: SceneSource<'_>,
         gpu_timing: bool,
-        texture_init: TextureInit<'_>,
+        texture_init: TextureInit,
     ) -> Result<Self> {
+        let (scene, plan) = source.prepare()?;
         let ctx = DeviceContext::new(window, validation, texture_init.memory_limit)?;
         let mut r = Self {
             frame: slots::Slot::new(&ctx, 0, gpu_timing)?,
@@ -1043,6 +1066,7 @@ impl Renderer {
             render_pass: vk::RenderPass::null(),
             pipeline_layout: vk::PipelineLayout::null(),
             pipeline: vk::Pipeline::null(),
+            pipeline_culling: PipelineCulling::default(),
             outline: vk::Pipeline::null(),
             ground: None,
             pages: None,
@@ -1094,7 +1118,7 @@ impl Renderer {
         // SAFETY: all handles are stored immediately so Drop also cleans partial initialization.
         unsafe {
             let d = &r.ctx.device;
-            if texture_init.material.is_none() {
+            if plan.is_none() {
                 r.buffer = d.create_buffer(
                     &vk::BufferCreateInfo::default()
                         .size(VERTEX_BUFFER_BYTES)
@@ -1119,8 +1143,15 @@ impl Renderer {
                 d.bind_buffer_memory(r.buffer, r.memory, 0)?;
             }
         }
-        if let Some(plan) = texture_init.material {
-            r.material = Some(MaterialGpu::new(&r.ctx, plan)?);
+        if let Some(plan) = plan {
+            let material = MaterialGpu::new(&r.ctx, plan)?;
+            // Check the synthetic owners once before publishing their handles.
+            if material.allocation_summary()?.tracked_material.allocations
+                != material.live_memory_allocation_count()?
+            {
+                return Err("Material allocation count disagrees with live handles".into());
+            }
+            r.material = Some(material);
         } else {
             r.textures = Some(if texture_init.encoding == TextureEncoding::SrgbColor {
                 Textures::new(&r.ctx, scene)?
@@ -1149,10 +1180,7 @@ impl Renderer {
     }
 
     /// Explicit material-world composition; keeps legacy V1 admission unchanged.
-    #[allow(
-        dead_code,
-        reason = "Optional GPU015 entry point awaiting root consumer"
-    )]
+    #[cfg(test)]
     pub(crate) fn install_material_character(
         &mut self,
         plan: std::sync::Arc<CharacterPlan>,
@@ -1368,10 +1396,7 @@ impl Renderer {
             Some(CharacterInput::Player(frame, up)),
         )
     }
-    #[allow(
-        dead_code,
-        reason = "Optional GPU015 entry point awaiting root consumer"
-    )]
+    #[cfg(test)]
     pub(crate) fn draw_material_with_character(
         &mut self,
         eye: Vec3,
