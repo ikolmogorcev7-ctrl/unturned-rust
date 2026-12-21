@@ -45,6 +45,8 @@ impl Binding {
     }
 }
 
+#[cfg(test)]
+mod busy;
 mod items;
 use items::Candidate;
 use native_engine::inventory::Item;
@@ -95,6 +97,12 @@ impl Interaction {
                 .flatten();
         }
     }
+    fn take_at_tick(&mut self, enabled: bool, using_item: bool) -> Option<Choice> {
+        // Release is a one-tick request. A refusal must not become a
+        // new pickup or ladder activation when the hands become free.
+        self.pending.take().filter(|_| enabled && !using_item)
+    }
+
     pub fn selected_item(&self) -> Option<Item> {
         match self.focus {
             Some(Choice::Item { item, .. }) => Some(item),
@@ -266,13 +274,14 @@ impl App {
         }
     }
 
-    pub(crate) fn activate_focus(&mut self, forward: f32) -> bool {
-        let Some(focus) = self.interaction.pending.take() else {
+    pub(crate) fn activate_focus(&mut self, forward: f32, allowed: bool) -> bool {
+        let enabled = allowed && self.interaction_enabled();
+        let Some(focus) = self
+            .interaction
+            .take_at_tick(enabled, self.dashboard.using_item())
+        else {
             return false;
         };
-        if !self.interaction_enabled() {
-            return false;
-        }
         let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) else {
             return false;
         };

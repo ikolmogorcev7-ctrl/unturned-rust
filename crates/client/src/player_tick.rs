@@ -106,9 +106,7 @@ impl App {
                     * self.vision.controls.forward
             },
         };
-        let busy = self.dashboard.using_item();
-        let attached =
-            !item_input && self.life.alive() && !busy && self.activate_focus(ladder_input.forward);
+        let attached = self.activate_focus(ladder_input.forward, !item_input && self.life.alive());
         if attached {
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())
