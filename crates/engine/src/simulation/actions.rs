@@ -85,6 +85,8 @@ impl Hands<'_> {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct GestureEvent {
+    /// A death also ends any playing one-shot. Idle hands alone do not.
+    pub reset: bool,
     pub change: Option<Change>,
     pub busy: bool,
 }
@@ -154,6 +156,7 @@ impl ActionStart {
         }
         Self {
             event: GestureEvent {
+                reset: false,
                 change,
                 busy: gestures.busy(),
             },
@@ -173,6 +176,7 @@ impl ActionStart {
         GestureEvents {
             before: self.event,
             after: GestureEvent {
+                reset: !life.alive(),
                 change,
                 busy: gestures.busy(),
             },

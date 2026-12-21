@@ -7,6 +7,7 @@ impl Dashboard {
         &mut self,
         player: &mut Player,
         life: &mut Life,
+        gestures: &mut HeldActions,
         spawn: [f32; 3],
         world: DropWorld<'_>,
     ) -> std::result::Result<bool, Reject> {
@@ -14,7 +15,7 @@ impl Dashboard {
             .active
             .as_deref_mut()
             .map(|(panel, _)| &mut panel.actor);
-        Session::respawn_player(player, life, spawn, world, actor)
+        Session::respawn_player(player, life, gestures, spawn, world, actor)
     }
 
     pub fn advance_player(

@@ -115,6 +115,12 @@ impl Inputs {
         self.queue.pop_front()
     }
 }
+// Death and loss of focus can both swallow the physical release.
+pub(super) fn clear_pressed(keys: &mut super::HashSet<KeyCode>, fps: &mut super::FpsCounter) {
+    keys.clear();
+    fps.release_toggle_key();
+}
+
 impl App {
     fn enqueue(&mut self, event_loop: &ActiveEventLoop, edge: Edge) {
         if !self.inputs.push(self.input_started.elapsed(), edge) {
@@ -231,11 +237,10 @@ impl App {
                         preview.clear_pose_action();
                     }
                 }
-                self.keys.clear();
+                clear_pressed(&mut self.keys, &mut self.fps_counter);
                 self.interaction.set_focused(false);
                 self.jump_pending = false;
                 self.stance_controls.cancel_keys();
-                self.fps_counter.release_toggle_key();
                 self.capture_mouse(false);
             }
             WindowEvent::MouseInput {
@@ -383,6 +388,43 @@ mod tests {
             let exit = inputs.dead_key(esc, state, repeat, synthetic, false);
             inputs.dead_key(enter, state, repeat, synthetic, false);
             assert_eq!((exit, inputs.take_respawn()), (false, false));
+        }
+    }
+
+    #[test]
+    fn respawn_rearms_f3_when_its_release_was_swallowed_while_dead() {
+        for clear_toggle in [false, true] {
+            let mut keys = std::collections::HashSet::from([KeyCode::KeyW]);
+            let mut fps = crate::FpsCounter::new(false);
+            let mut inputs = Inputs::default();
+            assert!(fps.toggle_key(true, false, false));
+            if clear_toggle {
+                clear_pressed(&mut keys, &mut fps);
+            } else {
+                // Former death path only released movement keys.
+                keys.clear();
+            }
+            assert!(keys.is_empty());
+            assert!(!inputs.dead_key(
+                PhysicalKey::Code(KeyCode::F3),
+                ElementState::Released,
+                false,
+                false,
+                false
+            ));
+            assert!(!inputs.dead_key(
+                PhysicalKey::Code(KeyCode::Enter),
+                ElementState::Pressed,
+                false,
+                false,
+                false
+            ));
+            assert!(inputs.take_respawn());
+            assert!(!fps.toggle_key(true, true, false));
+            assert_eq!(fps.toggle_key(true, false, false), clear_toggle);
+            assert!(!fps.toggle_key(true, true, false));
+            assert!(!fps.toggle_key(true, false, false));
+            assert_eq!(fps.visible(), !clear_toggle);
         }
     }
 

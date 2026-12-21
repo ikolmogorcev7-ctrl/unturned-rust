@@ -312,12 +312,13 @@ impl Session {
         }
     }
 
-    /// Reset the clocks and physical buttons of the same retained inventory
+    /// Clear gestures and transient hand state on the retained inventory
     /// only after validating the player's destination. The spawn is local
     /// scene data, never a position accepted from a remote player.
     pub fn respawn_player(
         player: &mut Player,
         life: &mut Life,
+        gestures: &mut crate::gestures::HeldActions,
         spawn: [f32; 3],
         world: DropWorld<'_>,
         actor: Option<&mut InventoryPlayer>,
@@ -325,6 +326,7 @@ impl Session {
         if !super::respawn_in(player, life, spawn, world)? {
             return Ok(false);
         }
+        gestures.cancel();
         if let Some(actor) = actor {
             actor.buttons = Buttons::default();
             actor.inventory.respawn(life);
@@ -381,6 +383,7 @@ impl Session {
             && Self::respawn_player(
                 &mut self.player,
                 &mut self.life,
+                &mut self.gestures,
                 spawn,
                 world,
                 Some(&mut self.actor),
@@ -722,6 +725,7 @@ mod tests {
                 Session::respawn_player(
                     &mut game.player,
                     &mut game.life,
+                    &mut game.gestures,
                     [0.; 3],
                     blocked,
                     Some(&mut game.actor)
@@ -733,6 +737,7 @@ mod tests {
                 Session::respawn_player(
                     &mut game.player,
                     &mut game.life,
+                    &mut game.gestures,
                     [0.; 3],
                     DropWorld::default(),
                     Some(&mut game.actor)
@@ -756,6 +761,125 @@ mod tests {
                 game.snapshot()
             );
         }
+    }
+
+    fn gesturing_session(standing: bool) -> (Session, Scenario, Simulator) {
+        use crate::gestures::Command as Intent;
+        let rules = if standing {
+            Scenario::load(
+                br#"{
+                "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
+                "gestures":[{"id":"wave"},{"id":"rest","hold":{"stance":"stand"}}],
+                "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":false}],
+                "items":[],"shortcuts":[null,null,null,null,null,null,null,null]}"#,
+            )
+            .unwrap()
+        } else {
+            session_rules()
+        };
+        let sim = Simulator::new(1).unwrap();
+        let mut world = World::demo(7, 0);
+        world.obstacles.clear();
+        let mut game = Session::new(world, &rules).unwrap();
+        game.step(&sim, 1, Command::default(), &Scene::default())
+            .unwrap();
+        game.step(
+            &sim,
+            2,
+            Command {
+                gesture: Some(Intent::Select(1)),
+                ..Default::default()
+            },
+            &Scene::default(),
+        )
+        .unwrap();
+        assert_eq!(game.snapshot().gesture, Some(1));
+        assert_eq!(
+            game.player.stance(),
+            if standing {
+                PlayerStance::Stand
+            } else {
+                PlayerStance::Crouch
+            }
+        );
+        (game, rules, sim)
+    }
+
+    #[test]
+    fn respawn_removes_crouched_and_queued_gestures_only_on_success() {
+        for queued in [false, true] {
+            let (mut game, rules, _) = gesturing_session(false);
+            if queued {
+                game.gestures.cancel();
+                assert_eq!(game.gestures.select(1), None);
+                assert!(game.gestures.busy());
+                assert!(game.gestures.queue(crate::gestures::Command::Select(0)));
+            }
+            let reset = |game: &mut Session, world| {
+                Session::respawn_player(
+                    &mut game.player,
+                    &mut game.life,
+                    &mut game.gestures,
+                    [0.; 3],
+                    world,
+                    Some(&mut game.actor),
+                )
+            };
+            let wall = vec![crate::Aabb {
+                min: [-1., 0., -1.],
+                max: [1., 3., 1.],
+            }];
+            let before = serde_json::to_value(game.freeze()).unwrap();
+            assert_eq!(reset(&mut game, DropWorld::default()), Ok(false));
+            assert_eq!(before, serde_json::to_value(game.freeze()).unwrap());
+            game.life.damage(100, false);
+            let before = serde_json::to_value(game.freeze()).unwrap();
+            assert_eq!(
+                reset(
+                    &mut game,
+                    DropWorld {
+                        boxes: &wall,
+                        ..Default::default()
+                    }
+                ),
+                Err(Reject::InvalidData)
+            );
+            assert_eq!(before, serde_json::to_value(game.freeze()).unwrap());
+            assert_eq!(reset(&mut game, DropWorld::default()), Ok(true));
+            let restored = game
+                .freeze()
+                .restore(&rules)
+                .expect("respawn must yield a restorable pose");
+            assert!(!game.gestures.busy());
+            assert_eq!(restored.snapshot().gesture, None);
+        }
+    }
+
+    #[test]
+    fn respawn_does_not_keep_a_hold_even_when_the_new_posture_matches() {
+        let (mut game, rules, sim) = gesturing_session(true);
+        let cmd = Command {
+            respawn: true,
+            ..Default::default()
+        };
+        game.step(&sim, 3, cmd, &Scene::default()).unwrap();
+        assert_eq!(game.snapshot().gesture, Some(1));
+        game.life.damage(100, false);
+        game.step(&sim, 4, cmd, &Scene::default()).unwrap();
+        assert_eq!(game.snapshot().gesture, None);
+        let mut restored = game.freeze().restore(&rules).unwrap();
+        restored
+            .step(
+                &sim,
+                5,
+                Command {
+                    gesture: Some(crate::gestures::Command::Select(1)),
+                    ..Default::default()
+                },
+                &Scene::default(),
+            )
+            .unwrap();
+        assert_eq!(restored.snapshot().gesture, Some(1));
     }
 
     #[test]

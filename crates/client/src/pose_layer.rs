@@ -7,10 +7,19 @@ use crate::{
 };
 use native_engine::player::MotionState;
 
+#[derive(PartialEq)]
+enum Playback {
+    EquipOrSprint,
+    Using,
+    Holding,
+}
+
 /// Equipment owns one upper-body overlay. Sprint clips are a reversible
 /// pair authored from the last draw pose. Release blends the arm branches
 /// back to the moving base while the rigid prop retains its socket rotation.
 struct Equipment {
+    draw_slot: usize,
+    playback: Playback,
     slot: usize,
     since: u64,
     drawn: u64,
@@ -108,13 +117,16 @@ impl PoseLayer {
 
     pub(super) fn observe(
         &mut self,
-        change: Option<Change>,
+        event: native_engine::simulation::GestureEvent,
         looping: bool,
-        busy: bool,
         ticks: u64,
     ) -> Result<(), &'static str> {
-        self.externally_busy = busy;
-        self.present(change, looping, ticks)
+        if event.reset {
+            self.reset_life();
+            return Ok(());
+        }
+        self.externally_busy = event.busy;
+        self.present(event.change, looping, ticks)
     }
 
     fn present(
@@ -179,16 +191,22 @@ impl PoseLayer {
     pub(super) fn resolve(&mut self, state: &MotionState, ticks: u64) -> Result<(), &'static str> {
         self.stance = state.stance;
         if let Some(e) = &mut self.equipment
+            && e.playback != Playback::Using
             && let Some([start, stop]) = e.sprint
         {
             let wants = state.sprinting && state.requested_moving;
-            let elapsed = ticks.saturating_sub(e.since);
             let duration = u64::from(self.durations[e.slot]);
+            let elapsed = if e.playback == Playback::Holding {
+                duration
+            } else {
+                ticks.saturating_sub(e.since)
+            };
             if e.running != wants
                 && (elapsed >= duration || [start, stop].contains(&e.slot))
                 && e.release.is_none()
             {
                 e.since = ticks.saturating_sub(duration.saturating_sub(elapsed));
+                e.playback = Playback::EquipOrSprint;
                 e.slot = if wants { start } else { stop };
                 e.running = wants;
             }
@@ -214,6 +232,18 @@ impl PoseLayer {
         self.clock.reset();
     }
 
+    /// A death can interrupt a use without changing item ID. Restore the
+    /// last draw pose without re-equipping, replaying audio or undoing release.
+    pub(super) fn reset_life(&mut self) {
+        self.reset();
+        if let Some(e) = &mut self.equipment {
+            e.slot = e.draw_slot;
+            e.playback = Playback::Holding;
+            e.running = false;
+            e.last_stride = None;
+        }
+    }
+
     /// One clock for hands and body. Hold the last sample until the instance changes.
     pub(super) fn equip(
         &mut self,
@@ -234,6 +264,8 @@ impl PoseLayer {
             return Err("Invalid sprint pair");
         }
         self.equipment = slot.map(|slot| Equipment {
+            draw_slot: slot,
+            playback: Playback::EquipOrSprint,
             slot,
             since: ticks,
             drawn: ticks,
@@ -263,7 +295,7 @@ impl PoseLayer {
         }
         e.slot = slot;
         e.since = tick;
-        e.sprint = None;
+        e.playback = Playback::Using;
         true
     }
 
@@ -309,7 +341,11 @@ impl PoseLayer {
         if let Some(e) = &self.equipment {
             let (id, start) = (e.slot, e.since);
             let end = u64::from(self.durations[id]);
-            let elapsed = ticks.saturating_sub(start);
+            let (elapsed, alpha) = if e.playback == Playback::Holding {
+                (end, 1.)
+            } else {
+                (ticks.saturating_sub(start), alpha)
+            };
             time = Some(GestureTime {
                 id,
                 ticks: elapsed.min(end),
@@ -390,6 +426,135 @@ mod tests {
         p.cancel(28).unwrap();
         assert_eq!(p.hand_base(28).unwrap(), HandBase::Motion);
         assert!(p.sample(28, 1., false).unwrap().is_none());
+    }
+
+    #[test]
+    fn respawn_ends_a_live_loop_in_both_views_and_preserves_equipment() {
+        use native_engine::{
+            Simulator, World,
+            ground::DropWorld,
+            life::Life,
+            simulation::{PlayerTick, Session},
+        };
+        let mut layer = layer();
+        let mut held = layer.held.take().unwrap();
+        let mut life = Life::default();
+        let mut player = Player::spawn([0.; 3]);
+        let mut world = World::demo(7, 0);
+        world.obstacles.clear();
+        let sim = Simulator::new(1).unwrap();
+        for tick in 1..=22 {
+            match tick {
+                2 => assert!(held.queue(native_engine::gestures::Command::Select(1))),
+                4 => {
+                    life.damage(100, false);
+                }
+                5 => assert!(
+                    Session::respawn_player(
+                        &mut player,
+                        &mut life,
+                        &mut held,
+                        [0.; 3],
+                        DropWorld::default(),
+                        None
+                    )
+                    .unwrap()
+                ),
+                20 => assert!(held.queue(native_engine::gestures::Command::Select(0))),
+                22 => {
+                    layer.equip(Some(3), tick - 1, 0, None).unwrap();
+                    life.damage(100, false);
+                }
+                _ => {}
+            }
+            let turn = PlayerTick {
+                tick,
+                input: Default::default(),
+                ladder: Default::default(),
+                desired: Default::default(),
+                direction: glam::Vec3::NEG_Z,
+                world: &mut world,
+                simulator: &sim,
+                scene: Default::default(),
+                attached: false,
+            }
+            .for_respawn(tick == 5);
+            let result =
+                Session::advance_player(turn, &mut player, &mut life, &mut held, None, None)
+                    .unwrap();
+            let g = result.gestures;
+            layer.observe(g.before, false, tick - 1).unwrap();
+            layer.observe(g.after, true, tick).unwrap();
+            layer.resolve(&result.movement.motion, tick).unwrap();
+            if tick == 2 {
+                assert_eq!(g.after.change, Some(Change::Start(1)));
+            }
+            if tick == 4 {
+                assert!(!held.busy());
+            }
+            for first in [false, true] {
+                let pose = layer.sample(tick, 1., first).unwrap().map(|t| t.id);
+                match tick {
+                    2..=3 => assert_eq!(pose, Some(1)),
+                    4..=19 => assert_eq!(pose, None, "old loop at tick {tick}"),
+                    20..=21 => assert_eq!(pose, Some(0), "one-shot needs no busy flag"),
+                    22 => assert_eq!(pose, Some(if first { 2 } else { 3 })),
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn respawn_stops_use_and_holds_the_same_equipped_pose_without_restarting_it() {
+        let mut layer = layer();
+        layer.equip(Some(3), 1, 29, None).unwrap();
+        let samples = |layer: &PoseLayer, tick| {
+            [false, true].map(|first| layer.sample(tick, 1., first).unwrap().unwrap())
+        };
+        let held = samples(&layer, 15);
+        assert!(layer.use_held(4, 16));
+        assert_ne!(samples(&layer, 16), held);
+        layer
+            .observe(
+                native_engine::simulation::GestureEvent {
+                    change: None,
+                    busy: false,
+                    reset: true,
+                },
+                true,
+                17,
+            )
+            .unwrap();
+        assert_eq!(samples(&layer, 18), held);
+        assert_eq!(layer.arm_weight(18, 1.), Some((29, 1.)));
+        assert!(layer.use_held(4, 19));
+    }
+
+    #[test]
+    fn respawn_recovers_sprint_clips_but_focus_loss_does_not_cancel_use() {
+        let role = Action {
+            hands: None,
+            base: HandBase::Idle,
+        };
+        let mut layer = PoseLayer::new(vec![role; 4], vec![28, 8, 8, 138]).unwrap();
+        let sprint = Player::spawn([0.; 3]).motion_state(PlayerInput {
+            wish_direction: [0., -1.],
+            sprint: true,
+            jump: false,
+        });
+        layer.equip(Some(0), 0, 29, Some([1, 2])).unwrap();
+        layer.resolve(&sprint, 30).unwrap();
+        assert_eq!(layer.sample(30, 1., false).unwrap().unwrap().id, 1);
+        assert!(layer.use_held(3, 31));
+        layer.reset();
+        layer.resolve(&sprint, 32).unwrap();
+        assert_eq!(layer.sample(32, 1., false).unwrap().unwrap().id, 3);
+        layer.reset_life();
+        let held = layer.sample(33, 0.5, false).unwrap().unwrap();
+        assert_eq!((held.id, held.ticks, held.alpha), (0, 28, 1.));
+        layer.resolve(&sprint, 34).unwrap();
+        assert_eq!(layer.sample(34, 1., false).unwrap().unwrap().id, 1);
     }
 
     #[test]

@@ -250,6 +250,7 @@ impl App {
         if self.dashboard.respawn(
             &mut self.player,
             &mut self.life,
+            &mut self.gestures,
             spawn,
             native_engine::ground::DropWorld {
                 boxes: &self.world.obstacles,
@@ -259,6 +260,9 @@ impl App {
         ) != Ok(true)
         {
             return false;
+        }
+        if let Some(preview) = &mut self.preview {
+            preview.reset_life_pose();
         }
         self.health_feedback = Default::default();
         self.vision.update(self.life.vision());

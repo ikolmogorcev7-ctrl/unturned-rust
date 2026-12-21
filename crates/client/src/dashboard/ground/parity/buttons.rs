@@ -340,6 +340,7 @@ fn respawn_keeps_inventory_but_resets_the_draw_clock_before_a_fresh_click() {
                     Session::respawn_player(
                         &mut player,
                         &mut life,
+                        &mut gestures,
                         [0.; 3],
                         blocked,
                         Some(&mut p.actor)
@@ -352,6 +353,7 @@ fn respawn_keeps_inventory_but_resets_the_draw_clock_before_a_fresh_click() {
                     Session::respawn_player(
                         &mut player,
                         &mut life,
+                        &mut gestures,
                         [0.; 3],
                         sight,
                         Some(&mut p.actor)
@@ -440,8 +442,15 @@ fn respawn_disarms_automatic_ladders_until_next_look_on_either_side() {
         let mut gestures = Default::default();
         p.initialize_ground(&player, sight).unwrap();
         assert!(
-            Session::respawn_player(&mut player, &mut life, [0.; 3], sight, Some(&mut p.actor))
-                .unwrap()
+            Session::respawn_player(
+                &mut player,
+                &mut life,
+                &mut gestures,
+                [0.; 3],
+                sight,
+                Some(&mut p.actor)
+            )
+            .unwrap()
         );
         [1, 2].map(|tick| {
             let cmd = if tick == 1 {

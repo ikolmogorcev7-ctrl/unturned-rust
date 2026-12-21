@@ -203,12 +203,7 @@ impl App {
             audio.fracture(self.player.eye_height());
         }
         if let Some(preview) = &mut self.preview {
-            preview.present_gesture(
-                changes.before.change,
-                false,
-                changes.before.busy,
-                self.player_ticks,
-            )?;
+            preview.present_gesture(changes.before, false, self.player_ticks)?;
         }
         if let Some(events) = inventory {
             self.dashboard
@@ -220,7 +215,7 @@ impl App {
                 .closed_on_death(self.dashboard.take_restore(), self.menu.close());
             self.interaction.cancel();
             self.jump_pending = false;
-            self.keys.clear();
+            platform_input::clear_pressed(&mut self.keys, &mut self.fps_counter);
             self.stance_controls.cancel_keys();
         }
         self.climb_ticks += u64::from(climbing);
@@ -291,7 +286,7 @@ impl App {
         // A newly equipped item owns the visual layer already. Do not send
         // a stale gesture stop after the equipment action has started.
         if let Some(preview) = &mut self.preview {
-            preview.present_gesture(changes.after.change, true, changes.after.busy, tick)?;
+            preview.present_gesture(changes.after, true, tick)?;
             preview.resolve_pose(
                 &motion,
                 self.player_ticks + 1,

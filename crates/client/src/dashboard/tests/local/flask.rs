@@ -34,10 +34,11 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
         terrain: Some(&field),
         triangles: Some(&triangles),
     };
-    for (profile, with_cursor) in [
-        ("inventory/inventory.json", false),
-        ("normal/inventory.json", false),
-        ("inventory/inventory.json", true),
+    for (profile, with_cursor, interrupt) in [
+        ("inventory/inventory.json", false, false),
+        ("normal/inventory.json", false, false),
+        ("inventory/inventory.json", true, false),
+        ("inventory/inventory.json", false, true),
     ] {
         let (mut d, mut preview) = load_with_preview(profile, 42);
         d.verify_map(Some(&bytes)).unwrap();
@@ -91,6 +92,7 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
         p.actor.inventory.fixture_select(Some(id));
         d.sync_equipment(&mut preview, 0, &life).unwrap();
         assert_eq!(preview.equip_duration(), Some(28));
+        let hold = preview.held_pose(29);
         d.secondary_button(true, &life);
         let mut starts = Vec::new();
         let mut previous = 0;
@@ -170,8 +172,95 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
             }
             if f == 27 {
                 d.primary_button(false, &life);
+                if interrupt {
+                    interrupt_drink(&mut d, &mut preview, &mut life, tick, hold);
+                    break;
+                }
             }
         }
         assert_eq!(starts, [9, 27]);
+    }
+}
+
+fn interrupt_drink(
+    d: &mut Dashboard,
+    preview: &mut crate::Preview,
+    life: &mut Life,
+    start: u64,
+    hold: [(usize, u64); 2],
+) {
+    use native_engine::{
+        Player, Simulator, World,
+        simulation::{PlayerTick, Session},
+    };
+    let mut gestures = preview.take_gesture_controller().unwrap_or_default();
+    let mut world = World::demo(7, 0);
+    world.obstacles.clear();
+    world.tick = start;
+    let sim = Simulator::new(1).unwrap();
+    let mut player = Player::spawn([0.; 3]);
+    let p = &d.active.as_deref().unwrap().0;
+    let id = p.held().unwrap();
+    let item = p.state.item(id).unwrap();
+    assert!(p.using.is_some());
+    assert_eq!(item.water, WaterKind::Empty);
+    let sounds = p.sounds.events.len();
+    let drink = preview.held_pose(start);
+    for i in 0..2 {
+        assert_ne!(drink[i].0, hold[i].0);
+    }
+    life.damage(100, false);
+    for tick in start + 1..=start + 150 {
+        let respawn = tick == start + 2;
+        if respawn {
+            assert!(
+                d.respawn(
+                    &mut player,
+                    life,
+                    &mut gestures,
+                    [0.; 3],
+                    DropWorld::default()
+                )
+                .unwrap()
+            );
+            preview.reset_life_pose();
+        }
+        let turn = PlayerTick {
+            tick,
+            input: Default::default(),
+            ladder: Default::default(),
+            desired: Default::default(),
+            direction: Vec3::NEG_Z,
+            world: &mut world,
+            simulator: &sim,
+            scene: Default::default(),
+            attached: false,
+        }
+        .for_respawn(respawn);
+        let done = Session::advance_player(turn, &mut player, life, &mut gestures, d.hands(), None)
+            .unwrap();
+        preview
+            .present_gesture(done.gestures.before, false, tick - 1)
+            .unwrap();
+        d.present_inventory(tick, done.hands.unwrap(), Some(preview))
+            .unwrap();
+        preview
+            .present_gesture(done.gestures.after, true, tick)
+            .unwrap();
+        preview
+            .resolve_pose(&done.movement.motion, tick, done.input.wish_direction, 0.)
+            .unwrap();
+        let p = &d.active.as_deref().unwrap().0;
+        assert!(p.using.is_none());
+        assert_eq!(p.held(), Some(id));
+        assert_eq!(p.state.item(id), Some(item));
+        assert_eq!(p.sounds.events.len(), sounds);
+        if life.alive() {
+            assert_eq!(
+                preview.held_pose(tick),
+                hold,
+                "body and hands at tick {tick}"
+            );
+        }
     }
 }

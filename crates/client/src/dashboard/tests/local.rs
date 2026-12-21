@@ -70,6 +70,7 @@ fn local_respawn_after_inventory_or_chat_restores_capture_without_button_replay(
             let mut inputs = crate::platform_input::Inputs::default();
             let mut player = Player::spawn([0.; 3]);
             let mut life = Life::default();
+            let mut gestures = Default::default();
             d.primary_button(true, &life);
             d.secondary_button(true, &life);
             let panel = &mut d.active.as_deref_mut().unwrap().0;
@@ -90,11 +91,20 @@ fn local_respawn_after_inventory_or_chat_restores_capture_without_button_replay(
                 boxes: &wall,
                 ..Default::default()
             };
-            assert!(d.respawn(&mut player, &mut life, [0.; 3], blocked).is_err());
+            assert!(
+                d.respawn(&mut player, &mut life, &mut gestures, [0.; 3], blocked)
+                    .is_err()
+            );
             inputs.closed_on_death(d.take_restore(), menu.close());
             assert!(
-                d.respawn(&mut player, &mut life, [0.; 3], DropWorld::default())
-                    .unwrap()
+                d.respawn(
+                    &mut player,
+                    &mut life,
+                    &mut gestures,
+                    [0.; 3],
+                    DropWorld::default()
+                )
+                .unwrap()
             );
             assert_eq!(inputs.take_recapture(true), captured);
             assert!(d.active.as_deref().unwrap().0.actor.buttons.idle());

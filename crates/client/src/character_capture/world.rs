@@ -265,6 +265,15 @@ impl Preview {
     pub(crate) fn equip_duration(&self) -> Option<u32> {
         self.controls.as_ref()?.layer.held_duration()
     }
+    #[cfg(test)]
+    pub(crate) fn held_pose(&self, tick: u64) -> [(usize, u64); 2] {
+        let layer = &self.controls.as_ref().unwrap().layer;
+        [false, true].map(|first| {
+            let time = layer.sample(tick, 1., first).unwrap().unwrap();
+            (time.id, time.ticks)
+        })
+    }
+
     pub(crate) fn use_held(&mut self, action: &str, tick: u64) -> Result<bool> {
         let Some(control) = &mut self.controls else {
             return Ok(false);
@@ -622,6 +631,12 @@ impl Preview {
         }
     }
 
+    pub(crate) fn reset_life_pose(&mut self) {
+        if let Some(controls) = &mut self.controls {
+            controls.layer.reset_life();
+        }
+    }
+
     pub(crate) fn clear_pose_action(&mut self) {
         if let Some(controls) = &mut self.controls {
             controls.layer.reset();
@@ -634,13 +649,12 @@ impl Preview {
 
     pub(crate) fn present_gesture(
         &mut self,
-        change: Option<crate::held_actions::Change>,
+        event: native_engine::simulation::GestureEvent,
         looping: bool,
-        busy: bool,
         tick: u64,
     ) -> Result<()> {
         if let Some(g) = &mut self.controls {
-            g.layer.observe(change, looping, busy, tick)?;
+            g.layer.observe(event, looping, tick)?;
         }
         Ok(())
     }
