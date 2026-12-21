@@ -18,18 +18,16 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-084"
+        "CONTENT-085"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-084.md",
-        "crates/assets/src/registry.rs",
-        "crates/assets/src/material_audit.rs",
-        "crates/assets/src/material_audit/tests.rs",
-        "crates/assets/src/registry/tests.rs",
-        "tools/local-launch/item_audio.py",
-        "tools/local-launch/item_world.py",
-        "tools/local-launch/gameplay_rules.py",
+        "docs/agents/agent-2/CONTENT-085.md",
+        "tools/local-launch/held_clips.py",
+        "tools/local-launch/test_held_clips.py",
+        "tools/local-launch/medical.py",
+        "tools/local-launch/item_colliders.py",
+        "tools/local-launch/test_item_colliders.py",
         "tools/local-launch/bounded_input.py",
         "tools/local-launch/test_bounded_input.py"
       ],
