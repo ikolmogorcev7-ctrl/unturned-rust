@@ -38,7 +38,7 @@ use native_engine::inventory::actor::{
 use native_engine::inventory::{
     Action, Definition, DefinitionId, Grid, Inventory, Item, ItemId, Place, Reject, Size,
 };
-use native_engine::simulation::{ItemCommand, ItemEvents};
+use native_engine::simulation::{GridCommand, ItemCommand, ItemEvents, ItemView};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
@@ -352,6 +352,7 @@ struct Panel {
     ground: Option<ground::Ground>,
     sounds: sounds::Pending,
     pickup_gesture: bool,
+    pending_ground: Option<GridCommand>,
     catalog: Catalog,
     mode: Mode,
     motion: motion::Motion,
@@ -406,6 +407,7 @@ impl Panel {
             ground: None,
             sounds: Default::default(),
             pickup_gesture: false,
+            pending_ground: None,
             display_name: "Survivor".into(),
             pro_badge: false,
             skillset: None,
@@ -543,9 +545,44 @@ impl Panel {
         self.commit_action(revision, action, !self.climbing);
     }
     fn commit_action(&mut self, revision: u64, action: Action, can_draw: bool) {
-        let event = self.item_command(ItemCommand::Projected(Edit { revision, action }, can_draw));
-        self.present_edit(revision, event);
+        self.submit_grid(GridCommand::Apply(Edit { revision, action }, can_draw));
     }
+
+    fn submit_grid(&mut self, cmd: GridCommand) {
+        if self.ground.is_some() && cmd.needs_world(&self.actor) {
+            // One item intention per simulation tick, as in Session::turn.
+            // Never replace a pending click with a later target.
+            if self.pending_ground.is_some_and(|prior| prior != cmd) {
+                self.show_message(
+                    MessageScope::Inventory,
+                    reason(Reject::InvalidData),
+                    Instant::now(),
+                );
+            } else {
+                self.pending_ground = Some(cmd);
+            }
+        } else {
+            self.commit_grid(cmd, None);
+        }
+    }
+
+    fn commit_grid(&mut self, cmd: GridCommand, view: Option<ItemView<'_>>) {
+        let revision = cmd.revision();
+        let event = self.item_command(ItemCommand::Grid(cmd, view));
+        let close = event.response.draw_requested
+            || matches!(event.response.edit,Some(Ok(ref moved)) if moved.draw_requested);
+        if revision != self.state.revision()
+            && let Some(Ok(moved)) = event.response.edit
+            && self.context.is_some_and(|(id, _)| id == moved.id)
+        {
+            self.context = None;
+        }
+        self.present_edit(revision, event);
+        if close {
+            self.set_mode(Mode::Closed);
+        }
+    }
+
     fn item_command(&mut self, cmd: ItemCommand<'_>) -> ItemEvents {
         self.actor
             .item_command(self.ground.as_mut().map(|g| &mut g.bodies), cmd)

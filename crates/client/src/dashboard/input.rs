@@ -145,23 +145,13 @@ impl Panel {
         });
     }
     pub(super) fn commit_drag(&mut self, edit: Edit) {
-        let event = self.item_command(ItemCommand::Drag(edit));
-        let close = matches!(event.response.edit,Some(Ok(ref moved)) if moved.draw_requested);
-        self.present_edit(edit.revision, event);
-        if close {
-            self.set_mode(Mode::Closed);
-        }
+        self.submit_grid(GridCommand::Drag(edit));
     }
     // PlayerDashboardInventoryUI.checkAction operates on the original item
     // and page. A drag onto the image never performs the collider query.
     pub(super) fn check_action(&mut self, id: ItemId) {
         let revision = self.state.revision();
-        let event = self.item_command(ItemCommand::Activate(id));
-        let close = event.response.draw_requested;
-        self.present_edit(revision, event);
-        if close {
-            self.set_mode(Mode::Closed);
-        }
+        self.submit_grid(GridCommand::Activate { revision, id });
     }
     pub(super) fn try_draw(&mut self, id: ItemId) {
         self.actor.inventory.request_draw(id);

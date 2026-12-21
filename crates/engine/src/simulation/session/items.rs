@@ -48,46 +48,11 @@ pub enum ItemCommand<'a> {
     Ground(GroundRequest, Option<ItemView<'a>>),
     Carried(Edit),
     Control(u64, Control),
-    Projected(Edit, bool),
-    Drag(Edit),
-    Activate(ItemId),
+    Grid(GridCommand, Option<ItemView<'a>>),
 }
 
-impl ItemCommand<'_> {
-    /// Translate the UI revision only after checking it. Dragging from an
-    /// outdated projection must never target a newer inventory.
-    fn resolve(self, actor: &Actor) -> Self {
-        let state = &actor.state;
-        let revision = state.gameplay_revision();
-        match self {
-            Self::Drag(edit)
-                if edit.revision == state.revision() && actor.is_carried_edit(edit.action) =>
-            {
-                Self::Carried(Edit { revision, ..edit })
-            }
-            Self::Projected(
-                Edit {
-                    revision: local,
-                    action: Action::Transfer(id, page),
-                },
-                _,
-            ) if local == state.revision()
-                && page == state.nearby().page
-                && actor.rules().physical_ground() =>
-            {
-                Self::Ground(
-                    GroundRequest {
-                        revision,
-                        id,
-                        action: GroundAction::Drop,
-                    },
-                    None,
-                )
-            }
-            other => other,
-        }
-    }
-}
+mod grid;
+pub use grid::GridCommand;
 
 #[derive(Debug, PartialEq)]
 pub struct Pickup {
@@ -112,7 +77,7 @@ impl InventoryPlayer {
         let actor = &mut self.inventory;
         let mut gesture = !actor.climbing;
         let mut response = Response::default();
-        match cmd.resolve(actor) {
+        match cmd {
             ItemCommand::Ground(request, view) => {
                 response.edit = match ground.as_deref() {
                     Some(g) => g.interact(actor, request, view),
@@ -123,13 +88,11 @@ impl InventoryPlayer {
             ItemCommand::Control(revision, control) => {
                 response = actor.control_at(revision, control)
             }
-            ItemCommand::Activate(id) => response = actor.activate(id),
-            ItemCommand::Drag(edit) => {
-                response.edit = actor.drag(edit.revision, edit.action, gesture);
-            }
-            ItemCommand::Projected(edit, can_draw) => {
-                gesture &= can_draw;
-                response.edit = actor.apply(edit.revision, edit.action, can_draw);
+            ItemCommand::Grid(intent, view) => {
+                if let GridCommand::Apply(_, can_draw) = intent {
+                    gesture &= can_draw;
+                }
+                response = intent.execute(actor, ground.as_deref(), view);
             }
         }
         let mut pickup = None;
@@ -215,33 +178,45 @@ impl ItemSession {
                 Action::Transfer(id, actor.state.nearby().page)
             }
             other => {
-                let Some(body) = self.get(id) else {
-                    return Some(Err(Reject::UnknownItem));
-                };
-                let Some(ItemView {
-                    feet,
-                    ray,
-                    trigger,
-                    sight: world,
-                }) = view
-                else {
-                    return Some(Err(Reject::InvalidData));
-                };
-                let allowed = match other {
-                    GroundAction::Nearby => body.nearby(ray.eye, |a, b| world.visible(a, b)),
-                    _ => {
-                        ray.item(self.candidates(ray.eye), trigger, |a, b| {
-                            world.visible(a, b)
-                        }) == Some(id)
-                    }
-                };
-                if !allowed || !body.within_pickup_range(feet) {
-                    return Some(Err(Reject::InvalidData));
+                if let Err(why) = self.check_reach(id, other, view) {
+                    return Some(Err(why));
                 }
                 Action::Pickup(id)
             }
         };
         actor.apply(actor.state.revision(), action, !actor.climbing)
+    }
+
+    fn check_reach(
+        &self,
+        id: ItemId,
+        action: GroundAction,
+        view: Option<ItemView<'_>>,
+    ) -> Result<(), Reject> {
+        let Some(body) = self.get(id) else {
+            return Err(Reject::UnknownItem);
+        };
+        let Some(ItemView {
+            feet,
+            ray,
+            trigger,
+            sight: world,
+        }) = view
+        else {
+            return Err(Reject::InvalidData);
+        };
+        let allowed = match action {
+            GroundAction::Nearby => body.nearby(ray.eye, |a, b| world.visible(a, b)),
+            _ => {
+                ray.item(self.candidates(ray.eye), trigger, |a, b| {
+                    world.visible(a, b)
+                }) == Some(id)
+            }
+        };
+        if !allowed || !body.within_pickup_range(feet) {
+            return Err(Reject::InvalidData);
+        }
+        Ok(())
     }
 
     pub fn step(

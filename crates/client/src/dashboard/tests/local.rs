@@ -134,6 +134,11 @@ fn local_consumable_clips_start_and_finish_on_input_frames() {
 }
 
 fn sync(d: &mut Dashboard, feet: Vec3) {
+    d.commit_ground_input(
+        true,
+        &native_engine::Player::spawn(feet.into()),
+        Default::default(),
+    );
     d.sync_ground(
         feet,
         feet + Vec3::Y * 1.6,
@@ -183,6 +188,7 @@ fn local_interaction_round_trip() {
     let id = can.id;
     let feet = d.drop_body(id).unwrap().anchor;
     let listener = (feet + Vec3::Y * 1.6).to_array();
+    d.active.as_deref_mut().unwrap().0.set_mode(Mode::Inventory);
     sync(&mut d, feet);
     d.drain_sounds(Some(&mut audio), listener, feet.to_array());
     assert_eq!(audio.report().interactions.unwrap().scheduled, 0);

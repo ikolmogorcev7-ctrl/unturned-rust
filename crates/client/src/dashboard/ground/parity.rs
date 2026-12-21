@@ -193,6 +193,18 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                 }
                 _ => {}
             }
+            assert_eq!(
+                p.state.gameplay_revision(),
+                if tick == 3 || (tick == 2 && water.is_none()) {
+                    revision + 1
+                } else {
+                    revision
+                }
+            );
+            assert_eq!(
+                p.commit_ground_input(life.alive(), &player, world),
+                matches!(tick, 4 | 181 | 182)
+            );
             let event = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
             p.actor.sample_buttons(false, false, &life);
             PlayerTick {
@@ -271,6 +283,39 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
     }
 }
 
+fn move_local(
+    p: &mut Panel,
+    player: &mut Player,
+    life: &mut Life,
+    gestures: &mut native_engine::gestures::HeldActions,
+    world: DropWorld<'_>,
+    tick: u64,
+    cmd: Command,
+) {
+    let forward = cmd.axes[1];
+    let speed = f32::from(forward) * 0.001;
+    p.actor.sample_buttons(false, false, life);
+    PlayerTick {
+        tick,
+        input: native_engine::PlayerInput {
+            wish_direction: [0., -speed],
+            ..Default::default()
+        },
+        desired: cmd.stance,
+        ladder: LadderInput {
+            view_forward: [0., -1.],
+            forward: speed,
+        },
+        direction: Vec3::NEG_Z,
+        world,
+        sight: world,
+        ladders: &[],
+        attached: false,
+        regions: false,
+    }
+    .simulate(player, life, gestures, Some(p.actor.hands(&[], true)));
+}
+
 #[test]
 fn startup_places_nearby_before_the_first_movement_or_fall() {
     let sim = Simulator::new(1).unwrap();
@@ -301,31 +346,14 @@ fn startup_places_nearby_before_the_first_movement_or_fall() {
                 ..Command::default()
             };
             host.step(&sim, tick, cmd, &Scene::default()).unwrap();
-            let speed = f32::from(forward) * 0.001;
-            p.actor.sample_buttons(false, false, &life);
-            PlayerTick {
-                tick,
-                input: native_engine::PlayerInput {
-                    wish_direction: [0., -speed],
-                    ..Default::default()
-                },
-                desired: cmd.stance,
-                ladder: LadderInput {
-                    view_forward: [0., -1.],
-                    forward: speed,
-                },
-                direction: Vec3::NEG_Z,
-                world,
-                sight: world,
-                ladders: &[],
-                attached: false,
-                regions: false,
-            }
-            .simulate(
+            move_local(
+                &mut p,
                 &mut player,
                 &mut life,
                 &mut gestures,
-                Some(p.actor.hands(&[], true)),
+                world,
+                tick,
+                cmd,
             );
             assert_eq!(host.snapshot().position, player.position);
             let feet = Vec3::from_array(player.position);
@@ -367,4 +395,199 @@ fn startup_places_nearby_before_the_first_movement_or_fall() {
             assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
         }
     }
+}
+
+#[test]
+fn nearby_clicks_use_tick_geometry_and_never_redirect_to_a_new_projection() {
+    use native_engine::Aabb;
+    let sim = Simulator::new(1).unwrap();
+    let wall = Aabb {
+        min: [-1., 0., -1.1],
+        max: [1., 3., -0.9],
+    };
+    for input in 0..3 {
+        for case in ["near", "wall", "far", "stale", "dead"] {
+            let (sc, mut p, _) = setup(7, None, false);
+            let mut player = Player::spawn([0.; 3]);
+            p.initialize_ground(&player, DropWorld::default()).unwrap();
+            p.set_mode(Mode::Inventory);
+            sync(&mut p);
+            let item = p.state.item(1).unwrap();
+            let revision = p.state.revision();
+            let target = Place {
+                page: 2,
+                cell: [3, 1],
+                turn: 0,
+            };
+            let before = *p.ground.as_ref().unwrap().bodies.get(1).unwrap();
+            for _ in 0..2 {
+                match input {
+                    0 => p.apply(revision, p.quick_transfer(1)),
+                    1 => p.check_action(1),
+                    _ => p.commit_drag(Edit {
+                        revision,
+                        action: Action::Move(1, target),
+                    }),
+                }
+                assert_eq!(p.state.item(1), Some(item));
+                assert_eq!(p.state.revision(), revision);
+                assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
+            }
+            let mut map = World::demo(42, 0);
+            map.obstacles.clear();
+            match case {
+                "wall" => map.obstacles.push(wall.clone()),
+                "far" => player.position[0] = 10.,
+                "stale" => {
+                    assert!(p.actor.inventory.project_nearby(&BTreeSet::new()).unwrap());
+                }
+                _ => {}
+            }
+            let world = DropWorld {
+                boxes: &map.obstacles,
+                ..Default::default()
+            };
+            let expected = case == "near";
+            let token = p.state.gameplay_revision();
+            let committed = p.commit_ground_input(case != "dead", &player, world);
+            assert_eq!(committed, case != "dead");
+            assert!(!p.commit_ground_input(true, &player, DropWorld::default()));
+            let g = p.ground.as_ref().unwrap();
+            assert_eq!(g.bodies.is_empty(), expected);
+            assert_eq!(p.state.gameplay_revision(), token + u64::from(expected));
+            if expected {
+                let acquired = p.state.item(1).unwrap();
+                if input == 2 {
+                    assert_eq!(acquired.place, Some(target));
+                }
+                assert_eq!(
+                    p.sounds.events,
+                    [ItemEvent {
+                        kind: 22,
+                        cue: Cue::World(before.anchor)
+                    }]
+                );
+                assert!(p.pickup_gesture);
+            } else {
+                assert!(p.state.ground_item(1).is_some());
+                assert_eq!(g.bodies.get(1).unwrap().anchor, before.anchor);
+                assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
+            }
+            if matches!(case, "near" | "wall") && input != 2 {
+                let mut host = Session::new(map, &sc).unwrap();
+                let command = Command {
+                    ground: Some(GroundRequest {
+                        revision: token,
+                        id: 1,
+                        action: GroundAction::Nearby,
+                    }),
+                    ..Default::default()
+                };
+                let event = host.step(&sim, 1, command, &Scene::default()).unwrap();
+                assert_eq!(event.inventory.unwrap().is_ok(), expected);
+                assert_eq!(event.pickup.is_some(), expected);
+                assert_eq!(host.snapshot().revision, p.state.gameplay_revision());
+                if expected {
+                    assert_eq!(host.actor().state.item(1), p.state.item(1));
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn delayed_nearby_action_after_walking_away_matches_the_host() {
+    let sim = Simulator::new(1).unwrap();
+    let (_, mut p, mut host) = setup(83, None, false);
+    let mut player = Player::spawn([0.; 3]);
+    let mut life = Life::default();
+    let mut gestures = Default::default();
+    let world = DropWorld::default();
+    p.initialize_ground(&player, world).unwrap();
+    p.set_mode(Mode::Inventory);
+    sync(&mut p);
+    let revision = p.state.revision();
+    // Keep an old projection for this test. Only physical reach can veto
+    // the click, not a revision change. Move both simulations independently.
+    for tick in 1..=90 {
+        let cmd = Command {
+            axes: [0, -1000],
+            ..Default::default()
+        };
+        host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+        move_local(
+            &mut p,
+            &mut player,
+            &mut life,
+            &mut gestures,
+            world,
+            tick,
+            cmd,
+        );
+        assert_eq!(player.position, host.snapshot().position);
+        p.ground
+            .as_mut()
+            .unwrap()
+            .advance(Some(&sim), world, player.position.into());
+        compare(&p, &host);
+    }
+    assert!(player.position[2] > 2.);
+    assert_eq!(revision, p.state.revision());
+    assert!(p.state.item(1).is_some());
+    p.check_action(1);
+    assert!(p.commit_ground_input(true, &player, world));
+    let req = GroundRequest {
+        revision: p.state.gameplay_revision(),
+        id: 1,
+        action: GroundAction::Nearby,
+    };
+    let event = host
+        .step(
+            &sim,
+            91,
+            Command {
+                ground: Some(req),
+                ..Default::default()
+            },
+            &Scene::default(),
+        )
+        .unwrap();
+    assert!(matches!(event.inventory, Some(Err(Reject::InvalidData))));
+    assert!(event.pickup.is_none());
+    assert_eq!(p.notice, Some(reason(Reject::InvalidData)));
+    assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
+    assert_eq!(p.state.revision(), revision);
+    compare(&p, &host);
+}
+
+#[test]
+fn projected_commands_do_not_claim_hidden_items_or_replace_a_pending_drag() {
+    let (_, mut p, _) = setup(7, None, false);
+    let player = Player::spawn([0.; 3]);
+    let world = DropWorld::default();
+    p.initialize_ground(&player, world).unwrap();
+    assert!(p.state.item(1).is_none());
+    p.check_action(1);
+    assert!(p.commit_ground_input(true, &player, world));
+    assert_eq!(p.notice, Some(reason(Reject::UnknownItem)));
+    assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
+    assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
+    p.set_mode(Mode::Inventory);
+    sync(&mut p);
+    let target = Place {
+        page: 2,
+        cell: [3, 1],
+        turn: 0,
+    };
+    p.commit_drag(Edit {
+        revision: p.state.revision(),
+        action: Action::Move(1, target),
+    });
+    p.check_action(1);
+    p.set_mode(Mode::Closed);
+    assert!(p.commit_ground_input(true, &player, world));
+    assert!(!p.commit_ground_input(true, &player, world));
+    assert_eq!(p.state.item(1).unwrap().place, Some(target));
+    assert_eq!(p.sounds.events.len(), 1);
+    assert!(p.ground.as_ref().unwrap().bodies.is_empty());
 }

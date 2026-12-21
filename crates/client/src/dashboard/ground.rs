@@ -6,7 +6,7 @@ use glam::Vec3;
 use native_engine::ground::{
     Body, DropWorld, GroundAction, GroundRequest, InteractionRay, LooseSpawn, Shape,
 };
-use native_engine::simulation::{ItemSession, ItemView};
+use native_engine::simulation::ItemSession;
 use std::collections::{BTreeSet, HashMap};
 
 use crate::renderer::ground::GroundWindow;
@@ -466,6 +466,17 @@ impl Dashboard {
         }
     }
 
+    pub fn commit_ground_input(
+        &mut self,
+        alive: bool,
+        player: &native_engine::Player,
+        world: DropWorld<'_>,
+    ) -> bool {
+        self.active
+            .as_deref_mut()
+            .is_some_and(|(panel, _)| panel.commit_ground_input(alive, player, world))
+    }
+
     pub(crate) fn pick_at_tick(
         &mut self,
         item: Item,
@@ -534,6 +545,31 @@ impl Panel {
         g.window.rebuild(&g.render);
         g.ground_revision = Some(self.actor.ground_revision());
         Ok(())
+    }
+
+    fn commit_ground_input(
+        &mut self,
+        alive: bool,
+        player: &native_engine::Player,
+        world: DropWorld<'_>,
+    ) -> bool {
+        let Some(cmd) = self.pending_ground.take() else {
+            return false;
+        };
+        if !alive {
+            return false;
+        }
+        // Nearby uses eye position only. The ray direction is reserved for Pick.
+        self.commit_grid(
+            cmd,
+            Some(ItemView {
+                feet: player.position.into(),
+                ray: InteractionRay::from_player(player, Vec3::NEG_Z, false),
+                trigger: None,
+                sight: world,
+            }),
+        );
+        true
     }
 
     fn pick_at_tick(
