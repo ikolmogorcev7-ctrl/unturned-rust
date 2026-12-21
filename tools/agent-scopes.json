@@ -18,26 +18,20 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-083"
+        "CONTENT-084"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-083.md",
-        "crates/client/src/character_capture/equipment.rs",
-        "crates/client/src/character_capture/equipment/residency.rs",
-        "crates/client/src/character_capture/equipment/residency/tests.rs",
-        "crates/client/src/character_capture/equipment/residency/prefetch.rs",
-        "crates/client/src/character_capture/equipment/motion.rs",
-        "crates/client/src/character_capture/world.rs",
-        "crates/client/src/character_capture/held_parts/cache.rs",
-        "crates/client/src/character_capture/held_parts/cache/tests.rs",
-        "crates/client/src/character_capture/held_parts/load.rs",
-        "crates/client/src/character_capture/held_parts.rs",
-        "crates/client/src/character_capture/held_parts/install.rs",
-        "crates/client/src/character_capture/held_parts/install/tests.rs",
-        "crates/client/src/character_capture/held_parts/cache/seed.rs",
-        "crates/client/src/character_capture/held_parts/cache/seed/tests.rs",
-        "docs/agents/agent-2/content083/checks.json"
+        "docs/agents/agent-2/CONTENT-084.md",
+        "crates/assets/src/registry.rs",
+        "crates/assets/src/material_audit.rs",
+        "crates/assets/src/material_audit/tests.rs",
+        "crates/assets/src/registry/tests.rs",
+        "tools/local-launch/item_audio.py",
+        "tools/local-launch/item_world.py",
+        "tools/local-launch/gameplay_rules.py",
+        "tools/local-launch/bounded_input.py",
+        "tools/local-launch/test_bounded_input.py"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -206,17 +200,17 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-078"
+        "GPU-079"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-078.md",
-        "crates/client/src/renderer/catalog.rs",
-        "crates/client/src/renderer/catalog/data.rs",
-        "crates/client/src/renderer/catalog/gpu.rs",
-        "crates/client/src/renderer/catalog/tests.rs",
-        "crates/client/src/renderer/rect_mips.rs",
-        "docs/agents/agent-3/gpu078/checks.json"
+        "docs/agents/agent-3/GPU-079.md",
+        "crates/client/src/renderer.rs",
+        "crates/client/src/renderer/pipelines.rs",
+        "crates/client/src/renderer/frame.rs",
+        "crates/client/src/run_report.rs",
+        "crates/client/src/renderer/material_tests.rs",
+        "crates/client/tests/imported_gpu.rs"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
@@ -243,7 +237,6 @@
         "crates/client/src/renderer/character_material_tests.rs",
         "crates/client/src/renderer/character_material_gpu_tests.rs",
         "docs/agents/agent-3/GPU-015.md",
-        "crates/client/src/renderer.rs",
         "crates/client/src/renderer/materials.rs",
         "crates/client/src/renderer/textures.rs",
         "crates/client/src/renderer/lighting.rs",
