@@ -411,6 +411,7 @@ fn imported_mips_filter_distant_checker_and_cull_reverse_faces_after_recreation(
     assert_eq!(report["presented_frames"], 90);
     assert_eq!(report["bodies"], 0);
     assert_eq!(report["cull_mode"], "BACK");
+    assert_eq!(report.get("ground_cull"), Some(&serde_json::Value::Null));
     assert_eq!(report["forced_swapchain_recreation"], true);
     assert!(report["swapchain_builds"].as_u64().unwrap() >= 2);
     let texture = &report["texture_upload"];

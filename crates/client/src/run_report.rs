@@ -48,7 +48,8 @@ struct Report {
     player: Option<PlayerReport>,
     mesh: MeshReport,
     texture_upload: Option<renderer::TextureStats>,
-    cull_mode: Option<&'static str>,
+    #[serde(flatten)]
+    culling: CullReport,
     swapchain_builds: u64,
     forced_swapchain_recreation: bool,
     vertex_stride: usize,
@@ -114,7 +115,34 @@ struct MeshReport {
     dynamic_uploads: u64,
 }
 
+#[derive(serde::Serialize)]
+struct CullReport {
+    // Keep the existing field name for readers of earlier scene reports.
+    cull_mode: Option<&'static str>,
+    ground_cull: Option<&'static str>,
+}
+
+impl From<renderer::PipelineCulling> for CullReport {
+    fn from(value: renderer::PipelineCulling) -> Self {
+        fn label(flags: ash::vk::CullModeFlags) -> &'static str {
+            use ash::vk::CullModeFlags as Cull;
+            match flags {
+                Cull::NONE => "NONE",
+                Cull::FRONT => "FRONT",
+                Cull::BACK => "BACK",
+                Cull::FRONT_AND_BACK => "FRONT_AND_BACK",
+                _ => "UNKNOWN",
+            }
+        }
+        Self {
+            cull_mode: value.scene.map(label),
+            ground_cull: value.ground.map(label),
+        }
+    }
+}
+
 pub(super) struct GpuInfo {
+    culling: renderer::PipelineCulling,
     ledger: renderer::allocations::Ledger,
     pub(super) before_shutdown: Option<renderer::allocations::Snapshot>,
     name: String,
@@ -135,6 +163,7 @@ impl GpuInfo {
         forced: bool,
     ) {
         self.forced_swapchain_recreation = forced;
+        self.culling = r.pipeline_culling();
         let uploads = r.upload_stats();
         let (last_static_draw, visibility_scratch_bytes) = r.visibility_stats();
         self.mesh = MeshReport {
@@ -161,6 +190,7 @@ impl GpuInfo {
     pub(super) fn from_renderer(renderer: &Renderer, window: &Window) -> Self {
         let [width, height] = renderer.dimensions();
         Self {
+            culling: renderer.pipeline_culling(),
             ledger: renderer.allocation_ledger(),
             before_shutdown: None,
             name: renderer.device_name().to_owned(),
@@ -258,7 +288,7 @@ pub(super) fn finish(
             .as_ref()
             .map_or_else(MeshReport::default, |info| info.mesh),
         texture_upload: gpu.as_ref().map(|info| info.texture_upload),
-        cull_mode: gpu.as_ref().map(|_| "BACK"),
+        culling: gpu.as_ref().map(|g| g.culling).unwrap_or_default().into(),
         swapchain_builds: gpu.as_ref().map_or(0, |info| info.swapchain_builds),
         forced_swapchain_recreation: gpu
             .as_ref()
@@ -295,4 +325,43 @@ pub(super) fn finish(
     }
     println!("{json}");
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ash::vk::CullModeFlags as Cull;
+    use serde_json::json;
+
+    #[test]
+    fn report_distinguishes_absent_pipelines_from_disabled_culling() {
+        let fields = |scene, ground| {
+            serde_json::to_value(CullReport::from(renderer::PipelineCulling {
+                scene,
+                ground,
+            }))
+            .unwrap()
+        };
+        assert_eq!(
+            fields(None, None),
+            json!({"cull_mode":null, "ground_cull":null})
+        );
+        assert_eq!(
+            fields(Some(Cull::BACK), None),
+            json!({"cull_mode":"BACK", "ground_cull":null})
+        );
+        assert_eq!(
+            fields(Some(Cull::BACK), Some(Cull::NONE)),
+            json!({"cull_mode":"BACK", "ground_cull":"NONE"})
+        );
+        // A mapping hardwired to today's scene/ground choices must fail.
+        assert_eq!(
+            fields(Some(Cull::FRONT), Some(Cull::FRONT_AND_BACK)),
+            json!({"cull_mode":"FRONT", "ground_cull":"FRONT_AND_BACK"})
+        );
+        assert_eq!(
+            fields(Some(Cull::NONE), Some(Cull::BACK)),
+            json!({"cull_mode":"NONE", "ground_cull":"BACK"})
+        );
+    }
 }

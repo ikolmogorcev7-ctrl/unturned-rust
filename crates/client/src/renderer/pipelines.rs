@@ -1,7 +1,43 @@
 //! Graphics pipelines and their render-pass dependencies.
 use super::*;
 
+/// Successfully created ordinary passes only. A missing pipeline is distinct
+/// from a live pipeline which explicitly renders both sides.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PipelineCulling {
+    pub scene: Option<vk::CullModeFlags>,
+    pub ground: Option<vk::CullModeFlags>,
+}
+
+impl PipelineCulling {
+    fn live(self, scene: vk::Pipeline, ground: vk::Pipeline) -> Self {
+        Self {
+            scene: self.scene.filter(|_| scene != vk::Pipeline::null()),
+            ground: self.ground.filter(|_| ground != vk::Pipeline::null()),
+        }
+    }
+}
+
+fn scene_raster(program: Program) -> vk::PipelineRasterizationStateCreateInfo<'static> {
+    vk::PipelineRasterizationStateCreateInfo::default()
+        .polygon_mode(vk::PolygonMode::FILL)
+        .cull_mode(if program == Program::Ground {
+            vk::CullModeFlags::NONE
+        } else {
+            vk::CullModeFlags::BACK
+        })
+        // Naga flips clip Y. Native front winding is CCW.
+        .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
+        .line_width(1.0)
+}
+
 impl Renderer {
+    pub(crate) fn pipeline_culling(&self) -> PipelineCulling {
+        // Swapchain teardown clears both handles even on a failed rebuild.
+        self.pipeline_culling
+            .live(self.pipeline, self.ground_pipeline)
+    }
+
     pub(super) fn create_render_pass(
         &self,
         color_final: vk::ImageLayout,
@@ -113,6 +149,8 @@ impl Renderer {
     }
 
     pub(super) fn create_pipeline(&mut self) -> Result<()> {
+        // Ground is created lazily on the first ground frame of each render pass.
+        self.pipeline_culling = PipelineCulling::default();
         if let Some(material) = &self.material {
             if !matches!(
                 self.format,
@@ -141,20 +179,20 @@ impl Renderer {
         let key = self
             .texture_probe_lod
             .map_or(key, |lod| Program::Probe(lod.to_bits()));
-        self.create_scene_pipeline(key, None, false)
+        self.create_scene_pipeline(key, None)
     }
 
     pub(super) fn create_ground_pipeline(&mut self, pass: Option<vk::RenderPass>) -> Result<()> {
-        self.create_scene_pipeline(Program::Ground, pass, true)
+        self.create_scene_pipeline(Program::Ground, pass)
     }
 
     pub(super) fn create_scene_pipeline(
         &mut self,
         key: Program,
         mask_pass: Option<vk::RenderPass>,
-        instanced: bool,
     ) -> Result<()> {
         let bodies = key == Program::Bodies;
+        let instanced = bodies || key == Program::Ground;
         let outline = mask_pass.is_some();
         let (vertex, fragment) = self.ctx.programs.pair(&self.ctx.device, key)?;
         // SAFETY: cached modules belong to this device. All layouts and
@@ -256,17 +294,7 @@ impl Renderer {
             let viewport = vk::PipelineViewportStateCreateInfo::default()
                 .viewport_count(1)
                 .scissor_count(1);
-            let raster = vk::PipelineRasterizationStateCreateInfo::default()
-                .polygon_mode(vk::PolygonMode::FILL)
-                // All currently imported Standard/Decalable passes use
-                // Back culling. Naga flips clip Y; native front winding is CCW.
-                .cull_mode(if instanced && !bodies {
-                    vk::CullModeFlags::NONE
-                } else {
-                    vk::CullModeFlags::BACK
-                })
-                .front_face(vk::FrontFace::COUNTER_CLOCKWISE)
-                .line_width(1.0);
+            let raster = scene_raster(key);
             let msaa = vk::PipelineMultisampleStateCreateInfo::default()
                 .rasterization_samples(vk::SampleCountFlags::TYPE_1);
             let depth = vk::PipelineDepthStencilStateCreateInfo::default()
@@ -296,9 +324,15 @@ impl Renderer {
                     match (instanced, outline) {
                         (true, true) => self.ground_mask = p[0],
                         (true, false) if bodies => self.bodies_pipeline = p[0],
-                        (true, false) => self.ground_pipeline = p[0],
+                        (true, false) => {
+                            self.ground_pipeline = p[0];
+                            self.pipeline_culling.ground = Some(raster.cull_mode);
+                        }
                         (false, true) => self.outline = p[0],
-                        (false, false) => self.pipeline = p[0],
+                        (false, false) => {
+                            self.pipeline = p[0];
+                            self.pipeline_culling.scene = Some(raster.cull_mode);
+                        }
                     }
                     Ok(())
                 }
@@ -310,5 +344,46 @@ impl Renderer {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use ash::vk::Handle;
+
+    #[test]
+    fn ordinary_raster_and_ground_are_independent_of_body_instancing() {
+        for key in [
+            Program::Scene,
+            Program::Bodies,
+            Program::Outline,
+            Program::Probe(0),
+        ] {
+            assert_eq!(scene_raster(key).cull_mode, vk::CullModeFlags::BACK);
+        }
+        assert_eq!(
+            scene_raster(Program::Ground).cull_mode,
+            vk::CullModeFlags::NONE
+        );
+    }
+
+    #[test]
+    fn teardown_and_lazy_recreation_never_report_destroyed_pipelines() {
+        let bytes = size_of::<PipelineCulling>();
+        println!("PipelineCulling snapshot: {bytes} bytes");
+        let absent = vk::Pipeline::null();
+        // Opaque identities only, never passed to Vulkan.
+        let scene = vk::Pipeline::from_raw(1);
+        let ground = vk::Pipeline::from_raw(2);
+        let old = PipelineCulling {
+            scene: Some(vk::CullModeFlags::FRONT),
+            ground: Some(vk::CullModeFlags::NONE),
+        };
+        assert_eq!(old.live(scene, ground), old);
+        assert_eq!(old.live(absent, absent), PipelineCulling::default());
+        assert_eq!(old.live(scene, absent).scene, old.scene);
+        assert_eq!(old.live(scene, absent).ground, None);
+        assert_eq!(PipelineCulling::default().live(scene, absent).scene, None);
     }
 }
