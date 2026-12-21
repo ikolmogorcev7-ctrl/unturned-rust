@@ -159,7 +159,8 @@ pub mod geometry;
 pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands, InventoryPlayer};
 mod session;
 pub use session::{
-    BindingAck, Command, Events, PreparedSession, Scene, Session, SessionSave, Snapshot,
+    BindingAck, Command, CompletedSeat, Events, PreparedSession, Scene, Session, SessionSave,
+    Snapshot,
     items::{
         BodyUpdate, GridCommand, GroundTick, ItemCommand, ItemEvents, ItemSession, ItemView, Pickup,
     },

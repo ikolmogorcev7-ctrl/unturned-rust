@@ -782,6 +782,7 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
 mod aim;
 mod buttons;
 mod carried;
+mod completed;
 mod controls;
 
 /// Stop at the simulation boundary, before any preview, sound or Nearby pass.

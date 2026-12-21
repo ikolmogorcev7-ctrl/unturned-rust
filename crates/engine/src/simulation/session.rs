@@ -1,7 +1,7 @@
 //! One player, one input sample per tick. The driver supplies time and a validated
 //! scene. Commands contain intentions only, never resulting positions or item effects.
 mod archive;
-pub use archive::SessionSave;
+pub use archive::{CompletedSeat, SessionSave};
 pub(super) mod items;
 use items::{ItemCommand, ItemView};
 mod loose;
@@ -641,6 +641,45 @@ mod tests {
     fn session() -> Session {
         Session::new(World::demo(11, 1024), &session_rules()).unwrap()
     }
+    #[test]
+    fn completed_inventory_without_physics_preserves_the_existing_reader() {
+        let sim = Simulator::new(1).unwrap();
+        let rules = session_rules();
+        let mut game = Session::new(World::demo(7, 0), &rules).unwrap();
+        let cmd = Command {
+            slot: Some(2),
+            ..Default::default()
+        };
+        game.step(&sim, 1, cmd, &Scene::default()).unwrap();
+        let online = game.completed();
+        assert!(online.ground().is_none());
+        let local = CompletedSeat::offline(
+            online.world(),
+            online.player(),
+            online.life(),
+            online.gestures(),
+            online.actor(),
+            None,
+        )
+        .unwrap();
+        assert!(local.valid_controller(0));
+        let bytes = serde_json::to_vec(&local.freeze()).unwrap();
+        assert_eq!(bytes, serde_json::to_vec(&game.freeze()).unwrap());
+        let mut restored = serde_json::from_slice::<SessionSave>(&bytes)
+            .unwrap()
+            .restore(&rules)
+            .unwrap();
+        for session in [&mut restored, &mut game] {
+            session
+                .step(&sim, 2, Command::default(), &Scene::default())
+                .unwrap();
+        }
+        assert_eq!(
+            serde_json::to_vec(&restored.freeze()).unwrap(),
+            serde_json::to_vec(&game.freeze()).unwrap()
+        );
+    }
+
     #[test]
     fn control_feedback_is_sticky_and_per_seat() {
         let sim = Simulator::new(1).unwrap();

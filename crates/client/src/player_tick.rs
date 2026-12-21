@@ -121,12 +121,19 @@ impl App {
             &mut self.gestures,
             controls.yaw,
         )?;
+        // A sandbox without an inventory has only its local player. For
+        // profiled sessions all post-step observations use the same seat as
+        // the host writer, before any presentation caches are updated.
+        let completed =
+            self.dashboard
+                .completed(&self.world, &self.player, &self.life, &self.gestures)?;
+        let player = completed.map_or(&self.player, |state| state.player());
         // Visual playback starts with this window even for an older world.
         let tick = self.player_ticks + 1;
         let input = result.input;
         let pose_request = result.requested;
         let outcome = result.movement;
-        match self.player.last_stance_change() {
+        match player.last_stance_change() {
             StanceChange::Applied => self.stance_changes += 1,
             StanceChange::BlockedByGeometry if desired == PlayerStance::Stand => {
                 self.blocked_stand_attempts += 1;
@@ -138,12 +145,12 @@ impl App {
         // progress, excluding intentional rest and vertical ladder movement.
         if self.args.player_smoke {
             let wish_length = input.wish_direction[0].hypot(input.wish_direction[1]);
-            let stalled = if wish_length > 0.1 && !was_climbing && !self.player.is_climbing() {
-                let progress = ((self.player.position[0] - previous[0]) * input.wish_direction[0]
-                    + (self.player.position[2] - previous[2]) * input.wish_direction[1])
+            let stalled = if wish_length > 0.1 && !was_climbing && !player.is_climbing() {
+                let progress = ((player.position[0] - previous[0]) * input.wish_direction[0]
+                    + (player.position[2] - previous[2]) * input.wish_direction[1])
                     / wish_length;
                 let commanded = wish_length.min(1.)
-                    * self.player.stance().speed(input.sprint)
+                    * player.stance().speed(input.sprint)
                     * native_engine::FIXED_DT;
                 progress < commanded * 0.1
             } else {
@@ -159,11 +166,12 @@ impl App {
                 .maximum_horizontal_stall_ticks
                 .max(self.horizontal_stall_run);
         }
-        self.horizontal_distance += ((self.player.position[0] - previous[0]).powi(2)
-            + (self.player.position[2] - previous[2]).powi(2))
+        self.horizontal_distance += ((player.position[0] - previous[0]).powi(2)
+            + (player.position[2] - previous[2]).powi(2))
         .sqrt();
-        self.maximum_foot_height = self.maximum_foot_height.max(self.player.position[1]);
-        let climbing = self.player.is_climbing();
+        self.maximum_foot_height = self.maximum_foot_height.max(player.position[1]);
+        let climbing = player.is_climbing();
+        self.dashboard.present_bodies();
         let jumped = outcome.jumped;
         self.jumps_started += u64::from(jumped);
         let motion = outcome.motion;

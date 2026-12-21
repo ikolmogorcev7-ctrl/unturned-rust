@@ -332,7 +332,7 @@ impl Dynamics {
 #[cfg(test)]
 mod tests;
 
-#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Default, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct MotionSave {
     active: Vec<Motion>,

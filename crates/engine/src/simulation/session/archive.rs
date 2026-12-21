@@ -23,22 +23,107 @@ struct SavedButtons {
     input: Buttons,
     clock: crate::inventory::equipment::EquipClock,
 }
+/// Borrow the already-committed state of a single seat. Neither view
+/// resources nor a second simulation are needed to inspect it. Only an
+/// explicit freeze copies the state for a writer.
+#[derive(Clone, Copy)]
+pub struct CompletedSeat<'a> {
+    world: &'a World,
+    player: &'a Player,
+    life: &'a Life,
+    gestures: &'a crate::gestures::HeldActions,
+    actor: &'a InventoryPlayer,
+    ground: Option<&'a items::ItemSession>,
+    // Delivery state exists only in a host session. An offline checkpoint
+    // starts with an empty delivery queue, never with invented receipts.
+    delivery: Option<&'a loose::Loose>,
+}
+
 impl Session {
+    pub fn completed(&self) -> CompletedSeat<'_> {
+        CompletedSeat {
+            world: &self.world,
+            player: &self.player,
+            life: &self.life,
+            gestures: &self.gestures,
+            actor: &self.actor,
+            ground: self.loose.enabled.then_some(&self.loose.bodies),
+            delivery: Some(&self.loose),
+        }
+    }
+
     /// Saves rebuild ladders exclusively from the bound profile.
     pub fn valid_controller(&self) -> bool {
+        self.completed()
+            .valid_controller(self.map.as_ref().map_or(0, |m| m.ladders.len()))
+    }
+
+    pub fn freeze(&self) -> SessionSave {
+        self.completed().freeze()
+    }
+}
+
+impl<'a> CompletedSeat<'a> {
+    /// Call after advancing the world, before projecting Nearby or
+    /// consuming body notifications. A transfer awaiting physics is not
+    /// a complete state, even if the actor already owns the new item.
+    pub fn offline(
+        world: &'a World,
+        player: &'a Player,
+        life: &'a Life,
+        gestures: &'a crate::gestures::HeldActions,
+        actor: &'a InventoryPlayer,
+        ground: Option<&'a items::ItemSession>,
+    ) -> Result<Self, Reject> {
+        if ground.map_or_else(
+            || actor.rules().physical_ground(),
+            |g| g.published != Some(actor.ground_revision()),
+        ) {
+            return Err(Reject::InvalidData);
+        }
+        Ok(Self {
+            world,
+            player,
+            life,
+            gestures,
+            actor,
+            ground,
+            delivery: None,
+        })
+    }
+
+    pub fn world(self) -> &'a World {
+        self.world
+    }
+    pub fn player(self) -> &'a Player {
+        self.player
+    }
+    pub fn life(self) -> &'a Life {
+        self.life
+    }
+    pub fn gestures(self) -> &'a crate::gestures::HeldActions {
+        self.gestures
+    }
+    pub fn actor(self) -> &'a InventoryPlayer {
+        self.actor
+    }
+    pub fn ground(self) -> Option<&'a items::ItemSession> {
+        self.ground
+    }
+
+    pub fn valid_controller(self, ladder_count: usize) -> bool {
         self.actor.climbing == self.player.is_climbing()
             && self
                 .gestures
-                .committed(&self.player, self.life.alive() && !self.actor.hands_busy())
-            && self
-                .player
-                .valid_for_restore(self.map.as_ref().map_or(0, |m| m.ladders.len()))
+                .committed(self.player, self.life.alive() && !self.actor.hands_busy())
+            && self.player.valid_for_restore(ladder_count)
             && self
                 .actor
                 .buttons
-                .valid_at(self.world.tick, &self.life, &self.actor)
+                .valid_at(self.world.tick, self.life, self.actor)
     }
-    pub fn freeze(&self) -> SessionSave {
+
+    pub fn freeze(self) -> SessionSave {
         SessionSave {
             world: self.world.clone(),
             player: self.player.clone(),
@@ -49,14 +134,15 @@ impl Session {
                 input: self.actor.buttons.clone(),
                 clock: self.actor.inventory.clock.clone(),
             },
-            physics: self.loose.bodies.freeze(),
-            cursor: self.loose.cursor,
-            recent: self.loose.recent.freeze(),
-            changed_id: self.loose.changed_id,
-            ack: self.loose.ack,
+            physics: self.ground.map(|b| b.freeze()).unwrap_or_default(),
+            cursor: self.delivery.map_or(0, |d| d.cursor),
+            recent: self.delivery.map(|d| d.recent.freeze()).unwrap_or_default(),
+            changed_id: self.delivery.and_then(|d| d.changed_id),
+            ack: self.delivery.and_then(|d| d.ack),
         }
     }
 }
+
 impl SessionSave {
     pub fn world(&self) -> &World {
         &self.world
