@@ -19,6 +19,28 @@ pub struct Buttons {
 }
 
 impl Buttons {
+    /// Early v3 writers sampled before consumption and kept clicks across
+    /// holstering. Discard only inputs whose old target has gone away.
+    /// All remaining IDs must pass the normal readiness check in valid_at.
+    pub(crate) fn restore_v3(mut self, actor: &Actor, life: &Life) -> Self {
+        match actor.held() {
+            None => self.retain_pending(None),
+            Some(id)
+                if actor.changing
+                    && actor.selected() != Some(id)
+                    && actor.clock.ready(life)
+                    && actor
+                        .selection
+                        .releasing(actor.state.gameplay_revision(), id) =>
+            {
+                self.pending = self.pending.filter(|&target| target != id);
+                self.secondary_pending = self.secondary_pending.filter(|&target| target != id);
+            }
+            _ => {}
+        }
+        self
+    }
+
     pub(crate) fn valid_at(&self, tick: u64, life: &Life, actor: &Actor) -> bool {
         let draw_matches = actor.held().is_none_or(|id| {
             actor.equip_complete == actor.clock.ready(life)

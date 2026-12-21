@@ -25,6 +25,10 @@ impl Selection {
                 .releasing
                 .is_none_or(|start| start <= tick && tick - start < RELEASE_TICKS)
     }
+    pub(super) fn releasing(&self, revision: u64, id: ItemId) -> bool {
+        self.releasing.is_some() && self.applied == Some((revision, Some(id)))
+    }
+
     /// A removal or replacement in the inventory takes precedence over
     /// holstering the previous instance. Never defer a ladder transition.
     pub fn step(

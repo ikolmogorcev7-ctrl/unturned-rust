@@ -67,7 +67,10 @@ impl SessionSave {
             .inventory
             .restore(self.kit, game.world.tick, &self.life)?;
         game.actor.inventory.clock = self.buttons.clock;
-        game.actor.buttons = self.buttons.input;
+        game.actor.buttons = self
+            .buttons
+            .input
+            .restore_v3(&game.actor.inventory, &self.life);
         game.gestures.restore(self.gestures)?;
         game.life = self.life;
         game.player = self.player;

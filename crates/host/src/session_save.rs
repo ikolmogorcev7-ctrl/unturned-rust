@@ -157,6 +157,16 @@ pub(crate) fn start(
 mod tests {
     use super::*;
     use native_engine::simulation::{Command, Scene};
+
+    // Test semantic validation separately from accidental corruption.
+    fn write_checked(path: &Path, session: Image) {
+        let archive = File {
+            sha256: session.digest().unwrap(),
+            session,
+        };
+        std::fs::write(path, serde_json::to_vec(&archive).unwrap()).unwrap();
+    }
+
     #[test]
     fn nearby_inventory_and_physical_profiles_both_round_trip() {
         let sim = Simulator::new(1).unwrap();
@@ -230,9 +240,10 @@ mod tests {
             ] {
                 let mut document: serde_json::Value = serde_json::from_slice(&valid).unwrap();
                 *document.pointer_mut(key).unwrap() = value.into();
-                let mut archive: File = serde_json::from_value(document).unwrap();
-                archive.sha256 = archive.session.digest().unwrap();
-                std::fs::write(&file, serde_json::to_vec(&archive).unwrap()).unwrap();
+                write_checked(
+                    &file,
+                    serde_json::from_value::<File>(document).unwrap().session,
+                );
                 assert!(open(Some(&file), true, &rules, &sim, None).is_err());
             }
         }
@@ -340,16 +351,15 @@ mod tests {
             *broken
                 .pointer_mut("/session/state/kit/using/finish_frame")
                 .unwrap() = invalid.into();
-            let mut archive: File = serde_json::from_value(broken).unwrap();
-            archive.sha256 = archive.session.digest().unwrap();
-            std::fs::write(&file, serde_json::to_vec(&archive).unwrap()).unwrap();
+            write_checked(
+                &file,
+                serde_json::from_value::<File>(broken).unwrap().session,
+            );
             assert!(open(Some(&file), true, rules, &sim, None).is_err());
         }
     }
 
-    #[test]
-    fn pending_input_and_drink_agree_with_the_actor_and_committed_water() {
-        use native_engine::{inventory::use_action::Outcome, life::WaterKind};
+    fn flask_profile() -> serde_json::Value {
         use serde_json::json;
         let mut profile: serde_json::Value =
             serde_json::from_slice(include_bytes!("../tests/fixtures/rules.json")).unwrap();
@@ -357,7 +367,112 @@ mod tests {
             "usable":true,"equip_ticks":28,"action":{"flask":{"drink":138,"transfer":78}}}]);
         profile["items"] = json!([{"id":2,"kind":337,"water":2,"place":{"page":2,"cell":[0,0]}}]);
         profile["shortcuts"] = json!([null, 2, null, null, null, null, null, null]);
-        let rules = serde_json::to_vec(&profile).unwrap();
+        profile
+    }
+
+    // Emulate the early v3 writer, which sampled both buttons before the
+    // item was removed and left them queued until the next equipment frame.
+    #[test]
+    fn v3_obsolete_clicks_are_dropped_only_when_their_target_is_gone() {
+        use native_engine::inventory::actor::Control;
+        use serde_json::json;
+        let sim = Simulator::new(1).unwrap();
+        let scene = Scene::default();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("slot");
+        let mut profile = flask_profile();
+        profile["items"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({"id":3,"kind":337,"water":2,"place":{"page":2,"cell":[2,0]}}));
+        profile["shortcuts"][2] = 3.into();
+        let flasks = serde_json::to_vec(&profile).unwrap();
+        let food = include_bytes!("../tests/fixtures/rules.json");
+        for case in ["consume", "stow", "toggle", "switch"] {
+            let consume = case == "consume";
+            let rules: &[u8] = if consume { food } else { &flasks };
+            let mut original = open(None, false, rules, &sim, None).unwrap().0;
+            for t in 1..=33 {
+                let mut cmd = Command {
+                    slot: (t == 1).then_some(if consume { 2 } else { 3 }),
+                    primary: if consume {
+                        (11..=29).contains(&t)
+                    } else {
+                        t == 30
+                    },
+                    secondary: !consume && t == 30,
+                    ..Default::default()
+                };
+                if t == 31 {
+                    match case {
+                        "stow" => cmd.control = Some((original.snapshot().revision, Control::Stow)),
+                        "toggle" => cmd.slot = Some(3),
+                        "switch" => cmd.slot = Some(4),
+                        _ => {}
+                    }
+                }
+                original.step(&sim, t, cmd, &scene).unwrap();
+                if (consume && t < 29) || (!consume && t < 31) {
+                    continue;
+                }
+                let state = serde_json::to_value(original.freeze()).unwrap();
+                assert!(state["buttons"]["pending"].is_null());
+                assert!(state["buttons"]["secondary_pending"].is_null());
+                let restore = |value: &serde_json::Value| {
+                    let session = Image {
+                        schema: 3,
+                        rules: Sha256::digest(rules).into(),
+                        regions: None,
+                        state: serde_json::from_value(value.clone()).unwrap(),
+                    };
+                    write_checked(&path, session);
+                    let bytes = std::fs::read(&path).unwrap();
+                    let result = open(Some(&path), true, rules, &sim, None);
+                    assert_eq!(std::fs::read(&path).unwrap(), bytes);
+                    result
+                };
+                let mut old = state.clone();
+                old["buttons"]["pending"] = if consume { 1.into() } else { 2.into() };
+                if consume {
+                    assert!(original.actor().state.item(1).is_none());
+                } else {
+                    assert!(original.actor().changing);
+                    old["buttons"]["secondary_pending"] = 2.into();
+                    for key in ["pending", "secondary_pending"] {
+                        let mut wrong = old.clone();
+                        wrong["buttons"][key] = 3.into();
+                        assert!(restore(&wrong).is_err());
+                    }
+                    for (field, value) in [
+                        ("/kit/selection/releasing", serde_json::Value::Null),
+                        ("/kit/selection/applied/1", json!(3)),
+                        ("/kit/changing", json!(false)),
+                    ] {
+                        let mut wrong = old.clone();
+                        *wrong.pointer_mut(field).unwrap() = value;
+                        assert!(restore(&wrong).is_err(), "{field}");
+                    }
+                }
+                let mut resumed = restore(&old).unwrap().0;
+                assert_eq!(serde_json::to_value(resumed.freeze()).unwrap(), state);
+                for next in t + 1..=80 {
+                    assert!(
+                        !resumed
+                            .step(&sim, next, Command::default(), &scene)
+                            .unwrap()
+                            .started
+                    );
+                }
+                assert_eq!(resumed.actor().state, original.actor().state);
+                assert_eq!(resumed.actor().held(), (case == "switch").then_some(3));
+            }
+        }
+    }
+
+    #[test]
+    fn pending_input_and_drink_agree_with_the_actor_and_committed_water() {
+        use native_engine::{inventory::use_action::Outcome, life::WaterKind};
+        let rules = serde_json::to_vec(&flask_profile()).unwrap();
         let sim = Simulator::new(1).unwrap();
         let scene = Scene::default();
         let d = tempfile::tempdir().unwrap();
@@ -379,9 +494,7 @@ mod tests {
             for &(field, bad) in edits {
                 let mut doc: serde_json::Value = serde_json::from_slice(&good).unwrap();
                 *doc.pointer_mut(field).unwrap() = bad.into();
-                let mut file: File = serde_json::from_value(doc).unwrap();
-                file.sha256 = file.session.digest().unwrap();
-                std::fs::write(&path, serde_json::to_vec(&file).unwrap()).unwrap();
+                write_checked(&path, serde_json::from_value::<File>(doc).unwrap().session);
                 assert!(
                     open(Some(&path), true, &rules, &sim, None).is_err(),
                     "{field}"
@@ -483,9 +596,10 @@ mod tests {
         ] {
             let mut broken = valid.clone();
             *broken.pointer_mut(field).unwrap() = interval;
-            let mut archive: File = serde_json::from_value(broken).unwrap();
-            archive.sha256 = archive.session.digest().unwrap();
-            std::fs::write(&file, serde_json::to_vec(&archive).unwrap()).unwrap();
+            write_checked(
+                &file,
+                serde_json::from_value::<File>(broken).unwrap().session,
+            );
             assert!(open(Some(&file), true, rules, &sim, None).is_err());
         }
     }
