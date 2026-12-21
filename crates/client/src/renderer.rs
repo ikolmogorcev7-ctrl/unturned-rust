@@ -783,6 +783,7 @@ pub struct Renderer {
     // use yet and may be replaced repeatedly without growing this queue.
     retired_particles: allocations::Retire<particles::ParticleGpu>,
     last_submit: u64,
+    timed_presents: u64,
     particles_used: bool,
     bodies_pipeline: vk::Pipeline,
     ground_pipeline: vk::Pipeline,
@@ -1073,6 +1074,7 @@ impl Renderer {
             particles: None,
             retired_particles: allocations::Retire::new(1)?,
             last_submit: 0,
+            timed_presents: 0,
             particles_used: false,
             bodies_pipeline: vk::Pipeline::null(),
             ground_pipeline: vk::Pipeline::null(),
@@ -1328,6 +1330,8 @@ impl Renderer {
                     .device
                     .wait_for_fences(&[other.fence], true, u64::MAX)?;
             }
+            // Both slots have completed, including an optional preview's last frame.
+            self.collect_idle_gpu_times()?;
         }
         self.retired_particles.complete(self.last_submit, |bank| {
             // SAFETY: both slot fences cover the last submitted use,
@@ -1571,17 +1575,44 @@ impl Renderer {
             .as_ref()
             .map_or_else(TextureStats::default, |textures| textures.stats)
     }
-    /// Last completed GPU render sample, excluding capture/acquire/presentation.
-    /// Opt-in measurement uses a TOP_OF_PIPE acquire wait, which may change
-    /// vertex scheduling versus the normal COLOR_ATTACHMENT_OUTPUT wait.
-    /// Unsupported timestamp queues return None.
-    /// Use take_gpu_frame_time_ms when accumulating samples to avoid duplicates.
-    pub fn gpu_frame_time_ms(&self) -> Option<f64> {
-        self.frame.timing.as_ref()?.last_completed_ms()
+    /// Caller has waited for both slot fences or device idle.
+    unsafe fn collect_idle_gpu_times(&mut self) -> Result<()> {
+        for slot in std::iter::once(&mut self.frame).chain(self.other.as_mut()) {
+            if let Some(timing) = &mut slot.timing {
+                // SAFETY: the caller has established completion for both pools.
+                unsafe { timing.collect_completed()? };
+            }
+        }
+        Ok(())
     }
+
+    /// Only consumes host results, including the inactive slot on a transition.
+    pub(crate) fn drain_gpu_times(&mut self, samples: &mut crate::profiling::Samples) {
+        if let Some(timing) = &mut self.frame.timing {
+            let other = self.other.as_mut().and_then(|s| s.timing.as_mut());
+            timing.frames.drain(other.map(|t| &mut t.frames), samples);
+        }
+    }
+
+    /// Shutdown only. Reuse the guarded fences if the final draw(s) have not
+    /// already been retired by preview completion or a swapchain rebuild.
+    pub(crate) fn finish_gpu_times(
+        &mut self,
+        samples: &mut crate::profiling::Samples,
+    ) -> Result<()> {
+        if std::iter::once(&self.frame)
+            .chain(self.other.as_ref())
+            .any(|slot| slot.timing.as_ref().is_some_and(|t| t.frames.pending()))
+        {
+            self.wait_and_retire()?;
+        }
+        self.drain_gpu_times(samples);
+        Ok(())
+    }
+
+    #[cfg(test)]
     pub fn take_gpu_frame_time_ms(&mut self) -> Option<f64> {
-        let last = self.gpu_frame_time_ms();
-        self.frame.timing.as_mut()?.take_completed_ms().and(last)
+        self.frame.timing.as_mut()?.frames.take_raw_ms()
     }
     pub fn swapchain_builds(&self) -> u64 {
         self.swapchain_builds

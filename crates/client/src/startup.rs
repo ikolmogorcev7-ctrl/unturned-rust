@@ -380,6 +380,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         .transpose()?;
     // Drain and destroy Vulkan before publishing the report and any requested PNG.
     if let (Some(info), Some(renderer)) = (&mut app.gpu, &mut app.renderer) {
+        renderer.finish_gpu_times(&mut app.gpu_frame_times_ms)?;
         renderer.update_budget(true);
         info.before_shutdown = Some(renderer.allocation_ledger().snapshot());
     }

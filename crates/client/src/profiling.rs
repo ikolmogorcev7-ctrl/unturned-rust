@@ -46,6 +46,18 @@ impl Samples {
         }
         self.add(delta);
     }
+    /// GPU warmup is always excluded, including runs of 30 frames or fewer.
+    /// The one-based ordinal belongs to the image that actually presented.
+    pub fn gpu_frame(&mut self, presented_frame: u64, ms: Option<f64>) {
+        if presented_frame > 30 {
+            if let Some(value) = ms {
+                self.record(value);
+            } else {
+                self.dropped = self.dropped.saturating_add(1);
+            }
+        }
+    }
+
     pub fn record(&mut self, x: f64) {
         if !x.is_finite() || x < 0. {
             self.dropped = self.dropped.saturating_add(1);

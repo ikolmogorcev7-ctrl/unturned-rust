@@ -132,9 +132,7 @@ impl Renderer {
                 .is_some();
         let overlap = independent && self.previous_independent;
         self.previous_independent = false;
-        if overlap && let Some(other) = &mut self.other {
-            mem::swap(&mut self.frame, other);
-        }
+        let retire_other = slots::select(&mut self.frame, self.other.as_mut(), overlap);
         let instance_start = if independent {
             slots::offset(
                 VERTEX_BUFFER_BYTES as usize,
@@ -154,12 +152,8 @@ impl Renderer {
         unsafe {
             let d = &self.ctx.device;
             let start = self.track_waits.then(std::time::Instant::now);
-            if !overlap && let Some(other) = &mut self.other {
+            if let Some(other) = &retire_other {
                 d.wait_for_fences(&[other.fence], true, u64::MAX)?;
-                if let Some(timing) = &mut other.timing {
-                    // Inactive slots do not report samples in a later run.
-                    timing.discard();
-                }
             }
             d.wait_for_fences(&[self.frame.fence], true, u64::MAX)?;
             let fence = start.map(|t| t.elapsed());
@@ -176,6 +170,11 @@ impl Renderer {
                 if let Some(gpu) = &mut self.character {
                     gpu.note_completion();
                 }
+            }
+            if let Some(timing) = retire_other.and_then(|s| s.timing.as_mut()) {
+                // The inactive slot also passed its fence above. During overlap
+                // it may still be running, so leave that query untouched.
+                timing.collect_completed()?;
             }
             if let Some(timing) = &mut self.frame.timing {
                 timing.collect_completed()?;
@@ -645,9 +644,6 @@ impl Renderer {
                     );
                 }
             }
-            if let Some(timing) = &mut self.frame.timing {
-                timing.submitted();
-            }
             let swaps = [self.swapchain];
             let indices = [index];
             let info = vk::PresentInfoKHR::default()
@@ -662,6 +658,13 @@ impl Renderer {
                     acquire,
                     present: start.elapsed(),
                 });
+            }
+            if let Some(timing) = &mut self.frame.timing {
+                // A submitted image can fail to present. Suboptimal successes
+                // count exactly as they do in App, even across a rebuild.
+                timing
+                    .frames
+                    .note_present(&mut self.timed_presents, presented.is_ok());
             }
             let outcome = match presented {
                 Ok(present_suboptimal) => {
