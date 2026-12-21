@@ -16,6 +16,10 @@ pub struct Buttons {
     secondary_pending: Option<ItemId>,
     primary_latched: bool,
     secondary_latched: bool,
+    // Down edges belong to this tick only. Unlike a pending action they
+    // are not yet accepted and never cross a save boundary.
+    #[serde(skip)]
+    pressed: [Option<ItemId>; 2],
 }
 
 impl Buttons {
@@ -68,6 +72,7 @@ impl Buttons {
         }
     }
     pub(super) fn on_equip(&mut self) {
+        self.pressed = [None; 2];
         self.pending = None;
         self.secondary_pending = None;
         self.primary_latched = false;
@@ -75,6 +80,7 @@ impl Buttons {
     }
 
     pub fn swap_held(&mut self, target: Option<ItemId>, life: &Life) {
+        self.pressed = [None; 2];
         if self.held != self.secondary_held {
             std::mem::swap(&mut self.held, &mut self.secondary_held);
             self.primary_latched = false;
@@ -86,12 +92,34 @@ impl Buttons {
     }
 
     pub fn release_latches(&mut self) {
+        self.pressed = [None; 2];
         self.primary_latched = false;
         self.secondary_latched = false;
     }
 
     pub fn sample(&mut self, target: Option<ItemId>, life: &Life) {
         self.capture(self.held, self.secondary_held, target, life);
+    }
+    /// Sample after slot changes, then again if the equipment clock just
+    /// became ready. A fresh press already attempted on this frame cannot
+    /// reserve another attempt. A continuing hold may do so.
+    pub(crate) fn sample_tick(
+        &mut self,
+        target: Option<ItemId>,
+        life: &Life,
+        attempted: [bool; 2],
+    ) {
+        let Some(id) = target else { return };
+        let active = |i: usize, held: bool| match self.pressed[i] {
+            Some(original) => original == id && !attempted[i],
+            None => held,
+        };
+        self.capture(
+            active(0, self.held),
+            active(1, self.secondary_held),
+            target,
+            life,
+        );
     }
     fn capture(&mut self, primary: bool, secondary: bool, target: Option<ItemId>, life: &Life) {
         if life.alive()
@@ -108,20 +136,42 @@ impl Buttons {
 
     /// Update both physical levels together. Releases rearm the button, but
     /// must not erase a short, already accepted click on the same instance.
-    pub(crate) fn levels(&mut self, primary: bool, secondary: bool) {
+    pub(crate) fn levels(&mut self, primary: bool, secondary: bool, hand: Option<ItemId>) {
+        if primary && !self.held {
+            self.pressed[0] = hand;
+        }
+        if secondary && !self.secondary_held {
+            self.pressed[1] = hand;
+        }
         self.held = primary;
         self.secondary_held = secondary;
         self.primary_latched &= primary;
         self.secondary_latched &= secondary;
     }
 
+    /// Keep a sub-tick click on the item actually in the hand, even while
+    /// selection is changing. Only a ready target may enter pending now.
+    pub fn edge(&mut self, button: Button, down: bool, actor: &Actor, life: &Life, enabled: bool) {
+        let hand = actor.held().filter(|_| enabled && life.alive());
+        let target = actor.ready_target(life).filter(|_| enabled);
+        match button {
+            Button::Primary => self.levels(down, self.secondary_held, hand),
+            Button::Secondary => self.levels(self.held, down, hand),
+        }
+        self.capture(
+            down && button == Button::Primary,
+            down && button == Button::Secondary,
+            target,
+            life,
+        );
+    }
     pub fn input(&mut self, down: bool, target: Option<ItemId>, life: &Life) {
-        self.levels(down, self.secondary_held);
+        self.levels(down, self.secondary_held, target);
         self.capture(down, false, target, life);
     }
 
     pub fn secondary(&mut self, down: bool, target: Option<ItemId>, life: &Life) {
-        self.levels(self.held, down);
+        self.levels(self.held, down, target);
         self.capture(false, down, target, life);
     }
     pub fn cancel(&mut self) {
@@ -136,6 +186,7 @@ impl Buttons {
             && !self.secondary_held
             && self.pending.is_none()
             && self.secondary_pending.is_none()
+            && self.pressed == [None; 2]
     }
 
     pub fn step(
@@ -191,8 +242,13 @@ impl Buttons {
                     _ => {}
                 }
             }
-            self.sample(actor.ready_target(life).filter(|_| input_enabled), life);
+            self.sample_tick(
+                actor.ready_target(life).filter(|_| input_enabled),
+                life,
+                [primary, secondary],
+            );
         }
+        self.pressed = [None; 2];
         let outcome = actor.advance(life);
         Events {
             started: idle && actor.using.is_some(),
@@ -209,13 +265,13 @@ mod tests {
         let life = Life::default();
         for primary in [true, false] {
             let mut buttons = Buttons::default();
-            buttons.levels(true, true);
+            buttons.levels(true, true, None);
             if primary {
                 buttons.input(false, Some(2), &life);
             } else {
                 buttons.secondary(false, Some(2), &life);
             }
-            buttons.levels(false, false);
+            buttons.levels(false, false, None);
             buttons.sample(Some(2), &life);
             assert!(buttons.idle());
             if primary {
@@ -228,6 +284,26 @@ mod tests {
             buttons.sample(Some(2), &life);
             assert_eq!(buttons.pending, primary.then_some(2));
             assert_eq!(buttons.secondary_pending, (!primary).then_some(2));
+        }
+    }
+
+    #[test]
+    fn unsampled_pulses_cannot_transfer_to_a_different_hand_or_survive_cancel() {
+        let life = Life::default();
+        for primary in [true, false] {
+            let mut b = Buttons::default();
+            b.levels(primary, !primary, Some(2));
+            b.levels(false, false, Some(2));
+            b.sample_tick(Some(3), &life, [false; 2]);
+            assert_eq!((b.pending, b.secondary_pending), (None, None));
+            let saved = serde_json::to_value(&b).unwrap();
+            assert!(saved.get("pressed").is_none());
+            let mut restored: Buttons = serde_json::from_value(saved).unwrap();
+            restored.sample_tick(Some(2), &life, [false; 2]);
+            assert!(restored.idle());
+            b.cancel();
+            b.sample_tick(Some(2), &life, [false; 2]);
+            assert!(b.idle());
         }
     }
 

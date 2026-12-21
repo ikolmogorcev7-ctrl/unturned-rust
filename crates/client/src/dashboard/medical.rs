@@ -204,11 +204,13 @@ impl Panel {
 
 impl Panel {
     pub(super) fn button(&mut self, button: Button, down: bool, life: &Life) {
-        let target = self.use_target(life);
-        match button {
-            Button::Primary => self.actor.buttons.input(down, target, life),
-            Button::Secondary => self.actor.buttons.secondary(down, target, life),
-        }
+        self.actor.buttons.edge(
+            button,
+            down,
+            &self.actor.inventory,
+            life,
+            self.mode == Mode::Closed,
+        );
     }
 
     pub(super) fn hands(&mut self) -> native_engine::simulation::Hands<'_> {

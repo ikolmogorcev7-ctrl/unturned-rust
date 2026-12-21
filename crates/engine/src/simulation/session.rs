@@ -460,7 +460,7 @@ impl Session {
             }
             self.actor
                 .buttons
-                .levels(command.primary, command.secondary);
+                .levels(command.primary, command.secondary, self.actor.held());
         }
         let attached = if let (Some(index), Some(terrain), Some(triangles)) =
             (command.ladder_target, scene.terrain, scene.triangles)

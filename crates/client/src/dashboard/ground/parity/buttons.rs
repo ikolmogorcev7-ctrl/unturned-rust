@@ -13,14 +13,15 @@ enum Case {
     BeforeReady,
     AtReady,
     Ready,
-    ShortClick,
+    Miss,
+    HoldThenOpen,
     Holster,
     Reselect,
     OpenAfterPress,
     PressInMenu,
 }
 
-fn exercise(case: Case, button: Button, mouse_first: bool) {
+fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
     use Case::*;
     let sim = Simulator::new(1).unwrap();
     let drinking = button == Button::Primary;
@@ -51,13 +52,16 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
     let press = match case {
         BeforeReady => 28,
         AtReady => 29,
+        Miss | HoldThenOpen => 34,
         Reselect => 42,
         _ => 30,
     };
     let mut starts = Vec::new();
     for tick in 1..=210 {
+        let upward =
+            (case == Miss && tick == press) || (case == HoldThenOpen && (34..=39).contains(&tick));
         let mut cmd = Command {
-            pitch: -4500,
+            pitch: if upward { 4500 } else { -4500 },
             ..Default::default()
         };
         if tick == 1 {
@@ -75,7 +79,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
         if tick == 2 {
             p.key(Tab, None, false);
         }
-        if tick == press && case == PressInMenu {
+        if (tick == press && case == PressInMenu) || (tick == 40 && case == HoldThenOpen) {
             assert!(p.open_key(Tab));
             p.actor.buttons.release_latches();
         }
@@ -94,10 +98,13 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
         }
         // A short offline click has two edges inside this tick. For the
         // host it is represented by a one-tick pulse, as on the wire.
-        if tick == press && case == ShortClick {
+        if tick == press && short {
             p.button(button, false, &life);
         }
-        if tick == press && case != PressInMenu {
+        if (tick == press
+            || matches!(case, Miss | HoldThenOpen) && !short && (press..=39).contains(&tick))
+            && case != PressInMenu
+        {
             cmd.primary = drinking;
             cmd.secondary = !drinking;
         }
@@ -105,7 +112,14 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
             assert!(p.open_key(Tab));
             p.actor.buttons.release_latches();
         }
-        if tick == press + 1 && case != ShortClick {
+        if !short
+            && tick
+                == if matches!(case, Miss | HoldThenOpen) {
+                    40
+                } else {
+                    press + 1
+                }
+        {
             p.button(button, false, &life);
         }
         p.commit_item_input(tick, life.alive(), &player, world);
@@ -118,7 +132,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
                 view_forward: [0., -1.],
                 forward: 0.,
             },
-            direction: Vec3::new(0., -1., -1.).normalize(),
+            direction: Vec3::new(0., if upward { 1. } else { -1. }, -1.).normalize(),
             world,
             sight: world,
             ladders: &[],
@@ -130,7 +144,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
         .unwrap();
         assert_eq!(
             local.action.started, remote.started,
-            "{case:?} {button:?} first={mouse_first} tick {tick}"
+            "{case:?} {button:?} first={mouse_first} short={short} tick {tick}"
         );
         assert_eq!(local.action.outcome, remote.outcome);
         assert_eq!(local.equipment, remote.equipment);
@@ -141,7 +155,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
         let snapshot = host.snapshot();
         assert_eq!(snapshot.using, p.using.as_ref().map(|action| action.id()));
         assert_eq!(snapshot.vitals, life.vitals());
-        if matches!(tick, 29 | 30 | 34 | 42 | 44) {
+        if matches!(tick, 29 | 30 | 34 | 39 | 42 | 44) {
             let bytes = serde_json::to_vec(&host.freeze()).unwrap();
             host = serde_json::from_slice::<SessionSave>(&bytes)
                 .unwrap()
@@ -151,7 +165,8 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
     }
     let expected = match case {
         BeforeReady | Holster | PressInMenu => None,
-        Reselect => Some(44),
+        Miss => (!short).then_some(39),
+        Reselect | HoldThenOpen => Some(44),
         _ => Some(34),
     };
     assert_eq!(
@@ -160,6 +175,9 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
         "{case:?} {button:?}"
     );
     assert!(p.using.is_none());
+    if case == Miss && short {
+        assert_eq!(p.state.item(1).unwrap().water, WaterKind::Empty);
+    }
     if expected.is_some() {
         assert_eq!(
             p.state.item(1).unwrap().water,
@@ -175,7 +193,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool) {
 fn press_on_last_release_tick_follows_reselection_in_either_input_order() {
     for button in [Button::Primary, Button::Secondary] {
         for mouse_first in [true, false] {
-            exercise(Case::Reselect, button, mouse_first);
+            exercise(Case::Reselect, button, mouse_first, false);
         }
     }
 }
@@ -186,13 +204,45 @@ fn readiness_holstering_and_the_open_inventory_gate_both_buttons() {
         BeforeReady,
         AtReady,
         Ready,
-        ShortClick,
         Holster,
         OpenAfterPress,
         PressInMenu,
     ] {
         for button in [Button::Primary, Button::Secondary] {
-            exercise(case, button, true);
+            exercise(case, button, true, false);
         }
     }
+}
+
+#[test]
+fn same_tick_release_and_reselection_preserve_a_click_on_the_returning_item() {
+    for button in [Button::Primary, Button::Secondary] {
+        for mouse_first in [true, false] {
+            exercise(Case::Reselect, button, mouse_first, true);
+        }
+    }
+}
+
+#[test]
+fn a_short_click_is_sampled_only_on_its_tick_including_the_ready_boundary() {
+    for button in [Button::Primary, Button::Secondary] {
+        for case in [
+            Case::BeforeReady,
+            Case::AtReady,
+            Case::Ready,
+            Case::Holster,
+            Case::PressInMenu,
+            Case::OpenAfterPress,
+        ] {
+            exercise(case, button, true, true);
+        }
+    }
+}
+
+#[test]
+fn only_a_continuing_hold_retries_a_miss_after_the_view_turns_to_water() {
+    for short in [false, true] {
+        exercise(Case::Miss, Button::Secondary, true, short);
+    }
+    exercise(Case::HoldThenOpen, Button::Secondary, true, false);
 }

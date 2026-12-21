@@ -58,7 +58,8 @@ impl Hands<'_> {
     /// clock advances. Opening a menu only gates new input.
     pub(super) fn begin_tick(&mut self, life: &Life) {
         if self.input_enabled {
-            self.buttons.sample(self.actor.ready_target(life), life);
+            self.buttons
+                .sample_tick(self.actor.ready_target(life), life, [false; 2]);
         }
     }
 
