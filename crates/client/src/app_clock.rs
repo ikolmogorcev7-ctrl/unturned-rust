@@ -46,7 +46,7 @@ impl App {
         Ok(())
     }
     fn advance_tick(&mut self) -> Result<(), Box<dyn Error>> {
-        self.world.checked_end_tick(1)?;
+        let tick = self.world.checked_end_tick(1)?;
         let profile =
             self.args.frames.is_some() || self.args.report.is_some() || self.args.gpu_timing;
         let start = Samples::start(profile);
@@ -66,8 +66,7 @@ impl App {
         }
         self.constrain_view();
         let after_keys = self.look();
-        self.step_player()?;
-        self.simulator.step(&mut self.world);
+        self.step_player(tick)?;
         self.constrain_view();
         self.key_turn = if self.look() == after_keys && !self.args.player_smoke {
             [after_keys.yaw - before.yaw, after_keys.pitch - before.pitch]

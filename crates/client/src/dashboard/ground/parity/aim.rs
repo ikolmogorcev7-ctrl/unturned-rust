@@ -59,7 +59,6 @@ fn aimed_release_and_host_recast_before_awarding_an_item() {
             }
             panel
                 .advance_player(
-                    &sim,
                     PlayerTick {
                         tick: 1,
                         input: Default::default(),
@@ -69,11 +68,10 @@ fn aimed_release_and_host_recast_before_awarding_an_item() {
                             forward: 0.,
                         },
                         direction: Vec3::NEG_Z,
-                        world,
-                        sight: world,
-                        ladders: &ladders,
+                        world: &mut empty_world(),
+                        simulator: &sim,
+                        scene,
                         attached: false,
-                        regions: false,
                     },
                     &mut player,
                     &mut Life::default(),

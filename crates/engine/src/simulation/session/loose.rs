@@ -293,14 +293,11 @@ mod tests {
         let passes = game.loose.bodies.reconciliations;
         crate::simulation::GroundTick {
             bodies: &mut game.loose.bodies,
-            simulator: &sim,
-            world: sight,
-            regions: None,
             yaw: 0.,
             legacy: None,
             updates: None,
         }
-        .finish(&game.actor, feet)
+        .finish(&game.actor, feet, &sim, sight, None)
         .unwrap();
         assert_eq!(game.loose.bodies.reconciliations, passes + 1);
         let dropped = *game.loose.bodies.get(id).unwrap();
@@ -312,14 +309,11 @@ mod tests {
         let mut updates = vec![crate::simulation::BodyUpdate::Reset];
         crate::simulation::GroundTick {
             bodies: &mut game.loose.bodies,
-            simulator: &sim,
-            world: sight,
-            regions: None,
             yaw: 1.,
             legacy: None,
             updates: Some(&mut updates),
         }
-        .finish(&game.actor, Vec3::X)
+        .finish(&game.actor, Vec3::X, &sim, sight, None)
         .unwrap();
         assert_eq!(game.loose.bodies.reconciliations, passes + 1);
         assert!(!updates.is_empty());

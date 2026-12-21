@@ -28,9 +28,6 @@ pub enum BodyUpdate {
 
 pub struct GroundTick<'a> {
     pub bodies: &'a mut ItemSession,
-    pub simulator: &'a Simulator,
-    pub world: DropWorld<'a>,
-    pub regions: Option<&'a Window>,
     pub yaw: f32,
     /// Fallback for older offline profiles without physical rules.
     pub legacy: Option<&'a BTreeMap<DefinitionId, Shape>>,
@@ -38,12 +35,16 @@ pub struct GroundTick<'a> {
 }
 
 impl GroundTick<'_> {
-    pub(in crate::simulation) fn finish(self, actor: &Actor, feet: Vec3) -> Result<(), Reject> {
+    pub(in crate::simulation) fn finish(
+        self,
+        actor: &Actor,
+        feet: Vec3,
+        simulator: &Simulator,
+        world: DropWorld<'_>,
+        regions: Option<&Window>,
+    ) -> Result<(), Reject> {
         let Self {
             bodies,
-            simulator,
-            world,
-            regions,
             yaw,
             legacy,
             mut updates,

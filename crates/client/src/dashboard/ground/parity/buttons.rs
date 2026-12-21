@@ -50,6 +50,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         ..Default::default()
     };
     let mut player = Player::spawn([0.; 3]);
+    let mut local_world = empty_world();
     let mut life = Life::default();
     let mut gestures = Default::default();
     p.initialize_ground(&player, world).unwrap();
@@ -137,14 +138,13 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
                 forward: 0.,
             },
             direction: Vec3::new(0., if upward { 1. } else { -1. }, -1.).normalize(),
-            world,
-            sight: world,
-            ladders: &[],
+            world: &mut local_world,
+            simulator: &sim,
+            scene,
             attached: false,
-            regions: false,
         };
         let local = p
-            .advance_player(&sim, input, &mut player, &mut life, &mut gestures, 0.)
+            .advance_player(input, &mut player, &mut life, &mut gestures, 0.)
             .unwrap()
             .hands
             .unwrap();

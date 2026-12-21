@@ -5,11 +5,19 @@ use winit::keyboard::KeyCode::Digit3;
 
 #[test]
 fn shortcuts_drag_and_ground_share_the_tick_and_reject_the_same_targets() {
+    check_carried(0);
+    check_carried(137);
+}
+
+fn check_carried(epoch: u64) {
     let sim = Simulator::new(1).unwrap();
-    let (sc, mut p, mut host) = setup(7, Some(2), false);
+    let (sc, mut p, _) = setup(7, Some(2), false);
     let mut player = Player::spawn([0.; 3]);
     let mut life = Life::default();
     let mut gestures = Default::default();
+    let mut local_world = empty_world();
+    local_world.tick = epoch;
+    let mut host = Session::new(local_world.clone(), &sc).unwrap();
     let world = DropWorld::default();
     p.initialize_ground(&player, world).unwrap();
     let bind = |item| Control::Bind { index: 0, item };
@@ -92,9 +100,11 @@ fn shortcuts_drag_and_ground_share_the_tick_and_reject_the_same_targets() {
             _ => {}
         }
         assert_eq!((p.selected(), p.quick().key(1), p.state.revision()), before);
-        let claimed = p.commit_item_input(tick, life.alive(), &player, world);
+        let claimed = p.commit_item_input(epoch + tick, life.alive(), &player, world);
         assert_eq!(claimed, tick <= 9 || tick == 11);
-        let events = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+        let events = host
+            .step(&sim, epoch + tick, cmd, &Scene::default())
+            .unwrap();
         if let Some((_, Control::Bind { item, .. })) = cmd.control {
             let why = match tick {
                 4 => Some(Reject::Stale),
@@ -102,7 +112,7 @@ fn shortcuts_drag_and_ground_share_the_tick_and_reject_the_same_targets() {
                 8 => Some(Reject::InvalidData),
                 _ => None,
             };
-            ack = Some(BindingAck(tick, 0, item, why));
+            ack = Some(BindingAck(epoch + tick, 0, item, why));
             assert_eq!(events.binding, ack);
             if let Some(error) = why {
                 assert_eq!(
@@ -121,8 +131,8 @@ fn shortcuts_drag_and_ground_share_the_tick_and_reject_the_same_targets() {
             &mut player,
             &mut life,
             &mut gestures,
-            (&sim, world),
-            tick,
+            (&sim, &mut local_world, world),
+            epoch + tick,
             cmd,
         );
         let eyes = Vec3::from_array(player.position) + Vec3::Y * player.eye_height();
@@ -149,13 +159,18 @@ fn shortcuts_drag_and_ground_share_the_tick_and_reject_the_same_targets() {
     }
     p.context = Some((1, [0., 0.]));
     p.key(Digit3, None, false);
-    assert!(!p.commit_item_input(36, false, &player, world));
+    assert!(!p.commit_item_input(epoch + 36, false, &player, world));
     assert_eq!(
         p.actor.last_binding(),
-        Some(BindingAck(36, 0, Some(1), Some(Reject::InvalidData)))
+        Some(BindingAck(
+            epoch + 36,
+            0,
+            Some(1),
+            Some(Reject::InvalidData)
+        ))
     );
     assert_eq!(p.quick().key(1), None);
-    assert!(!p.commit_item_input(37, true, &player, world));
+    assert!(!p.commit_item_input(epoch + 37, true, &player, world));
 }
 
 #[test]
@@ -213,6 +228,7 @@ fn drag_precedes_slot_even_when_keys_arrive_first_or_the_move_fails() {
             let mut player = Player::spawn([0.; 3]);
             let mut life = Life::default();
             let mut gestures = Default::default();
+            let mut local_world = empty_world();
             p.initialize_ground(&player, world).unwrap();
             for tick in 1..=3 {
                 let mut cmd = Command::default();
@@ -269,7 +285,7 @@ fn drag_precedes_slot_even_when_keys_arrive_first_or_the_move_fails() {
                     &mut player,
                     &mut life,
                     &mut gestures,
-                    (&sim, world),
+                    (&sim, &mut local_world, world),
                     tick,
                     cmd,
                 );

@@ -5,7 +5,6 @@ use super::*;
 impl Dashboard {
     pub fn advance_player(
         &mut self,
-        sim: &Simulator,
         input: PlayerTick<'_>,
         player: &mut Player,
         life: &mut Life,
@@ -13,7 +12,7 @@ impl Dashboard {
         yaw: f32,
     ) -> Result<TickOutcome> {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.advance_player(sim, input, player, life, gestures, yaw)
+            panel.advance_player(input, player, life, gestures, yaw)
         } else {
             Session::advance_player(input, player, life, gestures, None, None)
                 .map_err(|why| format!("Player step: {why:?}").into())
@@ -32,7 +31,6 @@ impl Dashboard {
 impl Panel {
     pub(super) fn advance_player(
         &mut self,
-        sim: &Simulator,
         input: PlayerTick<'_>,
         player: &mut Player,
         life: &mut Life,
@@ -51,9 +49,6 @@ impl Panel {
             .map_err(|why| format!("Inventory step: {why:?}").into());
         };
         let ground = GroundTick {
-            world: input.world,
-            regions: None,
-            simulator: sim,
             yaw,
             bodies: &mut g.bodies,
             legacy: Some(&g.shapes),

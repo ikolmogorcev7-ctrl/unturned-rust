@@ -7,7 +7,7 @@ use native_engine::ground::{Body, DropWorld, GroundAction, GroundRequest, LooseS
 use native_engine::simulation::{
     BodyUpdate, GroundTick, ItemSession, PlayerTick, Session, TickOutcome,
 };
-use native_engine::{Player, Simulator, gestures::HeldActions, life::Life};
+use native_engine::{Player, gestures::HeldActions, life::Life};
 use std::collections::{BTreeSet, HashMap};
 
 use crate::renderer::ground::GroundWindow;

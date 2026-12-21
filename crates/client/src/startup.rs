@@ -185,10 +185,6 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         let mut outcome = RunOutcome::default();
         for _ in 0..args.ticks {
             let start = Samples::start(args.report.is_some());
-            let scene = native_engine::ground::DropWorld {
-                boxes: &world.obstacles,
-                ..Default::default()
-            };
             native_engine::simulation::Session::advance_player(
                 native_engine::simulation::PlayerTick {
                     tick: world.tick + 1,
@@ -196,11 +192,10 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
                     ladder: Default::default(),
                     desired: local.desired,
                     direction: -Vec3::Z,
-                    world: scene,
-                    sight: scene,
-                    ladders: &[],
+                    world: &mut world,
+                    simulator: &simulator,
+                    scene: Default::default(),
                     attached: false,
-                    regions: false,
                 },
                 &mut local.player,
                 &mut local.life,
@@ -209,7 +204,6 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
                 None,
             )
             .map_err(|why| format!("Headless player step: {why:?}"))?;
-            simulator.step(&mut world);
             outcome.cpu.tick.stop(start);
         }
         return finish(&args, world, local, plan, &simulator, outcome);

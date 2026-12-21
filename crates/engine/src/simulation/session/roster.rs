@@ -127,7 +127,7 @@ mod tests {
     };
     use serde_json::json;
 
-    fn check_reconciliation(n: usize, seats: usize) {
+    fn physical_scenario(n: usize) -> Scenario {
         let spawn =
             json!({"kind":13,"position":[64.,0.,32.],"yaw":0.,"quality":80,"fill_percent":100});
         let p = json!({"schema":1,"hands":{"page":2,"size":[3,1]},"nearby":{"page":8,"size":[8,3]},
@@ -135,7 +135,28 @@ mod tests {
             "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.18,0.],"pivot":[0.,0.,0.],"height":0.18}}],
             "items":[{"id":1,"kind":13,"place":{"page":2,"cell":[0,0]}}],
             "shortcuts":[null,null,null,null,null,null,null,null],"spawns":vec![spawn;n]});
-        let rules = Scenario::load_detailed(&serde_json::to_vec(&p).unwrap()).unwrap();
+        Scenario::load_detailed(&serde_json::to_vec(&p).unwrap()).unwrap()
+    }
+
+    #[test]
+    fn one_world_step_per_tick_regardless_of_seat_count() {
+        let sim = Simulator::new(2).unwrap();
+        let rules = physical_scenario(1);
+        for seats in [1, 2, MAX_PLAYERS] {
+            let mut reference = World::demo(7, 65);
+            reference.tick = 137;
+            let mut group = Roster::new(reference.clone(), &rules, seats).unwrap();
+            let commands = vec![Command::default(); seats];
+            for tick in 138..=227 {
+                group.step(&sim, tick, &commands).unwrap();
+                Simulator::step_serial(&mut reference);
+                assert_eq!(group.game.world(), &reference, "{seats} seats, tick {tick}");
+            }
+        }
+    }
+
+    fn check_reconciliation(n: usize, seats: usize) {
+        let rules = physical_scenario(n);
         let mut group = Roster::new(World::demo(7, 0), &rules, seats).unwrap();
         let sim = Simulator::new(4).unwrap();
         let bodies = &mut group.game.loose.bodies;

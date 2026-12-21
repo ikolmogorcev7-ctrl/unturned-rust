@@ -1,11 +1,13 @@
 //! Authoritative order for an offline window, headless run or network seat.
-use super::{ActionStart, GestureEvents, GroundTick, Hands, Movement, MovementEvents, Session};
+use super::{
+    ActionStart, GestureEvents, GroundTick, Hands, Movement, MovementEvents, Scene, Session,
+};
 use crate::{
-    Player, PlayerInput, PlayerStance,
+    Player, PlayerInput, PlayerStance, Simulator, World,
     gestures::HeldActions,
     ground::{Aim, DropWorld},
     inventory::{Reject, actor::TickEvents},
-    ladder::{LadderInput, LadderVolume},
+    ladder::LadderInput,
     life::{Environment, Life, Vision},
 };
 use glam::Vec3;
@@ -16,11 +18,10 @@ pub struct PlayerTick<'a> {
     pub ladder: LadderInput,
     pub desired: PlayerStance,
     pub direction: Vec3,
-    pub world: DropWorld<'a>,
-    pub sight: DropWorld<'a>,
-    pub ladders: &'a [LadderVolume],
+    pub world: &'a mut World,
+    pub simulator: &'a Simulator,
+    pub scene: Scene<'a>,
     pub attached: bool,
-    pub regions: bool,
 }
 pub struct TickOutcome {
     pub movement: MovementEvents,
@@ -31,20 +32,72 @@ pub struct TickOutcome {
     pub before_dose: Vision,
 }
 
+impl Scene<'_> {
+    pub(super) fn ready_for(&self, world: &World, feet: [f32; 3]) -> bool {
+        self.triangles.is_some() == self.terrain.is_some()
+            && self
+                .regions
+                .is_none_or(|window| window.active(feet) && window.matches(&world.obstacles))
+    }
+
+    /// Physical movement, aiming and falling items share geometry but may
+    /// see distinct regional obstacles.
+    pub(super) fn geometry<'a>(
+        &'a self,
+        world: &'a World,
+        query: Option<&'a crate::regions::Query<'_>>,
+    ) -> DropWorld<'a> {
+        DropWorld {
+            boxes: query.map_or(&world.obstacles as &dyn crate::BoxSource, |q| q),
+            terrain: self.terrain,
+            triangles: self.triangles,
+        }
+    }
+
+    pub(super) fn finish_world(&self, sim: &Simulator, world: &mut World) {
+        if let Some(window) = self.regions {
+            sim.step_active(world, window)
+        } else {
+            sim.step(world)
+        }
+    }
+}
+
 impl Session {
-    /// Advance the borrowed seat and its loose items before presentation.
-    /// A roster with several seats supplies its own shared ground phase once.
+    /// Complete a single player's turn, loose items and world before
+    /// returning to presentation. The clock comes from the borrowed world.
     pub fn advance_player(
+        step: PlayerTick<'_>,
+        player: &mut Player,
+        life: &mut Life,
+        gestures: &mut HeldActions,
+        hands: Option<Hands<'_>>,
+        ground: Option<GroundTick<'_>>,
+    ) -> Result<TickOutcome, Reject> {
+        if !step.scene.ready_for(step.world, player.position) {
+            return Err(Reject::InvalidData);
+        }
+        Self::advance_seat(step, player, life, gestures, hands, ground, true)
+    }
+
+    // Only the roster driver can defer the shared world until its last seat.
+    pub(super) fn advance_seat(
         step: PlayerTick<'_>,
         player: &mut Player,
         life: &mut Life,
         gestures: &mut HeldActions,
         mut hands: Option<Hands<'_>>,
         ground: Option<GroundTick<'_>>,
+        single: bool,
     ) -> Result<TickOutcome, Reject> {
-        if ground.is_some() && hands.is_none() {
+        if step.world.checked_end_tick(1) != Ok(step.tick) || ground.is_some() && hands.is_none() {
             return Err(Reject::InvalidData);
         }
+        let movement_query = step
+            .scene
+            .regions
+            .map(|w| w.query(crate::regions::Mask::PLAYER));
+        let world = step.scene.geometry(step.world, movement_query.as_ref());
         if let Some(hands) = &mut hands {
             hands.begin_tick(life);
         }
@@ -57,13 +110,13 @@ impl Session {
         if !step.attached || !life.alive() {
             movement.advance(
                 player,
-                step.world,
+                world,
                 step.ladder,
-                if using { &[] } else { step.ladders },
+                if using { &[] } else { step.scene.ladders },
             );
         }
-        if step.world.terrain.is_none() {
-            if step.regions {
+        if world.terrain.is_none() {
+            if step.scene.regions.is_some() {
                 Movement::constrain_extent(player, crate::POSITION_LIMITS[0]);
             } else {
                 Movement::constrain_floor(player)
@@ -73,8 +126,12 @@ impl Session {
         let movement = movement.finish(life, player);
         let before_dose = life.vision();
         let (hands, gestures) = if let Some(hands) = &mut hands {
+            let aim_query = step
+                .scene
+                .regions
+                .map(|w| w.query(crate::regions::Mask::AIM));
             let aim = Aim {
-                world: step.sight,
+                world: step.scene.geometry(step.world, aim_query.as_ref()),
                 origin: crate::ground::InteractionRay::eyes(player),
                 direction: step.direction,
             };
@@ -87,7 +144,17 @@ impl Session {
                 Some(aim),
             );
             if let Some(drops) = ground {
-                drops.finish(hands.actor, player.position.into())?;
+                let item_query = step
+                    .scene
+                    .regions
+                    .map(|w| w.query(crate::regions::Mask::ITEM));
+                drops.finish(
+                    hands.actor,
+                    player.position.into(),
+                    step.simulator,
+                    step.scene.geometry(step.world, item_query.as_ref()),
+                    step.scene.regions,
+                )?;
             }
             (Some(frame.hands), frame.gestures)
         } else {
@@ -96,6 +163,9 @@ impl Session {
                 actions.finish(gestures, &movement.motion, life, false),
             )
         };
+        if single {
+            step.scene.finish_world(step.simulator, step.world);
+        }
         Ok(TickOutcome {
             movement,
             input,
@@ -104,5 +174,60 @@ impl Session {
             requested,
             before_dose,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn offline_clock_rejects_repeated_skipped_and_reserved_ticks_before_movement() {
+        let simulator = Simulator::new(1).unwrap();
+        let mut world = World::demo(7, 4);
+        world.obstacles.clear();
+        let mut player = Player::spawn([0.; 3]);
+        let mut life = Life::default();
+        let mut gestures = HeldActions::default();
+        for (now, next) in [
+            (137, 137),
+            (137, 139),
+            (u64::MAX - 1, u64::MAX),
+            (u64::MAX - 2, u64::MAX - 1),
+        ] {
+            world.tick = now;
+            let before = world.clone();
+            let step = Session::advance_player(
+                PlayerTick {
+                    tick: next,
+                    input: PlayerInput {
+                        wish_direction: [0., -1.],
+                        ..Default::default()
+                    },
+                    desired: PlayerStance::Stand,
+                    ladder: Default::default(),
+                    direction: Vec3::NEG_Z,
+                    world: &mut world,
+                    simulator: &simulator,
+                    scene: Scene::default(),
+                    attached: false,
+                },
+                &mut player,
+                &mut life,
+                &mut gestures,
+                None,
+                None,
+            );
+            if next == u64::MAX - 1 {
+                step.unwrap();
+                assert_eq!(world.tick, next);
+                assert!(player.position[2] < 0.);
+            } else {
+                assert!(matches!(step, Err(Reject::InvalidData)));
+                assert_eq!(world, before);
+                assert_eq!(player, Player::spawn([0.; 3]));
+                assert_eq!(life, Life::default());
+            }
+        }
     }
 }

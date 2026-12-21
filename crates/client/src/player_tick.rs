@@ -3,7 +3,10 @@
 use super::*;
 
 impl App {
-    pub(super) fn step_player(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+    pub(super) fn step_player(
+        &mut self,
+        world_tick: u64,
+    ) -> Result<(), Box<dyn std::error::Error>> {
         if self.args.switch_smoke {
             self.switches
                 .tick(&mut self.dashboard, self.player_ticks, self.frames)?;
@@ -18,7 +21,7 @@ impl App {
         }
         let was_inventory = self.dashboard.inventory_open();
         let item_input = self.dashboard.commit_item_input(
-            self.player_ticks + 1,
+            world_tick,
             self.life.alive(),
             &self.player,
             native_engine::ground::DropWorld {
@@ -112,32 +115,31 @@ impl App {
                 + Vec3::Y * self.player.eye_height())
             .to_array();
         }
-        let tick = self.player_ticks + 1;
-        let world = native_engine::ground::DropWorld {
-            boxes: &self.world.obstacles,
-            terrain: self.terrain.as_ref(),
-            triangles: self.triangle_scene.as_ref(),
-        };
         let input_tick = native_engine::simulation::PlayerTick {
-            tick,
+            tick: world_tick,
             input,
             ladder: ladder_input,
             desired,
             direction: self.look().forward(),
-            world,
-            sight: world,
-            ladders: &self.ladders,
+            world: &mut self.world,
+            simulator: &self.simulator,
+            scene: native_engine::simulation::Scene {
+                terrain: self.terrain.as_ref(),
+                triangles: self.triangle_scene.as_ref(),
+                ladders: &self.ladders,
+                ..Default::default()
+            },
             attached,
-            regions: false,
         };
         let result = self.dashboard.advance_player(
-            &self.simulator,
             input_tick,
             &mut self.player,
             &mut self.life,
             &mut self.gestures,
             self.yaw,
         )?;
+        // Visual playback starts with this window even for an older world.
+        let tick = self.player_ticks + 1;
         let input = result.input;
         let pose_request = result.requested;
         let outcome = result.movement;

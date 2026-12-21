@@ -110,7 +110,7 @@ impl Command {
     }
 }
 
-#[derive(Default)]
+#[derive(Clone, Copy, Default)]
 pub struct Scene<'a> {
     pub regions: Option<&'a crate::regions::Window>,
     pub terrain: Option<&'a crate::terrain::HeightField>,
@@ -347,40 +347,21 @@ impl Session {
         } else {
             scene
         };
-        if self.world.tick >= u64::MAX - 1
-            || tick != self.world.tick + 1
+        if self.world.checked_end_tick(1) != Ok(tick)
             || !command.valid()
-            || scene.regions.is_some_and(|window| {
-                !window.active(self.region_request(command).0)
-                    || !window.matches(&self.world.obstacles)
-            })
-            || scene.triangles.is_some() != scene.terrain.is_some()
+            || !scene.ready_for(&self.world, self.region_request(command).0)
         {
             return Err(Reject::InvalidData);
         }
         let (input, ladder, dir) = command.direction();
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
-        let item_query = scene.regions.map(|w| w.query(crate::regions::Mask::ITEM));
         let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
-        let world = DropWorld {
-            boxes: movement_query
-                .as_ref()
-                .map_or(&self.world.obstacles as &dyn crate::BoxSource, |q| q),
-            terrain: scene.terrain,
-            triangles: scene.triangles,
-        };
+        let world = scene.geometry(&self.world, movement_query.as_ref());
         if command.respawn && super::respawn_in(&mut self.player, &mut self.life, spawn, world)? {
             self.actor.buttons = Buttons::default();
             self.actor.inventory.clock = Default::default();
         }
-        let items = DropWorld {
-            boxes: item_query.as_ref().map_or(world.boxes, |q| q),
-            ..world
-        };
-        let sight = DropWorld {
-            boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
-            ..world
-        };
+        let sight = scene.geometry(&self.world, aim_query.as_ref());
         let ground_revision = self.actor.ground_revision();
         let mut binding = None;
         let mut inventory = None;
@@ -483,31 +464,28 @@ impl Session {
         let yaw = (f32::from(command.yaw) * 0.01).to_radians();
         let ground = (self.loose.enabled && batch.is_none()).then_some(items::GroundTick {
             bodies: &mut self.loose.bodies,
-            simulator: sim,
-            world: items,
-            regions: scene.regions,
             yaw,
             legacy: None,
             updates: None,
         });
-        let done = Self::advance_player(
+        let done = Self::advance_seat(
             super::PlayerTick {
                 tick,
                 input,
                 ladder,
                 desired: command.stance,
                 direction: dir,
-                world,
-                sight,
-                ladders: scene.ladders,
+                world: &mut self.world,
+                simulator: sim,
+                scene: *scene,
                 attached,
-                regions: scene.regions.is_some(),
             },
             &mut self.player,
             &mut self.life,
             &mut self.gestures,
             Some(self.actor.hands(scene.waters, true)),
             ground,
+            batch.is_none(),
         )?;
         let moved = done.movement;
         let hands = done.hands.expect("session has hands");
@@ -552,6 +530,8 @@ impl Session {
                 if !group.last {
                     return Ok(events);
                 }
+                let item_query = scene.regions.map(|w| w.query(crate::regions::Mask::ITEM));
+                let items = scene.geometry(&self.world, item_query.as_ref());
                 self.loose.bodies.physics.step_in(
                     Some(sim),
                     items,
@@ -571,13 +551,9 @@ impl Session {
                         |_, _, _| {},
                     )?;
                 }
+                scene.finish_world(sim, &mut self.world);
             }
             self.loose.advance();
-        }
-        if let Some(window) = scene.regions {
-            sim.step_active(&mut self.world, window)
-        } else {
-            sim.step(&mut self.world)
         }
         Ok(events)
     }

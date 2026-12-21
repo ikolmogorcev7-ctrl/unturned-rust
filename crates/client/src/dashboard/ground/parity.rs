@@ -9,6 +9,12 @@ use native_engine::{
 };
 use serde_json::json;
 
+fn empty_world() -> World {
+    let mut world = World::demo(42, 0);
+    world.obstacles.clear();
+    world
+}
+
 fn setup(seed: u64, water: Option<u8>, nearby: bool) -> (Scenario, Panel, Session) {
     let eyes = Player::spawn([0.; 3]).eye_height();
     let mut profile = json!({
@@ -32,9 +38,7 @@ fn setup(seed: u64, water: Option<u8>, nearby: bool) -> (Scenario, Panel, Sessio
             "box_colliders":[],"triangle_colliders":[],"ladders":[]});
     }
     let scenario = Scenario::load_detailed(&serde_json::to_vec(&profile).unwrap()).unwrap();
-    let mut world = World::demo(42, 0);
-    world.obstacles.clear();
-    let host = Session::new(world, &scenario).unwrap();
+    let host = Session::new(empty_world(), &scenario).unwrap();
     let mut panel = Panel::with_actor(
         scenario.spawn().unwrap(),
         crate::dashboard::tests::panel().catalog,
@@ -127,6 +131,7 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
         let mut player = Player::spawn([0.; 3]);
         let mut life = Life::default();
         let mut gestures = Default::default();
+        let mut local_world = empty_world();
         let world = DropWorld::default();
         p.initialize_ground(&player, world).unwrap();
         compare(&p, &host);
@@ -207,14 +212,12 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                     forward: 0.,
                 },
                 direction: dir,
-                world,
-                sight: world,
-                ladders: &[],
+                world: &mut local_world,
+                simulator: &sim,
+                scene: Scene::default(),
                 attached: false,
-                regions: false,
             };
             p.advance_player(
-                &sim,
                 input,
                 &mut player,
                 &mut life,
@@ -222,6 +225,7 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                 (f32::from(cmd.yaw) * 0.01).to_radians(),
             )
             .unwrap();
+            assert_eq!(local_world.tick, host.world().tick);
             // The body and receipt exist before any refresh of Nearby.
             compare(&p, &host);
             let eyes = Vec3::from_array(player.position) + Vec3::Y * player.eye_height();
@@ -282,11 +286,11 @@ fn move_local(
     player: &mut Player,
     life: &mut Life,
     gestures: &mut native_engine::gestures::HeldActions,
-    scene: (&Simulator, DropWorld<'_>),
+    scene: (&Simulator, &mut World, DropWorld<'_>),
     tick: u64,
     cmd: Command,
 ) {
-    let (sim, world) = scene;
+    let (sim, local_world, world) = scene;
     let forward = cmd.axes[1];
     let speed = f32::from(forward) * 0.001;
     let input = PlayerTick {
@@ -301,14 +305,16 @@ fn move_local(
             forward: speed,
         },
         direction: Vec3::NEG_Z,
-        world,
-        sight: world,
-        ladders: &[],
+        world: local_world,
+        simulator: sim,
+        scene: Scene {
+            terrain: world.terrain,
+            triangles: world.triangles,
+            ..Default::default()
+        },
         attached: false,
-        regions: false,
     };
     p.advance_player(
-        sim,
         input,
         player,
         life,
@@ -316,6 +322,7 @@ fn move_local(
         (f32::from(cmd.yaw) * 0.01).to_radians(),
     )
     .unwrap();
+    assert_eq!(local_world.tick, tick);
 }
 
 #[test]
@@ -333,6 +340,8 @@ fn startup_places_nearby_before_the_first_movement_or_fall() {
         let spawn = player.position;
         let mut life = Life::default();
         let mut gestures = Default::default();
+        let mut local_world = empty_world();
+        local_world.obstacles = map.boxes.clone();
         // Reproduce the old ordering separately: load left page 8 unbound.
         let (_, mut late, _) = setup(7, Some(2), true);
         assert!(late.ground.as_ref().unwrap().bodies.is_empty());
@@ -353,7 +362,7 @@ fn startup_places_nearby_before_the_first_movement_or_fall() {
                 &mut player,
                 &mut life,
                 &mut gestures,
-                (&sim, world),
+                (&sim, &mut local_world, world),
                 tick,
                 cmd,
             );
@@ -495,6 +504,7 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
     let mut player = Player::spawn([0.; 3]);
     let mut life = Life::default();
     let mut gestures = Default::default();
+    let mut local_world = empty_world();
     let world = DropWorld::default();
     p.initialize_ground(&player, world).unwrap();
     p.set_mode(Mode::Inventory);
@@ -513,7 +523,7 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
             &mut player,
             &mut life,
             &mut gestures,
-            (&sim, world),
+            (&sim, &mut local_world, world),
             tick,
             cmd,
         );
@@ -525,23 +535,29 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
     assert_eq!(revision, p.state.revision());
     assert!(p.state.item(1).is_some());
     p.check_action(1);
-    assert!(p.commit_item_input(1, true, &player, world));
+    let next = local_world.checked_end_tick(1).unwrap();
+    assert_eq!(next, 91);
+    assert!(p.commit_item_input(next, true, &player, world));
     let req = GroundRequest {
         revision: p.state.gameplay_revision(),
         id: 1,
         action: GroundAction::Nearby,
     };
-    let event = host
-        .step(
-            &sim,
-            91,
-            Command {
-                ground: Some(req),
-                ..Default::default()
-            },
-            &Scene::default(),
-        )
-        .unwrap();
+    let command = Command {
+        ground: Some(req),
+        ..Default::default()
+    };
+    let event = host.step(&sim, next, command, &Scene::default()).unwrap();
+    move_local(
+        &mut p,
+        &mut player,
+        &mut life,
+        &mut gestures,
+        (&sim, &mut local_world, world),
+        next,
+        command,
+    );
+    assert_eq!(local_world.tick, host.world().tick);
     assert!(matches!(event.inventory, Some(Err(Reject::InvalidData))));
     assert!(event.pickup.is_none());
     assert_eq!(p.notice, Some(reason(Reject::InvalidData)));
@@ -669,6 +685,7 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
             let run = |draws| {
                 let (_, mut p, _) = setup(7, (!pickup).then_some(2), false);
                 let mut player = Player::spawn([0.; 3]);
+                let mut local_world = empty_world();
                 let world = DropWorld::default();
                 p.initialize_ground(&player, world).unwrap();
                 p.layout = Layout::new([3440, 1440], 1., &p.state);
@@ -700,7 +717,7 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
                     &mut player,
                     &mut Life::default(),
                     &mut Default::default(),
-                    (&sim, world),
+                    (&sim, &mut local_world, world),
                     1,
                     Command::default(),
                 );
@@ -748,19 +765,36 @@ mod carried;
 /// A subsequent frame may never be drawn (minimized window or failed preview).
 #[test]
 fn moving_drop_is_complete_before_presentation_or_nearby_refresh() {
-    let sim = Simulator::new(1).unwrap();
-    let (sc, mut p, mut host) = setup(83, Some(2), false);
+    check_moving_drop(empty_world());
+}
+
+#[test]
+fn loaded_world_matches_serial_and_host_before_presentation() {
+    let mut world = World::demo(42, 65);
+    world.obstacles.clear();
+    world.tick = 137;
+    check_moving_drop(world);
+}
+
+fn check_moving_drop(mut local_world: World) {
+    let sim = Simulator::new(2).unwrap();
+    let (sc, mut p, _) = setup(83, Some(2), false);
+    let mut host = Session::new(local_world.clone(), &sc).unwrap();
+    let mut serial = local_world.clone();
+    let epoch = local_world.tick;
     let mut player = Player::spawn([0.; 3]);
     let mut life = Life::default();
     let mut gestures = Default::default();
+
     let world = DropWorld::default();
     p.initialize_ground(&player, world).unwrap();
     p.set_mode(Mode::Closed);
     let initial = player.position;
     let mut capacity = 0;
-    for tick in 1..=180 {
+    for step in 1..=180 {
+        let tick = epoch + step;
         let mut cmd = Command::default();
-        if tick == 1 {
+        if step == 1 {
             cmd.axes = [0, 1000];
             cmd.ground = Some(GroundRequest {
                 revision: p.state.gameplay_revision(),
@@ -769,9 +803,9 @@ fn moving_drop_is_complete_before_presentation_or_nearby_refresh() {
             });
             p.apply(p.state.revision(), p.quick_transfer(1));
         }
-        assert_eq!(p.commit_item_input(tick, true, &player, world), tick == 1);
+        assert_eq!(p.commit_item_input(tick, true, &player, world), step == 1);
         let remote = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
-        if tick == 1 {
+        if step == 1 {
             assert!(remote.inventory.unwrap().unwrap().sent_to_ground);
         }
         move_local(
@@ -779,15 +813,18 @@ fn moving_drop_is_complete_before_presentation_or_nearby_refresh() {
             &mut player,
             &mut life,
             &mut gestures,
-            (&sim, world),
+            (&sim, &mut local_world, world),
             tick,
             cmd,
         );
+        Simulator::step_serial(&mut serial);
+        assert_eq!(local_world, serial, "offline world at {tick}");
+        assert_eq!(host.world(), &serial, "host world at {tick}");
         assert_eq!(player.position, host.snapshot().position);
         let g = p.ground.as_ref().unwrap();
         assert_eq!(g.bodies.len(), 1, "release missing at tick {tick}");
         let body = g.bodies.get(1).unwrap();
-        if tick == 1 {
+        if step == 1 {
             assert_ne!(player.position, initial);
             // Both drivers use the same phase. Check its release origin independently.
             let (offset, _) =
@@ -806,7 +843,7 @@ fn moving_drop_is_complete_before_presentation_or_nearby_refresh() {
         assert_eq!(p.sounds.events.len(), 1);
         assert_eq!(p.sounds.events[0].cue, Cue::World(body.anchor));
         compare(&p, &host);
-        if matches!(tick, 1 | 60 | 170) {
+        if matches!(step, 1 | 60 | 170) {
             let bytes = serde_json::to_vec(&host.freeze()).unwrap();
             host = serde_json::from_slice::<SessionSave>(&bytes)
                 .unwrap()
