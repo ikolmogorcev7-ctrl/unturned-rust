@@ -1,13 +1,17 @@
 """Import verified local hand curves, with no packaging of game resources in Git."""
 import argparse
 import hashlib
+import json
 import re
 import shutil
 import struct
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from medical import encode, load, read_curves, rotation_delta, save, skeleton
+import bounded_input
+from gameplay_rules import (ANIMATIONS_LIMIT, CLIP_LIMIT, EQUIPMENT_LIMIT, INVENTORY_LIMIT,
+                            PACKED_CLIP_LIMIT, PREVIEW_LIMIT)
+from medical import encode, parse_curves, parse_skeleton, rotation_delta, save
 
 
 # This profile is for the verified locally supplied right-handed rig only.
@@ -16,6 +20,12 @@ GENERATION = "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2"
 RIG_SHA256 = "47cc9e9706b24d287c67e8200ead7772c19869022c486589b66fde3d632a68c2"
 ROLES = ("Equip", "Use", "Aid", "Refill")
 TRACKS = ("Rotation", "Position", "Scale")
+RIG_LIMIT = 8 * 1024**2  # cache::character::MAX_FILE_BYTES
+OVERLAY_LIMIT = 8 * 1024**2
+# Offline text export budgets, separate from the packed runtime limits.
+SOURCE_LIMIT = 8 * 1024**2
+META_LIMIT = 1024**2
+CATALOG_LIMIT = 16 * 1024**2
 
 
 def joints():
@@ -26,19 +36,21 @@ def joints():
             yield path, slot, name == "Hook"
 
 
-def digest(path):
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def unity_text(data):
+    # Match text-mode universal newlines without reopening the verified path.
+    return data.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def source(root, record):
     path = (root / record["path"]).resolve()
-    if not path.is_relative_to(root) or digest(path) != record["sha256"]:
+    meta_path = Path(str(path) + ".meta").resolve()
+    if not path.is_relative_to(root) or not meta_path.is_relative_to(root):
         raise ValueError(f"Unverified source {path}")
-    meta = Path(str(path) + ".meta").read_text(encoding="utf-8-sig")
-    match = re.search(r"^guid: ([a-f0-9]{32})$", meta, re.M)
-    if not match or match[1] != record["guid"]:
+    data = bounded_input.checked(path, record["sha256"], SOURCE_LIMIT)
+    meta = unity_text(bounded_input.read_limited(meta_path, META_LIMIT, "source metadata"))
+    if re.findall(r"^guid: ([a-f0-9]{32})$", meta, re.M) != [record["guid"]]:
         raise ValueError(f"GUID mismatch on {path}")
-    return path
+    return data
 
 
 def single(x):
@@ -87,12 +99,13 @@ def channel(curve, joint, kind, duration):
     return result
 
 
-def pack(nodes, path, clip):
+def pack(nodes, data, clip):
+    path = clip["path"]
     duration = clip["ticks60"]
     if (clip["action"] not in ROLES or clip["fps"] != 30 or clip["events"]
             or not 1 <= duration <= 60000):
         raise ValueError(f"Unsupported clip {path}")
-    curves = read_curves(path, clip["action"], full_path=True)
+    curves = parse_curves(unity_text(data), path, clip["action"], full_path=True)
     if (set(curves) != {(k, p) for p in clip["paths"] for k in TRACKS}
             or round(max(times[-1] for times, _ in curves.values()) * 60) != duration):
         raise ValueError(f"Channel identity or duration mismatch on {path}")
@@ -113,7 +126,7 @@ def pack(nodes, path, clip):
             total += len(keys)
     header = struct.pack("<8s32sIHHI", b"RIGACT01", bytes.fromhex(GENERATION),
                          duration, count, 0, total)
-    if total > 8192 or len(header) + len(payload) > 384 * 1024:
+    if total > 8192 or len(header) + len(payload) > PACKED_CLIP_LIMIT:
         raise ValueError(f"Action budget exceeded on {path}")
     return header + payload
 
@@ -126,8 +139,10 @@ def index(catalog, assets, actions):
         if kind in bindings or guid in seen:
             raise ValueError("Duplicate item identity")
         seen.add(guid)
-        prefab = source(assets, item["animation_source"])
-        table = prefab.read_text(encoding="utf-8").split("  m_Animations:\n", 1)[1]
+        prefab = unity_text(source(assets, item["animation_source"]))
+        _, marker, table = prefab.partition("  m_Animations:\n")
+        if not marker:
+            raise ValueError(f"Missing animation table on {kind}")
         references = re.findall(r"^  - \{fileID: 7400000, guid: (\w+),", table, re.M)
         names = {}
         used = set()
@@ -158,10 +173,9 @@ def index(catalog, assets, actions):
 
 def rebind(kit, profile_name, bindings, target):
     folder = kit/profile_name
-    profile = load(folder/"inventory.json")
-    if digest(folder/"equipment.json") != profile["equipment_sha256"]:
-        raise ValueError(f"Stale equipment in {profile_name}")
-    gear = load(folder/"equipment.json")
+    profile = json.loads(bounded_input.read_limited(folder/"inventory.json", INVENTORY_LIMIT, "inventory"))
+    gear = json.loads(bounded_input.checked(folder/"equipment.json", profile["equipment_sha256"],
+                                            EQUIPMENT_LIMIT))
     replaced, retained = set(), set()
     for model in gear["models"]:
         kind = model["kind"]
@@ -193,17 +207,27 @@ def rebind(kit, profile_name, bindings, target):
     return replaced - retained
 
 
+def copy_others(folder, target, omit):
+    # Replaced root files are written from verified buffers, never copied again.
+    excluded = {folder/name for name in omit}
+    shutil.copytree(folder, target, ignore=lambda src, names: [
+        name for name in names if Path(src)/name in excluded
+    ])
+
+
 def build(kit, assets, catalog, target):
-    preview = load(kit/"player/preview.json")
-    if (preview["generation"] != GENERATION or digest(kit/"player/positions.bin") != RIG_SHA256
-            or preview["animation_set_sha256"] != digest(kit/"player/animations.json")):
-        raise ValueError("Wrong rig generation or unverified animation set")
-    nodes = skeleton(kit/"player/positions.bin")
-    bank = load(kit/"player/animations.json")
+    player = kit/"player"
+    preview = json.loads(bounded_input.read_limited(player/"preview.json", PREVIEW_LIMIT, "preview"))
+    if preview["generation"] != GENERATION:
+        raise ValueError("Wrong rig generation")
+    positions = bounded_input.checked(player/"positions.bin", RIG_SHA256, RIG_LIMIT)
+    nodes = parse_skeleton(positions)
+    bank = json.loads(bounded_input.checked(player/"animations.json", preview["animation_set_sha256"],
+                                            ANIMATIONS_LIMIT))
     actions, files, added, seen = {}, {}, [], set()
+    packed_bytes = 0
     for key, clip in sorted(catalog["clips"].items()):
-        path = source(assets, clip)
-        payload = pack(nodes, path, clip)
+        payload = pack(nodes, source(assets, clip), clip)
         if clip["guid"] in seen:
             raise ValueError("Repeated clip GUID")
         seen.add(clip["guid"])
@@ -216,6 +240,9 @@ def build(kit, assets, catalog, target):
             if files[name] != payload:
                 raise ValueError("Colliding action IDs")
             continue
+        packed_bytes += len(payload)
+        if packed_bytes > OVERLAY_LIMIT:
+            raise ValueError("Total overlay budget exceeded")
         files[name] = payload
         added.append(dict(id=name, sha256=sha,
                           roots=[12, 13, 18], first_person_base="idle", packed=True))
@@ -226,38 +253,50 @@ def build(kit, assets, catalog, target):
         for path in (directory, *directory.rglob("*")):
             if path.is_symlink() or path.is_junction():
                 raise ValueError(f"Linked input in kit {path}")
-    for folder in ("inventory", "normal", "ui"):
-        shutil.copytree(kit/folder, target/folder)
+    for folder in ("inventory", "normal"):
+        copy_others(kit/folder, target/folder, {"inventory.json", "equipment.json"})
+    shutil.copytree(kit/"ui", target/"ui")
     retire = [rebind(kit, folder, bindings, target) for folder in ("inventory", "normal")]
     if retire[0] != retire[1] or not retire[0] <= {a["id"] for a in bank["actions"]}:
         raise ValueError("Inconsistent original actions across profiles")
     bank["actions"] = [a for a in bank["actions"] if a["id"] not in retire[0]] + added
     omit = {f"anim_{name}.json" for name in retire[0]}
-    shutil.copytree(kit/"player", target/"player", ignore=lambda folder, names: omit)
-    for name, payload in files.items():
-        with (target/f"player/anim_{name}.bin").open("xb") as f:
-            f.write(payload)
     overlays = bank["gestures"] + bank["actions"]
     overlays += [a["first_person"] for a in bank["actions"] if "first_person" in a]
     ids = {a["id"] for a in overlays + bank["cycles"]}
     if (len(ids) != len(overlays) + len(bank["cycles"]) or len(overlays) > 112
             or any(not re.fullmatch("[a-z0-9_]{1,48}", name) for name in ids)
-            or len(encode(bank)) > 32*1024):
+            or len(encode(bank)) > ANIMATIONS_LIMIT):
         raise ValueError("Invalid animation IDs, count or index size")
+    # Do not let copytree read retained overlays before their individual limits.
+    overlay_paths = {f"anim_{a['id']}.{'bin' if a.get('packed') else 'json'}": a
+                     for a in overlays}
+    omit.update({"positions.bin", "animations.json", "preview.json"})
+    for name, action in overlay_paths.items():
+        if action["id"] in files and (player/name).exists():
+            raise FileExistsError(f"Generated overlay already exists in kit: {name}")
+    omit.update(overlay_paths)
+    output = target/"player"
+    copy_others(player, output, omit)
+    (output/"positions.bin").write_bytes(positions)
     total = 0
-    for a in overlays:
-        ext = "bin" if a.get("packed") else "json"
-        p = target/"player"/f"anim_{a['id']}.{ext}"
-        if digest(p) != a["sha256"] or p.stat().st_size > (384 if ext == "bin" else 68)*1024:
-            raise ValueError(f"Invalid overlay {p}")
-        total += p.stat().st_size
-    if total > 8*1024*1024:
-        raise ValueError("Total overlay budget exceeded")
+    for name, action in overlay_paths.items():
+        limit = min(PACKED_CLIP_LIMIT if action.get("packed") else CLIP_LIMIT,
+                    OVERLAY_LIMIT - total)
+        payload = files.get(action["id"])
+        if payload is None:
+            payload = bounded_input.checked(player/name, action["sha256"], limit)
+        if len(payload) > limit:
+            raise ValueError("Total overlay budget exceeded")
+        with (output/name).open("xb") as stream:
+            stream.write(payload)
+        total += len(bounded_input.checked(output/name, action["sha256"], limit))
     preview["animation_set_sha256"] = save(target/"player/animations.json", bank)
     save(target/"player/preview.json", preview)
     save(target/"bindings.json", dict(schema=1, generation=GENERATION, items=bindings))
     print("Items", len(bindings), "bound actions", sum(len(b["actions"]) for b in bindings.values()))
-    print("Sources", len(actions), "packed", len(files), "bytes", sum(map(len, files.values())), "largest", max(map(len, files.values())))
+    print("Sources", len(actions), "packed", len(files), "bytes", packed_bytes,
+          "largest", max(map(len, files.values())))
     print("Overlays", len(overlays), "bytes", total, "manifest", preview["animation_set_sha256"])
 
 
@@ -272,7 +311,8 @@ def main():
             parser.error("Choose a fresh output directory outside the inputs")
     with TemporaryDirectory(dir=output.parent) as tmp:
         target = Path(tmp)/"candidate"
-        build(args.kit, args.assets.resolve(), load(args.catalog), target)
+        catalog = json.loads(bounded_input.read_limited(args.catalog, CATALOG_LIMIT, "catalog"))
+        build(args.kit, args.assets.resolve(), catalog, target)
         target.rename(output)
 
 
