@@ -18,10 +18,15 @@ def verify(report, log, frames, pages, budget_mib=None, health_recovery=False):
     timing = report["presentation"]
     require(timing["count"] == frames - 30 and not timing["dropped"],
             "missing frame samples")
-    if report["gpu_timing_requested"]:
-        gpu = report["gpu_render"]
-        require(gpu["count"] == report["gpu_measured_frames"] > 0
-                and not gpu["dropped"], "missing GPU samples")
+    requested = report["gpu_timing_requested"]
+    active = report["gpu_timing_active"]
+    require(requested is True or requested is False, "invalid GPU timing request")
+    require(active is requested, "requested GPU timer unavailable" if requested
+            else "unexpected GPU timer")
+    gpu = report["gpu_render"]
+    expected = frames - 30 if active else 0
+    require(gpu["count"] == report["gpu_measured_frames"] == expected
+            and gpu["dropped"] == 0, "incomplete or unexpected GPU samples")
     memory = report["gpu_after_shutdown"]
     for usage in [memory["total"], *(heap["usage"] for heap in memory["heaps"])]:
         require(usage["current_bytes"] == usage["current_count"] == 0,

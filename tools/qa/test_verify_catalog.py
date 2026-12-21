@@ -18,8 +18,8 @@ class CatalogReport(unittest.TestCase):
             presented_frames=90, validation_enabled=True, validation_errors=0,
             validation_warnings=0, input_overflows=0, cleanup_device_losses=0,
             presentation=dict(count=60, dropped=0, p99_ms=2.1),
-            gpu_timing_requested=True, gpu_measured_frames=58,
-            gpu_render=dict(count=58, dropped=0), process_memory={},
+            gpu_timing_requested=True, gpu_timing_active=True, gpu_measured_frames=60,
+            gpu_render=dict(count=60, dropped=0), process_memory={},
             gpu_after_shutdown=dict(total=self.usage, total_limit=2**20,
                                     heaps=[dict(usage=self.heap)]))
 
@@ -38,6 +38,19 @@ class CatalogReport(unittest.TestCase):
                     SUMMARY.replace("scratch_peak=512", "scratch_peak=10485761")):
             with self.assertRaises(ValueError):
                 verify(self.report, log, 90, 2)
+
+    def test_gpu_timing_requires_a_complete_and_consistent_series(self):
+        for requested, active, count, measured in (
+                (True, True, 58, 58), (True, True, 1, 1), (True, True, 60, 59),
+                (True, False, 60, 60), (True, False, 0, 0), (False, True, 60, 60),
+                (False, False, 1, 1), (False, False, 0, 1), (False, False, 1, 0)):
+            self.report.update(gpu_timing_requested=requested, gpu_timing_active=active,
+                               gpu_measured_frames=measured, gpu_render=dict(count=count, dropped=0))
+            with self.subTest(requested=requested, active=active, count=count, measured=measured):
+                with self.assertRaises(ValueError):
+                    verify(self.report, SUMMARY, 90, 2)
+        self.report.update(gpu_measured_frames=0, gpu_render=dict(count=0, dropped=0))
+        verify(self.report, SUMMARY, 90, 2)
 
     def test_shutdown_and_sampling(self):
         for row, key, value in ((self.report, "validation_enabled", False),

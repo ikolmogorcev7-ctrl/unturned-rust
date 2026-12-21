@@ -84,6 +84,78 @@ fn run_child(path: &Path, args: &[OsString]) -> Result<i32, String> {
     }
 }
 
+// Only --version is bounded. An interactive game owns its own lifetime.
+const PROBE_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(4);
+const PROBE_LIMIT: u64 = 4096;
+
+fn probe_response(child: &mut std::process::Child) -> Result<Vec<u8>, String> {
+    use std::{
+        io::Read,
+        sync::mpsc,
+        thread,
+        time::{Duration, Instant},
+    };
+    let deadline = Instant::now() + PROBE_TIMEOUT;
+    // Read both pipes concurrently. A full stderr pipe must not keep stdout
+    // open indefinitely. Each reader reports at EOF or the first excess byte.
+    let (tx, rx) = mpsc::channel();
+    let pipes: [Box<dyn Read + Send>; 2] = [
+        Box::new(child.stdout.take().expect("piped stdout")),
+        Box::new(child.stderr.take().expect("piped stderr")),
+    ];
+    for (i, pipe) in pipes.into_iter().enumerate() {
+        let sender = tx.clone();
+        thread::Builder::new()
+            .spawn(move || {
+                let mut buf = Vec::new();
+                let result = pipe
+                    .take(PROBE_LIMIT + 1)
+                    .read_to_end(&mut buf)
+                    .map(|_| (i, buf));
+                let _ = sender.send(result);
+            })
+            .map_err(|e| format!("Cannot start version check reader: {e}"))?;
+    }
+    drop(tx);
+    let remaining = || {
+        deadline
+            .checked_duration_since(Instant::now())
+            .ok_or("Client version check timed out")
+    };
+    let mut stdout = Vec::new();
+    for _ in 0..2 {
+        let (i, bytes) = rx
+            .recv_timeout(remaining()?)
+            .map_err(|err| match err {
+                mpsc::RecvTimeoutError::Timeout => "Client version check timed out",
+                mpsc::RecvTimeoutError::Disconnected => "Client version check reader stopped",
+            })?
+            .map_err(|e| format!("Cannot read client version: {e}"))?;
+        if bytes.len() as u64 > PROBE_LIMIT {
+            return Err(format!(
+                "Client version response too large (limit {PROBE_LIMIT} bytes per stream)"
+            ));
+        }
+        if i == 0 {
+            stdout = bytes;
+        }
+    }
+    // A client can close both pipes before exiting.
+    loop {
+        if let Some(status) = child
+            .try_wait()
+            .map_err(|e| format!("Cannot wait for client version: {e}"))?
+        {
+            return if status.success() {
+                Ok(stdout)
+            } else {
+                Err(format!("Client version check failed ({status})"))
+            };
+        }
+        thread::sleep(remaining()?.min(Duration::from_millis(5)));
+    }
+}
+
 fn probe_client(path: &Path) -> Result<(), String> {
     if !path.is_file() {
         return Err(format!(
@@ -91,13 +163,22 @@ fn probe_client(path: &Path) -> Result<(), String> {
             path.display()
         ));
     }
-    let out = Command::new(path)
+    use std::process::Stdio;
+    let mut child = Command::new(path)
         .arg("--version")
-        .output()
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
         .map_err(|e| format!("Cannot check {}: {e}", path.display()))?;
+    let out = probe_response(&mut child).inspect_err(|_| {
+        // Always reap the probe, including overflow and read failures.
+        let _ = child.kill();
+        let _ = child.wait();
+    })?;
     let expected = concat!("native-client ", env!("CARGO_PKG_VERSION"));
-    let line = std::str::from_utf8(&out.stdout).map_err(|_| "Invalid client version encoding")?;
-    if !out.status.success() || line.trim_end_matches(['\r', '\n']) != expected {
+    let line = std::str::from_utf8(&out).map_err(|_| "Invalid client version encoding")?;
+    if line.trim_end_matches(['\r', '\n']) != expected {
         return Err(format!(
             "Expected {expected} at {}, got incompatible version response",
             path.display()

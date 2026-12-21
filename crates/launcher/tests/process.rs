@@ -16,6 +16,13 @@ fn stub_client() -> &'static Path {
                     if let Some(marker) = std::env::var_os("NATIVE_TEST_PROBE") {
                         std::fs::File::create_new(marker).expect("duplicate version probe");
                     }
+                    if let Ok(mode)=std::env::var("NATIVE_TEST_MODE") {
+                        use std::io::Write;
+                        let noise=[b'x';65536];
+                        if mode=="stdout" || mode=="both" { let _=std::io::stdout().write_all(&noise); }
+                        if mode=="stderr" || mode=="both" { let _=std::io::stderr().write_all(&noise); }
+                        if mode=="sleep" {std::thread::sleep(std::time::Duration::from_secs(12));}
+                    }
                     println!("{}",std::env::var("NATIVE_TEST_REPLY").unwrap_or_else(|_|env!("EXPECTED_CLIENT").into()));
                     return
                 }
@@ -56,6 +63,7 @@ fn stub_client() -> &'static Path {
 fn launcher() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_native-launcher"));
     command
+        .env_remove("NATIVE_TEST_MODE")
         .env_remove("NATIVE_TEST_EXIT")
         .env_remove("NATIVE_TEST_PROBE")
         .env_remove("NATIVE_TEST_REPLY");
@@ -204,6 +212,7 @@ fn installed_launcher_finds_client_next_to_it_regardless_of_working_directory() 
     )
     .unwrap();
     let output = Command::new(launcher_path)
+        .env_remove("NATIVE_TEST_MODE")
         .env_remove("NATIVE_TEST_EXIT")
         .env_remove("NATIVE_TEST_PROBE")
         .env_remove("NATIVE_TEST_REPLY")
@@ -377,6 +386,38 @@ fn all_modes_reject_an_incompatible_client_before_forwarding_arguments() {
             assert!(String::from_utf8_lossy(&out.stderr).contains("incompatible version"));
             assert!(!String::from_utf8_lossy(&out.stdout).contains("ARG:"));
         }
+    }
+}
+
+#[test]
+fn hung_and_oversized_probes_never_launch_the_client() {
+    for (command, mode, reason) in [
+        (None, "stdout", "too large"),
+        (Some("play"), "stderr", "too large"),
+        (Some("smoke"), "both", "too large"),
+        (Some("doctor"), "sleep", "timed out"),
+    ] {
+        let d = tempfile::tempdir().unwrap();
+        let marker = d.path().join("probe");
+        let client = stub_client();
+        let start = std::time::Instant::now();
+        let out = launcher()
+            .arg("--client")
+            .arg(client)
+            .args(command)
+            .env("NATIVE_TEST_PROBE", &marker)
+            .env("NATIVE_TEST_MODE", mode)
+            .output()
+            .unwrap();
+        assert!(start.elapsed() < std::time::Duration::from_secs(8));
+        assert!(marker.is_file());
+        assert!(!out.status.success());
+        assert!(
+            String::from_utf8_lossy(&out.stderr).contains(reason),
+            "{mode}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        assert!(!String::from_utf8_lossy(&out.stdout).contains("ARG:"));
     }
 }
 

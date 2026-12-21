@@ -436,6 +436,7 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
     }
     match native_dat::parse_report(source) {
         Ok(parsed) => {
+            record.diagnostics = parsed.diagnostics.iter().map(ToString::to_string).collect();
             record.nodes = parsed.document.node_count();
             let root = &parsed.document.root;
             let metadata = root.get("Metadata").and_then(native_dat::Value::as_object);
@@ -445,6 +446,15 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
                         && m.get_str("GUID").is_some_and(|s| !s.is_empty())
                 })
             {
+                // A recovered duplicate can replace a required field with a
+                // flag. Keep the parser diagnostic, never fall back to a
+                // different identity for this damaged SDK record.
+                if !record.diagnostics.is_empty()
+                    && metadata.is_some_and(|m| m.get("Type").is_some() && m.get("GUID").is_some())
+                {
+                    record.status = "parsed_with_diagnostics";
+                    return record;
+                }
                 record.status = "skipped_unsupported_asset";
                 record.diagnostics.push("Unrecognized .asset: expected SDK Metadata with Type and GUID; no Unity loading attempted".into());
                 return record;
@@ -463,7 +473,6 @@ fn inspect_file(path: &Path, root: &Path) -> Record {
                 .map(str::to_owned);
             record.id = asset.get_str("ID").map(str::to_owned);
             record.name = asset.get_str("Name").map(str::to_owned);
-            record.diagnostics = parsed.diagnostics.iter().map(ToString::to_string).collect();
             record.canonical_guid = record.guid.as_deref().and_then(source::canonical_guid);
             record.identity_status = if record.canonical_guid.is_some() {
                 "guid"

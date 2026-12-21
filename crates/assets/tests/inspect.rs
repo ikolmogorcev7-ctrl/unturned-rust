@@ -538,3 +538,35 @@ fn maximum_supported_nesting_can_be_dumped_by_the_real_process() {
     assert_eq!(tree.matches("\"kind\": \"list\"").count(), 128);
     assert!(tree.contains("\"diagnostics\": []"));
 }
+
+#[test]
+fn damaged_metadata_keeps_parser_diagnostics_without_granting_identity() {
+    let dir = tempfile::tempdir().unwrap();
+    let run = |workers: &str| {
+        tool()
+            .arg("inspect")
+            .arg(dir.path())
+            .args(["--strict", "--workers", workers])
+            .output()
+            .unwrap()
+    };
+    fs::write(dir.path().join("unity.asset"), "%YAML 1.1\n--- !u!21\n").unwrap();
+    fs::write(dir.path().join("unknown.asset"), "Name Unknown\n").unwrap();
+    assert!(run("1").status.success());
+    fs::write(dir.path().join("sdk.asset"),"Metadata\n{\nGUID 0123456789abcdef0123456789abcdef\nguid\nType Test\n}\nAsset\n{\nID 42\n}\n").unwrap();
+    let first = run("1");
+    assert_eq!(first.status.code(), Some(1));
+    let report = json(&first);
+    assert_eq!(report, json(&run("4")));
+    assert_eq!(report["skipped_unsupported_asset"], 2);
+    assert_eq!(report["with_diagnostics"], 1);
+    let sdk = &report["records"][0];
+    assert!(
+        sdk["diagnostics"]
+            .to_string()
+            .to_lowercase()
+            .contains("duplicate"),
+        "{sdk}"
+    );
+    assert!(sdk["canonical_guid"].is_null() && sdk["guid"].is_null());
+}
