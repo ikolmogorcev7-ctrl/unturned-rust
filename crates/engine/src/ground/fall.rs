@@ -32,14 +32,16 @@ impl Shape {
             * Quat::from_rotation_x(-jitter(x))
             * Quat::from_rotation_y(-jitter(x >> 32)))
         .normalize();
-        Fall {
+        let mut fall = Fall {
             anchor,
             center: anchor + Vec3::Y * 0.75 + turn * (self.center - self.pivot),
             turn,
             velocity: Vec3::ZERO,
             spin: Vec3::ZERO,
             quiet: 0,
-        }
+        };
+        fall.constrain_horizontal(self, true);
+        fall
     }
 
     /// Uniform box of unit mass, inertia about the authored collider centre.
@@ -57,6 +59,103 @@ pub(super) enum Phase {
 }
 
 impl Fall {
+    // A region can load later. An out-of-world cell never will. Constrain
+    // the whole translation so that the base, interaction pivot and physical
+    // centre stay addressable even when the collider rotates about an offset.
+    pub(super) fn constrain_horizontal(&mut self, shape: Shape, initial: bool) {
+        let base = -(self.turn * shape.center);
+        let pivot = base + self.turn * shape.pivot;
+        for axis in [0, 2] {
+            let limit = crate::POSITION_LIMITS[axis];
+            let min = -limit - base[axis].min(pivot[axis]).min(0.);
+            let max = limit - base[axis].max(pivot[axis]).max(0.);
+            let old = self.center[axis];
+            if min > max || !old.is_finite() {
+                continue;
+            }
+            if old < min || old > max {
+                self.center[axis] = old.clamp(min, max);
+                if initial {
+                    self.anchor[axis] += self.center[axis] - old;
+                }
+                if (old > max && self.velocity[axis] > 0.)
+                    || (old < min && self.velocity[axis] < 0.)
+                {
+                    self.velocity[axis] = 0.;
+                }
+            }
+        }
+    }
+
+    // A parked v3 body never gets another physics tick. Wake only the
+    // old lower-limit marker near a missing terrain edge, then check support
+    // when the relevant window becomes available.
+    pub(super) fn parked_off_edge(
+        &self,
+        shape: Shape,
+        terrain: &crate::terrain::HeightField,
+    ) -> bool {
+        let marker = -crate::POSITION_LIMITS[1] + self.extent_y(shape);
+        (self.center.y - marker).abs() <= 0.0001
+            && self.velocity == Vec3::ZERO
+            && self.spin == Vec3::ZERO
+            && self.outside_release(terrain.bounds())
+    }
+
+    fn outside_release(&self, (lo, hi): ([f32; 2], [f32; 2])) -> bool {
+        let inside = |p: Vec3| (lo[0]..=hi[0]).contains(&p.x) && (lo[1]..=hi[1]).contains(&p.z);
+        let dx = self.anchor.x.clamp(lo[0], hi[0]) - self.anchor.x;
+        let dz = self.anchor.z.clamp(lo[1], hi[1]) - self.anchor.z;
+        !inside(self.anchor) && !inside(self.center) && dx * dx + dz * dz <= 4.
+    }
+
+    // A v3 drop made at a map edge could have both its anchor and its
+    // centre outside the height field. Only repair the narrow release band.
+    // Wait for the loaded window and preserve support on authored geometry.
+    fn release_bounds(
+        &mut self,
+        shape: Shape,
+        world: DropWorld<'_>,
+    ) -> Option<([f32; 2], [f32; 2])> {
+        let terrain = world.terrain?;
+        let (lo, hi) = terrain.bounds();
+        let inside = |p: Vec3| (lo[0]..=hi[0]).contains(&p.x) && (lo[1]..=hi[1]).contains(&p.z);
+        if !inside(self.anchor) {
+            if self.quiet != 0 || !self.outside_release((lo, hi)) {
+                return None;
+            }
+            let depth = (self.center.y + crate::POSITION_LIMITS[1]).max(0.1);
+            let radius = f64::from(shape.half.min_element().min(0.1));
+            if super::sphere_distance(
+                self.center,
+                -Vec3::Y,
+                depth,
+                world.boxes,
+                world.triangles,
+                None,
+                radius,
+            ) < depth
+            {
+                return None;
+            }
+            for (i, axis) in [0, 2].into_iter().enumerate() {
+                let inset = 0.1_f32.min((hi[i] - lo[i]) * 0.25);
+                let old = self.anchor[axis];
+                self.anchor[axis] = old.clamp(lo[i] + inset, hi[i] - inset);
+                self.center[axis] += self.anchor[axis] - old;
+            }
+            if let Some(y) = terrain.height_at(self.anchor.x, self.anchor.z) {
+                let bottom = y + self.extent_y(shape);
+                if self.center.y < bottom {
+                    self.center.y = bottom;
+                    self.velocity = Vec3::ZERO;
+                    self.spin = Vec3::ZERO;
+                }
+            }
+        }
+        Some((lo, hi))
+    }
+
     fn slow(&self) -> bool {
         self.velocity.length_squared() < 0.012_f32.powi(2)
             && self.spin.length_squared() < 0.035_f32.powi(2)
@@ -115,6 +214,7 @@ impl Fall {
         if self.quiet >= QUIET_TICKS {
             return true;
         }
+        let bounds = self.release_bounds(shape, world);
         // The implicit floor exists only in a standalone scene without terrain.
         // Recover an old falling record that already passed through it. Beyond
         // the lowest possible terrain, park escaped bodies at the world bound.
@@ -153,6 +253,19 @@ impl Fall {
             self.velocity *= 1. - 0.5 * dt;
             self.spin = self.spin.clamp_length_max(MAX_SPIN) * (1. - 0.1 * dt);
             self.center += self.velocity * dt;
+            if let Some((lo, hi)) = bounds {
+                for (i, axis) in [0, 2].into_iter().enumerate() {
+                    let inset = thickness.min(0.1).min((hi[i] - lo[i]) * 0.25);
+                    let p = self.center[axis];
+                    let next = p.clamp(lo[i] + inset, hi[i] - inset);
+                    if p != next {
+                        self.center[axis] = next;
+                        if self.velocity[axis] * (p - next) > 0. {
+                            self.velocity[axis] = 0.;
+                        }
+                    }
+                }
+            }
             self.turn = (Quat::from_scaled_axis(self.spin * dt) * self.turn).normalize();
             let frame = Mat3::from_quat(self.turn * shape.orientation);
             let mut contacts = world.contacts_with_floor(self.center, frame, shape.half, flat);
@@ -182,6 +295,7 @@ impl Fall {
             }
             supported |= points.iter().any(|p| p.impulse.y > 0.);
         }
+        self.constrain_horizontal(shape, false);
         let quiet = supported && self.slow();
         self.quiet = if quiet { self.quiet + 1 } else { 0 };
         self.quiet >= QUIET_TICKS

@@ -428,6 +428,206 @@ mod tests {
         profile
     }
 
+    #[test]
+    fn v3_gestures_require_a_resolved_hold_and_free_hands() {
+        use serde_json::json;
+        let mut profile = flask_profile();
+        profile["gestures"] =
+            json!([{"id":"wave"},{"id":"hold","hold":{}},{"id":"sit","hold":{"stance":"crouch"}}]);
+        let rules = serde_json::to_vec(&profile).unwrap();
+        let sim = Simulator::new(1).unwrap();
+        let mut game = open(None, false, &rules, &sim, None).unwrap().0;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("slot");
+        let restore = |value| {
+            write_checked(
+                &path,
+                Image {
+                    schema: 3,
+                    rules: Sha256::digest(&rules).into(),
+                    regions: None,
+                    state: serde_json::from_value(value).unwrap(),
+                },
+            );
+            open(Some(&path), true, &rules, &sim, None)
+        };
+        game.step(
+            &sim,
+            1,
+            Command {
+                gesture: Some(native_engine::gestures::Command::Select(1)),
+                ..Default::default()
+            },
+            &Scene::default(),
+        )
+        .unwrap();
+        let state = serde_json::to_value(game.freeze()).unwrap();
+        assert_eq!(
+            restore(state.clone()).unwrap().0.snapshot().gesture,
+            Some(1)
+        );
+        for (path, value) in [
+            ("/gestures/active/0", json!(0)),
+            ("/gestures/active/0", json!(2)),
+            ("/gestures/active/0", json!(3)),
+            ("/gestures/active/1/1", json!("prone")),
+            ("/gestures/active/1/0", json!("Climb")),
+            ("/gestures/command", json!({"select":1})),
+            ("/gestures/command", json!({"select":3})),
+            ("/gestures/pending", json!(0)),
+            ("/gestures/pending", json!(2)),
+            ("/life/stats/health", json!(0)),
+        ] {
+            let mut bad = state.clone();
+            *bad.pointer_mut(path).unwrap() = value;
+            assert!(restore(bad).is_err(), "{path}");
+        }
+        game.step(
+            &sim,
+            2,
+            Command {
+                slot: Some(3),
+                ..Default::default()
+            },
+            &Scene::default(),
+        )
+        .unwrap();
+        let mut drawn = serde_json::to_value(game.freeze()).unwrap();
+        restore(drawn.clone()).unwrap();
+        drawn["gestures"] = state["gestures"].clone();
+        assert!(restore(drawn).is_err());
+    }
+
+    #[test]
+    fn v3_selection_matches_the_hand_and_release_at_each_save_boundary() {
+        use serde_json::json;
+        let rules = serde_json::to_vec(&flask_profile()).unwrap();
+        let sim = Simulator::new(1).unwrap();
+        let mut game = open(None, false, &rules, &sim, None).unwrap().0;
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("slot");
+        let restore = |value| {
+            write_checked(
+                &path,
+                Image {
+                    schema: 3,
+                    rules: Sha256::digest(&rules).into(),
+                    regions: None,
+                    state: serde_json::from_value(value).unwrap(),
+                },
+            );
+            open(Some(&path), true, &rules, &sim, None)
+        };
+        for t in 0..=45 {
+            if t > 0 {
+                let cmd = Command {
+                    slot: matches!(t, 1 | 31 | 32).then_some(3),
+                    ..Default::default()
+                };
+                game.step(&sim, t, cmd, &Scene::default()).unwrap();
+            }
+            let state = serde_json::to_value(game.freeze()).unwrap();
+            assert_eq!(
+                serde_json::to_value(restore(state.clone()).unwrap().0.freeze()).unwrap(),
+                state
+            );
+            if t == 1 {
+                let mut climbing = state.clone();
+                climbing["kit"]["climbing"] = json!(true);
+                assert!(restore(climbing).is_err());
+            }
+            if t == 30 {
+                let mut missing = state.clone();
+                missing["kit"]["in_hand"] = json!(null);
+                assert!(restore(missing).is_err());
+                let mut stuck = state.clone();
+                stuck["kit"]["quick"]["selected"] = json!(null);
+                stuck["kit"]["selection"]["applied"][1] = json!(null);
+                assert!(restore(stuck).is_err());
+            }
+            if (30..=43).contains(&t) {
+                let changing = (31..43).contains(&t);
+                assert_eq!(state["kit"]["changing"], changing);
+                for (field, v) in [
+                    ("changing", json!(!changing)),
+                    ("selection", json!({"applied":[1,2],"releasing":null})),
+                    ("selection", json!({"applied":null,"releasing":null})),
+                    ("selection", json!({"applied":[0,2],"releasing":t+1})),
+                ] {
+                    let mut bad = state.clone();
+                    bad["kit"][field] = v;
+                    assert!(restore(bad).is_err(), "{field} at {t}");
+                }
+            }
+        }
+        let scenario = Scenario::load(&rules).unwrap();
+        let mut world = World::demo(7, 0);
+        world.tick = 650;
+        let fresh = Session::new(world, &scenario).unwrap();
+        restore(serde_json::to_value(fresh.freeze()).unwrap()).unwrap();
+    }
+
+    #[test]
+    fn wire_keeps_flask_contents_through_a_second_players_pickup_and_drop() {
+        use crate::protocol::{DATAGRAM, State};
+        use native_engine::{
+            ground::{GroundAction, GroundRequest},
+            simulation::{BindingAck, Roster},
+        };
+        use serde_json::json;
+        let sim = Simulator::new(1).unwrap();
+        for water in 0..=3 {
+            let mut profile = flask_profile();
+            profile["catalog"][0]["ground"] =
+                json!({"half":[0.18,0.18,0.18],"center":[0,0.18,0],"height":0.18,"pivot":[0,0,0]});
+            profile["items"][0]["water"] = json!(water);
+            let rules = Scenario::load(&serde_json::to_vec(&profile).unwrap()).unwrap();
+            let mut game = Roster::new(World::demo(7, 0), &rules, 2).unwrap();
+            for (tick, seat, action) in [
+                (1, 0, GroundAction::Drop),
+                (2, 1, GroundAction::Nearby),
+                (3, 1, GroundAction::Drop),
+            ] {
+                let mut input = [Command::default(); 2];
+                input[seat].ground = Some(GroundRequest {
+                    id: 2,
+                    revision: game.snapshot(seat).unwrap().revision,
+                    action,
+                });
+                game.step(&sim, tick, &input).unwrap();
+                let mut snap = game.snapshot(seat).unwrap();
+                assert_eq!(
+                    snap.ground.as_ref().unwrap().last_request,
+                    Some((tick, 2, true))
+                );
+                if tick == 2 {
+                    assert_eq!(snap.ground.unwrap().change, Some((2, None)));
+                    continue;
+                }
+                for target in [seat, 1 - seat] {
+                    snap = game.snapshot(target).unwrap();
+                    snap.binding = Some(BindingAck(
+                        u64::MAX,
+                        7,
+                        Some(u32::MAX),
+                        Some(native_engine::inventory::Reject::UnknownItem),
+                    ));
+                    let mut bytes = [0; DATAGRAM];
+                    let n = State::encode(&snap, &mut bytes).unwrap();
+                    assert!(n <= 1200);
+                    let doc: serde_json::Value = serde_json::from_slice(&bytes[..n]).unwrap();
+                    let ground = &doc["snapshot"]["ground"];
+                    for item in [&ground["sample"], &ground["change"][1]] {
+                        assert_eq!(item["id"], 2);
+                        assert_eq!(item["water"], water);
+                        assert_eq!(item["quality"], 100);
+                        assert_eq!(item["fill_percent"], 100);
+                    }
+                }
+            }
+        }
+    }
+
     // Emulate the early v3 writer, which sampled both buttons before the
     // item was removed and left them queued until the next equipment frame.
     #[test]
@@ -591,14 +791,32 @@ mod tests {
             original.actor().state.item(2).unwrap().water,
             WaterKind::Empty
         );
-        let mut resumed = cycle(&original, &[("/session/state/kit/items/0/water", 2)]);
+        let duration = native_engine::life::Life::use_frames(138);
+        let deadline = "/session/state/kit/using/finish_frame";
+        let mut resumed = cycle(
+            &original,
+            &[
+                ("/session/state/kit/items/0/water", 2),
+                (deadline, 8),
+                (deadline, duration + 1),
+                (deadline, duration + 6),
+            ],
+        );
+        let mut late = false;
         let mut finishes = 0;
         for t in 36..=220 {
+            if !late
+                && serde_json::to_value(resumed.freeze()).unwrap()["life"]["frame"] == duration + 6
+            {
+                resumed = cycle(&resumed, &[]);
+                late = true;
+            }
             let event = resumed.step(&sim, t, Command::default(), &scene).unwrap();
             finishes += usize::from(matches!(event.outcome, Outcome::Finished));
             original.step(&sim, t, Command::default(), &scene).unwrap();
             assert_eq!(resumed.snapshot(), original.snapshot());
         }
+        assert!(late);
         assert_eq!(finishes, 1);
         assert_eq!(
             resumed.actor().state.item(2).unwrap().water,

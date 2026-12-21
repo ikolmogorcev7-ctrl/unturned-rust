@@ -292,3 +292,49 @@ fn legacy_falls_recover_only_on_the_implicit_floor_and_stop_below_the_world() {
     assert!(free.valid_phase(shape, Phase::Sleeping, true));
     assert!(free.center.y >= -crate::POSITION_LIMITS[1]);
 }
+
+#[test]
+fn sideways_flight_keeps_base_pivot_and_centre_in_the_world() {
+    let shape = canister();
+    for axis in [0, 2] {
+        for sign in [-1., 1.] {
+            let mut f = shape.spawn(2, Vec3::Y * 3., 0., 1);
+            f.center[axis] = 4095.5 * sign;
+            f.velocity[axis] = 100. * sign;
+            f.spin = Vec3::Y * 2.;
+            for _ in 0..30 {
+                f.step(shape, DropWorld::default());
+                let b = f.body(2, shape);
+                for p in [b.center, b.base, b.pivot] {
+                    assert!(crate::RegionCoordinate::checked(p.to_array()).is_some());
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn separate_platform_outside_a_heightfield_still_supports_an_older_drop() {
+    let terrain = HeightField::new([0., 0.], 1., [3, 3], vec![0.; 9]).unwrap();
+    let boxes = [Aabb {
+        min: [2.01, -1., 0.],
+        max: [3., 0., 2.],
+    }];
+    let world = DropWorld {
+        terrain: Some(&terrain),
+        boxes: &boxes,
+        triangles: None,
+    };
+    let shape = Shape {
+        half: Vec3::splat(0.05),
+        center: Vec3::ZERO,
+        pivot: Vec3::ZERO,
+        height: 0.05,
+        orientation: Quat::IDENTITY,
+    };
+    let anchor = Vec3::new(2.4, 0., 1.);
+    let mut f = shape.spawn(2, anchor, 0., 1);
+    let at = rest(&mut f, shape, world);
+    assert_eq!(at.anchor, anchor);
+    assert!(at.base.x > 2.1 && at.base.y.abs() < 0.2);
+}

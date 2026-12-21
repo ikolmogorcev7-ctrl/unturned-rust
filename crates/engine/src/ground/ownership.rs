@@ -278,6 +278,25 @@ impl DropWorld<'_> {
             );
             above += dir * (distance - clearance).clamp(0., offset.length());
         }
+        // A release from the playable heightfield must still have terrain
+        // under it. Shorten the same swept segment, never slide past a wall.
+        if let Some(terrain) = self.terrain {
+            let (lo, hi) = terrain.bounds();
+            let delta = above - start;
+            let mut fraction = 1.0_f32;
+            for (i, axis) in [0, 2].into_iter().enumerate() {
+                let v = delta[axis];
+                let bound = if v > 0. {
+                    hi[i] - clearance
+                } else {
+                    lo[i] + clearance
+                };
+                if v != 0. {
+                    fraction = fraction.min(((bound - start[axis]) / v).max(0.));
+                }
+            }
+            above = start + delta * fraction;
+        }
         // Keep the sphere of the original downward query. Remove its radius
         // and the collision query's 2 mm skin from the resting height.
         let depth = (above.y + 1024.).clamp(0.1, 2048.);

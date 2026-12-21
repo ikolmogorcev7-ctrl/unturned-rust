@@ -304,6 +304,17 @@ impl Life {
         u64::try_from(at_draw / u128::from(INPUT_STEP)).ok()
     }
 
+    /// Return the tick that crossed this input boundary in the current
+    /// life. The remainder matters because input periods alternate 4/5 ticks.
+    pub(crate) fn input_tick(&self, tick: u64, frame: u64) -> Option<u64> {
+        if frame == 0 || !self.alive() {
+            return None;
+        }
+        let elapsed = u128::from(self.frame.checked_sub(frame)?) * u128::from(INPUT_STEP)
+            + u128::from(self.phase);
+        tick.checked_sub(u64::try_from(elapsed / u128::from(NATIVE_STEP)).ok()?)
+    }
+
     /// PlayerEquipment.cs 269–275, 1647–1649. The next input may start a
     /// use once at least this many input periods have elapsed since Equip.
     pub fn equip_frames(ticks: u32) -> u64 {

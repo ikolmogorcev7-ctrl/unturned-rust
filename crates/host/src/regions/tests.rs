@@ -202,7 +202,7 @@ fn initial_nearby_waits_for_item_support_before_first_snapshot_and_survives_relo
     profile["catalog"][0]["ground"] =
         json!({"half":[0.02,0.02,0.02],"center":[0,0,0],"height":0.02,"pivot":[0,0,0]});
     let rules = serde_json::to_vec(&profile).unwrap();
-    for mask in [Mask::ITEM, Mask::PLAYER] {
+    for mask in [Mask::ITEM, Mask::BODY, Mask::AIM, Mask::PLAYER] {
         let root = tempfile::tempdir().unwrap();
         let key = Key { x: 32, y: 32 };
         let area = Region {
@@ -233,8 +233,12 @@ fn initial_nearby_waits_for_item_support_before_first_snapshot_and_survives_relo
             .unwrap(),
         )
         .unwrap();
-        let (mut original, mut stream) =
-            session_save::open(None, false, &rules, &sim, Some(&index)).unwrap();
+        let result = session_save::open(None, false, &rules, &sim, Some(&index));
+        if mask == Mask::PLAYER {
+            assert!(result.is_err());
+            continue;
+        }
+        let (mut original, mut stream) = result.unwrap();
         let y = |game: &Session| game.snapshot().ground.unwrap().sample.unwrap().base[1];
         let first = y(&original);
         assert_eq!(first > 5.5, mask == Mask::ITEM, "{first}");
@@ -276,13 +280,12 @@ fn initial_nearby_waits_for_item_support_before_first_snapshot_and_survives_relo
             ..Default::default()
         };
         let frame = scene(second.as_mut(), &resumed, pick).unwrap();
-        assert!(
-            resumed
-                .step(&sim, 91, pick, &frame)
-                .unwrap()
-                .inventory
-                .unwrap()
-                .is_ok()
-        );
+        let taken = resumed
+            .step(&sim, 91, pick, &frame)
+            .unwrap()
+            .inventory
+            .unwrap();
+        // An AIM-only slab admits the player but occludes the drop below it.
+        assert_eq!(taken.is_ok(), mask != Mask::AIM);
     }
 }

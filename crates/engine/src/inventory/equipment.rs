@@ -19,11 +19,32 @@ pub enum Change {
 }
 
 impl Selection {
-    pub(crate) fn valid_at(&self, tick: u64, revision: u64) -> bool {
-        self.applied.is_none_or(|(r, _)| r <= revision)
-            && self
-                .releasing
-                .is_none_or(|start| start <= tick && tick - start < RELEASE_TICKS)
+    /// The held ID is the last application, even if the request changed
+    /// again during release. A newly imported world can start on any tick.
+    pub(super) fn valid_at(
+        &self,
+        tick: u64,
+        revision: u64,
+        held: Option<ItemId>,
+        selected: Option<ItemId>,
+        changing: bool,
+        climbing: bool,
+    ) -> bool {
+        if changing != self.releasing.is_some()
+            || (climbing && (held.is_some() || selected.is_some()))
+        {
+            return false;
+        }
+        if self.applied.is_none() {
+            return !changing && held.is_none() && selected.is_none();
+        }
+        self.applied == Some((revision, held))
+            && match self.releasing {
+                None => held == selected,
+                Some(start) => {
+                    held.is_some() && start > 0 && start <= tick && tick - start < RELEASE_TICKS
+                }
+            }
     }
     pub(super) fn releasing(&self, revision: u64, id: ItemId) -> bool {
         self.releasing.is_some() && self.applied == Some((revision, Some(id)))
@@ -89,6 +110,14 @@ impl EquipClock {
 
     pub fn ready(&self, life: &Life) -> bool {
         life.alive() && life.input_frame() >= self.ready_frame
+    }
+
+    pub(super) fn allowed_at(&self, life: &Life, tick: u64, start: u64) -> bool {
+        // Commands sample readiness before Life advances the input frame.
+        start > self.ready_frame
+            && life
+                .input_tick(tick, start)
+                .is_some_and(|t| self.can_start(t))
     }
 
     pub fn can_start(&self, tick: u64) -> bool {

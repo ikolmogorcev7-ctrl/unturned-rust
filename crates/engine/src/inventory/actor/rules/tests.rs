@@ -396,26 +396,35 @@ fn restored_flask_uses_its_own_deadline_and_requires_the_selected_instance() {
     use crate::inventory::use_action::{Completion, Use};
     let scenario = load(source()).unwrap();
     let mut actor = scenario.spawn().unwrap();
-    let life = Life::default();
+    let mut life = Life::default();
     let item = actor.state.item(2).unwrap();
-    actor.quick.selected = Some(2);
-    actor.in_hand = Some(2);
+    let mut buttons = Buttons::default();
+    assert!(actor.quick.toggle(3));
+    for t in 1..=34 {
+        life.begin_tick(Default::default(), Default::default());
+        life.finish_tick(false, false, None);
+        actor.step_equipment(&mut buttons, &life, t);
+    }
+    assert!(life.equipment_frame());
+    let start = life.input_frame();
     // A transfer can end with contents. Drinking already committed the
     // empty state and is exercised through the real action in session_save.
     {
         let ticks = 78;
-        actor.view.using = Some(Use::new(item, 0, ticks, Completion::Transfer));
+        actor.view.using = Some(Use::new(item, start, ticks, Completion::Transfer));
         let data = serde_json::to_value(actor.freeze()).unwrap();
         let resume = |v: Value| {
-            scenario
-                .spawn()
-                .unwrap()
-                .restore(serde_json::from_value(v).unwrap(), 0, &life)
+            let mut restored = scenario.spawn().unwrap();
+            restored.clock = actor.clock.clone();
+            restored.restore(serde_json::from_value(v).unwrap(), 34, &life)
         };
         assert!(resume(data.clone()).is_ok());
         for (field, val) in [
             ("/using/finish_frame", json!(0)),
-            ("/using/finish_frame", json!(Life::use_frames(ticks) + 1)),
+            (
+                "/using/finish_frame",
+                json!(Life::use_frames(ticks) + start + 1),
+            ),
             ("/quick/selected", json!(1)),
             ("/in_hand", json!(1)),
         ] {

@@ -19,6 +19,7 @@ pub struct Sample {
     pub kind: u16,
     pub quality: u8,
     pub fill_percent: u8,
+    pub water: crate::life::WaterKind,
     pub base: [f32; 3],
     pub rotation: [f32; 4],
 }
@@ -164,6 +165,7 @@ impl Loose {
                     kind: item.kind,
                     quality: item.quality,
                     fill_percent: item.fill_percent,
+                    water: item.water,
                     base: b.base.to_array(),
                     rotation: b.rotation.to_array(),
                 })
@@ -262,6 +264,92 @@ mod tests {
             ..Command::default()
         }
     }
+    #[test]
+    fn regional_edge_drop_and_older_escaped_flight_keep_the_same_pickable_item() {
+        let sim = Simulator::new(1).unwrap();
+        for (origin, spawn, sign, half) in [
+            (-4095.875, -4095.45, -1., 0.05),
+            (4093.875, 4095.45, 1., 0.01),
+            (0., 1.55, 1., 0.01),
+            (0., 0.45, -1., 0.05),
+        ] {
+            let mut data = profile();
+
+            data["spawns"] = json!([]);
+            data["items"] = json!([{"id":2,"kind":13,"place":{"page":2,"cell":[0,0]}}]);
+            data["catalog"][0]["ground"] =
+                json!({"half":[half,half,half],"center":[0,0,0],"height":0.05,"pivot":[0,0,0]});
+            data["geometry"] = json!({"spawn":[spawn,0.,1.],
+                 "terrain":{"origin":[origin,0.],"spacing":1.,"dimensions":[3,3],"heights":vec![0.;9]},
+                 "box_colliders":[],"triangle_colliders":[],"ladders":[]});
+            let sc = Scenario::load(&serde_json::to_vec(&data).unwrap()).unwrap();
+            let prepared = Session::prepare(World::demo(42, 0), &sc).unwrap();
+            let key = crate::RegionCoordinate::checked(prepared.spawn()).unwrap();
+            let window = crate::regions::Window::new(key, prepared.obstacles(), []).unwrap();
+            let scene = Scene {
+                regions: Some(&window),
+                ..Default::default()
+            };
+            let mut game = prepared.start(Some(&window)).unwrap();
+            let mut drop = cmd(2, game.snapshot().revision, GroundAction::Drop);
+            drop.yaw = if sign > 0. { 9000 } else { -9000 };
+            game.step(&sim, 1, drop, &scene)
+                .unwrap()
+                .inventory
+                .unwrap()
+                .unwrap();
+            let saved = serde_json::to_value(game.freeze()).unwrap();
+            for (old, parked) in [(false, false), (true, false), (true, true)] {
+                let mut value = saved.clone();
+                if old {
+                    for field in ["center", "anchor"] {
+                        value["physics"]["active"][0]["fall"][field][0] =
+                            json!(spawn + sign * 0.625);
+                    }
+                }
+                if parked {
+                    let physics = &mut value["physics"];
+                    let mut motion = physics["active"].as_array_mut().unwrap().remove(0);
+                    let turn: glam::Quat =
+                        serde_json::from_value(motion["fall"]["turn"].clone()).unwrap();
+                    let extent = (glam::Mat3::from_quat(turn).abs() * glam::Vec3::splat(half)).y;
+                    motion["asleep"] = json!(true);
+                    motion["fall"]["center"][1] = json!(-crate::POSITION_LIMITS[1] + extent);
+                    motion["fall"]["velocity"] = json!([0., 0., 0.]);
+                    motion["fall"]["quiet"] = json!(18);
+                    physics["sleeping"] = json!([motion]);
+                }
+                let snapshot: crate::simulation::SessionSave =
+                    serde_json::from_value(value).unwrap();
+                let mut loaded = snapshot.restore(&sc).unwrap();
+                let before = loaded.snapshot().ground.unwrap().sample.unwrap();
+                assert!(window.supports_item(before.base));
+                loaded.step(&sim, 2, Command::default(), &scene).unwrap();
+                let after = loaded.snapshot().ground.unwrap().sample.unwrap().base[1];
+                if parked {
+                    assert!(after.abs() < 0.25);
+                } else {
+                    assert!(after < before.base[1]);
+                }
+                for t in 3..=600 {
+                    loaded.step(&sim, t, Command::default(), &scene).unwrap();
+                    if t == 180 || t == 600 {
+                        let drop = loaded.snapshot().ground.unwrap().sample.unwrap();
+                        assert!(drop.base[1].abs() < 0.25, "{drop:?} at {t}");
+                    }
+                }
+                let pick = cmd(2, loaded.snapshot().revision, GroundAction::Nearby);
+                loaded
+                    .step(&sim, 601, pick, &scene)
+                    .unwrap()
+                    .inventory
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(loaded.actor().state.item(2).unwrap().kind, 13);
+            }
+        }
+    }
+
     #[test]
     fn oversized_nearby_skips_only_the_unrepresentable_drop_and_preserves_ray_pickup() {
         let mut p = profile();

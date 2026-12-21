@@ -84,20 +84,7 @@ impl MapData {
             .collect();
         world.validate().map_err(|_| "Invalid physical obstacles")?;
         let player = Player::spawn_on_terrain(self.spawn, &terrain);
-        let capsule = player
-            .collision_capsule()
-            .map_err(|_| "Invalid spawn capsule")?;
-        if triangles.first_overlap_capsule(&capsule).is_some() {
-            return Err(
-                "Imported spawn intersects a static mesh; repair/reimport the scene before playing",
-            );
-        }
-        if capsule
-            .sweep_candidates(&world.obstacles, [0.; 3])
-            .any(|(_, b)| capsule.overlaps_aabb(b))
-        {
-            return Err("Imported spawn intersects an original box collider");
-        }
+        validate_spawn(&player, &world.obstacles, Some(&triangles))?;
         Ok(Map {
             spawn: self.spawn,
             boxes: world.obstacles,
@@ -106,4 +93,28 @@ impl MapData {
             ladders,
         })
     }
+}
+
+/// Use the same capsule and exact overlap test for authored geometry,
+/// standalone worlds and the final PLAYER-filtered regional window.
+pub fn validate_spawn(
+    player: &Player,
+    boxes: &dyn crate::BoxSource,
+    triangles: Option<&StaticTriangleScene>,
+) -> Result<(), &'static str> {
+    let capsule = player
+        .collision_capsule()
+        .map_err(|_| "Invalid spawn capsule")?;
+    if triangles.is_some_and(|t| t.first_overlap_capsule(&capsule).is_some()) {
+        return Err(
+            "Imported spawn intersects a static mesh; repair/reimport the scene before playing",
+        );
+    }
+    if capsule
+        .sweep_candidates(boxes, [0.; 3])
+        .any(|(_, b)| capsule.overlaps_aabb(b))
+    {
+        return Err("Imported spawn intersects an original box collider");
+    }
+    Ok(())
 }

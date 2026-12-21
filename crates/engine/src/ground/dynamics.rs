@@ -352,8 +352,9 @@ impl Dynamics {
         }
     }
     pub(crate) fn resume(
-        data: MotionSave,
+        mut data: MotionSave,
         actor: &crate::inventory::actor::Actor,
+        terrain: Option<&crate::terrain::HeightField>,
     ) -> Result<Self, crate::inventory::Reject> {
         use crate::inventory::Reject::InvalidData;
         let mut d = Self::standalone();
@@ -371,10 +372,10 @@ impl Dynamics {
         use super::fall::Phase;
         for (phase, motion) in data
             .active
-            .iter()
+            .iter_mut()
             .map(|m| (Phase::Active, m))
-            .chain(data.pending.iter().map(|m| (Phase::Pending, m)))
-            .chain(data.sleeping.iter().map(|m| (Phase::Sleeping, m)))
+            .chain(data.pending.iter_mut().map(|m| (Phase::Pending, m)))
+            .chain(data.sleeping.iter_mut().map(|m| (Phase::Sleeping, m)))
         {
             let item = actor.state.ground_item(motion.id).ok_or(InvalidData)?;
             let shape = actor
@@ -386,11 +387,27 @@ impl Dynamics {
             if motion.shape != shape || !motion.fall.valid_phase(shape, phase, motion.asleep) {
                 return Err(InvalidData);
             }
+            // Validate the original record before recovering older v3 releases
+            // that crossed the horizontal world limit.
+            motion
+                .fall
+                .constrain_horizontal(shape, phase == Phase::Pending);
             let body = Self::prepare(item.id, shape, motion.fall).map_err(|_| InvalidData)?;
             if d.published.insert(item.id, body).is_some() {
                 return Err(InvalidData);
             }
             d.index.add(&body);
+        }
+        if let Some(terrain) = terrain {
+            data.sleeping.retain_mut(|m| {
+                if !m.fall.parked_off_edge(m.shape, terrain) {
+                    return true;
+                }
+                m.asleep = false;
+                m.fall.wake();
+                data.active.push(m.clone());
+                false
+            });
         }
         d.active = data.active;
         d.pending = data.pending;

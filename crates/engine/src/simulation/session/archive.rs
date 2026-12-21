@@ -26,8 +26,13 @@ struct SavedButtons {
 impl Session {
     /// Saves rebuild ladders exclusively from the bound profile.
     pub fn valid_controller(&self) -> bool {
-        self.player
-            .valid_for_restore(self.map.as_ref().map_or(0, |m| m.ladders.len()))
+        self.actor.climbing == self.player.is_climbing()
+            && self
+                .gestures
+                .committed(&self.player, self.life.alive() && !self.actor.hands_busy())
+            && self
+                .player
+                .valid_for_restore(self.map.as_ref().map_or(0, |m| m.ladders.len()))
             && self
                 .actor
                 .buttons
@@ -63,10 +68,10 @@ impl SessionSave {
         // Both authored drops and initial Nearby records are superseded
         // by the saved inventory and physics. Do not scatter them again.
         let mut game = Session::prepare(self.world, scenario)?.0;
+        game.actor.inventory.clock = self.buttons.clock;
         game.actor
             .inventory
             .restore(self.kit, game.world.tick, &self.life)?;
-        game.actor.inventory.clock = self.buttons.clock;
         game.actor.buttons = self
             .buttons
             .input
@@ -77,7 +82,11 @@ impl SessionSave {
         if !game.valid_controller() {
             return Err(Reject::InvalidData);
         }
-        game.loose.bodies = crate::ground::Dynamics::resume(self.physics, &game.actor)?;
+        game.loose.bodies = crate::ground::Dynamics::resume(
+            self.physics,
+            &game.actor,
+            game.map.as_ref().map(|m| &m.terrain),
+        )?;
         game.loose.cursor = self.cursor;
         game.loose.recent = loose::Changes::resume(self.recent)?;
         game.loose.changed_id = self.changed_id;

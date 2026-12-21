@@ -77,17 +77,33 @@ pub struct HeldActions {
 
 impl HeldActions {
     pub fn restore(&mut self, mut saved: Self) -> Result<(), crate::inventory::Reject> {
-        if saved
-            .active_slot()
-            .into_iter()
-            .chain(saved.pending)
-            .any(|i| i >= self.rules.len())
+        if matches!(saved.command,Some(Command::Select(i)) if i>=self.rules.len())
+            || saved
+                .pending
+                .is_some_and(|i| self.rules.get(i).copied().flatten().is_none())
+            || saved.active.is_some_and(|(i, p)| !self.can_hold(i, p))
         {
             return Err(crate::inventory::Reject::InvalidData);
         }
         saved.rules = self.rules.clone();
         *self = saved;
         Ok(())
+    }
+
+    // A session snapshot is taken after begin and resolve. Local callers
+    // of restore may still have the next input waiting in the queue.
+    pub(crate) fn committed(&self, player: &crate::Player, allowed: bool) -> bool {
+        self.command.is_none()
+            && self.pending.is_none()
+            && self.active.is_none_or(|(i, p)| {
+                let actual = player.motion_state(crate::PlayerInput {
+                    sprint: p.2,
+                    ..Default::default()
+                });
+                allowed
+                    && self.can_hold(i, p)
+                    && p == Posture(actual.mode, actual.stance, actual.sprinting)
+            })
     }
 
     pub fn new(rules: Vec<Option<Hold>>) -> Self {
@@ -197,6 +213,16 @@ impl HeldActions {
         })
     }
 
+    fn can_hold(&self, slot: usize, Posture(mode, stance, sprinting): Posture) -> bool {
+        self.rules.get(slot).copied().flatten().is_some_and(|h| {
+            mode != MotionMode::Other
+                && stance != PlayerStance::Prone
+                && Self::required(h).is_none_or(|required| {
+                    mode == MotionMode::Ground && stance == required && !sprinting
+                })
+        })
+    }
+
     pub fn resolve(&mut self, state: &MotionState) -> Option<Change> {
         let current = Posture(state.mode, state.stance, state.sprinting);
         let mut change = None;
@@ -206,12 +232,7 @@ impl HeldActions {
         }
         if let Some(slot) = self.pending.take()
             && self.active.is_none()
-            && let Some(h) = self.rules[slot]
-            && state.mode != MotionMode::Other
-            && state.stance != PlayerStance::Prone
-            && Self::required(h).is_none_or(|s| {
-                state.mode == MotionMode::Ground && state.stance == s && !state.sprinting
-            })
+            && self.can_hold(slot, current)
         {
             self.active = Some((slot, current));
             change = Some(Change::Start(slot));
@@ -239,6 +260,25 @@ mod tests {
             hold(Some(RequiredStance::Stand)),
         ])
     }
+    #[test]
+    fn local_restore_keeps_valid_queued_and_pending_intentions() {
+        let mut a = actions();
+        let mut copy = actions();
+        assert!(a.queue(Command::Select(2)));
+        copy.restore(a).unwrap();
+        copy.begin(Stand, false);
+        let mut pending = actions();
+        pending.restore(copy).unwrap();
+        assert_eq!(pending.resolve(&motion(Crouch)), Some(Start(2)));
+        let mut bad = actions();
+        bad.pending = Some(0);
+        assert!(pending.restore(bad).is_err());
+        let mut bad = actions();
+        bad.command = Some(Command::Select(4));
+        assert!(pending.restore(bad).is_err());
+        assert_eq!(pending.active_slot(), Some(2));
+    }
+
     #[test]
     fn stance_and_cancel_are_tick_driven_without_presentation() {
         let mut a = actions();

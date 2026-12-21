@@ -31,15 +31,36 @@ pub fn respawn(
     spawn: [f32; 3],
     terrain: Option<&crate::terrain::HeightField>,
 ) -> bool {
+    respawn_in(
+        player,
+        life,
+        spawn,
+        DropWorld {
+            terrain,
+            ..Default::default()
+        },
+    )
+    .unwrap_or(false)
+}
+
+pub fn respawn_in(
+    player: &mut Player,
+    life: &mut Life,
+    spawn: [f32; 3],
+    world: DropWorld<'_>,
+) -> Result<bool, crate::inventory::Reject> {
     if life.alive() || !spawn.into_iter().all(f32::is_finite) {
-        return false;
+        return Ok(false);
     }
-    *player = match terrain {
+    let next = match world.terrain {
         Some(ground) => Player::spawn_on_terrain(spawn, ground),
         None => Player::spawn(spawn),
     };
+    geometry::validate_spawn(&next, world.boxes, world.triangles)
+        .map_err(|_| crate::inventory::Reject::InvalidData)?;
+    *player = next;
     *life = Life::default();
-    true
+    Ok(true)
 }
 
 impl Movement {

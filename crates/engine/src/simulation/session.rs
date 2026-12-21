@@ -177,6 +177,15 @@ impl PreparedSession {
             return Err(Reject::InvalidData);
         }
         let mut game = self.0;
+        let movement = region.map(|w| w.query(crate::regions::Mask::PLAYER));
+        super::geometry::validate_spawn(
+            &game.player,
+            movement
+                .as_ref()
+                .map_or(&game.world.obstacles as &dyn crate::BoxSource, |q| q),
+            game.map.as_ref().map(|m| &m.triangles),
+        )
+        .map_err(|_| Reject::InvalidData)?;
         let query = region.map(|w| w.query(crate::regions::Mask::ITEM));
         let initial = DropWorld {
             boxes: query
@@ -289,7 +298,12 @@ impl Session {
     /// respawn replaces the dead body before physics or interaction queries.
     pub fn region_request(&self, command: Command) -> ([f32; 3], [f32; 3]) {
         if command.respawn && !self.life.alive() && command.valid() {
-            (self.spawn_point(), [0.; 3])
+            (
+                self.map.as_ref().map_or(Self::SPAWN, |m| {
+                    Player::spawn_on_terrain(m.spawn, &m.terrain).position
+                }),
+                [0.; 3],
+            )
         } else {
             (self.player.position, self.player.velocity)
         }
@@ -341,11 +355,6 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
-        if command.respawn && super::respawn(&mut self.player, &mut self.life, spawn, scene.terrain)
-        {
-            self.actor.buttons = Buttons::default();
-            self.actor.inventory.clock = Default::default();
-        }
         let (input, ladder, dir) = command.direction();
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
         let item_query = scene.regions.map(|w| w.query(crate::regions::Mask::ITEM));
@@ -357,6 +366,10 @@ impl Session {
             terrain: scene.terrain,
             triangles: scene.triangles,
         };
+        if command.respawn && super::respawn_in(&mut self.player, &mut self.life, spawn, world)? {
+            self.actor.buttons = Buttons::default();
+            self.actor.inventory.clock = Default::default();
+        }
         let items = DropWorld {
             boxes: item_query.as_ref().map_or(world.boxes, |q| q),
             ..world
@@ -563,8 +576,8 @@ impl Session {
 #[cfg(test)]
 mod tests {
     use super::*;
-    fn session() -> Session {
-        let rules = Scenario::load(
+    fn session_rules() -> Scenario {
+        Scenario::load(
             br#"{
  "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
  "gestures":[{"id":"wave"},{"id":"rest","hold":{"stance":"crouch"}}],
@@ -573,8 +586,10 @@ mod tests {
  "items":[{"kind":13,"id":1,"place":{"page":2,"cell":[0,0]}}],
  "shortcuts":[1,null,null,null,null,null,null,null]}"#,
         )
-        .unwrap();
-        Session::new(World::demo(11, 1024), &rules).unwrap()
+        .unwrap()
+    }
+    fn session() -> Session {
+        Session::new(World::demo(11, 1024), &session_rules()).unwrap()
     }
     #[test]
     fn control_feedback_is_sticky_and_per_seat() {
@@ -822,6 +837,84 @@ mod tests {
             }
         }
     }
+    #[test]
+    fn spawn_checks_the_actual_player_mask_before_start_and_respawn() {
+        use crate::{
+            Aabb, RegionCoordinate,
+            regions::{Collider, Mask, Region, Window},
+        };
+        let rules = session_rules();
+        let key = RegionCoordinate::checked([0.; 3]).unwrap();
+        let wall = Aabb {
+            min: [0., -1., 0.],
+            max: [1., 3., 1.],
+        };
+        let mut world = World::demo(7, 0);
+        world.obstacles = vec![wall.clone()].into_iter().collect();
+        assert!(Session::new(world, &rules).is_err());
+        let sim = Simulator::new(1).unwrap();
+        for (mask, top, blocked) in [
+            (Mask::PLAYER, 3., true),
+            (Mask::ITEM, 3., false),
+            (Mask::AIM, 3., false),
+            (Mask::PLAYER, 0., false),
+        ] {
+            let area = Region {
+                schema: 1,
+                key,
+                colliders: vec![Collider {
+                    id: 1,
+                    mask,
+                    bounds: Aabb {
+                        max: [1., top, 1.],
+                        ..wall.clone()
+                    },
+                }],
+            };
+            let prepared = Session::prepare(World::demo(7, 0), &rules).unwrap();
+            let window = Window::new(key, prepared.obstacles(), [&area]).unwrap();
+            assert_eq!(prepared.start(Some(&window)).is_err(), blocked);
+            let mut game = Session::new(World::demo(7, 0), &rules).unwrap();
+            game.step(
+                &sim,
+                1,
+                Command {
+                    slot: Some(2),
+                    ..Default::default()
+                },
+                &Scene::default(),
+            )
+            .unwrap();
+            game.player.position = [8., 0., 0.];
+            game.life.damage(100, false);
+            let before = serde_json::to_value(game.freeze()).unwrap();
+            let mut game = game.freeze().restore(&rules).unwrap();
+            let frame = Scene {
+                regions: Some(&window),
+                ..Default::default()
+            };
+            assert_eq!(
+                game.step(
+                    &sim,
+                    2,
+                    Command {
+                        respawn: true,
+                        ..Default::default()
+                    },
+                    &frame
+                )
+                .is_err(),
+                blocked
+            );
+            if blocked {
+                assert_eq!(serde_json::to_value(game.freeze()).unwrap(), before);
+            } else {
+                assert!(game.life.alive());
+                game.freeze().restore(&rules).unwrap();
+            }
+        }
+    }
+
     #[test]
     fn respawn_across_regions_requires_the_destination_window_and_preserves_a_failed_tick() {
         let sim = Simulator::new(1).unwrap();

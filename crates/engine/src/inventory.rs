@@ -232,6 +232,21 @@ impl Inventory {
     pub fn revision(&self) -> u64 {
         self.revision
     }
+    /// Compare profile data without conflating it with the runtime policy
+    /// that permits overflow only when dropped items can be recovered.
+    pub fn same_initial_layout(&self, other: &Self) -> bool {
+        self.hands == other.hands
+            && self.nearby == other.nearby
+            && self.item_limit == other.item_limit
+            && self.weapon_pages == other.weapon_pages
+            && self.definitions == other.definitions
+            && self.items == other.items
+            && self.distant == other.distant
+            && self.next_id == other.next_id
+            && self.revision == other.revision
+            && self.projection_changes == other.projection_changes
+    }
+
     pub fn hands(&self) -> Grid {
         self.hands
     }

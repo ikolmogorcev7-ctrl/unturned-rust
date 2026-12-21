@@ -46,9 +46,14 @@ impl Actor {
         if kit.items.len() + kit.distant.len() > s.item_limit
             || kit.projection > kit.revision
             || kit.next_id == 0
-            || !kit
-                .selection
-                .valid_at(tick, kit.revision.saturating_sub(kit.projection))
+            || !kit.selection.valid_at(
+                tick,
+                kit.revision - kit.projection,
+                kit.in_hand,
+                kit.quick.selected,
+                kit.changing,
+                kit.climbing,
+            )
             || kit.binding.is_some_and(|a| a.0 > tick || a.1 >= 8)
         {
             return Err(InvalidData);
@@ -149,9 +154,13 @@ impl Actor {
                 }
                 _ => return Err(InvalidData),
             };
-            let now = life.input_frame();
-            if active.finish_frame() <= now
-                || active.finish_frame() > now.saturating_add(Life::use_frames(ticks))
+            let start = active
+                .finish_frame()
+                .checked_sub(Life::use_frames(ticks))
+                .ok_or(InvalidData)?;
+            if active.finish_frame() <= life.input_frame()
+                || !self.clock.allowed_at(life, tick, start)
+                || kit.changing
             {
                 return Err(InvalidData);
             }
