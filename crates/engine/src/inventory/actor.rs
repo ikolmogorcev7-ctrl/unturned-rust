@@ -51,6 +51,9 @@ pub struct TickEvents {
 }
 
 pub struct Actor {
+    // Runtime invalidation token, local to this owner. A new scene always
+    // starts with an empty projection cache, including on v3 restore.
+    ground_revision: u64,
     pub(crate) binding: Option<crate::simulation::BindingAck>,
     rules: Rules,
     pub(crate) view: ActorView,
@@ -87,6 +90,12 @@ impl Actor {
         self.view.state
     }
 
+    /// Last mutation of the set of world instances. Changing Nearby cells
+    /// or moving an item between personal cells does not change this token.
+    pub fn ground_revision(&self) -> u64 {
+        self.ground_revision
+    }
+
     pub fn project_nearby(
         &mut self,
         visible: &std::collections::BTreeSet<ItemId>,
@@ -99,7 +108,9 @@ impl Actor {
         spawn: crate::ground::LooseSpawn,
         shape: crate::ground::Shape,
     ) -> Result<crate::ground::Body, Reject> {
-        world.place(&mut self.view.state, spawn, shape)
+        let body = world.place(&mut self.view.state, spawn, shape)?;
+        self.ground_revision = self.state.revision();
+        Ok(body)
     }
 
     #[cfg(feature = "test-fixtures")]
@@ -140,6 +151,7 @@ impl Actor {
         quick.reconcile(&state);
         Ok(Self {
             binding: None,
+            ground_revision: 0,
             rules,
             quick,
             in_hand: None,
@@ -197,6 +209,9 @@ impl Actor {
         quantity: u16,
     ) -> Result<Grant, Reject> {
         let grant = self.view.state.give_or_drop(revision, kind, quantity)?;
+        if grant.dropped != 0 {
+            self.ground_revision = self.state.revision();
+        }
         self.quick.reconcile(&self.view.state);
         if !self.view.climbing && !self.hands_busy() {
             for n in 0..grant.carried {
@@ -234,6 +249,11 @@ impl Actor {
             && (matches!(action, Action::Pickup(_))
                 || matches!(action,Action::Transfer(_,page) if page==self.view.state.hands().page));
         let draw = auto && !self.view.climbing && can_draw && !self.hands_busy();
+        // Garments can spill other items. Compare only the local grid for
+        // these edits. A pickup of a ground garment is detected separately.
+        let visible = |state: &Inventory| state.items.iter().filter(|i| state.is_ground(i)).count();
+        let old_count =
+            matches!(action, Action::Wear(_) | Action::Remove(_)).then(|| visible(&self.state));
         let result = self.view.state.apply(revision, action);
         if result.is_ok()
             && let Action::Swap { moving, other, .. } = action
@@ -247,6 +267,9 @@ impl Actor {
         Some(result.map(|id| {
             let place = self.view.state.item(id).and_then(|i| i.place);
             let dropped = place.is_some_and(|p| p.page == self.view.state.nearby().page);
+            if from_ground != dropped || old_count.is_some_and(|n| n != visible(&self.state)) {
+                self.ground_revision = self.state.revision();
+            }
             let picked_up = from_ground && !dropped;
             if picked_up && draw {
                 self.draw_acquired(id);
@@ -453,6 +476,9 @@ impl Actor {
                 self.quick.selected = None
             }
             if let Outcome::Consumed(spent) = &outcome {
+                if spent.reward.is_some_and(|item| self.state.is_ground(&item)) {
+                    self.ground_revision = self.state.revision();
+                }
                 self.quick.selected = spent.replacement;
                 if let Some(next) = spent.replacement {
                     self.quick.replace_consumed(spent.item.id, next)

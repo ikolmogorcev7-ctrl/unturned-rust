@@ -62,7 +62,7 @@ impl Journal {
             schema: SCHEMA,
             rules: format!("{:x}", Sha256::digest(rules)),
             regions: None,
-            map_items: scenario.rules.spawns().unwrap_or_default().len(),
+            map_items: scenario.initial_ground_bodies(),
             initial: world.clone(),
             ticks: 0,
             runs: Vec::new(),
@@ -170,7 +170,7 @@ impl Journal {
         }
         let scenario = Scenario::load_detailed(rules)
             .map_err(|e| invalid(&format!("invalid scenario: {e}")))?;
-        journal.map_items = scenario.rules.spawns().unwrap_or_default().len();
+        journal.map_items = scenario.initial_ground_bodies();
         journal.check_horizon(0, false)?;
         let (mut session, mut stream) =
             crate::session_save::start(journal.initial.clone(), &scenario, index)?;
@@ -225,6 +225,53 @@ mod tests {
         k.check_horizon(MAX_BODY_STEPS / 1024, false).unwrap();
         assert!(k.check_horizon(MAX_BODY_STEPS / 1024 + 1, false).is_err());
     }
+    #[test]
+    fn replay_preflight_counts_physical_nearby_and_map_spawns_once() {
+        let world = World::demo(7, 1024);
+        let mut p: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../tests/fixtures/rules.json")).unwrap();
+        p["items"][0]["place"]["page"] = 8.into();
+        p["shortcuts"][0] = serde_json::Value::Null;
+        let old_limit = MAX_BODY_STEPS / 1024;
+        let no_physics = Journal::new(&world, &serde_json::to_vec(&p).unwrap()).unwrap();
+        no_physics.check_horizon(old_limit, false).unwrap();
+        p["catalog"][0]["ground"] = serde_json::json!({"half":[0.18,0.18,0.18],"center":[0,0.18,0],"height":0.18,"pivot":[0,0,0]});
+        for count in [1, 2] {
+            if count == 2 {
+                p["spawns"] = serde_json::json!([{"kind":42,"quality":47,"fill_percent":62,"yaw":0.0,"position":[0.,0.82,-2.]}]);
+            }
+            let rules = serde_json::to_vec(&p).unwrap();
+            let mut j = Journal::new(&world, &rules).unwrap();
+            let limit = MAX_BODY_STEPS / (1024 + count);
+            j.check_horizon(limit, false).unwrap();
+            assert!(j.check_horizon(limit + 1, false).is_err());
+            assert!(j.check_horizon(old_limit, false).is_err());
+            j.ticks = limit + 1;
+            j.runs.push(Run {
+                command: Command::default(),
+                count: j.ticks as u32,
+            });
+            let temp = tempfile::tempdir().unwrap();
+            let path = temp.path().join("over");
+            let mut writer = Writer::default();
+            j.submit(path.clone(), &mut writer).unwrap();
+            writer.finish().unwrap();
+            // The bad horizon must reject even before the region file is opened.
+            let err = Journal::restore_with_regions(
+                &path,
+                &rules,
+                &Simulator::new(1).unwrap(),
+                Some(&temp.path().join("missing")),
+            )
+            .err()
+            .unwrap();
+            assert!(
+                err.to_string().contains("replay ticks or body work"),
+                "{err}"
+            );
+        }
+    }
+
     #[test]
     fn gesture_hold_survives_checkpoint_and_releases_on_the_same_tick() {
         use native_engine::gestures::{Change, Command as Gesture};

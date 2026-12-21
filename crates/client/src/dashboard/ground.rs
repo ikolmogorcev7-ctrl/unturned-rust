@@ -156,7 +156,7 @@ pub(super) struct Ground {
     pub bodies: Dynamics,
     slots: HashMap<ItemId, usize>,
     pub render: Vec<GroundItem>,
-    revision: Option<u64>,
+    ground_revision: Option<u64>,
     eyes: Option<Vec3>,
     // Explicit releases use the forward footprint and a world cue. Automatic
     // overflow (including displaced clothing contents) scatters silently.
@@ -301,7 +301,7 @@ impl Ground {
             bodies,
             render,
             slots,
-            revision: None,
+            ground_revision: None,
             eyes: None,
             manual: BTreeSet::new(),
         })
@@ -338,7 +338,6 @@ impl Ground {
             .map_err(|why| format!("Invalid released body: {why:?}"))?;
         self.manual.clear();
         self.eyes = None;
-        self.revision = Some(state.revision());
         Ok(())
     }
 }
@@ -490,8 +489,9 @@ impl Dashboard {
         let Some(g) = p.ground.as_mut() else {
             return Ok(());
         };
-        if g.revision != Some(p.actor.state.revision()) {
+        if g.ground_revision != Some(p.actor.ground_revision()) {
             g.reconcile(&p.actor.state, &mut p.sounds, feet, yaw, support)?;
+            g.ground_revision = Some(p.actor.ground_revision());
             for instance in &mut g.render {
                 instance.kind = p.catalog[&instance.kind].ground_id();
             }
@@ -518,7 +518,6 @@ impl Dashboard {
                 .map_err(|why| format!("Nearby: {why:?}"))?;
             g.eyes = Some(eyes);
             if changed {
-                g.revision = Some(p.actor.state.revision());
                 p.layout.rebuild(&p.actor.state);
                 p.stop_drag();
                 p.context = p
@@ -613,7 +612,7 @@ mod tests {
             bodies: Dynamics::default(),
             slots: HashMap::new(),
             render: Vec::new(),
-            revision: None,
+            ground_revision: None,
             eyes: None,
             manual: BTreeSet::new(),
         };

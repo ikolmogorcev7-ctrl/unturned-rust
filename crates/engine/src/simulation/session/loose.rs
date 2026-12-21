@@ -85,7 +85,7 @@ impl Loose {
     pub fn empty(actor: &Actor) -> Self {
         Self {
             bodies: Dynamics::standalone(),
-            enabled: actor.rules().entries().all(|r| r.ground.is_some()),
+            enabled: actor.rules().physical_ground(),
             rules: actor.rules().clone(),
             cursor: 0,
             recent: Default::default(),
@@ -263,6 +263,50 @@ mod tests {
         }
     }
     #[test]
+    fn oversized_nearby_skips_only_the_unrepresentable_drop_and_preserves_ray_pickup() {
+        let mut p = profile();
+        p["hands"]["size"] = json!([10, 10]);
+        p["nearby"]["size"] = json!([8, 3]);
+        p["catalog"][0]["definition"]["size"] = json!([9, 9]);
+        for (kind, size) in [(14, [9, 1]), (15, [8, 8]), (16, [1, 1])] {
+            let mut row = p["catalog"][0].clone();
+            row["definition"] = json!({"id":kind,"size":size});
+            p["catalog"].as_array_mut().unwrap().push(row);
+            let mut spawn = p["spawns"][1].clone();
+            spawn["kind"] = json!(kind);
+            p["spawns"].as_array_mut().unwrap().push(spawn);
+        }
+        p["spawns"].as_array_mut().unwrap().remove(1);
+        let rules = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+        let mut game = Session::new(World::demo(42, 0), &rules).unwrap();
+        let actor = &mut game.actor.inventory;
+        let rev = actor.state.gameplay_revision();
+        let all = [1, 2, 3, 4].into_iter().collect();
+        assert!(actor.project_nearby(&all).unwrap());
+        assert!(actor.state.item(1).is_none());
+        assert!(actor.state.ground_item(1).is_some());
+        assert!(game.loose.bodies.get(1).is_some());
+        assert_eq!(actor.state.item(2).unwrap().place.unwrap().turn, 1);
+        assert!(actor.state.item(3).is_some() && actor.state.item(4).is_some());
+        assert!(!actor.project_nearby(&all).unwrap());
+        assert!(actor.project_nearby(&[1, 4].into_iter().collect()).unwrap());
+        assert!(actor.state.item(2).is_none() && actor.state.item(3).is_none());
+        assert!(actor.state.item(4).is_some());
+        assert_eq!(actor.state.gameplay_revision(), rev);
+        game.step(
+            &Simulator::new(1).unwrap(),
+            1,
+            cmd(1, rev, GroundAction::Pick),
+            &Scene::default(),
+        )
+        .unwrap()
+        .inventory
+        .unwrap()
+        .unwrap();
+        assert_eq!(game.actor().state.item(1).unwrap().place.unwrap().page, 2);
+        assert!(game.loose.bodies.get(1).is_none());
+    }
+    #[test]
     fn ray_results_are_identical_for_local_and_wire_aim() {
         let sim = Simulator::new(1).unwrap();
         for (z, third, wall, expected) in [
@@ -316,6 +360,47 @@ mod tests {
                 .is_ok();
             assert_eq!(accepted, expected);
         }
+    }
+
+    #[test]
+    fn standalone_recovers_submerged_spawns_but_negative_terrain_is_real_ground() {
+        let sim = Simulator::new(1).unwrap();
+        let mut p = profile();
+        p["spawns"].as_array_mut().unwrap().truncate(1);
+        p["spawns"][0]["position"] = json!([0., -5., -2.]);
+        let sc = Scenario::load_detailed(&serde_json::to_vec(&p).unwrap()).unwrap();
+        let mut game = Session::new(World::demo(42, 0), &sc).unwrap();
+        assert_eq!(game.item_below_standalone_floor(), Some(1));
+        for t in 1..=600 {
+            if t == 1 || t == 30 {
+                game = game.freeze().restore(&sc).unwrap();
+            }
+            game.step(&sim, t, Command::default(), &Scene::default())
+                .unwrap();
+        }
+        assert_eq!(game.item_below_standalone_floor(), None);
+        assert_eq!(game.loose.bodies.awake(), 0);
+        let y = game.loose.bodies.get(1).unwrap().base.y;
+        assert!((-0.1..0.2).contains(&y), "{y}");
+        let request = cmd(1, game.snapshot().revision, GroundAction::Nearby);
+        game.step(&sim, 601, request, &Scene::default())
+            .unwrap()
+            .inventory
+            .unwrap()
+            .unwrap();
+        assert_eq!(game.actor().state.item(1).unwrap().place.unwrap().page, 2);
+        p["geometry"] = json!({"spawn":[0.,-5.,0.],
+            "terrain":{"origin":[-8.,-8.],"spacing":1.,"dimensions":[17,17],"heights":vec![-5.;289]},
+            "box_colliders":[],"triangle_colliders":[],"ladders":[]});
+        let sc = Scenario::load_detailed(&serde_json::to_vec(&p).unwrap()).unwrap();
+        let mut game = Session::new(World::demo(42, 0), &sc).unwrap();
+        for t in 1..=600 {
+            game.step(&sim, t, Command::default(), &Scene::default())
+                .unwrap();
+        }
+        assert_eq!(game.loose.bodies.awake(), 0);
+        let y = game.loose.bodies.get(1).unwrap().base.y;
+        assert!((-5.1..-4.8).contains(&y), "{y}");
     }
 
     #[test]

@@ -3,6 +3,8 @@
 mod archive;
 pub use archive::SessionSave;
 mod loose;
+#[cfg(test)]
+mod overflow;
 pub(super) mod roster;
 use super::InventoryPlayer;
 use crate::{
@@ -230,6 +232,15 @@ impl Session {
     fn spawn_point(&self) -> [f32; 3] {
         self.map.as_ref().map_or(Self::SPAWN, |m| m.spawn)
     }
+    /// Startup diagnostic for hosts that rely on the standalone floor.
+    /// No implicit plane is imposed on maps with authored terrain.
+    pub fn item_below_standalone_floor(&self) -> Option<ItemId> {
+        if self.map.is_some() {
+            return None;
+        }
+        self.loose.bodies.below_plane()
+    }
+
     pub fn actor(&self) -> &Actor {
         &self.actor
     }
@@ -354,7 +365,7 @@ impl Session {
             boxes: aim_query.as_ref().map_or(world.boxes, |q| q),
             ..world
         };
-        let revision = self.actor.state.gameplay_revision();
+        let ground_revision = self.actor.ground_revision();
         let mut binding = None;
         if !self.life.alive()
             && let Some((_, Control::Bind { index, item })) = command.control
@@ -497,7 +508,7 @@ impl Session {
                 self.loose.bodies.remove(item.id);
             }
             let manual = moved.filter(|m| m.sent_to_ground).map(|m| m.id);
-            let changed = self.actor.state.gameplay_revision() != revision;
+            let changed = self.actor.ground_revision() != ground_revision;
             if let Some(group) = batch {
                 if changed {
                     group.changed = true;

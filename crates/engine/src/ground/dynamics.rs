@@ -40,6 +40,8 @@ impl Motion {
 mod spatial;
 #[derive(Default)]
 pub struct Dynamics {
+    #[cfg(test)]
+    pub(crate) reconciliations: usize,
     // Canonical ID order for picking and publication is independent of task order.
     published: BTreeMap<ItemId, Body>,
     index: spatial::Index,
@@ -83,6 +85,14 @@ impl Dynamics {
             .next()
             .or_else(|| self.published.first_key_value())
             .map(|(_, b)| b)
+    }
+
+    pub(crate) fn below_plane(&self) -> Option<ItemId> {
+        self.active
+            .iter()
+            .chain(&self.pending)
+            .find(|m| m.fall.below_plane(m.shape))
+            .map(|m| m.id)
     }
 
     pub fn awake(&self) -> usize {
@@ -349,7 +359,7 @@ impl Dynamics {
         let mut d = Self::standalone();
         // Inventory-only profiles can show Nearby records without simulating
         // physical objects. They cannot acquire motion records on restore.
-        let physical = actor.rules().entries().all(|r| r.ground.is_some());
+        let physical = actor.rules().physical_ground();
         let expected = if physical {
             actor.state.ground_items().count()
         } else {
@@ -358,11 +368,13 @@ impl Dynamics {
         if data.active.len() + data.pending.len() + data.sleeping.len() != expected {
             return Err(InvalidData);
         }
-        for motion in data
+        use super::fall::Phase;
+        for (phase, motion) in data
             .active
             .iter()
-            .chain(&data.pending)
-            .chain(&data.sleeping)
+            .map(|m| (Phase::Active, m))
+            .chain(data.pending.iter().map(|m| (Phase::Pending, m)))
+            .chain(data.sleeping.iter().map(|m| (Phase::Sleeping, m)))
         {
             let item = actor.state.ground_item(motion.id).ok_or(InvalidData)?;
             let shape = actor
@@ -371,7 +383,7 @@ impl Dynamics {
                 .and_then(|r| r.ground)
                 .ok_or(InvalidData)?
                 .shape()?;
-            if motion.shape != shape {
+            if motion.shape != shape || !motion.fall.valid_phase(shape, phase, motion.asleep) {
                 return Err(InvalidData);
             }
             let body = Self::prepare(item.id, shape, motion.fall).map_err(|_| InvalidData)?;

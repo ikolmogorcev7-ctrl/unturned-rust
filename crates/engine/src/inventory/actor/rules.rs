@@ -63,6 +63,7 @@ pub struct Rules {
     loot_seed: Option<u64>,
     spawns: Option<Arc<[MapSpawn]>>,
     waters: Option<Arc<[WaterVolume]>>,
+    physical_ground: bool,
     items: Arc<BTreeMap<DefinitionId, Rule>>,
     gestures: Option<Arc<[crate::gestures::Definition]>>,
 }
@@ -75,6 +76,9 @@ impl Rules {
     }
     pub fn waters(&self) -> Option<&[WaterVolume]> {
         self.waters.as_deref()
+    }
+    pub(crate) fn physical_ground(&self) -> bool {
+        self.physical_ground
     }
     pub fn spawns(&self) -> Option<&[MapSpawn]> {
         self.spawns.as_deref()
@@ -139,6 +143,7 @@ impl Rules {
             loot_seed: None,
             spawns: None,
             waters: None,
+            physical_ground: map.values().all(|r| r.ground.is_some()),
             items: Arc::new(map),
             gestures: None,
         })
@@ -240,6 +245,20 @@ pub struct Scenario {
     shortcuts: [Option<ItemId>; 8],
 }
 impl Scenario {
+    /// Each map spawn creates a fresh instance, independently of the starting kit.
+    pub fn initial_ground_bodies(&self) -> usize {
+        if !self.rules.physical_ground() {
+            return 0;
+        }
+        let nearby = self.catalog.nearby_page();
+        self.rules.spawns().unwrap_or_default().len()
+            + self
+                .items
+                .iter()
+                .filter(|item| item.place.is_some_and(|p| p.page == nearby))
+                .count()
+    }
+
     pub fn load(bytes: &[u8]) -> Result<Self, Reject> {
         Self::load_detailed(bytes).map_err(|e| e.reason())
     }
@@ -305,7 +324,7 @@ impl Scenario {
         }
         if let Some(spawns) = raw.spawns {
             if spawns.len() > crate::inventory::MAX_LOCAL_ITEMS.saturating_sub(raw.items.len())
-                || rules.entries().any(|r| r.ground.is_none())
+                || !rules.physical_ground()
             {
                 return Err(ErrAt::invalid("spawns or missing ground rules"));
             }
@@ -382,9 +401,10 @@ impl Scenario {
     }
     fn bind(
         &self,
-        state: crate::inventory::Inventory,
+        mut state: crate::inventory::Inventory,
         shortcuts: [Option<ItemId>; 8],
     ) -> Result<Actor, RuleLoadError> {
+        state.ground_overflow = self.rules.physical_ground();
         let mut actor = Actor::new(state, self.rules.clone())
             .map_err(|_| RuleLoadError::invalid("catalog mismatch"))?;
         for (i, &id) in shortcuts.iter().enumerate() {

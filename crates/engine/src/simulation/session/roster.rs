@@ -117,3 +117,92 @@ impl Roster {
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        ground::{GroundAction, GroundRequest},
+        inventory::{Action, Place},
+    };
+    use serde_json::json;
+
+    fn check_reconciliation(n: usize, seats: usize) {
+        let spawn =
+            json!({"kind":13,"position":[64.,0.,32.],"yaw":0.,"quality":80,"fill_percent":100});
+        let p = json!({"schema":1,"hands":{"page":2,"size":[3,1]},"nearby":{"page":8,"size":[8,3]},
+            "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":false,
+            "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.18,0.],"pivot":[0.,0.,0.],"height":0.18}}],
+            "items":[{"id":1,"kind":13,"place":{"page":2,"cell":[0,0]}}],
+            "shortcuts":[null,null,null,null,null,null,null,null],"spawns":vec![spawn;n]});
+        let rules = Scenario::load_detailed(&serde_json::to_vec(&p).unwrap()).unwrap();
+        let mut group = Roster::new(World::demo(7, 0), &rules, seats).unwrap();
+        let sim = Simulator::new(4).unwrap();
+        let bodies = &mut group.game.loose.bodies;
+        for _ in 0..1800 {
+            if bodies.waiting() + bodies.awake() == 0 {
+                break;
+            }
+            bodies.step(Some(&sim), DropWorld::default(), Vec3::ZERO, |_| {});
+        }
+        assert_eq!((bodies.len(), bodies.awake(), bodies.waiting()), (n, 0, 0));
+        let initial = bodies.reconciliations;
+        let mut commands = vec![Command::default(); seats];
+        let seat = seats - 1;
+        let id = if seats == 1 { 1 } else { n as u32 + 2 };
+        for tick in 1..=4 {
+            commands[seat] = Command {
+                inventory: Some(Edit {
+                    revision: group.snapshot(seat).unwrap().revision,
+                    action: Action::Move(
+                        id,
+                        Place {
+                            page: 2,
+                            cell: [(tick % 2) as u32, 0],
+                            turn: 0,
+                        },
+                    ),
+                }),
+                ..Default::default()
+            };
+            group.step(&sim, tick, &commands).unwrap();
+            let actor = if seats == 1 {
+                &group.game.actor
+            } else {
+                &group.others[0].actor
+            };
+            assert_eq!(
+                actor.state.item(id).unwrap().place.unwrap().cell,
+                [(tick % 2) as u32, 0]
+            );
+        }
+        let moves = group.game.loose.bodies.reconciliations - initial;
+        commands[seat] = Command {
+            ground: Some(GroundRequest {
+                revision: group.snapshot(seat).unwrap().revision,
+                id,
+                action: GroundAction::Drop,
+            }),
+            ..Default::default()
+        };
+        group.step(&sim, 5, &commands).unwrap();
+        let bodies = &group.game.loose.bodies;
+        assert!(bodies.get(id).is_some());
+        let drops = bodies.reconciliations - initial - moves;
+        eprintln!("sleepers={n} seats={seats} personal={moves} drops={drops}");
+        assert_eq!((moves, drops), (0, 1));
+    }
+
+    #[test]
+    fn only_a_real_ground_change_reconciles_sleeping_items() {
+        for seats in [1, 2] {
+            check_reconciliation(8, seats);
+        }
+    }
+    #[test]
+    #[ignore = "large sleeping-ground stress case"]
+    fn personal_move_ground_scaling() {
+        check_reconciliation(1000, 1);
+        check_reconciliation(10000, 2);
+    }
+}

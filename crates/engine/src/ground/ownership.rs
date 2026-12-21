@@ -143,6 +143,10 @@ impl Dynamics {
         support: impl Fn(Vec3, Vec3, f32) -> Vec3,
         mut publish: impl FnMut(Item, Body, bool),
     ) -> Result<(), Reject> {
+        #[cfg(test)]
+        {
+            self.reconciliations += 1;
+        }
         let mut pending = Vec::new();
         let mut count = 0;
         let mut cache = HashMap::new();

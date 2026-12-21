@@ -97,11 +97,14 @@ impl Inventory {
             .personal_pages()
             .filter(|&p| counts[usize::from(p)] < 200)
             .find_map(|p| self.space(kind, p).ok())
-            .unwrap_or(Place {
-                page: self.nearby.page,
-                cell: [0, 0],
-                turn: 0,
-            });
+            .or_else(|| {
+                self.ground_overflow.then_some(Place {
+                    page: self.nearby.page,
+                    cell: [0, 0],
+                    turn: 0,
+                })
+            })
+            .ok_or(Reject::Full)?;
         Ok(Item {
             id: self.next_id,
             kind,

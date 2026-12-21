@@ -181,6 +181,8 @@ pub struct Grant {
 pub struct Inventory {
     hands: Grid,
     nearby: Grid,
+    // Strict scenarios can only spill inventory into a recoverable ground system.
+    ground_overflow: bool,
     item_limit: usize,
     weapon_pages: bool,
     definitions: Arc<BTreeMap<DefinitionId, Definition>>,
@@ -377,7 +379,7 @@ impl Inventory {
     }
 
     // Change the grid owner before testing its contents. No partial change
-    // escapes when the ground grid has no room for an overflow item.
+    // escapes if an item cannot be stored or recovered on the ground.
     fn replace_garment(
         &mut self,
         old: ItemId,
@@ -397,12 +399,20 @@ impl Inventory {
                 && p.page == page
                 && draft.can_move(item.id, p).is_err()
             {
-                draft.items[i].place = Some(draft.space(item.kind, self.nearby.page)?);
+                draft.items[i].place = Some(if self.ground_overflow {
+                    draft.space(item.kind, self.nearby.page)?
+                } else {
+                    draft.carried_space(item.kind, None)?
+                });
             }
         }
-        let to = draft
-            .carried_space(garment.kind, None)
-            .or_else(|_| draft.space(garment.kind, self.nearby.page))?;
+        let to = draft.carried_space(garment.kind, None).or_else(|err| {
+            if self.ground_overflow {
+                draft.space(garment.kind, self.nearby.page)
+            } else {
+                Err(err)
+            }
+        })?;
         garment.place = Some(to);
         draft.items.insert(idx, garment);
         self.items = draft.items;
@@ -448,7 +458,7 @@ impl Inventory {
         quantity: u16,
     ) -> Result<Grant, Reject> {
         let next = self.next_revision(expected)?;
-        let grant = self.insert_items(kind, quantity, true)?;
+        let grant = self.insert_items(kind, quantity, self.ground_overflow)?;
         self.revision = next;
         Ok(grant)
     }
@@ -638,7 +648,7 @@ impl Inventory {
                 id
             }
             Action::Remove(id) => {
-                // Displaced contents become ground instances in the same commit.
+                // Relocate displaced contents in the same commit.
                 let idx = self.index(id)?;
                 let item = self.items[idx];
                 if item.place.is_some() {

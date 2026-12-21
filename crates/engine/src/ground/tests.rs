@@ -268,3 +268,27 @@ fn thin_fast_box_must_stay_on_the_incident_side() {
         }
     }
 }
+
+#[test]
+fn legacy_falls_recover_only_on_the_implicit_floor_and_stop_below_the_world() {
+    let shape = canister();
+    let mut old = shape.spawn(23, Vec3::NEG_Y * 5., 0., 0);
+    let mut free = old;
+    free.step(shape, DropWorld::default());
+    assert!(free.center.y < old.center.y);
+    for _ in 0..600 {
+        if old.step_with_floor(shape, DropWorld::default(), true) {
+            break;
+        }
+    }
+    assert!(old.valid_phase(shape, Phase::Sleeping, true));
+    assert!(old.center.y > 0.);
+    // Drag limits terminal speed to about 19.6 metres per second.
+    for _ in 0..4200 {
+        if free.step(shape, DropWorld::default()) {
+            break;
+        }
+    }
+    assert!(free.valid_phase(shape, Phase::Sleeping, true));
+    assert!(free.center.y >= -crate::POSITION_LIMITS[1]);
+}

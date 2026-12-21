@@ -121,13 +121,19 @@ impl Inventory {
             .iter()
             .inspect(|id| visit(**id))
             .filter_map(|id| self.distant.get(id).copied())
+            // Width is fixed even for a scrolling grid. Keep oversize bodies
+            // in the world for direct pickup without blocking their neighbors.
+            .filter(|item| {
+                let [w, h] = self.definitions[&item.kind].size;
+                w.min(h) <= self.nearby.size[0]
+            })
             .collect();
         if leaving.is_empty() && arriving.is_empty() {
             return Ok(false);
         }
         let next = self.next_revision(self.revision)?;
         // Resolve every destination before moving any instance. A bounded
-        // profile can run out of cells or have an item wider than its grid.
+        // profile can still run out of cells.
         if !arriving.is_empty() {
             let kept = self.items.iter().filter(|item| !leaving.contains(&item.id));
             let mut slots = GroundSlots::new(self, kept);

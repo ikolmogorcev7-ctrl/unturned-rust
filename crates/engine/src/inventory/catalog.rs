@@ -11,6 +11,10 @@ pub struct InventoryCatalog {
 }
 
 impl InventoryCatalog {
+    pub(super) fn nearby_page(&self) -> Page {
+        self.nearby.page
+    }
+
     /// Both profile layouts refer to the same personal and world pages.
     /// Generic grids can still be used separately from a player.
     pub fn player_pages(hands: Grid, nearby: Grid) -> bool {
@@ -93,6 +97,7 @@ impl InventoryCatalog {
         let mut this = Inventory {
             hands: self.hands,
             nearby: self.nearby,
+            ground_overflow: true,
             item_limit: MAX_ITEMS,
             weapon_pages: self.weapon_pages,
             definitions: Arc::clone(&self.definitions),

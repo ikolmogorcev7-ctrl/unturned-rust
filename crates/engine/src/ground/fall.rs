@@ -49,7 +49,49 @@ impl Shape {
     }
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Phase {
+    Pending,
+    Active,
+    Sleeping,
+}
+
 impl Fall {
+    fn slow(&self) -> bool {
+        self.velocity.length_squared() < 0.012_f32.powi(2)
+            && self.spin.length_squared() < 0.035_f32.powi(2)
+    }
+
+    pub(super) fn valid_phase(&self, shape: Shape, phase: Phase, asleep: bool) -> bool {
+        if asleep != (phase == Phase::Sleeping)
+            || !self.velocity.is_finite()
+            || !self.spin.is_finite()
+            || (self.quiet > 0 && !self.slow())
+        {
+            return false;
+        }
+        match phase {
+            Phase::Active => self.quiet < QUIET_TICKS,
+            Phase::Sleeping => self.quiet == QUIET_TICKS,
+            Phase::Pending => {
+                let initial =
+                    self.anchor + Vec3::Y * 0.75 + self.turn * (shape.center - shape.pivot);
+                self.quiet == 0
+                    && self.velocity == Vec3::ZERO
+                    && self.spin == Vec3::ZERO
+                    && self.center.abs_diff_eq(initial, 0.0005)
+            }
+        }
+    }
+
+    fn extent_y(&self, shape: Shape) -> f32 {
+        (Mat3::from_quat(self.turn * shape.orientation).abs() * shape.half).y
+    }
+
+    pub(crate) fn below_plane(&self, shape: Shape) -> bool {
+        self.center.y < 0. && self.center.y + self.extent_y(shape) < 0.
+    }
+
     pub(super) fn wake(&mut self) {
         self.quiet = 0;
     }
@@ -71,6 +113,23 @@ impl Fall {
         flat: bool,
     ) -> bool {
         if self.quiet >= QUIET_TICKS {
+            return true;
+        }
+        // The implicit floor exists only in a standalone scene without terrain.
+        // Recover an old falling record that already passed through it. Beyond
+        // the lowest possible terrain, park escaped bodies at the world bound.
+        if flat && self.below_plane(shape) {
+            self.center.y = self.extent_y(shape);
+            self.velocity = Vec3::ZERO;
+            self.spin = Vec3::ZERO;
+            self.quiet = 0;
+        } else if self.center.y < -crate::POSITION_LIMITS[1]
+            && self.center.y + self.extent_y(shape) < -crate::POSITION_LIMITS[1]
+        {
+            self.center.y = -crate::POSITION_LIMITS[1] + self.extent_y(shape);
+            self.velocity = Vec3::ZERO;
+            self.spin = Vec3::ZERO;
+            self.quiet = QUIET_TICKS;
             return true;
         }
         let radius = shape.half.length();
@@ -123,9 +182,7 @@ impl Fall {
             }
             supported |= points.iter().any(|p| p.impulse.y > 0.);
         }
-        let quiet = supported
-            && self.velocity.length_squared() < 0.012_f32.powi(2)
-            && self.spin.length_squared() < 0.035_f32.powi(2);
+        let quiet = supported && self.slow();
         self.quiet = if quiet { self.quiet + 1 } else { 0 };
         self.quiet >= QUIET_TICKS
     }

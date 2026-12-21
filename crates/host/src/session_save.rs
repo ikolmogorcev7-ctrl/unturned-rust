@@ -168,6 +168,64 @@ mod tests {
     }
 
     #[test]
+    fn v3_rejects_mismatched_motion_phases_even_with_a_valid_checksum() {
+        use serde_json::json;
+        let sim = Simulator::new(1).unwrap();
+        let d = tempfile::tempdir().unwrap();
+        let file = d.path().join("motion");
+        let mut profile: serde_json::Value =
+            serde_json::from_slice(include_bytes!("../tests/fixtures/rules.json")).unwrap();
+        profile["catalog"][0]["ground"] =
+            json!({"half":[0.18,0.18,0.18],"center":[0,0.18,0],"height":0.18,"pivot":[0,0,0]});
+        profile["spawns"] = json!([{"kind":profile["catalog"][0]["definition"]["id"],"position":[0.,1.,-2.],"yaw":0.,"quality":99,"fill_percent":100}]);
+        let rules = serde_json::to_vec(&profile).unwrap();
+        let (mut game, _) = open(None, false, &rules, &sim, None).unwrap();
+        let read_back = |state: serde_json::Value| {
+            write_checked(
+                &file,
+                Image {
+                    schema: 3,
+                    rules: Sha256::digest(&rules).into(),
+                    regions: None,
+                    state: serde_json::from_value(state).unwrap(),
+                },
+            );
+            open(Some(&file), true, &rules, &sim, None)
+        };
+        let pending = serde_json::to_value(game.freeze()).unwrap();
+        assert_eq!(pending["physics"]["pending"].as_array().unwrap().len(), 1);
+        read_back(pending.clone()).unwrap();
+        let mut bad = pending;
+        bad["physics"]["pending"][0]["fall"]["center"][1] = 0.into();
+        assert!(read_back(bad).is_err());
+        game.step(&sim, 1, Command::default(), &Scene::default())
+            .unwrap();
+        let active = serde_json::to_value(game.freeze()).unwrap();
+        read_back(active.clone()).unwrap();
+        for phase in ["sleeping", "pending"] {
+            let mut bad = active.clone();
+            bad["physics"][phase] = bad["physics"]["active"].take();
+            bad["physics"]["active"] = json!([]);
+            assert!(read_back(bad).is_err());
+        }
+        for quiet in [18, 255] {
+            let mut bad = active.clone();
+            bad["physics"]["active"][0]["fall"]["quiet"] = quiet.into();
+            assert!(read_back(bad).is_err());
+        }
+        for t in 2..=360 {
+            game.step(&sim, t, Command::default(), &Scene::default())
+                .unwrap();
+        }
+        let sleeping = serde_json::to_value(game.freeze()).unwrap();
+        assert_eq!(sleeping["physics"]["sleeping"].as_array().unwrap().len(), 1);
+        read_back(sleeping.clone()).unwrap();
+        let mut bad = sleeping;
+        bad["physics"]["sleeping"][0]["fall"]["velocity"] = json!([0., -1., 0.]);
+        assert!(read_back(bad).is_err());
+    }
+
+    #[test]
     fn nearby_inventory_and_physical_profiles_both_round_trip() {
         let sim = Simulator::new(1).unwrap();
         let d = tempfile::tempdir().unwrap();
