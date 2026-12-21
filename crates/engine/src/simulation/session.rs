@@ -8,9 +8,9 @@ mod loose;
 #[cfg(test)]
 mod overflow;
 pub(super) mod roster;
-use super::InventoryPlayer;
+use super::{InventoryPlayer, TurnActions, TurnInput};
 use crate::{
-    Player, PlayerInput, PlayerStance, Simulator, World,
+    Player, PlayerStance, Simulator, World,
     ground::{DropWorld, WaterVolume},
     inventory::{
         ItemId, Reject,
@@ -18,7 +18,7 @@ use crate::{
         equipment::Change,
         use_action::Outcome,
     },
-    ladder::{LadderInput, LadderVolume},
+    ladder::LadderVolume,
     life::{Life, Vitals},
 };
 use glam::Vec3;
@@ -88,25 +88,23 @@ impl Command {
             })
             && !matches!(self.gesture, Some(crate::gestures::Command::Select(n)) if n > usize::from(u8::MAX))
     }
-    fn direction(self) -> (PlayerInput, LadderInput, Vec3) {
-        let yaw = (f32::from(self.yaw) * 0.01).to_radians();
-        let pitch = (f32::from(self.pitch) * 0.01).to_radians();
-        let (s, c) = yaw.sin_cos();
-        let [right, forward] = self.axes.map(|v| f32::from(v) * 0.001);
-        let input = PlayerInput {
-            wish_direction: [right * c + forward * s, right * s - forward * c],
-            sprint: self.sprint,
-            jump: self.jump,
-        };
-        let ladder = LadderInput {
-            view_forward: [s, -c],
-            forward,
-        };
-        (
-            input,
-            ladder,
-            Vec3::new(s * pitch.cos(), pitch.sin(), -c * pitch.cos()),
+    fn input(self) -> TurnInput {
+        TurnInput::from_axes(
+            (f32::from(self.yaw) * 0.01).to_radians(),
+            (f32::from(self.pitch) * 0.01).to_radians(),
+            self.axes.map(|v| f32::from(v) * 0.001),
+            self.sprint,
+            self.jump,
         )
+    }
+
+    fn has_inventory_request(self) -> bool {
+        self.inventory.is_some()
+            || self.control.is_some()
+            || self.slot.is_some()
+            || self
+                .ground
+                .is_some_and(|request| request.action != crate::ground::GroundAction::Pick)
     }
 }
 
@@ -375,7 +373,7 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
-        let (input, ladder, dir) = command.direction();
+        let input = command.input();
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
         let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
         let world = scene.geometry(&self.world, movement_query.as_ref());
@@ -393,7 +391,12 @@ impl Session {
         let mut binding = None;
         let mut inventory = None;
         let mut pickup = None;
-        let alive = self.life.alive();
+        let actions = TurnActions::new(
+            self.life.alive(),
+            respawned,
+            command.has_inventory_request(),
+            Some(&self.actor),
+        );
         // Command::valid excludes a simultaneous edit, ground action or slot.
         // A dead player still receives an explicit binding rejection.
         if let Some((revision, action)) = command.control {
@@ -401,7 +404,7 @@ impl Session {
                 self.loose.enabled.then_some(&mut self.loose.bodies),
                 ItemCommand::Control {
                     tick,
-                    alive,
+                    alive: actions.active(),
                     revision,
                     action,
                 },
@@ -409,17 +412,20 @@ impl Session {
             inventory = events.response.edit;
             binding = events.binding;
         }
-        if alive {
+        if actions.active() {
             if let Some(intent) = command.ground {
                 inventory = if !self.loose.recent.accepts(intent.id) {
                     // Apply backpressure before ownership changes, never after.
                     Some(Err(Reject::Full))
-                } else if scene.regions.is_some_and(|w| {
-                    self.loose
-                        .bodies
-                        .get(intent.id)
-                        .is_some_and(|b| !w.supports_item(b.base.to_array()))
-                }) {
+                } else if (intent.action == crate::ground::GroundAction::Pick
+                    && !actions.can_interact())
+                    || scene.regions.is_some_and(|w| {
+                        self.loose
+                            .bodies
+                            .get(intent.id)
+                            .is_some_and(|b| !w.supports_item(b.base.to_array()))
+                    })
+                {
                     Some(Err(Reject::InvalidData))
                 } else {
                     let event = self.actor.item_command(
@@ -428,7 +434,7 @@ impl Session {
                             intent,
                             Some(ItemView::aimed(
                                 &self.player,
-                                dir,
+                                input.direction,
                                 command.third_person,
                                 scene.ladders,
                                 sight,
@@ -465,8 +471,6 @@ impl Session {
         let attached = if let (Some(index), Some(terrain), Some(triangles)) =
             (command.ladder_target, scene.terrain, scene.triangles)
         {
-            let view =
-                crate::ground::InteractionRay::from_player(&self.player, dir, command.third_person);
             let reach = super::reach::Reach {
                 sight: sight.boxes,
                 terrain,
@@ -474,21 +478,20 @@ impl Session {
                 ladders: scene.ladders,
                 boxes: world.boxes,
             };
-            self.life.alive()
-                && self.actor.using.is_none()
-                && reach
-                    .activate(
+            actions.can_interact()
+                && input
+                    .enter_ladder(
                         &mut self.player,
-                        view,
+                        command.third_person,
                         index.into(),
-                        ladder.forward,
-                        self.loose.bodies.candidates(view.eye),
+                        &reach,
+                        self.loose.enabled.then_some(&self.loose.bodies),
                     )
                     .is_some()
         } else {
             false
         };
-        let yaw = (f32::from(command.yaw) * 0.01).to_radians();
+        let yaw = input.yaw;
         let ground = (self.loose.enabled && batch.is_none()).then_some(items::GroundTick {
             bodies: &mut self.loose.bodies,
             yaw,
@@ -498,10 +501,10 @@ impl Session {
         let done = Self::advance_seat(
             super::PlayerTick {
                 tick,
-                input,
-                ladder,
+                input: input.movement,
+                ladder: input.ladder,
                 desired: command.stance,
-                direction: dir,
+                direction: input.direction,
                 world: &mut self.world,
                 simulator: sim,
                 scene: *scene,

@@ -56,11 +56,11 @@ pub(crate) use prompt::{Hint, Label};
 
 #[derive(Clone, Copy)]
 struct Hover {
-    view: InteractionRay,
     hit: LadderHit,
     center: Vec3,
 }
 
+#[cfg(test)]
 #[derive(Clone, Copy)]
 struct Focus {
     view: InteractionRay,
@@ -69,7 +69,7 @@ struct Focus {
 
 #[derive(Clone, Copy)]
 enum Choice {
-    Ladder(Focus),
+    Ladder(usize),
     Item { item: Item },
 }
 #[derive(Default)]
@@ -97,10 +97,25 @@ impl Interaction {
                 .flatten();
         }
     }
-    fn take_at_tick(&mut self, enabled: bool, using_item: bool) -> Option<Choice> {
+    fn take_at_tick(&mut self, enabled: bool, actions: TurnActions) -> Option<Choice> {
         // Release is a one-tick request. A refusal must not become a
         // new pickup or ladder activation when the hands become free.
-        self.pending.take().filter(|_| enabled && !using_item)
+        self.pending
+            .take()
+            .filter(|_| enabled && actions.can_interact())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn release_ladder(&mut self, index: usize, actions: TurnActions) -> Option<usize> {
+        self.focus = Some(Choice::Ladder(index));
+        self.key_at(true, Duration::ZERO);
+        self.key_at(false, Duration::ZERO);
+        let release = self.take_at_tick(true, actions);
+        assert!(self.pending.is_none());
+        match release {
+            Some(Choice::Ladder(i)) => Some(i),
+            _ => None,
+        }
     }
 
     pub fn selected_item(&self) -> Option<Item> {
@@ -138,7 +153,10 @@ struct Scene<'a> {
 }
 use native_engine::{
     ground::InteractionRay,
-    simulation::reach::{Entry, Reach},
+    simulation::{
+        TurnActions, TurnInput,
+        reach::{Entry, Reach},
+    },
 };
 const RAY_RADIUS: f64 = 0.00001;
 impl Scene<'_> {
@@ -158,10 +176,10 @@ impl Scene<'_> {
 
     #[cfg(test)]
     fn sample(&self, player: &Player, view: InteractionRay) -> Option<Hover> {
-        Some(self.label(view, self.hover(player, view)?))
+        Some(self.label(self.hover(player, view)?))
     }
 
-    fn label(&self, view: InteractionRay, hit: LadderHit) -> Hover {
+    fn label(&self, hit: LadderHit) -> Hover {
         let volume = &self.ladders[hit.ladder_index];
         let target = Target::from_box(volume.center(), volume.axes(), volume.half_extents());
         // Ladder triggers are separate from solid scene geometry. Sample the
@@ -181,7 +199,7 @@ impl Scene<'_> {
                 )
             },
         );
-        Hover { view, hit, center }
+        Hover { hit, center }
     }
 
     #[cfg(test)]
@@ -243,10 +261,9 @@ impl App {
             .hovered
             .and_then(|candidate| match candidate {
                 Candidate::Ladder(_) if inventory => None,
-                Candidate::Ladder(h) => Some(Choice::Ladder(Focus {
-                    view: h.view,
-                    index: scene.approach(&self.player, h.hit)?.index,
-                })),
+                Candidate::Ladder(h) => {
+                    Some(Choice::Ladder(scene.approach(&self.player, h.hit)?.index))
+                }
                 Candidate::Item { id } => Some(Choice::Item {
                     item: self.dashboard.ground_item(id)?,
                 }),
@@ -274,12 +291,9 @@ impl App {
         }
     }
 
-    pub(crate) fn activate_focus(&mut self, forward: f32, allowed: bool) -> bool {
-        let enabled = allowed && self.interaction_enabled();
-        let Some(focus) = self
-            .interaction
-            .take_at_tick(enabled, self.dashboard.using_item())
-        else {
+    pub(crate) fn activate_focus(&mut self, input: TurnInput, actions: TurnActions) -> bool {
+        let enabled = self.interaction_enabled();
+        let Some(focus) = self.interaction.take_at_tick(enabled, actions) else {
             return false;
         };
         let (Some(terrain), Some(triangles)) = (&self.terrain, &self.triangle_scene) else {
@@ -291,13 +305,10 @@ impl App {
             terrain,
             triangles,
         };
-        let direction = self.look().forward();
+        let direction = input.direction;
         let third = self.interaction_aim.third_person();
-        let focus = match focus {
-            Choice::Ladder(f) => Focus {
-                view: InteractionRay::from_player(&self.player, direction, third),
-                ..f
-            },
+        let index = match focus {
+            Choice::Ladder(index) => index,
             Choice::Item { item, .. } => {
                 self.interaction.cancel();
                 // Recast against the current scene. A stored item identity
@@ -319,12 +330,12 @@ impl App {
                 return false;
             }
         };
-        let Some(yaw) = scene.reach().activate(
+        let Some(yaw) = input.enter_ladder(
             &mut self.player,
-            focus.view,
-            focus.index,
-            forward,
-            self.dashboard.candidates(focus.view.eye),
+            third,
+            index,
+            &scene.reach(),
+            self.dashboard.item_session(),
         ) else {
             return false;
         };
@@ -619,10 +630,7 @@ mod tests {
         };
         assert!(!i.sample_due(start + Duration::from_millis(100)));
         assert!(i.sample_due(start + Duration::from_millis(100) + Duration::from_nanos(1)));
-        i.focus = Some(Choice::Ladder(Focus {
-            view: view(Vec3::Z, -Vec3::Z, false),
-            index: 0,
-        }));
+        i.focus = Some(Choice::Ladder(0));
         i.key_at(true, Duration::ZERO);
         i.set_focused(false);
         i.key_at(false, Duration::ZERO);
@@ -701,10 +709,7 @@ mod tests {
     #[test]
     fn cancel_drops_the_pending_press_and_rebinding_changes_the_hint() {
         let mut i = Interaction {
-            focus: Some(Choice::Ladder(Focus {
-                view: view(Vec3::Z, -Vec3::Z, false),
-                index: 0,
-            })),
+            focus: Some(Choice::Ladder(0)),
             ..Default::default()
         };
         i.key_at(true, Duration::ZERO);
@@ -713,12 +718,9 @@ mod tests {
         let Some(Choice::Ladder(current)) = i.focus.as_mut() else {
             panic!()
         };
-        current.index = 1;
+        *current = 1;
         i.key_at(false, Duration::ZERO);
-        assert!(matches!(
-            i.pending,
-            Some(Choice::Ladder(Focus { index: 1, .. }))
-        ));
+        assert!(matches!(i.pending, Some(Choice::Ladder(1))));
         i.cancel();
         i.key_at(true, Duration::ZERO);
         i.cancel_press();

@@ -291,20 +291,39 @@ fn move_local(
     cmd: Command,
 ) {
     let (sim, local_world, world) = scene;
-    let forward = cmd.axes[1];
-    let speed = f32::from(forward) * 0.001;
+    let [right, forward] = cmd.axes;
+    let mut keys = std::collections::HashSet::new();
+    use winit::keyboard::KeyCode::*;
+    for (axis, positive, negative) in [(right, KeyD, KeyA), (forward, KeyW, KeyS)] {
+        match axis {
+            1000 => {
+                keys.insert(positive);
+            }
+            -1000 => {
+                keys.insert(negative);
+            }
+            0 => {}
+            _ => panic!("a physical key adapter requires digital axes"),
+        }
+    }
+    if cmd.sprint {
+        keys.insert(ShiftLeft);
+    }
+    let mut jump = cmd.jump;
+    let input = crate::player_tick::keyboard(
+        &keys,
+        crate::vision::VisionInput::new(Some(7)).controls,
+        &mut jump,
+        (f32::from(cmd.yaw) * 0.01).to_radians(),
+        (f32::from(cmd.pitch) * 0.01).to_radians(),
+        p.mode != Mode::Closed,
+    );
     let input = PlayerTick {
         tick,
-        input: native_engine::PlayerInput {
-            wish_direction: [0., -speed],
-            ..Default::default()
-        },
+        input: input.movement,
         desired: cmd.stance,
-        ladder: LadderInput {
-            view_forward: [0., -1.],
-            forward: speed,
-        },
-        direction: Vec3::NEG_Z,
+        ladder: input.ladder,
+        direction: input.direction,
         world: local_world,
         simulator: sim,
         scene: Scene {
@@ -511,6 +530,7 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
     p.set_mode(Mode::Inventory);
     show_nearby(&mut p);
     let revision = p.state.revision();
+    p.set_mode(Mode::Closed);
     // Keep an old projection for this test. Only physical reach can veto
     // the click, not a revision change. Move both simulations independently.
     for tick in 1..=90 {
@@ -533,6 +553,7 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
         compare(&p, &host);
     }
     assert!(player.position[2] > 2.);
+    p.set_mode(Mode::Inventory);
     assert_eq!(revision, p.state.revision());
     assert!(p.state.item(1).is_some());
     p.check_action(1);
@@ -761,6 +782,7 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
 mod aim;
 mod buttons;
 mod carried;
+mod controls;
 
 /// Stop at the simulation boundary, before any preview, sound or Nearby pass.
 /// A subsequent frame may never be drawn (minimized window or failed preview).

@@ -301,6 +301,7 @@ impl Dashboard {
         }
     }
 
+    #[cfg(test)]
     pub fn using_item(&self) -> bool {
         self.active
             .as_deref()

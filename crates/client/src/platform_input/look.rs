@@ -15,11 +15,7 @@ pub(crate) struct Look {
 
 impl Look {
     pub fn forward(self) -> Vec3 {
-        Vec3::new(
-            self.yaw.sin() * self.pitch.cos(),
-            self.pitch.sin(),
-            -self.yaw.cos() * self.pitch.cos(),
-        )
+        native_engine::simulation::TurnInput::looking(self.yaw, self.pitch).direction
     }
 
     fn sample_keys(self, turn: [f32; 2], alpha: f64) -> Self {

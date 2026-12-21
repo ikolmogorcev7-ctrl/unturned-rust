@@ -1,6 +1,7 @@
 //! One fixed step in the windowed client. Input mapping and reactions to
 //! authoritative outcomes are local. Movement and item rules are shared.
 use super::*;
+use native_engine::simulation::TurnInput;
 
 impl App {
     pub(super) fn step_player(
@@ -21,9 +22,10 @@ impl App {
                 .ok_or("Missing scripted hotbar item")?;
         }
         let was_inventory = self.dashboard.inventory_open();
+        let actions = self.dashboard.turn_actions(&self.life, respawned);
         let item_input = self.dashboard.commit_item_input(
             world_tick,
-            self.life.alive(),
+            actions.active(),
             &self.player,
             native_engine::ground::DropWorld {
                 boxes: &self.world.obstacles,
@@ -54,42 +56,28 @@ impl App {
                 native_engine::simulation::clock::deadline(self.player_ticks + 1),
             )
         };
-        let input = if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
-            PlayerInput::default()
-        } else if self.args.player_smoke {
-            PlayerInput {
-                wish_direction: if scripted_moving {
-                    if self.imported_scene.is_some() {
-                        [self.yaw.sin(), -self.yaw.cos()]
-                    } else {
-                        [0., -1.]
-                    }
-                } else {
-                    [0.; 2]
-                },
-                sprint: !self.args.smoke_walk,
-                jump: self.args.stance_smoke.is_none() && self.player_ticks == 30,
+        let controls = if self.args.player_smoke {
+            let mut input = TurnInput::from_axes(
+                self.yaw,
+                self.pitch,
+                [0., if scripted_moving { 1. } else { 0. }],
+                !self.args.smoke_walk,
+                self.args.stance_smoke.is_none() && self.player_ticks == 30,
+            );
+            // The sandbox traversal probe follows a fixed world-space route.
+            if scripted_moving && self.imported_scene.is_none() {
+                input.movement.wish_direction = [0., -1.];
             }
+            input
         } else {
-            let forward =
-                Vec3::new(self.yaw.sin(), 0., -self.yaw.cos()) * self.vision.controls.forward;
-            let right = Vec3::new(self.yaw.cos(), 0., self.yaw.sin()) * self.vision.controls.right;
-            let mut wish = Vec3::ZERO;
-            for (key, direction) in [
-                (KeyCode::KeyW, forward),
-                (KeyCode::KeyS, -forward),
-                (KeyCode::KeyD, right),
-                (KeyCode::KeyA, -right),
-            ] {
-                if self.keys.contains(&key) {
-                    wish += direction;
-                }
-            }
-            PlayerInput {
-                wish_direction: [wish.x, wish.z],
-                sprint: self.keys.contains(&KeyCode::ShiftLeft),
-                jump: std::mem::take(&mut self.jump_pending) || self.keys.contains(&KeyCode::Space),
-            }
+            keyboard(
+                &self.keys,
+                self.vision.controls,
+                &mut self.jump_pending,
+                self.yaw,
+                self.pitch,
+                self.menu.is_open() || self.dashboard.open(),
+            )
         };
         let previous = self.player.position;
         let grounded = self.player.grounded;
@@ -98,22 +86,7 @@ impl App {
         // Querying geometry updates diagnostics, never this source cache.
         let source_was_grounded = self.source_ground.cached_grounded();
         let pre_sound_ground = self.check_sound_ground(previous, grounded);
-        let ladder_input = LadderInput {
-            view_forward: [self.yaw.sin(), -self.yaw.cos()],
-            forward: if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
-                0.
-            } else if self.args.player_smoke {
-                if scripted_moving { 1. } else { 0. }
-            } else {
-                (u8::from(self.keys.contains(&KeyCode::KeyW)) as f32
-                    - u8::from(self.keys.contains(&KeyCode::KeyS)) as f32)
-                    * self.vision.controls.forward
-            },
-        };
-        let attached = self.activate_focus(
-            ladder_input.forward,
-            !respawned && !item_input && self.life.alive(),
-        );
+        let attached = self.activate_focus(controls, actions);
         if attached {
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())
@@ -121,10 +94,10 @@ impl App {
         }
         let input_tick = native_engine::simulation::PlayerTick {
             tick: world_tick,
-            input,
-            ladder: ladder_input,
+            input: controls.movement,
+            ladder: controls.ladder,
             desired,
-            direction: self.look().forward(),
+            direction: controls.direction,
             world: &mut self.world,
             simulator: &self.simulator,
             scene: native_engine::simulation::Scene {
@@ -141,7 +114,7 @@ impl App {
             &mut self.player,
             &mut self.life,
             &mut self.gestures,
-            self.yaw,
+            controls.yaw,
         )?;
         // Visual playback starts with this window even for an older world.
         let tick = self.player_ticks + 1;
@@ -345,5 +318,70 @@ impl App {
         self.tick_focus(climbing || (motion.sprinting && motion.requested_moving));
         self.camera_motion.record_tick(motion.position);
         Ok(())
+    }
+}
+
+/// Physical keys and local vision effects are the window's only axis mapping.
+pub(crate) fn keyboard(
+    keys: &HashSet<KeyCode>,
+    controls: vision::Controls,
+    jump_pending: &mut bool,
+    yaw: f32,
+    pitch: f32,
+    blocked: bool,
+) -> TurnInput {
+    let edge = std::mem::take(jump_pending);
+    if blocked {
+        return TurnInput::looking(yaw, pitch);
+    }
+    let axis = |positive, negative| {
+        f32::from(i8::from(keys.contains(&positive)) - i8::from(keys.contains(&negative)))
+    };
+    TurnInput::from_axes(
+        yaw,
+        pitch,
+        [
+            axis(KeyCode::KeyD, KeyCode::KeyA) * controls.right,
+            axis(KeyCode::KeyW, KeyCode::KeyS) * controls.forward,
+        ],
+        keys.contains(&KeyCode::ShiftLeft),
+        edge || keys.contains(&KeyCode::Space),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn window_view_keeps_sub_wire_angles_even_with_blocked_movement() {
+        let c = vision::VisionInput::new(Some(7)).controls;
+        let (yaw, pitch) = (30.004_f32.to_radians(), -13.003_f32.to_radians());
+        let keys = HashSet::from([KeyCode::KeyD]);
+        for blocked in [false, true] {
+            let input = keyboard(&keys, c, &mut false, yaw, pitch, blocked);
+            let expected = Vec3::new(
+                yaw.sin() * pitch.cos(),
+                pitch.sin(),
+                -yaw.cos() * pitch.cos(),
+            );
+            assert!(input.direction.abs_diff_eq(expected, 1e-6));
+            assert_eq!(input.yaw, yaw);
+            assert_eq!(input.movement.wish_direction == [0.; 2], blocked);
+        }
+    }
+
+    #[test]
+    fn opposing_keys_cancel_exactly_before_rotating_the_remaining_axis() {
+        let c = vision::VisionInput::new(Some(7)).controls;
+        for angle in [30_f32, 15., 60., 37., 11., 121.] {
+            let from = |keys| {
+                keyboard(&keys, c, &mut false, angle.to_radians(), 0., false)
+                    .movement
+                    .wish_direction
+            };
+            let single = from(HashSet::from([KeyCode::KeyW]));
+            let combined = from(HashSet::from([KeyCode::KeyW, KeyCode::KeyA, KeyCode::KeyD]));
+            assert_eq!(combined, single, "yaw {angle}");
+        }
     }
 }

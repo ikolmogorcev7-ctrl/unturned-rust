@@ -13,7 +13,7 @@ impl Scene<'_> {
         use native_engine::ground::RayTarget;
         Some(match self.reach().target(player, view, drops)? {
             RayTarget::Item(id) => Candidate::Item { id },
-            RayTarget::Ladder(hit) => Candidate::Ladder(self.label(view, hit)),
+            RayTarget::Ladder(hit) => Candidate::Ladder(self.label(hit)),
         })
     }
 

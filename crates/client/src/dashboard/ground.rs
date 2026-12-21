@@ -422,10 +422,13 @@ impl Dashboard {
         self.active.as_deref()?.0.ground.as_ref()
     }
 
+    pub fn item_session(&self) -> Option<&ItemSession> {
+        self.ground().map(|g| &g.bodies)
+    }
     pub fn candidates(&self, eye: Vec3) -> impl Iterator<Item = &Body> {
-        self.ground()
+        self.item_session()
             .into_iter()
-            .flat_map(move |g| g.bodies.candidates(eye))
+            .flat_map(move |b| b.candidates(eye))
     }
     #[cfg(test)]
     pub fn drops(&self) -> impl Iterator<Item = &Body> {

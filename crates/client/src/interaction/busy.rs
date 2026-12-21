@@ -64,10 +64,7 @@ fn exercise(ladder: bool) {
             assert_eq!(busy, tick == 35);
             interaction.focus = Some(if ladder {
                 direct.ladder_target = Some(0);
-                Choice::Ladder(Focus {
-                    view: InteractionRay::from_player(&Player::spawn([0.; 3]), Vec3::NEG_Z, false),
-                    index: 0,
-                })
+                Choice::Ladder(0)
             } else {
                 let item = local.actor().state.ground_item(2).unwrap();
                 direct.ground = Some(GroundRequest {
@@ -82,7 +79,10 @@ fn exercise(ladder: bool) {
             interaction.key_at(false, now);
         }
         let mut window = base;
-        match interaction.take_at_tick(true, busy) {
+        match interaction.take_at_tick(
+            true,
+            TurnActions::new(true, false, base.slot.is_some(), Some(local.actor())),
+        ) {
             Some(Choice::Item { item }) => {
                 window.ground = Some(GroundRequest {
                     id: item.id,
@@ -90,7 +90,7 @@ fn exercise(ladder: bool) {
                     action: GroundAction::Pick,
                 })
             }
-            Some(Choice::Ladder(focus)) => window.ladder_target = Some(focus.index as u16),
+            Some(Choice::Ladder(focus)) => window.ladder_target = Some(focus as u16),
             None => {}
         }
         let expected = host.step(&sim, tick, direct, &scene).unwrap();

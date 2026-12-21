@@ -33,6 +33,17 @@ fn binding_error(why: Reject) -> &'static str {
 }
 
 impl Dashboard {
+    pub fn turn_actions(
+        &self,
+        life: &native_engine::life::Life,
+        respawned: bool,
+    ) -> native_engine::simulation::TurnActions {
+        self.active.as_deref().map_or_else(
+            || native_engine::simulation::TurnActions::new(life.alive(), respawned, false, None),
+            |(p, _)| p.turn_actions(life, respawned),
+        )
+    }
+
     pub fn commit_item_input(
         &mut self,
         tick: u64,
@@ -47,6 +58,18 @@ impl Dashboard {
 }
 
 impl Panel {
+    pub(super) fn turn_actions(
+        &self,
+        life: &native_engine::life::Life,
+        respawned: bool,
+    ) -> native_engine::simulation::TurnActions {
+        native_engine::simulation::TurnActions::new(
+            life.alive(),
+            respawned,
+            self.pending_item.is_some(),
+            Some(&self.actor),
+        )
+    }
     pub(super) fn keep_new_screen(&mut self) {
         if let Some(queued) = self.pending_item.as_mut() {
             queued.may_close = false;
