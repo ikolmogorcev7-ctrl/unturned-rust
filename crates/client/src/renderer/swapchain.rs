@@ -18,12 +18,7 @@ impl Renderer {
             if let Some(gpu) = &mut self.character {
                 gpu.note_completion();
             }
-            if let Some(timing) = &mut self.frame.timing {
-                timing.discard();
-            }
-            if let Some(timing) = self.other.as_mut().and_then(|f| f.timing.as_mut()) {
-                timing.discard();
-            }
+            self.collect_idle_gpu_times()?;
             self.previous_independent = false;
             self.destroy_swapchain();
             let b = &self.ctx.base;

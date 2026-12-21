@@ -54,6 +54,7 @@ impl App {
         }
         if self.resized {
             r.recreate(window)?;
+            r.drain_gpu_times(&mut self.gpu_frame_times_ms);
             if let Some(p) = &self.preview {
                 self.menu.prepare(
                     r,
@@ -190,13 +191,8 @@ impl App {
             self.cpu.acquire.add(waits.acquire);
             self.cpu.present.add(waits.present);
         }
-        // Timestamp results come from an already-completed submission at the
-        // existing fence wait. No extra GPU wait is introduced for profiling.
-        if let Some(milliseconds) = r.take_gpu_frame_time_ms()
-            && self.frames >= 30
-        {
-            self.gpu_frame_times_ms.record(milliseconds);
-        }
+        // Even a skipped acquire can retire earlier successful presentations.
+        r.drain_gpu_times(&mut self.gpu_frame_times_ms);
         if let Some(gpu) = &mut self.gpu {
             gpu.record_frame(r, &self.geometry, self.forced_recreation_done);
         }

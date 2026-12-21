@@ -61,6 +61,23 @@ impl Drop for Slot {
     }
 }
 
+/// Return the additional slot that must be waited and read on this draw.
+/// With overlap, rotate the whole slot including its query pool and leave
+/// the most recent submission alone until its own fence is reached.
+pub(super) fn select<'a, T>(
+    current: &mut T,
+    other: Option<&'a mut T>,
+    overlap: bool,
+) -> Option<&'a mut T> {
+    let other = other?;
+    if overlap {
+        std::mem::swap(current, other);
+        None
+    } else {
+        Some(other)
+    }
+}
+
 /// Static vertices stay read-only. Slot zero appends instances to them, slot
 /// one starts halfway through the remaining space. Keep the base aligned
 /// and independent of instance count, even while the other slot is in use.
