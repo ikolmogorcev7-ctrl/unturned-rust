@@ -9,6 +9,7 @@ import json
 from pathlib import Path
 
 from PIL import Image
+from publish_directory import publish_files
 
 BARS = ("Health", "Food", "Water", "Virus", "Stamina", "Oxygen")
 STATUS = ("Bleeding", "Broken", "Starved", "Dehydrated", "Infected", "Drowned",
@@ -79,10 +80,9 @@ def pack(source, icons, output):
     updated = encode(art)
     profile["art_sha256"] = sha(updated)
     manifest = encode(profile)
-    output.mkdir(exist_ok=False, parents=True)
-    for filename, data in [("dashboard.rgba", pixels), ("dashboard.json", updated),
-                           ("inventory.json", manifest)]:
-        (output / filename).write_bytes(data)
+    files = {"dashboard.rgba": pixels, "dashboard.json": updated, "inventory.json": manifest}
+    publish_files(output, files)
+    for filename, data in files.items():
         print(filename, sha(data))
 
 

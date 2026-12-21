@@ -8,6 +8,8 @@ import re
 import struct
 from pathlib import Path
 
+from publish_directory import publish_directory, write_complete
+
 
 def load(path):
     return json.loads(path.read_bytes())
@@ -22,7 +24,7 @@ def save(path, data):
     if path.name.startswith("anim_") and len(raw) > 68 * 1024:
         raise ValueError(f"Oversize clip {path.name} ({len(raw)})")
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(raw)
+    write_complete(path, raw)
     return hashlib.sha256(raw).hexdigest()
 
 
@@ -211,6 +213,14 @@ def main():
     args = parser.parse_args()
     if args.output.exists() or args.kit.resolve() in args.output.resolve().parents:
         parser.error("Choose a fresh output directory outside the kit")
+    with publish_directory(args.output) as stage:
+        messages = prepare(args, stage)
+    for message in messages:
+        print(*message)
+
+
+def prepare(args, stage):
+    messages = []
     nodes = skeleton(args.kit/"player/positions.bin")
     preview = load(args.kit/"player/preview.json")
     bank = load(args.kit/"player/animations.json")
@@ -243,7 +253,7 @@ def main():
             action = f"use_{kind}"
             if any(a["id"] == action for a in bank["actions"]):
                 raise ValueError("Duplicate use action")
-            save(args.output/f"player/anim_{action}.json", anim)
+            save(stage/f"player/anim_{action}.json", anim)
             bank["actions"].append(dict(id=action, sha256=digest, roots=[12, 13, 18], first_person_base="idle"))
             actions[digest] = action
         for profile in profiles.values():
@@ -258,13 +268,14 @@ def main():
             if fields.get("Randomize_Consume_Audio_Pitch", "true").lower() == "false":
                 t["fixed_pitch"] = True
             d["treatment"] = t
-        print(kind, action, anim["duration_ticks"], digest)
+        messages.append((kind, action, anim["duration_ticks"], digest))
     if len(bank["gestures"]) + sum(1 + ("first_person" in a) for a in bank["actions"]) > 32:
         raise ValueError("Too many overlay clips")
-    preview["animation_set_sha256"] = save(args.output/"player/animations.json", bank)
-    print("preview", save(args.output/"player/preview.json", preview))
+    preview["animation_set_sha256"] = save(stage/"player/animations.json", bank)
+    messages.append(("preview", save(stage/"player/preview.json", preview)))
     for name, profile in profiles.items():
-        print(name, save(args.output/name/"inventory.json", profile))
+        messages.append((name, save(stage/name/"inventory.json", profile)))
+    return messages
 
 
 if __name__ == "__main__":

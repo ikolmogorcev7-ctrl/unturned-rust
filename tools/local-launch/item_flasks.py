@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from item_world import INVENTORY_LIMIT, checked, encode, indexed
+from publish_directory import publish_files
 
 
 def bind(inventory, ground, reference, bindings):
@@ -65,9 +66,7 @@ def build(base, inventory_sha256, cases, cases_sha256, bindings, bindings_sha256
     raw = encode(ground, 4 * 1024**2)
     inventory["ground_sha256"] = hashlib.sha256(raw).hexdigest()
     data = encode(inventory, INVENTORY_LIMIT)
-    target.mkdir(parents=True, exist_ok=False)
-    (target / "ground.json").write_bytes(raw)
-    (target / "inventory.json").write_bytes(data)
+    publish_files(target, {"ground.json": raw, "inventory.json": data})
     return count, hashlib.sha256(data).hexdigest()
 
 
