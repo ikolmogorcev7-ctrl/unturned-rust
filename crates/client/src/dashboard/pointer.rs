@@ -316,6 +316,7 @@ impl Panel {
             self.refresh_recipes();
             self.card_scroll
                 .open(self.actions(id).iter().flatten().count());
+            self.keep_new_screen();
             self.context = Some((id, screen));
         } else if let Some(c) = self.inventory_cursor()
             && let Some(item) = self.state.item(id)

@@ -1736,3 +1736,37 @@ fn queued_grant_does_not_leave_an_outdated_drag_or_duplicate_items() {
         assert_eq!(p.state, after);
     }
 }
+
+#[test]
+fn grant_and_shortcut_conflict_survives_success_and_equipment_feedback() {
+    for first in [true, false] {
+        let mut p = panel();
+        p.set_mode(Mode::Closed);
+        if !first {
+            p.select_key(Digit3);
+        }
+        p.open_key(Enter);
+        p.chat.append("/i 22");
+        p.submit();
+        if first {
+            p.select_key(Digit3);
+        }
+        p.test_tick();
+        let now = Instant::now();
+        p.show_message(MessageScope::Equipment, "Fuel", now);
+        p.prepare_overlay(now);
+        assert_eq!(
+            p.overlay_message(false),
+            Some("Another item action is pending")
+        );
+        p.test_tick();
+        assert_eq!(p.state.items().len(), 3 + usize::from(first));
+        p.prepare_overlay(now + Duration::from_secs(3));
+        p.show_message(
+            MessageScope::Equipment,
+            "Fuel",
+            now + Duration::from_secs(3),
+        );
+        assert_eq!(p.message.as_ref().unwrap().text, "Fuel");
+    }
+}

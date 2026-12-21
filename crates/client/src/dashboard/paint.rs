@@ -648,12 +648,10 @@ impl Dashboard {
             p.card_scroll.views[0] = canvas.selection(p, id, pos, &mut clips)?;
         }
         let hud = !dashboard && !open && hint.is_none_or(|h| h.item.is_some());
-        if let Some(message) = &p.message {
-            if hud || message.scope == MessageScope::Inventory {
-                let b = p.layout.message();
-                canvas.panel(b, false);
-                canvas.title(b, &message.text, GOLD);
-            }
+        if let Some(text) = p.overlay_message(hud) {
+            let b = p.layout.message();
+            canvas.panel(b, false);
+            canvas.title(b, text, GOLD);
         } else if hud {
             canvas.hotbar(p);
         }

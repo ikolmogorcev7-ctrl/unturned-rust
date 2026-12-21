@@ -1161,6 +1161,63 @@ mod tests {
     }
 
     #[test]
+    fn personal_commands_reject_ground_items_even_without_a_nearby_projection() {
+        use crate::inventory::{Action, Place};
+        let sim = Simulator::new(1).unwrap();
+        let place = Place {
+            page: 2,
+            cell: [2, 0],
+            turn: 0,
+        };
+        for project in [false, true] {
+            let mut game = session();
+            let state = &mut game.actor.inventory.view.state;
+            state.spawn_ground(0, 13, 100, 0).unwrap();
+            if project {
+                state.refresh_nearby(|_| true).unwrap();
+            }
+            let before = state.clone();
+            for (revision, id, expected) in [
+                (1, 2, Reject::InvalidData),
+                (1, 999, Reject::UnknownItem),
+                (0, 2, Reject::Stale),
+            ] {
+                for action in [
+                    None,
+                    Some(Action::Move(id, place)),
+                    Some(Action::Swap {
+                        moving: 1,
+                        other: id,
+                        turn: 0,
+                    }),
+                    Some(Action::Swap {
+                        moving: id,
+                        other: 1,
+                        turn: 0,
+                    }),
+                ] {
+                    let mut cmd = Command::default();
+                    if let Some(action) = action {
+                        cmd.inventory = Some(Edit { revision, action });
+                    } else {
+                        cmd.control = Some((revision, Control::Activate(id)));
+                    }
+                    let events = game
+                        .step(&sim, game.snapshot().tick + 1, cmd, &Scene::default())
+                        .unwrap();
+                    assert_eq!(
+                        events.inventory.map(|r| r.unwrap_err()),
+                        Some(expected),
+                        "projected={project} id={id} action={action:?}"
+                    );
+                    assert!(events.pickup.is_none());
+                    assert_eq!(game.actor.inventory.state, before);
+                }
+            }
+        }
+    }
+
+    #[test]
     fn opening_nearby_only_invalidates_the_local_drag() {
         use crate::inventory::{Action, Place};
         let sim = Simulator::new(1).unwrap();

@@ -366,3 +366,51 @@ fn shortcut_and_recipe_cannot_displace_each_other_or_repeat_next_tick() {
         );
     }
 }
+
+#[test]
+fn recipe_card_row_and_confirm_show_the_same_conflict_in_both_orders() {
+    for entry in 0..3 {
+        for slot_first in [true, false] {
+            let mut p = if entry == 0 { make(2) } else { open_craft(2) };
+            if entry == 2 {
+                click(&mut p, 1840., 160.);
+            }
+            if slot_first {
+                p.select_key(Digit3);
+            }
+            p.shift = true;
+            match entry {
+                0 => press_action(&mut p),
+                1 => click(&mut p, 1840., 160.),
+                _ => click(&mut p, 3300., 1360.),
+            }
+            if !slot_first {
+                p.select_key(Digit3);
+            }
+            p.test_tick();
+            p.prepare_overlay(Instant::now());
+            assert_eq!(
+                p.overlay_message(false),
+                Some("Another item action is pending")
+            );
+            assert_eq!(p.motion.selected, usize::from(entry != 0));
+            p.test_tick();
+            assert_eq!(p.sounds.events.len(), usize::from(!slot_first));
+            assert_eq!(p.state.revision(), u64::from(!slot_first));
+        }
+    }
+}
+
+#[test]
+fn repeated_quick_recipe_is_one_request_without_conflict() {
+    let mut p = open_craft(2);
+    p.shift = true;
+    for _ in 0..2 {
+        click(&mut p, 1840., 160.);
+    }
+    p.test_tick();
+    p.test_tick();
+    assert!(p.message.is_none());
+    assert_eq!(p.sounds.events.len(), 1);
+    assert_eq!(p.state.revision(), 1);
+}

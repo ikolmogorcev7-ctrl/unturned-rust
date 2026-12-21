@@ -93,12 +93,9 @@ impl Actor {
 
     pub(crate) fn is_carried_edit(&self, action: Action) -> bool {
         let nearby = self.view.state.nearby().page;
-        let local = |id| {
-            self.view
-                .state
-                .item(id)
-                .is_none_or(|item| item.place.is_none_or(|p| p.page != nearby))
-        };
+        // Both distant and projected loose items require a ground command.
+        // Leave genuinely missing IDs to the edit's UnknownItem check.
+        let local = |id| self.view.state.ground_item(id).is_none();
         match action {
             Action::Move(id, p) => local(id) && p.page != nearby,
             Action::Transfer(id, page) => local(id) && page != nearby,

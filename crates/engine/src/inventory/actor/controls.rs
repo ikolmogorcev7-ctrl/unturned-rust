@@ -147,6 +147,9 @@ impl Actor {
                 self.request_draw(id);
                 result.draw_requested = true;
             }
+            None if self.view.state.item(id).is_none() => {
+                result.edit = Some(Err(Reject::UnknownItem));
+            }
             Some(Interaction::DropOnly) | None => {}
         }
         result
@@ -194,7 +197,7 @@ impl Actor {
                 };
             }
             Control::Activate(id) => {
-                if self.interaction(id) != Some(Interaction::Take) {
+                if self.view.state.ground_item(id).is_none() {
                     return self.activate(id);
                 }
                 return Response {

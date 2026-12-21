@@ -104,7 +104,16 @@ fn shortcuts_drag_and_ground_share_the_tick_and_reject_the_same_targets() {
             };
             ack = Some(BindingAck(tick, 0, item, why));
             assert_eq!(events.binding, ack);
-            assert_eq!(p.notice, why.map(reason));
+            if let Some(error) = why {
+                assert_eq!(
+                    p.overlay_message(false),
+                    Some(match error {
+                        Reject::Stale => "Inventory changed. Try again.",
+                        Reject::UnknownItem => "Item no longer available",
+                        _ => "Cannot bind this item",
+                    })
+                );
+            }
             assert_eq!(p.context.is_some(), matches!(tick, 5 | 8));
         }
         move_local(
@@ -190,7 +199,7 @@ fn projected_map_item_and_unprojected_host_agree_on_binding_rejection() {
         Some(BindingAck(1, 0, Some(1), Some(Reject::InvalidData)))
     );
     assert_eq!(p.actor.last_binding(), event.binding);
-    assert_eq!(p.notice, Some(reason(Reject::InvalidData)));
+    assert_eq!(p.overlay_message(false), Some("Cannot bind this item"));
     assert_eq!(p.state.gameplay_revision(), rev);
     assert_eq!(p.quick().key(1), None);
     assert_eq!(host.actor().quick().key(1), None);
@@ -286,4 +295,166 @@ fn deferred_equip_preserves_chat_typed_after_the_request() {
     assert_eq!(p.selected(), Some(1));
     assert_eq!(p.mode, Mode::Chat);
     assert_eq!(p.chat.text, "x");
+}
+
+fn open_card(p: &mut Panel) {
+    use winit::event::MouseButton::Right;
+    p.layout = Layout::new([3440, 1440], 1., &p.state);
+    p.set_mode(Mode::Inventory);
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(1), true);
+    sync(p);
+    let b = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
+    p.cursor = Some([b.x + 10., b.y + 10.]);
+    p.mouse(Right, true);
+    p.mouse(Right, false);
+    assert_eq!(p.context.unwrap().0, 1);
+}
+
+#[test]
+fn rejected_binding_remains_visible_over_card_until_timeout_or_success() {
+    for retry in [false, true] {
+        let (_, mut p, _) = setup(7, None, false);
+        let player = Player::spawn([0.; 3]);
+        let world = DropWorld::default();
+        p.initialize_ground(&player, world).unwrap();
+        open_card(&mut p);
+        p.key(Digit3, None, false);
+        p.commit_item_input(1, true, &player, world);
+        p.prepare_overlay(Instant::now());
+        assert_eq!(p.context.unwrap().0, 1);
+        assert!(p.quick().key(1).is_none());
+        assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
+        let expiry = p.message.as_ref().expect("error above the card").until;
+        p.cursor = Some([55., 100.]);
+        p.notice = None;
+        p.prepare_overlay(expiry - Duration::from_millis(1));
+        assert_eq!(p.overlay_message(false), Some("Cannot bind this item"));
+        if retry {
+            p.check_action(1);
+            p.commit_item_input(2, true, &player, world);
+            assert!(p.ground.as_ref().unwrap().bodies.get(1).is_none());
+            open_card(&mut p);
+            p.key(Digit3, None, false);
+            p.commit_item_input(3, true, &player, world);
+            assert_eq!(p.quick().key(1), Some("3"));
+            assert!(p.context.is_none());
+        } else {
+            p.prepare_overlay(expiry);
+        }
+        assert!(p.message.is_none());
+    }
+}
+
+#[test]
+fn deferred_equip_closes_only_its_original_screen() {
+    use winit::keyboard::KeyCode::*;
+    for (key, page) in [
+        (None, 0),
+        (Some(KeyY), 1),
+        (Some(KeyU), 2),
+        (Some(KeyM), 3),
+        (Some(Tab), 0),
+    ] {
+        let (_, mut p, _) = setup(7, Some(2), false);
+        p.set_mode(Mode::Inventory);
+        p.check_action(1);
+        if let Some(k) = key {
+            p.key(k, None, false);
+            if k == Tab {
+                assert!(p.open_key(Tab));
+            }
+        }
+        p.test_tick();
+        p.test_tick();
+        assert_eq!(p.selected(), Some(1));
+        assert_eq!(
+            p.mode,
+            if key.is_some() {
+                Mode::Inventory
+            } else {
+                Mode::Closed
+            },
+            "{key:?}"
+        );
+        assert_eq!(p.motion.selected, page);
+    }
+}
+
+#[test]
+fn binding_receipt_preserves_a_reopened_card_for_the_same_item() {
+    let (_, mut p, _) = setup(7, Some(2), false);
+    open_card(&mut p);
+    p.key(Digit3, None, false);
+    p.key(winit::keyboard::KeyCode::Escape, None, false);
+    assert!(p.context.is_none());
+    open_card(&mut p);
+    p.test_tick();
+    assert_eq!(p.quick().key(1), Some("3"));
+    assert_eq!(p.context.unwrap().0, 1);
+}
+
+#[test]
+fn two_rejected_keys_share_one_message_but_do_not_hide_the_next_failure() {
+    let (_, mut p, _) = setup(7, None, false);
+    let player = Player::spawn([0.; 3]);
+    let world = DropWorld::default();
+    p.initialize_ground(&player, world).unwrap();
+    open_card(&mut p);
+    p.key(Digit3, None, false);
+    p.key(winit::keyboard::KeyCode::Digit4, None, false);
+    p.commit_item_input(1, true, &player, world);
+    p.prepare_overlay(Instant::now());
+    assert_eq!(
+        p.actor.last_binding(),
+        Some(BindingAck(1, 0, Some(1), Some(Reject::InvalidData)))
+    );
+    assert_eq!(
+        p.overlay_message(false),
+        Some("Cannot bind this item. Second action skipped")
+    );
+    assert!(!p.commit_item_input(2, true, &player, world));
+    assert!(p.quick().key(1).is_none());
+    assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
+}
+
+#[test]
+fn a_new_inventory_error_replaces_the_previous_ticks_conflict() {
+    let (_, mut p, _) = setup(7, Some(2), false);
+    p.select_key(Digit3);
+    p.select_key(winit::keyboard::KeyCode::Digit4);
+    p.test_tick();
+    p.prepare_overlay(Instant::now());
+    assert_eq!(
+        p.overlay_message(false),
+        Some("Another item action is pending")
+    );
+    p.test_tick();
+    p.missing_space(Instant::now());
+    p.prepare_overlay(Instant::now());
+    assert_eq!(p.overlay_message(false), Some("Missing Space"));
+}
+
+#[test]
+fn unknown_activation_returns_the_same_rejection_in_grid_and_control() {
+    let (_, mut p, mut host) = setup(7, Some(2), false);
+    let sim = Simulator::new(1).unwrap();
+    let before = p.state.clone();
+    p.check_action(999);
+    p.test_tick();
+    let event = host
+        .step(
+            &sim,
+            1,
+            Command {
+                control: Some((host.snapshot().revision, Control::Activate(999))),
+                ..Default::default()
+            },
+            &Scene::default(),
+        )
+        .unwrap();
+    assert_eq!(event.inventory.unwrap().unwrap_err(), Reject::UnknownItem);
+    assert_eq!(p.notice, Some(reason(Reject::UnknownItem)));
+    assert_eq!(before, p.state);
+    assert_eq!(before, host.actor().state);
 }

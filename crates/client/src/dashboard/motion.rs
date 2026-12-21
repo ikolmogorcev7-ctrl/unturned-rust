@@ -81,6 +81,7 @@ impl Motion {
 
 impl Panel {
     pub(super) fn select(&mut self, index: usize) {
+        self.keep_new_screen();
         if index == self.motion.selected {
             self.set_mode(Mode::Closed);
         } else {

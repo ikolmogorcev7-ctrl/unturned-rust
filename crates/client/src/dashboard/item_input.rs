@@ -17,6 +17,21 @@ pub(super) enum PendingItem {
     Grant(u64, DefinitionId, u16),
 }
 
+pub(super) struct QueuedItem {
+    request: PendingItem,
+    // A receipt can dismiss only the screen which issued its request.
+    may_close: bool,
+    conflict: bool,
+}
+
+fn binding_error(why: Reject) -> &'static str {
+    match why {
+        Reject::Stale => "Inventory changed. Try again.",
+        Reject::UnknownItem => "Item no longer available",
+        _ => "Cannot bind this item",
+    }
+}
+
 impl Dashboard {
     pub fn commit_item_input(
         &mut self,
@@ -32,17 +47,26 @@ impl Dashboard {
 }
 
 impl Panel {
+    pub(super) fn keep_new_screen(&mut self) {
+        if let Some(queued) = self.pending_item.as_mut() {
+            queued.may_close = false;
+        }
+    }
     pub(super) fn queue_control(&mut self, action: Control) {
         self.queue_item(PendingItem::Control(self.state.gameplay_revision(), action));
     }
     pub(super) fn queue_item(&mut self, request: PendingItem) {
         use PendingItem::{Grid, Slot};
-        if let Some(prior) = self.pending_item {
+        if let Some(queued) = self.pending_item.as_mut() {
+            let prior = queued.request;
             match (prior, request) {
                 (Grid(cmd, None), Slot(key)) | (Slot(key), Grid(cmd, None))
                     if cmd.allows_slot(&self.actor) =>
                 {
-                    self.pending_item = Some(Grid(cmd, Some(key)));
+                    if matches!(prior, Slot(_)) {
+                        queued.may_close = true;
+                    }
+                    queued.request = Grid(cmd, Some(key));
                     return;
                 }
                 (Grid(a, Some(_)), Grid(b, None)) if a == b => return,
@@ -50,13 +74,13 @@ impl Panel {
                 _ if prior == request => return,
                 _ => {}
             }
-            self.show_message(
-                MessageScope::Inventory,
-                reason(Reject::InvalidData),
-                Instant::now(),
-            );
+            queued.conflict = true;
         } else {
-            self.pending_item = Some(request);
+            self.pending_item = Some(QueuedItem {
+                request,
+                may_close: true,
+                conflict: false,
+            });
         }
     }
 
@@ -69,9 +93,18 @@ impl Panel {
     ) -> bool {
         // Process releases before scoring any press still held at the boundary.
         self.dirty |= self.pointer.held_tick(self.cursor);
-        let Some(request) = self.pending_item.take() else {
+        let Some(QueuedItem {
+            request,
+            may_close,
+            conflict,
+        }) = self.pending_item.take()
+        else {
             return false;
         };
+        if conflict {
+            // Only a rejection produced by this request belongs in its receipt.
+            self.message = None;
+        }
         match request {
             PendingItem::Control(revision, action) => {
                 let event = self.item_command(ItemCommand::Control {
@@ -82,14 +115,23 @@ impl Panel {
                 });
                 if let Some(native_engine::simulation::BindingAck(_, _, id, error)) = event.binding
                 {
-                    self.notice = error.map(reason);
-                    if error.is_none() && self.context.map(|c| c.0) == id {
-                        self.context = None;
+                    self.notice = None;
+                    if let Some(why) = error {
+                        self.show_message(
+                            MessageScope::Binding,
+                            binding_error(why),
+                            Instant::now(),
+                        );
+                    } else {
+                        self.dismiss_message(MessageScope::Binding);
+                        if may_close && self.context.map(|c| c.0) == id {
+                            self.context = None;
+                        }
                     }
                 }
                 self.dirty = true;
             }
-            _ if !alive => return false,
+            _ if !alive => {}
             PendingItem::Recipe(revision, recipe, all) => {
                 self.commit_recipe(tick, revision, recipe, all)
             }
@@ -103,6 +145,7 @@ impl Panel {
                     sight: world,
                 }),
                 slot,
+                may_close,
             ),
             PendingItem::Slot(slot) => {
                 self.dirty |= self.item_command(ItemCommand::Slot(slot)).slot_changed;
@@ -120,6 +163,21 @@ impl Panel {
                 if let Some(result) = event.grant {
                     self.present_grant(kind, count, result);
                 }
+            }
+        }
+        if conflict {
+            if let Some(message) = self.message.as_mut() {
+                message.text = format!(
+                    "{}. Second action skipped",
+                    message.text.trim_end_matches('.')
+                )
+                .into();
+            } else {
+                self.show_message(
+                    MessageScope::Conflict,
+                    "Another item action is pending",
+                    Instant::now(),
+                );
             }
         }
         alive

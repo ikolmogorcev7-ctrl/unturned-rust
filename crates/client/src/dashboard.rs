@@ -7,7 +7,7 @@ mod equipment;
 mod ground;
 mod input;
 mod item_input;
-use item_input::PendingItem;
+use item_input::{PendingItem, QueuedItem};
 mod layout;
 mod medical;
 mod motion;
@@ -339,6 +339,8 @@ fn reason(err: Reject) -> &'static str {
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum MessageScope {
     Inventory,
+    Binding,
+    Conflict,
     Equipment,
 }
 
@@ -354,7 +356,7 @@ struct Panel {
     ground: Option<ground::Ground>,
     sounds: sounds::Pending,
     pickup_gesture: bool,
-    pending_item: Option<PendingItem>,
+    pending_item: Option<QueuedItem>,
     catalog: Catalog,
     mode: Mode,
     motion: motion::Motion,
@@ -471,6 +473,7 @@ impl Panel {
         self.next_height += (target - self.next_height) * t;
     }
     fn set_mode(&mut self, mode: Mode) {
+        self.keep_new_screen();
         self.craft.editing = false;
         if mode == Mode::Chat {
             self.chat.caret_origin = None;
@@ -564,7 +567,13 @@ impl Panel {
         self.queue_item(PendingItem::Grid(cmd, None));
     }
 
-    fn commit_grid(&mut self, cmd: GridCommand, view: Option<ItemView<'_>>, slot: Option<usize>) {
+    fn commit_grid(
+        &mut self,
+        cmd: GridCommand,
+        view: Option<ItemView<'_>>,
+        slot: Option<usize>,
+        may_close: bool,
+    ) {
         let revision = cmd.revision();
         let event = self.item_command(ItemCommand::Grid(cmd, view, slot));
         self.dirty |= event.slot_changed;
@@ -574,12 +583,12 @@ impl Panel {
             && matches!(event.response.edit, Some(Ok(moved)) if self.context.is_some_and(|(id, _)| id == moved.id));
         let stowed = matches!(cmd,GridCommand::Activate{id,..} if self.context.is_some_and(|(target, _)| target == id))
             && event.response.stow == Some(Ok(()));
-        if edited || stowed {
+        if may_close && (edited || stowed) {
             self.context = None;
             self.dirty = true;
         }
         self.present_edit(revision, event);
-        if close && self.mode == Mode::Inventory {
+        if close && may_close && self.mode == Mode::Inventory {
             self.set_mode(Mode::Closed);
         }
     }
@@ -638,12 +647,28 @@ impl Panel {
         text: impl Into<std::borrow::Cow<'static, str>>,
         now: Instant,
     ) {
+        // Selection hints must not replace an error before it can be read.
+        // Another command can still report a new error immediately.
+        if scope == MessageScope::Equipment
+            && self
+                .message
+                .as_ref()
+                .is_some_and(|m| m.until > now && m.scope != MessageScope::Equipment)
+        {
+            return;
+        }
         self.message = Some(HudMessage {
             scope,
             text: text.into(),
             until: now + Duration::from_secs(2),
         });
         self.dirty = true;
+    }
+    fn overlay_message(&self, hud: bool) -> Option<&str> {
+        self.message
+            .as_ref()
+            .filter(|m| hud || m.scope != MessageScope::Equipment)
+            .map(|m| m.text.as_ref())
     }
     fn dismiss_message(&mut self, scope: MessageScope) {
         if self.message.as_ref().is_some_and(|m| m.scope == scope) {

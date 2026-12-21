@@ -172,7 +172,7 @@ impl Panel {
         self.dirty = true;
     }
     pub(super) fn can_craft(&self, recipe: Recipe) -> bool {
-        self.pending_item.is_none() && self.actor.using.is_none() && self.craft.available(recipe)
+        self.actor.using.is_none() && self.craft.available(recipe)
     }
     pub(super) fn recipe_click(&mut self, r: Recipe) {
         self.refresh_recipes();
