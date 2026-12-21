@@ -1586,6 +1586,11 @@ impl Renderer {
         Ok(())
     }
 
+    /// True when timestamp queries were actually allocated for this renderer.
+    pub(crate) fn gpu_timing_active(&self) -> bool {
+        self.frame.timing.is_some()
+    }
+
     /// Only consumes host results, including the inactive slot on a transition.
     pub(crate) fn drain_gpu_times(&mut self, samples: &mut crate::profiling::Samples) {
         if let Some(timing) = &mut self.frame.timing {

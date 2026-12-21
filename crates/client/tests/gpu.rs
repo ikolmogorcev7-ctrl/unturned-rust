@@ -79,6 +79,10 @@ fn compare_instance_slots() {
         assert_eq!(report["validation_errors"], 0);
         assert_eq!(report["validation_warnings"], 0);
         assert_eq!(report["gpu_timing_requested"], false);
+        assert_eq!(report["gpu_timing_active"], false);
+        assert_eq!(report["gpu_measured_frames"], 0);
+        assert_eq!(report["gpu_render"]["count"], 0);
+        assert_eq!(report["gpu_render"]["dropped"], 0);
         assert_eq!(report["presented_frames"], 6);
         let mesh = &report["mesh"];
         assert!(mesh["body_instances"].as_u64().unwrap() > 0);
@@ -97,12 +101,72 @@ fn compare_instance_slots() {
     );
 }
 
+// Query availability is device dependent. On queues that report timestamps
+// the last successful image still belongs in the run after a capture/resize.
+fn compare_timestamp_slots() {
+    let mut device = None;
+    for slots in ["1", "2"] {
+        for (frames, resize) in [
+            (90, Some("30")),
+            (90, Some("31")),
+            (90, Some("32")),
+            (30, None),
+            (31, None),
+            (32, None),
+        ] {
+            let count = frames.to_string();
+            let mut args = vec![
+                "--frames",
+                &count,
+                "--frames-in-flight",
+                slots,
+                "--player-smoke",
+                "--workers",
+                "2",
+                "--validation",
+                "--gpu-timing",
+                "--width",
+                "480",
+                "--height",
+                "270",
+            ];
+            if let Some(at) = resize {
+                args.extend(["--recreate-at-frame", at]);
+            }
+            let (r, image) = probe(&args);
+            assert!(!image.is_empty());
+            assert_eq!(r["validation_errors"], 0);
+            assert_eq!(r["validation_warnings"], 0);
+            assert_eq!(r["presented_frames"], frames);
+            assert_eq!(r["forced_swapchain_recreation"], resize.is_some());
+            let timed = r["gpu_timing_active"].as_bool().unwrap();
+            let current = (r["gpu"].as_str().unwrap().to_owned(), timed);
+            if let Some(first) = &device {
+                assert_eq!(first, &current);
+            } else {
+                device = Some(current);
+            }
+            let expected = if timed { frames - 30 } else { 0 };
+            assert_eq!(r["gpu_measured_frames"], expected);
+            assert_eq!(r["gpu_render"]["count"], expected);
+            assert_eq!(r["gpu_render"]["dropped"], 0);
+            if slots == "2" {
+                assert!(r["mesh"]["overlapped_submissions"].as_u64().unwrap() > 0);
+            }
+            println!(
+                "timestamps slots={slots} frames={frames} resize={resize:?} samples={expected}"
+            );
+        }
+    }
+}
+
 /// This checks pixels read back from Vulkan, rather than a CPU-generated preview.
 /// Keep it opt-in so normal unit tests work without a window system or Vulkan.
 #[test]
 #[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
 fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_errors() {
     compare_instance_slots();
+    compare_timestamp_slots();
     let (report, capture_bytes) = probe(&[
         "--frames",
         "90",
@@ -122,9 +186,12 @@ fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_er
     assert_eq!(report["validation_enabled"], true);
     assert_eq!(report["validation_errors"], 0);
     assert_eq!(report["gpu_timing_requested"], true);
-    if let Some(milliseconds) = report["average_gpu_ms"].as_f64() {
+    if report["gpu_timing_active"].as_bool().unwrap() {
+        let milliseconds = report["average_gpu_ms"].as_f64().unwrap();
         assert!(milliseconds.is_finite() && milliseconds > 0.);
-        assert!(report["gpu_measured_frames"].as_u64().unwrap() > 0);
+        assert_eq!(report["gpu_measured_frames"], 60);
+        assert_eq!(report["gpu_render"]["count"], 60);
+        assert_eq!(report["gpu_render"]["dropped"], 0);
         assert!(report["p99_gpu_ms"].as_f64().unwrap().is_finite());
     } else {
         assert_eq!(report["gpu_measured_frames"], 0);
