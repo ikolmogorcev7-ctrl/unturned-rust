@@ -1,11 +1,13 @@
 //! One player, one input sample per tick. The driver supplies time and a validated
 //! scene. Commands contain intentions only, never resulting positions or item effects.
+mod archive;
+pub use archive::SessionSave;
 mod loose;
 pub(super) mod roster;
-use super::{ActionStart, InventoryPlayer, Movement};
+use super::InventoryPlayer;
 use crate::{
     Player, PlayerInput, PlayerStance, Simulator, World,
-    ground::{Aim, DropWorld, WaterVolume},
+    ground::{DropWorld, WaterVolume},
     inventory::{
         ItemId, Reject,
         actor::{Actor, Buttons, Control, Edit, Scenario},
@@ -13,7 +15,7 @@ use crate::{
         use_action::Outcome,
     },
     ladder::{LadderInput, LadderVolume},
-    life::{Environment, Life, Vitals},
+    life::{Life, Vitals},
 };
 use glam::Vec3;
 pub use loose::GroundSnapshot;
@@ -27,6 +29,10 @@ pub struct Command {
     pub axes: [i16; 2],
     pub yaw: i16,
     pub pitch: i16,
+    #[serde(skip_serializing_if = "is_false")]
+    pub third_person: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub ladder_target: Option<u16>,
     pub stance: PlayerStance,
     pub sprint: bool,
     pub jump: bool,
@@ -57,7 +63,12 @@ impl Command {
                     ..Self::default()
                 };
         }
-        self.axes.into_iter().all(|v| v.unsigned_abs() <= 1000)
+        (self.ladder_target.is_none()
+            || (self.ground.is_none()
+                && self.inventory.is_none()
+                && self.control.is_none()
+                && self.slot.is_none()))
+            && self.axes.into_iter().all(|v| v.unsigned_abs() <= 1000)
             && self.yaw.unsigned_abs() <= 18000
             && self.pitch.unsigned_abs() <= 9000
             && self.slot.is_none_or(|n| n < 10)
@@ -106,6 +117,8 @@ pub struct Scene<'a> {
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
 pub struct Snapshot {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub binding: Option<BindingAck>,
     pub tick: u64,
     pub position: [f32; 3],
     pub velocity: [f32; 3],
@@ -121,8 +134,12 @@ pub struct Snapshot {
     pub gesture: Option<u8>,
 }
 
+/// Repeated in subsequent snapshots, including after a lost UDP reply.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct BindingAck(pub u64, pub u8, pub Option<ItemId>, pub Option<Reject>);
 #[derive(Debug)]
 pub struct Events {
+    pub binding: Option<BindingAck>,
     /// An unavailable or busy item ignores the request. A rejected edit
     /// leaves movement and other valid intentions for this tick intact.
     pub inventory: Option<Result<crate::inventory::actor::MoveResult, Reject>>,
@@ -206,6 +223,7 @@ impl Session {
         ack: Option<(u64, ItemId, bool)>,
     ) -> Snapshot {
         Snapshot {
+            binding: actor.binding,
             tick: self.world.tick,
             position: player.position,
             velocity: player.velocity,
@@ -213,8 +231,10 @@ impl Session {
             climbing: player.is_climbing(),
             vitals: life.vitals(),
             revision: actor.state.gameplay_revision(),
-            ground: self.loose.snapshot(&self.actor, ack),
-            held: actor.in_hand,
+            ground: self
+                .loose
+                .snapshot(&self.actor, ack, self.world.tick, player.position.into()),
+            held: actor.held(),
             using: actor.using.as_ref().map(|u| u.id()),
             gesture: gestures.active_slot().and_then(|i| u8::try_from(i).ok()),
         }
@@ -295,24 +315,28 @@ impl Session {
             ..world
         };
         let revision = self.actor.state.gameplay_revision();
+        let mut binding = None;
+        if !self.life.alive()
+            && let Some((_, Control::Bind { index, item })) = command.control
+        {
+            binding = Some(BindingAck(tick, index, item, Some(Reject::InvalidData)));
+            self.actor.inventory.binding = binding;
+        }
         let mut inventory = None;
         if self.life.alive() {
             if let Some(intent) = command.ground {
                 let feet = Vec3::from_array(self.player.position);
-                let eye = feet + Vec3::Y * self.player.eye_height();
-                let ray = crate::ground::InteractionRay {
-                    eye,
-                    direction: dir,
-                    third_person: false,
-                };
-                let trigger = crate::ladder::target_ladder(
-                    scene.ladders,
-                    eye.to_array(),
-                    dir.to_array(),
-                    ray.reach(),
-                )
-                .map(|hit| hit.distance);
+                let ray = crate::ground::InteractionRay::from_player(
+                    &self.player,
+                    dir,
+                    command.third_person,
+                );
+                let trigger = ray
+                    .ladder(&self.player, scene.ladders, sight)
+                    .map(|hit| hit.distance);
                 inventory = if !self.loose.enabled
+                    || (self.actor.using.is_some()
+                        && intent.action == crate::ground::GroundAction::Pick)
                     || scene.regions.is_some_and(|w| {
                         self.loose
                             .bodies
@@ -321,20 +345,35 @@ impl Session {
                     }) {
                     Some(Err(Reject::InvalidData))
                 } else {
-                    self.loose
-                        .bodies
-                        .interact(&mut self.actor, intent, feet, ray, trigger, sight)
+                    self.loose.bodies.interact(
+                        &mut self.actor.inventory,
+                        intent,
+                        feet,
+                        ray,
+                        trigger,
+                        sight,
+                    )
                 };
                 self.loose.ack = Some((tick, intent.id, matches!(inventory, Some(Ok(_)))));
             }
             if let Some(edit) = command.inventory {
-                inventory = self.actor.edit_carried(edit);
+                inventory = self.actor.inventory.edit_carried(edit);
             }
             if let Some((revision, control)) = command.control {
-                inventory = self.actor.control_at(revision, control).edit;
+                let response = self.actor.inventory.control_at(revision, control);
+                inventory = response.edit;
+                if let Control::Bind { index, item } = control {
+                    binding = Some(BindingAck(
+                        tick,
+                        index,
+                        item,
+                        response.binding.unwrap().err(),
+                    ));
+                    self.actor.inventory.binding = binding;
+                }
             }
             if let Some(slot) = command.slot {
-                self.actor.choose_slot(usize::from(slot));
+                self.actor.inventory.choose_slot(usize::from(slot));
             }
             if let Some(intent) = command.gesture {
                 // A wire-valid slot may be absent from this profile. Ignore only
@@ -344,50 +383,50 @@ impl Session {
             self.actor
                 .sample_buttons(command.primary, command.secondary, &self.life);
         }
-        let actions = ActionStart::begin(
-            &mut self.gestures,
-            &mut self.player,
-            self.life.alive(),
-            self.actor.hands_busy(),
-            command.stance,
-        );
-        let environment = Environment::from_height(self.player.position[1], 0.);
-        let movement = Movement::begin(&mut self.life, &self.player, input, environment);
-        movement.advance(
-            &mut self.player,
-            world,
-            ladder,
-            if self.actor.using.is_some() {
-                &[]
-            } else {
-                scene.ladders
-            },
-        );
-        if scene.terrain.is_none() {
-            if scene.regions.is_some() {
-                Movement::constrain_extent(&mut self.player, crate::POSITION_LIMITS[0]);
-            } else {
-                Movement::constrain_floor(&mut self.player);
-            }
-        }
-        let moved = movement.finish(&mut self.life, &self.player);
-        let hands = self.actor.hands(scene.waters, true);
-        let actions = actions.commit(
+        let attached = if let (Some(index), Some(terrain), Some(triangles)) =
+            (command.ladder_target, scene.terrain, scene.triangles)
+        {
+            let view =
+                crate::ground::InteractionRay::from_player(&self.player, dir, command.third_person);
+            let reach = super::reach::Reach {
+                terrain,
+                triangles,
+                ladders: scene.ladders,
+                boxes: world.boxes,
+            };
+            self.life.alive()
+                && self.actor.using.is_none()
+                && reach
+                    .activate(&mut self.player, view, index.into(), ladder.forward)
+                    .is_some()
+        } else {
+            false
+        };
+        let done = super::PlayerTick {
             tick,
-            hands,
-            &mut self.gestures,
-            &moved.motion,
+            input,
+            ladder,
+            desired: command.stance,
+            direction: dir,
+            world,
+            sight,
+            ladders: scene.ladders,
+            attached,
+            regions: scene.regions.is_some(),
+        }
+        .simulate(
+            &mut self.player,
             &mut self.life,
-            Some(Aim {
-                world: sight,
-                origin: Vec3::from_array(self.player.position) + Vec3::Y * self.player.eye_height(),
-                direction: dir,
-            }),
+            &mut self.gestures,
+            Some(self.actor.hands(scene.waters, true)),
         );
-        let equipment = actions.hands.equipment;
-        let use_events = actions.hands.action;
-        let gesture = actions.gestures.gesture;
+        let moved = done.movement;
+        let hands = done.hands.expect("session has hands");
+        let equipment = hands.equipment;
+        let use_events = hands.action;
+        let gesture = done.gestures.gesture;
         let events = Events {
+            binding,
             inventory,
             gesture,
             jumped: moved.jumped,
@@ -473,6 +512,50 @@ mod tests {
         .unwrap();
         Session::new(World::demo(11, 1024), &rules).unwrap()
     }
+    #[test]
+    fn control_feedback_is_sticky_and_per_seat() {
+        let sim = Simulator::new(1).unwrap();
+        let mut game = session();
+        for (t, rev, item, reason) in [
+            (1, 0, Some(1), None),
+            (2, 0, Some(999), Some(Reject::UnknownItem)),
+            (3, 1, None, Some(Reject::Stale)),
+            (4, 0, None, None),
+        ] {
+            let command = Command {
+                control: Some((rev, Control::Bind { index: 4, item })),
+                ..Default::default()
+            };
+            let event = game.step(&sim, t, command, &Scene::default()).unwrap();
+            let expected = Some(BindingAck(t, 4, item, reason));
+            assert_eq!(event.binding, expected);
+            assert_eq!(game.snapshot().binding, expected);
+            assert_eq!(
+                game.actor().quick.iter().nth(6).unwrap(),
+                (t != 4).then_some(1)
+            );
+        }
+        let rules=Scenario::load(br#"{"schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},"catalog":[{"definition":{"id":13,"size":[1,1]},"usable":true,"equip_ticks":1,"ground":{"half":[0.18,0.18,0.18],"center":[0.0,0.18,0.0],"pivot":[0.0,0.0,0.0],"height":0.18}}],"shortcuts":[null,null,null,null,null,null,null,null],"items":[]}"#).unwrap();
+        let mut group = roster::Roster::new(World::demo(1, 0), &rules, 2).unwrap();
+        let command = Command {
+            control: Some((
+                0,
+                Control::Bind {
+                    index: 4,
+                    item: Some(999),
+                },
+            )),
+            ..Default::default()
+        };
+        group.step(&sim, 1, &[Command::default(), command]).unwrap();
+        group.step(&sim, 2, &[Command::default(); 2]).unwrap();
+        assert_eq!(group.snapshot(0).unwrap().binding, None);
+        assert_eq!(
+            group.snapshot(1).unwrap().binding,
+            Some(BindingAck(1, 4, Some(999), Some(Reject::UnknownItem)))
+        );
+    }
+
     #[test]
     fn respawn_is_exclusive_uses_server_spawn_and_cannot_heal_a_live_player() {
         let sim = Simulator::new(1).unwrap();
@@ -759,7 +842,7 @@ mod tests {
         let mut baseline = None;
         for project in [false, true] {
             let mut game = session();
-            let state = &mut game.actor.state;
+            let state = &mut game.actor.inventory.view.state;
             let older = state.spawn_ground(0, 13, 20, 0).unwrap();
             let first = state.spawn_ground(1, 13, 100, 0).unwrap();
             if project {
@@ -789,11 +872,11 @@ mod tests {
                 )
                 .unwrap();
             }
-            let chosen = game.actor.quick.iter().nth(2).unwrap().unwrap();
+            let chosen = game.actor.inventory.quick.iter().nth(2).unwrap().unwrap();
             let result = (
                 game.snapshot(),
                 chosen,
-                game.actor.state.item(chosen).unwrap().quality,
+                game.actor.inventory.state.item(chosen).unwrap().quality,
             );
             assert_eq!(chosen, first);
             assert_eq!(result.2, 100);
@@ -839,10 +922,10 @@ mod tests {
             for t in 3..=128 {
                 s.step(&sim, t, Command::default(), &scene).unwrap();
             }
-            assert_eq!(s.actor.state.items().len(), 1);
-            assert_eq!(s.actor.state.item(3).unwrap().kind, 201);
-            assert_eq!(s.actor.quick.selected, Some(3));
-            let result = (s.snapshot(), s.actor.inventory.state);
+            assert_eq!(s.actor.inventory.state.items().len(), 1);
+            assert_eq!(s.actor.inventory.state.item(3).unwrap().kind, 201);
+            assert_eq!(s.actor.inventory.quick.selected, Some(3));
+            let result = (s.snapshot(), s.actor.inventory.view.state);
             if let Some(expected) = &baseline {
                 assert_eq!(expected, &result);
             }
@@ -878,21 +961,31 @@ mod tests {
         );
         let stale = game.step(&sim, 1, at(1, bind(7)), &scene).unwrap();
         assert!(matches!(stale.inventory, Some(Err(Reject::Stale))));
-        assert_eq!(game.actor.quick.iter().nth(9), Some(None));
+        assert_eq!(game.actor.inventory.quick.iter().nth(9), Some(None));
         game.step(&sim, 2, at(0, bind(7)), &scene).unwrap();
-        assert_eq!(game.actor.quick.iter().nth(9), Some(Some(1)));
+        assert_eq!(game.actor.inventory.quick.iter().nth(9), Some(Some(1)));
         game.step(&sim, 3, at(0, Control::Activate(1)), &scene)
             .unwrap();
-        assert_eq!(game.actor.quick.selected, Some(1));
+        assert_eq!(game.actor.inventory.quick.selected, Some(1));
         game.step(&sim, 4, at(0, Control::Stow), &scene).unwrap();
-        assert_eq!(game.actor.quick.selected, None);
-        game.actor.state.spawn_ground(0, 13, 100, 0).unwrap();
-        game.actor.state.refresh_nearby(|_| true).unwrap();
+        assert_eq!(game.actor.inventory.quick.selected, None);
+        game.actor
+            .inventory
+            .view
+            .state
+            .spawn_ground(0, 13, 100, 0)
+            .unwrap();
+        game.actor
+            .inventory
+            .view
+            .state
+            .refresh_nearby(|_| true)
+            .unwrap();
         let denied = game
             .step(&sim, 5, at(1, Control::Activate(2)), &scene)
             .unwrap();
         assert!(matches!(denied.inventory, Some(Err(Reject::InvalidData))));
-        assert!(game.actor.state.ground_item(2).is_some());
+        assert!(game.actor.inventory.state.ground_item(2).is_some());
     }
 
     #[test]
@@ -902,7 +995,12 @@ mod tests {
         let mut closed = session();
         let mut opened = session();
         for game in [&mut opened, &mut closed] {
-            game.actor.state.spawn_ground(0, 13, 100, 0).unwrap();
+            game.actor
+                .inventory
+                .view
+                .state
+                .spawn_ground(0, 13, 100, 0)
+                .unwrap();
         }
         let action = Action::Move(
             1,
@@ -912,12 +1010,12 @@ mod tests {
                 turn: 0,
             },
         );
-        let state = &mut opened.actor.state;
+        let state = &mut opened.actor.inventory.view.state;
         let local = state.revision();
         assert!(state.refresh_nearby(|_| true).unwrap());
         assert_eq!(state.gameplay_revision(), 1);
         assert!(matches!(
-            opened.actor.drag(local, action, false),
+            opened.actor.inventory.drag(local, action, false),
             Some(Err(Reject::Stale))
         ));
         assert_eq!(opened.snapshot(), closed.snapshot());
@@ -932,11 +1030,22 @@ mod tests {
             let result = game.step(&sim, 1, command, &Scene::default()).unwrap();
             assert_eq!(result.inventory.unwrap().unwrap().id, 1);
         }
-        assert!(opened.actor.state.refresh_nearby(|_| false).unwrap());
-        assert_eq!(opened.actor.state.revision(), 4);
-        assert_eq!(opened.actor.state.gameplay_revision(), 2);
+        assert!(
+            opened
+                .actor
+                .inventory
+                .view
+                .state
+                .refresh_nearby(|_| false)
+                .unwrap()
+        );
+        assert_eq!(opened.actor.inventory.state.revision(), 4);
+        assert_eq!(opened.actor.inventory.state.gameplay_revision(), 2);
         assert_eq!(opened.snapshot(), closed.snapshot());
-        assert_eq!(opened.actor.state.item(1), closed.actor.state.item(1));
+        assert_eq!(
+            opened.actor.inventory.state.item(1),
+            closed.actor.inventory.state.item(1)
+        );
     }
 
     #[test]
@@ -977,6 +1086,7 @@ mod tests {
         assert_eq!(game.actor().state, earlier);
         // Only the local, spatially validated path may touch Nearby.
         game.actor
+            .inventory
             .apply(1, Action::Transfer(1, 8), false)
             .unwrap()
             .unwrap();
@@ -987,7 +1097,7 @@ mod tests {
                 action,
             };
             assert!(matches!(
-                game.actor.edit_carried(edit),
+                game.actor.inventory.edit_carried(edit),
                 Some(Err(Reject::InvalidData))
             ));
             assert_eq!(game.actor().state, dropped);

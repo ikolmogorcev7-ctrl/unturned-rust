@@ -63,11 +63,12 @@ pub enum Change {
     Stop,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Posture(MotionMode, PlayerStance, bool);
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct HeldActions {
+    #[serde(skip)]
     rules: std::sync::Arc<[Option<Hold>]>,
     command: Option<Command>,
     active: Option<(usize, Posture)>,
@@ -75,6 +76,20 @@ pub struct HeldActions {
 }
 
 impl HeldActions {
+    pub fn restore(&mut self, mut saved: Self) -> Result<(), crate::inventory::Reject> {
+        if saved
+            .active_slot()
+            .into_iter()
+            .chain(saved.pending)
+            .any(|i| i >= self.rules.len())
+        {
+            return Err(crate::inventory::Reject::InvalidData);
+        }
+        saved.rules = self.rules.clone();
+        *self = saved;
+        Ok(())
+    }
+
     pub fn new(rules: Vec<Option<Hold>>) -> Self {
         Self {
             rules: rules.into(),

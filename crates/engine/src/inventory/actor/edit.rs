@@ -27,13 +27,11 @@ impl Edit {
 
 impl Actor {
     pub fn bindable(&self, id: ItemId) -> bool {
-        self.state.item(id).is_some_and(|item| {
-            item.place
-                .is_some_and(|p| p.page >= 2 && p.page != self.state.nearby().page)
-                && self
-                    .rules
-                    .get(item.kind)
-                    .is_some_and(|r| r.usable && r.definition.slot.allows(self.state.hands().page))
+        self.view.state.item(id).is_some_and(|item| {
+            item.place.is_some_and(|p| self.view.state.personal(p.page))
+                && self.rules.get(item.kind).is_some_and(|r| {
+                    r.usable && r.definition.slot.allows(self.view.state.hands().page)
+                })
         })
     }
 
@@ -47,6 +45,7 @@ impl Actor {
     ) -> Option<Result<MoveResult, Reject>> {
         let start = match action {
             Action::Move(id, to) => self
+                .view
                 .state
                 .item(id)
                 .and_then(|i| i.place)
@@ -57,10 +56,12 @@ impl Actor {
         // after a successful move. Never equip on a refused drag or a ground move.
         let draw = match action {
             Action::Move(id, _) => start.and_then(|(_, from, to)| {
-                (from != to && from.page != self.state.nearby().page && to.page < 2).then_some(id)
+                (from != to && from.page != self.view.state.nearby().page && to.page < 2)
+                    .then_some(id)
             }),
             Action::Swap { moving, other, .. } => [moving, other].into_iter().find(|&id| {
-                self.state
+                self.view
+                    .state
                     .item(if id == moving { other } else { moving })
                     .and_then(|i| i.place)
                     .is_some_and(|p| p.page < 2)
@@ -71,7 +72,7 @@ impl Actor {
         if result.is_ok()
             && let Some((id, from, to)) = start
             && from != to
-            && from.page != self.state.nearby().page
+            && from.page != self.view.state.nearby().page
         {
             if from.page != to.page || from.cell != to.cell {
                 self.quick.unbind(id);
@@ -82,7 +83,7 @@ impl Actor {
         }
         if let Ok(ref mut moved) = result
             && let Some(id) = draw
-            && revision != self.state.revision()
+            && revision != self.view.state.revision()
         {
             moved.draw_requested = true;
             self.request_draw(id);
@@ -93,12 +94,13 @@ impl Actor {
     /// The caller can only request changes to carried or worn instances.
     /// Ground transfers require a separate authoritative visibility check.
     pub fn edit_carried(&mut self, edit: Edit) -> Option<Result<MoveResult, Reject>> {
-        if self.state.gameplay_revision() != edit.revision {
+        if self.view.state.gameplay_revision() != edit.revision {
             return Some(Err(Reject::Stale));
         }
-        let nearby = self.state.nearby().page;
+        let nearby = self.view.state.nearby().page;
         let local = |id| {
-            self.state
+            self.view
+                .state
                 .item(id)
                 .is_none_or(|item| item.place.is_none_or(|p| p.page != nearby))
         };
@@ -112,6 +114,6 @@ impl Actor {
         if !allowed || !edit.valid() {
             return Some(Err(Reject::InvalidData));
         }
-        self.drag(self.state.revision(), edit.action, false)
+        self.drag(self.view.state.revision(), edit.action, false)
     }
 }

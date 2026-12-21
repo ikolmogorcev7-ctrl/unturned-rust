@@ -54,7 +54,7 @@ struct VerticalStep {
     peak: f32,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 struct LadderExit {
     origin: [f32; 3],
     forward: [f32; 2],
@@ -71,7 +71,7 @@ pub struct PlayerInput {
 }
 
 /// Supported local motion modes. Swimming/vehicles require separate source rules.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum MotionMode {
     Ground,
     Climb,
@@ -111,7 +111,7 @@ impl Player {
 
 /// A stance request is separate from movement input and the actual stance.
 /// Clients can retain a desired stance after a cooldown or headroom rejection.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum StanceChange {
     Unchanged,
     Applied,
@@ -120,7 +120,7 @@ pub enum StanceChange {
     BlockedWhileClimbing,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Player {
     /// Center of the player's feet. `step` uses the prototype Y=0 floor;
     /// `step_on_terrain` uses the supplied bounded heightfield instead.

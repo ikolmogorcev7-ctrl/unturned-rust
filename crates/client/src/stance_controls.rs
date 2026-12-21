@@ -68,6 +68,9 @@ impl StanceControls {
         self.desired
     }
 
+    pub fn desired(&self) -> PlayerStance {
+        self.desired
+    }
     pub fn adopt(&mut self, stance: PlayerStance) {
         self.desired = stance;
     }

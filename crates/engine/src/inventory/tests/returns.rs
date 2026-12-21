@@ -52,8 +52,8 @@ fn no_retry_after_removal_and_no_use_of_open_storage() {
     assert_eq!(first.item.quality, 49);
     assert_eq!(inv.ground_item(4), Some(bowl));
     assert_eq!(inv.item(4), None);
-    assert_eq!(first.replacement, Some(3));
-    assert_eq!(inv.item(3).unwrap().place, Some(source));
+    assert_eq!(first.replacement, None);
+    assert_eq!(inv.item(3).unwrap().place, Some(at(7, 1, 1, 0)));
     assert_eq!(
         inv.consume_with_return(1, 1, Some(2)),
         Err(Reject::UnknownItem)
@@ -61,6 +61,8 @@ fn no_retry_after_removal_and_no_use_of_open_storage() {
     assert_eq!(inv.revision(), 1);
     assert!(inv.refresh_nearby(|_| true).unwrap());
     assert_eq!(inv.item(4).unwrap().place, Some(at(8, 0, 0, 0)));
+    assert!(inv.consume_with_return(3, 1, Some(3)).is_err());
+    inv.apply(inv.revision(), Action::Move(3, source)).unwrap();
     let last = inv.consume_with_return(3, 1, Some(3)).unwrap();
     assert_eq!(last.replacement, None);
     assert_eq!(inv.ground_items().count(), 2);

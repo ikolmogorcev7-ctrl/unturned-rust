@@ -32,11 +32,6 @@ impl std::ops::Deref for InventoryPlayer {
         &self.inventory
     }
 }
-impl std::ops::DerefMut for InventoryPlayer {
-    fn deref_mut(&mut self) -> &mut Actor {
-        &mut self.inventory
-    }
-}
 impl InventoryPlayer {
     /// Numeric profile data is authoritative even when the map has no renderer.
     /// Older profiles can supply scene-local water volumes.

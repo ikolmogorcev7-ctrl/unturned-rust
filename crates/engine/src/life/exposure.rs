@@ -4,7 +4,7 @@
 use super::{Cause, Environment, Hit, Life, due};
 use serde::Serialize;
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Temperature {
     #[default]
@@ -41,13 +41,13 @@ pub struct Exposure {
 
 /// A renewal may leave the amount unchanged. Consumers observe the revision
 /// so a weaker repeated dose can still change controls and presentation.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Vision {
     pub remaining: u8,
     pub revision: u64,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub(super) struct Timers {
     warmth: u32,
     vision: Vision,
@@ -59,6 +59,13 @@ pub(super) struct Timers {
 }
 
 impl Timers {
+    pub(super) fn valid_at(&self, frame: u64) -> bool {
+        self.last_warm.is_none_or(|t| t <= frame)
+            && self.last_cover.is_none_or(|t| t <= frame)
+            && self.last_burn <= frame
+            && self.last_freeze <= frame
+            && self.last_view <= frame
+    }
     fn temperature(&mut self, now: u64, env: Environment) -> (Temperature, Option<Hit>) {
         self.warmth = self.warmth.saturating_sub(1);
         let x = env.exposure;

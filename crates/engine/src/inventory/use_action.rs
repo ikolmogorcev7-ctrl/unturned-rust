@@ -7,14 +7,14 @@ use crate::{
 };
 use serde::Deserialize;
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, serde::Serialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Reward {
     Item(DefinitionId),
     Flag { id: u16, value: bool },
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub enum Completion {
     Consume(Consumable, Option<Reward>),
     Drink(Effect),
@@ -23,7 +23,7 @@ pub enum Completion {
 
 /// One active instance. Taking the slot before committing also makes a
 /// second tick at the same deadline harmless, including a repeated drink.
-#[derive(Debug)]
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Use {
     id: ItemId,
     kind: DefinitionId,

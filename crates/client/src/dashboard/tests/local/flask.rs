@@ -88,7 +88,7 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
             .unwrap()
             .id;
         p.set_mode(Mode::Closed);
-        p.quick.selected = Some(id);
+        p.actor.inventory.fixture_select(Some(id));
         d.sync_equipment(&mut preview, 0, &life).unwrap();
         assert_eq!(preview.equip_duration(), Some(28));
         d.secondary_button(true, &life);
@@ -111,8 +111,8 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
             preview.sample_pose(tick, 0.5).unwrap();
             let p = &d.active.as_deref().unwrap().0;
             let item = p.state.item(id).unwrap();
-            assert_eq!(p.quick.selected, Some(id));
-            assert_eq!(p.in_hand, Some(id));
+            assert_eq!(p.selected(), Some(id));
+            assert_eq!(p.held(), Some(id));
             assert_eq!(
                 item.water,
                 if (9..27).contains(&f) {

@@ -3,7 +3,7 @@
 use native_engine::simulation::{Command, Snapshot};
 use serde::{Deserialize, Serialize};
 
-pub const VERSION: u16 = 1;
+pub const VERSION: u16 = 2;
 pub const DATAGRAM: usize = 1200;
 pub const WINDOW: usize = 8;
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
@@ -20,7 +20,8 @@ impl Input {
             return None;
         }
         let input: Self = serde_json::from_slice(bytes).ok()?;
-        (input.version == VERSION && input.tick != 0 && input.command.valid()).then_some(input)
+        (matches!(input.version, 1 | VERSION) && input.tick != 0 && input.command.valid())
+            .then_some(input)
     }
 }
 
@@ -44,32 +45,62 @@ impl<'a> State<'a> {
 }
 
 #[derive(Default)]
-pub struct Inbox([Option<Input>; WINDOW]);
+pub struct Inbox([Option<Input>; WINDOW], pub Reception);
+#[derive(Default, Serialize, Debug)]
+pub struct Reception {
+    pub accepted: u64,
+    pub last_accepted: Option<u64>,
+    pub missing: u64,
+    pub consecutive: u64,
+    pub longest: u64,
+    pub late: u64,
+    pub rejected: u64,
+    pub duplicate: u64,
+    pub gaps: u64,
+}
 impl Inbox {
     /// First accepted command wins. A sender cannot overwrite a pending tick.
     pub fn push(&mut self, now: u64, input: Input) -> bool {
-        if input.tick <= now
-            || input.tick - now > WINDOW as u64
-            || input.version != VERSION
+        if input.tick <= now {
+            self.1.late += 1;
+            return false;
+        }
+        if input.tick - now > WINDOW as u64
+            || !matches!(input.version, 1 | VERSION)
             || !input.command.valid()
         {
+            self.1.rejected += 1;
             return false;
         }
         let slot = &mut self.0[input.tick as usize % WINDOW];
         if slot.is_some_and(|old| old.tick > now) {
+            self.1.duplicate += 1;
             return false;
         }
+        self.1.accepted += 1;
+        self.1.last_accepted = Some(input.tick);
         *slot = Some(input);
         true
     }
     pub fn take(&mut self, tick: u64) -> Command {
+        self.receive(tick).unwrap_or_default()
+    }
+    /// Absence is distinct from an explicitly sent neutral input.
+    pub fn receive(&mut self, tick: u64) -> Option<Command> {
         let slot = &mut self.0[tick as usize % WINDOW];
         if slot.is_some_and(|p| p.tick == tick)
             && let Some(input) = slot.take()
         {
-            return input.command;
+            self.1.consecutive = 0;
+            return Some(input.command);
         }
-        Command::default()
+        if self.1.consecutive == 0 {
+            self.1.gaps += 1;
+        }
+        self.1.missing += 1;
+        self.1.consecutive += 1;
+        self.1.longest = self.1.longest.max(self.1.consecutive);
+        None
     }
 }
 
@@ -84,7 +115,7 @@ mod tests {
             br#"{"version":1,"tick":1,"command":{"gesture":{"select":256}}}"#,
             br#"{"version":1,"tick":1,"command":{"gesture":{"select":0,"stance":"crouch"}}}"#,
             br#"{"version":1,"tick":1,"command":{"yaw":-32768}}"#,
-            br#"{"version":2,"tick":1,"command":{}}"#,
+            br#"{"version":3,"tick":1,"command":{}}"#,
             br#"{"version":1,"tick":18446744073709551616,"command":{}}"#,
             br#"{"version":1,"tick":5,"tick":5,"command":{}}"#,
             &[0; DATAGRAM + 1],
@@ -129,4 +160,31 @@ mod tests {
             assert!(wire(bad).is_none(), "{bad}");
         }
     }
+}
+
+#[test]
+fn silence_recovery_and_neutral_are_distinct() {
+    let mut q = Inbox::default();
+    let neutral = Input {
+        tick: 2,
+        version: VERSION,
+        command: Command::default(),
+    };
+    assert!(q.push(0, neutral));
+    assert!(!q.push(0, neutral));
+    assert!(q.receive(1).is_none());
+    assert_eq!(q.receive(2), Some(Command::default()));
+    assert!(!q.push(2, neutral));
+    assert!(q.receive(3).is_none());
+    assert_eq!(
+        (
+            q.1.accepted,
+            q.1.late,
+            q.1.duplicate,
+            q.1.missing,
+            q.1.gaps,
+            q.1.consecutive
+        ),
+        (1, 1, 1, 2, 2, 1)
+    );
 }

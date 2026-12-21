@@ -12,6 +12,10 @@ fn stub_client() -> &'static Path {
         std::fs::write(
             &source,
             r#"fn main() {
+                if std::env::args().nth(1).as_deref()==Some("--version"){
+                    println!("{}",std::env::var("NATIVE_TEST_REPLY").unwrap_or_else(|_|"native-client 0.1.0".into()));
+                    return
+                }
                 for arg in std::env::args().skip(1) { println!("ARG:{arg}"); }
                 if let Ok(code) = std::env::var("NATIVE_TEST_EXIT") {
                     std::process::exit(code.parse().unwrap());
@@ -173,7 +177,7 @@ fn doctor_requests_client_version_without_starting_gameplay() {
     assert!(output.status.success(), "{:?}", output);
     let stdout = String::from_utf8(output.stdout).unwrap();
     assert!(stdout.contains("Client file present: true"));
-    assert!(stdout.contains("ARG:--version"));
+    assert!(stdout.contains(concat!("native-client ", env!("CARGO_PKG_VERSION"))));
     assert!(!stdout.contains("ARG:--headless"));
 }
 
@@ -338,5 +342,27 @@ fn incomplete_automatic_sound_paths_fail_before_launching_the_client() {
         let output = launcher().args(args).output().unwrap();
         assert_eq!(output.status.code(), Some(2));
         assert!(output.stdout.is_empty());
+    }
+}
+
+#[test]
+fn doctor_and_play_reject_a_successful_foreign_program() {
+    for command in ["doctor", "play"] {
+        for invalid in [
+            "native-assets 0.1.0",
+            "native-client 9.0.0",
+            "unrelated",
+            "native-client 0.1.0\nnoise",
+        ] {
+            let out = launcher()
+                .arg("--client")
+                .arg(stub_client())
+                .arg(command)
+                .env("NATIVE_TEST_REPLY", invalid)
+                .output()
+                .unwrap();
+            assert!(!out.status.success());
+            assert!(!String::from_utf8_lossy(&out.stdout).contains("ARG:"));
+        }
     }
 }

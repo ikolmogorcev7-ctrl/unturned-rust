@@ -8,9 +8,9 @@ fn busy() -> (Panel, Life) {
         food: -80,
         ..Default::default()
     });
-    p.in_hand = Some(2);
-    p.equip_complete = true;
-    p.quick.selected = Some(2);
+    p.actor.inventory.fixture_hand(Some(2));
+    p.actor.inventory.fixture_mut().equip_complete = true;
+    p.actor.inventory.fixture_select(Some(2));
     p.start_use(medical::Use::new(
         p.state.item(2).unwrap(),
         life.input_frame(),
@@ -44,7 +44,7 @@ fn busy_item_allows_another_move_and_consumes_only_once() {
     assert_eq!(p.drag.unwrap().id, 1);
     click(&mut p, 515., 175.);
     assert_eq!(p.state.item(1).unwrap().place.unwrap().cell, [1, 0]);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     assert_eq!(p.mode, Mode::Inventory);
     assert_eq!(p.state.revision(), 1);
     finish(&mut p, &mut life);
@@ -66,7 +66,7 @@ fn busy_item_refuses_move_drop_and_both_ends_of_exchange_after_release() {
         p.control = true;
         click(&mut p, 615., 175.);
         assert_eq!(p.state, before);
-        assert_eq!(p.quick.selected, Some(2));
+        assert_eq!(p.selected(), Some(2));
         finish(&mut p, &mut life);
     }
 }
@@ -96,7 +96,10 @@ fn busy_item_keeps_a_card_or_drag_only_if_its_target_survived_unchanged() {
 fn busy_item_blocks_removing_its_container_and_changing_the_selection() {
     let (mut p, _) = busy();
     // Set up the held instance in the worn bag.
-    p.state
+    p.actor
+        .inventory
+        .fixture_mut()
+        .state
         .apply(
             0,
             Action::Move(
@@ -113,10 +116,10 @@ fn busy_item_blocks_removing_its_container_and_changing_the_selection() {
     p.apply(1, Action::Remove(3));
     assert_eq!(p.state, snapshot);
     p.check_action(2);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     p.catalog.get_mut(&21).unwrap().details.usable = true;
     p.check_action(1);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     assert!(p.using.is_some());
 }
 
@@ -124,7 +127,13 @@ fn busy_item_blocks_removing_its_container_and_changing_the_selection() {
 fn busy_item_allows_moving_a_duplicate_but_cancels_its_drag_on_replacement() {
     let (mut p, mut life) = busy();
     let occupied = p.state.item(2).unwrap().place;
-    let spare = p.state.apply(0, Action::Give(22)).unwrap();
+    let spare = p
+        .actor
+        .inventory
+        .fixture_mut()
+        .state
+        .apply(0, Action::Give(22))
+        .unwrap();
     let cell = p
         .layout
         .item(p.state.item(spare).unwrap(), &p.catalog)
@@ -133,14 +142,14 @@ fn busy_item_allows_moving_a_duplicate_but_cancels_its_drag_on_replacement() {
     assert_eq!(p.drag.unwrap().id, spare);
     click(&mut p, 665., 175.);
     assert_eq!(p.state.item(spare).unwrap().place.unwrap().cell, [4, 0]);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
 
     click(&mut p, 665., 175.);
     assert_eq!(p.drag.unwrap().id, spare);
     finish(&mut p, &mut life);
     assert!(p.drag.is_none());
     assert_eq!(p.state.item(spare).unwrap().place, occupied);
-    assert_eq!(p.quick.selected, Some(spare));
+    assert_eq!(p.selected(), Some(spare));
     assert_eq!(p.state.revision(), 3);
 }
 
@@ -155,7 +164,7 @@ fn busy_card_keeps_selection_when_drop_or_dequip_is_refused() {
         click(&mut p, button.x + 5., button.y + 5.);
         assert_eq!(p.context, Some(selection));
         assert_eq!(p.mode, Mode::Inventory);
-        assert_eq!(p.quick.selected, Some(2));
+        assert_eq!(p.selected(), Some(2));
         assert_eq!(p.state.revision(), 0);
         finish(&mut p, &mut life);
         assert!(p.context.is_none());
@@ -168,11 +177,11 @@ fn busy_hotkey_clears_without_a_card_even_while_carrying_an_item() {
     p.cursor = Some([615., 175.]);
     right_click(&mut p);
     p.key(Digit3, None, false);
-    assert_eq!(p.quick.key(2), Some("3"));
+    assert_eq!(p.quick().key(2), Some("3"));
     click(&mut p, 465., 175.);
     p.key(Digit3, None, false);
-    assert_eq!(p.quick.key(2), None);
+    assert_eq!(p.quick().key(2), None);
     assert_eq!(p.drag.unwrap().id, 1);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     finish(&mut p, &mut life);
 }

@@ -11,6 +11,34 @@ pub struct InteractionRay {
 }
 
 impl InteractionRay {
+    /// Camera interpolation and third-person camera offsets are visual only.
+    pub fn from_player(player: &crate::Player, direction: Vec3, third_person: bool) -> Self {
+        Self {
+            eye: Vec3::from_array(player.position) + Vec3::Y * player.eye_height(),
+            direction,
+            third_person,
+        }
+    }
+
+    /// Test the solid world with exactly the same origin and reach used for items.
+    pub fn ladder(
+        self,
+        player: &crate::Player,
+        ladders: &[crate::ladder::LadderVolume],
+        world: super::DropWorld<'_>,
+    ) -> Option<crate::ladder::LadderHit> {
+        if ladders.is_empty() || player.is_climbing() {
+            return None;
+        }
+        crate::ladder::target_ladder(
+            ladders,
+            self.eye.to_array(),
+            self.direction.to_array(),
+            self.reach(),
+        )
+        .filter(|hit| world.visible(self.eye, hit.point.into()))
+    }
+
     pub fn reach(self) -> f32 {
         if self.third_person {
             THIRD_PERSON_REACH

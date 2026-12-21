@@ -146,10 +146,7 @@ impl Inventory {
         let flask = self.definitions[&item.kind]
             .flask
             .ok_or(Reject::InvalidData)?;
-        if !item
-            .place
-            .is_some_and(|p| p.page >= 2 && p.page != self.nearby.page)
-        {
+        if !item.place.is_some_and(|p| self.personal(p.page)) {
             return Err(Reject::InvalidData);
         }
 

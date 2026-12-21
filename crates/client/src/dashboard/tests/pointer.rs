@@ -28,9 +28,9 @@ fn dragging_from_an_item_to_the_portrait_never_starts_a_click() {
             click(&mut p, 615., 175.);
             assert_eq!(p.sounds.events.len(), 1);
             down(&mut p, x, y);
-            assert_eq!(p.quick.selected, None);
+            assert_eq!(p.selected(), None);
             p.mouse(Left, false);
-            assert_eq!(p.quick.selected, Some(2));
+            assert_eq!(p.selected(), Some(2));
             assert_eq!(p.sounds.events.len(), 2);
             assert_eq!(p.mode, Mode::Closed);
             assert_eq!(p.state, before);
@@ -101,7 +101,7 @@ fn only_scroll_views_cancel_clicks_that_return_to_the_same_widget() {
     down(&mut p, 100., 400.);
     held(&mut p, 500., 400.);
     release(&mut p, Left, 200., 480.);
-    assert_eq!(p.quick.selected, Some(1));
+    assert_eq!(p.selected(), Some(1));
     assert_eq!(p.mode, Mode::Closed);
 }
 
@@ -156,7 +156,7 @@ fn modifier_is_sampled_on_click_and_right_click_uses_check_action() {
     p.cursor = Some([615., 175.]);
     p.control = true;
     right_click(&mut p);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     assert_eq!(p.mode, Mode::Closed);
     assert!(p.drag.is_none() && p.context.is_none());
 }
@@ -260,7 +260,7 @@ fn card_button_focus_outlives_press_but_not_another_target_or_reopen() {
         assert_eq!(p.context, Some((id, origin)));
         assert_eq!(p.control_sprite(Control::Action(id, 1), false), 0);
         assert_eq!(p.state.revision(), 0);
-        assert!(p.quick.selected.is_none());
+        assert!(p.selected().is_none());
     }
 }
 
@@ -278,7 +278,7 @@ fn card_press_cannot_trigger_another_action_or_click_through() {
     down(&mut p, 200., 350.);
     release(&mut p, Left, equip.x + 10., equip.y + 10.);
     assert_eq!(p.context, Some((id, origin)));
-    assert!(p.quick.selected.is_none());
+    assert!(p.selected().is_none());
     click(&mut p, 200., 350.);
     assert!(p.context.is_none());
 }
@@ -286,17 +286,17 @@ fn card_press_cannot_trigger_another_action_or_click_through() {
 #[test]
 fn hands_and_nearby_headers_follow_equipment_readiness() {
     let mut p = panel();
-    p.in_hand = Some(2);
-    p.quick.selected = Some(2);
+    p.actor.inventory.fixture_hand(Some(2));
+    p.actor.inventory.fixture_select(Some(2));
     click(&mut p, 560., 110.);
-    assert_eq!(p.quick.selected, Some(2));
-    p.equip_complete = true;
+    assert_eq!(p.selected(), Some(2));
+    p.actor.inventory.fixture_mut().equip_complete = true;
     down(&mut p, 560., 110.);
     held(&mut p, 560., 115.);
     release(&mut p, Left, 560., 110.);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     click(&mut p, 560., 110.);
-    assert_eq!(p.quick.selected, None);
+    assert_eq!(p.selected(), None);
     click(&mut p, 2100., 110.);
     assert_eq!(p.mode, Mode::Closed);
 }
@@ -366,7 +366,7 @@ fn a_grid_too_short_for_a_rotated_item_keeps_it_on_the_cursor() {
     let mut bottle = p.state.item(2).unwrap();
     bottle.place.as_mut().unwrap().cell = [4, 0];
     // Profile validation uses the original, bounded Nearby grid.
-    p.state = Inventory::new(
+    p.actor.inventory.fixture_mut().state = Inventory::new(
         p.state.hands(),
         Grid {
             size: [8, 3],

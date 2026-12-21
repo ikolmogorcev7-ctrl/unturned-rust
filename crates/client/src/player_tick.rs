@@ -1,7 +1,7 @@
 //! One fixed step in the windowed client. Input mapping and reactions to
 //! authoritative outcomes are local. Movement and item rules are shared.
 use super::*;
-use native_engine::simulation::Movement;
+
 impl App {
     pub(super) fn step_player(&mut self) -> Result<(), Box<dyn std::error::Error>> {
         if self.args.switch_smoke {
@@ -34,16 +34,6 @@ impl App {
                 native_engine::simulation::clock::deadline(self.player_ticks + 1),
             )
         };
-        // The engine resolves automatic ladder entry before ground stance
-        // requests, matching SDK stance.simulate's order before movement.
-        let actions = native_engine::simulation::ActionStart::begin(
-            &mut self.gestures,
-            &mut self.player,
-            self.life.alive(),
-            self.dashboard.hands_busy(),
-            desired,
-        );
-        let pose_request = actions.requested;
         let input = if (self.menu.is_open() || self.dashboard.open()) && !self.args.player_smoke {
             PlayerInput::default()
         } else if self.args.player_smoke {
@@ -81,12 +71,6 @@ impl App {
                 jump: std::mem::take(&mut self.jump_pending) || self.keys.contains(&KeyCode::Space),
             }
         };
-        // Tutorial enables legacy oxygen height with default water elevation 0.
-        // Imported static geometry currently supplies no water or weather volumes.
-        let environment =
-            native_engine::life::Environment::from_height(self.player.position[1], 0.);
-        let movement = Movement::begin(&mut self.life, &self.player, input, environment);
-        let input = movement.input;
         let previous = self.player.position;
         let grounded = self.player.grounded;
         let was_climbing = self.player.is_climbing();
@@ -107,32 +91,45 @@ impl App {
             },
         };
         let busy = self.dashboard.using_item();
-        if self.life.alive() && !busy && self.activate_focus(ladder_input.forward) {
-            // The approach has already committed this tick's ladder movement.
+        let attached = self.life.alive() && !busy && self.activate_focus(ladder_input.forward);
+        if attached {
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())
             .to_array();
-        } else {
-            movement.advance(
-                &mut self.player,
-                native_engine::ground::DropWorld {
-                    boxes: &self.world.obstacles,
-                    terrain: self.terrain.as_ref(),
-                    triangles: self.triangle_scene.as_ref(),
-                },
-                ladder_input,
-                if busy { &[] } else { &self.ladders },
-            );
         }
+        let tick = self.player_ticks + 1;
+        let world = native_engine::ground::DropWorld {
+            boxes: &self.world.obstacles,
+            terrain: self.terrain.as_ref(),
+            triangles: self.triangle_scene.as_ref(),
+        };
+        let result = native_engine::simulation::PlayerTick {
+            tick,
+            input,
+            ladder: ladder_input,
+            desired,
+            direction: self.look().forward(),
+            world,
+            sight: world,
+            ladders: &self.ladders,
+            attached,
+            regions: false,
+        }
+        .simulate(
+            &mut self.player,
+            &mut self.life,
+            &mut self.gestures,
+            self.dashboard.hands(),
+        );
+        let input = result.input;
+        let pose_request = result.requested;
+        let outcome = result.movement;
         match self.player.last_stance_change() {
             StanceChange::Applied => self.stance_changes += 1,
             StanceChange::BlockedByGeometry if desired == PlayerStance::Stand => {
                 self.blocked_stand_attempts += 1;
             }
             _ => {}
-        }
-        if self.terrain.is_none() {
-            Movement::constrain_floor(&mut self.player);
         }
         // Scripted traversal reports distinguish merely reaching a platform
         // from stopping at its edge first. A stall is <10% of commanded forward
@@ -165,40 +162,13 @@ impl App {
         .sqrt();
         self.maximum_foot_height = self.maximum_foot_height.max(self.player.position[1]);
         let climbing = self.player.is_climbing();
-        let outcome = movement.finish(&mut self.life, &self.player);
         let jumped = outcome.jumped;
         self.jumps_started += u64::from(jumped);
         let motion = outcome.motion;
         let fracture = outcome.fractured;
-        let aim = dashboard::Aim {
-            origin: Vec3::from_array(self.player.position) + Vec3::Y * self.player.eye_height(),
-            direction: self.look().forward(),
-            world: native_engine::ground::DropWorld {
-                boxes: &self.world.obstacles,
-                terrain: self.terrain.as_ref(),
-                triangles: self.triangle_scene.as_ref(),
-            },
-        };
-        // This frame's input was sampled before Life. Observe expiry and
-        // a possible new dose separately, even on the same equipment frame.
-        let expired_swap = self.vision.update(self.life.vision());
-        let tick = self.player_ticks + 1;
-        let (inventory, changes) = if let Some(hands) = self.dashboard.hands() {
-            let frame = actions.commit(
-                tick,
-                hands,
-                &mut self.gestures,
-                &motion,
-                &mut self.life,
-                Some(aim),
-            );
-            (Some(frame.hands), frame.gestures)
-        } else {
-            (
-                None,
-                actions.finish(&mut self.gestures, &motion, &self.life, false),
-            )
-        };
+        let expired_swap = self.vision.update(result.before_dose);
+        let inventory = result.hands;
+        let changes = result.gestures;
         let dose_swap = self.vision.update(self.life.vision());
         if expired_swap != dose_swap {
             self.dashboard.swap_held_buttons(&self.life);

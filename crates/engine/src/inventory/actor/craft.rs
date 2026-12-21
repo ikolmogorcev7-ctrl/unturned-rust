@@ -97,8 +97,7 @@ impl Offer {
 }
 
 fn personal(inv: &Inventory, item: &Item) -> bool {
-    item.place
-        .is_some_and(|p| (2..=6).contains(&p.page) && p.page != inv.nearby().page)
+    item.place.is_some_and(|p| inv.personal(p.page))
 }
 
 impl Actor {
@@ -106,8 +105,8 @@ impl Actor {
         !self.rules.book.recipes.is_empty()
     }
     pub fn card_recipe(&self, id: ItemId) -> Option<Recipe> {
-        let item = self.state.item(id)?;
-        if !personal(&self.state, &item) {
+        let item = self.view.state.item(id)?;
+        if !personal(&self.view.state, &item) {
             return None;
         }
         let book = &self.rules.book;
@@ -119,10 +118,11 @@ impl Actor {
     pub fn offers(&self) -> Vec<Offer> {
         let mut stock = BTreeMap::<DefinitionId, Stock>::new();
         for item in self
+            .view
             .state
             .items()
             .iter()
-            .filter(|i| personal(&self.state, i))
+            .filter(|i| personal(&self.view.state, i))
         {
             let s = stock.entry(item.kind).or_default();
             s.count += 1;
@@ -147,7 +147,7 @@ impl Actor {
     }
 
     pub(super) fn craft(&mut self, product: DefinitionId, all: bool) -> Result<MoveResult, Reject> {
-        if self.using.is_some() {
+        if self.view.using.is_some() {
             return Err(Reject::InvalidData);
         }
         let r = self
@@ -156,11 +156,13 @@ impl Actor {
             .recipes
             .get(&product)
             .ok_or(Reject::UnknownDefinition)?;
-        let id = self.state.craft(*r, all)?;
-        self.quick.reconcile(&self.state);
-        let held_survives = self.in_hand.is_some_and(|id| self.state.item(id).is_some());
+        let id = self.view.state.craft(*r, all)?;
+        self.quick.reconcile(&self.view.state);
+        let held_survives = self
+            .in_hand
+            .is_some_and(|id| self.view.state.item(id).is_some());
         if r.operation == Operation::Combine
-            && !self.climbing
+            && !self.view.climbing
             && self.quick.selected.is_none()
             && !held_survives
         {
@@ -262,10 +264,7 @@ impl Inventory {
             removed[i] = true;
         }
         let mut result = Vec::with_capacity(count);
-        for page in 2..=6 {
-            if page == self.nearby().page {
-                continue;
-            }
+        for page in self.personal_pages() {
             let Some(grid) = self.grid(page) else {
                 continue;
             };

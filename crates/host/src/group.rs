@@ -20,7 +20,8 @@ pub(super) fn run(
     let addresses: Vec<_> = std::iter::once(first)
         .chain(args.extra_seat.iter().copied())
         .collect();
-    let scenario = Scenario::load(rules).map_err(|e| format!("Invalid profile {e:?}"))?;
+    let scenario = Scenario::load_detailed(rules)
+        .map_err(|e| format!("Invalid profile {}: {e}", args.rules.display()))?;
     let n = addresses.len();
     let mut group = Roster::new(World::demo(42, 0), &scenario, n)
         .map_err(|e| format!("Invalid seats or missing ground rules {e:?}"))?;
@@ -53,6 +54,9 @@ pub(super) fn run(
     let final_frames = snapshots(&group);
     let output = serde_json::to_string(&final_frames)?;
     udp.finish_all(final_frames)?;
+    for (i, (peer, q)) in udp.peers().iter().zip(&queues).enumerate() {
+        peer.report(i, q);
+    }
     println!("{output}");
     Ok(())
 }

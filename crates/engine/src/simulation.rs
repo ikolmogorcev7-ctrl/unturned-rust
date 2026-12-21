@@ -127,12 +127,15 @@ impl Movement {
     }
 }
 
+pub mod reach;
+mod tick;
+pub use tick::{PlayerTick, TickOutcome};
 mod actions;
 pub mod clock;
 pub mod geometry;
 pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands, InventoryPlayer};
 mod session;
 pub use session::{
-    Command, Events, Scene, Session, Snapshot,
+    BindingAck, Command, Events, Scene, Session, SessionSave, Snapshot,
     roster::{MAX_PLAYERS, Roster},
 };

@@ -3,7 +3,9 @@
 use super::*;
 #[cfg(test)]
 use glam::Vec3;
-pub(crate) use native_engine::ground::{Aim, WaterVolume};
+#[cfg(test)]
+pub(crate) use native_engine::ground::Aim;
+pub(crate) use native_engine::ground::WaterVolume;
 use native_engine::life::WaterKind;
 #[cfg(test)]
 use native_engine::{
@@ -44,7 +46,7 @@ pub(super) fn label(water: WaterKind) -> &'static str {
 
 impl Panel {
     pub(super) fn flask_equipped(&self) -> bool {
-        self.in_hand
+        self.held()
             .and_then(|id| self.state.item(id))
             .is_some_and(|i| self.catalog[&i.kind].details.refill.is_some())
     }
@@ -52,13 +54,13 @@ impl Panel {
     #[cfg(test)]
     pub(super) fn try_flask(&mut self, button: Button, hit: Option<Hit<'_>>, life: &Life) -> bool {
         let Some(rule) = self
-            .in_hand
+            .held()
             .and_then(|id| self.state.item(id))
             .and_then(|i| self.catalog[&i.kind].action())
         else {
             return false;
         };
-        let Some(water) = self.actor.try_flask(rule, button, hit, life) else {
+        let Some(water) = self.actor.inventory.try_flask(rule, button, hit, life) else {
             return false;
         };
         if let Some(water) = water {

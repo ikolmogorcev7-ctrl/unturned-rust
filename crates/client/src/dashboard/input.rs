@@ -52,11 +52,11 @@ impl Panel {
                     && let Some(index) = details::digit(key)
                 {
                     if let Some((id, _)) = self.context {
-                        if self.actor.bind_slot(index, Some(id)) {
+                        if self.actor.inventory.bind_slot(index, Some(id)) {
                             self.context = None;
                         }
                     } else {
-                        self.actor.bind_slot(index, None);
+                        self.actor.inventory.bind_slot(index, None);
                     }
                 }
             }
@@ -140,7 +140,7 @@ impl Panel {
         };
         self.stop_drag();
         let can_draw = !self.climbing;
-        let event = self.actor.drag(d.revision, action, can_draw);
+        let event = self.actor.inventory.drag(d.revision, action, can_draw);
         let close = matches!(event,Some(Ok(ref moved)) if moved.draw_requested);
         self.present_edit(d.revision, event, can_draw);
         if close {
@@ -151,14 +151,14 @@ impl Panel {
     // and page. A drag onto the image never performs the collider query.
     pub(super) fn check_action(&mut self, id: ItemId) {
         let revision = self.state.revision();
-        let response = self.actor.activate(id);
+        let response = self.actor.inventory.activate(id);
         self.present_edit(revision, response.edit, !self.climbing);
         if response.draw_requested {
             self.set_mode(Mode::Closed);
         }
     }
     pub(super) fn try_draw(&mut self, id: ItemId) {
-        self.actor.request_draw(id);
+        self.actor.inventory.request_draw(id);
         self.set_mode(Mode::Closed);
     }
     pub(super) fn select_key(&mut self, key: KeyCode) -> bool {
@@ -170,7 +170,7 @@ impl Panel {
                 None => return false,
             },
         };
-        self.dirty |= self.actor.choose_slot(slot);
+        self.dirty |= self.actor.inventory.choose_slot(slot);
         true
     }
 
@@ -190,6 +190,7 @@ impl Panel {
                 portrait::Pick::Remove(id) => self.apply(self.state.revision(), Action::Remove(id)),
                 portrait::Pick::Dequip => {
                     self.actor
+                        .inventory
                         .control_carried(native_engine::inventory::actor::Control::Stow);
                 }
             }

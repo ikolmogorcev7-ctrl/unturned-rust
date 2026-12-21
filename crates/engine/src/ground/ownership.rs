@@ -97,19 +97,19 @@ impl Dynamics {
         if !spawn.valid() || self.len() >= crate::inventory::MAX_LOCAL_ITEMS {
             return Err(Reject::InvalidData);
         }
-        let id = state.spawn_ground(
+        let id = state.pending_id();
+        if self.get(id).is_some() {
+            return Err(Reject::InvalidData);
+        }
+        let fall = shape.spawn(id, spawn.position.into(), spawn.yaw, 0);
+        let body = Self::prepare(id, shape, fall).map_err(|_| Reject::InvalidData)?;
+        state.spawn_ground(
             state.revision(),
             spawn.kind,
             spawn.quality,
             spawn.fill_percent,
         )?;
-        self.insert(
-            id,
-            shape,
-            shape.spawn(id, spawn.position.into(), spawn.yaw, 0),
-            Origin::Map,
-        )
-        .map_err(|_| Reject::InvalidData)
+        Ok(self.commit(body, shape, fall, Origin::Map))
     }
     /// One deterministic pass on a changed inventory. Nearby layout does not enter the seed.
     pub fn reconcile(
@@ -143,20 +143,17 @@ impl Dynamics {
         support: impl Fn(Vec3, Vec3, f32) -> Vec3,
         mut publish: impl FnMut(Item, Body, bool),
     ) -> Result<(), Reject> {
-        if !self.is_empty() {
-            let mut ids = std::mem::take(&mut self.retained_ids);
-            ids.clear();
-            ids.extend(state.ground_items().map(|item| item.id));
-            self.retain(|id| ids.contains(&id));
-            self.retained_ids = ids;
-        }
+        let mut pending = Vec::new();
+        let mut count = 0;
         let mut cache = HashMap::new();
         for item in state.ground_items() {
             let id = item.id;
 
-            let (body, cue) = if let Some(&b) = self.get(id) {
-                (b, false)
-            } else {
+            count += 1;
+            if count > crate::inventory::MAX_LOCAL_ITEMS {
+                return Err(Reject::InvalidData);
+            }
+            if self.get(id).is_none() {
                 let (feet, yaw, manual, generation) = source(id).ok_or(Reject::InvalidData)?;
                 let (offset, angle) = scatter(id, generation, yaw, !manual);
                 let shape = shape(item.kind).ok_or(Reject::InvalidData)?;
@@ -168,17 +165,29 @@ impl Dynamics {
                 let base = *cache
                     .entry(key)
                     .or_insert_with(|| support(feet, offset, shape.half.max_element()));
-                let body = self
-                    .insert(
-                        id,
-                        shape,
-                        shape.spawn(id, base, angle, generation),
-                        Origin::Released,
-                    )
-                    .map_err(|_| Reject::InvalidData)?;
-                (body, manual)
+                let fall = shape.spawn(id, base, angle, generation);
+                let body = Self::prepare(id, shape, fall).map_err(|_| Reject::InvalidData)?;
+                pending.push((body, shape, fall, manual));
+            }
+        }
+        // No pruning, insertion or callbacks until every new body is valid.
+        if !self.is_empty() {
+            let mut ids = std::mem::take(&mut self.retained_ids);
+            ids.clear();
+            ids.extend(state.ground_items().map(|item| item.id));
+            self.retain(|id| ids.contains(&id));
+            self.retained_ids = ids;
+        }
+        let mut new = pending.into_iter().peekable();
+        for item in state.ground_items() {
+            let cue = if new.peek().is_some_and(|p| p.0.id == item.id) {
+                let (body, shape, fall, manual) = new.next().unwrap();
+                self.commit(body, shape, fall, Origin::Released);
+                manual
+            } else {
+                false
             };
-            publish(item, body, cue);
+            publish(item, *self.get(item.id).unwrap(), cue);
         }
         Ok(())
     }
@@ -217,7 +226,11 @@ impl Dynamics {
                 };
                 let allowed = match other {
                     GroundAction::Nearby => body.nearby(ray.eye, |a, b| world.visible(a, b)),
-                    _ => ray.item(self.values(), trigger, |a, b| world.visible(a, b)) == Some(id),
+                    _ => {
+                        ray.item(self.candidates(ray.eye), trigger, |a, b| {
+                            world.visible(a, b)
+                        }) == Some(id)
+                    }
                 };
                 if !allowed || !body.within_pickup_range(feet) {
                     return Some(Err(Reject::InvalidData));

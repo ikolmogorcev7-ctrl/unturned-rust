@@ -509,3 +509,12 @@ fn main() -> std::process::ExitCode {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "character_capture/held_channels.rs"]
+pub mod held_channels;
+#[cfg(test)]
+#[path = "../tests/support/held_upload.rs"]
+mod held_probe_contract;
+#[cfg(test)]
+mod imported_gpu;

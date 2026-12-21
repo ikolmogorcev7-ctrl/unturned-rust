@@ -5,7 +5,7 @@ use crate::life::Life;
 /// Existing prototype holster interval at 60 Hz. Climbing cancels it.
 pub const RELEASE_TICKS: u64 = 12;
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Selection {
     applied: Option<(u64, Option<ItemId>)>,
     releasing: Option<u64>,
@@ -19,6 +19,12 @@ pub enum Change {
 }
 
 impl Selection {
+    pub(crate) fn valid_at(&self, tick: u64, revision: u64) -> bool {
+        self.applied.is_none_or(|(r, _)| r <= revision)
+            && self
+                .releasing
+                .is_none_or(|start| start <= tick && tick - start < RELEASE_TICKS)
+    }
     /// A removal or replacement in the inventory takes precedence over
     /// holstering the previous instance. Never defer a ladder transition.
     pub fn step(
@@ -44,13 +50,21 @@ impl Selection {
     }
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct EquipClock {
     drawn: u64,
     ready_frame: u64,
 }
 
 impl EquipClock {
+    pub(crate) fn valid_at(&self, tick: u64, life: &Life, maximum: u32) -> bool {
+        self.drawn <= tick
+            && (self.ready_frame == u64::MAX
+                || self.ready_frame
+                    <= life
+                        .input_frame()
+                        .saturating_add(Life::equip_frames(maximum)))
+    }
     pub fn equip(&mut self, life: &Life, tick: u64, duration: Option<u32>) {
         self.drawn = tick;
         self.ready_frame = duration.map_or(u64::MAX, |ticks| {

@@ -102,7 +102,7 @@ impl Renderer {
                 pixel.swap(0, 2);
             }
         }
-        let file = std::fs::File::create(path)?;
+        let file = std::fs::File::create_new(path)?;
         let mut encoder = png::Encoder::new(
             std::io::BufWriter::new(file),
             self.extent.width,

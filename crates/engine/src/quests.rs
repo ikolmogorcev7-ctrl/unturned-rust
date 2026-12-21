@@ -2,7 +2,7 @@
 //! assignment, including repeated assignments of the same value.
 use std::collections::BTreeMap;
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct QuestFlags {
     flags: BTreeMap<u16, i16>,
     revision: u64,

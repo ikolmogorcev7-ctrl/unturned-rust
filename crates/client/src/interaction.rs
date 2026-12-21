@@ -8,11 +8,11 @@ use crate::{
 };
 use glam::Vec3;
 #[cfg(test)]
-use native_engine::Aabb;
+use native_engine::{Aabb, PlayerInput, ladder::LadderInput};
 use native_engine::{
-    Capsule, PLAYER_HALF_WIDTH, PLAYER_HEIGHT, Player, PlayerInput,
+    Player,
     collision::StaticTriangleScene,
-    ladder::{LadderHit, LadderInput, LadderVolume, target_ladder},
+    ladder::{LadderHit, LadderVolume},
     terrain::HeightField,
 };
 use std::time::Duration;
@@ -68,7 +68,7 @@ struct Focus {
 #[derive(Clone, Copy)]
 enum Choice {
     Ladder(Focus),
-    Item { view: InteractionRay, item: Item },
+    Item { item: Item },
 }
 #[derive(Default)]
 pub(crate) struct Interaction {
@@ -128,16 +128,20 @@ struct Scene<'a> {
     triangles: &'a StaticTriangleScene,
     terrain: &'a HeightField,
 }
-struct Entry {
-    index: usize,
-    feet: [f32; 3],
-    yaw: f32,
-}
+use native_engine::{
+    ground::InteractionRay,
+    simulation::reach::{Entry, Reach},
+};
 const RAY_RADIUS: f64 = 0.00001;
-use native_engine::ground::{InteractionRay, REACH};
-const RADIUS: f64 = PLAYER_HALF_WIDTH as f64;
-
 impl Scene<'_> {
+    fn reach(&self) -> Reach<'_> {
+        Reach {
+            ladders: self.ladders,
+            boxes: self.boxes,
+            terrain: self.terrain,
+            triangles: self.triangles,
+        }
+    }
     fn clear(&self, from: Vec3, to: Vec3, radius: f64) -> bool {
         let path = to - from;
         let Some(dir) = path.try_normalize() else {
@@ -155,17 +159,7 @@ impl Scene<'_> {
     }
 
     fn hover(&self, player: &Player, view: InteractionRay) -> Option<LadderHit> {
-        if self.ladders.is_empty() || player.is_climbing() {
-            return None;
-        }
-        let focus = target_ladder(
-            self.ladders,
-            view.eye.to_array(),
-            view.direction.to_array(),
-            view.reach(),
-        )?;
-        self.clear(view.eye, Vec3::from_array(focus.point), RAY_RADIUS)
-            .then_some(focus)
+        self.reach().hover(player, view)
     }
 
     fn sample(&self, player: &Player, view: InteractionRay) -> Option<Hover> {
@@ -192,97 +186,16 @@ impl Scene<'_> {
         Some(Hover { view, hit, center })
     }
 
+    #[cfg(test)]
     fn entry(&self, player: &Player, view: InteractionRay) -> Option<Entry> {
-        self.approach(player, self.hover(player, view)?)
+        self.reach().entry(player, view)
     }
-
     fn approach(&self, player: &Player, focus: LadderHit) -> Option<Entry> {
-        if !player.stance().can_enter_ladder() {
-            return None;
-        }
-        let point = Vec3::from_array(focus.point);
-        let eye = Vec3::from_array(player.position) + Vec3::Y * player.eye_height();
-        let hit = target_ladder(
-            self.ladders,
-            eye.to_array(),
-            (point - eye).to_array(),
-            REACH,
-        )?;
-        if hit.ladder_index != focus.ladder_index
-            || !self.ladders[hit.ladder_index].is_climb_face(hit.normal)
-        {
-            return None;
-        }
-        let ladder = &self.ladders[hit.ladder_index];
-        let contact = ladder.sphere_contact(eye.to_array(), hit.point, RADIUS)?;
-        let target = Vec3::from_array(hit.point);
-        let swept = eye + (target - eye).try_normalize()? * contact;
-        if !self.clear(eye, target, RAY_RADIUS) || !self.clear(eye, swept, RADIUS) {
-            return None;
-        }
-
-        // Check the whole arrival volume, including the 0.5 m raised start.
-        // Leave the usual feet ray to centre the player and enter climb mode.
-        let normal = Vec3::from_array(hit.normal);
-        let base = Vec3::from_array(ladder.anchor()).with_y(target.y - 1.1) + normal * 0.65;
-        let height = PLAYER_HEIGHT + 0.6;
-        let feet = base + Vec3::Y * 0.5;
-        let clearance = Capsule::new(
-            (base + Vec3::Y * 0.01).as_dvec3().to_array(),
-            f64::from(height - 0.01),
-            RADIUS,
-        )
-        .ok()?;
-        if self.terrain.height_at(base.x, base.z)? > base.y + 0.01
-            || clearance
-                .sweep_candidates(self.boxes, [0.; 3])
-                .any(|(_, b)| clearance.overlaps_aabb(b))
-            || self.triangles.first_overlap_capsule(&clearance).is_some()
-            || !self.clear(target, base + Vec3::Y * (0.5 * height), RAY_RADIUS)
-        {
-            return None;
-        }
-        let yaw = (-normal.x).atan2(normal.z);
-        let attach = native_engine::ladder::detect_ladder(
-            self.ladders,
-            feet.to_array(),
-            [yaw.sin(), -yaw.cos()],
-        )?;
-        (attach.ladder_index == hit.ladder_index).then_some(Entry {
-            index: hit.ladder_index,
-            feet: feet.to_array(),
-            yaw,
-        })
+        self.reach().approach(player, focus)
     }
-
     fn activate(&self, player: &mut Player, focus: Focus, forward: f32) -> Option<f32> {
-        let entry = self.entry(player, focus.view)?;
-        if entry.index != focus.index {
-            return None;
-        }
-        let mut candidate = player.clone();
-        candidate.position = entry.feet;
-        let facing = [entry.yaw.sin(), -entry.yaw.cos()];
-        candidate.step_on_scene_with_ladders(
-            PlayerInput {
-                wish_direction: facing.map(|v| v * forward),
-                ..Default::default()
-            },
-            LadderInput {
-                view_forward: facing,
-                forward,
-            },
-            self.boxes,
-            self.terrain,
-            self.triangles,
-            self.ladders,
-        );
-        // No partial teleport or turn on a failed automatic attachment.
-        if candidate.climbing_ladder_index() != Some(entry.index) {
-            return None;
-        }
-        *player = candidate;
-        Some(entry.yaw)
+        self.reach()
+            .activate(player, focus.view, focus.index, forward)
     }
 }
 
@@ -295,7 +208,7 @@ impl App {
 
     /// Sample only the confirmed aim. A resize, a skipped redraw, or an
     /// interpolated view cannot grant or suppress an interaction.
-    pub(crate) fn tick_focus(&mut self, blocked_lean: bool) {
+    pub(crate) fn tick_focus(&mut self, _blocked_lean: bool) {
         let inventory = self.dashboard.inventory_open();
         if !self.life.alive()
             || self.interaction.suspended
@@ -309,40 +222,21 @@ impl App {
             self.interaction.cancel();
             return;
         };
-        let aim = &mut self.interaction_aim;
         let scene = Scene {
             ladders: &self.ladders,
             boxes: &self.world.obstacles,
             terrain,
             triangles,
         };
-        let feet = Vec3::from_array(self.player.position);
-        let view = aim.fixed_aim(
-            crate::camera::third::Frame {
-                feet,
-                eye: crate::eye_position(
-                    feet,
-                    self.player.eye_height(),
-                    scene.boxes,
-                    Some(triangles),
-                )
-                .0,
-                yaw: self.yaw,
-                pitch: self.pitch,
-                stance: self.player.stance(),
-                dt: native_engine::FIXED_DT,
-                obstacles: scene.boxes,
-                triangles: Some(triangles),
-                terrain: Some(terrain),
-            },
-            self.args
-                .lean_keys
-                .held(&self.keys)
-                .filter(|_| !blocked_lean && !inventory),
+        let view = InteractionRay::from_player(
+            &self.player,
+            self.look().forward(),
+            self.interaction_aim.third_person(),
         );
         let now = native_engine::simulation::clock::deadline(self.player_ticks);
         if self.interaction.sample_due(now) {
-            self.interaction.hovered = scene.select(&self.player, view, self.dashboard.drops());
+            self.interaction.hovered =
+                scene.select(&self.player, view, self.dashboard.candidates(view.eye));
             self.interaction.sampled = Some(now);
         }
         self.interaction.focus = self
@@ -354,8 +248,7 @@ impl App {
                     view: h.view,
                     index: scene.approach(&self.player, h.hit)?.index,
                 })),
-                Candidate::Item { view, id } => Some(Choice::Item {
-                    view,
+                Candidate::Item { id } => Some(Choice::Item {
                     item: self.dashboard.ground_item(id)?,
                 }),
             });
@@ -398,9 +291,15 @@ impl App {
             terrain,
             triangles,
         };
+        let current = InteractionRay::from_player(
+            &self.player,
+            self.look().forward(),
+            self.interaction_aim.third_person(),
+        );
         let focus = match focus {
-            Choice::Ladder(f) => f,
-            Choice::Item { view, item } => {
+            Choice::Ladder(f) => Focus { view: current, ..f },
+            Choice::Item { item, .. } => {
+                let view = current;
                 self.interaction.cancel();
                 // Recheck identity, obstruction, and reach at the next tick.
                 // The release never falls through to a newly uncovered item.
@@ -750,7 +649,6 @@ mod tests {
     fn pickup_targets_the_release_only_and_respects_salvage_and_cancel() {
         let start = Duration::ZERO;
         let choice = Choice::Item {
-            view: view(Vec3::Z, -Vec3::Z, false),
             item: Item {
                 id: 8,
                 kind: 2,

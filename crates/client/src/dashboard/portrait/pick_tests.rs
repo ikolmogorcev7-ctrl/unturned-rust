@@ -44,7 +44,7 @@ fn local_inspect_hits_follow_camera_and_only_act_on_click() {
         p.motion
             .advance(Instant::now() + Duration::from_secs(1), true);
         p.orbit(Some(Stand), 0.25);
-        p.quick.selected = Some(id);
+        p.actor.inventory.fixture_select(Some(id));
         let life = Life::default();
         d.sync_equipment(&mut preview, 0, &life).unwrap();
         // Keep the test timeline fixed even if the worker has not run yet.
@@ -67,13 +67,13 @@ fn local_inspect_hits_follow_camera_and_only_act_on_click() {
         p.mouse(Left, true);
         p.cursor = Some([440., can[1]]);
         p.mouse(Left, false);
-        assert_eq!(p.quick.selected, Some(id));
+        assert_eq!(p.selected(), Some(id));
         let holster = find(p, Target::Item, Some(9), Some(Pick::Dequip));
         p.cursor = Some(holster);
         p.mouse(Left, true);
-        assert_eq!(p.quick.selected, Some(id));
+        assert_eq!(p.selected(), Some(id));
         p.mouse(Left, false);
-        assert_eq!(p.quick.selected, None);
+        assert_eq!(p.selected(), None);
         assert_eq!(before, p.state);
         let skull = find(p, Target::Block, None, None);
         p.cursor = Some(skull);

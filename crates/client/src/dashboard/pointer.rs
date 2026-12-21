@@ -282,14 +282,7 @@ impl Panel {
 
     fn header_click(&mut self, page: u8) {
         if page == self.state.hands().page {
-            if self.using.is_none()
-                && self.in_hand.is_some()
-                && self.in_hand == self.quick.selected
-                && self.equip_complete
-                && !self.changing
-            {
-                self.quick.selected = None;
-            }
+            let _ = self.actor.inventory.request_stow();
         } else if page == self.state.nearby().page {
             self.set_mode(Mode::Closed);
         } else if let Some(owner) = self

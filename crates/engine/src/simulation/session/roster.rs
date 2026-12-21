@@ -22,7 +22,11 @@ struct Guest {
 impl Guest {
     fn exchange(&mut self, game: &mut Session) {
         use std::mem::swap;
-        game.actor.state.lend_ground(&mut self.actor.state);
+        game.actor
+            .inventory
+            .view
+            .state
+            .lend_ground(&mut self.actor.inventory.view.state);
         swap(&mut game.actor, &mut self.actor);
         swap(&mut game.life, &mut self.life);
         swap(&mut game.player, &mut self.player);
@@ -46,11 +50,11 @@ impl Roster {
             if !game.loose.enabled {
                 return Err(Reject::InvalidData);
             }
-            game.actor.state.unproject_ground();
+            game.actor.inventory.view.state.unproject_ground();
         }
         let mut total = game.actor.state.instance_count();
         for _ in 1..count {
-            let actor = scenario.spawn_guest(&mut game.actor.state)?;
+            let actor = scenario.spawn_guest(&mut game.actor.inventory.view.state)?;
             total += actor.state.instance_count();
             if total > crate::inventory::MAX_LOCAL_ITEMS {
                 return Err(Reject::Full);

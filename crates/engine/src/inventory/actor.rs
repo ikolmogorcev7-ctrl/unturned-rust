@@ -11,6 +11,8 @@ use crate::{
     quests::QuestFlags,
 };
 
+mod archive;
+pub(crate) use archive::Kit;
 mod buttons;
 mod controls;
 mod craft;
@@ -20,7 +22,7 @@ pub use controls::{Control, Interaction, Response};
 pub use edit::Edit;
 mod rules;
 pub use buttons::{Buttons, Events as UseEvents};
-pub use rules::{GroundRule, MAX_RULES_BYTES, Rule, Rules, Scenario};
+pub use rules::{GroundRule, MAX_RULES_BYTES, Rule, RuleLoadError, Rules, Scenario};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
@@ -49,16 +51,27 @@ pub struct TickEvents {
 }
 
 pub struct Actor {
+    pub(crate) binding: Option<crate::simulation::BindingAck>,
     rules: Rules,
+    pub(crate) view: ActorView,
+    pub(crate) quick: QuickSlots,
+    pub(crate) in_hand: Option<ItemId>,
+    selection: Selection,
+}
+/// Borrowed by presentation. Only validated engine operations can mutate it.
+pub struct ActorView {
     pub state: Inventory,
     pub flags: QuestFlags,
-    pub quick: QuickSlots,
     pub climbing: bool,
     pub changing: bool,
     pub equip_complete: bool,
-    pub in_hand: Option<ItemId>,
     pub using: Option<Use>,
-    selection: Selection,
+}
+impl std::ops::Deref for Actor {
+    type Target = ActorView;
+    fn deref(&self) -> &ActorView {
+        &self.view
+    }
 }
 #[derive(Debug, Clone, Copy)]
 pub struct MoveResult {
@@ -69,6 +82,43 @@ pub struct MoveResult {
 }
 
 impl Actor {
+    pub fn into_state(self) -> Inventory {
+        self.view.state
+    }
+
+    pub fn project_nearby(&mut self, visible: impl FnMut(ItemId) -> bool) -> Result<bool, Reject> {
+        self.view.state.refresh_nearby(visible)
+    }
+    pub fn place_map_item(
+        &mut self,
+        world: &mut crate::ground::Dynamics,
+        spawn: crate::ground::LooseSpawn,
+        shape: crate::ground::Shape,
+    ) -> Result<crate::ground::Body, Reject> {
+        world.place(&mut self.view.state, spawn, shape)
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    pub fn fixture_mut(&mut self) -> &mut ActorView {
+        &mut self.view
+    }
+
+    #[cfg(feature = "test-fixtures")]
+    pub fn fixture_select(&mut self, id: Option<ItemId>) {
+        self.quick.selected = id;
+    }
+    #[cfg(feature = "test-fixtures")]
+    pub fn fixture_hand(&mut self, id: Option<ItemId>) {
+        self.in_hand = id;
+    }
+    #[cfg(feature = "test-fixtures")]
+    pub fn fixture_commit(&mut self) -> bool {
+        self.commit_selection()
+    }
+    pub fn quick(&self) -> &QuickSlots {
+        &self.quick
+    }
+
     pub fn rules(&self) -> &Rules {
         &self.rules
     }
@@ -76,41 +126,46 @@ impl Actor {
         let mut quick = QuickSlots::default();
         quick.reconcile(&state);
         Self {
+            binding: None,
             rules,
-            state,
             quick,
-            flags: Default::default(),
-            climbing: false,
-            changing: false,
-            equip_complete: false,
             in_hand: None,
-            using: None,
+            view: ActorView {
+                state,
+                flags: Default::default(),
+                climbing: false,
+                changing: false,
+                equip_complete: false,
+                using: None,
+            },
             selection: Selection::default(),
         }
     }
 
     pub fn set_climbing(&mut self, climbing: bool) -> bool {
-        self.climbing = climbing;
+        self.view.climbing = climbing;
         climbing && self.quick.selected.take().is_some()
     }
 
     pub fn can_select(&self) -> bool {
-        !self.climbing && self.using.is_none()
+        !self.view.climbing && self.view.using.is_none()
     }
     pub fn hands_busy(&self) -> bool {
-        self.quick.selected.is_some() || self.in_hand.is_some()
+        self.selected().is_some() || self.held().is_some()
     }
     pub fn blocked_by_use(&self, action: Action) -> bool {
-        self.using
+        self.view
+            .using
             .as_ref()
-            .is_some_and(|active| active.blocks(&self.state, action))
+            .is_some_and(|active| active.blocks(&self.view.state, action))
     }
 
     fn draw_acquired(&mut self, id: ItemId) {
-        if let Some(item) = self.state.item(id)
+        if let Some(item) = self.view.state.item(id)
             && self.rules.get(item.kind).is_some_and(|rule| rule.usable)
             && item.place.is_some_and(|place| {
-                self.state
+                self.view
+                    .state
                     .definition(item.kind)
                     .is_some_and(|d| d.slot.allows(place.page))
             })
@@ -125,9 +180,9 @@ impl Actor {
         kind: DefinitionId,
         quantity: u16,
     ) -> Result<Grant, Reject> {
-        let grant = self.state.give_or_drop(revision, kind, quantity)?;
-        self.quick.reconcile(&self.state);
-        if !self.climbing && !self.hands_busy() {
+        let grant = self.view.state.give_or_drop(revision, kind, quantity)?;
+        self.quick.reconcile(&self.view.state);
+        if !self.view.climbing && !self.hands_busy() {
             for n in 0..grant.carried {
                 self.draw_acquired(grant.first_id + u32::from(n));
                 if self.hands_busy() {
@@ -152,29 +207,30 @@ impl Actor {
         let from_ground = match action {
             Action::Pickup(_) => true,
             Action::Move(id, _) | Action::Wear(id) | Action::Transfer(id, _) => self
+                .view
                 .state
                 .item(id)
                 .and_then(|i| i.place)
-                .is_some_and(|p| p.page == self.state.nearby().page),
+                .is_some_and(|p| p.page == self.view.state.nearby().page),
             _ => false,
         };
         let auto = from_ground
             && (matches!(action, Action::Pickup(_))
-                || matches!(action,Action::Transfer(_,page) if page==self.state.hands().page));
-        let draw = auto && !self.climbing && can_draw && !self.hands_busy();
-        let result = self.state.apply(revision, action);
+                || matches!(action,Action::Transfer(_,page) if page==self.view.state.hands().page));
+        let draw = auto && !self.view.climbing && can_draw && !self.hands_busy();
+        let result = self.view.state.apply(revision, action);
         if result.is_ok()
             && let Action::Swap { moving, other, .. } = action
         {
-            self.quick.swapped(&self.state, moving, other);
+            self.quick.swapped(&self.view.state, moving, other);
         }
         if result.is_ok() {
-            self.quick.reconcile(&self.state);
+            self.quick.reconcile(&self.view.state);
         }
 
         Some(result.map(|id| {
-            let place = self.state.item(id).and_then(|i| i.place);
-            let dropped = place.is_some_and(|p| p.page == self.state.nearby().page);
+            let place = self.view.state.item(id).and_then(|i| i.place);
+            let dropped = place.is_some_and(|p| p.page == self.view.state.nearby().page);
             let picked_up = from_ground && !dropped;
             if picked_up && draw {
                 self.draw_acquired(id);
@@ -190,7 +246,29 @@ impl Actor {
         }))
     }
 
-    pub fn commit_selection(&mut self) -> bool {
+    pub fn held(&self) -> Option<ItemId> {
+        self.in_hand.filter(|&id| self.eligible(id))
+    }
+    pub fn selected(&self) -> Option<ItemId> {
+        self.quick.selected.filter(|&id| self.eligible(id))
+    }
+    fn eligible(&self, id: ItemId) -> bool {
+        self.view.state.item(id).is_some_and(|item| {
+            item.place.is_some_and(|place| {
+                (place.page < 2 || self.view.state.personal(place.page))
+                    && self
+                        .rules
+                        .get(item.kind)
+                        .is_some_and(|r| r.usable && r.definition.slot.allows(place.page))
+            })
+        })
+    }
+    fn validate_selection(&mut self) {
+        self.quick.selected = self.selected();
+        self.in_hand = self.held();
+    }
+    fn commit_selection(&mut self) -> bool {
+        self.validate_selection();
         if self.in_hand == self.quick.selected {
             return false;
         }
@@ -214,15 +292,16 @@ impl Actor {
             buttons.cancel();
         }
         let deselected = self.set_climbing(climbing);
-        let revision_before = self.state.revision();
+        let revision_before = self.view.state.revision();
         let consuming = self
+            .view
             .using
             .as_ref()
             .is_some_and(|action| matches!(action.completion(), Completion::Consume(..)));
         let action = buttons.step(self, life, tick, input_enabled, hit);
         let completed_consumption = consuming && !matches!(action.outcome, Outcome::Waiting);
         let previous_hand = self.in_hand;
-        let was_changing = self.changing;
+        let was_changing = self.view.changing;
         let equipment = self.step_equipment(buttons, life, tick);
         TickEvents {
             revision_before,
@@ -236,33 +315,34 @@ impl Actor {
     }
 
     pub fn step_equipment(&mut self, buttons: &mut Buttons, life: &Life, tick: u64) -> Change {
+        self.validate_selection();
         let change = self.selection.step(
             tick,
-            self.state.gameplay_revision(),
+            self.view.state.gameplay_revision(),
             self.quick.selected,
-            self.climbing,
+            self.view.climbing,
         );
-        self.changing = change == Change::Releasing;
+        self.view.changing = change == Change::Releasing;
         if change == Change::Apply && self.commit_selection() {
             let ticks = self
                 .in_hand
-                .and_then(|id| self.state.item(id))
+                .and_then(|id| self.view.state.item(id))
                 .and_then(|item| self.rules.get(item.kind)?.equip_ticks);
             buttons.equip(life, tick, ticks);
         }
-        self.equip_complete = buttons.ready(life);
+        self.view.equip_complete = buttons.ready(life);
         change
     }
 
     pub fn equipped_target(&self) -> Option<ItemId> {
-        self.in_hand.filter(|id| self.quick.selected == Some(*id))
+        self.held().filter(|id| self.selected() == Some(*id))
     }
 
     pub fn treatment(&self, frame: u64, rule: ItemAction) -> Option<Use> {
-        if self.changing || !self.can_select() {
+        if self.view.changing || !self.can_select() {
             return None;
         }
-        let item = self.state.item(self.equipped_target()?)?;
+        let item = self.view.state.item(self.equipped_target()?)?;
         let ItemAction::Consume {
             ticks,
             effect,
@@ -271,7 +351,7 @@ impl Actor {
         else {
             return None;
         };
-        if ticks == 0 || self.state.definition(item.kind)?.flask.is_some() {
+        if ticks == 0 || self.view.state.definition(item.kind)?.flask.is_some() {
             return None;
         }
         Some(Use::new(
@@ -290,17 +370,17 @@ impl Actor {
         hit: Option<Hit<'_>>,
         life: &Life,
     ) -> Option<Option<WaterKind>> {
-        if self.changing || !self.can_select() || !life.alive() {
+        if self.view.changing || !self.can_select() || !life.alive() {
             return None;
         }
-        let item = self.state.item(self.equipped_target()?)?;
+        let item = self.view.state.item(self.equipped_target()?)?;
         let ItemAction::Flask { drink, transfer } = rule else {
             return None;
         };
         if drink == 0 || transfer == 0 {
             return None;
         }
-        let plan = match self.state.plan_refill(item.id, button, hit).ok()? {
+        let plan = match self.view.state.plan_refill(item.id, button, hit).ok()? {
             Attempt::Empty => return Some(None),
             Attempt::Rejected => return None,
             Attempt::Start(plan) => plan,
@@ -310,23 +390,23 @@ impl Actor {
             RefillAction::Drink { effect, .. } => (drink, Completion::Drink(effect)),
         };
         let water = plan.commit();
-        self.using = Some(Use::new(item, life.input_frame(), ticks, completion));
+        self.view.using = Some(Use::new(item, life.input_frame(), ticks, completion));
         Some(Some(water))
     }
 
     pub fn advance(&mut self, life: &mut Life) -> Outcome {
-        let Some(active) = self.using.as_ref() else {
+        let Some(active) = self.view.using.as_ref() else {
             return Outcome::Waiting;
         };
         let active_id = active.id();
         let consume = matches!(active.completion(), Completion::Consume(..));
         let current = self.equipped_target();
         let outcome = Use::advance(
-            &mut self.using,
-            current.filter(|_| !self.climbing),
-            &mut self.state,
+            &mut self.view.using,
+            current.filter(|_| !self.view.climbing),
+            &mut self.view.state,
             life,
-            &mut self.flags,
+            &mut self.view.flags,
         );
         if consume && !matches!(outcome, Outcome::Waiting) {
             if current == Some(active_id) {
@@ -338,15 +418,15 @@ impl Actor {
                     self.quick.replace_consumed(spent.item.id, next)
                 }
             }
-            self.quick.reconcile(&self.state);
+            self.quick.reconcile(&self.view.state);
         }
         outcome
     }
 }
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct QuickSlots {
     items: [Option<ItemId>; 8],
-    pub selected: Option<ItemId>,
+    pub(crate) selected: Option<ItemId>,
     weapons: [Option<ItemId>; 2],
 }
 impl QuickSlots {
@@ -411,13 +491,13 @@ impl QuickSlots {
                 state
                     .item(*id)
                     .and_then(|i| i.place)
-                    .is_some_and(|p| p.page >= 2 && p.page != state.nearby().page)
+                    .is_some_and(|p| state.personal(p.page))
             });
         }
         self.selected = self.selected.filter(|id| {
             state.item(*id).is_some_and(|i| {
                 i.place.is_some_and(|p| {
-                    p.page != state.nearby().page
+                    (p.page < 2 || state.personal(p.page))
                         && state
                             .definition(i.kind)
                             .is_some_and(|d| d.slot.allows(p.page))

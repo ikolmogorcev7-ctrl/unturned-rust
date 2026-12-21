@@ -36,7 +36,7 @@ fn verify(path: String, count: usize, paged: bool) {
             .id;
         let floor = p.state.ground_items().find(|i| i.kind == kind).unwrap().id;
         p.set_mode(Mode::Closed);
-        p.quick.selected = Some(id);
+        p.actor.inventory.fixture_select(Some(id));
         assert!(
             d.ground_instances()
                 .iter()
@@ -63,7 +63,7 @@ fn verify(path: String, count: usize, paged: bool) {
             let p = &d.active.as_deref().unwrap().0;
             history.push((
                 p.state.item(id).map(|i| i.kind),
-                p.in_hand,
+                p.held(),
                 d.using_item(),
                 life.vitals(),
             ));

@@ -7,7 +7,10 @@ publish.workspace = true
 license-file.workspace = true
 
 [dependencies]
-glam.workspace = true
+glam = { workspace = true, features=["serde"] }
 rayon.workspace = true
 serde.workspace = true
-serde_json.workspace = true
+serde_json = { workspace = true, features=["float_roundtrip"] }
+
+[features]
+test-fixtures = []

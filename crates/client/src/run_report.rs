@@ -196,6 +196,8 @@ pub(super) struct RunOutcome<'a> {
 pub(super) fn finish(
     args: &Args,
     world: World,
+    avatar: native_host::save::LocalPlayer,
+    plan: native_host::outputs::Plan,
     simulator: &Simulator,
     outcome: RunOutcome<'_>,
 ) -> Result<(), Box<dyn Error>> {
@@ -269,9 +271,8 @@ pub(super) fn finish(
             && (!args.player_smoke || args.realtime_player_smoke),
     };
     let json = serde_json::to_string_pretty(&report)?;
-    println!("{json}");
     if let Some(path) = &args.report {
-        std::fs::write(path, &json)?;
+        native_host::outputs::report(path, &json)?;
     }
     if report.validation_errors != 0
         || report.cleanup_device_losses != 0
@@ -288,9 +289,10 @@ pub(super) fn finish(
         .into());
     }
     if let Some(path) = &args.save {
-        let mut writer = native_host::save::Writer::default();
-        writer.submit(path.clone(), world)?;
+        let mut writer = native_host::save::Writer::from_plan(plan);
+        writer.submit_local(path.clone(), world, avatar)?;
         writer.finish()?;
     }
+    println!("{json}");
     Ok(())
 }

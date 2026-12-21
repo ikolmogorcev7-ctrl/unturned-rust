@@ -22,7 +22,7 @@ fn local_timed_use_clocks_and_bindings() {
             let card = &p.catalog[&kind].details;
             assert_eq!(card.warmth_seconds(), if warmth > 0 { 20 } else { 0 });
             p.set_mode(Mode::Closed);
-            p.quick.selected = Some(item.id);
+            p.actor.inventory.fixture_select(Some(item.id));
             d.sync_equipment(&mut preview, 0, &life).unwrap();
             assert_eq!(preview.equip_duration(), Some(28));
             d.primary_button(true, &life);

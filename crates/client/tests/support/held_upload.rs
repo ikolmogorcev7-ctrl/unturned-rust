@@ -1,24 +1,11 @@
-// Integration fixture only. The standalone Naga checker imports PROBE.
+// Also consumed by the offline shader checker.
 #[cfg(test)]
-#[path = "../src/character_capture/held_material.rs"]
-pub mod held_material;
-#[cfg(test)]
-#[path = "../src/character_capture/held_mips.rs"]
-pub mod held_mips;
-#[cfg(test)]
-#[path = "../src/character_capture/held_parts.rs"]
-pub mod held_parts;
-#[cfg(test)]
-#[path = "../src/character_capture/held_surface.rs"]
-pub mod held_surface;
-#[cfg(test)]
-#[path = "../src/character_capture/held_upload.rs"]
-pub mod held_upload;
+use crate::{held_material, held_mips, held_upload};
 
 pub const PROBE: &str = concat!(
-    include_str!("../src/character_capture/held_material/sample.wgsl"),
-    include_str!("../src/character_capture/held_mips/level.wgsl"),
-    include_str!("../src/character_capture/held_upload/vertex.wgsl"),
+    include_str!("../../src/character_capture/held_material/sample.wgsl"),
+    include_str!("../../src/character_capture/held_mips/level.wgsl"),
+    include_str!("../../src/character_capture/held_upload/vertex.wgsl"),
     r#"
 @group(0) @binding(0) var sheet: texture_2d<f32>;
 @group(0) @binding(1) var<storage, read> materials: array<HeldMaterial>;

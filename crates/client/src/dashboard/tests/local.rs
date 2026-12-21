@@ -86,7 +86,7 @@ fn local_consumable_clips_start_and_finish_on_input_frames() {
                 .find(|i| i.kind == kind && i.place.is_some_and(|place| place.page < 8))
                 .unwrap();
             p.set_mode(Mode::Closed);
-            p.quick.selected = Some(item.id);
+            p.actor.inventory.fixture_select(Some(item.id));
             d.sync_equipment(&mut preview, 0, &life).unwrap();
             assert_eq!(preview.equip_duration(), Some(28));
             d.primary_button(true, &life);
@@ -469,9 +469,9 @@ fn local_food_water_swap_preserves_both_instances() {
             let r = p.layout.item(item, &p.catalog).unwrap();
             (r.x + r.width * 0.5, r.y + r.height * 0.5)
         });
-        p.in_hand = Some(can.id);
-        p.quick.selected = Some(can.id);
-        p.equip_complete = true;
+        p.actor.inventory.fixture_hand(Some(can.id));
+        p.actor.inventory.fixture_select(Some(can.id));
+        p.actor.inventory.fixture_mut().equip_complete = true;
         let count = p.state.items().len();
         let rev = p.state.revision();
         for step in 1..=2 {
@@ -482,7 +482,7 @@ fn local_food_water_swap_preserves_both_instances() {
             assert_eq!(p.mode, Mode::Inventory);
             assert_eq!(p.state.revision(), rev + step);
             assert_eq!(p.state.items().len(), count);
-            assert_eq!(p.quick.selected, None);
+            assert_eq!(p.selected(), None);
             let [a, b] = if step == 1 {
                 [water.place, can.place]
             } else {
@@ -492,7 +492,7 @@ fn local_food_water_swap_preserves_both_instances() {
             assert_eq!(p.state.item(water.id), Some(Item { place: b, ..water }));
             assert_eq!(p.sounds.events.len(), 2 * step as usize);
             p.commit_selection(Instant::now());
-            assert_eq!(p.in_hand, None);
+            assert_eq!(p.held(), None);
         }
     }
 }

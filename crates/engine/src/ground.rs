@@ -8,7 +8,7 @@ pub const THIRD_PERSON_REACH: f32 = 6.;
 
 /// Offsets are relative to the resting point directly under the mesh centre.
 /// The model pivot, collider centre and renderer bounds need not coincide.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize, PartialEq)]
 pub struct Shape {
     pub half: Vec3,
     pub orientation: Quat,
@@ -59,6 +59,7 @@ mod water;
 pub use water::{Aim, WaterVolume};
 mod dynamics;
 mod fall;
+pub(crate) use dynamics::MotionSave;
 pub use dynamics::{Dynamics, InsertError, Origin};
 mod clearance;
 mod interaction;

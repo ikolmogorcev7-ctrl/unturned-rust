@@ -42,26 +42,33 @@ impl Control {
 pub struct Response {
     pub edit: Option<Result<MoveResult, Reject>>,
     pub draw_requested: bool,
+    pub binding: Option<Result<(u8, Option<ItemId>), Reject>>,
+    pub stow: Option<Result<(), Reject>>,
 }
 
 impl Actor {
     pub fn quick_transfer(&self, id: ItemId) -> Action {
-        let page = self.state.item(id).and_then(|i| i.place).map(|p| p.page);
+        let page = self
+            .view
+            .state
+            .item(id)
+            .and_then(|i| i.place)
+            .map(|p| p.page);
         Action::Transfer(
             id,
-            if page == Some(self.state.nearby().page) {
-                self.state.hands().page
+            if page == Some(self.view.state.nearby().page) {
+                self.view.state.hands().page
             } else {
-                self.state.nearby().page
+                self.view.state.nearby().page
             },
         )
     }
 
     pub fn interaction(&self, id: ItemId) -> Option<Interaction> {
-        let item = self.state.item(id)?;
+        let item = self.view.state.item(id)?;
         let place = item.place?;
         let rule = self.rules.get(item.kind)?;
-        Some(if place.page == self.state.nearby().page {
+        Some(if place.page == self.view.state.nearby().page {
             Interaction::Take
         } else if rule.definition.storage.is_some() {
             Interaction::Wear
@@ -103,29 +110,36 @@ impl Actor {
 
     /// The caller owns the current local proximity query. A remote request
     /// cannot authorize pickup from a client's projected inventory.
+    pub fn request_stow(&mut self) -> Result<(), Reject> {
+        if self.can_select()
+            && self.equipped_target().is_some()
+            && self.view.equip_complete
+            && !self.view.changing
+        {
+            self.quick.selected = None;
+            Ok(())
+        } else {
+            Err(Reject::InvalidData)
+        }
+    }
+
     pub fn activate(&mut self, id: ItemId) -> Response {
-        let revision = self.state.revision();
+        let revision = self.view.state.revision();
         let mut result = Response::default();
         match self.interaction(id) {
             Some(Interaction::Take) => {
-                result.edit = self.apply(revision, self.quick_transfer(id), !self.climbing)
+                result.edit = self.apply(revision, self.quick_transfer(id), !self.view.climbing)
             }
             Some(Interaction::Wear) => {
-                result.edit = self.apply(revision, Action::Wear(id), !self.climbing)
+                result.edit = self.apply(revision, Action::Wear(id), !self.view.climbing)
             }
             Some(Interaction::Stow) => {
-                if self.can_select()
-                    && self.in_hand == Some(id)
-                    && self.equip_complete
-                    && !self.changing
-                {
-                    self.quick.selected = None;
-                }
+                result.stow = Some(self.request_stow());
             }
             Some(action @ (Interaction::Equip | Interaction::SlotWeapon)) => {
                 if action == Interaction::SlotWeapon {
-                    result.edit = self.apply(revision, Action::SlotWeapon(id), !self.climbing);
-                    if revision == self.state.revision() {
+                    result.edit = self.apply(revision, Action::SlotWeapon(id), !self.view.climbing);
+                    if revision == self.view.state.revision() {
                         return result;
                     }
                 }
@@ -138,10 +152,11 @@ impl Actor {
     }
 
     pub fn control_at(&mut self, revision: u64, control: Control) -> Response {
-        if revision != self.state.gameplay_revision() {
+        if revision != self.view.state.gameplay_revision() {
             return Response {
                 edit: Some(Err(Reject::Stale)),
-                draw_requested: false,
+                binding: matches!(control, Control::Bind { .. }).then_some(Err(Reject::Stale)),
+                ..Response::default()
             };
         }
         self.control_carried(control)
@@ -152,7 +167,7 @@ impl Actor {
             Control::Craft { product, all } => {
                 return Response {
                     edit: Some(self.craft(product, all)),
-                    draw_requested: false,
+                    ..Response::default()
                 };
             }
             Control::Stow => {
@@ -161,7 +176,17 @@ impl Actor {
                 }
             }
             Control::Bind { index, item } => {
-                self.bind_slot(index.into(), item);
+                let result = if self.bind_slot(index.into(), item) {
+                    Ok((index, item))
+                } else if item.is_some_and(|id| self.view.state.item(id).is_none()) {
+                    Err(Reject::UnknownItem)
+                } else {
+                    Err(Reject::InvalidData)
+                };
+                return Response {
+                    binding: Some(result),
+                    ..Response::default()
+                };
             }
             Control::Activate(id) => {
                 if self.interaction(id) != Some(Interaction::Take) {
@@ -169,7 +194,7 @@ impl Actor {
                 }
                 return Response {
                     edit: Some(Err(Reject::InvalidData)),
-                    draw_requested: false,
+                    ..Response::default()
                 };
             }
         }

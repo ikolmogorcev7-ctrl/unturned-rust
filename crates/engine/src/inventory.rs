@@ -28,7 +28,7 @@ pub const MAX_LOCAL_ITEMS: usize = 16 * 1024;
 const MAX_LOCAL_ROWS: u32 = MAX_LOCAL_ITEMS as u32 * MAX_SIDE;
 pub const MAX_PAGES: usize = 16;
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Grid {
     pub page: Page,
@@ -115,7 +115,7 @@ pub struct Place {
     pub turn: u8,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, serde::Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct Item {
     pub id: ItemId,
@@ -133,7 +133,7 @@ pub struct Item {
     pub place: Option<Place>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Reject {
     InvalidData,
     UnknownItem,
@@ -197,7 +197,16 @@ fn valid_size(size: Size) -> bool {
     size.into_iter().all(|n| (1..=MAX_SIDE).contains(&n))
 }
 
+/// Schema 1 reserves 0/1 for weapons, 7 for external storage and 8 for Nearby.
+pub const PERSONAL_PAGES: std::ops::RangeInclusive<u8> = 2..=6;
 impl Inventory {
+    pub fn personal(&self, page: u8) -> bool {
+        PERSONAL_PAGES.contains(&page) && page != self.nearby.page
+    }
+    pub fn personal_pages(&self) -> impl Iterator<Item = u8> + '_ {
+        PERSONAL_PAGES.filter(|&p| self.personal(p))
+    }
+
     pub fn new(
         hands: Grid,
         nearby: Grid,

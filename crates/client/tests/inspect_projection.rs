@@ -1,9 +1,7 @@
 //! CPU-only checks for the future inventory Inspect camera.
-#[path = "../src/inspect_projection.rs"]
-mod inspect_projection;
-
 use glam::{Mat4, Quat, Vec2, Vec3, Vec4};
 use inspect_projection::{Camera, FAR, NEAR};
+use native_client::inspect_projection;
 use std::f32::consts::TAU;
 
 fn close(value: f32, expected: f32, limit: f32) {

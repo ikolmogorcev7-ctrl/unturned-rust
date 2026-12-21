@@ -15,10 +15,9 @@ fn hints(ids: impl Iterator<Item = DefinitionId>) -> [Option<DefinitionId>; 2] {
 impl Panel {
     fn candidates(&self) -> impl Iterator<Item = &Entry> {
         self.actor
-            .quick
-            .selected
+            .selected()
             .into_iter()
-            .chain(self.actor.quick.iter().skip(2).flatten())
+            .chain(self.actor.quick().iter().skip(2).flatten())
             .filter_map(|id| self.actor.state.item(id))
             .filter_map(|item| self.catalog.get(&item.kind))
     }
@@ -58,15 +57,15 @@ fn hints_keep_selected_priority_and_skip_duplicate_templates() {
 impl Dashboard {
     pub(crate) fn switch_slot(&mut self, slot: usize) -> Option<(ItemId, DefinitionId, bool)> {
         let p = &mut self.active.as_deref_mut()?.0;
-        if !p.actor.choose_slot(slot) {
+        if !p.actor.inventory.choose_slot(slot) {
             return None;
         }
         p.dirty = true;
-        let item = p.actor.state.item(p.actor.quick.selected?)?;
+        let item = p.actor.state.item(p.actor.selected()?)?;
         Some((item.id, item.kind, p.catalog[&item.kind].paged))
     }
     pub(crate) fn hand_instance(&self) -> Option<ItemId> {
-        self.active.as_deref()?.0.in_hand
+        self.active.as_deref()?.0.held()
     }
     #[cfg(test)]
     pub fn step_equipment(
@@ -79,7 +78,7 @@ impl Dashboard {
             return Ok(());
         };
         let was_changing = panel.changing;
-        let old = panel.in_hand;
+        let old = panel.held();
         let change = panel
             .actor
             .inventory
@@ -99,7 +98,7 @@ impl Dashboard {
             view.prefetch_held(panel.templates());
         }
         if change == Change::Apply {
-            panel.show_selection(Instant::now(), old != panel.in_hand);
+            panel.show_selection(Instant::now(), old != panel.held());
         }
         if change == Change::Releasing
             && !was_changing
@@ -115,7 +114,7 @@ impl Dashboard {
                 let entry = |item: Item| (item.id, panel.catalog[&item.kind].art_id());
                 view.set_loadout(
                     crate::character_capture::equipment::Loadout {
-                        held: panel.in_hand.and_then(|id| panel.state.item(id)).map(entry),
+                        held: panel.held().and_then(|id| panel.state.item(id)).map(entry),
                         weapons: std::array::from_fn(|i| panel.state.weapon(i as u8).map(entry)),
                     },
                     tick,
@@ -124,7 +123,7 @@ impl Dashboard {
                 let page = |item: Item| panel.catalog[&item.kind].paged.then_some(item.kind);
                 view.page_ids([
                     panel
-                        .in_hand
+                        .held()
                         .and_then(|id| panel.state.item(id))
                         .and_then(page),
                     panel.state.weapon(0).and_then(page),

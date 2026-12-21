@@ -141,7 +141,7 @@ pub(crate) fn inspect_can(r: &mut Renderer, mut capture: impl FnMut(&mut Rendere
         .id;
     // Settle vertical motion before sampling a fixed-height revolution.
     p.orbit(Some(Stand), 0.25);
-    p.quick.selected = Some(id);
+    p.actor.inventory.fixture_select(Some(id));
     d.sync_equipment(&mut preview, 0, &life).unwrap();
     let mut started = None;
     let mut frames = 0;

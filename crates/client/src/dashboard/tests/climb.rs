@@ -39,7 +39,7 @@ fn local_selection_and_use_match_with_or_without_a_character() {
             let p = &d.active.as_deref().unwrap().0;
             assert_eq!(p.state.item(id).is_none(), life.input_frame() >= 76);
             history.push((
-                p.in_hand,
+                p.held(),
                 p.equip_complete,
                 d.using_item(),
                 p.state.revision(),
@@ -64,12 +64,12 @@ fn local_ladder_clears_draw_and_pending_use_on_the_first_frame() {
         let item = *p.state.items().iter().find(|i| i.kind == kind).unwrap();
         let revision = p.state.revision();
         if key == Digit3 {
-            p.quick.assign(0, item.id);
+            assert!(p.actor.inventory.bind_slot(0, Some(item.id)));
         }
-        let binding = p.quick.key(item.id).unwrap();
+        let binding = p.quick().key(item.id).unwrap();
         p.try_draw(item.id);
         d.sync_equipment(&mut preview, start, &life).unwrap();
-        assert_eq!(d.active.as_deref().unwrap().0.in_hand, Some(item.id));
+        assert_eq!(d.active.as_deref().unwrap().0.held(), Some(item.id));
         d.primary_button(true, &life);
         d.secondary_button(true, &life);
         for offset in 1..=12 {
@@ -84,7 +84,7 @@ fn local_ladder_clears_draw_and_pending_use_on_the_first_frame() {
             let p = &mut d.active.as_deref_mut().unwrap().0;
             assert_eq!(p.state.revision(), revision);
             assert_eq!(p.state.item(item.id), Some(item));
-            assert_eq!(p.quick.key(item.id), Some(binding));
+            assert_eq!(p.quick().key(item.id), Some(binding));
             if offset <= 6 {
                 assert!(p.select_key(key));
                 assert!(!p.hands_busy());
@@ -191,7 +191,7 @@ fn local_session_and_client_items_agree_every_tick() {
             .unwrap();
         let panel = &client.active.as_deref().unwrap().0;
         let snapshot = session.snapshot();
-        assert_eq!(snapshot.held, panel.in_hand, "selection at {tick}");
+        assert_eq!(snapshot.held, panel.held(), "selection at {tick}");
         assert_eq!(
             snapshot.using,
             panel.using.as_ref().map(|u| u.id()),

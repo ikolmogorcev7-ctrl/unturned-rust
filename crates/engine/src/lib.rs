@@ -183,6 +183,14 @@ impl std::error::Error for WorldError {
 }
 
 impl World {
+    /// u64::MAX is reserved and never a valid completed step.
+    pub fn checked_end_tick(&self, steps: u64) -> Result<u64, &'static str> {
+        self.tick
+            .checked_add(steps)
+            .filter(|&v| v < u64::MAX)
+            .ok_or("requested simulation would overflow the tick counter")
+    }
+
     /// Deterministic generated test scene; this is not an imported original map.
     pub fn demo(seed: u64, count: usize) -> Self {
         let side = ((count as f64).sqrt().ceil() as usize).max(1);

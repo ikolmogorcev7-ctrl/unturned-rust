@@ -116,7 +116,7 @@ fn local_baseline_use_outcomes() {
             }),
             ..template
         };
-        panel.state = Inventory::new(
+        panel.actor.inventory.fixture_mut().state = Inventory::new(
             panel.state.hands(),
             Grid {
                 page: 8,
@@ -132,8 +132,8 @@ fn local_baseline_use_outcomes() {
             vec![item],
         )
         .unwrap();
-        panel.quick.selected = Some(item.id);
-        panel.in_hand = Some(item.id);
+        panel.actor.inventory.fixture_select(Some(item.id));
+        panel.actor.inventory.fixture_hand(Some(item.id));
         panel.sounds = Default::default();
         let updates = panel.flags.revision();
         let mut life = Life::default();

@@ -10,7 +10,7 @@ use serde::Deserialize;
 use std::{collections::BTreeMap, sync::Arc};
 
 pub const MAX_RULES_BYTES: usize = 16 * 1024 * 1024;
-const MAX_TICKS: u32 = 60 * 60 * 60;
+pub(super) const MAX_TICKS: u32 = 60 * 60 * 60;
 
 /// Transform in the physical local basis. Bounds are authored at import time.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
@@ -91,6 +91,9 @@ impl Rules {
     /// Legacy profiles may omit all timing or all physical data, but cannot
     /// start an unfinished equip or use a collider inferred from an icon.
     pub fn new(entries: impl IntoIterator<Item = Rule>) -> Result<Self, Reject> {
+        Self::checked(entries).map_err(|(_, reason)| reason)
+    }
+    fn checked(entries: impl IntoIterator<Item = Rule>) -> Result<Self, (DefinitionId, Reject)> {
         let mut map = BTreeMap::new();
         let valid = |t: u32| (1..=MAX_TICKS).contains(&t);
         for r in entries {
@@ -102,21 +105,21 @@ impl Rules {
                 || (r.definition.flask.is_some()
                     != matches!(r.action, Some(ItemAction::Flask { .. })))
             {
-                return Err(Reject::InvalidData);
+                return Err((kind, Reject::InvalidData));
             }
             if let Some(action) = r.action {
                 match action {
                     ItemAction::Consume { ticks, .. } if !valid(ticks) => {
-                        return Err(Reject::InvalidData);
+                        return Err((kind, Reject::InvalidData));
                     }
                     ItemAction::Flask { drink, transfer } if !valid(drink) || !valid(transfer) => {
-                        return Err(Reject::InvalidData);
+                        return Err((kind, Reject::InvalidData));
                     }
                     _ => {}
                 }
             }
             if let Some(g) = r.ground {
-                g.shape()?;
+                g.shape().map_err(|reason| (kind, reason))?;
             }
         }
         for (&kind, r) in &map {
@@ -128,7 +131,7 @@ impl Rules {
                     .get(&id)
                     .is_some_and(|t| id != kind && t.definition.can_return() && t.action.is_none())
             {
-                return Err(Reject::InvalidData);
+                return Err((kind, Reject::InvalidData));
             }
         }
         Ok(Self {
@@ -160,6 +163,65 @@ struct Input {
     shortcuts: [Option<ItemId>; 8],
 }
 
+#[derive(Debug)]
+pub enum RuleLoadError {
+    Json(serde_json::Error),
+    Invalid {
+        section: &'static str,
+        index: Option<usize>,
+        id: Option<u32>,
+        reason: Reject,
+    },
+}
+impl RuleLoadError {
+    fn invalid(section: &'static str) -> Self {
+        Self::Invalid {
+            section,
+            index: None,
+            id: None,
+            reason: Reject::InvalidData,
+        }
+    }
+    fn at(section: &'static str, index: usize, id: u32, reason: Reject) -> Self {
+        Self::Invalid {
+            section,
+            index: Some(index),
+            id: Some(id),
+            reason,
+        }
+    }
+}
+impl std::fmt::Display for RuleLoadError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Json(e) => write!(f, "schema 1 JSON at {}:{}: {}", e.line(), e.column(), e),
+            Self::Invalid {
+                section,
+                index,
+                id,
+                reason,
+            } => {
+                write!(f, "schema 1 {section}")?;
+                if let Some(i) = index {
+                    write!(f, "[{i}]")?;
+                }
+                if let Some(id) = id {
+                    write!(f, " id={id}")?;
+                }
+                write!(f, ": {reason:?}")
+            }
+        }
+    }
+}
+impl std::error::Error for RuleLoadError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Json(e) => Some(e),
+            _ => None,
+        }
+    }
+}
+
 pub struct Scenario {
     pub geometry: Option<crate::simulation::geometry::MapData>,
     pub rules: Rules,
@@ -169,47 +231,89 @@ pub struct Scenario {
 }
 impl Scenario {
     pub fn load(bytes: &[u8]) -> Result<Self, Reject> {
+        Self::load_detailed(bytes).map_err(|e| match e {
+            RuleLoadError::Invalid { reason, .. } => reason,
+            RuleLoadError::Json(_) => Reject::InvalidData,
+        })
+    }
+    pub fn load_detailed(bytes: &[u8]) -> Result<Self, RuleLoadError> {
+        use RuleLoadError as ErrAt;
         if bytes.len() > MAX_RULES_BYTES {
-            return Err(Reject::InvalidData);
+            return Err(ErrAt::invalid("byte limit"));
         }
-        let raw: Input = serde_json::from_slice(bytes).map_err(|_| Reject::InvalidData)?;
-        if raw.schema != 1
-            || raw.catalog.is_empty()
-            || raw.catalog.len() > u16::MAX as usize
-            || raw.catalog.iter().any(|r| {
-                r.usable != r.equip_ticks.is_some() || (!r.usable && r.definition.slot.allows(0))
-            })
-        {
-            return Err(Reject::InvalidData);
+        let raw: Input = serde_json::from_slice(bytes).map_err(ErrAt::Json)?;
+        if raw.schema != 1 {
+            return Err(ErrAt::invalid("unsupported schema"));
         }
-        let mut rules = Rules::new(raw.catalog)?;
-        rules.book = Arc::new(super::craft::Book::checked(&rules, raw.recipes)?);
+        if raw.hands.page != 2 || raw.nearby.page != 8 {
+            return Err(ErrAt::invalid("hands/nearby layout"));
+        }
+        if raw.catalog.is_empty() || raw.catalog.len() > u16::MAX as usize {
+            return Err(ErrAt::invalid("catalog size"));
+        }
+        let mut ids = std::collections::BTreeSet::new();
+        for (i, r) in raw.catalog.iter().enumerate() {
+            let id = r.definition.id;
+            if !ids.insert(id)
+                || r.usable != r.equip_ticks.is_some()
+                || (!r.usable && r.definition.slot.allows(0))
+                || r.definition
+                    .storage
+                    .is_some_and(|g| !matches!(g.page, 3..=6))
+            {
+                return Err(ErrAt::at("catalog", i, id.into(), Reject::InvalidData));
+            }
+        }
+        for (i, it) in raw.items.iter().enumerate() {
+            if !ids.contains(&it.kind) {
+                return Err(ErrAt::at(
+                    "items.kind",
+                    i,
+                    it.kind.into(),
+                    Reject::UnknownDefinition,
+                ));
+            }
+        }
+        let mut rules =
+            Rules::checked(raw.catalog.iter().copied()).map_err(|(id, reason)| ErrAt::Invalid {
+                section: "catalog",
+                index: raw.catalog.iter().position(|v| v.definition.id == id),
+                id: Some(id.into()),
+                reason,
+            })?;
+        rules.book = Arc::new(
+            super::craft::Book::checked(&rules, raw.recipes)
+                .map_err(|_| ErrAt::invalid("recipes"))?,
+        );
         rules.loot_seed = raw.loot_seed;
         if let Some(waters) = raw.waters {
             if waters.len() > 256 || !waters.iter().all(WaterVolume::valid) {
-                return Err(Reject::InvalidData);
+                return Err(ErrAt::invalid("waters"));
             }
             rules.waters = Some(waters.into());
         }
         if let Some(spawns) = raw.spawns {
             if spawns.len() > crate::inventory::MAX_LOCAL_ITEMS.saturating_sub(raw.items.len())
                 || rules.entries().any(|r| r.ground.is_none())
-                || spawns
-                    .iter()
-                    .any(|s| !s.valid() || rules.get(s.kind).is_none())
             {
-                return Err(Reject::InvalidData);
+                return Err(ErrAt::invalid("spawns or missing ground rules"));
+            }
+            for (i, s) in spawns.iter().enumerate() {
+                if !s.valid() || rules.get(s.kind).is_none() {
+                    return Err(ErrAt::at("spawns", i, s.kind.into(), Reject::InvalidData));
+                }
             }
             rules.spawns = Some(spawns.into());
         }
         if let Some(gestures) = raw.gestures {
             if !crate::gestures::Definition::valid(&gestures) {
-                return Err(Reject::InvalidData);
+                return Err(ErrAt::invalid("gestures"));
             }
             rules.gestures = Some(gestures.into());
         }
         let catalog =
-            InventoryCatalog::new(raw.hands, raw.nearby, rules.entries().map(|r| r.definition))?;
+            InventoryCatalog::new(raw.hands, raw.nearby, rules.entries().map(|r| r.definition))
+                .map_err(|_| ErrAt::invalid("catalog layout"))?;
         let scenario = Self {
             geometry: raw.geometry,
             rules,
@@ -217,7 +321,12 @@ impl Scenario {
             items: raw.items,
             shortcuts: raw.shortcuts,
         };
-        scenario.spawn()?;
+        scenario.spawn().map_err(|reason| ErrAt::Invalid {
+            section: "items or shortcuts",
+            index: None,
+            id: None,
+            reason,
+        })?;
         Ok(scenario)
     }
 

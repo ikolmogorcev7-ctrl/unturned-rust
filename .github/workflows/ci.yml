@@ -6,7 +6,7 @@ on:
     # for the same push. Integration branches also remain directly checked.
     branches: [main, codex/native-foundation]
     paths-ignore:
-      - 'docs/**'
+      - 'docs/**/*.md'
       - 'AGENTS.md'
       - 'README.md'
   pull_request:
@@ -125,8 +125,15 @@ jobs:
           if ($LASTEXITCODE -ne 0 -or ($resumed | ConvertFrom-Json).tick -ne 120) { throw 'Resume failed' }
           $reference = & cargo run --quiet --locked -p native-host -- --rules $rules --workers 2 --ticks 120
           if ($LASTEXITCODE -ne 0 -or $reference -cne $resumed) { throw 'Session replay diverged' }
-      - name: Numeric profile compiler regressions
-        run: python -B -m unittest discover -s tools/local-launch -p test_gameplay_rules.py
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install image decoder for profile fixtures
+        run: python -m pip install --disable-pip-version-check Pillow==13.0.0
+      - name: Local profile and catalog regressions
+        run: python -B -m unittest discover -v -s tools/local-launch -p "test_*.py"
+      - name: QA tool regressions
+        run: python -B -m unittest discover -v -s tools/qa -p "test_*.py"
       - name: Client headless smoke
         run: cargo run --locked -p native-client -- --headless --ticks 120 --workers 2
       - name: Launcher smoke
@@ -147,7 +154,9 @@ jobs:
         env:
           VK_VALIDATION_VALIDATE_SYNC: '1'
           VK_LAYER_VALIDATE_SYNC: '1'
-        run: xvfb-run -a cargo test --locked -p native-client --test imported_gpu -- --ignored --nocapture
+        run: |
+          xvfb-run -a cargo test --locked -p native-client --test imported_gpu -- --ignored --nocapture
+          xvfb-run -a cargo test --locked -p native-client --bin native-client -- imported_gpu:: --ignored --nocapture --test-threads=1
   msrv:
     name: Rust / MSRV 1.88
     needs: ownership

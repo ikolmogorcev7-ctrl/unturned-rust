@@ -11,7 +11,7 @@ const FRICTION: f32 = 0.6;
 const MAX_SPIN: f32 = 7.;
 const MAX_SEPARATION_SPEED: f32 = 10.;
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize, serde::Deserialize)]
 pub struct Fall {
     pub(super) anchor: Vec3,
     center: Vec3,

@@ -46,6 +46,7 @@ impl App {
         Ok(())
     }
     fn advance_tick(&mut self) -> Result<(), Box<dyn Error>> {
+        self.world.checked_end_tick(1)?;
         let profile =
             self.args.frames.is_some() || self.args.report.is_some() || self.args.gpu_timing;
         let start = Samples::start(profile);

@@ -90,6 +90,22 @@ fn run_child(path: &Path, args: &[OsString]) -> Result<i32, String> {
     }
 }
 
+fn probe_client(path: &Path) -> Result<(), String> {
+    let out = Command::new(path)
+        .arg("--version")
+        .output()
+        .map_err(|e| format!("Cannot check {}: {e}", path.display()))?;
+    let expected = concat!("native-client ", env!("CARGO_PKG_VERSION"));
+    let line = std::str::from_utf8(&out.stdout).map_err(|_| "Invalid client version encoding")?;
+    if !out.status.success() || line.trim_end_matches(['\r', '\n']) != expected {
+        return Err(format!(
+            "Expected {expected} at {}, got incompatible version response",
+            path.display()
+        ));
+    }
+    Ok(())
+}
+
 fn run(cli: Cli) -> Result<i32, String> {
     let path = client_path(cli.client)?;
     let args: Vec<OsString> = match cli.command.unwrap_or(Action::Play {
@@ -112,6 +128,7 @@ fn run(cli: Cli) -> Result<i32, String> {
             effective_surfaces,
             terrain_surfaces,
         } => {
+            probe_client(&path)?;
             let mut args = vec!["--workers".into(), workers.to_string().into()];
             if let Some(scene) = scene {
                 args.extend(["--scene".into(), scene.into_os_string()]);
@@ -147,7 +164,9 @@ fn run(cli: Cli) -> Result<i32, String> {
             println!("Native launcher {}", env!("CARGO_PKG_VERSION"));
             println!("Client: {}", path.display());
             println!("Client file present: {}", path.is_file());
-            vec!["--version".into()]
+            probe_client(&path)?;
+            println!("native-client {}", env!("CARGO_PKG_VERSION"));
+            return Ok(0);
         }
     };
     run_child(&path, &args)

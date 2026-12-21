@@ -3,6 +3,33 @@ use super::*;
 
 pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
+    let mut plan = native_host::outputs::Plan::default();
+    for path in [&args.report, &args.capture, &args.character_png] {
+        plan.check(path.as_deref(), None, &[])?;
+    }
+    plan.check(
+        args.save.as_deref(),
+        args.load.as_deref(),
+        &[
+            args.character_cpu_cache.as_deref(),
+            args.character_uv.as_deref(),
+            args.character_colour.as_deref(),
+            args.character_capture_cache.as_deref(),
+            args.character_world_cache.as_deref(),
+            args.character_preview.as_deref(),
+            args.character_pose_clip.as_deref(),
+            args.character_walk_clip.as_deref(),
+            args.inventory_profile.as_deref(),
+            args.gesture_theme.as_deref(),
+            args.audio_bank.as_deref(),
+            args.item_audio.as_deref(),
+            args.collision_surfaces.as_deref(),
+            args.effective_surfaces.as_deref(),
+            args.terrain_surfaces.as_deref(),
+            args.audio_bank_test.as_deref(),
+            args.scene.as_deref(),
+        ],
+    )?;
     if let Some(path) = &args.character_cpu_cache {
         let frames = args
             .character_frame_nodes
@@ -43,7 +70,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
                 .map_err(std::io::Error::other)?;
         let json = serde_json::to_string_pretty(&report)?;
         if let Some(path) = &args.report {
-            std::fs::write(path, &json)?;
+            native_host::outputs::report(path, &json)?;
         }
         println!("{json}");
         return Ok(());
@@ -52,7 +79,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         let report = audio::self_test().map_err(std::io::Error::other)?;
         let json = serde_json::to_string_pretty(&report)?;
         if let Some(path) = &args.report {
-            std::fs::write(path, &json)?;
+            native_host::outputs::report(path, &json)?;
         }
         println!("{json}");
         return Ok(());
@@ -60,13 +87,13 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let mut preview = Preview::prepare(&args)?;
     let mut menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
     let mut dashboard = dashboard::Dashboard::load(&args, &mut menu, preview.as_mut())?;
-    let gestures = held_actions::bind(dashboard.gesture_rules(), preview.as_mut())?;
+    let mut gestures = held_actions::bind(dashboard.gesture_rules(), preview.as_mut())?;
     let scene_bytes = args
         .scene
         .as_deref()
         .map(|path| {
-            audio::contacts::read_bounded(path, native_assets::cache::MAX_CACHE_BYTES)
-                .map_err(std::io::Error::other)
+            native_host::save::read_bounded(path, native_assets::cache::MAX_CACHE_BYTES)
+                .map_err(|e| std::io::Error::other(format!("scene {}: {e}", path.display())))
         })
         .transpose()?;
     let imported_scene = scene_bytes
@@ -110,25 +137,70 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         return Err("Gameplay and imported map geometry disagree".into());
     }
     let map = geometry.map(|g| g.build()).transpose()?;
+    let mut local = native_host::save::LocalPlayer {
+        player: Player::spawn([0., 0., 10.]),
+        desired: PlayerStance::Stand,
+        life: Default::default(),
+        gestures: Default::default(),
+        yaw: imported_scene
+            .as_ref()
+            .map_or(0., |s| s.yaw_degrees.to_radians()),
+        pitch: if args.player_view.is_some() {
+            -0.06
+        } else {
+            -0.12
+        },
+    };
     let mut world = if let Some(physical) = &map {
         let mut world = World::demo(42, 0);
         world.obstacles = physical.boxes.clone();
         world
     } else if let Some(path) = &args.load {
-        native_host::save::load(path)?
+        let (world, avatar) = native_host::save::load_local(path)?;
+        if let Some(saved) = avatar {
+            local = saved;
+        }
+        world
     } else {
         World::demo(42, 64)
     };
+    gestures
+        .restore(local.gestures)
+        .map_err(|_| "incompatible saved gestures")?;
+    local.gestures = gestures;
     let simulator = Simulator::new(args.workers as usize)?;
     if args.headless {
+        world.checked_end_tick(args.ticks)?;
         let mut world = world;
         let mut outcome = RunOutcome::default();
         for _ in 0..args.ticks {
             let start = Samples::start(args.report.is_some());
+            let scene = native_engine::ground::DropWorld {
+                boxes: &world.obstacles,
+                ..Default::default()
+            };
+            native_engine::simulation::PlayerTick {
+                tick: world.tick + 1,
+                input: PlayerInput::default(),
+                ladder: Default::default(),
+                desired: local.desired,
+                direction: -Vec3::Z,
+                world: scene,
+                sight: scene,
+                ladders: &[],
+                attached: false,
+                regions: false,
+            }
+            .simulate(
+                &mut local.player,
+                &mut local.life,
+                &mut local.gestures,
+                None,
+            );
             simulator.step(&mut world);
             outcome.cpu.tick.stop(start);
         }
-        return finish(&args, world, &simulator, outcome);
+        return finish(&args, world, local, plan, &simulator, outcome);
     }
     if args.load.is_none() && imported_scene.is_none() {
         for (min, max) in [
@@ -150,11 +222,9 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             map.ladders,
         )
     } else {
-        (Player::spawn([0., 0., 10.]), None, None, Vec::new())
+        (local.player, None, None, Vec::new())
     };
-    let yaw = imported_scene
-        .as_ref()
-        .map_or(0., |s| s.yaw_degrees.to_radians());
+    let yaw = local.yaw;
     let mut geometry = imported_scene
         .as_ref()
         .map(SceneGeometry::from_cache)
@@ -205,11 +275,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     {
         eprintln!("Native audio disabled: {error}");
     }
-    let pitch = if args.player_view.is_some() {
-        -0.06
-    } else {
-        -0.12
-    };
+    let pitch = local.pitch;
     let mut app = App {
         interaction_aim: camera::third::Follow::new(
             args.player_view.unwrap_or(camera::third::Start::First),
@@ -220,12 +286,12 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         world,
         simulator,
         renderer: None,
-        gestures,
+        gestures: local.gestures,
         preview,
         window: None,
         keys: HashSet::new(),
         player,
-        life: Default::default(),
+        life: local.life,
         motion_sound: MotionSoundTracker::new(0.0)?,
         motion_sound_errors: 0,
         playback,
@@ -234,7 +300,11 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         audio_listener,
         camera_motion,
         camera_height: CameraHeight::new(initial_eye_height),
-        stance_controls: StanceControls::default(),
+        stance_controls: {
+            let mut controls = StanceControls::default();
+            controls.adopt(local.desired);
+            controls
+        },
         input_started: Instant::now(),
         inputs: platform_input::Inputs::default(),
         stance_changes: 0,
@@ -324,6 +394,15 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     finish(
         &app.args,
         app.world,
+        native_host::save::LocalPlayer {
+            player: app.player,
+            desired: app.stance_controls.desired(),
+            life: app.life,
+            gestures: app.gestures,
+            yaw: app.yaw,
+            pitch: app.pitch,
+        },
+        plan,
         &app.simulator,
         RunOutcome {
             frames: app.frames,

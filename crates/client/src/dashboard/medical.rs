@@ -90,7 +90,7 @@ impl Panel {
 
     #[cfg(test)]
     fn treatment(&self, frame: u64) -> Option<Use> {
-        let kind = self.state.item(self.in_hand?)?.kind;
+        let kind = self.state.item(self.held()?)?.kind;
         self.actor.treatment(frame, self.catalog[&kind].action()?)
     }
 
@@ -106,7 +106,7 @@ impl Panel {
 
     #[cfg(test)]
     pub(super) fn start_use(&mut self, action: Use) {
-        self.actor.using = Some(action);
+        self.actor.inventory.fixture_mut().using = Some(action);
         self.present_start(None);
     }
 
@@ -162,7 +162,7 @@ impl Panel {
             .using
             .as_ref()
             .is_some_and(|u| matches!(u.completion(), Completion::Consume(..)));
-        let outcome = self.actor.advance(life);
+        let outcome = self.actor.inventory.advance(life);
         if consume && !matches!(outcome, Outcome::Waiting) {
             self.show_completion(revision, outcome);
         }
@@ -186,7 +186,7 @@ impl Panel {
             .as_ref()
             .map_or(&[][..], |g| g.waters.as_slice());
         let events = input.step(
-            &mut self.actor,
+            &mut self.actor.inventory,
             life,
             tick,
             self.mode == Mode::Closed,
@@ -348,13 +348,13 @@ mod tests {
             ..Default::default()
         });
         p.actor = Actor::new(
-            p.actor.inventory.state,
+            p.actor.inventory.into_state(),
             legacy_rules(&p.catalog, &BTreeMap::new()).unwrap(),
         )
         .into();
-        p.quick.assign(0, 2);
-        p.quick.selected = Some(2);
-        p.in_hand = Some(2);
+        assert!(p.actor.inventory.bind_slot(0, Some(2)));
+        p.actor.inventory.fixture_select(Some(2));
+        p.actor.inventory.fixture_hand(Some(2));
         p
     }
 
@@ -396,13 +396,13 @@ mod tests {
                     .unwrap()
                     .ticks = ticks;
                 p.actor = Actor::new(
-                    p.actor.inventory.state,
+                    p.actor.inventory.into_state(),
                     legacy_rules(&p.catalog, &BTreeMap::new()).unwrap(),
                 )
                 .into();
-                p.quick.assign(0, 2);
-                p.quick.selected = Some(2);
-                p.in_hand = Some(2);
+                assert!(p.actor.inventory.bind_slot(0, Some(2)));
+                p.actor.inventory.fixture_select(Some(2));
+                p.actor.inventory.fixture_hand(Some(2));
                 let mut life = Life::default();
                 for _ in 0..offset {
                     advance(&mut p, &mut life);
@@ -507,7 +507,7 @@ mod tests {
             if death {
                 life.damage(100, false);
             } else {
-                p.quick.selected = None;
+                p.actor.inventory.fixture_select(None);
             }
             for tick in 1..=10 {
                 assert!(!equipment_step(&mut p, &mut life, &mut input, tick));
@@ -540,7 +540,7 @@ mod tests {
             assert_eq!(life.vitals().broken, !bones);
             assert!(!life.vitals().bleeding);
             assert!(p.state.item(2).is_none() && p.state.item(1).is_some());
-            assert!(p.quick.key(2).is_none() && p.quick.selected.is_none());
+            assert!(p.quick().key(2).is_none() && p.selected().is_none());
             let revision = p.state.revision();
             p.advance_use(&mut life);
             assert_eq!(p.state.revision(), revision);
@@ -567,7 +567,7 @@ mod tests {
                 life.hit(Hit::new(Cause::Bullet, 100.)).unwrap();
             } else {
                 life.damage(10, false);
-                p.quick.selected = Some(1);
+                p.actor.inventory.fixture_select(Some(1));
             }
             advance(&mut p, &mut life);
             assert!(p.using.is_none() && p.state.item(2).is_some());
@@ -580,7 +580,7 @@ mod tests {
         let mut p = setup(false);
         let mut items = p.state.items().to_vec();
         items.iter_mut().find(|i| i.id == 2).unwrap().quality = 25;
-        p.state = Inventory::new(
+        p.actor.inventory.fixture_mut().state = Inventory::new(
             p.state.hands(),
             Grid {
                 page: 8,
@@ -658,7 +658,7 @@ mod tests {
             for complete in [true, false] {
                 let mut p = with_reward(reward);
                 let mut life = Life::default();
-                p.flags.set(61, -1);
+                p.actor.inventory.fixture_mut().flags.set(61, -1);
                 let action = p.treatment(0).unwrap();
                 p.start_use(action);
                 for _ in 1..140 {
@@ -667,7 +667,7 @@ mod tests {
                     assert_eq!(p.state.revision(), 0);
                 }
                 if !complete {
-                    p.in_hand = None;
+                    p.actor.inventory.fixture_hand(None);
                 }
                 advance(&mut p, &mut life);
                 p.advance_use(&mut life);
@@ -683,7 +683,7 @@ mod tests {
                     p.state.item(4).map(|i| (i.kind, i.quality)),
                     returned.then_some((21, 100))
                 );
-                assert!(p.quick.key(4).is_none() && p.quick.selected != Some(4));
+                assert!(p.quick().key(4).is_none() && p.selected() != Some(4));
             }
         }
     }
@@ -706,7 +706,7 @@ mod tests {
                 ..original
             });
         }
-        p.state = Inventory::new(
+        p.actor.inventory.fixture_mut().state = Inventory::new(
             p.state.hands(),
             Grid {
                 page: 8,
@@ -718,17 +718,17 @@ mod tests {
         .unwrap();
         let mut life = Life::default();
         for (id, expected) in [(2, Some(6)), (6, Some(7)), (7, Some(5)), (5, None)] {
-            p.in_hand = Some(id);
+            p.actor.inventory.fixture_hand(Some(id));
             let action = p.treatment(life.input_frame()).unwrap();
             p.start_use(action);
             for _ in 1..=144 {
                 advance(&mut p, &mut life);
             }
             assert!(p.state.item(id).is_none());
-            assert_eq!(p.quick.selected, expected);
+            assert_eq!(p.selected(), expected);
             if let Some(next) = expected {
                 assert_eq!(p.state.item(next).unwrap().place, original.place);
-                assert_eq!(p.quick.key(next), Some("3"));
+                assert_eq!(p.quick().key(next), Some("3"));
                 if next == 6 {
                     assert_eq!(p.state.item(next).unwrap().quality, 45);
                 }

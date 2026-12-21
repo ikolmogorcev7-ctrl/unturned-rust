@@ -246,7 +246,7 @@ fn chat_auto_wear_updates_geometry_before_reopening() {
     p.submit();
     assert_eq!(p.layout.sections[1].owner, Some(4));
     assert!(p.state.item(5).unwrap().place.is_some());
-    assert_eq!(p.quick.selected, Some(5));
+    assert_eq!(p.selected(), Some(5));
     assert_eq!(p.chat.history.back().unwrap(), "Received Bag [23] x2");
 }
 
@@ -450,7 +450,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
             turn: 0,
         }),
     });
-    p.state = Inventory::new(
+    p.actor.inventory.fixture_mut().state = Inventory::new(
         p.state.hands(),
         Grid {
             page: 8,
@@ -478,7 +478,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
 #[test]
 fn empty_ground_has_three_rows_and_rotated_drop_uses_its_actual_height() {
     let mut p = panel();
-    p.state = Inventory::new(
+    p.actor.inventory.fixture_mut().state = Inventory::new(
         p.state.hands(),
         Grid {
             page: 8,
@@ -538,17 +538,17 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
     right_click(&mut p);
     assert_eq!(p.context.unwrap().0, 2);
     p.key(Digit3, None, false);
-    assert_eq!(p.quick.key(2), Some("3"));
+    assert_eq!(p.quick().key(2), Some("3"));
     assert!(p.context.is_none());
     assert_eq!(p.mode, Mode::Inventory);
     p.key(Digit3, None, true);
-    assert_eq!(p.quick.key(2), Some("3"));
+    assert_eq!(p.quick().key(2), Some("3"));
     right_click(&mut p);
     p.key(Digit0, None, false);
-    assert_eq!(p.quick.key(2), Some("0"));
+    assert_eq!(p.quick().key(2), Some("0"));
     assert!(p.context.is_none());
     p.key(Digit0, None, false);
-    assert_eq!(p.quick.key(2), None);
+    assert_eq!(p.quick().key(2), None);
     right_click(&mut p);
     p.key(Digit4, None, false);
     assert!(p.context.is_none());
@@ -567,13 +567,13 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
             },
         ),
     );
-    assert_eq!(p.quick.key(2), Some("4"));
+    assert_eq!(p.quick().key(2), Some("4"));
     p.set_mode(Mode::Chat);
     p.key(Digit4, Some("4"), false);
     assert_eq!(p.chat.text, "4");
-    assert_eq!(p.quick.key(2), Some("4"));
+    assert_eq!(p.quick().key(2), Some("4"));
     p.apply(p.state.revision(), Action::Remove(3));
-    assert_eq!(p.quick.key(2), None);
+    assert_eq!(p.quick().key(2), None);
     assert!(!p.bindable(2));
     assert_eq!(p.actions(2), [Some(details::CardAction::Take), None, None]);
 }
@@ -609,7 +609,7 @@ fn fill_message_expires_without_stowing_or_restarting_on_inventory_changes() {
     p.catalog.get_mut(&22).unwrap().details.fill_label = Some("Fuel".into());
     p.set_mode(Mode::Closed);
     let now = Instant::now();
-    p.quick.selected = Some(2);
+    p.actor.inventory.fixture_select(Some(2));
     p.commit_selection(now);
     assert_eq!(p.message.as_ref().unwrap().text, "Fuel: 100%");
     p.apply(p.state.revision(), Action::Give(21));
@@ -624,7 +624,7 @@ fn fill_message_expires_without_stowing_or_restarting_on_inventory_changes() {
     );
     p.update_deadlines(now + Duration::from_secs(2));
     assert!(p.message.is_none() && p.dirty);
-    assert_eq!(p.in_hand, Some(2));
+    assert_eq!(p.held(), Some(2));
     p.commit_selection(now + Duration::from_secs(3));
     assert!(p.message.is_none());
 }
@@ -635,7 +635,7 @@ fn each_fill_item_gets_its_own_message_and_switching_cancels_the_old_one() {
     p.catalog.get_mut(&21).unwrap().details.fill_label = Some("Water".into());
     let now = Instant::now();
     for id in [Some(1), Some(2), Some(1), None] {
-        p.quick.selected = id;
+        p.actor.inventory.fixture_select(id);
         p.commit_selection(now);
         assert_eq!(
             p.message
@@ -651,10 +651,10 @@ fn replacing_a_fill_message_with_a_warning_leaves_no_stale_timer() {
     let mut p = panel();
     p.catalog.get_mut(&22).unwrap().details.fill_label = Some("Fuel".into());
     let now = Instant::now();
-    p.quick.selected = Some(2);
+    p.actor.inventory.fixture_select(Some(2));
     p.commit_selection(now);
     p.missing_space(now + Duration::from_secs(1));
-    p.quick.selected = None;
+    p.actor.inventory.fixture_select(None);
     p.commit_selection(now + Duration::from_secs(2));
     p.update_deadlines(now + Duration::from_secs(2));
     assert_eq!(p.message.as_ref().unwrap().text, "Missing Space");
@@ -819,7 +819,7 @@ fn unavailable_quickslot_does_not_close_the_card() {
     right_click(&mut p);
     p.key(Digit3, None, false);
     assert_eq!(p.context.unwrap().0, 2);
-    assert_eq!(p.quick.key(2), None);
+    assert_eq!(p.quick().key(2), None);
 }
 
 #[test]
@@ -831,7 +831,12 @@ fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
         if p.layout.split {
             assert!(p.layout.scrollbar(col).is_none());
         }
-        p.state.give_or_drop(0, 22, 500).unwrap();
+        p.actor
+            .inventory
+            .fixture_mut()
+            .state
+            .give_or_drop(0, 22, 500)
+            .unwrap();
         p.layout.rebuild(&p.actor.state);
         let bar = p.layout.scrollbar(col).unwrap();
         assert_eq!(bar.thumb.y, bar.track.y);
@@ -910,7 +915,7 @@ fn scrolling_and_placement_reach_ground_rows_past_u16() {
     .unwrap()
     .with_growing_nearby();
     inv.give_or_drop(0, 21, 16_384).unwrap();
-    p.state = inv;
+    p.actor.inventory.fixture_mut().state = inv;
     for size in [[1280, 720], [3440, 1440]] {
         p.layout = Layout::new(size, 1., &p.state);
         let col = usize::from(p.layout.split);
@@ -936,15 +941,15 @@ fn shortcuts_resolve_instances_and_quality_survives_moves() {
     let e = p.catalog.get_mut(&22).unwrap();
     e.details.usable = true;
     e.details.show_quality = Some(true);
-    p.quick.assign(0, 2);
+    assert!(p.actor.inventory.bind_slot(0, Some(2)));
     p.set_mode(Mode::Closed);
     assert!(p.select_key(Digit3));
-    assert_eq!(p.quick.selected, Some(2));
-    p.quick.assign(7, 2);
-    assert_eq!(p.quick.key(2), Some("0"));
-    assert_eq!(p.quick.bindings().collect::<Vec<_>>(), [("0", 2)]);
+    assert_eq!(p.selected(), Some(2));
+    assert!(p.actor.inventory.bind_slot(7, Some(2)));
+    assert_eq!(p.quick().key(2), Some("0"));
+    assert_eq!(p.quick().bindings().collect::<Vec<_>>(), [("0", 2)]);
     p.select_key(Digit0);
-    assert!(p.quick.selected.is_none());
+    assert!(p.selected().is_none());
     p.select_key(Digit0);
     let at = Place {
         page: 3,
@@ -952,14 +957,14 @@ fn shortcuts_resolve_instances_and_quality_survives_moves() {
         turn: 0,
     };
     p.apply(0, Action::Move(2, at));
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     let item = p.state.item(2).unwrap();
     assert_eq!(p.catalog[&22].quality(item), Some(100));
     p.catalog.get_mut(&22).unwrap().details.show_quality = Some(false);
     assert_eq!(p.catalog[&22].quality(item), None);
     p.apply(1, p.quick_transfer(2));
-    assert!(p.quick.selected.is_none());
-    assert!(p.quick.bindings().next().is_none());
+    assert!(p.selected().is_none());
+    assert!(p.quick().bindings().next().is_none());
 }
 
 fn weapon_panel() -> Panel {
@@ -992,13 +997,13 @@ fn ctrl_pickup_draws_the_exact_weapon_in_either_slot_and_drop_releases_it() {
         assert!(!p.hands_busy());
         ctrl_click(&mut p, id);
         assert_eq!(p.state.weapon(slot).unwrap().id, id);
-        assert_eq!(p.quick.selected, Some(id));
+        assert_eq!(p.selected(), Some(id));
         assert!(p.hands_busy());
-        p.in_hand = Some(id);
+        p.actor.inventory.fixture_hand(Some(id));
         ctrl_click(&mut p, id);
-        assert_eq!(p.quick.selected, None);
+        assert_eq!(p.selected(), None);
         assert!(p.hands_busy()); // still animating the release
-        p.in_hand = None;
+        p.actor.inventory.fixture_hand(None);
         assert!(!p.hands_busy());
         assert_eq!(p.state.item(id).unwrap().place.unwrap().page, 8);
         assert_eq!(p.state.items().len(), 3);
@@ -1013,7 +1018,7 @@ fn pickup_preserves_busy_hands_and_never_draws_a_weapon_from_storage() {
     }
     assert_eq!(p.state.weapon(0).unwrap().id, 1);
     assert_eq!(p.state.weapon(1).unwrap().id, 2);
-    assert_eq!(p.quick.selected, Some(1));
+    assert_eq!(p.selected(), Some(1));
     p.select_key(Digit1);
     p.apply(p.state.revision(), Action::Give(21));
     let extra = p.state.items().last().unwrap().id;
@@ -1043,18 +1048,18 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
     click(&mut p, a);
     assert!(p.drag.is_none());
     assert_eq!(p.sounds.events.len(), 2);
-    assert_eq!(p.quick.key(1), Some("1"));
+    assert_eq!(p.quick().key(1), Some("1"));
     assert_eq!(p.hotkey_hint(1), Some("1"));
     assert!(!p.bindable(1));
-    assert_eq!(p.quick.selected, Some(1));
+    assert_eq!(p.selected(), Some(1));
     assert_eq!(p.mode, Mode::Closed);
     p.set_mode(Mode::Inventory);
     p.motion
         .advance(Instant::now() + Duration::from_secs(2), true);
     click(&mut p, a);
     click(&mut p, origin);
-    assert_eq!(p.quick.key(1), None);
-    assert_eq!(p.quick.selected, None);
+    assert_eq!(p.quick().key(1), None);
+    assert_eq!(p.selected(), None);
 }
 
 #[test]
@@ -1062,9 +1067,20 @@ fn world_and_ctrl_pickup_preserve_condition_and_only_draw_usable_items() {
     for nearby in [false, true] {
         for usable in [false, true] {
             let mut p = panel_with(|entries| entries[1].details.usable = usable);
-            let id = p.state.spawn_ground(0, 22, 37, 24).unwrap();
+            let id = p
+                .actor
+                .inventory
+                .fixture_mut()
+                .state
+                .spawn_ground(0, 22, 37, 24)
+                .unwrap();
             if nearby {
-                p.state.refresh_nearby(|_| true).unwrap();
+                p.actor
+                    .inventory
+                    .fixture_mut()
+                    .state
+                    .refresh_nearby(|_| true)
+                    .unwrap();
                 p.layout.rebuild(&p.actor.state);
                 ctrl_click(&mut p, id);
             } else {
@@ -1075,8 +1091,8 @@ fn world_and_ctrl_pickup_preserve_condition_and_only_draw_usable_items() {
             assert_eq!(item.place.unwrap().page, 2);
             assert_eq!((item.quality, item.fill_percent), (37, 24));
             assert_eq!(p.state.ground_items().count(), 0);
-            assert_eq!(p.quick.selected, usable.then_some(id));
-            assert_eq!(p.quick.key(id), None);
+            assert_eq!(p.selected(), usable.then_some(id));
+            assert_eq!(p.quick().key(id), None);
         }
     }
 }
@@ -1085,12 +1101,18 @@ fn world_and_ctrl_pickup_preserve_condition_and_only_draw_usable_items() {
 fn world_pickup_respects_drawing_holding_and_stowing_another_instance() {
     for (selected, held) in [(Some(2), None), (Some(2), Some(2)), (None, Some(2))] {
         let mut p = panel_with(|entries| entries[1].details.usable = true);
-        p.quick.selected = selected;
-        p.in_hand = held;
-        let id = p.state.spawn_ground(0, 22, 61, 100).unwrap();
+        p.actor.inventory.fixture_select(selected);
+        p.actor.inventory.fixture_hand(held);
+        let id = p
+            .actor
+            .inventory
+            .fixture_mut()
+            .state
+            .spawn_ground(0, 22, 61, 100)
+            .unwrap();
         p.commit_action(p.state.revision(), Action::Pickup(id), true);
         assert_eq!(p.state.item(id).unwrap().place.unwrap().page, 2);
-        assert_eq!((p.quick.selected, p.in_hand), (selected, held));
+        assert_eq!((p.selected(), p.held()), (selected, held));
     }
 }
 
@@ -1101,11 +1123,11 @@ fn ladder_stows_weapon_without_moving_it_and_requires_a_fresh_draw() {
         ctrl_click(&mut p, id);
         ctrl_click(&mut p, id);
         p.commit_selection(Instant::now());
-        assert_eq!(p.in_hand, Some(id));
+        assert_eq!(p.held(), Some(id));
         let revision = p.state.revision();
-        let binding = p.quick.key(id).unwrap();
+        let binding = p.quick().key(id).unwrap();
         p.set_climbing(true);
-        assert_eq!(p.quick.selected, None);
+        assert_eq!(p.selected(), None);
         p.commit_selection(Instant::now());
         assert!(!p.hands_busy());
         assert!(p.select_key(key));
@@ -1117,28 +1139,28 @@ fn ladder_stows_weapon_without_moving_it_and_requires_a_fresh_draw() {
         assert!(!p.hands_busy());
         assert_eq!(p.state.revision(), revision);
         assert_eq!(p.state.weapon(slot).unwrap().id, id);
-        assert_eq!(p.quick.key(id), Some(binding));
+        assert_eq!(p.quick().key(id), Some(binding));
         assert!(p.select_key(key));
-        assert_eq!(p.quick.selected, Some(id));
+        assert_eq!(p.selected(), Some(id));
     }
 }
 
 #[test]
 fn ladder_blocks_card_and_quickslot_during_a_pending_draw() {
     let mut p = panel_with(|entries| entries[1].details.usable = true);
-    p.quick.assign(0, 2);
+    assert!(p.actor.inventory.bind_slot(0, Some(2)));
     assert!(p.select_key(Digit3));
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     p.set_climbing(true);
     p.set_mode(Mode::Inventory);
     p.try_draw(2);
     assert_eq!(p.mode, Mode::Closed);
     assert!(p.select_key(Digit3));
     assert!(!p.hands_busy());
-    assert_eq!(p.quick.key(2), Some("3"));
+    assert_eq!(p.quick().key(2), Some("3"));
     p.set_climbing(false);
     assert!(p.select_key(Digit3));
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
 }
 
 #[test]
@@ -1147,17 +1169,28 @@ fn ladders_allow_weapon_pickup_and_slot_binding_but_block_draw() {
         for climbing in [false, true] {
             for nearby in [false, true] {
                 let mut p = weapon_panel();
-                p.climbing = climbing;
-                let id = p.state.spawn_ground(0, kind, 53, 100).unwrap();
+                p.actor.inventory.fixture_mut().climbing = climbing;
+                let id = p
+                    .actor
+                    .inventory
+                    .fixture_mut()
+                    .state
+                    .spawn_ground(0, kind, 53, 100)
+                    .unwrap();
                 if nearby {
-                    p.state.refresh_nearby(|_| true).unwrap();
+                    p.actor
+                        .inventory
+                        .fixture_mut()
+                        .state
+                        .refresh_nearby(|_| true)
+                        .unwrap();
                     p.apply(p.state.revision(), p.quick_transfer(id));
                 } else {
                     p.commit_action(p.state.revision(), Action::Pickup(id), !climbing);
                 }
                 assert_eq!(p.state.weapon(page).unwrap().id, id);
-                assert_eq!(p.quick.key(id), Some(key));
-                assert_eq!(p.quick.selected, (!climbing).then_some(id));
+                assert_eq!(p.quick().key(id), Some(key));
+                assert_eq!(p.selected(), (!climbing).then_some(id));
             }
         }
     }
@@ -1166,8 +1199,19 @@ fn ladders_allow_weapon_pickup_and_slot_binding_but_block_draw() {
 #[test]
 fn placing_a_ground_weapon_in_a_specific_slot_does_not_draw_it() {
     let mut p = weapon_panel();
-    let id = p.state.spawn_ground(0, 21, 76, 100).unwrap();
-    p.state.refresh_nearby(|_| true).unwrap();
+    let id = p
+        .actor
+        .inventory
+        .fixture_mut()
+        .state
+        .spawn_ground(0, 21, 76, 100)
+        .unwrap();
+    p.actor
+        .inventory
+        .fixture_mut()
+        .state
+        .refresh_nearby(|_| true)
+        .unwrap();
     let target = Place {
         page: 0,
         cell: [0, 0],
@@ -1175,7 +1219,7 @@ fn placing_a_ground_weapon_in_a_specific_slot_does_not_draw_it() {
     };
     p.apply(p.state.revision(), Action::Move(id, target));
     assert_eq!(p.state.item(id).unwrap().place, Some(target));
-    assert_eq!(p.quick.key(id), Some("1"));
+    assert_eq!(p.quick().key(id), Some("1"));
     assert!(!p.hands_busy());
 }
 
@@ -1183,37 +1227,52 @@ fn placing_a_ground_weapon_in_a_specific_slot_does_not_draw_it() {
 fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
     let mut p = panel_with(|entries| entries[2].details.usable = true);
     p.apply(0, Action::Remove(3));
+    let rev = p.state.revision();
     let first = p
         .actor
         .inventory
+        .fixture_mut()
         .state
-        .spawn_ground(p.actor.inventory.state.revision(), 23, 38, 100)
+        .spawn_ground(rev, 23, 38, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(first), true);
     assert_eq!(p.state.item(first).unwrap().place, None);
     assert!(!p.hands_busy());
+    let rev = p.state.revision();
     let spare = p
         .actor
         .inventory
+        .fixture_mut()
         .state
-        .spawn_ground(p.actor.inventory.state.revision(), 23, 62, 100)
+        .spawn_ground(rev, 23, 62, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(spare), true);
     assert_eq!(p.layout.sections[1].owner, Some(first));
     assert_eq!(p.state.worn().count(), 1);
     assert_eq!(p.state.item(spare).unwrap().place.unwrap().page, 2);
-    assert_eq!(p.quick.selected, Some(spare));
+    assert_eq!(p.selected(), Some(spare));
 }
 
 #[test]
 fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
     let mut p = panel_with(|entries| entries[1].details.usable = true);
-    assert_eq!(p.state.give_or_drop(0, 22, 40).unwrap().dropped, 0);
+    assert_eq!(
+        p.actor
+            .inventory
+            .fixture_mut()
+            .state
+            .give_or_drop(0, 22, 40)
+            .unwrap()
+            .dropped,
+        0
+    );
+    let rev = p.state.revision();
     let id = p
         .actor
         .inventory
+        .fixture_mut()
         .state
-        .spawn_ground(p.actor.inventory.state.revision(), 22, 37, 25)
+        .spawn_ground(rev, 22, 37, 25)
         .unwrap();
     let full = p.state.clone();
     p.commit_action(full.revision(), Action::Pickup(id), true);
@@ -1234,7 +1293,7 @@ fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
     p.commit_action(p.state.revision(), Action::Pickup(id), true);
     let item = p.state.item(id).unwrap();
     assert_eq!((item.quality, item.fill_percent), (37, 25));
-    assert_eq!(p.quick.selected, Some(id));
+    assert_eq!(p.selected(), Some(id));
     assert_eq!(
         p.state.ground_items().map(|i| i.id).collect::<Vec<_>>(),
         [2]
@@ -1247,10 +1306,10 @@ fn chat_draws_only_the_first_usable_carried_grant_and_never_its_overflow() {
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22 42");
     p.submit();
-    assert_eq!(p.quick.selected, Some(4));
+    assert_eq!(p.selected(), Some(4));
     assert_eq!(p.state.item(4).unwrap().quality, 100);
     assert_eq!(p.state.ground_items().count(), 2);
-    p.quick.selected = None;
+    p.actor.inventory.fixture_select(None);
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22");
     p.submit();
@@ -1262,25 +1321,36 @@ fn chat_draws_only_the_first_usable_carried_grant_and_never_its_overflow() {
 fn chat_binds_both_weapon_slots_without_interrupting_a_hold_or_climb() {
     for climbing in [false, true] {
         let mut p = weapon_panel();
-        p.climbing = climbing;
+        p.actor.inventory.fixture_mut().climbing = climbing;
         for command in ["/i 22", "/i 21"] {
             p.set_mode(Mode::Chat);
             p.chat.append(command);
             p.submit();
-            assert_eq!(p.quick.selected, (!climbing).then_some(4));
+            assert_eq!(p.selected(), (!climbing).then_some(4));
         }
-        assert_eq!(p.quick.key(4), Some("2"));
-        assert_eq!(p.quick.key(5), Some("1"));
+        assert_eq!(p.quick().key(4), Some("2"));
+        assert_eq!(p.quick().key(5), Some("1"));
     }
 }
 
 #[test]
 fn picking_up_the_last_item_keeps_nearby_height_until_reopened() {
     let mut p = weapon_panel();
-    p.actor.inventory.state = p.actor.inventory.state.with_growing_nearby();
+    p.actor.inventory.fixture_mut().state = p.state.clone().with_growing_nearby();
     p.set_mode(Mode::Closed);
-    let id = p.state.spawn_ground(0, 22, 53, 100).unwrap();
-    p.state.refresh_nearby(|_| true).unwrap();
+    let id = p
+        .actor
+        .inventory
+        .fixture_mut()
+        .state
+        .spawn_ground(0, 22, 53, 100)
+        .unwrap();
+    p.actor
+        .inventory
+        .fixture_mut()
+        .state
+        .refresh_nearby(|_| true)
+        .unwrap();
     p.set_mode(Mode::Inventory);
     let rows = |p: &Panel| p.layout.sections.last().unwrap().grid.size[1];
     let full = rows(&p);
@@ -1318,7 +1388,7 @@ fn clothing_sound_follows_actual_change_and_equip_is_not_replayed() {
     assert!(p.sounds.events.is_empty());
     p.apply(p.state.revision(), Action::Wear(3));
     p.apply(p.state.revision(), Action::Wear(3));
-    p.quick.selected = Some(2);
+    p.actor.inventory.fixture_select(Some(2));
     p.commit_selection(Instant::now());
     p.commit_selection(Instant::now());
     assert_eq!(
@@ -1343,7 +1413,13 @@ fn explicit_and_saved_rolls_survive_failed_pickup_then_drop_and_reacquire() {
         let quality = p.catalog[&22]
             .world_quality
             .spawn(fixed, &mut quality::stream(Some(14)));
-        let id = p.state.spawn_ground(0, 22, quality, 0).unwrap();
+        let id = p
+            .actor
+            .inventory
+            .fixture_mut()
+            .state
+            .spawn_ground(0, 22, quality, 0)
+            .unwrap();
         p.commit_action(0, Action::Pickup(id), true);
         assert!(p.sounds.events.is_empty());
         for _ in 0..2 {
@@ -1351,8 +1427,18 @@ fn explicit_and_saved_rolls_survive_failed_pickup_then_drop_and_reacquire() {
             let item = p.state.item(id).unwrap();
             assert_eq!((item.quality, item.fill_percent), (quality, 0));
             p.apply(p.state.revision(), Action::Transfer(id, 8));
-            p.state.refresh_nearby(|_| false).unwrap();
-            p.state.refresh_nearby(|_| true).unwrap();
+            p.actor
+                .inventory
+                .fixture_mut()
+                .state
+                .refresh_nearby(|_| false)
+                .unwrap();
+            p.actor
+                .inventory
+                .fixture_mut()
+                .state
+                .refresh_nearby(|_| true)
+                .unwrap();
             assert_eq!(p.state.ground_item(id).unwrap().quality, quality);
         }
     }
@@ -1400,23 +1486,23 @@ fn drag_to_empty_image_takes_equips_and_dequips_only_after_equip() {
         assert!(p.drag.is_none());
     };
     drag(&mut p);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     assert!(p.mode == Mode::Closed);
     p.set_mode(Mode::Inventory);
     p.motion
         .advance(Instant::now() + Duration::from_secs(1), true);
-    p.in_hand = Some(2);
+    p.actor.inventory.fixture_hand(Some(2));
     drag(&mut p);
-    assert_eq!(p.quick.selected, Some(2));
-    p.equip_complete = true;
+    assert_eq!(p.selected(), Some(2));
+    p.actor.inventory.fixture_mut().equip_complete = true;
     drag(&mut p);
-    assert_eq!(p.quick.selected, None);
+    assert_eq!(p.selected(), None);
     assert!(p.mode == Mode::Inventory);
-    p.in_hand = None;
+    p.actor.inventory.fixture_hand(None);
     p.apply(p.state.revision(), Action::Transfer(2, 8));
     drag(&mut p);
     assert_ne!(p.state.item(2).unwrap().place.unwrap().page, 8);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     assert!(p.mode == Mode::Inventory);
 }
 
@@ -1466,7 +1552,7 @@ fn hotkey_permissions_are_unchanged_by_a_presentation_flag() {
     p.catalog.get_mut(&22).unwrap().details.usable = true;
     p.context = Some((2, [615., 175.]));
     p.key(Digit0, None, false);
-    assert_eq!(p.quick.key(2), None);
+    assert_eq!(p.quick().key(2), None);
     assert_eq!(p.hotkey_hint(2), None);
 }
 #[test]
@@ -1478,7 +1564,7 @@ fn english_unset_hint_preserves_the_working_zero_shortcut() {
     p.key(Digit0, None, false);
     assert_eq!(p.hotkey_hint(2), Some("0"));
     assert!(p.select_key(Digit0));
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     p.key(Digit0, None, false);
     assert_eq!(p.hotkey_hint(2), Some("[3-9]"));
 }
@@ -1492,8 +1578,8 @@ fn presentation_flags_cannot_change_item_controls_or_shortcuts() {
     assert_eq!(p.actions(2)[0], Some(details::CardAction::Equip));
     p.check_action(1);
     assert_eq!(p.mode, Mode::Inventory);
-    assert_eq!(p.quick.selected, None);
+    assert_eq!(p.selected(), None);
     p.check_action(2);
     assert_eq!(p.mode, Mode::Closed);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
 }

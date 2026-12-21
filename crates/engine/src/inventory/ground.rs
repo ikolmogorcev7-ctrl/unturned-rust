@@ -6,6 +6,9 @@ use super::*;
 use std::collections::BTreeSet;
 
 impl Inventory {
+    pub(crate) fn pending_id(&self) -> ItemId {
+        self.next_id
+    }
     pub(crate) fn instance_count(&self) -> usize {
         self.items.len() + self.distant.len()
     }

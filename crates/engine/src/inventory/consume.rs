@@ -39,9 +39,7 @@ impl Inventory {
         if item.kind != kind
             || return_kind == Some(kind)
             || self.definitions[&item.kind].flask.is_some()
-            || !item
-                .place
-                .is_some_and(|p| p.page >= 2 && p.page != self.nearby.page)
+            || !item.place.is_some_and(|p| self.personal(p.page))
         {
             return Err(Reject::InvalidData);
         }
@@ -58,14 +56,15 @@ impl Inventory {
                 self.items.push(new_item);
             }
         }
+        let nearby = self.nearby.page;
         let replacement = self
             .items
             .iter_mut()
             .filter(|other| {
                 other.kind == kind
-                    && other
-                        .place
-                        .is_some_and(|p| p.page >= 2 && p.page != self.nearby.page)
+                    && other.place.is_some_and(|p| {
+                        super::PERSONAL_PAGES.contains(&p.page) && p.page != nearby
+                    })
             })
             .min_by_key(|other| other.place.map(|p| p.page))
             .map(|other| {
@@ -94,8 +93,9 @@ impl Inventory {
                 *n += 1;
             }
         }
-        let at = (2..=6)
-            .filter(|&p| p != self.nearby.page && counts[usize::from(p)] < 200)
+        let at = self
+            .personal_pages()
+            .filter(|&p| counts[usize::from(p)] < 200)
             .find_map(|p| self.space(kind, p).ok())
             .unwrap_or(Place {
                 page: self.nearby.page,

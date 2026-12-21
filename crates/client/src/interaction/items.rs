@@ -14,7 +14,7 @@ impl Scene<'_> {
         if let Some(id) = view.item(drops, ladder.map(|l| l.hit.distance), |from, to| {
             self.clear(from, to, RAY_RADIUS)
         }) {
-            return Some(Candidate::Item { view, id });
+            return Some(Candidate::Item { id });
         }
         ladder.map(Candidate::Ladder)
     }
@@ -69,7 +69,7 @@ impl Binding {
 #[derive(Clone, Copy)]
 pub(super) enum Candidate {
     Ladder(Hover),
-    Item { view: InteractionRay, id: ItemId },
+    Item { id: ItemId },
 }
 
 #[cfg(test)]

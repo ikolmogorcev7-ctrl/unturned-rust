@@ -276,3 +276,110 @@ fn headless_profiling_only_times_simulation_and_preserves_state() {
         serde_json::from_slice::<serde_json::Value>(&std::fs::read(path).unwrap()).unwrap()
     );
 }
+
+#[test]
+fn report_never_replaces_inputs_or_an_existing_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let db = dir.path().join("db.json");
+    simulate("5", "1", &db);
+    let original = std::fs::read(&db).unwrap();
+    let alias = dir.path().join("alias");
+    std::fs::hard_link(&db, &alias).unwrap();
+    for path in [&db, &dir.path().join("./db.json"), &alias] {
+        let out = client()
+            .args(["--headless", "--load"])
+            .arg(&db)
+            .arg("--report")
+            .arg(path)
+            .output()
+            .unwrap();
+        assert!(!out.status.success() && out.stdout.is_empty());
+        assert_eq!(std::fs::read(path).unwrap(), original);
+    }
+    let new = dir.path().join("new");
+    assert!(
+        !client()
+            .args(["--headless", "--save"])
+            .arg(&new)
+            .arg("--report")
+            .arg(&new)
+            .output()
+            .unwrap()
+            .status
+            .success()
+    );
+    assert!(!new.exists());
+    successful_report(
+        client()
+            .args(["--headless", "--ticks", "1", "--load"])
+            .arg(&db)
+            .arg("--save")
+            .arg(&db)
+            .output()
+            .unwrap(),
+    );
+    assert_eq!(native_host::save::load(&db).unwrap().tick, 6);
+}
+#[test]
+fn time_horizon_is_checked_before_output() {
+    let d = tempfile::tempdir().unwrap();
+    let p = d.path().join("world");
+    for (start, ticks, ok) in [
+        (u64::MAX - 2, "1", true),
+        (u64::MAX - 2, "2", false),
+        (u64::MAX - 1, "1", false),
+    ] {
+        let mut w = native_engine::World::demo(42, 0);
+        w.tick = start;
+        std::fs::write(&p, serde_json::to_vec(&w).unwrap()).unwrap();
+        let out = client()
+            .args(["--headless", "--ticks", ticks, "--load"])
+            .arg(&p)
+            .arg("--save")
+            .arg(&p)
+            .output()
+            .unwrap();
+        assert_eq!(out.status.success(), ok, "{:?}", out);
+        assert_eq!(
+            native_host::save::load(&p).unwrap().tick,
+            start + u64::from(ok)
+        );
+    }
+}
+
+#[test]
+fn sandbox_preserves_stance_intent_life_and_view_without_a_window() {
+    use native_host::save::{LocalPlayer, Writer, load_local};
+    let d = tempfile::tempdir().unwrap();
+    let path = d.path().join("crouched");
+    let mut writer = Writer::default();
+    let mut life = native_engine::life::Life::default();
+    life.damage(17, false);
+    let stance = native_engine::PlayerStance::Crouch;
+    let before = LocalPlayer {
+        player: native_engine::Player::spawn([1., 0., 2.]),
+        life,
+        gestures: Default::default(),
+        desired: stance,
+        yaw: 0.72,
+        pitch: -0.22,
+    };
+    writer
+        .submit_local(path.clone(), native_engine::World::demo(42, 0), before)
+        .unwrap();
+    writer.finish().unwrap();
+    successful_report(
+        client()
+            .args(["--headless", "--ticks", "24", "--load"])
+            .arg(&path)
+            .arg("--save")
+            .arg(&path)
+            .output()
+            .unwrap(),
+    );
+    let saved = load_local(&path).unwrap().1.unwrap();
+    assert_eq!(saved.desired, stance);
+    assert_eq!(saved.player.stance(), stance);
+    assert_eq!(saved.life.vitals().health, 83);
+    assert_eq!((saved.yaw, saved.pitch), (0.72, -0.22));
+}

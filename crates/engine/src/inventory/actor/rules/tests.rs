@@ -86,7 +86,7 @@ fn replay(
             }
         }
     }
-    (actor.state, life.vitals(), transitions)
+    (actor.view.state, life.vitals(), transitions)
 }
 
 #[test]
@@ -174,13 +174,13 @@ fn nearby_does_not_skip_the_holster_deadline() {
     for open in [true, false] {
         let mut a = scenario.spawn().unwrap();
         let mut b = Buttons::default();
-        a.state.spawn_ground(0, 1930, 100, 0).unwrap();
+        a.view.state.spawn_ground(0, 1930, 100, 0).unwrap();
         a.quick.selected = Some(1);
         assert_eq!(a.step_equipment(&mut b, &life, 0), Change::Apply);
         a.quick.selected = Some(2);
         for t in 1..=RELEASE_TICKS {
             if open && t == 2 {
-                assert!(a.state.refresh_nearby(|_| true).unwrap());
+                assert!(a.view.state.refresh_nearby(|_| true).unwrap());
             }
             assert_eq!(a.step_equipment(&mut b, &life, t), Change::Releasing);
             assert_eq!(a.in_hand, Some(1));
@@ -244,4 +244,118 @@ fn explicit_weapon_move_requests_draw_only_after_success() {
     assert_eq!(host.quick.selected, Some(1));
     assert_eq!(host.quick.selected, local.quick.selected);
     assert_eq!(host.state, local.state);
+}
+
+#[test]
+fn bad_ground_shape_duplicate_and_late_error_are_atomic() {
+    use crate::ground::{Dynamics, LooseSpawn, Origin, Shape};
+    use glam::{Quat, Vec3};
+    let mut state = load(source()).unwrap().spawn().unwrap().into_state();
+    let shape = Shape {
+        half: Vec3::splat(0.1),
+        center: Vec3::ZERO,
+        pivot: Vec3::ZERO,
+        height: 0.,
+        orientation: Quat::IDENTITY,
+    };
+    let spawn = LooseSpawn {
+        kind: 1931,
+        position: [0.; 3],
+        quality: 100,
+        fill_percent: 0,
+        yaw: 0.,
+    };
+    let mut d = Dynamics::default();
+    let rev = state.revision();
+    assert!(
+        d.place(
+            &mut state,
+            spawn,
+            Shape {
+                half: Vec3::ZERO,
+                ..shape
+            }
+        )
+        .is_err()
+    );
+    assert_eq!(
+        (state.revision(), state.ground_items().count(), d.len()),
+        (rev, 0, 0)
+    );
+    d.insert(3, shape, shape.spawn(3, Vec3::ZERO, 0., 0), Origin::Map)
+        .unwrap();
+    assert!(d.place(&mut state, spawn, shape).is_err());
+    assert_eq!(state.revision(), rev);
+    d.remove(3);
+    assert_eq!(d.place(&mut state, spawn, shape).unwrap().id, 3);
+    state.spawn_ground(state.revision(), 337, 100, 0).unwrap();
+    let mut other = Dynamics::default();
+    other
+        .insert(9, shape, shape.spawn(9, Vec3::ZERO, 0., 0), Origin::Map)
+        .unwrap();
+    let err = other.reconcile_sources(
+        &state,
+        |_| Some((Vec3::ZERO, 0., true, 0)),
+        |k| (k == 1931).then_some(shape),
+        |a, _, _| a,
+        |_, _, _| panic!("premature publication"),
+    );
+    assert!(err.is_err());
+    assert_eq!(other.values().map(|b| b.id).collect::<Vec<_>>(), [9]);
+}
+
+#[test]
+fn schema_one_pages_and_errors_are_explicit() {
+    for page in [0, 1, 7, 8] {
+        let mut v = source();
+        v["hands"]["page"] = json!(page);
+        assert!(load(v).is_err());
+    }
+    let mut v = source();
+    v["items"][0]["kind"] = json!(999);
+    let msg = Scenario::load_detailed(&serde_json::to_vec(&v).unwrap())
+        .err()
+        .unwrap()
+        .to_string();
+    assert!(msg.contains("items.kind[0] id=999"));
+    let err = |b: &[u8]| Scenario::load_detailed(b).err().unwrap().to_string();
+    assert_ne!(err(b"{"), err(br#"{"schema":1,"hands":{}}"#));
+}
+
+#[test]
+fn vanished_selection_cannot_commit_and_binding_replies_are_explicit() {
+    use crate::inventory::actor::Control;
+    let mut a = load(source()).unwrap().spawn().unwrap();
+    a.quick.selected = Some(999);
+    a.step_equipment(&mut Buttons::default(), &Life::default(), 1);
+    assert_eq!(a.held(), None);
+    assert!(!a.hands_busy());
+    let bind = |id| Control::Bind {
+        index: 3,
+        item: Some(id),
+    };
+    assert_eq!(a.control_at(0, bind(1)).binding, Some(Ok((3, Some(1)))));
+    assert_eq!(
+        a.control_at(0, bind(999)).binding,
+        Some(Err(Reject::UnknownItem))
+    );
+    assert_eq!(a.control_at(1, bind(1)).binding, Some(Err(Reject::Stale)));
+    assert_eq!(a.quick.iter().nth(5), Some(Some(1)));
+}
+
+#[test]
+fn invalid_rule_and_reward_point_to_their_definition() {
+    for key in ["ticks", "reward"] {
+        let mut v = source();
+        v["catalog"][0]["action"]["consume"][key] = if key == "ticks" {
+            json!(0)
+        } else {
+            json!({"item":65534})
+        };
+        let msg = Scenario::load_detailed(&serde_json::to_vec(&v).unwrap())
+            .err()
+            .unwrap()
+            .to_string();
+        assert!(msg.contains("catalog[0]") && msg.contains("1931"), "{msg}");
+    }
 }

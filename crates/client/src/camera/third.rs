@@ -92,19 +92,8 @@ impl Follow {
         self.update_held(f, None)
     }
 
-    /// Advance the dedicated tick state. No interpolated pose or render flags
-    /// enter the command captured on button release.
-    pub fn fixed_aim(
-        &mut self,
-        f: Frame<'_>,
-        held: Option<lean::Side>,
-    ) -> native_engine::ground::InteractionRay {
-        let v = self.update_held(f, held);
-        native_engine::ground::InteractionRay {
-            eye: v.eye,
-            direction: v.target - v.eye,
-            third_person: self.third,
-        }
+    pub fn third_person(&self) -> bool {
+        self.third
     }
 
     pub fn update_held(&mut self, f: Frame<'_>, held: Option<lean::Side>) -> View {

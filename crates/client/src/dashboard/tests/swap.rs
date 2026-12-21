@@ -4,9 +4,9 @@ use super::*;
 fn exchange_keeps_inventory_open_and_stows_either_selected_item() {
     for held in [None, Some(1), Some(2)] {
         let mut p = panel();
-        p.quick.assign(0, 1);
-        p.quick.assign(1, 2);
-        p.quick.selected = held;
+        assert!(p.actor.inventory.bind_slot(0, Some(1)));
+        assert!(p.actor.inventory.bind_slot(1, Some(2)));
+        p.actor.inventory.fixture_select(held);
         click(&mut p, 465., 175.);
         p.cursor = Some([615., 175.]);
         assert!(matches!(
@@ -27,8 +27,8 @@ fn exchange_keeps_inventory_open_and_stows_either_selected_item() {
         assert_eq!(p.state.revision(), 1);
         assert_eq!(p.state.item(2).unwrap().place.unwrap().cell, [0, 0]);
         assert_eq!(p.state.item(1).unwrap().place.unwrap().cell, [3, 0]);
-        assert_eq!(p.quick.selected, None);
-        assert_eq!(p.quick.bindings().count(), 0);
+        assert_eq!(p.selected(), None);
+        assert_eq!(p.quick().bindings().count(), 0);
         assert_eq!(p.sounds.events.len(), 2);
     }
 }
@@ -36,35 +36,41 @@ fn exchange_keeps_inventory_open_and_stows_either_selected_item() {
 #[test]
 fn shortcut_follows_the_cell_through_rotation_but_not_a_drag_to_empty_space() {
     let mut p = panel();
-    p.quick.assign(0, 2);
+    assert!(p.actor.inventory.bind_slot(0, Some(2)));
     click(&mut p, 615., 175.);
     p.key(KeyR, None, false);
     click(&mut p, 615., 175.);
     assert_eq!(p.state.item(2).unwrap().place.unwrap().turn, 1);
-    assert_eq!(p.quick.key(2), Some("3"));
+    assert_eq!(p.quick().key(2), Some("3"));
     click(&mut p, 615., 175.);
     click(&mut p, 665., 175.);
     assert_eq!(p.state.item(2).unwrap().place.unwrap().cell, [4, 0]);
-    assert_eq!(p.quick.key(2), None);
+    assert_eq!(p.quick().key(2), None);
 }
 
 #[test]
 fn identical_kinds_preserve_bound_addresses_and_unrelated_selection() {
     let mut p = panel();
-    let copy = p.state.apply(0, Action::Give(22)).unwrap();
+    let copy = p
+        .actor
+        .inventory
+        .fixture_mut()
+        .state
+        .apply(0, Action::Give(22))
+        .unwrap();
     let r = p
         .layout
         .item(p.state.item(copy).unwrap(), &p.catalog)
         .unwrap();
-    p.quick.assign(0, 2);
-    p.quick.assign(1, copy);
-    p.quick.selected = Some(1);
+    assert!(p.actor.inventory.bind_slot(0, Some(2)));
+    assert!(p.actor.inventory.bind_slot(1, Some(copy)));
+    p.actor.inventory.fixture_select(Some(1));
     click(&mut p, 615., 175.);
     click(&mut p, r.x + 10., r.y + 10.);
     assert_eq!(p.state.revision(), 2);
-    assert_eq!(p.quick.key(copy), Some("3"));
-    assert_eq!(p.quick.key(2), Some("4"));
-    assert_eq!(p.quick.selected, Some(1));
+    assert_eq!(p.quick().key(copy), Some("3"));
+    assert_eq!(p.quick().key(2), Some("4"));
+    assert_eq!(p.selected(), Some(1));
 }
 
 #[test]
@@ -94,7 +100,7 @@ fn occupied_weapon_slot_uses_the_requested_slot_and_draws_the_incoming_weapon() 
     assert_eq!(p.state.weapon(0).unwrap().id, 2);
     assert_eq!(p.state.weapon(1), None);
     assert_eq!(p.state.item(1).unwrap().place.unwrap().cell, [3, 0]);
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     assert_eq!(p.mode, Mode::Closed);
 }
 
@@ -114,6 +120,6 @@ fn between_occupied_slots_the_current_slot_wins_before_exchange() {
     click(&mut p, primary.x + 10., primary.y + 10.);
     assert_eq!(p.state, before);
     assert!(p.drag.is_none());
-    assert_eq!(p.quick.selected, Some(2));
+    assert_eq!(p.selected(), Some(2));
     assert_eq!(p.mode, Mode::Closed);
 }

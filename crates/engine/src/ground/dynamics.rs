@@ -23,6 +23,7 @@ pub enum InsertError {
     Invalid,
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct Motion {
     id: ItemId,
     shape: Shape,
@@ -36,10 +37,12 @@ impl Motion {
     }
 }
 
+mod spatial;
 #[derive(Default)]
 pub struct Dynamics {
     // Canonical ID order for picking and publication is independent of task order.
     published: BTreeMap<ItemId, Body>,
+    index: spatial::Index,
     pub(super) retained_ids: std::collections::HashSet<ItemId>,
     active: Vec<Motion>,
     pending: VecDeque<Motion>,
@@ -103,6 +106,11 @@ impl Dynamics {
         if count > MAX_LOCAL_ITEMS {
             return Err(InsertError::Limit);
         }
+        let body = Self::prepare(id, shape, fall)?;
+        Ok(self.commit(body, shape, fall, origin))
+    }
+
+    pub(super) fn prepare(id: ItemId, shape: Shape, fall: Fall) -> Result<Body, InsertError> {
         let body = fall.body(id, shape);
         if !body.base.is_finite()
             || !body.visual.is_finite()
@@ -117,6 +125,12 @@ impl Dynamics {
         {
             return Err(InsertError::Invalid);
         }
+        Ok(body)
+    }
+
+    pub(super) fn commit(&mut self, body: Body, shape: Shape, fall: Fall, origin: Origin) -> Body {
+        let id = body.id;
+        let count = self.len() + 1;
         let motion = Motion {
             id,
             shape,
@@ -133,14 +147,22 @@ impl Dynamics {
             }
             Origin::Released => self.active.push(motion),
         }
+        self.index.add(&body);
         self.published.insert(id, body);
-        Ok(body)
+        body
     }
 
     /// Retire picked up or unloaded items from all phases, including sleepers.
     pub fn retain(&mut self, mut keep: impl FnMut(ItemId) -> bool) {
         let n = self.published.len();
-        self.published.retain(|&id, _| keep(id));
+        self.published.retain(|&id, body| {
+            if keep(id) {
+                true
+            } else {
+                self.index.remove(body);
+                false
+            }
+        });
         if n != self.published.len() {
             let present = |m: &Motion| self.published.contains_key(&m.id);
             self.active.retain(present);
@@ -151,6 +173,7 @@ impl Dynamics {
 
     pub fn remove(&mut self, id: ItemId) -> Option<Body> {
         let body = self.published.remove(&id)?;
+        self.index.remove(&body);
         self.active.retain(|m| m.id != id);
         self.pending.retain(|m| m.id != id);
         self.sleeping.retain(|m| m.id != id);
@@ -240,6 +263,7 @@ impl Dynamics {
             let m = &self.active[i];
             let body = m.fall.body(m.id, m.shape);
             if let Some(previous) = self.published.get_mut(&m.id) {
+                self.index.update(previous, &body);
                 *previous = body;
                 publish(previous);
             }
@@ -255,3 +279,70 @@ impl Dynamics {
 
 #[cfg(test)]
 mod tests;
+
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MotionSave {
+    active: Vec<Motion>,
+    pending: VecDeque<Motion>,
+    sleeping: Vec<Motion>,
+    prioritize: bool,
+    focus: Vec3,
+}
+impl Dynamics {
+    pub(crate) fn freeze(&self) -> MotionSave {
+        MotionSave {
+            active: self.active.clone(),
+            pending: self.pending.clone(),
+            sleeping: self.sleeping.clone(),
+            prioritize: self.prioritize,
+            focus: self.focus,
+        }
+    }
+    pub(crate) fn resume(
+        data: MotionSave,
+        actor: &crate::inventory::actor::Actor,
+    ) -> Result<Self, crate::inventory::Reject> {
+        use crate::inventory::Reject::InvalidData;
+        let mut d = Self::standalone();
+        // Inventory-only profiles can show Nearby records without simulating
+        // physical objects. They cannot acquire motion records on restore.
+        let physical = actor.rules().entries().all(|r| r.ground.is_some());
+        let expected = if physical {
+            actor.state.ground_items().count()
+        } else {
+            0
+        };
+        if data.active.len() + data.pending.len() + data.sleeping.len() != expected {
+            return Err(InvalidData);
+        }
+        for motion in data
+            .active
+            .iter()
+            .chain(&data.pending)
+            .chain(&data.sleeping)
+        {
+            let item = actor.state.ground_item(motion.id).ok_or(InvalidData)?;
+            let shape = actor
+                .rules()
+                .get(item.kind)
+                .and_then(|r| r.ground)
+                .ok_or(InvalidData)?
+                .shape()?;
+            if motion.shape != shape {
+                return Err(InvalidData);
+            }
+            let body = Self::prepare(item.id, shape, motion.fall).map_err(|_| InvalidData)?;
+            if d.published.insert(item.id, body).is_some() {
+                return Err(InvalidData);
+            }
+            d.index.add(&body);
+        }
+        d.active = data.active;
+        d.pending = data.pending;
+        d.sleeping = data.sleeping;
+        d.prioritize = data.prioritize;
+        d.focus = data.focus;
+        Ok(d)
+    }
+}

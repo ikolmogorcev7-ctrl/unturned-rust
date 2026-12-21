@@ -157,3 +157,63 @@ fn every_commit_matches_with_one_two_four_and_eight_workers() {
         assert_eq!(one, trace(n));
     }
 }
+
+#[test]
+fn spatial_queries_match_full_scan_before_motion_after_motion_and_removal() {
+    use crate::ground::InteractionRay;
+    for n in [1000, 10000] {
+        let mut d = Dynamics::default();
+        for i in 1..=n {
+            add(&mut d, i, 100. + i as f32, Origin::Map)
+        }
+        let eye = Vec3::new(15.99, 0.875, 0.);
+        let ray = InteractionRay {
+            eye,
+            direction: Vec3::X,
+            third_person: true,
+        };
+        for id in [n + 2, n + 1] {
+            let mut s = shape();
+            s.half = Vec3::new(3.9, 0.5, 0.7);
+            d.insert(id, s, s.spawn(id, Vec3::X * 21., 0.4, 1), Origin::Released)
+                .unwrap();
+        }
+        let compare = |d: &Dynamics| {
+            let check = |_: Vec3, _: Vec3| true;
+            assert_eq!(
+                ray.item(d.values(), None, check),
+                ray.item(d.candidates(eye), None, check)
+            );
+            assert!(d.candidates(eye).count() <= 2);
+            assert_eq!(ray.item(d.candidates(eye), None, |_, _| false), None);
+        };
+        compare(&d);
+        d.step(None, floor(), eye, |_| {});
+        compare(&d);
+        d.remove(n + 1);
+        compare(&d);
+        d.retain(|_| false);
+        assert_eq!(d.candidates(eye).count(), 0);
+    }
+}
+
+#[test]
+fn dense_tied_hits_keep_the_reference_winner() {
+    let mut d = Dynamics::default();
+    for id in (1..=1000).rev() {
+        // Spawn randomizes orientation by seed. Use one seed for a true tie.
+        let s = shape();
+        d.insert(id, s, s.spawn(1, Vec3::X * 3., 0., 0), Origin::Map)
+            .unwrap();
+    }
+    let eye = d.get(1).unwrap().center.with_x(0.);
+    let ray = crate::ground::InteractionRay {
+        eye,
+        direction: Vec3::X,
+        third_person: false,
+    };
+    assert_eq!(d.candidates(eye).count(), 1000);
+    let id = ray.item(d.candidates(eye), None, |_, _| true);
+    assert_eq!(id, ray.item(d.values(), None, |_, _| true));
+    assert_eq!(id, Some(1));
+}

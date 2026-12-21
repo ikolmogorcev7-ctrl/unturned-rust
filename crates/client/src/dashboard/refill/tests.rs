@@ -22,7 +22,7 @@ fn setup(kind: u16, clean: u8, state: u8, condition: u8) -> Panel {
         .build()
         .unwrap();
     let mut panel = Panel::new(inventory, catalog);
-    panel.quick.selected = Some(1);
+    panel.actor.inventory.fixture_select(Some(1));
     panel.commit_selection(Instant::now());
     assert_eq!(
         panel.message.as_ref().unwrap().text,
@@ -54,7 +54,7 @@ fn inventory_cursor_never_queues_a_new_flask_press() {
         life.finish_tick(false, false, None);
         assert!(
             !buttons
-                .step(&mut p.actor, &mut life, tick, true, || None)
+                .step(&mut p.actor.inventory, &mut life, tick, true, || None)
                 .started
         );
     }
@@ -102,7 +102,7 @@ fn drinking_spends_now_and_applies_once_after_the_strict_deadline() {
             if done { (100, 74) } else { (99, 100) }
         );
         assert_eq!(p.using.is_none(), done);
-        assert_eq!(p.quick.selected, Some(1));
+        assert_eq!(p.selected(), Some(1));
     }
 }
 
@@ -151,14 +151,14 @@ fn check(row: &Value, reference: &Value, both: bool) {
             life.damage(100, false);
         }
         Some("busy") => {
-            p.using = Some(medical::Use::new(
+            p.actor.inventory.fixture_mut().using = Some(medical::Use::new(
                 p.state.item(1).unwrap(),
                 life.input_frame(),
                 78,
                 medical::Completion::Transfer,
             ));
         }
-        Some("climbing") => p.climbing = true,
+        Some("climbing") => p.actor.inventory.fixture_mut().climbing = true,
         Some("cursor") => p.set_mode(Mode::Inventory),
         Some(_) => panic!("unsupported equipment gate"),
         None => (),
@@ -213,7 +213,7 @@ fn check(row: &Value, reference: &Value, both: bool) {
         );
         let interrupted = match row["flags"]["interrupt"].as_str() {
             Some("forced_dequip") => {
-                p.quick.selected = None;
+                p.actor.inventory.fixture_select(None);
                 true
             }
             Some("death") => {

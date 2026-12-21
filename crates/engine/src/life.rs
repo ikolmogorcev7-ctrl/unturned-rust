@@ -12,7 +12,7 @@ pub use damage::{Bleeding, Cause, Hit, Impact};
 pub use exposure::{Exposure, HeatSource, Temperature, Vision};
 use serde::Serialize;
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize, serde::Deserialize)]
 pub struct Vitals {
     pub health: u8,
     pub food: u8,
@@ -45,7 +45,7 @@ impl Default for Vitals {
 
 /// A change is applied once at the owning gameplay event. An item definition
 /// supplies its own values. Negative health here never starts a new wound.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Effect {
     pub health: i16,
     pub food: i16,
@@ -88,7 +88,7 @@ impl Environment {
     }
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 struct Times {
     food: u64,
     water: u64,
@@ -104,7 +104,7 @@ struct Times {
     suffocate: u64,
 }
 
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Life {
     stats: Vitals,
     pain: Pain,
@@ -117,7 +117,7 @@ pub struct Life {
 
 /// Latest single loss that triggers PlayerLifeUI.onDamaged. A second hit
 /// replaces it. Consumers observe the sequence without mutating simulation.
-#[derive(Clone, Copy, Default, Debug, Eq, PartialEq)]
+#[derive(Clone, Copy, Default, Debug, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Pain {
     pub revision: u64,
     pub loss: u8,
@@ -251,6 +251,43 @@ impl Life {
             .and_then(Hit::landing)
             .and_then(|hit| self.hit(hit))
             .is_some_and(|impact| impact.new_fracture)
+    }
+
+    /// Reject future timestamps before any subtraction in a resumed tick.
+    pub fn valid_at(&self, tick: u64) -> bool {
+        let last = &self.last;
+        let s = &self.stats;
+        self.phase < INPUT_STEP
+            && u128::from(self.frame) * u128::from(INPUT_STEP) + u128::from(self.phase)
+                <= u128::from(tick) * u128::from(NATIVE_STEP)
+            && [
+                s.health,
+                s.food,
+                s.water,
+                s.immunity,
+                s.stamina,
+                s.oxygen,
+                self.pain.loss,
+            ]
+            .into_iter()
+            .all(|n| n <= 100)
+            && [
+                last.food,
+                last.water,
+                last.infection,
+                last.immunity,
+                last.bleed,
+                last.wound,
+                last.fracture,
+                last.heal,
+                last.tire,
+                last.rest,
+                last.breath,
+                last.suffocate,
+            ]
+            .into_iter()
+            .all(|t| t <= self.frame)
+            && self.timers.valid_at(self.frame)
     }
 
     /// Number of completed input periods. Use relative deadlines so that the

@@ -81,12 +81,12 @@ fn board(input: &Value, mut catalog: Catalog) -> Panel {
     p.set_mode(Mode::Inventory);
     p.motion
         .advance(Instant::now() + Duration::from_secs(2), true);
-    p.in_hand = uid(&input["hand"]);
-    p.quick.selected = p.in_hand;
-    p.equip_complete = true;
+    p.actor.inventory.fixture_hand(uid(&input["hand"]));
+    p.actor.inventory.fixture_select(p.held());
+    p.actor.inventory.fixture_mut().equip_complete = true;
     for (key, id) in input["bound"].as_object().unwrap() {
         let index = (key.parse::<usize>().unwrap() + 7) % 10;
-        p.quick.assign(index, uid(id).unwrap());
+        assert!(p.actor.inventory.bind_slot(index, Some(uid(id).unwrap())));
     }
     p
 }
@@ -165,7 +165,7 @@ fn local_carried_exchanges() {
         let status = (
             p.drag.is_some(),
             p.mode == Mode::Closed,
-            p.quick.selected,
+            p.selected(),
             p.sounds.events.len(),
         );
         let want = (
@@ -181,7 +181,7 @@ fn local_carried_exchanges() {
         }
         for (key, binding) in expected["bindings"].as_object().unwrap() {
             let found = p
-                .quick
+                .quick()
                 .bindings()
                 .find_map(|(k, id)| (k == key).then_some(id));
             if found != uid(&binding["afterRefresh"]) {

@@ -125,7 +125,7 @@ fn stale_busy_missing_or_exhausted_does_not_spend() {
     ));
     assert_eq!(command(&mut a, 77, false), Err(Reject::UnknownDefinition));
     assert_eq!(command(&mut a, 12, false), Err(Reject::UnknownItem));
-    a.using = Some(Use::new(
+    a.view.using = Some(Use::new(
         a.state.item(3).unwrap(),
         1,
         60,
@@ -133,8 +133,8 @@ fn stale_busy_missing_or_exhausted_does_not_spend() {
     ));
     assert!(command(&mut a, 11, false).is_err());
     assert_eq!(unchanged, a.state);
-    a.using = None;
-    a.state.next_id = u32::MAX;
+    a.view.using = None;
+    a.view.state.next_id = u32::MAX;
     let before = a.state.clone();
     assert_eq!(command(&mut a, 11, false), Err(Reject::Full));
     assert_eq!(before, a.state);

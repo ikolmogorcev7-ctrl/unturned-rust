@@ -477,7 +477,7 @@ impl Canvas<'_> {
                         hovered: hot == Some(item.id),
                     },
                 );
-                if let Some(hotkey) = p.quick.key(item.id) {
+                if let Some(hotkey) = p.quick().key(item.id) {
                     self.shaded(
                         rect(r.x + r.width - 23. * s, r.y + 2. * s, 20. * s, 14. * s),
                         hotkey,
@@ -579,8 +579,8 @@ impl Dashboard {
                 && p.chat.until.is_none()
                 && p.message.is_none()
                 && p.vitals.is_none()
-                && p.in_hand.is_none()
-                && p.quick.bindings().next().is_none())
+                && p.held().is_none()
+                && p.quick().bindings().next().is_none())
         {
             if self.owns_overlay {
                 menu.invalidate();

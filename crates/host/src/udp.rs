@@ -18,7 +18,21 @@ pub struct Udp {
     handle: Option<JoinHandle<io::Result<()>>>,
 }
 
+use std::sync::{
+    Arc,
+    atomic::{AtomicU64, Ordering::Relaxed},
+};
+#[derive(Default)]
+struct Losses {
+    malformed: AtomicU64,
+    input_full: AtomicU64,
+    publish_busy: AtomicU64,
+    send_loss: AtomicU64,
+    socket_errors: AtomicU64,
+}
+
 pub struct Peer {
+    losses: Arc<Losses>,
     send: Producer<Snapshot>,
     recv: Receiver<Input>,
     stop: Sender<Option<Snapshot>>,
@@ -35,7 +49,21 @@ impl Peer {
         }
     }
     pub fn publish(&self, snapshot: &Snapshot) -> bool {
-        self.send.publish(|slot| slot.clone_from(snapshot))
+        let sent = self.send.publish(|slot| slot.clone_from(snapshot));
+        if !sent {
+            self.losses.publish_busy.fetch_add(1, Relaxed);
+        }
+        sent
+    }
+    pub fn report(&self, seat: usize, inbox: &Inbox) {
+        let s = &self.losses;
+        eprintln!(
+            "{}",
+            serde_json::json!({"event":"udp_input","seat":seat,"reception":inbox.1,
+            "input_overflow":s.input_full.load(Relaxed),"malformed":s.malformed.load(Relaxed),
+            "publish_busy":s.publish_busy.load(Relaxed),"send_loss":s.send_loss.load(Relaxed),
+            "socket_errors":s.socket_errors.load(Relaxed),"on_missing":"neutral"})
+        );
     }
 }
 
@@ -73,13 +101,15 @@ impl Udp {
             let (send, frames) = pair([snapshot.clone(), snapshot.clone()]);
             let (input, recv) = bounded(WINDOW * 2);
             let (stop, shutdown) = bounded(1);
+            let losses = Arc::new(Losses::default());
             peers.push(Peer {
+                losses: losses.clone(),
                 send,
                 recv,
                 stop,
                 local,
             });
-            jobs.push(serve(socket, frames, input, shutdown));
+            jobs.push(serve(socket, frames, input, shutdown, losses));
         }
         let rt = tokio::runtime::Builder::new_current_thread()
             .enable_io()
@@ -152,6 +182,7 @@ async fn serve(
     frames: Consumer<Snapshot>,
     input: Sender<Input>,
     shutdown: Receiver<Option<Snapshot>>,
+    losses: Arc<Losses>,
 ) -> io::Result<()> {
     let socket = tokio::net::UdpSocket::from_std(socket)?;
     let mut incoming = [0; DATAGRAM + 1];
@@ -175,7 +206,9 @@ async fn serve(
                     )
                     .await
                     {
-                        check_send(result)?;
+                        check_send(result, &losses)?;
+                    } else {
+                        losses.send_loss.fetch_add(1, Relaxed);
                     }
                 }
                 return Ok(());
@@ -188,7 +221,11 @@ async fn serve(
             match socket.try_recv(&mut incoming) {
                 Ok(n) => {
                     if let Some(msg) = Input::decode(&incoming[..n]) {
-                        let _ = input.try_send(msg);
+                        if input.try_send(msg).is_err() {
+                            losses.input_full.fetch_add(1, Relaxed);
+                        }
+                    } else {
+                        losses.malformed.fetch_add(1, Relaxed);
                     }
                 }
                 Err(e) if e.kind() == io::ErrorKind::WouldBlock => break,
@@ -198,18 +235,19 @@ async fn serve(
                         io::ErrorKind::ConnectionReset | io::ErrorKind::ConnectionRefused
                     ) || e.raw_os_error() == Some(10040) =>
                 {
+                    losses.socket_errors.fetch_add(1, Relaxed);
                     continue;
                 }
                 Err(e) => return Err(e),
             }
         }
         if let Some(bytes) = frames.latest(|s| State::encode(s, &mut outgoing)) {
-            check_send(socket.try_send(&outgoing[..bytes?]))?;
+            check_send(socket.try_send(&outgoing[..bytes?]), &losses)?;
         }
     }
 }
 
-fn check_send(result: io::Result<usize>) -> io::Result<()> {
+fn check_send(result: io::Result<usize>, losses: &Losses) -> io::Result<()> {
     match result {
         Ok(_) => Ok(()),
         Err(e)
@@ -220,6 +258,7 @@ fn check_send(result: io::Result<usize>) -> io::Result<()> {
                     | io::ErrorKind::ConnectionRefused
             ) =>
         {
+            losses.send_loss.fetch_add(1, Relaxed);
             Ok(())
         }
         Err(e) => Err(e),
@@ -232,6 +271,7 @@ mod tests {
     use native_engine::{life::Life, stance::PlayerStance};
     fn snapshot() -> Snapshot {
         Snapshot {
+            binding: None,
             tick: 42,
             position: [0.; 3],
             velocity: [0.; 3],
@@ -309,7 +349,7 @@ mod tests {
         let mut b = [0; DATAGRAM];
         let n = socket.recv(&mut b).unwrap();
         let v: serde_json::Value = serde_json::from_slice(&b[..n]).unwrap();
-        assert_eq!(v["version"], 1);
+        assert_eq!(v["version"], crate::protocol::VERSION);
         assert_eq!(v["snapshot"]["tick"], 42);
         endpoint.finish().unwrap();
         endpoint.finish().unwrap();

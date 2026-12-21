@@ -281,8 +281,10 @@ impl Ground {
             let spawn = spawn
                 .resolve(&mut rng)
                 .map_err(|why| format!("Invalid spawn {why:?}"))?;
-            let body = bodies
-                .place(&mut panel.actor.state, spawn, *shape)
+            let body = panel
+                .actor
+                .inventory
+                .place_map_item(&mut bodies, spawn, *shape)
                 .map_err(|why| format!("Invalid map body: {why:?}"))?;
             let id = body.id;
             slots.insert(id, render.len());
@@ -396,6 +398,12 @@ impl Dashboard {
         self.active.as_deref()?.0.ground.as_ref()
     }
 
+    pub fn candidates(&self, eye: Vec3) -> impl Iterator<Item = &Body> {
+        self.ground()
+            .into_iter()
+            .flat_map(move |g| g.bodies.candidates(eye))
+    }
+    #[cfg(test)]
     pub fn drops(&self) -> impl Iterator<Item = &Body> {
         self.ground().into_iter().flat_map(|g| g.bodies.values())
     }
@@ -455,7 +463,7 @@ impl Dashboard {
         };
         let event = g
             .bodies
-            .interact(&mut panel.actor, req, feet, ray, trigger, world);
+            .interact(&mut panel.actor.inventory, req, feet, ray, trigger, world);
         panel.present_edit(rev, event, !panel.actor.climbing);
     }
 
@@ -494,7 +502,7 @@ impl Dashboard {
         } else if g.eyes != Some(eyes) {
             let mut seen = BTreeSet::new();
             let mut rays = HashMap::new();
-            for body in g.bodies.values() {
+            for body in g.bodies.candidates(eyes) {
                 if body.nearby(eyes, |from, to| {
                     *rays
                         .entry(to.to_array().map(f32::to_bits))
@@ -505,8 +513,8 @@ impl Dashboard {
             }
             let changed = p
                 .actor
-                .state
-                .refresh_nearby(|id| seen.contains(&id))
+                .inventory
+                .project_nearby(|id| seen.contains(&id))
                 .map_err(|why| format!("Nearby: {why:?}"))?;
             g.eyes = Some(eyes);
             if changed {

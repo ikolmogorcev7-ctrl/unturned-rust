@@ -1,4 +1,5 @@
 @echo off
+rem Historical audio-contacts-d4dad7e example. For the installed build use the local play-tutorial.cmd.
 setlocal
 set "TEMP=D:\UnturnedRust\temp"
 set "TMP=D:\UnturnedRust\temp"

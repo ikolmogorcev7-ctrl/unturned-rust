@@ -9,7 +9,7 @@ pub struct Events {
     pub outcome: Outcome,
 }
 
-#[derive(Default)]
+#[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Buttons {
     held: bool,
     pending: Option<ItemId>,
@@ -21,6 +21,9 @@ pub struct Buttons {
 }
 
 impl Buttons {
+    pub(crate) fn valid_at(&self, tick: u64, life: &Life) -> bool {
+        self.clock.valid_at(tick, life, super::rules::MAX_TICKS)
+    }
     pub fn equip(&mut self, life: &Life, tick: u64, duration: Option<u32>) {
         self.clock.equip(life, tick, duration);
         self.pending = None;
@@ -140,7 +143,7 @@ impl Buttons {
                         }
                     }
                     ItemAction::Consume { .. } if primary => {
-                        actor.using = actor.treatment(life.input_frame(), action);
+                        actor.view.using = actor.treatment(life.input_frame(), action);
                     }
                     _ => {}
                 }

@@ -4,7 +4,7 @@
 //! player at completion, since food and immunity can change while eating.
 use super::{Effect, Life};
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct Consumable {
     pub health: u8,
@@ -61,8 +61,8 @@ impl Life {
 
 /// Stock ItemRefillAsset uses the contents byte, independently of item quality.
 /// A missing drink is distinct from consuming a zero-value drink.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize)]
-#[serde(try_from = "u8")]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Deserialize, serde::Serialize)]
+#[serde(try_from = "u8", into = "u8")]
 #[repr(u8)]
 pub enum WaterKind {
     #[default]
@@ -72,6 +72,11 @@ pub enum WaterKind {
     Dirty = 3,
 }
 
+impl From<WaterKind> for u8 {
+    fn from(w: WaterKind) -> Self {
+        w as u8
+    }
+}
 impl TryFrom<u8> for WaterKind {
     type Error = &'static str;
     fn try_from(value: u8) -> Result<Self, Self::Error> {

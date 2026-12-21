@@ -55,7 +55,8 @@ fn valid_cost(world: &World, map_items: usize, ticks: u64) -> bool {
 }
 impl Journal {
     pub fn new(world: &World, rules: &[u8]) -> io::Result<Self> {
-        let scenario = Scenario::load(rules).map_err(|_| invalid("invalid scenario"))?;
+        let scenario = Scenario::load_detailed(rules)
+            .map_err(|e| invalid(&format!("invalid scenario: {e}")))?;
         validate(world)?;
         Ok(Self {
             schema: SCHEMA,
@@ -126,9 +127,10 @@ impl Journal {
         Ok(format!("{:x}", h.finalize()))
     }
     pub fn submit(self, path: PathBuf, writer: &mut Writer) -> io::Result<()> {
-        writer.job(move || {
+        writer.job(move |slot| {
             let sha256 = self.digest()?;
             save_json(
+                slot,
                 &path,
                 &Archive {
                     journal: self,
@@ -172,7 +174,8 @@ impl Journal {
         if stream.as_ref().map(Stream::digest) != journal.regions {
             return Err(invalid("region manifest mismatch"));
         }
-        let scenario = Scenario::load(rules).map_err(|_| invalid("invalid scenario"))?;
+        let scenario = Scenario::load_detailed(rules)
+            .map_err(|e| invalid(&format!("invalid scenario: {e}")))?;
         journal.map_items = scenario.rules.spawns().unwrap_or_default().len();
         journal.check_horizon(0, false)?;
         let mut session = Session::new(journal.initial.clone(), &scenario)
@@ -182,7 +185,12 @@ impl Journal {
                 let scene = regions::scene(stream.as_mut(), &session, run.command)?;
                 session
                     .step(sim, session.world().tick + 1, run.command, &scene)
-                    .map_err(|_| invalid("invalid replay"))?;
+                    .map_err(|e| {
+                        invalid(&format!(
+                            "invalid replay at tick {}: {e:?}",
+                            session.world().tick + 1
+                        ))
+                    })?;
             }
         }
         Ok((journal, session, stream))
@@ -289,7 +297,23 @@ mod tests {
         assert!(Journal::restore(&path, b"wrong rules", &b).is_err());
         let (_, mut resumed) = Journal::restore(&path, src, &b).unwrap();
         assert_eq!(original.snapshot(), resumed.snapshot());
+        let checkpoint = folder.path().join("v3");
+        crate::session_save::submit(
+            &mut w,
+            checkpoint.clone(),
+            &original,
+            Sha256::digest(src).into(),
+            None,
+        )
+        .unwrap();
+        w.finish().unwrap();
+        let (mut current, _) =
+            crate::session_save::open(Some(&checkpoint), true, src, &b, None).unwrap();
+        assert_eq!(original.snapshot(), current.snapshot());
         for tick in 98..=452 {
+            current
+                .step(&b, tick, Command::default(), &Scene::default())
+                .unwrap();
             original
                 .step(&a, tick, Command::default(), &Scene::default())
                 .unwrap();
@@ -298,13 +322,20 @@ mod tests {
                 .unwrap();
             assert_eq!(original.snapshot(), resumed.snapshot());
             assert_eq!(original.actor().state, resumed.actor().state);
+            assert_eq!(original.snapshot(), current.snapshot());
+            assert_eq!(original.actor().state, current.actor().state);
         }
         assert!(resumed.actor().state.items().is_empty());
         assert_eq!(original.world().checksum(), resumed.world().checksum());
         let mut damaged: Archive = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         damaged.journal.runs[0].count = u32::MAX;
         damaged.sha256 = damaged.journal.digest().unwrap();
-        save_json(&path, &damaged).unwrap();
+        save_json(
+            &mut crate::outputs::Slot::existing(&path).unwrap(),
+            &path,
+            &damaged,
+        )
+        .unwrap();
         assert!(Journal::restore(&path, src, &b).is_err());
     }
     #[test]
@@ -314,7 +345,7 @@ mod tests {
         let sim = Simulator::new(1).unwrap();
         let mut game = Session::new(World::demo(42, 1), &Scenario::load(src).unwrap()).unwrap();
         let mut journal = Journal::new(game.world(), src).unwrap();
-        let id = game.actor().quick.iter().nth(2).unwrap().unwrap();
+        let id = game.actor().quick().iter().nth(2).unwrap().unwrap();
         for tick in 1..=90 {
             let command = Command {
                 control: match tick {
@@ -340,8 +371,8 @@ mod tests {
         journal.submit(path.clone(), &mut writer).unwrap();
         writer.finish().unwrap();
         let (_, restored) = Journal::restore(&path, src, &Simulator::new(4).unwrap()).unwrap();
-        assert_eq!(restored.actor().quick.iter().nth(9), Some(Some(id)));
-        assert_eq!(restored.actor().quick.selected, Some(id));
+        assert_eq!(restored.actor().quick().iter().nth(9), Some(Some(id)));
+        assert_eq!(restored.actor().selected(), Some(id));
         assert_eq!(restored.snapshot().held, Some(id));
         assert_eq!(game.snapshot(), restored.snapshot());
     }
@@ -354,7 +385,7 @@ mod tests {
         let sim = Simulator::new(1).unwrap();
         let mut game = Session::new(World::demo(42, 1), &scenario).unwrap();
         let mut journal = Journal::new(game.world(), src).unwrap();
-        let id = game.actor().quick.iter().nth(2).unwrap().unwrap();
+        let id = game.actor().quick().iter().nth(2).unwrap().unwrap();
         let to = Place {
             page: 2,
             cell: [2, 1],
@@ -378,8 +409,8 @@ mod tests {
         let (_, restored) = Journal::restore(&path, src, &Simulator::new(4).unwrap()).unwrap();
         assert_eq!(game.actor().state, restored.actor().state);
         assert_eq!(restored.actor().state.item(id).unwrap().place, Some(to));
-        assert_eq!(restored.actor().quick.iter().nth(2), Some(None));
-        assert_eq!(restored.actor().quick.selected, None);
+        assert_eq!(restored.actor().quick().iter().nth(2), Some(None));
+        assert_eq!(restored.actor().selected(), None);
         assert_eq!(game.snapshot(), restored.snapshot());
     }
 }

@@ -331,6 +331,7 @@ impl Panel {
         let before = self.state.revision();
         let event = self
             .actor
+            .inventory
             .control_at(
                 revision,
                 Control::Craft {

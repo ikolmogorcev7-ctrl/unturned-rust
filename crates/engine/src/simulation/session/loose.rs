@@ -26,9 +26,9 @@ pub(super) struct Loose {
     pub enabled: bool,
     pub rules: crate::inventory::actor::Rules,
     pub bodies: Dynamics,
-    cursor: ItemId,
-    recent: std::collections::VecDeque<(ItemId, u8)>,
-    changed_id: Option<ItemId>,
+    pub(super) cursor: ItemId,
+    pub(super) recent: std::collections::VecDeque<(ItemId, u8)>,
+    pub(super) changed_id: Option<ItemId>,
     pub ack: Option<(u64, ItemId, bool)>,
 }
 impl Loose {
@@ -44,7 +44,7 @@ impl Loose {
                 .and_then(|r| r.ground)
                 .ok_or(Reject::InvalidData)?
                 .shape()?;
-            bodies.place(&mut actor.state, spawn, shape)?;
+            actor.place_map_item(&mut bodies, spawn, shape)?;
         }
         let mut result = Self {
             enabled,
@@ -103,6 +103,8 @@ impl Loose {
         &self,
         actor: &Actor,
         ack: Option<(u64, ItemId, bool)>,
+        tick: u64,
+        feet: Vec3,
     ) -> Option<GroundSnapshot> {
         if self.bodies.is_empty() && ack.is_none() && self.changed_id.is_none() {
             return None;
@@ -120,10 +122,41 @@ impl Loose {
                 })
             })
         };
+        // Repeat a nearby pose on an otherwise idle change channel.
+        // Never skip the baseline or delay a drop/removal. Per-seat and
+        // independent of how many snapshots are read in this tick.
+        let priority = self.changed_id.or_else(|| {
+            if self.bodies.len() <= 60 || !tick.is_multiple_of(15) {
+                return None;
+            }
+            const COUNT: usize = 8;
+            let mut nearest = [(f32::INFINITY, 0); COUNT];
+            let mut n = 0;
+            for body in self.bodies.candidates(feet) {
+                let distance = body.pivot.distance_squared(feet);
+                if distance > 16. * 16. {
+                    continue;
+                }
+                let key = (distance, body.id);
+                let i = nearest[..n].partition_point(|p| *p < key);
+                if i < COUNT {
+                    nearest.copy_within(i..n.min(COUNT - 1), i + 1);
+                    nearest[i] = key;
+                    n = (n + 1).min(COUNT);
+                }
+            }
+            if n == 0 {
+                return None;
+            }
+            let i = ((tick / 15) % n as u64) as usize;
+            (0..n)
+                .map(|offset| nearest[(i + offset) % n].1)
+                .find(|&id| id != self.cursor)
+        });
         Some(GroundSnapshot {
             count: self.bodies.len(),
             sample: sample(self.cursor),
-            change: self.changed_id.map(|id| (id, sample(id))),
+            change: priority.map(|id| (id, sample(id))),
             last_request: ack,
         })
     }
@@ -165,6 +198,105 @@ mod tests {
             }),
             ..Command::default()
         }
+    }
+    #[test]
+    fn ray_results_are_identical_for_local_and_wire_aim() {
+        let sim = Simulator::new(1).unwrap();
+        for (z, third, wall, expected) in [
+            (-3., false, false, true),
+            (-5., false, false, false),
+            (-5., true, false, true),
+            (-5., true, true, false),
+            (-7., true, false, false),
+        ] {
+            let mut p = profile();
+            let eyes = crate::Player::spawn([0.; 3]).eye_height();
+            let mut drop = p["spawns"][0].clone();
+            // The initial fall starts 0.75 m above the spawn anchor.
+            drop["position"] = json!([0., eyes - 0.75, z]);
+            p["spawns"] = json!([drop]);
+            p["catalog"][0]["ground"]["center"] = json!([0., 0., 0.]);
+            let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+            let mut world = World::demo(42, 0);
+            world.obstacles.clear();
+            if wall {
+                world.obstacles.push(Aabb {
+                    min: [-1., 0., -2.],
+                    max: [1., 4., -1.],
+                })
+            }
+            let mut g = Session::new(world, &sc).unwrap();
+            let ray =
+                crate::ground::InteractionRay::from_player(&g.player, glam::Vec3::NEG_Z, third);
+            let scene = crate::ground::DropWorld {
+                boxes: &g.world.obstacles,
+                ..Default::default()
+            };
+            let local = ray.item(g.loose.bodies.candidates(ray.eye), None, |a, b| {
+                scene.visible(a, b)
+            });
+            let id = g.snapshot().ground.unwrap().sample.unwrap().id;
+            assert_eq!(
+                local,
+                expected.then_some(id),
+                "z={z} third={third} wall={wall}"
+            );
+            let pick = Command {
+                third_person: third,
+                ..cmd(id, g.snapshot().revision, GroundAction::Pick)
+            };
+            let accepted = g
+                .step(&sim, 1, pick, &Scene::default())
+                .unwrap()
+                .inventory
+                .unwrap()
+                .is_ok();
+            assert_eq!(accepted, expected);
+        }
+    }
+
+    #[test]
+    fn priority_pose_does_not_starve_baseline_or_displace_real_changes() {
+        let mut p = profile();
+        let mut far = p["spawns"][0].clone();
+        far["position"] = json!([100., 0., 0.]);
+        let mut many = vec![far; 992];
+        for i in 0..8 {
+            let mut item = p["spawns"][0].clone();
+            item["position"] = json!([0., 0., -(9 - i)]);
+            many.push(item);
+        }
+        p["spawns"] = json!(many);
+        let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+        let mut g = Session::new(World::demo(42, 0), &sc).unwrap();
+        let mut seen = std::collections::BTreeSet::new();
+        let mut earliest = None;
+        let mut near = std::collections::BTreeSet::new();
+        for t in 0..2000 {
+            g.world.tick = t;
+            let burst = g.snapshot().ground.unwrap();
+            if t % 1000 != 0 || t >= 1000 {
+                seen.insert(burst.sample.unwrap().id);
+                if let Some((id, Some(_))) = burst.change
+                    && id > 992
+                {
+                    if t <= 240 {
+                        near.insert(id);
+                    }
+                    earliest.get_or_insert(t);
+                }
+            }
+            if t == 29 {
+                g.loose.changed(2);
+            }
+            if t == 30 {
+                assert_eq!(burst.change.unwrap().0, 2);
+            }
+            g.loose.advance();
+        }
+        assert_eq!(earliest, Some(15));
+        assert_eq!(near.len(), 8);
+        assert_eq!(seen.len(), 1000);
     }
     #[test]
     fn visibility_identity_and_revision_are_owned_by_the_tick() {

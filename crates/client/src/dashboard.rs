@@ -16,6 +16,7 @@ mod portrait;
 pub(crate) use portrait::icon_probe;
 mod quality;
 mod refill;
+#[cfg(test)]
 pub(crate) use refill::Aim;
 mod sounds;
 mod typeface;
@@ -370,11 +371,6 @@ impl std::ops::Deref for Panel {
         &self.actor
     }
 }
-impl std::ops::DerefMut for Panel {
-    fn deref_mut(&mut self) -> &mut Actor {
-        &mut self.actor
-    }
-}
 impl Panel {
     #[cfg(test)]
     fn new(state: Inventory, catalog: Catalog) -> Self {
@@ -522,14 +518,14 @@ impl Panel {
         self.set_mode(Mode::Closed);
     }
     fn set_climbing(&mut self, climbing: bool) {
-        self.dirty |= self.actor.set_climbing(climbing);
+        self.dirty |= self.actor.inventory.set_climbing(climbing);
     }
 
     fn apply(&mut self, revision: u64, action: Action) {
         self.commit_action(revision, action, !self.climbing);
     }
     fn commit_action(&mut self, revision: u64, action: Action, can_draw: bool) {
-        let event = self.actor.apply(revision, action, can_draw);
+        let event = self.actor.inventory.apply(revision, action, can_draw);
         self.present_edit(revision, event, can_draw);
     }
     fn present_edit(
@@ -604,7 +600,7 @@ impl Panel {
         self.show_message(MessageScope::Inventory, "Missing Space", now);
     }
     fn held_fill(&self) -> Option<(&str, u8)> {
-        let item = self.state.item(self.in_hand?)?;
+        let item = self.state.item(self.held()?)?;
         let label = self.catalog[&item.kind].details.fill_label.as_deref()?;
         Some((label, item.fill_percent))
     }
@@ -613,17 +609,17 @@ impl Panel {
     // Inventory revisions can refresh the loadout without another equip.
     #[cfg(test)]
     fn commit_selection(&mut self, now: Instant) {
-        let changed = self.actor.commit_selection();
+        let changed = self.actor.inventory.fixture_commit();
         self.show_selection(now, changed);
     }
 
     fn show_selection(&mut self, now: Instant, changed: bool) {
         if changed {
-            if let Some(item) = self.in_hand.and_then(|id| self.state.item(id)) {
+            if let Some(item) = self.held().and_then(|id| self.state.item(id)) {
                 self.sounds.queue(item.kind, Cue::Equip);
             }
             self.dismiss_message(MessageScope::Equipment);
-            if let Some(item) = self.in_hand.and_then(|id| self.state.item(id))
+            if let Some(item) = self.held().and_then(|id| self.state.item(id))
                 && self.flask_equipped()
             {
                 self.show_message(MessageScope::Equipment, refill::label(item.water), now);
@@ -823,8 +819,12 @@ impl Dashboard {
                 MAX_RULES_BYTES,
                 Some(parse_generation(&pin)?),
             )?;
-            let scenario =
-                Scenario::load(&bytes).map_err(|err| format!("Invalid gameplay rules {err:?}"))?;
+            let scenario = Scenario::load_detailed(&bytes).map_err(|err| {
+                format!(
+                    "Invalid gameplay rules {} ({pin}): {err}",
+                    path.with_file_name("rules.json").display()
+                )
+            })?;
             let actor = scenario
                 .spawn()
                 .map_err(|e| format!("Invalid start {e:?}"))?;
@@ -838,7 +838,7 @@ impl Dashboard {
                             && r.ground.is_some() == ground.is_some()
                     })
                 })
-                || !actor.quick.iter().skip(2).eq(shortcuts)
+                || !actor.quick().iter().skip(2).eq(shortcuts)
             {
                 return Err("Gameplay and presentation profiles disagree".into());
             }
@@ -969,18 +969,18 @@ impl Dashboard {
         }
         if !standalone {
             panel.actor = Actor::new(
-                panel.actor.inventory.state,
+                panel.actor.inventory.into_state(),
                 legacy_rules(&panel.catalog, &equip_ticks)?,
             )
             .into();
         }
         for (i, key) in shortcuts.into_iter().enumerate() {
             if let Some(id) = key {
-                if !panel.bindable(id) || (!standalone && panel.quick.key(id).is_some()) {
+                if !panel.bindable(id) || (!standalone && panel.quick().key(id).is_some()) {
                     return Err("Invalid initial shortcut".into());
                 }
                 if !standalone {
-                    panel.quick.assign(i, id);
+                    panel.actor.inventory.bind_slot(i, Some(id));
                 }
             }
         }
@@ -1052,7 +1052,7 @@ impl Dashboard {
             let sample = InspectSample {
                 tick,
                 revision: p.actor.state.revision(),
-                selected: p.actor.quick.selected,
+                selected: p.actor.selected(),
                 availability: preview.inspect_availability(),
             };
             if self.inspect_tick.as_ref() != Some(&sample) {
@@ -1074,7 +1074,7 @@ impl Dashboard {
 
     pub fn catalog_probe(&mut self, tick: u64) -> Result<(), Box<dyn std::error::Error>> {
         let p = &mut self.active.as_deref_mut().ok_or("Missing smoke catalog")?.0;
-        if tick == 0 && !p.actor.choose_slot(2) {
+        if tick == 0 && !p.actor.inventory.choose_slot(2) {
             return Err("Missing smoke shortcut".into());
         }
         match tick % 480 {

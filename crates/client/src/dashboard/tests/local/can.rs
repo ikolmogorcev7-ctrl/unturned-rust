@@ -28,7 +28,7 @@ fn local_can_uses_hand_clock_then_consumes_once() {
             .unwrap();
         assert_eq!(item.quality, 100);
         p.set_mode(Mode::Closed);
-        p.quick.selected = Some(item.id);
+        p.actor.inventory.fixture_select(Some(item.id));
         d.sync_equipment(&mut preview, 0, &life).unwrap();
         preview.wait_for_held_probe();
         assert_eq!(preview.equip_duration(), Some(30));
@@ -107,7 +107,7 @@ fn local_can_only_starts_from_a_gameplay_press() {
             .unwrap()
             .id;
         p.set_mode(Mode::Closed);
-        p.quick.selected = Some(id);
+        p.actor.inventory.fixture_select(Some(id));
         d.sync_equipment(&mut preview, 0, &life).unwrap();
         for tick in 1..=380 {
             life.begin_tick(Default::default(), Default::default());
@@ -249,7 +249,7 @@ fn local_busy_can_allows_moving_water_during_use() {
         });
         let rev = p.state.revision();
         p.set_mode(Mode::Closed);
-        p.quick.selected = Some(can.id);
+        p.actor.inventory.fixture_select(Some(can.id));
         d.sync_equipment(&mut preview, 0, &life).unwrap();
         d.primary_button(true, &life);
         for tick in 1..=380 {
@@ -297,7 +297,7 @@ fn local_busy_can_allows_moving_water_during_use() {
         let p = &d.active.as_deref().unwrap().0;
         assert_eq!(p.state.revision(), rev + 2);
         assert_eq!(p.state.item(water.id).unwrap().place.unwrap().cell, [2, 0]);
-        assert_eq!(p.quick.selected, None);
+        assert_eq!(p.selected(), None);
     }
 }
 
@@ -311,7 +311,7 @@ fn local_steam_use_tracks_the_hand_and_stops_before_warmth_expires() {
     let id = p.state.items().iter().find(|e| e.kind == 1931).unwrap().id;
     let mut life = Life::default();
     p.set_mode(Mode::Closed);
-    p.quick.selected = Some(id);
+    p.actor.inventory.fixture_select(Some(id));
     d.sync_equipment(&mut preview, 0, &life).unwrap();
     preview.wait_for_held_probe();
     d.primary_button(true, &life);
