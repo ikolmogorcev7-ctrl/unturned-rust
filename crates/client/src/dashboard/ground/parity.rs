@@ -1,0 +1,266 @@
+//! Exercise the actual offline input and presentation adapters beside a
+//! separate host Session. The two worlds share no actors, bodies or RNGs.
+use super::*;
+use native_engine::{
+    Player, Simulator, World,
+    ladder::LadderInput,
+    life::{Life, WaterKind},
+    simulation::{Command, PlayerTick, Scene, Session, SessionSave},
+};
+use serde_json::json;
+
+fn setup(seed: u64, water: Option<u8>) -> (Scenario, Panel, Session) {
+    let eyes = Player::spawn([0.; 3]).eye_height();
+    let mut profile = json!({
+        "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,3]},
+        "catalog":[{"definition":{"id":22,"size":[1,1],"flask":{"clean_water":35}},
+            "usable":true,"equip_ticks":28,"action":{"flask":{"drink":138,"transfer":78}},
+            "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.,0.],"pivot":[0.,0.,0.],"height":0.18}}],
+        "loot_seed":seed,
+        "shortcuts":[null,null,null,null,null,null,null,null],"items":[],
+        "spawns":[{"kind":22,"fill_percent":37,"yaw":0.0,"position":[0.,eyes - 0.75,-2.]}]
+    });
+    if let Some(water) = water {
+        profile["spawns"] = json!([]);
+        profile["items"] = json!([{"id":1,"kind":22,"water":water,"quality":73,"fill_percent":37,
+            "place":{"page":2,"cell":[0,0]}}]);
+    }
+    let scenario = Scenario::load_detailed(&serde_json::to_vec(&profile).unwrap()).unwrap();
+    let mut world = World::demo(42, 0);
+    world.obstacles.clear();
+    let host = Session::new(world, &scenario).unwrap();
+    let mut panel = Panel::with_actor(
+        scenario.spawn().unwrap(),
+        crate::dashboard::tests::panel().catalog,
+    );
+    panel.layout = Layout::new([1280, 720], 1., &panel.state);
+    let rules = panel.actor.rules().clone();
+    let shape = rules.get(22).unwrap().ground.unwrap().shape().unwrap();
+    let mut bodies = ItemSession::default();
+    let mut rng = quality::stream(rules.loot_seed());
+    for spawn in rules.spawns().unwrap() {
+        bodies
+            .place(&mut panel.actor.inventory, *spawn, shape, &mut rng)
+            .unwrap();
+    }
+    panel.ground = Some(Ground {
+        models: None,
+        scene: String::new(),
+        waters: vec![],
+        shapes: BTreeMap::from([(22, shape)]),
+        bodies,
+        slots: HashMap::new(),
+        render: vec![],
+        window: Default::default(),
+        ground_revision: None,
+        eyes: None,
+    });
+    sync(&mut panel);
+    (scenario, panel, host)
+}
+
+fn sync(panel: &mut Panel) {
+    let world = DropWorld::default();
+    panel
+        .sync_ground(
+            Vec3::ZERO,
+            Vec3::Y * Player::spawn([0.; 3]).eye_height(),
+            0.,
+            |a, b, r| world.settle(a, b, r),
+            |a, b| world.visible(a, b),
+        )
+        .unwrap();
+}
+
+fn compare(panel: &Panel, host: &Session) {
+    let snap = host.snapshot();
+    let g = panel.ground.as_ref().unwrap();
+    assert_eq!(snap.revision, panel.state.gameplay_revision());
+    assert_eq!(snap.held, panel.actor.held());
+    assert_eq!(host.actor().selected(), panel.actor.selected());
+    assert_eq!(g.bodies.len(), g.render.len());
+    assert_eq!(g.bodies.len(), snap.ground.as_ref().map_or(0, |s| s.count));
+    if let Some(sample) = snap.ground.and_then(|s| s.sample) {
+        let item = panel.state.ground_item(sample.id).unwrap();
+        let body = g.bodies.get(sample.id).unwrap();
+        assert_eq!(
+            (
+                item.id,
+                item.kind,
+                item.quality,
+                item.fill_percent,
+                item.water
+            ),
+            (
+                sample.id,
+                sample.kind,
+                sample.quality,
+                sample.fill_percent,
+                sample.water
+            )
+        );
+        assert_eq!(body.base.to_array(), sample.base);
+        assert_eq!(body.rotation.to_array(), sample.rotation);
+        assert_eq!(g.render[0].position, sample.base);
+        assert_eq!(g.render[0].rotation, body.rotation);
+        assert_eq!(g.render[0].id, item.id);
+    } else {
+        assert!(g.bodies.is_empty());
+        assert_eq!(panel.state.item(1), host.actor().state.item(1));
+        assert!(panel.state.item(1).is_some());
+    }
+}
+
+#[test]
+fn offline_and_host_match_every_tick_including_rejection_and_resume() {
+    let sim = Simulator::new(2).unwrap();
+    for (seed, water) in [
+        (7, None),
+        (83, None),
+        (7, Some(0)),
+        (7, Some(1)),
+        (7, Some(2)),
+        (7, Some(3)),
+    ] {
+        let (sc, mut p, mut host) = setup(seed, water);
+        let mut player = Player::spawn([0.; 3]);
+        let mut life = Life::default();
+        let mut gestures = Default::default();
+        let world = DropWorld::default();
+        compare(&p, &host);
+        let initial = p.state.item(1).or_else(|| p.state.ground_item(1)).unwrap();
+        assert_eq!(initial.fill_percent, 37);
+        assert_eq!(u8::from(initial.water), water.unwrap_or(0));
+        for tick in 1..=360 {
+            let revision = host.snapshot().revision;
+            let mut cmd = Command::default();
+            let request = |action| {
+                Some(GroundRequest {
+                    revision,
+                    id: 1,
+                    action,
+                })
+            };
+            let mut dir = Vec3::NEG_Z;
+            match tick {
+                1 | 2 if water.is_none() => {
+                    // Same ID and revision. First face away, then face the object.
+                    if tick == 1 {
+                        dir = Vec3::X;
+                        cmd.yaw = 9000;
+                    }
+                    cmd.ground = request(GroundAction::Pick);
+                    let ray = InteractionRay::from_player(&player, dir, false);
+                    p.pick_at_tick(
+                        p.state.ground_item(1).unwrap(),
+                        Vec3::ZERO,
+                        ray,
+                        None,
+                        world,
+                    );
+                }
+                3 => {
+                    let action = Action::Move(
+                        1,
+                        Place {
+                            page: 2,
+                            cell: [3, 1],
+                            turn: 0,
+                        },
+                    );
+                    cmd.inventory = Some(Edit { revision, action });
+                    p.commit_drag(Edit {
+                        revision: p.state.revision(),
+                        action,
+                    });
+                }
+                4 | 182 => {
+                    cmd.ground = request(GroundAction::Drop);
+                    p.apply(p.state.revision(), p.quick_transfer(1));
+                }
+                181 => {
+                    p.set_mode(Mode::Inventory);
+                    sync(&mut p);
+                    assert_eq!(p.ground.as_ref().unwrap().bodies.awake(), 0);
+                    cmd.ground = request(GroundAction::Nearby);
+                    p.check_action(1);
+                }
+                _ => {}
+            }
+            let event = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+            p.actor.sample_buttons(false, false, &life);
+            PlayerTick {
+                tick,
+                input: Default::default(),
+                desired: cmd.stance,
+                ladder: LadderInput {
+                    view_forward: [dir.x, dir.z],
+                    forward: 0.,
+                },
+                direction: dir,
+                world,
+                sight: world,
+                ladders: &[],
+                attached: false,
+                regions: false,
+            }
+            .simulate(
+                &mut player,
+                &mut life,
+                &mut gestures,
+                Some(p.actor.hands(&[], true)),
+            );
+            p.ground
+                .as_mut()
+                .unwrap()
+                .advance(Some(&sim), world, Vec3::ZERO);
+            sync(&mut p);
+            sync(&mut p); // second presentation must never emit a second cue
+            compare(&p, &host);
+            let pickup = (tick == 2 && water.is_none()) || tick == 181;
+            let released = tick == 4 || tick == 182;
+            if tick == 1 && water.is_none() {
+                assert!(matches!(event.inventory, Some(Err(Reject::InvalidData))));
+                assert_eq!(p.notice, Some(reason(Reject::InvalidData)));
+            } else if pickup || released || tick == 3 {
+                assert_eq!(event.inventory.unwrap().unwrap().id, 1);
+                assert!(p.notice.is_none());
+            }
+            assert_eq!(std::mem::take(&mut p.pickup_gesture), pickup);
+            assert_eq!(event.pickup.is_some(), pickup);
+            let cue = event
+                .pickup
+                .map(|e| {
+                    assert_eq!((e.id, e.kind, e.gesture), (1, 22, true));
+                    e.anchor
+                })
+                .or_else(|| {
+                    released.then(|| p.ground.as_ref().unwrap().bodies.get(1).unwrap().anchor)
+                });
+            let expected: Vec<_> = cue
+                .into_iter()
+                .map(|anchor| ItemEvent {
+                    kind: 22,
+                    cue: Cue::World(anchor),
+                })
+                .collect();
+            assert_eq!(std::mem::take(&mut p.sounds.events), expected);
+            if tick == 20 || tick == 180 {
+                let v3 = serde_json::to_vec(&host.freeze()).unwrap();
+                host = serde_json::from_slice::<SessionSave>(&v3)
+                    .unwrap()
+                    .restore(&sc)
+                    .unwrap();
+                compare(&p, &host);
+            }
+        }
+        let item = p.state.ground_item(1).unwrap();
+        assert_eq!(
+            (item.kind, item.quality, item.fill_percent, item.water),
+            (initial.kind, initial.quality, 37, initial.water)
+        );
+        if water.is_none() {
+            assert_eq!(item.water, WaterKind::Empty);
+        }
+    }
+}

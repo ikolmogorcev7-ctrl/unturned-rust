@@ -1,5 +1,5 @@
 //! Presentation and queued requests only. Stock and final choices belong to Actor.
-use super::{Cue, Dashboard, DefinitionId, Mode, Panel, Rect, layout};
+use super::{Cue, Dashboard, DefinitionId, ItemCommand, Mode, Panel, Rect, layout};
 use native_engine::inventory::actor::{Control, Offer, Operation, Recipe};
 
 use std::{
@@ -329,18 +329,14 @@ impl Panel {
             return;
         }
         let before = self.state.revision();
-        let event = self
-            .actor
-            .inventory
-            .control_at(
-                revision,
-                Control::Craft {
-                    product: r.product,
-                    all,
-                },
-            )
-            .edit;
-        if matches!(event, Some(Ok(_))) {
+        let event = self.item_command(ItemCommand::Control(
+            revision,
+            Control::Craft {
+                product: r.product,
+                all,
+            },
+        ));
+        if matches!(event.response.edit, Some(Ok(_))) {
             self.sounds.queue(
                 r.product,
                 match r.operation {
@@ -355,7 +351,7 @@ impl Panel {
                 self.context = None;
             }
         }
-        self.present_edit(before, event, false);
+        self.present_edit(before, event);
         self.refresh_recipes();
     }
 }

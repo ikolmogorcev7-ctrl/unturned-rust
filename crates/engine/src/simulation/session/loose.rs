@@ -1,7 +1,7 @@
 //! Numeric, replayable map drops. One rotating record per snapshot keeps
 //! packet size independent of map size, including while many bodies fall.
+use super::items::ItemSession;
 use super::{Actor, DropWorld, ItemId, Reject, Vec3};
-use crate::ground::{Dynamics, Release};
 use serde::Serialize;
 
 #[derive(Clone, Debug, Serialize, PartialEq)]
@@ -76,7 +76,7 @@ impl Changes {
 pub(super) struct Loose {
     pub enabled: bool,
     pub rules: crate::inventory::actor::Rules,
-    pub bodies: Dynamics,
+    pub bodies: ItemSession,
     pub(super) cursor: ItemId,
     pub(super) recent: Changes,
     pub(super) changed_id: Option<ItemId>,
@@ -85,7 +85,7 @@ pub(super) struct Loose {
 impl Loose {
     pub fn empty(actor: &Actor) -> Self {
         Self {
-            bodies: Dynamics::standalone(),
+            bodies: ItemSession::default(),
             enabled: actor.rules().physical_ground(),
             rules: actor.rules().clone(),
             cursor: 0,
@@ -104,16 +104,15 @@ impl Loose {
         let rules = &self.rules;
         let mut rng = crate::random::Rng::new(rules.loot_seed().unwrap_or_default());
         for &entry in rules.spawns().unwrap_or_default() {
-            let spawn = entry.resolve(&mut rng)?;
             let shape = rules
-                .get(spawn.kind)
+                .get(entry.kind)
                 .and_then(|r| r.ground)
                 .ok_or(Reject::InvalidData)?
                 .shape()?;
-            actor.place_map_item(&mut self.bodies, spawn, shape)?;
+            self.bodies.place(actor, entry, shape, &mut rng)?;
         }
         if self.enabled {
-            self.sync(actor, feet, 0., None, world)?;
+            self.sync(actor, feet, 0., world)?;
         }
         self.advance();
         Ok(())
@@ -123,16 +122,12 @@ impl Loose {
         actor: &Actor,
         feet: Vec3,
         yaw: f32,
-        manual: Option<ItemId>,
         world: DropWorld<'_>,
     ) -> Result<(), Reject> {
         self.bodies.reconcile(
             &actor.state,
-            Release {
-                feet,
-                yaw,
-                manual: &|id| manual == Some(id),
-            },
+            feet,
+            yaw,
             |id| actor.rules().get(id)?.ground?.shape().ok(),
             |a, b, r| world.settle(a, b, r),
             |_, _, _| {},
@@ -264,6 +259,66 @@ mod tests {
             ..Command::default()
         }
     }
+    #[test]
+    fn commits_do_not_depend_on_consuming_the_presentation_receipt() {
+        use crate::simulation::{ItemCommand, ItemView};
+        let mut game = session();
+        let id = 1;
+        let feet = Vec3::ZERO;
+        let sight = DropWorld::default();
+        let before = *game.loose.bodies.get(id).unwrap();
+        let revision = game.actor.state.gameplay_revision();
+        let take = |revision| {
+            ItemCommand::Ground(
+                GroundRequest {
+                    id,
+                    revision,
+                    action: GroundAction::Nearby,
+                },
+                Some(ItemView {
+                    feet,
+                    ray: crate::ground::InteractionRay::from_player(
+                        &game.player,
+                        Vec3::NEG_Z,
+                        false,
+                    ),
+                    trigger: None,
+                    sight,
+                }),
+            )
+        };
+        let mut run = |cmd| game.actor.item_command(Some(&mut game.loose.bodies), cmd);
+        let refused = run(take(revision + 1));
+        assert!(matches!(refused.response.edit, Some(Err(Reject::Stale))));
+        assert!(refused.pickup.is_none());
+        let accepted = run(take(revision));
+        assert_eq!(accepted.pickup.unwrap().anchor, before.anchor);
+        let retry = run(take(revision));
+        assert!(matches!(retry.response.edit, Some(Err(Reject::Stale))));
+        assert!(retry.pickup.is_none());
+        assert!(game.loose.bodies.get(id).is_none());
+        assert!(game.actor.state.item(id).is_some());
+        // Ignore the drop receipt completely, as a headless client may do.
+        let release = GroundRequest {
+            revision: game.actor.state.gameplay_revision(),
+            id,
+            action: GroundAction::Drop,
+        };
+        game.actor.item_command(
+            Some(&mut game.loose.bodies),
+            ItemCommand::Ground(release, None),
+        );
+        game.loose.sync(&game.actor, feet, 0., sight).unwrap();
+        let dropped = *game.loose.bodies.get(id).unwrap();
+        assert_eq!(game.loose.bodies.len(), 2);
+        let (offset, _) =
+            crate::ground::scatter(id, game.actor.state.gameplay_revision(), 0., false);
+        assert_eq!(dropped.anchor, sight.settle(feet, offset, 0.18));
+        assert_eq!(game.actor.state.ground_item(id).unwrap().quality, 47);
+        game.loose.sync(&game.actor, Vec3::X, 1., sight).unwrap();
+        assert_eq!(game.loose.bodies.get(id).unwrap().anchor, dropped.anchor);
+    }
+
     #[test]
     fn regional_edge_drop_and_older_escaped_flight_keep_the_same_pickable_item() {
         let sim = Simulator::new(1).unwrap();

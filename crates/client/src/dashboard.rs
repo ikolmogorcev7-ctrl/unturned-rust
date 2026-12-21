@@ -32,10 +32,13 @@ use crate::{
 };
 use details::Shortcuts;
 use layout::Layout;
-use native_engine::inventory::actor::{Actor, ItemAction, MAX_RULES_BYTES, Rule, Rules, Scenario};
+use native_engine::inventory::actor::{
+    Actor, Edit, ItemAction, MAX_RULES_BYTES, Rule, Rules, Scenario,
+};
 use native_engine::inventory::{
     Action, Definition, DefinitionId, Grid, Inventory, Item, ItemId, Place, Reject, Size,
 };
+use native_engine::simulation::{ItemCommand, ItemEvents};
 use serde::Deserialize;
 use std::{
     collections::BTreeMap,
@@ -540,41 +543,28 @@ impl Panel {
         self.commit_action(revision, action, !self.climbing);
     }
     fn commit_action(&mut self, revision: u64, action: Action, can_draw: bool) {
-        let event = self.actor.inventory.apply(revision, action, can_draw);
-        self.present_edit(revision, event, can_draw);
+        let event = self.item_command(ItemCommand::Projected(Edit { revision, action }, can_draw));
+        self.present_edit(revision, event);
     }
-    fn present_edit(
-        &mut self,
-        revision: u64,
-        event: Option<Result<native_engine::inventory::actor::MoveResult, Reject>>,
-        can_draw: bool,
-    ) {
-        let Some(result) = event else {
+    fn item_command(&mut self, cmd: ItemCommand<'_>) -> ItemEvents {
+        self.actor
+            .item_command(self.ground.as_mut().map(|g| &mut g.bodies), cmd)
+    }
+    fn present_edit(&mut self, revision: u64, event: ItemEvents) {
+        let Some(result) = event.response.edit else {
             return;
         };
         self.notice = match result {
             Ok(moved) => {
-                let id = moved.id;
                 if revision != self.state.revision()
-                    && let Some(item) = self.state.item(id)
+                    && let Some(item) = self.state.item(moved.id)
+                    && item.place.is_none()
                 {
-                    if item.place.is_none() {
-                        self.sounds.queue(item.kind, Cue::Wear);
-                    } else if moved.sent_to_ground
-                        && let Some(g) = self.ground.as_mut()
-                    {
-                        g.manual.insert(id);
-                    }
+                    self.sounds.queue(item.kind, Cue::Wear);
                 }
-                if moved.picked_up
-                    && let Some(g) = self.ground.as_mut()
-                {
-                    if let Some(body) = g.bodies.remove(id)
-                        && let Some(item) = self.actor.state.item(id)
-                    {
-                        self.sounds.queue(item.kind, Cue::World(body.anchor));
-                    }
-                    self.pickup_gesture = can_draw;
+                if let Some(pickup) = event.pickup {
+                    self.sounds.queue(pickup.kind, Cue::World(pickup.anchor));
+                    self.pickup_gesture = pickup.gesture;
                 }
                 None
             }

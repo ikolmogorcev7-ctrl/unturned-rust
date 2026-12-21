@@ -4,9 +4,9 @@ use super::*;
 use crate::renderer::{GroundItem, GroundModels, GroundShape};
 use glam::Vec3;
 use native_engine::ground::{
-    Body, DropWorld, Dynamics, GroundAction, GroundRequest, InteractionRay, LooseSpawn, Release,
-    Shape,
+    Body, DropWorld, GroundAction, GroundRequest, InteractionRay, LooseSpawn, Shape,
 };
+use native_engine::simulation::{ItemSession, ItemView};
 use std::collections::{BTreeSet, HashMap};
 
 use crate::renderer::ground::GroundWindow;
@@ -155,15 +155,12 @@ pub(super) struct Ground {
     scene: String,
     pub(super) waters: Vec<refill::WaterVolume>,
     pub(super) shapes: BTreeMap<DefinitionId, Shape>,
-    pub bodies: Dynamics,
+    pub bodies: ItemSession,
     slots: HashMap<ItemId, usize>,
     pub render: Vec<GroundItem>,
     window: GroundWindow,
     ground_revision: Option<u64>,
     eyes: Option<Vec3>,
-    // Explicit releases use the forward footprint and a world cue. Automatic
-    // overflow (including displaced clothing contents) scatters silently.
-    pub manual: BTreeSet<ItemId>,
 }
 
 impl Ground {
@@ -244,7 +241,7 @@ impl Ground {
         require_colliders(panel.catalog.keys().copied(), &shapes)?;
         let mut rng = quality::stream(seed);
         let mut render = Vec::new();
-        let mut bodies = Dynamics::default();
+        let mut bodies = ItemSession::default();
         let mut slots = HashMap::new();
         let rules = panel.actor.rules().clone();
         if rules.waters().is_some_and(|w| w != map.waters) {
@@ -281,13 +278,8 @@ impl Ground {
                 return Err("Mismatched physical spawn".into());
             }
             matched += 1;
-            let spawn = spawn
-                .resolve(&mut rng)
-                .map_err(|why| format!("Invalid spawn {why:?}"))?;
-            let body = panel
-                .actor
-                .inventory
-                .place_map_item(&mut bodies, spawn, *shape)
+            let body = bodies
+                .place(&mut panel.actor.inventory, spawn, *shape, &mut rng)
                 .map_err(|why| format!("Invalid map body: {why:?}"))?;
             let id = body.id;
             slots.insert(id, render.len());
@@ -309,8 +301,25 @@ impl Ground {
             slots,
             ground_revision: None,
             eyes: None,
-            manual: BTreeSet::new(),
         })
+    }
+
+    fn advance(
+        &mut self,
+        sim: Option<&native_engine::Simulator>,
+        world: DropWorld<'_>,
+        focus: Vec3,
+    ) {
+        if self.bodies.step(sim, world, focus, |body| {
+            let index = self.slots[&body.id];
+            let slot = &mut self.render[index];
+            let next = instance(slot.kind, body);
+            self.window.moved(index, slot, &next);
+            *slot = next;
+        }) != 0
+        {
+            self.eyes = None;
+        }
     }
 
     fn reconcile(
@@ -326,11 +335,8 @@ impl Ground {
         self.bodies
             .reconcile(
                 state,
-                Release {
-                    feet,
-                    yaw,
-                    manual: &|id| self.manual.contains(&id),
-                },
+                feet,
+                yaw,
                 |id| self.shapes.get(&id).copied(),
                 support,
                 |item, body, cue| {
@@ -343,7 +349,6 @@ impl Ground {
             )
             .map_err(|why| format!("Invalid released body: {why:?}"))?;
         self.window.rebuild(&self.render);
-        self.manual.clear();
         self.eyes = None;
         Ok(())
     }
@@ -378,16 +383,7 @@ impl Dashboard {
         else {
             return;
         };
-        if g.bodies.step(sim, world, focus, |body| {
-            let index = g.slots[&body.id];
-            let slot = &mut g.render[index];
-            let next = instance(slot.kind, body);
-            g.window.moved(index, slot, &next);
-            *slot = next;
-        }) != 0
-        {
-            g.eyes = None;
-        }
+        g.advance(sim, world, focus);
     }
 
     pub fn verify_map(&self, scene: Option<&[u8]>) -> Result<()> {
@@ -470,28 +466,13 @@ impl Dashboard {
         let Some((panel, _)) = self.active.as_deref_mut() else {
             return;
         };
-        let Some(g) = panel.ground.as_ref() else {
-            return;
-        };
-        if panel.actor.state.ground_item(item.id) != Some(item) {
-            return;
-        }
-        let rev = panel.actor.state.revision();
-        let req = GroundRequest {
-            revision: panel.actor.state.gameplay_revision(),
-            id: item.id,
-            action: GroundAction::Pick,
-        };
-        let event = g
-            .bodies
-            .interact(&mut panel.actor.inventory, req, feet, ray, trigger, world);
-        panel.present_edit(rev, event, !panel.actor.climbing);
+        panel.pick_at_tick(item, feet, ray, trigger, world);
     }
 
     #[cfg(test)]
     pub fn pickup(&mut self, id: ItemId, can_draw: bool) {
         if let Some((p, _)) = self.active.as_deref_mut() {
-            p.commit_action(p.actor.state.revision(), Action::Pickup(id), can_draw);
+            p.commit_action(p.state.revision(), Action::Pickup(id), can_draw);
         }
     }
 
@@ -508,18 +489,60 @@ impl Dashboard {
             return Ok(());
         };
         p.set_climbing(climbing);
-        let Some(g) = p.ground.as_mut() else {
+        p.sync_ground(feet, eyes, yaw, support, clear)
+    }
+}
+
+impl Panel {
+    fn pick_at_tick(
+        &mut self,
+        item: Item,
+        feet: Vec3,
+        ray: InteractionRay,
+        trigger: Option<f32>,
+        world: DropWorld<'_>,
+    ) {
+        if self.actor.state.ground_item(item.id) != Some(item) {
+            return;
+        }
+        let rev = self.actor.state.revision();
+        let req = GroundRequest {
+            revision: self.actor.state.gameplay_revision(),
+            id: item.id,
+            action: GroundAction::Pick,
+        };
+        let event = self.item_command(ItemCommand::Ground(
+            req,
+            Some(ItemView {
+                feet,
+                ray,
+                trigger,
+                sight: world,
+            }),
+        ));
+        self.present_edit(rev, event);
+    }
+
+    fn sync_ground(
+        &mut self,
+        feet: Vec3,
+        eyes: Vec3,
+        yaw: f32,
+        support: impl Fn(Vec3, Vec3, f32) -> Vec3,
+        clear: impl Fn(Vec3, Vec3) -> bool,
+    ) -> Result<()> {
+        let Some(g) = self.ground.as_mut() else {
             return Ok(());
         };
-        if g.ground_revision != Some(p.actor.ground_revision()) {
-            g.reconcile(&p.actor.state, &mut p.sounds, feet, yaw, support)?;
-            g.ground_revision = Some(p.actor.ground_revision());
+        if g.ground_revision != Some(self.actor.ground_revision()) {
+            g.reconcile(&self.actor.state, &mut self.sounds, feet, yaw, support)?;
+            g.ground_revision = Some(self.actor.ground_revision());
             for instance in &mut g.render {
-                instance.kind = p.catalog[&instance.kind].ground_id();
+                instance.kind = self.catalog[&instance.kind].ground_id();
             }
         }
         // Do not raycast thousands of drops when the UI is hidden.
-        if p.mode != Mode::Inventory {
+        if self.mode != Mode::Inventory {
             g.eyes = None;
         } else if g.eyes != Some(eyes) {
             let mut seen = BTreeSet::new();
@@ -533,26 +556,29 @@ impl Dashboard {
                     seen.insert(body.id);
                 }
             }
-            let changed = p
+            let changed = self
                 .actor
                 .inventory
                 .project_nearby(&seen)
                 .map_err(|why| format!("Nearby: {why:?}"))?;
             g.eyes = Some(eyes);
             if changed {
-                p.layout.rebuild(&p.actor.state);
-                p.stop_drag();
-                p.context = p
+                self.layout.rebuild(&self.actor.state);
+                self.stop_drag();
+                self.context = self
                     .context
-                    .filter(|(id, _)| p.actor.state.item(*id).is_some());
-                p.item_hint = None;
-                p.hint_visible = false;
-                p.dirty = true;
+                    .filter(|(id, _)| self.actor.state.item(*id).is_some());
+                self.item_hint = None;
+                self.hint_visible = false;
+                self.dirty = true;
             }
         }
         Ok(())
     }
 }
+
+#[cfg(test)]
+mod parity;
 
 #[cfg(test)]
 mod tests {
@@ -631,13 +657,12 @@ mod tests {
             scene: String::new(),
             waters: Vec::new(),
             shapes: BTreeMap::from([(21, shape)]),
-            bodies: Dynamics::default(),
+            bodies: ItemSession::default(),
             slots: HashMap::new(),
             render: Vec::new(),
             window: Default::default(),
             ground_revision: None,
             eyes: None,
-            manual: BTreeSet::new(),
         };
         let feet = Vec3::new(10., 4., -12.);
         let mut sounds = sounds::Pending::default();
@@ -661,7 +686,7 @@ mod tests {
         assert_eq!((ground.bodies.awake(), ground.render.len()), (1, 1));
         // Recreate the same physics input with an extra view refresh before
         // the first reconcile. Both scatter and orientation must agree.
-        ground.bodies = Dynamics::default();
+        ground.bodies = ItemSession::default();
         ground
             .reconcile(&state, &mut sounds, feet, 0., |base, offset, _| {
                 base + offset

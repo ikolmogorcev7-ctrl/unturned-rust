@@ -1,10 +1,7 @@
 //! Physical ownership of loose items. Callers supply an inventory and scene,
 //! never a render transform, a thumbnail or a list of drawn objects.
-use super::{Body, DropWorld, Dynamics, InteractionRay, Origin, Shape, scatter, sphere_distance};
-use crate::inventory::{
-    Action, DefinitionId, Inventory, Item, ItemId, Reject,
-    actor::{Actor, MoveResult},
-};
+use super::{Body, DropWorld, Dynamics, Origin, Shape, scatter, sphere_distance};
+use crate::inventory::{DefinitionId, Inventory, Item, ItemId, Reject};
 use glam::Vec3;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -194,55 +191,6 @@ impl Dynamics {
             publish(item, *self.get(item.id).unwrap(), cue);
         }
         Ok(())
-    }
-    /// Only server-owned geometry can authorize a wire request. Do not rely on
-    /// a cached focus, a sender's coordinates or membership of a UI projection.
-    pub fn interact(
-        &self,
-        actor: &mut Actor,
-        request: GroundRequest,
-        feet: Vec3,
-        ray: InteractionRay,
-        trigger: Option<f32>,
-        world: DropWorld<'_>,
-    ) -> Option<Result<MoveResult, Reject>> {
-        if request.revision != actor.state.gameplay_revision() {
-            return Some(Err(Reject::Stale));
-        }
-        let id = request.id;
-        let action = match request.action {
-            GroundAction::Drop => {
-                if actor.state.ground_item(id).is_some()
-                    || !actor.state.item(id).is_some_and(|item| {
-                        actor
-                            .rules()
-                            .get(item.kind)
-                            .is_some_and(|r| r.ground.is_some())
-                    })
-                {
-                    return Some(Err(Reject::InvalidData));
-                }
-                Action::Transfer(id, actor.state.nearby().page)
-            }
-            other => {
-                let Some(body) = self.get(id) else {
-                    return Some(Err(Reject::UnknownItem));
-                };
-                let allowed = match other {
-                    GroundAction::Nearby => body.nearby(ray.eye, |a, b| world.visible(a, b)),
-                    _ => {
-                        ray.item(self.candidates(ray.eye), trigger, |a, b| {
-                            world.visible(a, b)
-                        }) == Some(id)
-                    }
-                };
-                if !allowed || !body.within_pickup_range(feet) {
-                    return Some(Err(Reject::InvalidData));
-                }
-                Action::Pickup(id)
-            }
-        };
-        actor.apply(actor.state.revision(), action, !actor.climbing)
     }
 }
 impl DropWorld<'_> {

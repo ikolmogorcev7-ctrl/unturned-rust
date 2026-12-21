@@ -82,7 +82,7 @@ impl SessionSave {
         if !game.valid_controller() {
             return Err(Reject::InvalidData);
         }
-        game.loose.bodies = crate::ground::Dynamics::resume(
+        game.loose.bodies.physics = crate::ground::Dynamics::resume(
             self.physics,
             &game.actor,
             game.map.as_ref().map(|m| &m.terrain),

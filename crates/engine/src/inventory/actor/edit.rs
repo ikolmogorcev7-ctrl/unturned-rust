@@ -91,12 +91,7 @@ impl Actor {
         Some(result)
     }
 
-    /// The caller can only request changes to carried or worn instances.
-    /// Ground transfers require a separate authoritative visibility check.
-    pub fn edit_carried(&mut self, edit: Edit) -> Option<Result<MoveResult, Reject>> {
-        if self.view.state.gameplay_revision() != edit.revision {
-            return Some(Err(Reject::Stale));
-        }
+    pub(crate) fn is_carried_edit(&self, action: Action) -> bool {
         let nearby = self.view.state.nearby().page;
         let local = |id| {
             self.view
@@ -104,14 +99,22 @@ impl Actor {
                 .item(id)
                 .is_none_or(|item| item.place.is_none_or(|p| p.page != nearby))
         };
-        let allowed = match edit.action {
+        match action {
             Action::Move(id, p) => local(id) && p.page != nearby,
             Action::Transfer(id, page) => local(id) && page != nearby,
             Action::Swap { moving, other, .. } => local(moving) && local(other),
             Action::Wear(id) | Action::Remove(id) | Action::SlotWeapon(id) => local(id),
             Action::Pickup(_) | Action::Give(_) => false,
-        };
-        if !allowed || !edit.valid() {
+        }
+    }
+
+    /// The caller can only request changes to carried or worn instances.
+    /// Ground transfers require a separate authoritative visibility check.
+    pub fn edit_carried(&mut self, edit: Edit) -> Option<Result<MoveResult, Reject>> {
+        if self.view.state.gameplay_revision() != edit.revision {
+            return Some(Err(Reject::Stale));
+        }
+        if !edit.valid() || !self.is_carried_edit(edit.action) {
             return Some(Err(Reject::InvalidData));
         }
         self.drag(self.view.state.revision(), edit.action, false)

@@ -139,10 +139,15 @@ impl Panel {
             }
         };
         self.stop_drag();
-        let can_draw = !self.climbing;
-        let event = self.actor.inventory.drag(d.revision, action, can_draw);
-        let close = matches!(event,Some(Ok(ref moved)) if moved.draw_requested);
-        self.present_edit(d.revision, event, can_draw);
+        self.commit_drag(Edit {
+            revision: d.revision,
+            action,
+        });
+    }
+    pub(super) fn commit_drag(&mut self, edit: Edit) {
+        let event = self.item_command(ItemCommand::Drag(edit));
+        let close = matches!(event.response.edit,Some(Ok(ref moved)) if moved.draw_requested);
+        self.present_edit(edit.revision, event);
         if close {
             self.set_mode(Mode::Closed);
         }
@@ -151,9 +156,10 @@ impl Panel {
     // and page. A drag onto the image never performs the collider query.
     pub(super) fn check_action(&mut self, id: ItemId) {
         let revision = self.state.revision();
-        let response = self.actor.inventory.activate(id);
-        self.present_edit(revision, response.edit, !self.climbing);
-        if response.draw_requested {
+        let event = self.item_command(ItemCommand::Activate(id));
+        let close = event.response.draw_requested;
+        self.present_edit(revision, event);
+        if close {
             self.set_mode(Mode::Closed);
         }
     }

@@ -2,6 +2,8 @@
 //! scene. Commands contain intentions only, never resulting positions or item effects.
 mod archive;
 pub use archive::SessionSave;
+pub(super) mod items;
+use items::{ItemCommand, ItemView};
 mod loose;
 #[cfg(test)]
 mod overflow;
@@ -145,6 +147,7 @@ pub struct Events {
     /// An unavailable or busy item ignores the request. A rejected edit
     /// leaves movement and other valid intentions for this tick intact.
     pub inventory: Option<Result<crate::inventory::actor::MoveResult, Reject>>,
+    pub pickup: Option<items::Pickup>,
     pub jumped: bool,
     pub fractured: bool,
     pub started: bool,
@@ -387,6 +390,7 @@ impl Session {
             self.actor.inventory.binding = binding;
         }
         let mut inventory = None;
+        let mut pickup = None;
         if self.life.alive() {
             if let Some(intent) = command.ground {
                 let feet = Vec3::from_array(self.player.position);
@@ -401,34 +405,49 @@ impl Session {
                 inventory = if !self.loose.recent.accepts(intent.id) {
                     // Apply backpressure before ownership changes, never after.
                     Some(Err(Reject::Full))
-                } else if !self.loose.enabled
-                    || (self.actor.using.is_some()
-                        && intent.action == crate::ground::GroundAction::Pick)
-                    || scene.regions.is_some_and(|w| {
-                        self.loose
-                            .bodies
-                            .get(intent.id)
-                            .is_some_and(|b| !w.supports_item(b.base.to_array()))
-                    })
-                {
+                } else if scene.regions.is_some_and(|w| {
+                    self.loose
+                        .bodies
+                        .get(intent.id)
+                        .is_some_and(|b| !w.supports_item(b.base.to_array()))
+                }) {
                     Some(Err(Reject::InvalidData))
                 } else {
-                    self.loose.bodies.interact(
-                        &mut self.actor.inventory,
-                        intent,
-                        feet,
-                        ray,
-                        trigger,
-                        sight,
-                    )
+                    let event = self.actor.item_command(
+                        self.loose.enabled.then_some(&mut self.loose.bodies),
+                        ItemCommand::Ground(
+                            intent,
+                            Some(ItemView {
+                                feet,
+                                ray,
+                                trigger,
+                                sight,
+                            }),
+                        ),
+                    );
+                    pickup = event.pickup;
+                    event.response.edit
                 };
                 self.loose.ack = Some((tick, intent.id, matches!(inventory, Some(Ok(_)))));
             }
             if let Some(edit) = command.inventory {
-                inventory = self.actor.inventory.edit_carried(edit);
+                inventory = self
+                    .actor
+                    .item_command(
+                        self.loose.enabled.then_some(&mut self.loose.bodies),
+                        ItemCommand::Carried(edit),
+                    )
+                    .response
+                    .edit;
             }
             if let Some((revision, control)) = command.control {
-                let response = self.actor.inventory.control_at(revision, control);
+                let response = self
+                    .actor
+                    .item_command(
+                        self.loose.enabled.then_some(&mut self.loose.bodies),
+                        ItemCommand::Control(revision, control),
+                    )
+                    .response;
                 inventory = response.edit;
                 if let Control::Bind { index, item } = control {
                     binding = Some(BindingAck(
@@ -501,6 +520,7 @@ impl Session {
         let use_events = hands.action;
         let gesture = done.gestures.gesture;
         let events = Events {
+            pickup,
             binding,
             inventory,
             gesture,
@@ -517,12 +537,11 @@ impl Session {
             if let Some(item) = moved.filter(|m| m.picked_up || m.sent_to_ground) {
                 self.loose.changed(item.id);
             }
-            if let Some(item) = moved.filter(|m| m.picked_up) {
-                self.loose.bodies.remove(item.id);
-            }
-            let manual = moved.filter(|m| m.sent_to_ground).map(|m| m.id);
             let changed = self.actor.ground_revision() != ground_revision;
             if let Some(group) = batch {
+                let manual = moved
+                    .filter(|m| m.sent_to_ground && self.loose.bodies.take_manual(m.id))
+                    .map(|m| m.id);
                 if changed {
                     group.changed = true;
                     for item in self.actor.state.ground_items() {
@@ -539,11 +558,15 @@ impl Session {
                 if !group.last {
                     return Ok(events);
                 }
-                self.loose
-                    .bodies
-                    .step_in(Some(sim), items, group.focus, scene.regions, |_| {});
+                self.loose.bodies.physics.step_in(
+                    Some(sim),
+                    items,
+                    group.focus,
+                    scene.regions,
+                    |_| {},
+                );
                 if group.changed {
-                    self.loose.bodies.reconcile_sources(
+                    self.loose.bodies.physics.reconcile_sources(
                         &self.actor.state,
                         |id| {
                             let &(p, a, m, r) = group.drops.get(&id)?;
@@ -557,9 +580,10 @@ impl Session {
             } else {
                 self.loose
                     .bodies
+                    .physics
                     .step_in(Some(sim), items, feet, scene.regions, |_| {});
                 if changed {
-                    self.loose.sync(&self.actor, feet, yaw, manual, items)?;
+                    self.loose.sync(&self.actor, feet, yaw, items)?;
                 }
             }
             self.loose.advance();

@@ -158,5 +158,6 @@ pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands,
 mod session;
 pub use session::{
     BindingAck, Command, Events, PreparedSession, Scene, Session, SessionSave, Snapshot,
+    items::{ItemCommand, ItemEvents, ItemSession, ItemView, Pickup},
     roster::{MAX_PLAYERS, Roster},
 };
