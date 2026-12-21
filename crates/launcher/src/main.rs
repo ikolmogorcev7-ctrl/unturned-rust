@@ -69,12 +69,6 @@ fn client_path(override_path: Option<PathBuf>) -> Result<PathBuf, String> {
 }
 
 fn run_child(path: &Path, args: &[OsString]) -> Result<i32, String> {
-    if !path.is_file() {
-        return Err(format!(
-            "Native client is missing: {}. Build with cargo build --workspace, or use --client PATH.",
-            path.display()
-        ));
-    }
     // Arguments are separate OS strings. No shell is involved, including for paths with spaces.
     let status = Command::new(path)
         .args(args)
@@ -91,6 +85,12 @@ fn run_child(path: &Path, args: &[OsString]) -> Result<i32, String> {
 }
 
 fn probe_client(path: &Path) -> Result<(), String> {
+    if !path.is_file() {
+        return Err(format!(
+            "Native client is missing: {}. Build with cargo build --workspace, or use --client PATH.",
+            path.display()
+        ));
+    }
     let out = Command::new(path)
         .arg("--version")
         .output()
@@ -108,6 +108,12 @@ fn probe_client(path: &Path) -> Result<(), String> {
 
 fn run(cli: Cli) -> Result<i32, String> {
     let path = client_path(cli.client)?;
+    if matches!(cli.command, Some(Action::Doctor)) {
+        println!("Native launcher {}", env!("CARGO_PKG_VERSION"));
+        println!("Client: {}", path.display());
+        println!("Client file present: {}", path.is_file());
+    }
+    probe_client(&path)?;
     let args: Vec<OsString> = match cli.command.unwrap_or(Action::Play {
         frames: None,
         workers: 2,
@@ -128,7 +134,6 @@ fn run(cli: Cli) -> Result<i32, String> {
             effective_surfaces,
             terrain_surfaces,
         } => {
-            probe_client(&path)?;
             let mut args = vec!["--workers".into(), workers.to_string().into()];
             if let Some(scene) = scene {
                 args.extend(["--scene".into(), scene.into_os_string()]);
@@ -161,10 +166,6 @@ fn run(cli: Cli) -> Result<i32, String> {
             workers.to_string().into(),
         ],
         Action::Doctor => {
-            println!("Native launcher {}", env!("CARGO_PKG_VERSION"));
-            println!("Client: {}", path.display());
-            println!("Client file present: {}", path.is_file());
-            probe_client(&path)?;
             println!("native-client {}", env!("CARGO_PKG_VERSION"));
             return Ok(0);
         }

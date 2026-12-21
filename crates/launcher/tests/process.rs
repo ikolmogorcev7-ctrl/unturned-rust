@@ -13,7 +13,10 @@ fn stub_client() -> &'static Path {
             &source,
             r#"fn main() {
                 if std::env::args().nth(1).as_deref()==Some("--version"){
-                    println!("{}",std::env::var("NATIVE_TEST_REPLY").unwrap_or_else(|_|"native-client 0.1.0".into()));
+                    if let Some(marker) = std::env::var_os("NATIVE_TEST_PROBE") {
+                        std::fs::File::create_new(marker).expect("duplicate version probe");
+                    }
+                    println!("{}",std::env::var("NATIVE_TEST_REPLY").unwrap_or_else(|_|env!("EXPECTED_CLIENT").into()));
                     return
                 }
                 for arg in std::env::args().skip(1) { println!("ARG:{arg}"); }
@@ -24,6 +27,7 @@ fn stub_client() -> &'static Path {
         )
         .unwrap();
         let status = Command::new(std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into()))
+            .env("EXPECTED_CLIENT", concat!("native-client ", env!("CARGO_PKG_VERSION")))
             .arg("--edition=2024")
             .arg("--crate-name=native_launcher_test_client")
             .arg(&source)
@@ -51,7 +55,10 @@ fn stub_client() -> &'static Path {
 
 fn launcher() -> Command {
     let mut command = Command::new(env!("CARGO_BIN_EXE_native-launcher"));
-    command.env_remove("NATIVE_TEST_EXIT");
+    command
+        .env_remove("NATIVE_TEST_EXIT")
+        .env_remove("NATIVE_TEST_PROBE")
+        .env_remove("NATIVE_TEST_REPLY");
     command
 }
 
@@ -198,6 +205,8 @@ fn installed_launcher_finds_client_next_to_it_regardless_of_working_directory() 
     .unwrap();
     let output = Command::new(launcher_path)
         .env_remove("NATIVE_TEST_EXIT")
+        .env_remove("NATIVE_TEST_PROBE")
+        .env_remove("NATIVE_TEST_REPLY")
         .current_dir(unrelated_directory.path())
         .arg("smoke")
         .output()
@@ -346,8 +355,8 @@ fn incomplete_automatic_sound_paths_fail_before_launching_the_client() {
 }
 
 #[test]
-fn doctor_and_play_reject_a_successful_foreign_program() {
-    for command in ["doctor", "play"] {
+fn all_modes_reject_an_incompatible_client_before_forwarding_arguments() {
+    for command in [None, Some("play"), Some("doctor"), Some("smoke")] {
         for invalid in [
             "native-assets 0.1.0",
             "native-client 9.0.0",
@@ -357,12 +366,43 @@ fn doctor_and_play_reject_a_successful_foreign_program() {
             let out = launcher()
                 .arg("--client")
                 .arg(stub_client())
-                .arg(command)
+                .args(command)
                 .env("NATIVE_TEST_REPLY", invalid)
                 .output()
                 .unwrap();
-            assert!(!out.status.success());
+            assert!(
+                !out.status.success(),
+                "{command:?} accepted {invalid:?}: {out:?}"
+            );
+            assert!(String::from_utf8_lossy(&out.stderr).contains("incompatible version"));
             assert!(!String::from_utf8_lossy(&out.stdout).contains("ARG:"));
         }
+    }
+}
+
+#[test]
+fn every_mode_probes_once_and_only_doctor_stops_after_the_probe() {
+    for command in [None, Some("play"), Some("doctor"), Some("smoke")] {
+        let directory = tempfile::tempdir().unwrap();
+        let marker = directory.path().join("probe");
+        let out = launcher()
+            .arg("--client")
+            .arg(stub_client())
+            .args(command)
+            .env("NATIVE_TEST_PROBE", &marker)
+            .env("NATIVE_TEST_EXIT", "42")
+            .output()
+            .unwrap();
+        assert!(marker.is_file(), "{command:?} skipped the version check");
+        let doctor = command == Some("doctor");
+        assert_eq!(
+            out.status.code(),
+            Some(if doctor { 0 } else { 42 }),
+            "{out:?}"
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stdout).contains("ARG:"),
+            !doctor
+        );
     }
 }
