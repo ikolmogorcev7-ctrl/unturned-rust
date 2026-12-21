@@ -1,0 +1,286 @@
+{
+  "task": "GPU-010",
+  "date": "2026-12-11",
+  "base": "40b5cb19de211301a79f7325bec31db36adb0a9fde892fa2242638f22c3df553",
+  "implementation_head": "5db6f100aa830c589b2f40ef77b04991406d1fd9c0c210e58a8e8830e6f12485",
+  "pre_gpu_criterion_commit": "84054c401c727639de633d894e033065323716c9d3016a78453a3084b9b0d686",
+  "hardware_receipt": "gpu010/nvidia-receipt.json",
+  "source_manifest": "gpu009/SOURCE_MANIFEST.md",
+  "criterion": {
+    "absolute": 2E-05,
+    "formula": "abs(GPU-independent_f64)<=absolute+relative*abs(independent_f64)",
+    "reference": "GPU009 independent Decimal28 fixtures; not shader-derived",
+    "relative": 0.0003
+  },
+  "positive_cases": 28,
+  "active_components": 952,
+  "device": {
+    "device_api": "1.4.357",
+    "device_api_version": 4211045,
+    "device_id": 11524,
+    "device_lost_during_cleanup": false,
+    "device_name": "NVIDIA GeForce RTX 5060 Ti",
+    "device_type": "DISCRETE_GPU",
+    "dispatches_completed": 4,
+    "driver_version_raw": 2605318144,
+    "fence_timeout_ns": 60000000000,
+    "host_input_coherent": true,
+    "host_output_coherent": true,
+    "host_read_after": "compute->host barrier + fence completion + invalidate when noncoherent",
+    "input_storage_capacity_bytes": 7168,
+    "noncoherent_atom_size": 64,
+    "noncoherent_path_executed": false,
+    "noncoherent_support": "whole-allocation map/flush/invalidate with offset0 and VK_WHOLE_SIZE",
+    "nvidia_driver_version": "621.40.0.0",
+    "optional_device_features_enabled": false,
+    "output_storage_capacity_bytes": 20480,
+    "prefix_guard_bytes": 64,
+    "queue_family": 0,
+    "queue_flags": "GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING",
+    "shader_float16_enabled": false,
+    "storage_offset_alignment": 16,
+    "suffix_guard_bytes": 64,
+    "synchronization_validation": true,
+    "validation_errors": 0,
+    "validation_layer": "VK_LAYER_KHRONOS_validation",
+    "validation_messages": [],
+    "validation_required": true,
+    "validation_warnings": 0,
+    "vendor_id": 4318
+  },
+  "batches": [
+    {
+      "case_count": 1,
+      "component_count": 34,
+      "wrong_math_components": 0,
+      "guards_ok": true,
+      "tail_bytes": 20160,
+      "worst_absolute": {
+        "absolute_error": 4.823893791083833E-07,
+        "actual": 5.092827320098877,
+        "actual_bits": "40a2f871",
+        "allowed_error": 0.0015478483407464767,
+        "case": "front-dielectric",
+        "component": "distribution",
+        "expected": 5.092827802488256,
+        "tolerance_fraction": 0.0003116515787817705
+      },
+      "worst_fraction": {
+        "absolute_error": 4.823893791083833E-07,
+        "actual": 5.092827320098877,
+        "actual_bits": "40a2f871",
+        "allowed_error": 0.0015478483407464767,
+        "case": "front-dielectric",
+        "component": "distribution",
+        "expected": 5.092827802488256,
+        "tolerance_fraction": 0.0003116515787817705
+      }
+    },
+    {
+      "case_count": 28,
+      "component_count": 952,
+      "wrong_math_components": 0,
+      "guards_ok": true,
+      "tail_bytes": 11520,
+      "worst_absolute": {
+        "absolute_error": 0.000256460931723268,
+        "actual": 2606.610107421875,
+        "actual_bits": "4522e9c3",
+        "allowed_error": 0.782003109164842,
+        "case": "grazing-both",
+        "component": "visibility",
+        "expected": 2606.6103638828067,
+        "tolerance_fraction": 0.00032795385174000304
+      },
+      "worst_fraction": {
+        "absolute_error": 2.2285440352039915E-07,
+        "actual": 0.0015814012149348855,
+        "actual_bits": "3acf4705",
+        "allowed_error": 2.0474353508159412E-05,
+        "case": "near-opposite-safe-half-clamp",
+        "component": "lh",
+        "expected": 0.001581178360531365,
+        "tolerance_fraction": 0.01088456362891202
+      }
+    },
+    {
+      "case_count": 64,
+      "component_count": 2176,
+      "wrong_math_components": 0,
+      "guards_ok": true,
+      "tail_bytes": 0,
+      "worst_absolute": {
+        "absolute_error": 0.000256460931723268,
+        "actual": 2606.610107421875,
+        "actual_bits": "4522e9c3",
+        "allowed_error": 0.782003109164842,
+        "case": "grazing-both",
+        "component": "visibility",
+        "expected": 2606.6103638828067,
+        "tolerance_fraction": 0.00032795385174000304
+      },
+      "worst_fraction": {
+        "absolute_error": 2.2285440352039915E-07,
+        "actual": 0.0015814012149348855,
+        "actual_bits": "3acf4705",
+        "allowed_error": 2.0474353508159412E-05,
+        "case": "near-opposite-safe-half-clamp",
+        "component": "lh",
+        "expected": 0.001581178360531365,
+        "tolerance_fraction": 0.01088456362891202
+      }
+    }
+  ],
+  "repeat_bit_identical": true,
+  "fault_injection_verified": true,
+  "quantized_input_words_verified": 784,
+  "source_hashes": [
+    {
+      "path": "crates/client/src/renderer/brdf_probe.wgsl",
+      "canonical_utf8_lf_bytes": 6576,
+      "sha256": "ba66f7253e3ed116d74e0b62cfaa743cd475f2ad82e2ba0f4c49de4e4e34b079"
+    },
+    {
+      "path": "crates/client/src/renderer/brdf_probe_gpu.rs",
+      "canonical_utf8_lf_bytes": 10007,
+      "sha256": "910f562a7c12ced581897d092b688176180ecd4d2363b62740bcca06c4e2febf"
+    },
+    {
+      "path": "crates/client/src/renderer/brdf_probe_gpu/vulkan.rs",
+      "canonical_utf8_lf_bytes": 41704,
+      "sha256": "bdd58f713c3e88dc91e3b680a5dbf3070eb1c41cd00c595fd0d5beb3d8fef4fd"
+    },
+    {
+      "path": "crates/client/src/renderer/brdf_probe_contract.rs",
+      "canonical_utf8_lf_bytes": 12658,
+      "sha256": "5d49712d840e53d6a3c2c83b339729b435d714b70d7571b4a4a3294931636d5d"
+    },
+    {
+      "path": "crates/client/src/renderer/brdf_reference.rs",
+      "canonical_utf8_lf_bytes": 7271,
+      "sha256": "63d35d3de26a4ebc1ecc2772d482a7f0012dd8ea9ad7d800ffe0f491da47a14d"
+    },
+    {
+      "path": "docs/agents/agent-3/gpu009/fixtures.json",
+      "canonical_utf8_lf_bytes": 32978,
+      "sha256": "b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87"
+    },
+    {
+      "path": "docs/agents/agent-3/gpu010/f32-preflight.json",
+      "canonical_utf8_lf_bytes": 91106,
+      "sha256": "e9d9e934d4baa54721e3cb0aaa4e5ed5cb01ced08492891b85f311a825f0836c"
+    },
+    {
+      "path": "docs/agents/agent-3/gpu010/independent-f32.ps1",
+      "canonical_utf8_lf_bytes": 14345,
+      "sha256": "c1410fa598486df35268baf74300ab644ce01d9b8c9b26dc18c74f72b9be9ff7"
+    }
+  ],
+  "spirv": {
+    "bytes": 6624,
+    "sha256": "1d8bf531922781c4e5817535c578e9b4583016193baf65a956442b25d73d13bf"
+  },
+  "first_gpu_attempt": "FAILED beforedispatch: missing Overwolf implicit JSON2errors; isolatedprocess rerunPASS, no errors hidden",
+  "local_checks": {
+    "probe_cpu_unique": 13,
+    "imported_gpu_functions": 11,
+    "ordinary_workspace": "PASS845 ordinary invocations/26ignored",
+    "fmt": "PASS",
+    "frame_gpu_functions": 1,
+    "probe_cpu_invocations": 26,
+    "clippy_workspace_all_targets": "PASS",
+    "release_workspace": "PASS",
+    "imported_ignored_passed": 12,
+    "ownership_policy_cases": 46
+  },
+  "independent_review": "APPROVE,952errors/784inputwords/8hashesverified",
+  "software_ci": {
+    "run": 48692536164,
+    "job": 149671441661,
+    "head": "6ed148793cdaf9919e1923972253cdd818c800bda1da38f6159f394876e9baff",
+    "conclusion": "SUCCESS4/4",
+    "receipt": "gpu010/software-receipt.json",
+    "device": {
+      "device_api": "1.4.318",
+      "device_api_version": 4211006,
+      "device_id": 0,
+      "device_lost_during_cleanup": false,
+      "device_name": "llvmpipe (LLVM 20.1.2, 256 bits)",
+      "device_type": "CPU",
+      "dispatches_completed": 4,
+      "driver_version_raw": 104865800,
+      "fence_timeout_ns": 60000000000,
+      "host_input_coherent": true,
+      "host_output_coherent": true,
+      "host_read_after": "compute->host barrier + fence completion + invalidate when noncoherent",
+      "input_storage_capacity_bytes": 7168,
+      "noncoherent_atom_size": 64,
+      "noncoherent_path_executed": false,
+      "noncoherent_support": "whole-allocation map/flush/invalidate with offset0 and VK_WHOLE_SIZE",
+      "nvidia_driver_version": null,
+      "optional_device_features_enabled": false,
+      "output_storage_capacity_bytes": 20480,
+      "prefix_guard_bytes": 64,
+      "queue_family": 0,
+      "queue_flags": "GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING",
+      "shader_float16_enabled": false,
+      "storage_offset_alignment": 16,
+      "suffix_guard_bytes": 64,
+      "synchronization_validation": true,
+      "validation_errors": 0,
+      "validation_layer": "VK_LAYER_KHRONOS_validation",
+      "validation_messages": [],
+      "validation_required": true,
+      "validation_warnings": 0,
+      "vendor_id": 65541
+    },
+    "cases": 28,
+    "components": 952,
+    "worst_absolute": {
+      "absolute_error": 0.000256460931723268,
+      "actual": 2606.610107421875,
+      "actual_bits": "4522e9c3",
+      "allowed_error": 0.782003109164842,
+      "case": "grazing-both",
+      "component": "visibility",
+      "expected": 2606.6103638828067,
+      "tolerance_fraction": 0.00032795385174000304
+    },
+    "worst_fraction": {
+      "absolute_error": 2.227379881985722E-07,
+      "actual": 0.0015814010985195637,
+      "actual_bits": "3acf4704",
+      "allowed_error": 2.0474353508159412E-05,
+      "case": "near-opposite-safe-half-clamp",
+      "component": "lh",
+      "expected": 0.001581178360531365,
+      "tolerance_fraction": 0.010878877719377414
+    },
+    "input_words_match_hardware": 784,
+    "independent_review": "PASS952actualbits/errors and784inputwords",
+    "backend_differing_active_words": 85,
+    "backend_max_absolute_difference": 2.384185791015625e-7,
+    "backend_max_difference_component": "front-dielectric/specular_term",
+    "outside_sampled_model_envelopes": 10,
+    "max_sampled_envelope_excess": 1.4901161193847656e-8,
+    "max_excess_component": "front-smoothness0/specular_term",
+    "max_excess_component_criterion_fraction": 6.845584812124581e-5,
+    "sampled_envelope_policy": "sensitivity samples, not formal hardware bounds; all952 frozen criteria pass",
+    "later_commits": "notes only; final exact-head CI in PR18"
+  },
+  "notes_ci": {
+    "run": 48693474845,
+    "head": "3bc7827d0fa38ef10f71322c5d5e369ef781022c4b761145fecd2f9a81eb5b14",
+    "conclusion": "SUCCESS4/4; later notes-only head CI in PR18"
+  },
+  "not_run": [
+    "Original Unity/runtime/golden",
+    "Half/f16 emulation",
+    "Shader performance",
+    "Production Standard/terrain/SH/probe/shadow paths",
+    "Hardware noncoherent branch"
+  ],
+  "gpu005_closed": false,
+  "pr_url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/pull/18",
+  "pr_base_at_creation": "fc0748ad407facb7e204c55133133a2545db76ee604299ab418e86e82a720ba1"
+}

@@ -1,0 +1,133 @@
+{
+  "task": "GPU-060",
+  "base": "fb7696c2d0f92509ff26e22ba027ebed9cc2a17426fef333c1d9ea8a1a859f91",
+  "source_sha256_lf": {
+    "crates/client/src/character_capture/held_channels.rs": "34a6e7f33b45ff3da9489986c5cfa67a2560d1bddb527c359e33fd3db836d976",
+    "crates/client/src/character_capture/held_channels/tests.rs": "1a6335dbc1036fee2e94f62e88bc3ee2e62d71ab5552af3fc1d9ce934df6fb27",
+    "crates/client/src/character_capture/held_channels/sample.wgsl": "42d7ee0f646aad372f5532a4f2eca08db2c0cb6b3cb564fbccdf7e0bea93f835",
+    "crates/client/tests/held_channels.rs": "81ac621c7a50cd735a190e536ec84c5e3b30511bfafb3e2a46c949c5aa78d53c"
+  },
+  "inputs": {
+    "receipt_sha256": "19cb9769fde4781eef20760152c62440482bf57924e6c8a618d3265ef5206167",
+    "files": {
+      "controls.json": {
+        "bytes": 115934,
+        "sha256": "22a56df046c17a691981244ff7ff453aa7ab3650de52d7ecbfc932e4cb160460"
+      },
+      "coverage.json": {
+        "bytes": 218907,
+        "sha256": "170bafdbe1f3ced19dbf1d594d24e82bd2399f87342947a611d5e725b1fad8eb"
+      },
+      "index.json": {
+        "bytes": 6578,
+        "sha256": "82830fc103ef776b2dff1370b8b4b1191a49980c973085548f68dbcbe70ee8a0"
+      },
+      "maps.bin": {
+        "bytes": 38227,
+        "sha256": "93a4d218af3969e346ab99198fcaac7c4befae1e0d374a7082cbc53c7131cfdd"
+      }
+    },
+    "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+    "levels_sha256": "ccfd2392bac073ad9428da557d360cd9e55e4c039e2b9cab00cc6252618a9fb4",
+    "catalogues": [
+      "normal",
+      "inventory"
+    ],
+    "definitions": 170,
+    "source_materials": 141,
+    "lod1_only": 4,
+    "material_slots": 137
+  },
+  "checks": {
+    "fmt_native_client": "pass",
+    "clippy_held_channels_deny_warnings": "pass",
+    "ordinary_pass": 34,
+    "ordinary_ignored": 8,
+    "new_ordinary_pass": 7,
+    "resigned_index_rejections": 39,
+    "local_runs": 2,
+    "full_installs_per_run": 3,
+    "controls": 669,
+    "centers": 5461,
+    "samples": 6130,
+    "scalar_comparisons": 42910,
+    "tolerance_abs": 2e-06,
+    "max_abs": 3.0809686757393706e-07,
+    "worst_zero_based": [
+      90,
+      5
+    ],
+    "worst": "emissionEdge G",
+    "thresholds": 18,
+    "positions_per_threshold": 2,
+    "independent_page_sha_match": true
+  },
+  "probe": {
+    "naga": "27.0.3",
+    "spirv": "1.0",
+    "words_per_variant": 2466,
+    "spv_sha256": {
+      "srgb": "86c823d3523a9c16a56fae6ce95d5846394ad2e2906669814510f1161d1bb284",
+      "unorm": "efc4928da0fcd6614422b64e0104dc6d39bef0b18f37561e4abdcafccf1f119a"
+    },
+    "device_run": false
+  },
+  "page": {
+    "rgba_sha256": "78fd7d1d6025f65e8a53ae2c063fb266b38898098e94e4cb45f2f0b8709a38e6",
+    "dimensions": [
+      96,
+      128
+    ],
+    "rectangles": 14,
+    "held_material_index": 125,
+    "held_address": [
+      0,
+      6,
+      63,
+      1
+    ],
+    "placed_address": [
+      7,
+      6,
+      59,
+      2
+    ]
+  },
+  "bytes_cpu_x64": {
+    "rgba": 49152,
+    "rectangles": 224,
+    "addresses": 2208,
+    "object": 104,
+    "full": 51688,
+    "old_and_new": 103376,
+    "no_page": 104,
+    "held_single": 24808,
+    "placed_with_negative_controls": 24872,
+    "validation_buffers": {
+      "files": 264139,
+      "index": 2512,
+      "coverage": 137136,
+      "main_chain": 21844,
+      "sum": 425631
+    }
+  },
+  "limits": {
+    "receipt": 4096,
+    "index": 131072,
+    "coverage": 524288,
+    "maps_bin": 1048576,
+    "max_retained": 1081344,
+    "max_maps": 16,
+    "max_bindings": 64,
+    "max_axis": 256,
+    "max_levels": 9,
+    "max_page_axis": 512
+  },
+  "not_run": [
+    "device",
+    "game",
+    "live emission uniform",
+    "final lighting",
+    "performance"
+  ]
+}

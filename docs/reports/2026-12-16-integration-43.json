@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "task": "INT043",
+  "date": "2026-12-16",
+  "base": "f42c9d85bbfdf0c777a1705de8e995bb8b59971b231b7adbf7a9ebfdbbf6f291",
+  "assignment_base": "d171f2696cf359511e5a87dd14ea73260f47885490678c0d0039a1e560e4daa2",
+  "merged": [
+    {
+      "pr": 86,
+      "head": "2b5ba282a0ec41acc353dea9a6a8859dfb9cdab44800413b0d9c551eb546b74c",
+      "ci": 49802091962,
+      "ready_ci": 49803411903,
+      "merge": "b5399ad95dcd2a8ea3db8e33d0151330fd58b1fceb4e11dbc44a1968bfa93706",
+      "tree": "69533d3ca590db47ac909bd6682a88c199c31bac29cf0bcf4f267d7e0d68b902"
+    },
+    {
+      "pr": 87,
+      "head": "83c7b926b377a550eb0790d35cabf40d78c83ca3bbfd170b990613d5856c35f1",
+      "ci": 49803198022,
+      "ready_ci": 49804416453,
+      "merge": "3ea6a5ec811bdbd960356f8a1a67751ec6bc9b5fc36a074f2e664ecfd001615e",
+      "tree": "4ba02565ca34ee19107dbbf9bf007bff69f8aee09762e422e604dd3aba047c1e"
+    }
+  ],
+  "checks": {
+    "merged_document_paths": 6,
+    "checked_merge_parents_and_trees": true,
+    "checks_per_merged_head": 4,
+    "checked_links": true,
+    "pcm_clips": 366,
+    "thresholds": 4,
+    "phase_samples": 17604,
+    "timing_crossings": 378,
+    "ground_sync_report": "2026-12-16-ground-sync.json",
+    "mixer_commands": 48
+  },
+  "limits": [
+    "No speaker or display latency measurement",
+    "No uniform change to the timer. One Tile landing starts about 94 ms into the clip at the nominal pitch."
+  ]
+}

@@ -1,0 +1,298 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "INT-006 / AUDIO-001B2C1",
+  "integration": {
+    "base": "ec481d97684b5eb96fe418c88cb6dd5348deab649dac9302ef9eed72304817a5",
+    "gpu": {
+      "independent_functions": 11,
+      "isolated_children": 4,
+      "cpu_geometry_profile_run": false,
+      "lambert_scenes": 6,
+      "lambert_phases": 24,
+      "lambert_patch_comparisons": 164,
+      "light_bytes": 288,
+      "light_uploads_per_instance": 1,
+      "stable_residency": true,
+      "validation_errors": 0,
+      "legacy_rgba_comparisons": 16,
+      "optional_original_case": true,
+      "legacy_all_equal": true,
+      "source_standard_parity": false,
+      "local_release_lambert_suite_repeated": false
+    },
+    "content": {
+      "pr": 12,
+      "task": "CONTENT-006",
+      "head": "5599b6a01b8f11d09a0b37f8c89aab2672fe5b5444eaf28697c9b434dba148db",
+      "merge": "80e8f8f943ccddb163d5edc64e65445cb97bb7830ce7c46dd7fef83a91e59f4b",
+      "worker_ci": 48549734042,
+      "worker_jobs": "4/4 success"
+    },
+    "candidate_commit": "4f17b32c0b3ecc8361fd1268ff880c783281df59fda46c69c151a34b909f625c",
+    "merged_commit": "80e8f8f943ccddb163d5edc64e65445cb97bb7830ce7c46dd7fef83a91e59f4b",
+    "verified_tree": "1eb99aa954acda00712bc2aa8315bfc981ceac237f76b4a845e963443257f2f7",
+    "actual_tree_matches_candidate": true,
+    "independent_reviews": "no P1/P2 blockers on exact worker heads",
+    "fmt": "pass",
+    "clippy": "pass",
+    "ordinary_invocations": 654,
+    "reused_module_invocations": 76,
+    "release_workspace": "pass;2m55s",
+    "original": {
+      "harness": "pass;48.63s",
+      "report": {
+        "name": "int-006-original-query-surfaces.json",
+        "bytes": 3579508,
+        "sha256": "b87e7d04ad97f4355edcd74b2c0830353b6156ced3daee364ce7560e42ad8153"
+      },
+      "matches_worker_v3_v4": true,
+      "source_files": 28,
+      "prefabs": 6,
+      "placements": 47,
+      "surface_records": 7,
+      "query_records": 7,
+      "effective_slots": 32,
+      "terrain_points": 4225,
+      "blockers": 0,
+      "context": "explicit normal runtime/no-holiday/no-editor",
+      "source_before_after": true,
+      "fresh_legacy_import_by_lead": false,
+      "worker_fresh_legacy_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+    },
+    "frozen": {
+      "frames": 3,
+      "dimensions": [
+        640,
+        360
+      ],
+      "png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+      "byte_identical": true,
+      "validation_errors": 0,
+      "performance_baseline": false
+    },
+    "ci": {
+      "run_id": 48554113796,
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 149182123606,
+          "name": "Rust / MSRV 1.88",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 149182124016,
+          "name": "Rust / windows-latest",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 149182124407,
+          "name": "Rust / ubuntu-latest",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 149182203845,
+          "name": "Task and path ownership",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
+      ]
+    }
+  },
+  "authored_mapping": {
+    "implementation_commit": "a9a7b77ad363f22684b89fa287d6adbcb7d0dbdd2405ee7258429d8cca647337",
+    "implementation_tree": "5ba12dbe8b813cc1f2e1c25751ebef13686ac3987938c37128291cd7f5a48d4f",
+    "new_ordinary_functions": 7,
+    "ordinary_invocations": 661,
+    "reused_module_invocations": 76,
+    "fmt": "pass",
+    "clippy": "pass",
+    "release_workspace": "pass;2m10s",
+    "ownership_policy_cases": 37,
+    "original_harness": "pass;42.27s;two pure replays;create-new/overwrite/source-root refusal",
+    "original_companion": {
+      "name": "audio-b2c1-original-collision-surfaces-v1.json",
+      "bytes": 61954,
+      "sha256": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367"
+    },
+    "authored_records_resolved": 49,
+    "source_materials": 5,
+    "native_boxes": 23,
+    "native_triangles": 1664,
+    "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "tag_catalog": "installed/source fingerprint checked before and after; raw numeric ID not guessed",
+    "missing_facts": "pending with fixed bounded reasons",
+    "false_flags": "preserved; not filtered",
+    "initial_compile_issue": "root referenced surfaces::validate_query_links instead of surfaces::query::validate_query_links; fixed before tests",
+    "runtime_eligibility_ready": false,
+    "terrain_mapping_ready": false,
+    "gameplay_audio_ready": false,
+    "local_gpu_suite_repeated": false,
+    "no_default_suite_repeated": false,
+    "ci": {
+      "run_id": 48558305336,
+      "head_sha": "a9a7b77ad363f22684b89fa287d6adbcb7d0dbdd2405ee7258429d8cca647337",
+      "status": "completed",
+      "conclusion": "success",
+      "jobs": [
+        {
+          "id": 149193430107,
+          "name": "Rust / ubuntu-latest",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 149193430515,
+          "name": "Rust / MSRV 1.88",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 149193430735,
+          "name": "Rust / windows-latest",
+          "status": "completed",
+          "conclusion": "success"
+        },
+        {
+          "id": 149193432218,
+          "name": "Task and path ownership",
+          "status": "completed",
+          "conclusion": "skipped"
+        }
+      ]
+    }
+  },
+  "common_audio_bank": {
+    "existing_aliases_verified": 7,
+    "walk_run_land_bindings": "all resolved",
+    "per_map_manual_binding": false,
+    "artifact": {
+      "name": "int-006-bank-aliases.json",
+      "bytes": 1247,
+      "sha256": "76f0e505205485e52685a23d3d7009c57c6beb0b7bba1463a3908fde498c4930"
+    }
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_artifacts": [
+    {
+      "name": "int-006-clippy.log",
+      "bytes": 218,
+      "sha256": "9c10a31773c9f56ddec5ea4890fb3bab0c35f947c11c6698217f2d3aff00bad1"
+    },
+    {
+      "name": "int-006-tests.log",
+      "bytes": 73040,
+      "sha256": "6a4605f4b74653fbbf36b87ac14644fca513e962eb6d6488046dd602dcbeaa9e"
+    },
+    {
+      "name": "int-006-release.log",
+      "bytes": 208,
+      "sha256": "ea61677c6c57d2a562f080dcd238794f95f3d2ef20cb8d1401acbabd6b860d88"
+    },
+    {
+      "name": "int-006-gpu-base.log",
+      "bytes": 2752,
+      "sha256": "7c6df766d8382ff505267edd585e67dec634dd693244b431251532756f8fa2b7"
+    },
+    {
+      "name": "int-006-gpu-imported.log",
+      "bytes": 209727,
+      "sha256": "a96809a2e1d3d195fd7edda45c45a6631024e1d12b803d851bae008b4188b613"
+    },
+    {
+      "name": "int-006-original-query.log",
+      "bytes": 196,
+      "sha256": "81b0f9fa1789fae8f5f139a5f8f7088f39e752120df442ae57cfc5e9805b48c2"
+    },
+    {
+      "name": "int-006-original-query-surfaces.json",
+      "bytes": 3579508,
+      "sha256": "b87e7d04ad97f4355edcd74b2c0830353b6156ced3daee364ce7560e42ad8153"
+    },
+    {
+      "name": "int-006-original-frozen.log",
+      "bytes": 4008,
+      "sha256": "1a17a73ac88588e0c390edef6e8c9f1fd1bc6059f8ae58d2839b05ecb82e231d"
+    },
+    {
+      "name": "int-006-original-frozen.json",
+      "bytes": 3886,
+      "sha256": "cd0775d00d052c50018004831249b7a9c4a39258d8e822f96b0d484bd1a2cb7a"
+    },
+    {
+      "name": "int-006-original-frozen.png",
+      "bytes": 86011,
+      "sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9"
+    },
+    {
+      "name": "int-006-bank-aliases.json",
+      "bytes": 1247,
+      "sha256": "76f0e505205485e52685a23d3d7009c57c6beb0b7bba1463a3908fde498c4930"
+    },
+    {
+      "name": "audio-b2c1-clippy-initial.log",
+      "bytes": 1126,
+      "sha256": "d61d5447d170e777c93b875f5e3b870afec7ea1a8ff76463a79ef5db5bcae951"
+    },
+    {
+      "name": "audio-b2c1-clippy.log",
+      "bytes": 218,
+      "sha256": "f5d783413ee30bb17111858cd0890d87c8c5f7f4707d9fdcca523ffa0bb6c740"
+    },
+    {
+      "name": "audio-b2c1-tests.log",
+      "bytes": 73928,
+      "sha256": "227bb018316e927b104d21d3221ea9173f7b22f6cc6be1a0bbcded070010c672"
+    },
+    {
+      "name": "audio-b2c1-release.log",
+      "bytes": 208,
+      "sha256": "e3c78af2f40b8e7e217c9a8b4844091df1d5a72b60c57dbd7c23070f75a6efc7"
+    },
+    {
+      "name": "audio-b2c1-original-query.log",
+      "bytes": 652,
+      "sha256": "846acdeb20bb9afe67e336c6684f33c506c0a8a6c112854b3dce2e7cf883a943"
+    },
+    {
+      "name": "audio-b2c1-original-collision-surfaces-v1.json",
+      "bytes": 61954,
+      "sha256": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367"
+    }
+  ],
+  "receipt_audit": {
+    "status": "independent read-only review pass; no blockers",
+    "artifact_sizes_and_sha256_verified": 17,
+    "counts_trees_ci_and_scope_cases_verified": true,
+    "limits_verified": "C1 authored facts are not runtime eligibility or gameplay audio; GPU proof belongs to integration; Desktop not promoted"
+  },
+  "preserved": {
+    "scene_schema": 2,
+    "collision_companion_schema": 1,
+    "new_dependencies": false,
+    "main_merged": false,
+    "desktop_release": "fps-audio-54e247b",
+    "user_binary_promoted": false,
+    "worker_checkouts_modified_by_lead": false,
+    "raw_payload_committed": false,
+    "hashes": {
+      "cargo_lock": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+      "license": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+      "third_party_notices": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+      "scene": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+      "movement_audio_bank": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+      "published_client": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7",
+      "desktop_entrypoint": "09e57f22c1c5d916b2c6a2fe1588b91ef392e245b48363a5cf674112f2b9f699"
+    }
+  },
+  "next": {
+    "content_agent": "CONTENT-007 prefab names/components/Rigidbody source witness; do not infer runtime state",
+    "renderer_agent": "GPU-008 exact-version original shader/material/normal-packing/lighting input audit and root DTO proposal",
+    "lead": "scene-bound cooked terrain surfaces/native runtime context/pre-post move routing/audio integration",
+    "editor_requirement": "EDITOR-REQ-001 deferred until ordinary audio and Desktop launch verified"
+  }
+}

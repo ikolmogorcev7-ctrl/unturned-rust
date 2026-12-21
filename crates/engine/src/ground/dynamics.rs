@@ -1,0 +1,419 @@
+//! Loose item physics. The inventory assigns stable IDs. Position and reach
+//! exist from insertion, including during map admission. Contacts depend only
+//! on static geometry, so disjoint falls can run independently.
+use super::{Body, DropWorld, Fall, ItemId, Shape, Vec3};
+use crate::{Aabb, Simulator, inventory::MAX_LOCAL_ITEMS};
+use std::collections::{BTreeMap, VecDeque};
+
+const PARALLEL_MIN: usize = 96;
+/// Admission is based on simulated ticks, never wall-clock time or worker count.
+const INITIAL_BATCH: usize = 96;
+const MAP_BATCH: usize = 12;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Origin {
+    Map,
+    Released,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InsertError {
+    Duplicate,
+    Limit,
+    Invalid,
+}
+
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+struct Motion {
+    id: ItemId,
+    shape: Shape,
+    fall: Fall,
+    asleep: bool,
+}
+
+impl Motion {
+    fn advance(&mut self, world: DropWorld<'_>, flat: bool) {
+        self.asleep = self.fall.step_with_floor(self.shape, world, flat);
+    }
+}
+
+mod spatial;
+#[derive(Default)]
+pub struct Dynamics {
+    #[cfg(test)]
+    pub(crate) reconciliations: usize,
+    // Canonical ID order for picking and publication is independent of task order.
+    published: BTreeMap<ItemId, Body>,
+    index: spatial::Index,
+    pub(super) retained_ids: std::collections::HashSet<ItemId>,
+    active: Vec<Motion>,
+    pending: VecDeque<Motion>,
+    sleeping: Vec<Motion>,
+    pending_region: Option<crate::RegionCoordinate>,
+    pub(super) flat: bool,
+    prioritize: bool,
+    focus: Vec3,
+}
+
+impl Dynamics {
+    pub fn standalone() -> Self {
+        Self {
+            flat: true,
+            ..Self::default()
+        }
+    }
+
+    pub fn len(&self) -> usize {
+        self.published.len()
+    }
+    pub fn is_empty(&self) -> bool {
+        self.published.is_empty()
+    }
+
+    pub fn get(&self, id: ItemId) -> Option<&Body> {
+        self.published.get(&id)
+    }
+
+    pub fn values(&self) -> impl ExactSizeIterator<Item = &Body> {
+        self.published.values()
+    }
+
+    pub(crate) fn following(&self, id: ItemId) -> Option<&Body> {
+        use std::ops::Bound::{Excluded, Unbounded};
+        self.published
+            .range((Excluded(id), Unbounded))
+            .next()
+            .or_else(|| self.published.first_key_value())
+            .map(|(_, b)| b)
+    }
+
+    pub(crate) fn below_plane(&self) -> Option<ItemId> {
+        self.active
+            .iter()
+            .chain(&self.pending)
+            .find(|m| m.fall.below_plane(m.shape))
+            .map(|m| m.id)
+    }
+
+    pub fn awake(&self) -> usize {
+        self.active.len()
+    }
+
+    pub fn waiting(&self) -> usize {
+        self.pending.len()
+    }
+
+    pub fn insert(
+        &mut self,
+        id: ItemId,
+        shape: Shape,
+        fall: Fall,
+        origin: Origin,
+    ) -> Result<Body, InsertError> {
+        if self.published.contains_key(&id) {
+            return Err(InsertError::Duplicate);
+        }
+        let count = self.published.len() + 1;
+        if count > MAX_LOCAL_ITEMS {
+            return Err(InsertError::Limit);
+        }
+        let body = Self::prepare(id, shape, fall)?;
+        Ok(self.commit(body, shape, fall, origin))
+    }
+
+    pub(super) fn prepare(id: ItemId, shape: Shape, fall: Fall) -> Result<Body, InsertError> {
+        let body = fall.body(id, shape);
+        if !body.base.is_finite()
+            || !body.visual.is_finite()
+            || !body.pivot.is_finite()
+            || !body.anchor.is_finite()
+            || !body.center.is_finite()
+            || !body.rotation.is_normalized()
+            || !shape.orientation.is_normalized()
+            || !shape.half.is_finite()
+            || shape.half.min_element() <= 0.
+            || shape.half.max_element() > 4.
+        {
+            return Err(InsertError::Invalid);
+        }
+        Ok(body)
+    }
+
+    pub(super) fn commit(&mut self, body: Body, shape: Shape, fall: Fall, origin: Origin) -> Body {
+        let id = body.id;
+        let count = self.len() + 1;
+        let motion = Motion {
+            id,
+            shape,
+            fall,
+            asleep: false,
+        };
+        // Reserve during insertion, not while committing worker results.
+        self.active.reserve(count - self.active.len());
+        self.sleeping.reserve(count - self.sleeping.len());
+        match origin {
+            Origin::Map => {
+                self.pending.push_back(motion);
+                self.prioritize = true;
+            }
+            Origin::Released => self.active.push(motion),
+        }
+        self.index.add(&body);
+        self.published.insert(id, body);
+        body
+    }
+
+    /// Retire picked up or unloaded items from all phases, including sleepers.
+    pub fn retain(&mut self, mut keep: impl FnMut(ItemId) -> bool) {
+        let n = self.published.len();
+        self.published.retain(|&id, body| {
+            if keep(id) {
+                true
+            } else {
+                self.index.remove(body);
+                false
+            }
+        });
+        if n != self.published.len() {
+            let present = |m: &Motion| self.published.contains_key(&m.id);
+            self.active.retain(present);
+            self.pending.retain(present);
+            self.sleeping.retain(present);
+        }
+    }
+
+    pub fn remove(&mut self, id: ItemId) -> Option<Body> {
+        let body = self.published.remove(&id)?;
+        self.index.remove(&body);
+        self.active.retain(|m| m.id != id);
+        self.pending.retain(|m| m.id != id);
+        self.sleeping.retain(|m| m.id != id);
+        Some(body)
+    }
+
+    /// Conservative wake on a changed support (a removed bridge, for example).
+    /// The closed interval includes touching faces and the contact skin.
+    pub fn wake_in(&mut self, changed: Aabb) -> usize {
+        let min = Vec3::from_array(changed.min);
+        let max = Vec3::from_array(changed.max);
+        if !min.is_finite() || !max.is_finite() || min.cmpgt(max).any() {
+            return 0;
+        }
+        let first = self.active.len();
+        let mut i = 0;
+        while i < self.sleeping.len() {
+            let b = &self.published[&self.sleeping[i].id];
+            let radius = b.half.length() + super::contact::SKIN;
+            let nearest = b.center.clamp(min, max);
+            if nearest.distance_squared(b.center) <= radius * radius {
+                let mut m = self.sleeping.swap_remove(i);
+                m.fall.wake();
+                m.asleep = false;
+                self.active.push(m);
+            } else {
+                i += 1;
+            }
+        }
+        self.active.len() - first
+    }
+
+    fn admit(&mut self, focus: Vec3, region: Option<&crate::regions::Window>) {
+        if self.pending.is_empty() {
+            return;
+        }
+        let count = if self.prioritize {
+            INITIAL_BATCH
+        } else {
+            MAP_BATCH
+        };
+        let center = region.map(|w| w.center());
+        let rank = self.prioritize || focus.distance_squared(self.focus) >= 64.;
+        let outside =
+            |m: &Motion| region.is_some_and(|w| !w.supports_item(m.fall.anchor.to_array()));
+        if rank {
+            self.prioritize = false;
+            self.focus = focus;
+            // Keep the normal small map's original order. Give interaction-range
+            // items priority on large maps, breaking equal distances by ID.
+            if self.pending.len() > count {
+                let ranked = self.pending.make_contiguous();
+
+                ranked.sort_unstable_by(|a, b| {
+                    let distance = |m: &Motion| m.fall.anchor.distance_squared(focus);
+                    distance(a).total_cmp(&distance(b)).then(a.id.cmp(&b.id))
+                });
+            }
+        }
+        if rank || self.pending_region != center {
+            self.pending_region = center;
+            if region.is_some() {
+                // Stable partition only on a change of window or ranking.
+                // Otherwise inspecting the front suffices even for an idle map.
+                self.pending.make_contiguous().sort_by_key(outside);
+            }
+        }
+        let ready = self
+            .pending
+            .iter()
+            .take(count)
+            .take_while(|m| !outside(m))
+            .count();
+        self.active.extend(self.pending.drain(..ready));
+    }
+
+    /// Only changed poses are published. All reads and worker writes finish
+    /// before the first callback. No Rayon dispatch for small or idle sets.
+    pub fn step(
+        &mut self,
+        simulator: Option<&Simulator>,
+        world: DropWorld<'_>,
+        focus: Vec3,
+        publish: impl FnMut(&Body),
+    ) -> usize {
+        self.step_in(simulator, world, focus, None, publish)
+    }
+
+    pub(crate) fn step_in(
+        &mut self,
+        simulator: Option<&Simulator>,
+        world: DropWorld<'_>,
+        focus: Vec3,
+        region: Option<&crate::regions::Window>,
+        mut publish: impl FnMut(&Body),
+    ) -> usize {
+        let flat = self.flat && world.terrain.is_none();
+        self.admit(focus, region);
+        let available = |m: &Motion| {
+            region.is_none_or(|w| w.supports_item(self.published[&m.id].center.to_array()))
+        };
+        let advance = |m: &mut Motion| {
+            if available(m) {
+                m.advance(world, flat)
+            }
+        };
+        let n = self.active.len();
+        if n == 0 {
+            return 0;
+        }
+        if let Some(sim) = simulator {
+            sim.executor()
+                .for_each_indexed(&mut self.active, PARALLEL_MIN, 16, |_, m| advance(m));
+        } else {
+            for m in &mut self.active {
+                advance(m);
+            }
+        }
+        let mut next = 0;
+        let mut advanced = 0;
+        for i in 0..n {
+            let m = &self.active[i];
+            if region.is_some_and(|w| !w.supports_item(self.published[&m.id].center.to_array())) {
+                self.active.swap(i, next);
+                next += 1;
+                continue;
+            }
+            advanced += 1;
+            let body = m.fall.body(m.id, m.shape);
+            if let Some(previous) = self.published.get_mut(&m.id) {
+                self.index.update(previous, &body);
+                *previous = body;
+                publish(previous);
+            }
+            if !m.asleep {
+                self.active.swap(i, next);
+                next += 1;
+            }
+        }
+        self.sleeping.extend(self.active.drain(next..));
+        advanced
+    }
+}
+
+#[cfg(test)]
+mod tests;
+
+#[derive(Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct MotionSave {
+    active: Vec<Motion>,
+    pending: VecDeque<Motion>,
+    sleeping: Vec<Motion>,
+    prioritize: bool,
+    focus: Vec3,
+}
+impl Dynamics {
+    pub(crate) fn freeze(&self) -> MotionSave {
+        MotionSave {
+            active: self.active.clone(),
+            pending: self.pending.clone(),
+            sleeping: self.sleeping.clone(),
+            prioritize: self.prioritize,
+            focus: self.focus,
+        }
+    }
+    pub(crate) fn resume(
+        mut data: MotionSave,
+        actor: &crate::inventory::actor::Actor,
+        terrain: Option<&crate::terrain::HeightField>,
+    ) -> Result<Self, crate::inventory::Reject> {
+        use crate::inventory::Reject::InvalidData;
+        let mut d = Self::standalone();
+        // Inventory-only profiles can show Nearby records without simulating
+        // physical objects. They cannot acquire motion records on restore.
+        let physical = actor.rules().physical_ground();
+        let expected = if physical {
+            actor.state.ground_items().count()
+        } else {
+            0
+        };
+        if data.active.len() + data.pending.len() + data.sleeping.len() != expected {
+            return Err(InvalidData);
+        }
+        use super::fall::Phase;
+        for (phase, motion) in data
+            .active
+            .iter_mut()
+            .map(|m| (Phase::Active, m))
+            .chain(data.pending.iter_mut().map(|m| (Phase::Pending, m)))
+            .chain(data.sleeping.iter_mut().map(|m| (Phase::Sleeping, m)))
+        {
+            let item = actor.state.ground_item(motion.id).ok_or(InvalidData)?;
+            let shape = actor
+                .rules()
+                .get(item.kind)
+                .and_then(|r| r.ground)
+                .ok_or(InvalidData)?
+                .shape()?;
+            if motion.shape != shape || !motion.fall.valid_phase(shape, phase, motion.asleep) {
+                return Err(InvalidData);
+            }
+            // Validate the original record before recovering older v3 releases
+            // that crossed the horizontal world limit.
+            motion
+                .fall
+                .constrain_horizontal(shape, phase == Phase::Pending);
+            let body = Self::prepare(item.id, shape, motion.fall).map_err(|_| InvalidData)?;
+            if d.published.insert(item.id, body).is_some() {
+                return Err(InvalidData);
+            }
+            d.index.add(&body);
+        }
+        if let Some(terrain) = terrain {
+            data.sleeping.retain_mut(|m| {
+                if !m.fall.parked_off_edge(m.shape, terrain) {
+                    return true;
+                }
+                m.asleep = false;
+                m.fall.wake();
+                data.active.push(m.clone());
+                false
+            });
+        }
+        d.active = data.active;
+        d.pending = data.pending;
+        d.sleeping = data.sleeping;
+        d.prioritize = data.prioritize;
+        d.focus = data.focus;
+        Ok(d)
+    }
+}

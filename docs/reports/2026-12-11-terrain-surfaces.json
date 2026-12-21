@@ -1,0 +1,193 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "AUDIO-001B2C2",
+  "source_commit": "74c78f29f025de5ba6ed94f5ed96f4335991e5cc6b3d7e01603702c625c2f277",
+  "source_tree": "cb1eade842a7297f6d18a6a909ca9acc86769a7369752039006a10926ccf9df0",
+  "previous_checkpoint": "633777bbb0f7cfc1c2f7e03bb9f77a616d40ce71313b2960cd7699d08f2cde5e",
+  "result": {
+    "format": "native-terrain-surfaces",
+    "schema": 1,
+    "context": "normal_runtime_no_holiday_no_editor",
+    "scene_bound": true,
+    "source_splat_resolution": 256,
+    "max_tiles": 64,
+    "max_palette": 128,
+    "max_json_bytes": 33554432,
+    "max_cell_id_bytes": 4194304,
+    "runtime": "immutable; borrowed palette lookup; no successful-query allocations, locks or I/O",
+    "producer": "offline; C006 source resolver/parser reused; strict > eight-weight winner; first tie/all-zero slot; requested semantic definitions only; source fingerprints before/after; create-new atomic compact JSON publication",
+    "public_cli_added": false,
+    "gameplay_consumer_connected": false
+  },
+  "local_checks": {
+    "fmt": "pass; final --check",
+    "clippy": "pass; workspace/all-targets/locked/-D warnings",
+    "ordinary_invocations": 683,
+    "unique_test_names": 607,
+    "reused_module_invocations": 76,
+    "new_tests": {
+      "cache": 14,
+      "compiler": 6,
+      "io": 2
+    },
+    "release_workspace": "pass;2m41s",
+    "no_default_targeted": {
+      "passed": 14,
+      "filtered": 120,
+      "scope": "native-assets --no-default-features --lib cache::surfaces::terrain",
+      "unchanged_no_default_suite_repeated": false
+    },
+    "ownership_regressions": 38,
+    "independent_readonly_reviews": "two reviewers; no P1/P2 blockers",
+    "local_gpu_suite_repeated": false,
+    "performance_profile_run": false
+  },
+  "original": {
+    "test": "audio_inventory::surface_map::terrain::tests::original_terrain_surface_cache_matches_all_source_cells_and_native_patch",
+    "status": "pass",
+    "seconds": 53.36,
+    "tiles": 4,
+    "cooked_cell_centres_compared": 262144,
+    "comparisons": "physical name/effective GUID/native XZ vs existing C006 source resolver",
+    "independent_input_tile_set_oracle": false,
+    "tile_coverage": "compiler traverses each source tile; original harness asserts four cooked tiles",
+    "height_values_or_triangulation_compared": false,
+    "palette_guids": 3,
+    "physical_names": [
+      "Gravel",
+      "Foliage"
+    ],
+    "dependencies": 20,
+    "roundtrip": true,
+    "overwrite_rejected": true,
+    "source_root_output_rejected": true,
+    "source_fingerprints_before_after": true,
+    "output": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\audio-b2c2-terrain-v1.native-terrain.json",
+    "bytes": 528764,
+    "sha256": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0",
+    "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+  },
+  "ci": {
+    "run_id": 48568815375,
+    "event": "push",
+    "head_sha": "74c78f29f025de5ba6ed94f5ed96f4335991e5cc6b3d7e01603702c625c2f277",
+    "status": "completed",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 149230876964,
+        "name": "Rust / MSRV 1.88",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149230877443,
+        "name": "Rust / ubuntu-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149230877739,
+        "name": "Rust / windows-latest",
+        "status": "completed",
+        "conclusion": "success"
+      },
+      {
+        "id": 149230879026,
+        "name": "Task and path ownership",
+        "status": "completed",
+        "conclusion": "skipped"
+      }
+    ]
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_artifacts": [
+    {
+      "name": "audio-b2c2-clippy.log",
+      "bytes": 218,
+      "sha256": "0fb14fac6e9558c2d06972c1a0d4d0542e04be8964c74e0fa11dc7060ce76e6d"
+    },
+    {
+      "name": "audio-b2c2-tests.log",
+      "bytes": 76840,
+      "sha256": "83424cfa6ae35601ddc47b7ec4b827fe5ff72e6437121392ca020bc0b890dba5"
+    },
+    {
+      "name": "audio-b2c2-release.log",
+      "bytes": 208,
+      "sha256": "e26a58ad669a101fceb4b3335646e14c17fbe7a194ce804afea936bbbb13eef2"
+    },
+    {
+      "name": "audio-b2c2-no-default.log",
+      "bytes": 1964,
+      "sha256": "7d24daa89fca86400210e9f208018aad25e5d7d33f12f723da08791fbb58b434"
+    },
+    {
+      "name": "audio-b2c2-fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "audio-b2c2-original.log",
+      "bytes": 710,
+      "sha256": "f82a166a2cfe20ea9e10c25ffd668291a8afe20ada0b9ea266b376534fa5429d"
+    },
+    {
+      "name": "audio-b2c2-terrain-v1.native-terrain.json",
+      "bytes": 528764,
+      "sha256": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0"
+    },
+    {
+      "name": "audio-b2c2-preserved.json",
+      "bytes": 624,
+      "sha256": "2cff6e939f6c0c04b45f8eaabcf5cc0a2bc8433613d4fd6815005d8c0e49d868"
+    }
+  ],
+  "preserved": {
+    "scene_schema": 2,
+    "collision_companion_schema": 1,
+    "new_dependencies": false,
+    "renderer_engine_client_main_launcher_changed": false,
+    "desktop_release": "fps-audio-54e247b",
+    "user_binary_promoted": false,
+    "worker_checkouts_modified_by_lead": false,
+    "raw_payload_committed": false,
+    "main_merged": false,
+    "hashes": {
+      "third_party_notices": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+      "license": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+      "desktop_entrypoint": "09e57f22c1c5d916b2c6a2fe1588b91ef392e245b48363a5cf674112f2b9f699",
+      "movement_audio_bank": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+      "cargo_lock": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+      "scene": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+      "published_client": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7"
+    }
+  },
+  "next": [
+    "CONTENT-007 source component/Rigidbody witness and explicit runtime eligibility",
+    "Pre/post move ground-material query phase and contact-to-audio route",
+    "Ordinary original footsteps/landing proof before Desktop promotion",
+    "EDITOR-REQ-001 only after ordinary audio and Desktop promotion"
+  ],
+  "external_work": {
+    "content_007": "agent2 working in its assigned worktree",
+    "gpu_008": {
+      "pr": 14,
+      "head": "773d53a1f85ab78b9d016f241d4fef841ba98f1c612cdbf9ebc9388e38b6d83c",
+      "ci_run": 48565188229,
+      "worker_ci": "4/4 success",
+      "independent_review": "no P1/P2; two readonly reviews; root29numeric/20archive-hashes/19original-sources/2normalized-wrappers match; SDK11blob hashes independently verified",
+      "merged": false
+    }
+  },
+  "receipt_audit": {
+    "status": "pass; independent readonly verification",
+    "artifacts": 8,
+    "preserved_hashes": 7,
+    "actual_test_counts_verified": true,
+    "source_commit_tree_verified": true,
+    "limits_verified": true,
+    "ci_was_pending_at_audit": true
+  }
+}

@@ -1,0 +1,156 @@
+{
+  "task": "GPU-076",
+  "base": "22910d74df5a19c2fa027d6dd4307505ee1787922fb469099c8ae83c2326f92c",
+  "date": "2026-12-20",
+  "sourceSha256Utf8LfRelativeToRenderer": {
+    "upload/frame_probe.rs": "467ffefd1106bf799e1aacd13a22a3fe3dff28e863932ccca621d5742882a478",
+    "upload/frame_probe/commands.rs": "3feb79467ad2badc30df40a7d276ff5458723b28267647de1af3cf96e7f86a4f",
+    "upload/frame_probe/pipeline.rs": "95753db65ceedfc5235120cb35da53779596c48aa58df4665a898abdbb88f8fd",
+    "upload/frame_probe/shaders.wgsl": "62356346b83d6e0648e2c7c74ebb348b46df87a1ce124abbb19fe3cd5673594f"
+  },
+  "local": [
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','--all','--','--check')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--all-targets','--','-D','warnings','-D','clippy::undocumented_unsafe_blocks','-D','clippy::missing_safety_doc')",
+      "result": "PASS"
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--test','imported_gpu','--','renderer::upload::','renderer::allocations::','--test-threads=1','--nocapture')",
+      "before": {
+        "passed": 19,
+        "ignored": 2,
+        "failed": 0
+      },
+      "after": {
+        "passed": 22,
+        "ignored": 3,
+        "failed": 0
+      }
+    },
+    {
+      "command": ".\\tools\\dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--test','imported_gpu','--','--list','--ignored','--exact','renderer::upload::device_tests::frame_probe::compare_slots','--skip=GPU076_ISOLATED_CHILD')",
+      "listed": 1,
+      "executed": 0
+    }
+  ],
+  "shader": {
+    "producer": "Existing build.rs / Naga through dev.ps1, checked SPIR-V 1.0 header, entry stages and sizes only",
+    "vertex": {
+      "entry": "vs_main",
+      "stage": 0,
+      "bytes": 3104,
+      "sha256": "92875f2fdbeb6dec0583c06bd0e82ada868350b50fb0cdb3bc1b8b2c19d341b3"
+    },
+    "fragment": {
+      "entry": "fs_main",
+      "stage": 4,
+      "bytes": 1004,
+      "sha256": "1c56dc9e29fe2536b1334e61e8f9b673ace83cf0cd736b21914b07beadcf190e"
+    }
+  },
+  "expectedDeviceWork": {
+    "dimensions": [
+      256,
+      128
+    ],
+    "format": "R8G8B8A8_UNORM",
+    "instances": 2048,
+    "packets": [
+      4,
+      1024
+    ],
+    "coveredPixels": [
+      4096,
+      24576
+    ],
+    "slotOrder": [
+      1,
+      2,
+      2,
+      1
+    ],
+    "absoluteByteTolerance": 0,
+    "maxExplicitAllocationBytes": 16777216,
+    "allocationsBySlots": [
+      2,
+      3
+    ],
+    "fenceTimeoutSeconds": 15,
+    "childTimeoutSeconds": 180,
+    "profiles": {
+      "smoke": {
+        "warm": 2,
+        "timed": 4,
+        "replay": 3,
+        "rounds": 1,
+        "series": 16,
+        "copies": 144,
+        "measuredFrames": 64,
+        "measuredPerWorkloadPerSlot": 8,
+        "draws": 74016,
+        "pixels": 4718592,
+        "readbackBytes": 1179648,
+        "logicalBytes": [
+          1310720,
+          1441792
+        ]
+      },
+      "full": {
+        "warm": 4,
+        "timed": 32,
+        "replay": 3,
+        "rounds": 4,
+        "series": 64,
+        "copies": 2496,
+        "measuredFrames": 2048,
+        "measuredPerWorkloadPerSlot": 256,
+        "draws": 1282944,
+        "pixels": 81788928,
+        "readbackBytes": 5111808,
+        "logicalBytes": [
+          5242880,
+          5373952
+        ]
+      }
+    },
+    "excluded": "One extra submission for early rollback. No driver padding in logicalBytes. Series timing excludes warm-up, replay, setup, CPU verification and statistics."
+  },
+  "cpuOracle": {
+    "coverage": "Integer rectangle expansion vs inverse pixel coordinates. Separate arithmetic check for tags 1..32 and 128..131 with both fills.",
+    "distinct": 72,
+    "covered": 1032192,
+    "pixels": 2359296,
+    "mismatch": 0,
+    "rejected": [
+      "truncated",
+      "stale",
+      "flipped",
+      "one byte changed"
+    ]
+  },
+  "leadOnly": {
+    "env": {
+      "GPU076_PROFILE": "full"
+    },
+    "command": ".\\tools\\dev.ps1 -Agent 1 -Jobs 2 -Gpu -CargoArgs @('test','--locked','--release','-p','native-client','--test','imported_gpu','--','--ignored','--exact','renderer::upload::device_tests::frame_probe::compare_slots','--test-threads=1','--nocapture')",
+    "required": [
+      "one passed test",
+      "four GPU076_SERIES records",
+      "GPU076_VERIFIED_AFTER_TEARDOWN"
+    ],
+    "status": "NOT RUN locally by agent 3"
+  },
+  "notRunLocally": [
+    "GPU or software device",
+    "game, window, presentation or audio",
+    "full workspace suite",
+    "device timings or FPS"
+  ]
+}

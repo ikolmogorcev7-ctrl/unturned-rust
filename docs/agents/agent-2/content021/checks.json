@@ -1,0 +1,84 @@
+{
+  "task": "CONTENT-021",
+  "assigned_base": "ffb8827604220590b740c8175f98535131d8c1fb100d352de5dd80798ea12c43",
+  "tested_code_head": "a50569af15cc26557d5d0a8911742a08ac0393e36035fa90661acda9b9a4668b",
+  "environment": "Windows x64, own Agent2 D runtime through tools/dev.ps1 -Agent 2 -Jobs 2",
+  "evidence_prefix": "content021-a50569af-r1",
+  "cargo": [
+    {
+      "args": [
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "test",
+        "--locked",
+        "-p",
+        "native-assets",
+        "--no-default-features",
+        "--lib",
+        "uv_producer"
+      ],
+      "result": "PASS",
+      "passed": 12,
+      "failed": 0,
+      "ignored": 0,
+      "filtered_out": 213
+    },
+    {
+      "args": [
+        "clippy",
+        "--workspace",
+        "--all-targets",
+        "--locked",
+        "--",
+        "-D",
+        "warnings"
+      ],
+      "result": "PASS"
+    },
+    {
+      "args": [
+        "test",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "passed": 1494,
+      "failed": 0,
+      "ignored": 61,
+      "suites": 39,
+      "uv_producer_tests": 12
+    },
+    {
+      "args": [
+        "build",
+        "--release",
+        "--workspace",
+        "--locked"
+      ],
+      "result": "PASS",
+      "cargo_reported_time": "6m 34s"
+    }
+  ],
+  "local_ownership": {
+    "command": "tools/tests/check-ownership.Tests.ps1",
+    "passed": 824
+  },
+  "synthetic_maximum": {
+    "meshes": 2,
+    "vertices_per_mesh": 50000,
+    "logical_temporary_uv_bytes": 800000,
+    "stream_bytes": 800092
+  },
+  "not_run": [
+    "Original asset imports",
+    "GPU diagnostic"
+  ],
+  "final_ci": "Exact final head and run recorded in draft PR and own runtime handoff"
+}

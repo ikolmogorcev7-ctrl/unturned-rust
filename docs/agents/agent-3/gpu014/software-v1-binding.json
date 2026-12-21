@@ -1,0 +1,15 @@
+{
+  "task": "GPU-014",
+  "run_id": 48884164644,
+  "job_id": 150333494525,
+  "source_head": "491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9",
+  "actual_merge_checkout": "61569ed9d70eab22afb1ee92db9d2a7f7cb55ce7a815e411a3e8f0ca2ee3338b",
+  "runtime_head": null,
+  "conclusion": "success",
+  "jobs": "Windows/Linux/MSRV1.88/ownership 4/4 SUCCESS",
+  "source_log": {
+    "path": "D:/UnturnedRust/agents/agent-3/outputs/gpu014-software-v1-full-job.log",
+    "sha256": "7e708d104e26a1a3307af81d8e73dfa768847ce50758d040414122ab973b119f"
+  },
+  "boundary": "v1 independently inspectable centers/stats; no exported full PNG bytes in this receipt"
+}

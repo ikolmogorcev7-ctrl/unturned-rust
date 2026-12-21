@@ -1,0 +1,84 @@
+{
+  "task": "CONTENT-070",
+  "base": "6b7e777218531bfbfabd8b5bb8bc92926af9cc9eba625eddf4865d2c23b2bc3a",
+  "source": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "input": "CONTENT-068",
+    "manifest_sha256": "68c11d767ac4cb2c584e712fc12fea9b26cbc12b43ce4f066f4e50b329232e53",
+    "files": 15,
+    "source_lines": 63,
+    "managed_methods": 53,
+    "ordered_markers": 288
+  },
+  "scope": {
+    "ui": "uGUI",
+    "language": "English",
+    "skills": 0,
+    "windows": [
+      [
+        1440,
+        810
+      ],
+      [
+        3440,
+        1440
+      ]
+    ],
+    "scales": [
+      1,
+      1.25
+    ],
+    "examples": [
+      14,
+      1510,
+      1975,
+      1431,
+      337
+    ]
+  },
+  "coverage": {
+    "ids": 171,
+    "variants": 678,
+    "description_overflows": 132,
+    "rewrapped": 16,
+    "action_overflows": 1,
+    "unavailable": [
+      "1930.active"
+    ],
+    "applicable": 4745,
+    "offset_checks": 42705,
+    "configurations": 36,
+    "states": 144,
+    "events": {
+      "wheel": 1172,
+      "track": 48,
+      "thumb_drag": 48
+    },
+    "line_intersections": 1496,
+    "action_intersections": 404,
+    "previous_examples": 27,
+    "gestures": 56,
+    "frames": 256,
+    "reopen_scenarios": 36,
+    "rejected_mutations": 34,
+    "mismatches": 0
+  },
+  "local": {
+    "files": 9,
+    "bytes": 268167,
+    "identical_builds": 3,
+    "recomputed": true,
+    "manifest_sha256": "de3a56d67e7dab89a10e9423c1b9c09023fd10696d8f392aea009880572b14df"
+  },
+  "pending": [
+    "device_delta",
+    "canvas_timing",
+    "glyph_pixels",
+    "reopening_in_window",
+    "scenario_availability",
+    "client_comparison"
+  ],
+  "game_launched": false,
+  "local_gpu": false,
+  "local_audio": false
+}

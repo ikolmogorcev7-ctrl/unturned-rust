@@ -1,0 +1,258 @@
+{
+  "task": "GPU-055",
+  "branch": "codex/agent-3-renderer",
+  "base": "1c78976143ebaeb8f4d108ec1f1b0da6f5835ebd63b852ba896891238315f3bc",
+  "submission": "Exact head and check run in the draft PR",
+  "inputs": {
+    "held_index_sha256": "f17ac8456f938e6ca10358fcc1a65a5e0179a2e8f7dd0d0ef9c517ac5b677b3b",
+    "levels_sha256": "153951210145c93f9b53b2594a9d56b7926cd01bb4bcca2a13dfc2eae9a45576",
+    "archive_manifest_sha256": "c81afefc75ff12a78f3ab8caf65c63d13c89e829f4d0bf4dd38f2b0485e51f9f",
+    "core_archive_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "provenance": "GPU-050 / GPU-054. The archive identity is inherited. No game run."
+  },
+  "abi": {
+    "vertex_bytes": 16,
+    "alignment": 4,
+    "uv_px": 0,
+    "rgba8_unorm": 8,
+    "material_u32": 12,
+    "material_stride": 48,
+    "address_stride": 16,
+    "index_stride": 4,
+    "position_stream": "external"
+  },
+  "full": {
+    "definitions": 169,
+    "slots": 168,
+    "vertices": 45316,
+    "indices": 99834,
+    "triangles": 33278,
+    "parts": 475,
+    "materials": 136,
+    "extra_levels": 115,
+    "shared_slot_69": [
+      471,
+      1431
+    ],
+    "unknown_ids": [
+      1708
+    ],
+    "blocked_material": 124,
+    "max_active_vertices": 2136
+  },
+  "reference": {
+    "index_sha256": "baeca5ca5c676c32da03161074effff2bb2d0d13789c779c728c6b33aed4925c",
+    "cases": [
+      "base256",
+      "base512",
+      "can256",
+      "can512",
+      "packed256",
+      "packed512",
+      "subset256",
+      "subset512"
+    ],
+    "orders_per_case": 2,
+    "streams_per_case": 8,
+    "exact_byte_comparisons": 128,
+    "mismatches": 0,
+    "repeat_equal_files": 73,
+    "repeat_bytes": 10076973,
+    "sha256": {
+      "packed256": {
+        "addresses": "fcabbe17bd9dff6658dd39e659fbeffdba0762baedc36193d3d7fedaa40fad04",
+        "indices": "395dd24eb87880403a5100b1c31ec106e8ec431a468a640e98c53ead85a0e8ee",
+        "materials": "27c11326860ead8b1457b733f9394023b44935ff796d455fd91d8e5aa3982fd3",
+        "parts": "19dafa390763f3fa066ea1c0828f0cb75c8552bb5e3300b61fe3bb84b828265a",
+        "ranges": "5217408c1c35ffd2d6fae87801793c2888aa1d3f87dd3019dff4bb247efae41b",
+        "rgba": "c671c9813f46daad8f1e04ef2ad487ef228eac559ae1d4fdce3f93d0ef9dd9a2",
+        "sizes": "ff4a3db951d60901bd03f25f208435d6895b98b749c872855d2b204e7ebb0265",
+        "vertices": "c28f6aff20e26b808c8c9f306e9f3fd00898f7b4622375180167c0ab765c926f"
+      },
+      "packed512": {
+        "addresses": "7dc335700def22a5090ec856cd962972e846b04c6e0667d6f41b5b34f0f4cee1",
+        "indices": "395dd24eb87880403a5100b1c31ec106e8ec431a468a640e98c53ead85a0e8ee",
+        "materials": "449b5caa0bc981b9e9509f1798ef1ae87e97f93426895f326fc0ad30331b3c7e",
+        "parts": "19dafa390763f3fa066ea1c0828f0cb75c8552bb5e3300b61fe3bb84b828265a",
+        "ranges": "5217408c1c35ffd2d6fae87801793c2888aa1d3f87dd3019dff4bb247efae41b",
+        "rgba": "17f3afa058aeab1aa731f0dd16de76902febaa863245ad286a356abfc0edf841",
+        "sizes": "ff4a3db951d60901bd03f25f208435d6895b98b749c872855d2b204e7ebb0265",
+        "vertices": "c28f6aff20e26b808c8c9f306e9f3fd00898f7b4622375180167c0ab765c926f"
+      },
+      "can256": {
+        "addresses": "ddbe0a56ff40c6daa21e603527945f46f8720bb42a2c146511aea76e2146b476",
+        "indices": "3da93b400fd2f08cba7c41e4689eef3b4932988babbcb344632eedb6ccb14136",
+        "materials": "688daba4c65b32f441edb5ddc459bc0b88186d79a306881fefc38af6f073443a",
+        "parts": "149ce4f0b841ec2c35185fb270d31bd88b2d33d9a53ab2a563c142912b98c7ce",
+        "ranges": "1707ffc89170149ec9ce9f4dc8659862ed7f3f3b0535740d2c6c27fe5e6a7f96",
+        "rgba": "24e00ee3194198b886446d9b9a9ffbd2416cb0a9c763bad5f648f844828d8bc6",
+        "sizes": "68e50563770ba90f4a608e3087217b84d079b621ac0fc114ed9dff391dc7c83e",
+        "vertices": "f1377aa7f5db3c51762686d7af06f3506b76336c2b9582828ddd0cbe378537bf"
+      }
+    }
+  },
+  "limits": {
+    "slots": 256,
+    "vertices": 100000,
+    "active_vertices": 50000,
+    "indices": 150000,
+    "retained_bytes": 4194304,
+    "prepare_bytes_excluding_inputs": 13631488,
+    "temporary_margin": 131072
+  },
+  "memory": {
+    "environment": "Windows x64, debug, isolated counting allocator, requested heap deltas above loaded inputs",
+    "bank_charge": 7239112,
+    "borrowed_pack": 12396,
+    "inline": 304,
+    "passes_per_case": 1000,
+    "bytes": {
+      "base256": {
+        "heap_peak": 3202641,
+        "heap_retained": 1416088,
+        "heap_selection": 2028,
+        "draws_allocs": 0,
+        "vertex_bytes": 725056,
+        "index_bytes": 399336,
+        "material_bytes": 6528,
+        "address_bytes": 2176,
+        "rgba_bytes": 262144,
+        "payload_bytes": 1395240,
+        "retained_bound": 1459016,
+        "prepare_bound": 3393225,
+        "with_inputs_bound": 10632337,
+        "max_vertices": 2136
+      },
+      "packed256": {
+        "heap_peak": 3206781,
+        "heap_retained": 1417928,
+        "heap_selection": 2028,
+        "draws_allocs": 0,
+        "vertex_bytes": 725056,
+        "index_bytes": 399336,
+        "material_bytes": 6528,
+        "address_bytes": 4016,
+        "rgba_bytes": 262144,
+        "payload_bytes": 1397080,
+        "retained_bound": 1460856,
+        "prepare_bound": 3397365,
+        "with_inputs_bound": 10648873,
+        "max_vertices": 2136
+      },
+      "can256": {
+        "heap_peak": 539634,
+        "heap_retained": 268792,
+        "heap_selection": 12,
+        "draws_allocs": 0,
+        "vertex_bytes": 3744,
+        "index_bytes": 2472,
+        "material_bytes": 96,
+        "address_bytes": 112,
+        "rgba_bytes": 262144,
+        "payload_bytes": 268568,
+        "retained_bound": 318152,
+        "prepare_bound": 724362,
+        "with_inputs_bound": 7975870,
+        "max_vertices": 234
+      },
+      "base512": {
+        "heap_peak": 4775505,
+        "heap_retained": 2202520,
+        "heap_selection": 2028,
+        "draws_allocs": 0,
+        "vertex_bytes": 725056,
+        "index_bytes": 399336,
+        "material_bytes": 6528,
+        "address_bytes": 2176,
+        "rgba_bytes": 1048576,
+        "payload_bytes": 2181672,
+        "retained_bound": 2245448,
+        "prepare_bound": 4966089,
+        "with_inputs_bound": 12205201,
+        "max_vertices": 2136
+      },
+      "packed512": {
+        "heap_peak": 4779645,
+        "heap_retained": 2204360,
+        "heap_selection": 2028,
+        "draws_allocs": 0,
+        "vertex_bytes": 725056,
+        "index_bytes": 399336,
+        "material_bytes": 6528,
+        "address_bytes": 4016,
+        "rgba_bytes": 1048576,
+        "payload_bytes": 2183512,
+        "retained_bound": 2247288,
+        "prepare_bound": 4970229,
+        "with_inputs_bound": 12221737,
+        "max_vertices": 2136
+      },
+      "can512": {
+        "heap_peak": 2112498,
+        "heap_retained": 1055224,
+        "heap_selection": 12,
+        "draws_allocs": 0,
+        "vertex_bytes": 3744,
+        "index_bytes": 2472,
+        "material_bytes": 96,
+        "address_bytes": 112,
+        "rgba_bytes": 1048576,
+        "payload_bytes": 1055000,
+        "retained_bound": 1104584,
+        "prepare_bound": 2297226,
+        "with_inputs_bound": 9548734,
+        "max_vertices": 234
+      }
+    }
+  },
+  "offline": {
+    "naga": "27.0.3",
+    "checksum": "066cf25f0e8b11ee0df221219010f213ad429855f57c494f995590c861a9a7d8",
+    "validation": "all flags, empty capabilities",
+    "spv_version": "1.0",
+    "stage_interface_check": "locations, types, flat material, storage strides",
+    "vertex_words": 2287,
+    "fragment_words": 2373,
+    "source_sha256": "525a386309c5467f78a236870c353654672d90b8c814e93639cb05d0cbf7af85",
+    "spv_sha256": {
+      "srgb_fs_main.spv": "24109a41786dcf4e4ac4c605545e8f0a505eadb6d946b34cfb05c48fb06e3533",
+      "srgb_vs_main.spv": "02cdcfee4f05633a51bce4c66af3745b4ee55b89c694ddc06302f69d0fd4ff8f",
+      "unorm_fs_main.spv": "14b1fbe4460d131f91fb86ddea966a7b8b1670b94443259a179198f681779ceb",
+      "unorm_vs_main.spv": "02cdcfee4f05633a51bce4c66af3745b4ee55b89c694ddc06302f69d0fd4ff8f"
+    }
+  },
+  "local_helper_sha256": {
+    "reference.py": "cccd30fc9ff289f50e29089182abdc8d35b78dcccfd2419df513c47284e2a73e",
+    "repeat.py": "d3f9df003f81fa63ef12d1501199fa36a32a67c1f7de38dac2c35dc1aed5f696",
+    "reflect.py": "3cb4530aae3d77206431c522cc8259aa4a4cf41c4825da4c35e01e516c2f2d83",
+    "naga/src/main.rs": "d853d3510351b8b78350332da1c35515deed57e67ef2fce173350d0c5cc0522c",
+    "measure/src/main.rs": "8b96d6a3584c32c86e2d754f78006d2643e6990088b04165ffe52ef0c3eb698e"
+  },
+  "checks": {
+    "preflight": "tools/dev.ps1 -Agent 3 -EnvironmentProbe",
+    "wrapper": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs",
+    "cargo_args_passed": [
+      "fmt --all -- --check",
+      "clippy --locked -p native-client --test held_upload -- -D warnings",
+      "test --locked -p native-client --test held_upload",
+      "test --locked -p native-client --test held_upload -- --ignored --exact held_upload::tests::local_upload_reference --nocapture",
+      "run --locked --offline --manifest-path <output>/naga/Cargo.toml",
+      "run --locked --offline --manifest-path <output>/measure/Cargo.toml"
+    ],
+    "env": {
+      "GPU055_INDEX": "held.json",
+      "GPU055_PACK": "levels.bin",
+      "GPU055_REFERENCE": "control/index.json"
+    },
+    "ordinary_passed": 26,
+    "ordinary_ignored": 5,
+    "local_upload_reference_passed": 1,
+    "offline_lock": "The isolated allocation probe used the workspace-locked dependencies after fresh offline resolution rejected a yanked serde_derive. Repository lock unchanged."
+  },
+  "not_run_locally": [
+    "original game",
+    "graphics or audio device",
+    "Vulkan integration, lighting and live frame comparison",
+    "whole workspace tests and release"
+  ]
+}

@@ -1,0 +1,83 @@
+{
+  "schema": 1,
+  "task": "CONTENT-014",
+  "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "limits": {
+    "maximum_files": 8,
+    "maximum_file_bytes": 1048576,
+    "maximum_source_bytes": 4194304,
+    "hash_chunk_bytes": 65536,
+    "maximum_tracked_output_bytes": 1048576,
+    "maximum_json_bytes": 524288,
+    "maximum_strings_bytes": 131072
+  },
+  "initial_seven_bytes": 238361,
+  "files": [
+    {
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Characters/HumanClothes.cs",
+      "cache_file": "HumanClothes.cs",
+      "bytes": 43350,
+      "git_blob": "5ceae647b70a7151a0455972decd9dcf30ea398e",
+      "sha256": "d0916fbff6fcc5f2737de18034f0cb83ee8ef8e90714c76ce54705654354755b",
+      "cache_group": "content-008-sdk"
+    },
+    {
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/PlayerClothing.cs",
+      "cache_file": "PlayerClothing.cs",
+      "bytes": 63702,
+      "git_blob": "97f4d6aa393d0df40ccf2737a977db082a6e441d",
+      "sha256": "b0666f657353e341c19b70132e1cd591da80ccd3b34fbdd6654640b2458e12ff",
+      "cache_group": "content-008-sdk"
+    },
+    {
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Player/Player.cs",
+      "cache_file": "Player.cs",
+      "bytes": 62557,
+      "git_blob": "841bf6c9c8e49db9932b0574b831f6aba63ce910",
+      "sha256": "adcfaf200549e424d436375833a59af335b76256ae8d48d32978db757c64f1a2",
+      "cache_group": "content-008-sdk"
+    },
+    {
+      "path": "Assets/Resources/Characters/Player_Client.prefab",
+      "cache_file": "Player_Client.prefab",
+      "bytes": 49107,
+      "git_blob": "034ac34951b89bd25ade63f05f142fed1bdc528b",
+      "sha256": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3",
+      "cache_group": "content-008-sdk"
+    },
+    {
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemClothingAsset.cs",
+      "cache_file": "ItemClothingAsset.cs",
+      "bytes": 10398,
+      "git_blob": "2fe3d1b8f8397aced6a414e2b76e06efd753c616",
+      "sha256": "4ca6033482b11b484cff377cc934f6f234d463afc366c7f00e8bfa21fa1805b2",
+      "cache_group": "content-008-sdk"
+    },
+    {
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemShirtAsset.cs",
+      "cache_file": "ItemShirtAsset.cs",
+      "bytes": 6579,
+      "git_blob": "c4e4ca4441441ddb773fcb33d06b47a8cd46d322",
+      "sha256": "ea4cbf4ae8b0706e76a1e5bc7ceebdcf837361397bea04a2d54d5bd7d5c3e345",
+      "cache_group": "content-008-sdk"
+    },
+    {
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemPantsAsset.cs",
+      "cache_file": "ItemPantsAsset.cs",
+      "bytes": 2668,
+      "git_blob": "a194abc7909885f09e9761019c649720d0e844db",
+      "sha256": "7ed3f4c5910f2066f9601343cfe7e1af93dd68494b8d62ab6b643de37fc46a45",
+      "cache_group": "content-008-sdk"
+    },
+    {
+      "path": "Assets/Runtime/Assembly-CSharp/Unturned/Bundles/ItemVestAsset.cs",
+      "cache_file": "ItemVestAsset.cs",
+      "cache_group": "content014-sdk",
+      "bytes": 1418,
+      "git_blob": "ce5d1eec1d0a6145b37f05c497b090b1cf223dc4",
+      "sha256": "d0bb2bc4aca9e1851c11f2dcb4c167cb4044ce9104017ab7b7683d066b18ab9c"
+    }
+  ],
+  "total_source_bytes": 239779,
+  "optional_eighth_reason": "Verify vest fallback declaration; exact blob already local, copied via readonly cat-file to own cache after size check. No fetch."
+}

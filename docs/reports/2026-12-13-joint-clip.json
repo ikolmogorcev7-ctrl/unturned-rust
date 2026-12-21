@@ -1,0 +1,844 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "Native joint curves in a scripted world preview",
+  "base": "ffb8827604220590b740c8175f98535131d8c1fb100d352de5dd80798ea12c43",
+  "clip_commit": "0db331da7baf8e631d31cd9c3591a8029fda1413a7be789a24fec8fdc61f792e",
+  "source_commit": "880203356b2e69a8794324bcc3922586acfa0677662a31446545276f34e3ecdd",
+  "source_tree": "9214f4ba8fffba6cea23ca49e4e8eb6e6f0e1364c93908b2d09a27e51ba67b50",
+  "contract": "docs/contracts/NATIVE_JOINT_CLIP_V1.md",
+  "fixture": {
+    "generator": "tools/qa/pose_fixture.py --linked",
+    "generation": "0d84c0ba3c8034208b653d7bcc0695c34421ecf0d47a6a30679c61987f829e44",
+    "bytes": 2124,
+    "sha256": "4132263579aba79da14b95d2e454b7217f0a9f49763b26c8b10e8967b4dca51e",
+    "clip": "tools/qa/verify_joint_clip.py generate",
+    "duration_ticks": 24,
+    "simulation_hz": 60,
+    "authored_tracks": 4,
+    "keys": 16,
+    "sha256_by_clip": {
+      "loop": "9a5490745fc87bea80ba9e79adb1a7a32a17f33518a7493f2aa79105fd1bff2e",
+      "once": "91dafca1c17631eec0ecb086272580e8c7aada8a3da999dcf281747dffa000ac",
+      "reverse": "e6d1be61d3e99e6e587483063782406e1a268c7367b563e4a325cbb2a192769b"
+    },
+    "once_endpoint_by_channel": {
+      "ry": 20,
+      "tx": 0.125,
+      "rx": -10,
+      "rz": 24
+    },
+    "reverse": "Reverse input track order only",
+    "parent": [
+      "ry",
+      "tx"
+    ],
+    "child": [
+      "rx",
+      "rz"
+    ],
+    "probe": {
+      "move_ticks": 1,
+      "stance": "stand",
+      "observer_eye": [
+        0,
+        1.3,
+        14
+      ],
+      "observer_target": [
+        0,
+        1.3,
+        10
+      ],
+      "width": 512,
+      "height": 384,
+      "forced_recreation_frame": {
+        "ctrl": 12,
+        "key": 4,
+        "mid": 6,
+        "reordered": 6,
+        "alt": 6,
+        "end": 12,
+        "hold": 14,
+        "real": 20,
+        "legacy": 3
+      }
+    }
+  },
+  "local": {
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "workspace": {
+      "passed": 1494,
+      "unique_names": 1348,
+      "failed": 0,
+      "ignored": 61
+    },
+    "focused_curve_tests": 6,
+    "focused_character_cpu_tests": 31,
+    "focused_cli_passed": 12,
+    "focused_cli_ignored": 1,
+    "scripted_input_tests": 2,
+    "client_release": true,
+    "workspace_release": true,
+    "ownership_tests": 824,
+    "workspace_runs_with_identical_passing_test_names": 2,
+    "release_rejected_duplicate_time_without_png_or_stdout": true
+  },
+  "cpu": [
+    "Seven channels across two linked joints, signed scale, exact restoration after 32 loops, different key times, once with nonzero start and hold.",
+    "Errors on a late channel or the second mesh preserve the published sample. A CPU retry can succeed. The preview aborts on failure.",
+    "A 60000-tick loop stays before the seam when its fractional time would round to the duration."
+  ],
+  "corrections": [
+    "One CLI rejection check expected a different word for a non-increasing key time. The assertion now matches the complete diagnostic phrase.",
+    "Before isolation the software end image matched its control, but the scripted player recorded ten crouched ticks. Live stance and camera input were still accepted. The window now requests no initial focus and the script ignores gameplay keys and mouse capture. All recorded results below are from the rerun."
+  ],
+  "method": [
+    "Two linked joints with a stationary reference. The same client updates both meshes and draws the selected ordinal.",
+    "Independent double precision cubic Bezier evaluation and geometric projection with a one-pixel outer edge tolerance. The real-time cases take the final simulation tick and interpolation fraction from the client.",
+    "Per device the 24-tick wrap matches the complete static player report, world checksum and PNG. The reordered mid-frame PNG matches the original order. The earlier static and paired swing reference images are unchanged."
+  ],
+  "summary": {
+    "checked_clip_captures": 14,
+    "static_controls": 2,
+    "paired_swing_controls": 2,
+    "rejected_mutations": 16,
+    "maximum_edge_error_pixels": 0.021094878992514762,
+    "max_differing_pixels_per_capture": 4,
+    "max_absolute_component_error": 1.4808769961405233e-06
+  },
+  "devices": [
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "captures": [
+        {
+          "case": "key",
+          "presentations": 7,
+          "reused": 0,
+          "position_uploads": 7,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 6.357828787884046e-07,
+          "ordinal": 0,
+          "ticks": 7,
+          "alpha": 1.0,
+          "time_ticks": 7.0,
+          "playback": "loop",
+          "local_instance_revision": 8,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": -5.185185185185189
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": -0.125
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": 10.101508916323727
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 26.333333333333332
+            }
+          ],
+          "png_sha256": "b5ee8ee9a93b66119a201c87d50799641fe0a7225e99e1af2ee28ad22109f1b0",
+          "predicted_pixels": 5750,
+          "observed_tint_pixels": 5750,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "mid",
+          "presentations": 12,
+          "reused": 0,
+          "position_uploads": 12,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 1.4808769961405233e-06,
+          "ordinal": 0,
+          "ticks": 12,
+          "alpha": 1.0,
+          "time_ticks": 12.0,
+          "playback": "loop",
+          "local_instance_revision": 13,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 35.31550068587105
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.13413065843621402
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -21.407407407407405
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 43.27777777777778
+            }
+          ],
+          "png_sha256": "7134220abaea028478da2a617f4c521c3239d448acdfc24851b14a946fb37dc7",
+          "predicted_pixels": 5059,
+          "observed_tint_pixels": 5058,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 1,
+          "max_edge_distance_px": 0.00042396162766343424,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "reordered",
+          "presentations": 12,
+          "reused": 0,
+          "position_uploads": 12,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 1.4808769961405233e-06,
+          "ordinal": 0,
+          "ticks": 12,
+          "alpha": 1.0,
+          "time_ticks": 12.0,
+          "playback": "loop",
+          "local_instance_revision": 13,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 35.31550068587105
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.13413065843621402
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -21.407407407407405
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 43.27777777777778
+            }
+          ],
+          "png_sha256": "7134220abaea028478da2a617f4c521c3239d448acdfc24851b14a946fb37dc7",
+          "predicted_pixels": 5059,
+          "observed_tint_pixels": 5058,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 1,
+          "max_edge_distance_px": 0.00042396162766343424,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "alt",
+          "presentations": 12,
+          "reused": 0,
+          "position_uploads": 12,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 1.4808769961405233e-06,
+          "ordinal": 1,
+          "ticks": 12,
+          "alpha": 1.0,
+          "time_ticks": 12.0,
+          "playback": "loop",
+          "local_instance_revision": 13,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 35.31550068587105
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.13413065843621402
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -21.407407407407405
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 43.27777777777778
+            }
+          ],
+          "png_sha256": "6f5f498bd1523d595329e4682d1a103abd7e2d9f72ff43561b98ca982d96982e",
+          "predicted_pixels": 4721,
+          "observed_tint_pixels": 4721,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "end",
+          "presentations": 24,
+          "reused": 0,
+          "position_uploads": 24,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 0.0,
+          "ordinal": 0,
+          "ticks": 24,
+          "alpha": 1.0,
+          "time_ticks": 0.0,
+          "playback": "loop",
+          "local_instance_revision": 25,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 0.0
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.0
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": 0.0
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 0.0
+            }
+          ],
+          "png_sha256": "09ccff85d5b5fed245a58d81b231e5fe088fa25f45ee36253348f8b781924374",
+          "predicted_pixels": 5739,
+          "observed_tint_pixels": 5739,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "hold",
+          "presentations": 28,
+          "reused": 4,
+          "position_uploads": 28,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 0.0,
+          "ordinal": 1,
+          "ticks": 28,
+          "alpha": 1.0,
+          "time_ticks": 24.0,
+          "playback": "once",
+          "local_instance_revision": 25,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 20.0
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.125
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -10.0
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 24.0
+            }
+          ],
+          "png_sha256": "82916a3c52df03a7cd3715cd982029262255bb05df110cf32b72d45fbf30855a",
+          "predicted_pixels": 4845,
+          "observed_tint_pixels": 4846,
+          "extra_edge_pixels": 1,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.00048296492560643417,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "real",
+          "presentations": 68,
+          "reused": 6,
+          "position_uploads": 68,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 2.820744491316418e-07,
+          "ordinal": 1,
+          "ticks": 21,
+          "alpha": 0.4866715669631958,
+          "time_ticks": 20.486671447753906,
+          "playback": "loop",
+          "local_instance_revision": 63,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 7.8166263490508765
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.08877905875681215
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -9.567920589988486
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 11.55967111990309
+            }
+          ],
+          "png_sha256": "d0699305c9bc686ccd97d4f9763f0fca7824c70d13b83bcac9ea218db1303602",
+          "predicted_pixels": 4986,
+          "observed_tint_pixels": 4986,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        }
+      ],
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "teardown_losses": 0,
+      "static_and_end_matching": true,
+      "reverse_identical": true,
+      "previous_static_and_swing_unchanged": true,
+      "storage": {
+        "binding_buffer_bytes": 208,
+        "boxed_state_bytes": 528,
+        "curve_key_logical_bytes": 256,
+        "target_capacity_bytes": 480
+      },
+      "negative_checks": [
+        [
+          "time",
+          "clip clock mismatch"
+        ],
+        [
+          "generation",
+          "clip schema or generation mismatch"
+        ],
+        [
+          "wrong value",
+          "curve value mismatch for (1, 'ry')"
+        ],
+        [
+          "frozen",
+          "silhouette mismatch at (327,168), 1.08651 px from edge"
+        ],
+        [
+          "dropped channel",
+          "channel set mismatch"
+        ],
+        [
+          "wrong axis",
+          "channel set mismatch"
+        ],
+        [
+          "unmoved child with updated metadata",
+          "silhouette mismatch at (327,167), 32.09133 px from edge"
+        ],
+        [
+          "unmoved parent with updated metadata",
+          "silhouette mismatch at (343,164), 1.27693 px from edge"
+        ]
+      ]
+    },
+    {
+      "device": "SwiftShader Device (Subzero)",
+      "extent": [
+        512,
+        384
+      ],
+      "captures": [
+        {
+          "case": "key",
+          "presentations": 7,
+          "reused": 0,
+          "position_uploads": 7,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 6.357828787884046e-07,
+          "ordinal": 0,
+          "ticks": 7,
+          "alpha": 1.0,
+          "time_ticks": 7.0,
+          "playback": "loop",
+          "local_instance_revision": 8,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": -5.185185185185189
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": -0.125
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": 10.101508916323727
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 26.333333333333332
+            }
+          ],
+          "png_sha256": "581eed5f72b2adc60b82c8fe999ba83f8eba8714b3311e480a07673ad444ddb2",
+          "predicted_pixels": 5750,
+          "observed_tint_pixels": 5752,
+          "extra_edge_pixels": 3,
+          "missing_edge_pixels": 1,
+          "max_edge_distance_px": 0.004799785606247339,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "mid",
+          "presentations": 12,
+          "reused": 0,
+          "position_uploads": 12,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 1.4808769961405233e-06,
+          "ordinal": 0,
+          "ticks": 12,
+          "alpha": 1.0,
+          "time_ticks": 12.0,
+          "playback": "loop",
+          "local_instance_revision": 13,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 35.31550068587105
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.13413065843621402
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -21.407407407407405
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 43.27777777777778
+            }
+          ],
+          "png_sha256": "7881ee21c9d07ac4e64433a989a2bb8cdae8b53c7356de385cc18c3001c62d3c",
+          "predicted_pixels": 5059,
+          "observed_tint_pixels": 5061,
+          "extra_edge_pixels": 3,
+          "missing_edge_pixels": 1,
+          "max_edge_distance_px": 0.021094878992514762,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "reordered",
+          "presentations": 12,
+          "reused": 0,
+          "position_uploads": 12,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 1.4808769961405233e-06,
+          "ordinal": 0,
+          "ticks": 12,
+          "alpha": 1.0,
+          "time_ticks": 12.0,
+          "playback": "loop",
+          "local_instance_revision": 13,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 35.31550068587105
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.13413065843621402
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -21.407407407407405
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 43.27777777777778
+            }
+          ],
+          "png_sha256": "7881ee21c9d07ac4e64433a989a2bb8cdae8b53c7356de385cc18c3001c62d3c",
+          "predicted_pixels": 5059,
+          "observed_tint_pixels": 5061,
+          "extra_edge_pixels": 3,
+          "missing_edge_pixels": 1,
+          "max_edge_distance_px": 0.021094878992514762,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "alt",
+          "presentations": 12,
+          "reused": 0,
+          "position_uploads": 12,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 1.4808769961405233e-06,
+          "ordinal": 1,
+          "ticks": 12,
+          "alpha": 1.0,
+          "time_ticks": 12.0,
+          "playback": "loop",
+          "local_instance_revision": 13,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 35.31550068587105
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.13413065843621402
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -21.407407407407405
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 43.27777777777778
+            }
+          ],
+          "png_sha256": "195fcd10c0adf6a0b33e0bd623805b7784a5b9492b25e66da1cc562f63534c94",
+          "predicted_pixels": 4721,
+          "observed_tint_pixels": 4721,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "end",
+          "presentations": 24,
+          "reused": 0,
+          "position_uploads": 24,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 0.0,
+          "ordinal": 0,
+          "ticks": 24,
+          "alpha": 1.0,
+          "time_ticks": 0.0,
+          "playback": "loop",
+          "local_instance_revision": 25,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 0.0
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.0
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": 0.0
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 0.0
+            }
+          ],
+          "png_sha256": "015433ac31b3282644403260d3ac21a578892af10e7b7adf27db8cd398c7b438",
+          "predicted_pixels": 5739,
+          "observed_tint_pixels": 5739,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "hold",
+          "presentations": 28,
+          "reused": 4,
+          "position_uploads": 28,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 0.0,
+          "ordinal": 1,
+          "ticks": 28,
+          "alpha": 1.0,
+          "time_ticks": 24.0,
+          "playback": "once",
+          "local_instance_revision": 25,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": 20.0
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": 0.125
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": -10.0
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 24.0
+            }
+          ],
+          "png_sha256": "ac96695629d9bc0db7f984528cafa1215c04efd1bc5cb3a8a6eb73a0940e0424",
+          "predicted_pixels": 4845,
+          "observed_tint_pixels": 4844,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 1,
+          "max_edge_distance_px": 0.005973747291129687,
+          "edge_margin_pixels": 1
+        },
+        {
+          "case": "real",
+          "presentations": 68,
+          "reused": 1,
+          "position_uploads": 68,
+          "index_uploads": 1,
+          "swapchains": 3,
+          "worst_curve_component_abs_error": 2.284491777970743e-07,
+          "ordinal": 1,
+          "ticks": 7,
+          "alpha": 0.9478818774223328,
+          "time_ticks": 6.947881698608398,
+          "playback": "loop",
+          "local_instance_revision": 68,
+          "tracks": [
+            {
+              "node": 1,
+              "channel": "ry",
+              "value": -5.637346993667766
+            },
+            {
+              "node": 1,
+              "channel": "tx",
+              "value": -0.12578158222810437
+            },
+            {
+              "node": 2,
+              "channel": "rx",
+              "value": 10.345192680791545
+            },
+            {
+              "node": 2,
+              "channel": "rz",
+              "value": 26.11320676224951
+            }
+          ],
+          "png_sha256": "21354cd7f854e7d3eff1705f60cbc474202d250c6023d569117003e28bc45a4d",
+          "predicted_pixels": 5333,
+          "observed_tint_pixels": 5330,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 3,
+          "max_edge_distance_px": 0.017307139168901798,
+          "edge_margin_pixels": 1
+        }
+      ],
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "teardown_losses": 0,
+      "static_and_end_matching": true,
+      "reverse_identical": true,
+      "previous_static_and_swing_unchanged": true,
+      "storage": {
+        "binding_buffer_bytes": 208,
+        "boxed_state_bytes": 528,
+        "curve_key_logical_bytes": 256,
+        "target_capacity_bytes": 480
+      },
+      "negative_checks": [
+        [
+          "time",
+          "clip clock mismatch"
+        ],
+        [
+          "generation",
+          "clip schema or generation mismatch"
+        ],
+        [
+          "wrong value",
+          "curve value mismatch for (1, 'ry')"
+        ],
+        [
+          "frozen",
+          "silhouette mismatch at (327,168), 1.08651 px from edge"
+        ],
+        [
+          "dropped channel",
+          "channel set mismatch"
+        ],
+        [
+          "wrong axis",
+          "channel set mismatch"
+        ],
+        [
+          "unmoved child with updated metadata",
+          "silhouette mismatch at (327,167), 32.09133 px from edge"
+        ],
+        [
+          "unmoved parent with updated metadata",
+          "silhouette mismatch at (343,164), 1.27693 px from edge"
+        ]
+      ]
+    }
+  ],
+  "limits": [
+    "Authored inputs only. No verification of source game clips, materials, gameplay camera, blending, root motion or interactive launch.",
+    "Position uploads follow submissions even for a reused pose. Component sizes exclude full skeleton, geometry, allocator overhead and GPU resources. No FPS estimate or whole-process memory measurement.",
+    "No desktop build or launcher change."
+  ]
+}

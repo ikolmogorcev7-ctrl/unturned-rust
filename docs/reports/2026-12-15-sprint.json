@@ -1,0 +1,203 @@
+{
+  "schema": 1,
+  "source": "39eff3032e751ed5323ac749efc460963a6edbab492155abae0b22e68213132a",
+  "tree": "ef799af8083fc952c3bfeb55eccb4a58723ae5648d7ee149cc65c22a073ce002",
+  "base": "9e839240b4d6d064d40e38e3f4f2b4143ea4ef98a4a35906d1a09746ae57330c",
+  "preview_sha256": "8dd0b06a279991127b5466b0152e2d614ea3e3528ccbe068eca79727b82c3788",
+  "authored_clip": {
+    "max_slip_m": 1.9868214962137642e-08,
+    "max_ankle_gap_m": 0.0001707870306964405,
+    "flight_samples": 414,
+    "samples": 576
+  },
+  "tests": [
+    {
+      "command": "build --locked --release -p native-client --bin native-client"
+    },
+    {
+      "command": "test --locked -p native-engine --lib animation_clip::",
+      "passed": 20
+    },
+    {
+      "command": "test --locked -p native-client --test character_cpu_cli -- preview_descriptor_ joint_clip_",
+      "passed": 4
+    },
+    {
+      "command": "test --locked -p native-client --bin native-client -- character_cpu::bridge::tests::locomotion:: character_cpu::bridge::tests::vector:: character_cpu::bridge::tests::rotation:: character_cpu::bridge::clip::walk::steps:: character_capture::world::inputs::tests::",
+      "passed": 30
+    },
+    {
+      "command": "clippy --locked -p native-client --bin native-client --tests -- -D warnings"
+    }
+  ],
+  "runs": [
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "frames": 17,
+      "ticks": 17,
+      "scene": "diagnostic",
+      "walk_weight": 0.0,
+      "run_weight": 1.0,
+      "run_time": 17.0,
+      "audio": {
+        "due_checks": 0,
+        "footstep_requests": 0,
+        "landing_requests": 0,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "png_sha256": "f49d51ba6dc4f14191ca06ddbb929662b03232e688020082e298126b9ff8a20c"
+    },
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "frames": 18,
+      "ticks": 18,
+      "scene": "diagnostic",
+      "walk_weight": 0.0,
+      "run_weight": 1.0,
+      "run_time": 18.0,
+      "audio": {
+        "due_checks": 1,
+        "footstep_requests": 1,
+        "landing_requests": 0,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "png_sha256": "733e5a8397d3171982b2bf9b3e04ad646c25c59d3996c8889b45bf99295f429c"
+    },
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "frames": 23,
+      "ticks": 23,
+      "scene": "diagnostic",
+      "walk_weight": 0.0,
+      "run_weight": 1.0,
+      "run_time": 23.0,
+      "audio": {
+        "due_checks": 1,
+        "footstep_requests": 1,
+        "landing_requests": 0,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "png_sha256": "079bd3d9b39871b52e5ebb0ad02da35670de966b0fa94ffeef3bc38289aff79e"
+    },
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        1280,
+        720
+      ],
+      "frames": 28,
+      "ticks": 28,
+      "scene": "Tutorial",
+      "walk_weight": 0.0,
+      "run_weight": 1.0,
+      "run_time": 18.0,
+      "audio": {
+        "due_checks": 1,
+        "footstep_requests": 1,
+        "landing_requests": 1,
+        "logically_handled": 2
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "scheduled": 2,
+      "mixer_completed": 0,
+      "backend_errors": 0,
+      "xruns": 0
+    },
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        1280,
+        720
+      ],
+      "frames": 440,
+      "ticks": 132,
+      "scene": "Tutorial",
+      "walk_weight": 0.0,
+      "run_weight": 0.0,
+      "run_time": null,
+      "audio": {
+        "due_checks": 5,
+        "footstep_requests": 2,
+        "landing_requests": 2,
+        "logically_handled": 4
+      },
+      "interpolation": true,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "scheduled": 4,
+      "mixer_completed": 4,
+      "backend_errors": 0,
+      "xruns": 0
+    },
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        960,
+        540
+      ],
+      "frames": 28,
+      "ticks": 28,
+      "scene": "Tutorial",
+      "walk_weight": 0.0,
+      "run_weight": 1.0,
+      "run_time": 28.0,
+      "audio": {
+        "due_checks": 1,
+        "footstep_requests": 1,
+        "landing_requests": 1,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "png_sha256": "8a6ff67288ef7953b57ff7637e7ab81a58f3d2c2d585c09395059bb317304488"
+    },
+    {
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "frames": 12,
+      "ticks": 12,
+      "scene": "diagnostic",
+      "walk_weight": 0.800000011920929,
+      "run_weight": null,
+      "run_time": null,
+      "audio": {
+        "due_checks": 0,
+        "footstep_requests": 0,
+        "landing_requests": 0,
+        "logically_handled": 0
+      },
+      "interpolation": false,
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "png_sha256": "9376d00935a773d3a620e8863c1598e52865994282efb78d73bdba5d7238186b"
+    }
+  ],
+  "limits": "Synthetic courier. Slip uses authored curves at full weight on a level straight sprint only. No walk correction, upper-body overlay, acoustic latency or manual keyboard test. Without a bank a landing cannot acknowledge the clock reset, so subsequent phases can differ."
+}

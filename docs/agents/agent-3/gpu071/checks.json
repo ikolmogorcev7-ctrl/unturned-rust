@@ -1,0 +1,421 @@
+{
+  "task": "GPU-071",
+  "branch": "codex/agent-3-renderer",
+  "base": "f472b612e07f2338f09e7b79ca293b1b042c2c4681780b5ab95ef8c89169e90b",
+  "inputs": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "unity": "2022.3.62f3",
+    "post_processing": "3.4.0",
+    "package_sha256": {
+      "package.json": "63d676d9c30f2af84e0fe9e882505770f90f1c583fdfe5772d9b6a196279f61c",
+      "LICENSE.md": "97cfe4fa7afe601adcd526ccd07708a2a435024b818a2e7e7b17a37aabd62f33",
+      "PostProcessing/Runtime/Effects/ColorGrading.cs": "54aac86eac7e2ac6c6a27511560f4dc3b7cf5490aa8a4c06e1d445c47f3d1445",
+      "PostProcessing/Runtime/Effects/Vignette.cs": "677bbd4f96f2b22f8da160f3955bf4948cbc7ba55c871407258e1ba7335c7b83",
+      "PostProcessing/Runtime/PostProcessLayer.cs": "bd55b17f6248794b981e01770aecda3e8e0f4bc895c19b83a38baf643150cc3c",
+      "PostProcessing/Runtime/Utils/ColorUtilities.cs": "a982719a58145009e729a5d91a0c0741ee3d41369126429082339c7e4f88cd86",
+      "PostProcessing/Shaders/Builtins/Uber.shader": "b845f150a7a2342dd506b5e12509df449ee39f1422f70020b17851a6b8463fe4",
+      "PostProcessing/Shaders/Builtins/Lut3DBaker.compute": "cdb39d56a19819b727278bd69db96411275dcedce89ff4615f497debc82b93b3",
+      "PostProcessing/Shaders/Builtins/Lut2DBaker.shader": "bffa15da39164033a2866fa5e7b3a79283f4083a5336c2677435ca1dfc5ef2ae",
+      "PostProcessing/Shaders/Colors.hlsl": "437eef19a08ddff337e65df433c7bd1b98c15c4a428ae4ad5a7e1056473ab78f",
+      "PostProcessing/Shaders/StdLib.hlsl": "7da56d944ffed654f170632e1f122f60cb76cc2e75b90c9cff24c1a4cf76e9cd"
+    },
+    "base_sha256_lf": {
+      "docs/agents/agent-3/GPU-070.md": "9589e4a8189bb399ab74bc2bbc2d9d87986282535225a78d49ad5a1d4a38a7f1",
+      "docs/agents/agent-3/gpu070/checks.json": "98880fdb246f87b9c6cc0f3f253bc134275bb3b7f8afc2194ced05525756bdfe",
+      "docs/agents/agent-2/CONTENT-058.md": "a35a0e80ca6c50c792eec0357b7e67723209fb1b6a4288417c74c3ce85230679",
+      "crates/client/build.rs": "502e87d715ed3af27a7c885fa819f8e99f1527a0039905f1e8f6075df91aa647",
+      "crates/client/Cargo.toml": "c7022112697ade5c88125b97e646994c2842f64e93e6b2b2e37e430c6bbd9e90",
+      "Cargo.lock": "b4b3fd0460018ff74d3d21e8548d043409366aeb2382e9841166c61efbf0e134",
+      "crates/client/src/renderer.rs": "20fd6927976f03a379d2080a32d3c85b041d9866286a3f59f428af5c0b0daeda",
+      "crates/client/src/renderer/blur.wgsl": "949b0119ad1b679726f70955c61562071465e223c7f3c5a6de801a21f8939fe0",
+      "crates/client/src/renderer/vision_grade.rs": "d832a10ab038fef57e6557cd85b67c078377e874ab7f8ab98a33076039e351f7",
+      "crates/client/tests/item_emitters.rs": "263d4d3aec7f139ee3a33538b99a74d25d684fbcfa33efc9937a19b56b6e2fb9"
+    }
+  },
+  "source_sha256_lf": {
+    "crates/client/src/renderer/vision_lut.rs": "b593c0ea52f6444db7debeb87e35235e8330bbe8d8e1aae28ac3a9da3e0d44ed",
+    "crates/client/src/renderer/vision_lut/tests.rs": "81ffff5947d46bd2d43b517cb5987344651ead558642a5ae9a0933340e27623f",
+    "crates/client/src/renderer/vision_lut.wgsl": "57912ef5476cf28bdcfca81fc510c1afeea878e33889ddf11d6cb2087f9800c8",
+    "crates/client/tests/vision_lut.rs": "ab7e21ad4c728f4ae23b3ccd91d17da5bd464817716da797e5b1cd25010be9b3"
+  },
+  "cpu": {
+    "environment_probe": "pass",
+    "platform": "Windows x64",
+    "fmt": "pass",
+    "strict_clippy": "pass",
+    "focused_passes": [
+      8,
+      8
+    ],
+    "ignored": 0
+  },
+  "shader": {
+    "naga": "27.0.3",
+    "offline": true,
+    "validation": "all flags, PUSH_CONSTANT, default SPIR-V 1.0 writer, adjust coordinate space",
+    "entry_words": {
+      "fs_apply.spv": 1310,
+      "fs_bake.spv": 895,
+      "vs_main.spv": 508
+    },
+    "spv": "Local binary checks and execution of used instructions on CPU. No device or official spirv-val validation.",
+    "push": {
+      "bytes": 16,
+      "stage": "fragment",
+      "offsets": [
+        0,
+        4,
+        8,
+        12
+      ],
+      "f32": [
+        "turns",
+        "effective vignette intensity",
+        "N",
+        "width / height"
+      ]
+    },
+    "fs_apply": {
+      "scene": [
+        0,
+        0
+      ],
+      "linear_clamp": [
+        0,
+        1
+      ],
+      "strip": [
+        1,
+        0
+      ],
+      "explicit_lod_zero": 3
+    },
+    "vs_main": {
+      "positive_viewport": true,
+      "vertex_count": 3,
+      "clip_after_adjust": [
+        [
+          -1,
+          -1
+        ],
+        [
+          3,
+          -1
+        ],
+        [
+          -1,
+          3
+        ]
+      ],
+      "uv": [
+        [
+          0,
+          0
+        ],
+        [
+          2,
+          0
+        ],
+        [
+          0,
+          2
+        ]
+      ]
+    },
+    "fs_bake": {
+      "bindings": [],
+      "layout": "x=B*N+R,y=G,top row zero,alpha one"
+    }
+  },
+  "budgets": [
+    {
+      "n": 32,
+      "profiles": 1,
+      "one_strip_extent": [
+        1024,
+        32
+      ],
+      "bake_fragments": 32768,
+      "rgba16f_payload": 262144,
+      "rgba32f_payload": 524288,
+      "total_1920x1080": 2106368,
+      "total_3440x1440": 4986368
+    },
+    {
+      "n": 32,
+      "profiles": 3,
+      "one_strip_extent": [
+        1024,
+        32
+      ],
+      "bake_fragments": 98304,
+      "rgba16f_payload": 786432,
+      "rgba32f_payload": 1572864,
+      "total_1920x1080": 6319104,
+      "total_3440x1440": 14959104
+    },
+    {
+      "n": 33,
+      "profiles": 1,
+      "one_strip_extent": [
+        1089,
+        33
+      ],
+      "bake_fragments": 35937,
+      "rgba16f_payload": 287496,
+      "rgba32f_payload": 574992,
+      "total_1920x1080": 2109537,
+      "total_3440x1440": 4989537
+    },
+    {
+      "n": 33,
+      "profiles": 3,
+      "one_strip_extent": [
+        1089,
+        33
+      ],
+      "bake_fragments": 107811,
+      "rgba16f_payload": 862488,
+      "rgba32f_payload": 1724976,
+      "total_1920x1080": 6328611,
+      "total_3440x1440": 14968611
+    }
+  ],
+  "calibration": {
+    "angles_degrees": [
+      -180,
+      180,
+      0,
+      35,
+      110,
+      -12
+    ],
+    "profiles": [
+      "Base",
+      "Base",
+      "Scope",
+      "Base",
+      "Viewmodel",
+      "Scope"
+    ],
+    "logical_extents": [
+      [
+        64,
+        36
+      ],
+      [
+        86,
+        36
+      ]
+    ],
+    "nodes": 412230,
+    "pixels_per_input_mode": 64800,
+    "input_modes": [
+      "matched texel-center color",
+      "matched bilinear f32 scene read"
+    ],
+    "tolerances_absolute": {
+      "bake": 0.0002,
+      "apply_rgb": 0.003,
+      "apply_alpha": 4e-07,
+      "rust_vs_ideal_3d": 0.003,
+      "gpu070": 5e-05
+    },
+    "initial_unmatched_alpha_error": 2.8312206268310547e-06,
+    "edge_roundtrip_before": {
+      "n": 33,
+      "columns": [
+        461,
+        989
+      ],
+      "max_texel_overshoot": 6.103515625e-05
+    },
+    "edge_correction": "one representable inward step on out-of-tile f32 round-trip",
+    "edge_contrast_mismatches_after": 0,
+    "results": {
+      "bake": {
+        "error": 8.0108642578125e-05,
+        "n": 32,
+        "deg": -180,
+        "extent": [
+          1024,
+          32
+        ],
+        "pixel": [
+          981,
+          31
+        ],
+        "channel": 2
+      },
+      "apply_rgb": {
+        "error": 0.0018181800842285156,
+        "n": 33,
+        "deg": -180,
+        "extent": [
+          86,
+          36
+        ],
+        "pixel": [
+          33,
+          10
+        ],
+        "channel": 0
+      },
+      "resampled_alpha": {
+        "error": 0.0,
+        "n": 32,
+        "deg": -180,
+        "extent": [
+          64,
+          36
+        ],
+        "pixel": [
+          0,
+          0
+        ],
+        "channel": 0
+      },
+      "resampled_rgb": {
+        "error": 0.0018181800842285156,
+        "n": 33,
+        "deg": -180,
+        "extent": [
+          86,
+          36
+        ],
+        "pixel": [
+          33,
+          10
+        ],
+        "channel": 0
+      },
+      "scene_filter_alpha_delta": {
+        "error": 3.814697265625e-06,
+        "n": 32,
+        "deg": 0,
+        "extent": [
+          86,
+          36
+        ],
+        "pixel": [
+          49,
+          0
+        ],
+        "channel": 0
+      },
+      "scene_filter_color_delta": {
+        "error": 0.00183868408203125,
+        "n": 33,
+        "deg": 35,
+        "extent": [
+          86,
+          36
+        ],
+        "pixel": [
+          59,
+          17
+        ],
+        "channel": 2
+      },
+      "apply_alpha": {
+        "error": 0.0,
+        "n": 32,
+        "deg": -180,
+        "extent": [
+          64,
+          36
+        ],
+        "pixel": [
+          0,
+          0
+        ],
+        "channel": 0
+      },
+      "rgba16f_table_delta": {
+        "error": 0.01535797119140625,
+        "n": 32,
+        "deg": 110,
+        "extent": [
+          64,
+          36
+        ],
+        "pixel": [
+          7,
+          0
+        ],
+        "channel": 1
+      },
+      "rust_vs_ideal_3d": {
+        "error": 0.001180401033053613,
+        "n": 33,
+        "deg": -180,
+        "extent": [
+          86,
+          36
+        ],
+        "pixel": [
+          34,
+          29
+        ],
+        "channel": 2
+      },
+      "gpu070": {
+        "error": 1.2179462890671289e-05,
+        "n": 33,
+        "deg": 0,
+        "extent": [
+          64,
+          36
+        ],
+        "pixel": [
+          0,
+          0
+        ],
+        "channel": 0
+      }
+    },
+    "quantization": "rgba16f_table_delta rounds LUT storage only. scene_filter deltas compare distinct scene inputs. No captured frames."
+  },
+  "meter": {
+    "scope": "Plan creation, packing, reference nodes and reference apply with preallocated data",
+    "plan_bytes": 24,
+    "thread_allocation_calls": [
+      0,
+      0,
+      0
+    ]
+  },
+  "local": {
+    "numpy": "2.3.5",
+    "repeat_identical": 3,
+    "report_sha256": "2b18bc2856232d970e055d7212911e9bbff4f93d7cdd6a9dcb55e131de905952",
+    "output_sha256": {
+      "fs_apply.spv": "af1806c494968c5d20ffeebc108647b5627918e8e7cbcbee85de699dab657ae9",
+      "fs_bake.spv": "e67324e482e839def86cc2af8f883d44288b199ebfaa4dbd87f8c1615b557b92",
+      "vs_main.spv": "130625650d5323d04c6c200eaf279ae47b5e4f4495d24ce1729fcdfba8c74828",
+      "cpu.bin": "cf1921e023187cbb5a80f00cefd166c9fe35b665fdcc56d8bcda1b47a7e40728"
+    },
+    "tool_sha256": {
+      "probe/Cargo.toml": "11552c643a7a8a3ad6e1ed96f9a79111e8cdd2908255f2d35a6f140c3ff8893e",
+      "probe/Cargo.lock": "c36c5fe54094797f5de4ad32afbc454aeb02e6f3e21107219e74e96e75504df8",
+      "setup.py": "425e0c4120fa34e31f46af3972beb908b098a36268b08aab3af0e3d14c007364",
+      "compile.rs": "b80993043b15e35140f7947204cb8486fad66a53cfdb8345e8b2a4e5eb08c54a",
+      "measure.rs": "c500cfcac678ef4b37ee8c3564910c0b3967aaaec0d7565641058a841593e788",
+      "parse.py": "0875aab2edef923fb4675f435512accb65a305232295cf99437741eaaa50ddac",
+      "eval_spv.py": "9cd70137088c2a75e5d17ee5490f96e7396df6c1e4dc4ec66cec3568dee13171",
+      "validate.py": "48e4854f97d303973cbead6bc104d6a2eefbaa19c725275ee30c9bded1627473",
+      "replay.ps1": "1e321fb1ed36fcf20407a537caccbb8f2e87bf4c3d37bd8879410c9351172e47"
+    }
+  },
+  "not_run": [
+    "local workspace suite",
+    "spirv-val (not on PATH)",
+    "application build integration",
+    "GPU and Vulkan validation",
+    "window",
+    "game",
+    "audio",
+    "frame parity",
+    "FPS"
+  ]
+}

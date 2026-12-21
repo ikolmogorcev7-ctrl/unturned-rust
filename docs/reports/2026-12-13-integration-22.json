@@ -1,0 +1,145 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "INT022",
+  "assigned_base": "e7d1a292ea78e3b9735ccc21b301daed437e3cb9072998210b910f8c1fc9b466",
+  "base": "1f8f567b8dce23cf2ab18d64e79e3d99c6a743afff98113111c526a15786b6bf",
+  "base_pr_ci": 49108940743,
+  "candidate": "c24667fc2b2cf805f5bf8a3159f7a5fc9df6e8673db6e74a5bda9759770409eb",
+  "source_commit": "ef537eeb5bee6fa7f108d2c51e24d82809a649bf37eb1d13a332f8a7a56bf8a9",
+  "tree": "0a0c72504d4be7209108314c86a5900645a5b8ea6251fe22c22706eb84bd725a",
+  "integrations": [
+    {
+      "pr": 44,
+      "task": "CONTENT-022",
+      "base": "1f8f567b8dce23cf2ab18d64e79e3d99c6a743afff98113111c526a15786b6bf",
+      "head": "f197eeb186f49c6600a565db0cb16b89159c54941a81851fd61d94a4fc84bb1f",
+      "merge": "7a16844714adeb75a0c35c81e14a0569bfd2dc60108b1e4a22e85e2f2109a0f6",
+      "tested_tree": "ad3abc8b6b3dfcc04cbfc2b83e437e4d1d70db858780cf6b4626271f6435330e",
+      "worker_ci": 49109856834,
+      "ready_ci": 49112375292,
+      "ownership_files": 6,
+      "runs": [
+        49113928835,
+        49113923112
+      ]
+    },
+    {
+      "pr": 45,
+      "task": "GPU-023",
+      "base": "7a16844714adeb75a0c35c81e14a0569bfd2dc60108b1e4a22e85e2f2109a0f6",
+      "head": "61de96b740f408e5e20f5e8dacbfe2535ca14a933f7c039e64a3d3942fcb907f",
+      "merge": "ef537eeb5bee6fa7f108d2c51e24d82809a649bf37eb1d13a332f8a7a56bf8a9",
+      "tested_tree": "0a0c72504d4be7209108314c86a5900645a5b8ea6251fe22c22706eb84bd725a",
+      "worker_ci": 49110383677,
+      "ready_ci": 49114214628,
+      "ownership_files": 6,
+      "runs": [
+        49115510730,
+        49115505927
+      ]
+    }
+  ],
+  "run_order": [
+    "pull_request",
+    "push"
+  ],
+  "limits": [
+    "Synthetic test meshes only. No gameplay camera changes or desktop deployment.",
+    "Texture digest checks integrity against a supplied key, not provenance. No gameplay materials or animation parity verified."
+  ],
+  "local": {
+    "workspace": {
+      "passed": 1525,
+      "unique_names": 1379,
+      "failed": 0,
+      "ignored": 66
+    },
+    "fmt": "pass",
+    "strict_clippy": "pass",
+    "release": "pass",
+    "character_surface_no_defaults": 11,
+    "shoulder_cpu": 5,
+    "ownership_candidate": 846,
+    "gpu": [
+      {
+        "backend": "hardware",
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          860,
+          360
+        ],
+        "frames": [
+          {
+            "png": "e446b57f543dc8aca214b5bb944782873580cc4c0c3e51acafee288e702c3c68",
+            "rgba": "39ec0878413812a667b862d400812641b1d4004aabae3a73faca14f00657fdfa"
+          },
+          {
+            "png": "899833f99cbb20afa29a911e210a05ae4ba1b977eb1eb43764bf9b2cdeb2e01b",
+            "rgba": "8ce14d46f34e9ba67244dad6b5db007ebb26145a121c59ec643d1d426014c5e4"
+          },
+          {
+            "png": "e446b57f543dc8aca214b5bb944782873580cc4c0c3e51acafee288e702c3c68",
+            "rgba": "39ec0878413812a667b862d400812641b1d4004aabae3a73faca14f00657fdfa"
+          }
+        ],
+        "matched_agent_receipt": true,
+        "samples": 189,
+        "max_error": 0,
+        "validation": {
+          "device_losses": 0,
+          "errors": 0,
+          "warnings": 0
+        },
+        "stats": {
+          "completed_frames": 3,
+          "completed_draws": 6,
+          "index_uploads": 2,
+          "index_upload_bytes": 96,
+          "position_frame_uploads": 3,
+          "position_upload_bytes": 288,
+          "allocation_bytes": 704
+        }
+      },
+      {
+        "backend": "software",
+        "device": "SwiftShader Device (Subzero)",
+        "extent": [
+          860,
+          360
+        ],
+        "frames": [
+          {
+            "png": "4e2c3fadf2cb8b87fb63ccf2af429e9ec45ca0ae66c3ad094bfd892473317e45",
+            "rgba": "1da281ff6adb47931bcf4c5b3360254421bfab0170b05e26bbebd185fd86226f"
+          },
+          {
+            "png": "8b1b8cdf2e330e76bf9be8127d6fee0be13694a15b205b4e11f04e280dbee14f",
+            "rgba": "e1d27240a65677f38a11d859c0d536d2c96677c7969f18632c9df67c76ea3605"
+          },
+          {
+            "png": "4e2c3fadf2cb8b87fb63ccf2af429e9ec45ca0ae66c3ad094bfd892473317e45",
+            "rgba": "1da281ff6adb47931bcf4c5b3360254421bfab0170b05e26bbebd185fd86226f"
+          }
+        ],
+        "matched_agent_receipt": true,
+        "samples": 189,
+        "max_error": 0,
+        "validation": {
+          "device_losses": 0,
+          "errors": 0,
+          "warnings": 0
+        },
+        "stats": {
+          "completed_frames": 3,
+          "completed_draws": 6,
+          "index_uploads": 2,
+          "index_upload_bytes": 96,
+          "position_frame_uploads": 3,
+          "position_upload_bytes": 288,
+          "allocation_bytes": 704
+        }
+      }
+    ]
+  }
+}

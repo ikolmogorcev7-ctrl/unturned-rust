@@ -1,0 +1,631 @@
+{
+  "task": "CONTENT-013",
+  "schema": 1,
+  "assigned_base": "b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df",
+  "implementation": "549e778d085a25ca564766c5a3ebc626fd15b2f4e1bda96cbeb714b16d296c4d",
+  "tested_rust_head": "c1f3553de33ef7a3521a2cce4e072656c2c18f8a28eae28b9d511a193f009acd",
+  "scope": "Metadata only, immutable saved numeric arrays remain in callable memory",
+  "report": {
+    "files": [
+      "content-013-final-v1.json",
+      "content-013-final-v2.json"
+    ],
+    "bytes": 23626,
+    "sha256": "35d0936a9e3b02cdce2496b2094cd5b8587f3d0a53f10b0019036ce56103fa92",
+    "repeat_equal": true
+  },
+  "fingerprint": "b3e3ca663d88a2bc086bff074bb04b96d6ba547018b7324f43317ab2506315a3",
+  "sources": [
+    {
+      "path": "Unturned_Data/resources.assets",
+      "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428",
+      "bytes": 64059360
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers.assets",
+      "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed",
+      "bytes": 910192
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers",
+      "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85",
+      "bytes": 348012
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    }
+  ],
+  "sources_unchanged": true,
+  "reader": {
+    "crate_version": "unity-rs-core=0.6.3",
+    "vcs": "bc6e2a78f60d93d6e21b9445171fb431dff18c30",
+    "renderer_rs_sha256": "b8a42af4cb783c3988842d7c8be72ef3080e2aa4f4b864a97c8a1a690aa7ce7d",
+    "material_rs_sha256": "ef493d70bc5d41ab0ab13dc09106dd5c875bebf3180c4d7a133871a06db66bac",
+    "texture_rs_sha256": "3d68a6d4a8e71fb04c86521dd7df2ec5150ca4c5b9e9948ebcf82d14504410ab",
+    "material_public_aggregate_array_cap": 512,
+    "post_reader_texture_environment_cap": 32,
+    "post_reader_shared_texture_reference_cap": 64
+  },
+  "graph": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+  "c012_generation": "dc8294550dc5bfedc519f68276d9662fd5a428ed5a43c41ce524197c69cbe733",
+  "bindings": [
+    {
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3516",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "2c3228168a1cd934ff6fa3c30b044e3b8b3355259b5c046cc6129752a8be5bb6"
+      },
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1815",
+        "class_id": 43,
+        "object_bytes": 36360,
+        "object_sha256": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4"
+      },
+      "graph": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+      "c012_mesh_payload": "12fe2cd4a8a4f295e94c6a061853f0b284be8e7e2648dac01ed1217ff016a28e",
+      "submesh_ordinal": 0,
+      "slot_ordinal": 0,
+      "raw_reference": {
+        "raw": {
+          "file_id": 0,
+          "path_id": 2
+        },
+        "status": "resolved",
+        "target": {
+          "identity": {
+            "serialized_file": "resources.assets",
+            "path_id": "2",
+            "class_id": 21,
+            "object_bytes": 976,
+            "object_sha256": "3a21398e4567715ce1d090bc123cfb7a21b43b74bcae6f9be8c09341f28fadb1"
+          },
+          "context": {
+            "unity_version": "2022.3.62f3",
+            "serialized_version": 22,
+            "endianness": 0,
+            "target_platform": 19,
+            "class_id": 21,
+            "serialized_type_class_id": 21,
+            "old_type_hash": "c60098ac66a28b50aa0580db11bf018c",
+            "is_stripped_type": false,
+            "script_type_index": -1,
+            "script_id": null,
+            "type_tree_enabled": false,
+            "type_tree_present": false,
+            "object_byte_start": 97672,
+            "object_bytes": 976
+          }
+        },
+        "observed_class": 21,
+        "observed_bytes": 976,
+        "diagnostic": null
+      },
+      "material_index": 0,
+      "status": "AuthoredSlotsResolved",
+      "prefix_bytes": 352,
+      "trailing_bytes": 40,
+      "batching": {
+        "first_sub_mesh": 0,
+        "sub_mesh_count": 0,
+        "root": {
+          "file_id": 0,
+          "path_id": 0
+        }
+      }
+    },
+    {
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3506",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "7564a382ca5114dd41f58a36f91e7d22278dbf63f829932490908bcc7591360f"
+      },
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1818",
+        "class_id": 43,
+        "object_bytes": 18404,
+        "object_sha256": "95be07548f01a4725bc9fe44f9fd0c415668b9056802bb95f6ec72793ac78872"
+      },
+      "graph": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+      "c012_mesh_payload": "d7183d7bf1b8d04e1f3655eff07f7606d9a8e9fb5c4bae784bfbbe16d3aa43d2",
+      "submesh_ordinal": 0,
+      "slot_ordinal": 0,
+      "raw_reference": {
+        "raw": {
+          "file_id": 0,
+          "path_id": 2
+        },
+        "status": "resolved",
+        "target": {
+          "identity": {
+            "serialized_file": "resources.assets",
+            "path_id": "2",
+            "class_id": 21,
+            "object_bytes": 976,
+            "object_sha256": "3a21398e4567715ce1d090bc123cfb7a21b43b74bcae6f9be8c09341f28fadb1"
+          },
+          "context": {
+            "unity_version": "2022.3.62f3",
+            "serialized_version": 22,
+            "endianness": 0,
+            "target_platform": 19,
+            "class_id": 21,
+            "serialized_type_class_id": 21,
+            "old_type_hash": "c60098ac66a28b50aa0580db11bf018c",
+            "is_stripped_type": false,
+            "script_type_index": -1,
+            "script_id": null,
+            "type_tree_enabled": false,
+            "type_tree_present": false,
+            "object_byte_start": 97672,
+            "object_bytes": 976
+          }
+        },
+        "observed_class": 21,
+        "observed_bytes": 976,
+        "diagnostic": null
+      },
+      "material_index": 0,
+      "status": "AuthoredSlotsResolved",
+      "prefix_bytes": 352,
+      "trailing_bytes": 40,
+      "batching": {
+        "first_sub_mesh": 0,
+        "sub_mesh_count": 0,
+        "root": {
+          "file_id": 0,
+          "path_id": 0
+        }
+      }
+    }
+  ],
+  "materials": [
+    {
+      "identity": {
+        "identity": {
+          "serialized_file": "resources.assets",
+          "path_id": "2",
+          "class_id": 21,
+          "object_bytes": 976,
+          "object_sha256": "3a21398e4567715ce1d090bc123cfb7a21b43b74bcae6f9be8c09341f28fadb1"
+        },
+        "context": {
+          "unity_version": "2022.3.62f3",
+          "serialized_version": 22,
+          "endianness": 0,
+          "target_platform": 19,
+          "class_id": 21,
+          "serialized_type_class_id": 21,
+          "old_type_hash": "c60098ac66a28b50aa0580db11bf018c",
+          "is_stripped_type": false,
+          "script_type_index": -1,
+          "script_id": null,
+          "type_tree_enabled": false,
+          "type_tree_present": false,
+          "object_byte_start": 97672,
+          "object_bytes": 976
+        }
+      },
+      "counts": {
+        "texture_environments": 9,
+        "integers": 0,
+        "floats": 16,
+        "colors": 3,
+        "legacy_keywords": 0,
+        "valid_keywords": 2,
+        "invalid_keywords": 0,
+        "tags": 0,
+        "disabled_passes": 0,
+        "aggregate_array_elements": 30
+      },
+      "prefix_fingerprint": "1d88bbe45628f1a72ccb90aef7d99ae204d0d1df57d45691d6328730f83efad9",
+      "trailing_bytes": 4,
+      "status": "SavedPrefixOnly",
+      "double_sided_gi": "NotAdmitted_public_reader_skips_alignment_byte",
+      "shader": {
+        "raw": {
+          "file_id": 0,
+          "path_id": 1826
+        },
+        "status": "resolved",
+        "target": {
+          "identity": {
+            "serialized_file": "resources.assets",
+            "path_id": "1826",
+            "class_id": 48,
+            "object_bytes": 1243816,
+            "object_sha256": "611a06fcab7eb3234501a15e29fd1b5b22c054913fe02d007d3ae9ee2d6519f9"
+          },
+          "context": {
+            "unity_version": "2022.3.62f3",
+            "serialized_version": 22,
+            "endianness": 0,
+            "target_platform": 19,
+            "class_id": 48,
+            "serialized_type_class_id": 48,
+            "old_type_hash": "ea424a5fc1e48db62144df956f9e1005",
+            "is_stripped_type": false,
+            "script_type_index": -1,
+            "script_id": null,
+            "type_tree_enabled": false,
+            "type_tree_present": false,
+            "object_byte_start": 6282968,
+            "object_bytes": 1243816
+          }
+        },
+        "observed_class": 48,
+        "observed_bytes": 1243816,
+        "diagnostic": null
+      },
+      "textures": [
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 0
+          },
+          "status": "authored_null",
+          "target": null,
+          "observed_class": null,
+          "observed_bytes": null,
+          "diagnostic": "Authored null pathID0; no object or fallback texture invented"
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 0
+          },
+          "status": "authored_null",
+          "target": null,
+          "observed_class": null,
+          "observed_bytes": null,
+          "diagnostic": "Authored null pathID0; no object or fallback texture invented"
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 0
+          },
+          "status": "authored_null",
+          "target": null,
+          "observed_class": null,
+          "observed_bytes": null,
+          "diagnostic": "Authored null pathID0; no object or fallback texture invented"
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 0
+          },
+          "status": "authored_null",
+          "target": null,
+          "observed_class": null,
+          "observed_bytes": null,
+          "diagnostic": "Authored null pathID0; no object or fallback texture invented"
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 1149
+          },
+          "status": "resolved",
+          "target": {
+            "identity": {
+              "serialized_file": "resources.assets",
+              "path_id": "1149",
+              "class_id": 28,
+              "object_bytes": 148,
+              "object_sha256": "d72313fe92867ad07fa83dbb9dcb8dc41f026c5e1c08d20e3426f1ed4f5e57a8"
+            },
+            "context": {
+              "unity_version": "2022.3.62f3",
+              "serialized_version": 22,
+              "endianness": 0,
+              "target_platform": 19,
+              "class_id": 28,
+              "serialized_type_class_id": 28,
+              "old_type_hash": "31f65ae343f671bf462f15c1b41e9768",
+              "is_stripped_type": false,
+              "script_type_index": -1,
+              "script_id": null,
+              "type_tree_enabled": false,
+              "type_tree_present": false,
+              "object_byte_start": 458840,
+              "object_bytes": 148
+            }
+          },
+          "observed_class": 28,
+          "observed_bytes": 148,
+          "diagnostic": null
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 937
+          },
+          "status": "resolved",
+          "target": {
+            "identity": {
+              "serialized_file": "resources.assets",
+              "path_id": "937",
+              "class_id": 28,
+              "object_bytes": 148,
+              "object_sha256": "e300f8c9f593c7b6f9a4b3b3c5ca9056aafcf57755ec80ba17c51ccd8f51a025"
+            },
+            "context": {
+              "unity_version": "2022.3.62f3",
+              "serialized_version": 22,
+              "endianness": 0,
+              "target_platform": 19,
+              "class_id": 28,
+              "serialized_type_class_id": 28,
+              "old_type_hash": "31f65ae343f671bf462f15c1b41e9768",
+              "is_stripped_type": false,
+              "script_type_index": -1,
+              "script_id": null,
+              "type_tree_enabled": false,
+              "type_tree_present": false,
+              "object_byte_start": 422472,
+              "object_bytes": 148
+            }
+          },
+          "observed_class": 28,
+          "observed_bytes": 148,
+          "diagnostic": null
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 818
+          },
+          "status": "resolved",
+          "target": {
+            "identity": {
+              "serialized_file": "resources.assets",
+              "path_id": "818",
+              "class_id": 28,
+              "object_bytes": 144,
+              "object_sha256": "a1c6d7129af0a9c5b6f080cf2204d7eb8bc33f73ae06259e0e557f6677102a16"
+            },
+            "context": {
+              "unity_version": "2022.3.62f3",
+              "serialized_version": 22,
+              "endianness": 0,
+              "target_platform": 19,
+              "class_id": 28,
+              "serialized_type_class_id": 28,
+              "old_type_hash": "31f65ae343f671bf462f15c1b41e9768",
+              "is_stripped_type": false,
+              "script_type_index": -1,
+              "script_id": null,
+              "type_tree_enabled": false,
+              "type_tree_present": false,
+              "object_byte_start": 402304,
+              "object_bytes": 144
+            }
+          },
+          "observed_class": 28,
+          "observed_bytes": 144,
+          "diagnostic": null
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 0
+          },
+          "status": "authored_null",
+          "target": null,
+          "observed_class": null,
+          "observed_bytes": null,
+          "diagnostic": "Authored null pathID0; no object or fallback texture invented"
+        },
+        {
+          "raw": {
+            "file_id": 0,
+            "path_id": 0
+          },
+          "status": "authored_null",
+          "target": null,
+          "observed_class": null,
+          "observed_bytes": null,
+          "diagnostic": "Authored null pathID0; no object or fallback texture invented"
+        }
+      ]
+    }
+  ],
+  "texture_object_identities": [
+    {
+      "identity": {
+        "serialized_file": "resources.assets",
+        "path_id": "1149",
+        "class_id": 28,
+        "object_bytes": 148,
+        "object_sha256": "d72313fe92867ad07fa83dbb9dcb8dc41f026c5e1c08d20e3426f1ed4f5e57a8"
+      },
+      "context": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 28,
+        "serialized_type_class_id": 28,
+        "old_type_hash": "31f65ae343f671bf462f15c1b41e9768",
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "script_id": null,
+        "type_tree_enabled": false,
+        "type_tree_present": false,
+        "object_byte_start": 458840,
+        "object_bytes": 148
+      }
+    },
+    {
+      "identity": {
+        "serialized_file": "resources.assets",
+        "path_id": "937",
+        "class_id": 28,
+        "object_bytes": 148,
+        "object_sha256": "e300f8c9f593c7b6f9a4b3b3c5ca9056aafcf57755ec80ba17c51ccd8f51a025"
+      },
+      "context": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 28,
+        "serialized_type_class_id": 28,
+        "old_type_hash": "31f65ae343f671bf462f15c1b41e9768",
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "script_id": null,
+        "type_tree_enabled": false,
+        "type_tree_present": false,
+        "object_byte_start": 422472,
+        "object_bytes": 148
+      }
+    },
+    {
+      "identity": {
+        "serialized_file": "resources.assets",
+        "path_id": "818",
+        "class_id": 28,
+        "object_bytes": 144,
+        "object_sha256": "a1c6d7129af0a9c5b6f080cf2204d7eb8bc33f73ae06259e0e557f6677102a16"
+      },
+      "context": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 28,
+        "serialized_type_class_id": 28,
+        "old_type_hash": "31f65ae343f671bf462f15c1b41e9768",
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "script_id": null,
+        "type_tree_enabled": false,
+        "type_tree_present": false,
+        "object_byte_start": 402304,
+        "object_bytes": 144
+      }
+    }
+  ],
+  "shader_object_identities": [
+    {
+      "identity": {
+        "serialized_file": "resources.assets",
+        "path_id": "1826",
+        "class_id": 48,
+        "object_bytes": 1243816,
+        "object_sha256": "611a06fcab7eb3234501a15e29fd1b5b22c054913fe02d007d3ae9ee2d6519f9"
+      },
+      "context": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 48,
+        "serialized_type_class_id": 48,
+        "old_type_hash": "ea424a5fc1e48db62144df956f9e1005",
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "script_id": null,
+        "type_tree_enabled": false,
+        "type_tree_present": false,
+        "object_byte_start": 6282968,
+        "object_bytes": 1243816
+      }
+    }
+  ],
+  "counters": {
+    "identity": {
+      "hashed_object_bytes": 1302202,
+      "material_hashed_object_bytes": 976,
+      "unique_materials": 1,
+      "unique_textures": 3,
+      "unique_shaders": 1,
+      "unique_renderers": 2,
+      "unique_other_objects": 20,
+      "alias_hits": 24,
+      "reference_calls": 12,
+      "texture_reference_calls": 9,
+      "reader_calls": 5,
+      "material_reader_calls": 1,
+      "renderer_reader_calls": 2,
+      "scene_reader_calls": 2
+    },
+    "appearance": {
+      "renderer_reader_calls": 2,
+      "owner_reader_calls": 2,
+      "material_reader_calls": 1,
+      "texture_reader_calls": 0,
+      "texture_decoder_calls": 0,
+      "resource_open_calls": 0,
+      "material_slot_occurrences": 2,
+      "texture_environment_occurrences": 9,
+      "retained_reference_metadata_bytes": 10094,
+      "retained_reference_string_bytes": 2342,
+      "old_geometry_numeric_bytes": 62744
+    },
+    "retention": {
+      "materials": 1,
+      "properties": 28,
+      "texture_references": 9,
+      "string_bytes": 2780,
+      "numeric_bytes": 404,
+      "metadata_bytes": 13820
+    }
+  },
+  "accepted_baselines": {
+    "c008": {
+      "bytes": 307170,
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e"
+    },
+    "c009": {
+      "bytes": 352704,
+      "sha256": "d4d972009933ae26ceee7eecaaaebaa47bed67ded47cde705634bac841f15b4e"
+    },
+    "c010": {
+      "bytes": 390961,
+      "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762"
+    },
+    "c011": {
+      "bytes": 239365,
+      "sha256": "610ade2c0e5767a565d51b0168797666bdbd09f3cdbc906c34a5551e11d6286f"
+    },
+    "c012": {
+      "bytes": 41412,
+      "sha256": "e5fd94838273f3811b6e0d4d1814d89a483ce02149e9de72b2705f99d9d99bf5"
+    }
+  },
+  "checks": {
+    "workspace": {
+      "passed": 1167,
+      "failed": 0,
+      "ignored": 43
+    },
+    "new_tests": 45,
+    "assets_no_default": 149,
+    "policy_cases": 132,
+    "original": "PASS two fresh imports, full raw bits/options/order/status, old C008..C012 typed canonical bytes unchanged",
+    "independent": "PASS metadata-only frozen closure + counts + no arrays",
+    "fmt": "PASS",
+    "clippy": "PASS workspace/all-targets/locked/-Dwarnings",
+    "release": "PASS workspace/locked",
+    "gpu": "NOT RUN source-only task"
+  },
+  "limitations": [
+    "AuthoredSlotsResolved/null/unresolved source facts do not authorize effective runtime appearance; HumanClothes replaces sharedMaterial",
+    "SavedPrefixOnly public reader subset; trailing build-texture-stack bytes unparsed; m_DoubleSidedGI skipped internally and NotAdmitted",
+    "TextureObjectIdentityOnly; encoded external payload/pixels/sampler/color-space NotRead/NotAdmitted; texture readers/decoders/resource opens0",
+    "No defaults/property winner/white fallback/gamma/UV conversion/shader program/pass selection or original render parity",
+    "New reader/material semantic/transient budgets separate from old C012 coexistence; logical sizes not allocator/RSS"
+  ],
+  "dependency_proposal": "No new dependency/cache/root API prerequisite. Future full state needs public upstream DoubleSidedGI/texture sampler-color-space exposure plus HumanClothes override inputs; do not copy private readers. Native/cache/runtime/frame bridge stays lead-owned."
+}

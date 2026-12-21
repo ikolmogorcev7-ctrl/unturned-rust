@@ -1,0 +1,131 @@
+{
+  "task": "CONTENT-082",
+  "base": "bc208a7f1c46bc5b605788122407524914350a962bcba18c0c09eb76dbf3d84a",
+  "code": "0d6b01d70d177b48aa0abe685f2757fd5043f4f67d1b374e5fc0832e9b2f4f35",
+  "suites": {
+    "client_release_cpu": 827,
+    "ignored_by_default": 99,
+    "local_opt_in_passed": [
+      "local_current_residency",
+      "local_equipment_switches_reuse_the_hand_stream",
+      "local_page_arrival_refreshes_frozen_portrait_after_reopen",
+      "local_page_switch"
+    ],
+    "reference_poses": 1247,
+    "ownership_cases": 1729,
+    "format": true,
+    "strict_clippy": true,
+    "legacy_pick_probe": "10 of 11 before and after at the original 60 ticks without worker synchronization. The lead handles synchronization in that test"
+  },
+  "probe": {
+    "platform": "Windows x64 CPU, release, LTO off, 16 codegen units, 2 build jobs",
+    "inventory_sha256": "89543b8b1e554e9559c10b1976214ba3799601afb18b87c98754ad0c60bcc4fc",
+    "equipment_sha256": "30ab481afc92a80f2002c385175b6b8302fe435bfc4c06ef330641b0faec6baf",
+    "process_pairs_alternating": 6,
+    "comparisons_per_process": 6144,
+    "switches_per_process": 96,
+    "cold_per_build": 6,
+    "warm_per_build": 570,
+    "frames_per_switch": 64,
+    "template": 13,
+    "ready_page_input": "synthetic shapes with real template, player rig and profile. Renderer excluded",
+    "vertices_indices_per_shape": [
+      [
+        561,
+        3072
+      ],
+      [
+        65536,
+        65535
+      ]
+    ],
+    "aggregation": "Median of process memory at synchronized markers. Latency p95 nearest rank, pooled by kind. Early outputs count polls, not submitted frames.",
+    "before": {
+      "test_exe_sha256": "7765b9652d0924a1e1e59bfb1aad87c9ac8f525e64f43ddc1b1537ad324ef5d3",
+      "pose_sha256": "b55bc30aecaf4e5af1b8a5473f511fee995fd85d6a077165e341ec2ffad324da",
+      "peak_working_set_bytes": 73474048,
+      "installed": {
+        "working_set_bytes": 50966528,
+        "private_bytes": 41414656,
+        "portrait_buffers_bytes": 0
+      },
+      "one_open": {
+        "working_set_bytes": 52109312,
+        "private_bytes": 42340352,
+        "portrait_buffers_bytes": 23508
+      },
+      "one_closed": {
+        "working_set_bytes": 52109312,
+        "private_bytes": 42340352,
+        "portrait_buffers_bytes": 23508
+      },
+      "three_open": {
+        "working_set_bytes": 61460480,
+        "private_bytes": 51900416,
+        "portrait_buffers_bytes": 4718580
+      },
+      "three_closed": {
+        "working_set_bytes": 61460480,
+        "private_bytes": 51900416,
+        "portrait_buffers_bytes": 4718580
+      },
+      "cold_selection": {
+        "median_ns": 3486250,
+        "p95_ns": 3556100,
+        "max_ns": 3556100
+      },
+      "warm_selection": {
+        "median_ns": 13800,
+        "p95_ns": 15100,
+        "max_ns": 25400
+      },
+      "max_call_ns": 63300,
+      "median_per_sample_over_64_ns": 11660,
+      "premature_matrices": 3591
+    },
+    "after": {
+      "test_exe_sha256": "2dbf66ee37e55a75ab298e5771eb0303cf9fa2ff3a94a48fc6e36aed54adcce0",
+      "pose_sha256": "b55bc30aecaf4e5af1b8a5473f511fee995fd85d6a077165e341ec2ffad324da",
+      "peak_working_set_bytes": 73379840,
+      "installed": {
+        "working_set_bytes": 50835456,
+        "private_bytes": 41263104,
+        "portrait_buffers_bytes": 0
+      },
+      "one_open": {
+        "working_set_bytes": 51929088,
+        "private_bytes": 42287104,
+        "portrait_buffers_bytes": 6732
+      },
+      "one_closed": {
+        "working_set_bytes": 51929088,
+        "private_bytes": 42287104,
+        "portrait_buffers_bytes": 0
+      },
+      "three_open": {
+        "working_set_bytes": 58855424,
+        "private_bytes": 49342464,
+        "portrait_buffers_bytes": 2359296
+      },
+      "three_closed": {
+        "working_set_bytes": 55738368,
+        "private_bytes": 45658112,
+        "portrait_buffers_bytes": 0
+      },
+      "cold_selection": {
+        "median_ns": 3572500,
+        "p95_ns": 3756800,
+        "max_ns": 3756800
+      },
+      "warm_selection": {
+        "median_ns": 12300,
+        "p95_ns": 15300,
+        "max_ns": 22500
+      },
+      "max_call_ns": 62600,
+      "median_per_sample_over_64_ns": 10180,
+      "premature_matrices": 0
+    }
+  },
+  "scope": "No GPU, audio, page disk latency or display measurements in this test. Renderer queue and integration owned by lead."
+}

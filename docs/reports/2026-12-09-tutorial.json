@@ -1,0 +1,282 @@
+{
+  "schema": 1,
+  "date": "2026-12-09",
+  "implementation_commit": "4f21d5e383b0ded7736d315791df500cafe0a17ab714535b6a77cf73f0f16a15",
+  "cache_sha256": "e40274183b949bf37c215b0740fbeb39e35b658b92e3a5c10993ced3ed5ef6d8",
+  "source_assets_in_repository": false,
+  "checks": {
+    "release": "pass",
+    "sdk_notices": "unchanged",
+    "ordinary_tests": 132,
+    "formatting": "pass",
+    "gpu_tests": 2,
+    "clippy": "pass"
+  },
+  "actual_cpu": {
+    "bvh_build_ms": 0.378,
+    "cache_bytes": 38779767,
+    "cache_spawn": [
+      17.016918182373047,
+      34.325340270996094,
+      -17.64507293701172
+    ],
+    "cache_yaw": 162.0,
+    "direction": [
+      0.30901703238487244,
+      0.9510564804077148
+    ],
+    "initial_overlap": null,
+    "native_spawn": [
+      17.016918182373047,
+      34.325340270996094,
+      -17.64507293701172
+    ],
+    "scenarios": [
+      {
+        "airborne_ticks": 10,
+        "elapsed_ms": 2.8394000000000004,
+        "end": [
+          17.016918182373047,
+          33.82535171508789,
+          -17.64507293701172
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.325340270996094,
+        "min_y": 33.82535171508789,
+        "name": "idle",
+        "requested_ticks": 600
+      },
+      {
+        "airborne_ticks": 10,
+        "elapsed_ms": 0.6560999999999999,
+        "end": [
+          19.10277557373047,
+          33.82535171508789,
+          -11.225452423095703
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.325340270996094,
+        "min_y": 33.82535171508789,
+        "name": "walk90",
+        "requested_ticks": 90
+      },
+      {
+        "airborne_ticks": 39,
+        "elapsed_ms": 0.6191,
+        "end": [
+          20.261661529541016,
+          33.82535171508789,
+          -7.659013748168945
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.71696090698242,
+        "min_y": 33.82535171508789,
+        "name": "sprint_jump90",
+        "requested_ticks": 90
+      },
+      {
+        "airborne_ticks": 10,
+        "elapsed_ms": 4.7112,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.325340270996094,
+        "min_y": 33.82535171508789,
+        "name": "walk600",
+        "requested_ticks": 600
+      },
+      {
+        "airborne_ticks": 39,
+        "elapsed_ms": 4.6369,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.71696090698242,
+        "min_y": 33.82535171508789,
+        "name": "sprint_jump600",
+        "requested_ticks": 600
+      }
+    ],
+    "skipped_degenerate": 0,
+    "test_sdk_yaw": 162.0,
+    "triangles_input": 1664,
+    "triangles_retained": 1664,
+    "cache_sha256": "e40274183b949bf37c215b0740fbeb39e35b658b92e3a5c10993ced3ed5ef6d8",
+    "cache_name": "tutorial-current.native-scene.json",
+    "render_vertices": 98658,
+    "box_colliders": 23
+  },
+  "actual_vulkan": {
+    "mode": "vulkan",
+    "ticks": 120,
+    "workers": 2,
+    "bodies": 0,
+    "checksum": 15692721562912852975,
+    "presented_frames": 120,
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "validation_enabled": true,
+    "validation_errors": 0,
+    "capture": "tutorial-current-vulkan.png",
+    "present_mode": "FIFO",
+    "average_fps": 139.4432187213366,
+    "p99_frame_ms": 21.1324,
+    "measured_frames": 90,
+    "width": 1280,
+    "height": 720,
+    "player": {
+      "position": [
+        20.261662,
+        33.82535,
+        -7.6590137
+      ],
+      "velocity": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grounded": true,
+      "camera_position": [
+        20.261662,
+        35.57535,
+        -7.6590137
+      ],
+      "horizontal_distance": 10.499987,
+      "maximum_foot_height": 34.71696,
+      "jumps_started": 1,
+      "ticks": 120,
+      "scripted": true
+    },
+    "mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "swapchain_builds": 3,
+    "forced_swapchain_recreation": true,
+    "vertex_stride": 36,
+    "scene": {
+      "map": "Tutorial",
+      "cache_schema": 1,
+      "instances": 47,
+      "source_files": 32,
+      "terrain_dimensions": [
+        65,
+        65
+      ],
+      "textures": 7,
+      "texture_bytes": 7340032,
+      "box_colliders": 23,
+      "triangle_colliders": 1664,
+      "diagnostics": [
+        "Camera_0: Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Ladder_Wood_0: Model_0: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Native heightfield triangle diagonal is explicit; Unity TerrainCollider diagonal equivalence remains unverified",
+        "Poster_0: Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Preview: base colours and diffuse textures; original lighting/shader effects, seasonal redirects, foliage and animation are not yet reproduced",
+        "Table_Wood_0: Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Tank_Fuel_0: Model_0: shader \"Standard (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Terrain diffuse/splat composition is baked to a 512px preview layer; normal maps and original terrain shader remain pending",
+        "Tutorial_0: Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ]
+    }
+  },
+  "performance": {
+    "mode": "vulkan",
+    "ticks": 10000,
+    "workers": 4,
+    "bodies": 0,
+    "checksum": 17121082653555404870,
+    "presented_frames": 10000,
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "validation_enabled": false,
+    "validation_errors": 0,
+    "capture": null,
+    "present_mode": "IMMEDIATE",
+    "average_fps": 2550.0187325347883,
+    "p99_frame_ms": 0.5536,
+    "measured_frames": 9970,
+    "width": 1920,
+    "height": 1080,
+    "player": {
+      "position": [
+        20.261662,
+        33.82535,
+        -7.6590137
+      ],
+      "velocity": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grounded": true,
+      "camera_position": [
+        20.261662,
+        35.57535,
+        -7.6590137
+      ],
+      "horizontal_distance": 10.499987,
+      "maximum_foot_height": 34.71696,
+      "jumps_started": 1,
+      "ticks": 10000,
+      "scripted": true
+    },
+    "mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "swapchain_builds": 2,
+    "forced_swapchain_recreation": false,
+    "vertex_stride": 36,
+    "scene": {
+      "map": "Tutorial",
+      "cache_schema": 1,
+      "instances": 47,
+      "source_files": 32,
+      "terrain_dimensions": [
+        65,
+        65
+      ],
+      "textures": 7,
+      "texture_bytes": 7340032,
+      "box_colliders": 23,
+      "triangle_colliders": 1664,
+      "diagnostics": [
+        "Camera_0: Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Ladder_Wood_0: Model_0: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Native heightfield triangle diagonal is explicit; Unity TerrainCollider diagonal equivalence remains unverified",
+        "Poster_0: Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Preview: base colours and diffuse textures; original lighting/shader effects, seasonal redirects, foliage and animation are not yet reproduced",
+        "Table_Wood_0: Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Tank_Fuel_0: Model_0: shader \"Standard (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Terrain diffuse/splat composition is baked to a 512px preview layer; normal maps and original terrain shader remain pending",
+        "Tutorial_0: Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ]
+    }
+  },
+  "limitations": [
+    "Small resident Tutorial subset, base-colour preview, no full-game visual parity",
+    "Single short RTX 5060 Ti run, not minimum PC proof or full game FPS",
+    "Scripted movement for first 90 frames then stationary; no AI, foliage or streaming",
+    "GPU captures and original-content native cache stay on D outside Git"
+  ]
+}

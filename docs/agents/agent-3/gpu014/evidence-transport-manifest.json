@@ -1,0 +1,25 @@
+{
+  "task": "GPU-014",
+  "boundary": "Evidence-only follow-up after passing hardware/software v1; no pixel inputs/formulas/controls/shader/production changes",
+  "parent_source_head": "491d0977008801b79f3a2aacfdfa37e2d495f38d6cd5e411fbd6478e88f5e9a9",
+  "original_pre_gpu_manifest": "pre-gpu-manifest.json",
+  "changed_test": "crates/client/src/renderer/character_gpu_tests.rs",
+  "normalized_LF_sha256": "6dd1309f22e4c99417ed1738f4500aa0ed0d2a781cd22cc222e2a10b94c434f6",
+  "original_raw_bound": 3036864,
+  "png_each_encoded_cap": 4096,
+  "PNG_phase_count": 11,
+  "PNG_total_encoded_cap": 45056,
+  "total_evidence_bound": 3081920,
+  "unchanged_device_limit": 4194304,
+  "criteria_unchanged": {
+    "RGB_u8": 2,
+    "alpha": 255,
+    "clear_RGBA": [
+      162,
+      203,
+      230,
+      255
+    ],
+    "safe_center_margin_pixels": 4
+  }
+}

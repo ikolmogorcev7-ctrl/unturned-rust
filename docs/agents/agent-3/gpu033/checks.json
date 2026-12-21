@@ -1,0 +1,88 @@
+{
+  "task": "GPU-033",
+  "owner": "Agent3",
+  "branch": "codex/agent-3-renderer",
+  "base": "c002e8af98785358a05a7e9efd7356eda6b422a7d1548df642980fcb28ad688f",
+  "reproducer": "604e76ad5cac815cbf9bf403567b8d5a1a849acaeda0d875b2ad7f1e792bfa09",
+  "source": "739e08cf4ab80e97773c0edc373e3552fac91ca2938dac85cad9e571f3da2746",
+  "final_head_and_ci": "Draft PR, after notes only",
+  "sdk": {
+    "revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "matched_supplied_git_blobs": {
+      "PlayerLook.cs": "f89eded9f5d63d5675399fdf2e7b9d95762fc6d1",
+      "PlayerAnimator.cs": "7e933318d86569161aa85a39849de65288724abf"
+    },
+    "automatic_view_thresholds": "native client only"
+  },
+  "local": {
+    "platform": "Windows, CPU, authored geometry, Follow::update",
+    "commands": {
+      "probe": "tools/dev.ps1 -Agent 3 -Jobs 2 -EnvironmentProbe",
+      "before_and_after": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('test','--locked','-p','native-client','--bin','native-client','camera::third::','--','camera::obstruction::','--nocapture','--test-threads=1')",
+      "format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client')",
+      "check_format": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('fmt','-p','native-client','--','--check')",
+      "clippy": "tools/dev.ps1 -Agent 3 -Jobs 2 -CargoArgs @('clippy','--locked','-p','native-client','--bin','native-client','--tests','--no-deps','--','-D','warnings')"
+    },
+    "environment_probe": "PASS",
+    "format": "PASS",
+    "clippy": "PASS",
+    "before": {
+      "passed": 11,
+      "failed": 1,
+      "expected_failure": "small_oscillations_at_the_body_limit_do_not_toggle_the_view_repeatedly",
+      "log_sha256": "dcec75629006ad8c9401641a927793834817611c321aaf32734f1c2c76f19efb"
+    },
+    "after": {
+      "passed": 17,
+      "failed": 0,
+      "ignored": 0,
+      "filtered": 382,
+      "new_tests": 6,
+      "log_sha256": "e816f4b65c6d593950ef20b4aedd463fb0c3c4c3c611571ce24a30f4454b56d7"
+    }
+  },
+  "sampling_hz": [30, 60, 144],
+  "oscillation": {
+    "seconds": 2,
+    "cycles": 4,
+    "boom_midpoint_m": 0.62,
+    "amplitude_m": 0.01,
+    "switches_before": [8, 8, 8],
+    "switches_after": [1, 1, 1],
+    "post_interval_visible_at_m": 0.66,
+    "extra_after_fix_sequence_m": [0.6201, 0.6199, 0.6499, 0.6501, 0.6201],
+    "sequence_body_visible": [true, false, false, true, true],
+    "hold_at_0_6499_s": 1
+  },
+  "criteria": {
+    "third_person_radius_m": 0.39,
+    "first_person_radius_m": 0.25,
+    "clearance_tolerance_m": 0.00001,
+    "free_arm_m": 2,
+    "free_arm_tolerance_m": 0.001,
+    "shoulder_interpolation_tolerance": 0.000002
+  },
+  "minimum_third_person_gap_m_by_rate": {
+    "sheet": [0.390855, 0.390254, 0.390414],
+    "corner_z": [0.391546, 0.391546, 0.391546],
+    "corner_x": [0.391174, 0.391132, 0.391122],
+    "crouch_roof": [0.390188, 0.390188, 0.390113],
+    "prone_roof": [0.39021, 0.39021, 0.390082],
+    "slope": [0.391089, 0.391089, 0.391094]
+  },
+  "roof": {
+    "crouch_hidden_frames": [14, 28, 68],
+    "prone_hidden_frames": [11, 22, 53],
+    "switches_each_case": 2
+  },
+  "manual": {
+    "automatic_Q_then_manual_H_E_H": "restored left",
+    "returns": [1, 1, 1]
+  },
+  "not_run_locally": [
+    "manual gameplay",
+    "window or GPU",
+    "game/SDK runtime or assets",
+    "workspace and release checks (GitHub CI)"
+  ]
+}

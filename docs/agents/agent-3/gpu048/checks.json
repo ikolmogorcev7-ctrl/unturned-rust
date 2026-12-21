@@ -1,0 +1,248 @@
+{
+  "task": "GPU-048",
+  "date": "2026-12-18",
+  "foundation": "c84c6c7c0a167079c8ca3f6c763a1abefec6ec3f3abfea968fbf2e2c3521fa50",
+  "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "scope": "Offline CPU model for item 13, unmodified default definition and right-handed owner. No game capture.",
+  "evidence": {
+    "source_content_sha256": {
+      "Albedo_169.png": "45d3712f927db3e7542913d6a9defc37cb84237db024e265dc23a7718f2959cb",
+      "Animations.prefab": "8c8b06f867667cbb98a2e6cf21982b5e10cd741b2d1072049cb755c14d750996",
+      "CanL_Part_0.asset": "a3d6a1e682f20a5d5db5f801bf2c2920b9b5fc489ca286cfdb24558744d504f0",
+      "CanL_Part_1.asset": "72943a295f5ac63472e5a36dfa52e90baedbd348d132ba42743209d52e28664f",
+      "CanL_Part_2.asset": "7af5f57003cace37565c1fdcb58f54cc2765feeb56eb0d34444dd98ec7c89545",
+      "CanL_Part_3.asset": "b6f4f6bd847518e3a3cf2540887600e2ea07ace37bb75c1e1216ae562961940a",
+      "CanL_Part_4.asset": "76009e19be9c08f853dbb2c256ce1b63e88776e2ee44c0ad8ffda00716b2b85f",
+      "CanL_Part_5.asset": "1a41d4af4d81d23dbec5cf38fcf050853531f19fca7699e60786c705c771d923",
+      "Canned_Beans.dat": "e27506cd6bdb41add8ab6ea0703139d18ce2dee2d43740c1398e34d45845beed",
+      "Equip_24.anim": "bf0a6ac50d050a901a25fe6c9eb318ae71d1ce05da1607017cc9057152af89ff",
+      "Equipable.prefab": "c07061d000b250e819a71e99f00169ae721f55f5554649d648ef07c73ad33a90",
+      "Item.prefab": "6ef10aaed30088f386e4fe66ce8906d310dac31e12f77e3df35b7ade0ff1571d",
+      "Material_1203.mat": "39cacdcdc1718df617f77b007dd9de24c31437eda764f7b1ef73db42753a4e0a",
+      "Material_Can_Beans_Filling.mat": "fbf076b75e1cd7c02780bd96aef94b5f4eaaeb8faeedc5ad08b539c44103c1be",
+      "Model_0_535.asset": "6405e728a25a1a09467a5f289f343f29a14b964a4ba61effe22320edb1021fb8",
+      "Model_1_66.asset": "bec41202694ece8d3a5c2fecbc651428482501c5399c5d5af4d9e7d0a544c7b7",
+      "Texture_Can_Beans_Filling.png": "6a1b00e9daa154e70668ee0f719f0e469af154867d6a0e74e744745dca70e0df",
+      "Use_27.anim": "0a1a429a63847274d358e035d7a2bd11e8e4eec252715d057cb6dc6b139ff6b0",
+      "core.masterbundle.manifest": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193"
+    },
+    "sdk_blob_content_sha256_lf": {
+      "CharacterAnimator.cs": "cd273939f1179465b228375c67a825642ead0b1298a57d298bcc3e1650112e1c",
+      "HumanAnimator.cs": "cb8b9eb9ab675efa8f8c191a5f1abacb9da3005faf7351d45f8d1c1829eaaa33",
+      "ItemAsset.cs": "c0814fd7ea14efa52e75c876e7d31f3cf5a7c1effe7d3ef27261afa37accd595",
+      "ItemConsumeableAsset.cs": "33ba7d5d3a99b6d34e6605cbbf8cd112beb5fac28557e6752ee7d121fa1b9a69",
+      "ItemTool.cs": "5ec7ed8c0320cb66b78342e96a5973fb9c6494f391b6d436e278504d38398851",
+      "Layerer.cs": "ae6f8caa7e76d903be6124f317d70b80af3a703ecf40c6457ef74ec76e186f9d",
+      "PlayerAnimator.cs": "8c5ef88e97127b33114caa7185541902d9e523b6d57bdbcfa9dc28f502f1142c",
+      "PlayerEquipment.cs": "683af0d6a0894558cd003f0d0c04fdea8c8be0c5e02728211a634487f0547f5c",
+      "PlayerInput.cs": "cadb49bd594e08405cca67ca5714e01a0b7292c60aeacfd8a153c3d6b4ed0511",
+      "Player_Client.prefab": "b98e4df57e8fceb78bd6abb61c8abbffccf72c60a38d3a96d5dd463b0882f8f3",
+      "Player_Server.prefab": "406204c13dc40e947653114b4a7694a87f400addf17804cd28082808db2410aa",
+      "UseableConsumeable.cs": "08bcbbc245703b4a55bc9bc7b45da528123c0dc09a37a3f8e40e4eabfca53725"
+    },
+    "rust_blob_content_sha256_lf": {
+      "tools/local-launch/medical.py": "a199c826f8c2e381d12b4f9c30e10ae0e0b036d9bee254ca91416a30f0a8d2c3",
+      "crates/client/src/pose_layer.rs": "aea4f2e62be54eb17ba5c075b4eabb17b88c099c56081c68dfbf293d7e7278d3",
+      "crates/client/src/character_capture/equipment.rs": "cda4b58f15cf439b4d7746f09e90ec98861f5d2be4bf3b0cfff9dc00bec4cd3c",
+      "crates/client/src/camera/third.rs": "15403e52c79c5158dbc29aa65d6adcfaa65b552d59b20341cdc5442df163e1ff",
+      "crates/client/src/viewmodel.rs": "fa67ebcf6f904457ccaa8df8a7076fe5f6cda2df79dc0aea397ccb65e2ada63b",
+      "crates/engine/src/animation_clip.rs": "1e6eefeb771cf54333cb82319f630e8fc4284291e2728019977c14e65f5d9b6a",
+      "crates/engine/src/animation_clip/vector.rs": "9356523afb5546476cbb44d252976eae4e25ee2bf3ac9c7ab602db5bb68df7d9"
+    },
+    "local_only_sha256": {
+      "nodes.json": "61477f88a6b5a788ed1be6532a53430bf86e64e992b807b1939a92c1599af325",
+      "links.json": "424b3e3ec9fba5bcf0af053f6360836e4ed2397009dab2be400e84db3dbd0d12",
+      "Equip.json": "30df86bb6ff32bf3fa20306928b361b2c443153a5e3eda4f7190435f2da3fc1b",
+      "Use.json": "d35ffbb32967b8938f31ac3ee23ec1c4964dcd8deea56ebad895aab5326a37e7",
+      "guide.json": "f12d2744535eea38bde7d82ca00e9d94e0af4c6115937d0393d9b96f20f3ef26",
+      "controls.csv": "bd1cbc9a636f419d4d9842c7ca353f9876221d87eb887e25dbbb12822ac3da8a",
+      "matrices.json": "7c5739b15fc5456ca94ee56b6f3e849a7f61e590bf12d772d245720de145b4a5",
+      "uv.json": "4c6941f6d5180d3c7514a42a23b6e86ad0de5c421ddc2c56ab1ce33bf40e27e9",
+      "audit.json": "a688f9caa33c460297690b124b2300703b98a8016b1756d867a90ad5c45bdffc",
+      "repeat.json": "f2ff0d9e096b72bb6d29f7cf69039d23fe0eb4ab8d1fcf323305eee54f8a3828",
+      "boundary.json": "9a5e7d8096533b63e0163cc888158737bf7b9cbac24dd6f7cf70fd27308c307d",
+      "schedule.json": "f6fa990cb23ba7ef6aeb5da618c4a9e4efb3f7ad213d389d4bef9ef4a294a120",
+      "extract.py": "b4b9a9cac1eb32db21843a53c171c31cfb4430dbdd00b55583149f1ab8bb15c4",
+      "audit.py": "e60764aa7bb22738617e3727f76d9396d265728cbbbf3d9c517a8766d46a1646",
+      "model.py": "9999f1128d4f1cf8e0c9b3e667c762c771856d73f69f2520644d8ae4dd0871a1",
+      "repeat.py": "e83f18018ceccaaec7009e83df6825c80c5f69918b394a522688b4a2f6f5c2a0",
+      "boundary.py": "601d33e88d5993094569f7d67815d8aeac77c9e7cebad2548c6dbde4cbdc1ceb",
+      "schedule.py": "92daba66d351c091db3dca3329b2b4430d1369690621535abcef6686ade253ba"
+    }
+  },
+  "checks": [
+    {
+      "part": "identity",
+      "expected": "Hand prefab and two clips resolved through typed references.",
+      "observed": {
+        "external_guids": 14,
+        "hand_nodes": 13,
+        "world_nodes": 7,
+        "lod_renderers": [
+          7,
+          1
+        ],
+        "lod0_vertices": 234,
+        "lod0_indices": 618
+      },
+      "difference": "World geometry does not include lid and filling. Body-only UV crop loses a different part.",
+      "live": "LOD selection, material appearance and occlusion."
+    },
+    {
+      "part": "binding",
+      "expected": "One action phase, full paths and recursive shoulder masks.",
+      "observed": {
+        "paths_per_clip": 25,
+        "channels_per_path": 3,
+        "keys_per_channel": [
+          16,
+          162
+        ],
+        "total_vector_or_quaternion_keys": [
+          1200,
+          12150
+        ],
+        "masked_arm_paths": 8,
+        "item_paths": 8,
+        "outside_mask": 9,
+        "duration_at_60hz": [
+          30,
+          322
+        ],
+        "max_phase_difference_ticks": 4.0000000012696546e-05,
+        "seam_changes_above_1e-4": [
+          "Bone_2",
+          "Bone_3"
+        ]
+      },
+      "difference": "Exported stop time 1 is inconsistent with both key ranges.",
+      "live": "Actual state length, entry weights and animation update order."
+    },
+    {
+      "part": "interpolation",
+      "expected": "Positive scales at keys. Check interior separately.",
+      "observed": {
+        "use_axis_segment_negatives": 12,
+        "midpoint_negatives": 11,
+        "use_minimum": -0.035999864230355,
+        "equip_minimum": 0.0009999998975153575,
+        "max_scalar_disagreement_at_nominal_60hz": 4.440892098500626e-16,
+        "medical_pack": "expected refusal on Right_Hook"
+      },
+      "difference": "A middle-only check missed one sign change. Native positive scale cannot represent the proposed signed Hermite result for item parts.",
+      "live": "Between-key playback, culling and original sign handling."
+    },
+    {
+      "part": "geometry",
+      "expected": {
+        "xyz_m": 2e-05,
+        "px_if_in_frustum_and_depth_ge_0.15": 0.1,
+        "key_phase_ticks": 5e-05
+      },
+      "observed": {
+        "method": "float64 matrix vs float32 quaternion-vector, 234 vertices plus one pivot, 354 samples. Pixel sets limited to in-frustum projections with depth >=0.15 m.",
+        "control_rows": 4602,
+        "metrics": {
+          "xyz": {
+            "max": 1.0993760757305182e-06,
+            "count": 83190,
+            "where": [
+              "Use",
+              211
+            ],
+            "component": [
+              124,
+              1
+            ]
+          },
+          "compose": {
+            "max": 0.0,
+            "count": 354,
+            "where": [
+              "Equip",
+              0
+            ],
+            "component": [
+              0,
+              0
+            ]
+          },
+          "camera": {
+            "max": 1.062570084586767e-06,
+            "count": 166380,
+            "where": [
+              "Use",
+              211,
+              "third"
+            ],
+            "component": [
+              124,
+              1
+            ]
+          },
+          "px_first": {
+            "max": 0.002056522097177549,
+            "count": 94482,
+            "where": [
+              "Use",
+              185,
+              3440
+            ],
+            "component": [
+              101,
+              1
+            ]
+          },
+          "px_third": {
+            "max": 0.0003599768037929607,
+            "count": 166380,
+            "where": [
+              "Use",
+              163,
+              3440
+            ],
+            "component": [
+              150,
+              1
+            ]
+          }
+        },
+        "negative_controls_max_component_m": {
+          "frozen_item_on_hook": 0.2557617681627906,
+          "merge_instances": 0.4557499221856717,
+          "one_key_lag": 0.14106104654391868,
+          "double_socket": 0.1983677106208854,
+          "lost_hook_scale": 0.20550968343025475
+        }
+      },
+      "difference": "All within numerical limits. Array component indices are local to each comparison set.",
+      "live": "Actual base animation, first-person offsets, third-person stance and camera, pixel registration."
+    },
+    {
+      "part": "actions",
+      "expected": "No restart at view switch. Only an eligible simulation event consumes.",
+      "observed": {
+        "gate_model_cases": 9,
+        "regular_clock_scenarios": 12,
+        "camera_triplets": 15,
+        "simulation_hz": 12.5,
+        "modeled_equip_first_step": 7,
+        "modeled_use_first_step": 68,
+        "presentation_hz": [
+          30,
+          60,
+          144
+        ]
+      },
+      "difference": "Modeled time since start in exact 80 ms increments. Rust uses a different equip gate. Invalidating the item is a test input.",
+      "live": "Repeat, invalidation, latency, unequip, held input and replacement."
+    }
+  ],
+  "not_run": [
+    "Original or port game",
+    "SDK or Unity runtime",
+    "Local Rust build or tests",
+    "GPU, audio or recording",
+    "Full installed container decoding or visual parity"
+  ]
+}

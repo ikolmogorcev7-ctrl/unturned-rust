@@ -1,0 +1,295 @@
+{
+  "schema": 1,
+  "task": "INT023",
+  "date": "2026-12-14",
+  "assigned_base": "5c515444481ec17d6d0fc60f056bba01ba4ac80b4834835c9edc05d82767ee84",
+  "source_commit": "cf05b8fe5c9469a290cdc610e83599a1e4314be8bdecab42a600105019c708d6",
+  "tree": "38d5a9bc29392c11fadc8694f0603ab61f29cef6dbe8009a9c8fea53473d5668",
+  "candidate": "c92ea2001c5338f4513631803bc9783b5ddeb3cb01cd3fde3fa641913982405a",
+  "integrations": [
+    {
+      "pr": 46,
+      "task": "CONTENT-023",
+      "base": "5c515444481ec17d6d0fc60f056bba01ba4ac80b4834835c9edc05d82767ee84",
+      "head": "c3488f2b6746ca371d1ebacba0227062741b2df7e60a1ccc92a38e411b390d47",
+      "merge": "51db73c29d9f5e064b6424691f00cf52650546337d18800451bb8757f9299147",
+      "tree": "eba950364bd3bc337577b6ec8e24777404f5a43f30ac2e838919aa038beac2ea",
+      "worker_ci": 49119095077,
+      "ready_ci": 49120716316,
+      "runs": [
+        49122125997,
+        49122121285
+      ]
+    },
+    {
+      "pr": 47,
+      "task": "GPU-024",
+      "base": "51db73c29d9f5e064b6424691f00cf52650546337d18800451bb8757f9299147",
+      "head": "a46b282860b2e7098cfcac070fda9b3008c4c99547f26bddc6828a988d933d3e",
+      "merge": "cf05b8fe5c9469a290cdc610e83599a1e4314be8bdecab42a600105019c708d6",
+      "tree": "38d5a9bc29392c11fadc8694f0603ab61f29cef6dbe8009a9c8fea53473d5668",
+      "worker_ci": 49119736857,
+      "ready_ci": 49122599053,
+      "runs": [
+        49123428299,
+        49123423957
+      ]
+    }
+  ],
+  "run_order": [
+    "pull_request",
+    "push"
+  ],
+  "paired": {
+    "initial": "f16eb4702b58681b4c89dce76562d119a33cc0fecf8707218cde0b0b4cb649fc",
+    "verified_commit": "fdaed283dfa9e3ec811097b1f6eadb39919bc2db0b35ae5a2cba9bed8843f3ef",
+    "tree": "5377e907d24d4580d6b8891a3c90c6613338a3dea4451634fac101f1ab11873c",
+    "runs": [
+      49126965084,
+      49126959998
+    ],
+    "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_checked": [
+      "Player_Client.prefab",
+      "CharacterAnimator",
+      "HumanAnimator",
+      "PlayerAnimator",
+      "Player"
+    ],
+    "local": {
+      "engine_clip": 7,
+      "bridge": 29,
+      "world": 2,
+      "clip_cli": 2,
+      "asset_target": 12,
+      "gpu_joint_cpu": 4,
+      "strict_clippy_scoped": "pass",
+      "native_client_release": "pass",
+      "worker_replay_base": "eef5e6762fcf5c513db1d6c58d1a7b5526a2bdb3d3dc25ec34b678dfbee2554d",
+      "worker_replay_tree": "0fedb7f2a8c411e7f431102593a85e02c9e355beac88f399cc3e5e51c8eb4862"
+    },
+    "limits": [
+      "Authored diagnostic geometry and two native loops only. No desktop deployment or camera change.",
+      "The step length is not matched to player travel speed. Full world foot locking and source runtime poses were not tested.",
+      "LOD selection, materials, external clip conversion, procedural posing and gameplay parity are outside this run."
+    ],
+    "world_frames": [
+      {
+        "tick": 1,
+        "walk_weight": 0.06666666666666667,
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "bbox_error_px": 0,
+        "controls": 71,
+        "png_sha256": "50c859a7f3fe91cb9d5b32916e6568832c0e89ccebe90c74b4d3d4665abdfe82"
+      },
+      {
+        "tick": 8,
+        "walk_weight": 0.5333333333333333,
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "bbox_error_px": 0,
+        "controls": 35,
+        "png_sha256": "03bb99185e5d47e77b80a0a527b88b1f78006e63414408594a52bf4d040db61c"
+      },
+      {
+        "tick": 15,
+        "walk_weight": 1.0,
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "bbox_error_px": 0,
+        "controls": 26,
+        "png_sha256": "cb7aaaa845e949840ed1a587bd3667f1ccbf02263bcca1d4532f1c7500847ba2"
+      },
+      {
+        "tick": 20,
+        "walk_weight": 0.6666666666666666,
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "bbox_error_px": 0,
+        "controls": 25,
+        "png_sha256": "234024e2532f6e1f62756f6f739d58c0acae1186bbb095b0bcc40f0847cbb435"
+      },
+      {
+        "tick": 30,
+        "walk_weight": 0.0,
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "bbox_error_px": 0,
+        "controls": 27,
+        "png_sha256": "68f4d5bc3b190b8e2bc6cc6abe48cf3df200d5be81c20c34437f074cd2e9a45c"
+      },
+      {
+        "tick": 1,
+        "walk_weight": 0.06666666666666667,
+        "gpu": "SwiftShader Device (Subzero)",
+        "bbox_error_px": 0,
+        "controls": 71,
+        "png_sha256": "8351f61908be95ccd330937ef2ce0cec65565324cb7409e45bfe05a51b8c005e"
+      },
+      {
+        "tick": 8,
+        "walk_weight": 0.5333333333333333,
+        "gpu": "SwiftShader Device (Subzero)",
+        "bbox_error_px": 0,
+        "controls": 35,
+        "png_sha256": "61083ca10770b751b02f71c021c347a850e02a0228bfeccc66a2bd8908542b32"
+      },
+      {
+        "tick": 15,
+        "walk_weight": 1.0,
+        "gpu": "SwiftShader Device (Subzero)",
+        "bbox_error_px": 0,
+        "controls": 26,
+        "png_sha256": "8fef732a628114588ad07022ae72e7554089066215f4427d4e7d9cd910c6c7fc"
+      },
+      {
+        "tick": 20,
+        "walk_weight": 0.6666666666666666,
+        "gpu": "SwiftShader Device (Subzero)",
+        "bbox_error_px": 0,
+        "controls": 25,
+        "png_sha256": "61a46597f29e48c9f9814e3e017ff063fb622d0434f8fd18375d92e272c005d3"
+      },
+      {
+        "tick": 30,
+        "walk_weight": 0.0,
+        "gpu": "SwiftShader Device (Subzero)",
+        "bbox_error_px": 0,
+        "controls": 27,
+        "png_sha256": "e730466cdef637ab89f264e6731e87d156c05687238cd7c8fc91bcf2dcb3d3e3"
+      }
+    ],
+    "example_at_tick_15": {
+      "alpha": 1.0,
+      "binding_buffer_bytes": 744,
+      "bound_nodes": 13,
+      "boxed_state_bytes": 552,
+      "completed_ticks": 15,
+      "curve_key_logical_bytes": 2496,
+      "duration_ticks": 120,
+      "evaluated_skins": 1,
+      "idle_tracks": null,
+      "local_instance_revision": 17,
+      "playback": "loop",
+      "reused_samples": 0,
+      "target_capacity_bytes": 6144,
+      "time_ticks": null,
+      "walk": {
+        "binding_buffer_bytes": 912,
+        "bound_nodes": 13,
+        "boxed_state_bytes": 144,
+        "curve_key_logical_bytes": 5040,
+        "duration_ticks": 40,
+        "fade_ticks": 15,
+        "time_ticks": 15.0,
+        "weight": 1.0
+      }
+    },
+    "negative_checks": [
+      [
+        "wrong_tick",
+        "placement"
+      ],
+      [
+        "wrong_weight",
+        "transition phase"
+      ],
+      [
+        "replaced_png",
+        "silhouette disagrees: 1905 missing interior pixels"
+      ]
+    ]
+  },
+  "worker_gpu_replay": [
+    {
+      "backend": "hardware",
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        320,
+        240
+      ],
+      "frames": [
+        {
+          "png": "b869de37d0227dfa10fd14ff285865544d345fe72c2221ef67a0f7872b0446e7",
+          "rgba": "4c655101a0b60ba1c6a6f33c4f1a24d6c3d909892fb931d5d6557afc6fca9614"
+        },
+        {
+          "png": "d6c6dbdcb796971662c5a2406a3aa8c22c1edf0b6541795cdd30c753991131bb",
+          "rgba": "ee2e2b9ce1d9118208a9ab0d1378cb73f6a8048e98933fb1de4691f8f87e415a"
+        },
+        {
+          "png": "717992eede4c8aae4ad0fabf282579e71a41354e1e00bf8a3a61488ba36925b6",
+          "rgba": "1ecb7c59df473c680bcf49e8061261e6d61f28bcbfe35b375362432d94c0a967"
+        },
+        {
+          "png": "3232ecddbcb640b50d18d319a13aa6d8a8e788fcadba8540910703b3bb58567f",
+          "rgba": "1e03dbe5686a59d142bc8e53ce630269933f3b916a07de8484e466f997ae9055"
+        },
+        {
+          "png": "b869de37d0227dfa10fd14ff285865544d345fe72c2221ef67a0f7872b0446e7",
+          "rgba": "4c655101a0b60ba1c6a6f33c4f1a24d6c3d909892fb931d5d6557afc6fca9614"
+        }
+      ],
+      "matched_agent_receipt": true,
+      "samples": 360,
+      "max_error": 0,
+      "validation": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "stats": {
+        "completed_frames": 5,
+        "completed_draws": 10,
+        "index_uploads": 2,
+        "index_upload_bytes": 24,
+        "position_frame_uploads": 5,
+        "position_upload_bytes": 360,
+        "allocation_bytes": 632
+      }
+    },
+    {
+      "backend": "software",
+      "device": "SwiftShader Device (Subzero)",
+      "extent": [
+        320,
+        240
+      ],
+      "frames": [
+        {
+          "png": "b7f7a503becaaf6bb059df88ac2e77ecb2e3186ccdd3c3f342418adfd479a0c8",
+          "rgba": "baf09cea58906d112c2275e37132068f1b4b48eb3756e1fda80031827dd554cb"
+        },
+        {
+          "png": "b3e45d3d1b1726d355c6a776e3f2ef309a3cf357905a27ad98c57064f11e164e",
+          "rgba": "aebbf1cb9c09804f246553b6c24d683190c1dab9e2da2a7f10088d2059772bc7"
+        },
+        {
+          "png": "9edd82bb5f9ad6e3aefee3a864d47b35bae0bf65e1da7ec8efd45289effbe6bf",
+          "rgba": "3fc14cf5d9dc4a4d5fbdef0b9984a33782a7470208caef31ec681dda2cffb464"
+        },
+        {
+          "png": "f5dddd76b3fd1571a6ee9820142c291f24aceac2103fff34e837eac76fb7f2a8",
+          "rgba": "34be3b31a4da2cbcc397133ae289b1d150072b04ea4cbb058ff5ed7a27403f11"
+        },
+        {
+          "png": "b7f7a503becaaf6bb059df88ac2e77ecb2e3186ccdd3c3f342418adfd479a0c8",
+          "rgba": "baf09cea58906d112c2275e37132068f1b4b48eb3756e1fda80031827dd554cb"
+        }
+      ],
+      "matched_agent_receipt": true,
+      "samples": 360,
+      "max_error": 0,
+      "validation": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      },
+      "stats": {
+        "completed_frames": 5,
+        "completed_draws": 10,
+        "index_uploads": 2,
+        "index_upload_bytes": 24,
+        "position_frame_uploads": 5,
+        "position_upload_bytes": 360,
+        "allocation_bytes": 608
+      }
+    }
+  ]
+}

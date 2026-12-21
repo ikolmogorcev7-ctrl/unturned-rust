@@ -1,0 +1,146 @@
+{
+  "task": "GPU-064",
+  "base": "5e55df34c69fc36a78607c2adbc5df890943c6e535d8cb44df16ddb8c1f2d5dd",
+  "source_sha256_lf": {
+    "crates/client/src/renderer/item_particle_draw.rs": "7895422f4c210f093cf519a24e5da3a547a8060db0f06533ca216b3af3612c80",
+    "crates/client/src/renderer/item_particle_draw/tests.rs": "12756e0f8d271130093a200f26f46a1427ebdba0c13f164692cecb1a2e081557",
+    "crates/client/tests/item_particle_draw.rs": "74a85edd3335aca9f442d5b0931398fc5a5d7de452b386dcb08fca1038ac5650"
+  },
+  "inputs": {
+    "receipts_sha256_lf": {
+      "docs/agents/agent-3/gpu061/checks.json": "4e9e21bde86b0c09434055b2d10f9c1a4e5ded1ca0035e287a7a14d46dee061e",
+      "docs/agents/agent-3/gpu062/checks.json": "164f04abf28b0fe477d15389e6db79d1d163497cbf1b25e774b76cf537e6a489",
+      "docs/agents/agent-3/gpu063/checks.json": "b21b34582f08919f5e81246b705ffa86fb7af278887e597ec0720bb9e3fcc0be"
+    },
+    "prior_sources_verified": 11,
+    "naga_27_0_3_spirv_1_0": {
+      "vs_main": {
+        "words": 268,
+        "sha256": "fe0a96a6192c3373599fcf06b05018c4c68cd7732d4bff5a7fd7783f9538e4e3"
+      },
+      "fs_main": {
+        "words": 351,
+        "sha256": "526ab2d422edb5dc76740759b6162dd0322cff3ca280b5cbd24785856464ba03"
+      }
+    }
+  },
+  "shader_cpu": {
+    "builds": 2,
+    "vertex_input_widths": [
+      4,
+      2,
+      4
+    ],
+    "position_y_negations": 1,
+    "fragment": {
+      "set": 0,
+      "binding": 0,
+      "fetches": 1,
+      "lod": 0,
+      "samplers": 0
+    }
+  },
+  "bytes": {
+    "vertex": 40,
+    "quad": 160,
+    "vertex_per_camera": 102400,
+    "shared_indices": 1536,
+    "three_cameras_two_frame_slots_plus_indices": 615936
+  },
+  "planner": {
+    "lengths": [
+      0,
+      641
+    ],
+    "runs": 2,
+    "draws_per_sweep": 1920,
+    "allocation_calls": [
+      0,
+      0
+    ],
+    "trace_sha256": "a2c764bce8eb1d0a242cc44364457e8dd8effdc22f52549b0cb1936dcf807a80",
+    "selected": {
+      "0": {
+        "valid": true,
+        "bind_groups": 0,
+        "vertex_offsets_relative": [],
+        "index_counts": []
+      },
+      "1": {
+        "valid": true,
+        "bind_groups": 1,
+        "vertex_offsets_relative": [
+          0
+        ],
+        "index_counts": [
+          6
+        ]
+      },
+      "128": {
+        "valid": true,
+        "bind_groups": 1,
+        "vertex_offsets_relative": [
+          0
+        ],
+        "index_counts": [
+          768
+        ]
+      },
+      "129": {
+        "valid": true,
+        "bind_groups": 1,
+        "vertex_offsets_relative": [
+          0,
+          20480
+        ],
+        "index_counts": [
+          768,
+          6
+        ]
+      },
+      "640": {
+        "valid": true,
+        "bind_groups": 1,
+        "vertex_offsets_relative": [
+          0,
+          20480,
+          40960,
+          61440,
+          81920
+        ],
+        "index_counts": [
+          768,
+          768,
+          768,
+          768,
+          768
+        ]
+      },
+      "641": {
+        "valid": false,
+        "bind_groups": 0,
+        "vertex_offsets_relative": [],
+        "index_counts": []
+      }
+    }
+  },
+  "checks": {
+    "environment": "pass",
+    "fmt": "pass",
+    "clippy_deny_warnings": "pass",
+    "ordinary_passed": 24,
+    "ordinary_ignored": 7,
+    "focused_with_local_spirv": [
+      11,
+      11
+    ],
+    "rollback_frontiers": 8,
+    "initial_fixture": "12 index bytes rejected for 640 quads; kept negative check and provided 1536 for positive case"
+  },
+  "not_run": [
+    "Vulkan device, commands, driver failures or validation",
+    "live game, display or audio",
+    "full workspace locally",
+    "performance and visual parity"
+  ]
+}

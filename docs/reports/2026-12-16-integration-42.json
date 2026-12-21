@@ -1,0 +1,92 @@
+{
+  "schema": 1,
+  "task": "INT042",
+  "date": "2026-12-16",
+  "base": "1b2e6033eba4f47558d88b5e7d1e862f5c3a80f721be47eb895d2026d237fcef",
+  "assignment_base": "47f3ed448e07ea5f7e2f21ac01e75e75288c4e9348ff2e4cf4f2cd2b2f460b9a",
+  "merged": [
+    {
+      "pr": 84,
+      "head": "8580c0533fa5b86570f28e01f1cdf86ee13a6be036c7769f7df42a4b490c2a49",
+      "ci": 49754824488,
+      "ready_ci": 49793265150,
+      "merge": "9962665ff8820e79d36a8486783a7718fca86d6bd1b964b50946dd521189481f",
+      "runs": [
+        49794497755
+      ],
+      "tree": "d3a80021c976fb954086ed7f3fc0e8757eb273b93962c6f50f06ac13725542d4"
+    },
+    {
+      "pr": 85,
+      "head": "481a51c5b61f26554595a551e7cd44901b47d8154e313d7d6c2c930704932d78",
+      "ci": 49754850264,
+      "ready_ci": 49793271835,
+      "merge": "412c1e468b315bf70063223e06566f4ccda2f37c7b6b664009451411675677c2",
+      "runs": [
+        49795757616
+      ],
+      "tree": "1bb4658b5b57c3aaf2a4a86e1e3b88d4728c7428f2fc3beacdb949ac851dcf8d"
+    }
+  ],
+  "source_commit": "412c1e468b315bf70063223e06566f4ccda2f37c7b6b664009451411675677c2",
+  "shared_tree": "1bb4658b5b57c3aaf2a4a86e1e3b88d4728c7428f2fc3beacdb949ac851dcf8d",
+  "candidate": "3a04c7e79dae94952c030019a3d388fde9531fb284424bb42b8cdc25504a8b33",
+  "candidate_tree": "4f1f90c1166d58520e2335938ed1ac23acbd2eab74583070a86dea50eefe1ad6",
+  "checks": {
+    "merged_document_paths": 6,
+    "checked_merge_parents_and_trees": true,
+    "checks_per_merged_head": 4,
+    "ownership_cases": 1186,
+    "workspace_passed": 1823,
+    "workspace_ignored": 80,
+    "workspace_failed": 0,
+    "fmt": true,
+    "clippy_all_targets": true,
+    "release_client_build": true,
+    "client_targeted_after_merge": 70,
+    "local_profile_tests_after_merge": 4,
+    "sdk_blobs_checked": 19,
+    "report_links_by_pr": {
+      "84": 14,
+      "85": 70
+    },
+    "GPU043": {
+      "historical_samples": 10080,
+      "matching_pairs": 5040,
+      "body": 5152,
+      "hands": 2464,
+      "no_mesh": 2464
+    },
+    "CONTENT042": {
+      "sdk_files": 18,
+      "anchor_lines": 147,
+      "model_cases": 8,
+      "eligibility": "elapsed > useTime in simulation, only once"
+    },
+    "current_action_probe": {
+      "sides": 2,
+      "ticks": 16,
+      "alpha": [
+        0,
+        0.5,
+        1
+      ],
+      "samples": 192,
+      "wall_ticks_inclusive": [
+        3,
+        12
+      ],
+      "first_person_ticks_inclusive": [
+        6,
+        9
+      ],
+      "cancel_at": 15,
+      "with_hands_preview_sha256": "5c0b155d376f5b26c9e3ea0bfbbaee1861ebe144465ffcc36fa1e99e850f09cb",
+      "without_hands_preview_sha256": "0574aa64192234b3672dc004995705974ee2f6d0044104e78445453d1789e99f"
+    }
+  },
+  "limits": [
+    "Both merges contain reports only. Links and observations were checked against the assigned revisions. GPU-043 describes the old automatic perspective switch. The current wall test keeps third person until manual H.",
+    "Current tests exercise local CPU decisions and timing with pinned inspect profiles. No new images, audio playback or item effects. No change to production code, lighting or the desktop profile."
+  ]
+}

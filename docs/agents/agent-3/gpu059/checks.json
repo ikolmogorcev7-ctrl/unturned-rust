@@ -1,0 +1,257 @@
+{
+  "schema": "gpu059-material-channels-v1",
+  "task": "GPU-059",
+  "base": "0d4bed9a753eaa2938282ec7aa5dd68a853da10aedd38368c65e1d96f1b8410a",
+  "scope": "CPU source audit for base definitions, authoring programs and local data. No runtime variant inferred.",
+  "sources": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sdk_files": 9,
+    "unity": "2022.3.62f3",
+    "matched_includes_and_shaders": 9,
+    "core_masterbundle_sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+    "cab_sha256": "7b38081cbd45f0ec94566c1f0cadb6dd1aa608e601fa4a5188da671fcc6a843b",
+    "manifest_sha256": "1c60e16858c27b65e3feeaa5c00dd5ce7157bdf54033608049a995df14a24193",
+    "definition_1928_sha256": "662a035d427e3fdf4be1bbdfda61b59afc4915b61f3a09336e83e0099f25b186",
+    "held_sha256": "0e89c15afd6dad4a0705036fa4970374ff2cf873aea2249e8b802663cb3aa60f",
+    "main_levels_sha256": "ccfd2392bac073ad9428da557d360cd9e55e4c039e2b9cab00cc6252618a9fb4",
+    "catalog_views": {
+      "inventory": "41901fd3238b9761223aadf0853cbf95259127f14a6b0ed8e2a8288d58ead364",
+      "normal": "41901fd3238b9761223aadf0853cbf95259127f14a6b0ed8e2a8288d58ead364"
+    },
+    "files_verified_per_held_view": 664,
+    "view_hash_rule": "SHA-256 of sorted Python json.dumps relative filename to SHA-256, default separators",
+    "linked_gpu056_sha256": "d091de72e3fc3147bb50a0a889767dd717c36a7b32ae034829be7a75d127cb43",
+    "source_verification_sha256": "31f2f826d3d1d1d3eb13ab2bb20bcefaacd90553bdf1ab5080a19baac9581a77"
+  },
+  "coverage": {
+    "definitions": 170,
+    "models": 169,
+    "meshes": 292,
+    "materials": 141,
+    "main_textures": 120,
+    "untextured": 20,
+    "by_shader": {
+      "Standard (Specular setup) (Decalable)": 1,
+      "Standard (Specular setup)": 107,
+      "Standard": 33
+    },
+    "lod_occurrences": {
+      "0": 482,
+      "1": 124
+    },
+    "actions": 360,
+    "clips": 80,
+    "enabled_actions": {
+      "Equip": 170,
+      "Use": 170,
+      "Aid": 15,
+      "Refill": 4
+    },
+    "disabled_actions": [
+      [
+        1129,
+        "Aid"
+      ]
+    ],
+    "additional_held": [
+      1928
+    ],
+    "placed_models_checked": 1,
+    "excluded_particles": [
+      1931,
+      1938,
+      1978
+    ]
+  },
+  "programs": {
+    "plate_programs_sha256": "d263327b764a8a7ad23e8031b4a7b5d04e027cc50b02b1632a560562aff71726",
+    "pass_labels": {
+      "2": "Standard metallic, held",
+      "0": "Decalable specular, placed"
+    },
+    "plate_passes": {
+      "0-150-FORWARD": {
+        "dxbc_ps": 8,
+        "glsl": 16
+      },
+      "0-150-FORWARD_DELTA": {
+        "dxbc_ps": 20,
+        "glsl": 20
+      },
+      "0-150-ShadowCaster": {
+        "dxbc_ps": 2,
+        "glsl": 2
+      },
+      "0-300-DEFERRED": {
+        "dxbc_ps": 4,
+        "glsl": 4
+      },
+      "0-300-FORWARD": {
+        "dxbc_ps": 8,
+        "glsl": 16
+      },
+      "0-300-FORWARD_DELTA": {
+        "dxbc_ps": 26,
+        "glsl": 26
+      },
+      "0-300-ShadowCaster": {
+        "dxbc_ps": 2,
+        "glsl": 2
+      },
+      "2-150-FORWARD": {
+        "dxbc_ps": 8,
+        "glsl": 16
+      },
+      "2-150-FORWARD_DELTA": {
+        "dxbc_ps": 20,
+        "glsl": 20
+      },
+      "2-150-ShadowCaster": {
+        "dxbc_ps": 2,
+        "glsl": 2
+      },
+      "2-300-DEFERRED": {
+        "dxbc_ps": 8,
+        "glsl": 8
+      },
+      "2-300-FORWARD": {
+        "dxbc_ps": 16,
+        "glsl": 32
+      },
+      "2-300-FORWARD_DELTA": {
+        "dxbc_ps": 26,
+        "glsl": 26
+      },
+      "2-300-ShadowCaster": {
+        "dxbc_ps": 4,
+        "glsl": 4
+      }
+    },
+    "plate_records": 736,
+    "plate_dxbc_fragment": 154,
+    "plate_dxbc_sample": 98,
+    "plate_glsl": 194,
+    "plate_glsl_sample": 138,
+    "plate_glsl_occlusion": 92,
+    "deferred_hdr_glsl": 6,
+    "deferred_ldr_glsl": 6,
+    "inactive_families_no_extra": {
+      "dx": 322,
+      "gl": 410
+    },
+    "inactive_audit_sha256": "b8ebc3461666a055fc8f28f8bc23a762aa097d9d10fbd81ec67bda2baad4e3ea"
+  },
+  "maps": [
+    {
+      "role": "held",
+      "property": "_MetallicGlossMap",
+      "format": "RGBA8",
+      "rgb": "sRGB",
+      "alpha": "linear",
+      "filter": "bilinear",
+      "clamp_uv": true,
+      "bytes": 21844,
+      "levels": [
+        16384,
+        4096,
+        1024,
+        256,
+        64,
+        16,
+        4
+      ],
+      "sha256": "204e79065a345d8f787b1a448f60b8e0ef49ae148a4490a5f2909a68e33b254b"
+    },
+    {
+      "role": "placed",
+      "property": "_EmissionMap",
+      "format": "RGB8",
+      "rgb": "sRGB",
+      "alpha": "absent",
+      "filter": "point",
+      "clamp_uv": true,
+      "bytes": 16383,
+      "levels": [
+        12288,
+        3072,
+        768,
+        192,
+        48,
+        12,
+        3
+      ],
+      "sha256": "43a2181426efdfca68e53be46d685bbe978d47c6d5e2c1d16afee346f6a65747"
+    }
+  ],
+  "checks": {
+    "cpu_passes": 2,
+    "files_identical": 13,
+    "bundle_files": {
+      "controls.json": {
+        "bytes": 115934,
+        "sha256": "22a56df046c17a691981244ff7ff453aa7ab3650de52d7ecbfc932e4cb160460"
+      },
+      "coverage.json": {
+        "bytes": 218907,
+        "sha256": "170bafdbe1f3ced19dbf1d594d24e82bd2399f87342947a611d5e725b1fad8eb"
+      },
+      "index.json": {
+        "bytes": 6578,
+        "sha256": "82830fc103ef776b2dff1370b8b4b1191a49980c973085548f68dbcbe70ee8a0"
+      },
+      "maps.bin": {
+        "bytes": 38227,
+        "sha256": "93a4d218af3969e346ab99198fcaac7c4befae1e0d374a7082cbc53c7131cfdd"
+      }
+    },
+    "receipt_sha256": "19cb9769fde4781eef20760152c62440482bf57924e6c8a618d3265ef5206167",
+    "guards_sha256": "96999857a69ce3777c8bfd10490af3ee88f79cf39ffd6001c3998f6c8d4139a7",
+    "rejected": 44,
+    "samples": 6130,
+    "scalar_comparisons": 42910,
+    "coverage_decisions": 6130,
+    "classes": {
+      "center": 5461,
+      "clamp": 315,
+      "cut": 2485,
+      "cutEdge": 30,
+      "emissionEdge": 36,
+      "epsilon": 224,
+      "mesh": 28,
+      "metalEdge": 36,
+      "pass": 3645
+    },
+    "tolerance_abs": 2e-06,
+    "max_abs": 3.0809686757393706e-07,
+    "worst_case": {
+      "kind": "center",
+      "level": 0,
+      "uv": [
+        0.9453125,
+        0.9765625
+      ],
+      "channel": "emissionG",
+      "decimal_reference": 1.3877435225839796,
+      "cpu_f32": 1.3877438306808472
+    },
+    "mip_boundary_checks": 18,
+    "alpha_boundary_checks": 5,
+    "mesh_uv_points": 4,
+    "triangles": 44,
+    "emission_assumption": "Linear uniform 2 per channel only as a control input. Actual applied runtime color not captured."
+  },
+  "bytes": {
+    "local_bundle": 380073,
+    "additional_native": 38227,
+    "rgba8_if_both_expanded": 43688,
+    "source_plus_two_rgba8": 81915,
+    "extra_main": 0,
+    "allocation_bound": "Logical bytes only. No driver allocation or timing measured."
+  },
+  "not_run": [
+    "Local Rust build and tests (documentation only)",
+    "Game and live frame comparison",
+    "GPU, windows, audio",
+    "Runtime shader, mip, quality, skin override and final lighting verification"
+  ]
+}

@@ -1,0 +1,171 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "AUDIO-001B1",
+  "implementation_commit": "14394914dcd34fe446dc0a8543bf96e192c20184ca49a874ec27d5ea591bc1a4",
+  "tree": "42b86b83608581582e8c5ecb8241fad1f5d6f8d8e50c9e099976ca77f0d3669b",
+  "scope": "complete original movement PCM bank, source definition selection, opt-in native playback; normal ground mapping and full moving spatial DSP remain AUDIO-001B2",
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "ordinary_workspace_test_invocations": 509,
+    "reused_module_invocations": 40,
+    "new_windows_test_functions": 32,
+    "additional_unix_test_functions": 1,
+    "targeted_cache_tests_after_chunk_iteration_change": 9,
+    "no_default_library_tests": 94,
+    "release_workspace": "pass",
+    "independent_source_code_reviews": "three read-only reviews; no blockers; false fresh-object-hash comparison removed, camera listener corrected",
+    "independent_receipt_review": "all nine log hashes, bank/header counts, preserved artifacts, exact Git tree and successful CI cross-checked read-only; no blockers",
+    "initial_failures_fixed": [
+      "Windows absolute-path normalization hid a trailing dot; caller spelling now checked first",
+      "four constant chunks_exact lint sites converted to as_chunks; selection doc paragraph separated"
+    ]
+  },
+  "bank": {
+    "path": "D:\\UnturnedRust\\agents\\agent-1\\cache\\movement-v1.native-audio.bank",
+    "format": "NATPCM01",
+    "schema": 1,
+    "bytes": 29183175,
+    "metadata_bytes": 188903,
+    "sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "surfaces": 24,
+    "definitions": 29,
+    "clips": 366,
+    "authored_slots": 366,
+    "pcm_bytes": 28994260,
+    "all_movement_clips_decoded": true,
+    "bones_related_injury_clip_included": false,
+    "sources_verified_unchanged": true,
+    "raw_payload_committed": false
+  },
+  "budgets": {
+    "old_clip_cap": 256,
+    "new_clip_cap": 512,
+    "justification": "complete measured366-clip movement closure fits28994260f32bytes; no authored slots truncated",
+    "pcm_bytes_cap": 33554432,
+    "clip_bytes_cap": 16777216,
+    "decoder_f32_bytes_cap": 8388608,
+    "metadata_bytes_cap": 2097152,
+    "voices": 32,
+    "command_capacity": 128,
+    "startup_conversion_transient": "up to two32MiB PCM representations; source import may also retain bounded WAV/f32 decoder work buffers",
+    "normal_data_callback": "no own I/O/world locks/allocations; previous CPAL error/shutdown limitations unchanged"
+  },
+  "selection": {
+    "source_sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "definition_state_shared_across_bindings": true,
+    "null_and_duplicate_slots_preserved": true,
+    "shuffle_policy": "source positional previous-final-slot exclusion; not clip identity dedup",
+    "two_slots_allow_repeat": true,
+    "pitch_rng_only_after_nonnull_selection": true,
+    "native_rng": "deterministic SplitMix64; not Unity bitsequence parity",
+    "logical_ack_independent_of_queue_device_audibility": true
+  },
+  "native_output": {
+    "scenario": "native-client --audio-bank-test BANK --audio-test-surface Tile, debug; before Vulkan",
+    "sample_rate": 48000,
+    "channels": 2,
+    "sample_format": "f32",
+    "resolved": 3,
+    "scheduled": 3,
+    "completed": 3,
+    "active": 0,
+    "callbacks": 49,
+    "output_frames": 24096,
+    "non_silent_frames": 23986,
+    "backend_errors": 0,
+    "xruns": 0,
+    "queue_overflows": 0,
+    "mixer_rejected": 0,
+    "invalid_commands": 0,
+    "failed": false,
+    "physical_audibility_verified": false
+  },
+  "gameplay_smoke": {
+    "scenario": "release client original Tutorial --frames240 --player-smoke --width640 --height360 --validation --audio-bank BANK --audio-surface Tile",
+    "frames": 240,
+    "explicit_diagnostic_surface_override": "Tile",
+    "physical_ground_mapping_verified": false,
+    "footstep_requests": 2,
+    "landing_requests": 2,
+    "logical_ack": 4,
+    "resolved": 4,
+    "scheduled": 4,
+    "completed": 4,
+    "active": 0,
+    "callbacks": 428,
+    "output_frames": 206016,
+    "non_silent_frames": 38171,
+    "backend_errors": 0,
+    "motion_sound_errors": 0,
+    "validation_errors": 0,
+    "static_geometry_uploads": 1,
+    "dynamic_geometry_uploads": 0,
+    "png_sha256": "0e41e5580a07be24c703c12379a651ccc91a48ef75ecd417791c8cf17aa58eb9",
+    "png_byte_identical_to_previous_frozen_baseline": true,
+    "performance_baseline": false
+  },
+  "ci": {
+    "run_id": 48525530146,
+    "event": "push",
+    "head_sha": "14394914dcd34fe446dc0a8543bf96e192c20184ca49a874ec27d5ea591bc1a4",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 149079144023,
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 149079144542,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 149079144575,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 149079146733,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ],
+    "ownership_skip_reason": "PR-only job skipped on push; existing33 policy regressions run inside ordinary CI jobs"
+  },
+  "local_log_directory": "D:\\UnturnedRust\\agents\\agent-1\\outputs",
+  "local_log_sha256": {
+    "audio-001b-tests-fixed.log": "3a2485e372fdc7b6641e352781f4887caeda69dca3519148c3e4832beb372f8b",
+    "audio-001b-clippy-final.log": "9e9640b014e6ec1b66e6bafd0dc7626b6d66befa08d55bd4fde6063be5120b12",
+    "audio-001b-cache-final.log": "592198af6e6ee6532e870201ed009268cea071ecc38743f15bba8c930a7650d1",
+    "audio-001b-no-default.log": "ca1a71912ae8a01c66393456dfff06ac070f2e13e8a2030182498e1ff7fbac6c",
+    "audio-001b-release.log": "1c4cb66bc631fbe7609dccad0240a7faf0c73a35db64fa11271686b62b271b44",
+    "audio-001b-original-import.log": "4808c86e607e86ab3c0070f6b5ac49b61e3ef200feb6fa885d772b57640f82c2",
+    "audio-001b-original-output.json": "100cfff63422066ec9cf61d8db8e838dd4fd9ecb4d7df7476a2f18f64342e45a",
+    "audio-001b-original-gameplay.log": "f79be48b2d34d5709d70a65f717ec1308f826c306966f8bfc214bd6d59b6350b",
+    "audio-001b-original-gameplay.json": "4e48b261e91eb38fe8f1e55f8442de0718e17f464e139d6b6b9ed4c227a29e1a"
+  },
+  "preserved": {
+    "cargo_lock_sha256": "4c13ffbdc632af5e155a4bd99b534d65bed64a186e42bcefc988b1bbe4091840",
+    "license_sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8",
+    "third_party_notices_sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb",
+    "published_release": "D:\\UnturnedRust\\releases\\fps-audio-54e247b",
+    "published_client_sha256": "68adbdc0c714d3e44c3d5b6e0cb0c3bcfb0820f8f83f18655a0eaa7d235269f7",
+    "scene_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "scene_schema": 2,
+    "new_dependencies": false,
+    "main_merged": false,
+    "user_binary_promoted": false,
+    "worker_checkouts_modified_by_lead": false
+  },
+  "limits": [
+    "Ordinary ground is unknown until CONTENT-005 source mapping and AUDIO-001B2 adapter; no guessed Grass/Tile fallback",
+    "Ladder Tile is source-confirmed; hidden explicit audio-surface override is diagnostic and reported",
+    "Centred local cues and linear onset envelope do not reproduce full moving attached3D/Unity mixer/spatializer DSP",
+    "Native current rendered camera is the listener; full source frame/physics timing remains a documented comparison boundary",
+    "No full-port audio/effects parity or FPS/weak-PC claim"
+  ],
+  "next": "AUDIO-001B2 source ground sphere query, collider/terrain metadata placement and fingerprint-bound surface companion; source mask/tag/backface/phase constraints documented in AUDIO"
+}

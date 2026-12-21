@@ -1,0 +1,124 @@
+{
+  "schema": "gpu008-source-receipt-v1",
+  "task": "GPU-008",
+  "date": "2026-12-11",
+  "base": "633777bbb0f7cfc1c2f7e03bb9f77a616d40ce71313b2960cd7699d08f2cde5e",
+  "version": "2022.3.62f3",
+  "changeset": "96770f904ca7",
+  "release_page": "https://unity.com/releases/editor/whats-new/2022.3.62f3",
+  "package_url": "https://download.unity3d.com/download_unity/96770f904ca7/builtin_shaders-2022.3.62f3.zip",
+  "outer": {
+    "bytes": 460182,
+    "sha256": "e2f98242a6ca7edc2c581e761ab7cc0dc6feca6572d0c1ab765e4d6a9adb9a31",
+    "entry": "build/BuiltinShaders/builtin_shaders.zip"
+  },
+  "inner": {
+    "entries": 401,
+    "uncompressed_bytes": 1651008,
+    "bytes": 524041,
+    "sha256": "c2f5d4a2915a8db7994e77c41decae046bfa4c28c1e91d9305519195af54afde"
+  },
+  "license": {
+    "entry": "license.txt",
+    "copyright": "Copyright (c) 2016 Unity Technologies",
+    "scope": "Downloaded built-in shader source; not original game assets/SDK license",
+    "spdx": "MIT"
+  },
+  "local_source_root": "D:\\UnturnedRust\\agents\\agent-3\\cache\\gpu008\\sources-2022.3.62f3",
+  "files": [
+    {
+      "path": "license.txt",
+      "bytes": 1062,
+      "sha256": "9ce7cf0c6902bea1d3919d78c20ef28fb052b545fecace901e4d98e8c2bcf4ce"
+    },
+    {
+      "path": "DefaultResourcesExtra/Standard.shader",
+      "bytes": 12595,
+      "sha256": "8c8979174ab21b57b500f964454a4710806a1885ff4271b7dc43af649ae28d38"
+    },
+    {
+      "path": "DefaultResourcesExtra/StandardSpecular.shader",
+      "bytes": 12574,
+      "sha256": "b69b2acd51e8ec928be51304c1bdfd25ae219b6fd25298e96e25f52da6e4eaaa"
+    },
+    {
+      "path": "CGIncludes/UnityStandardInput.cginc",
+      "bytes": 5756,
+      "sha256": "3cfe7829b4194ca9657eafa4ff32740a4de0731d82d84f7c158b65abc235bd08"
+    },
+    {
+      "path": "CGIncludes/UnityStandardCore.cginc",
+      "bytes": 24557,
+      "sha256": "65cf62e69685f2de67a4b5c0c9dc890c7c3971da9cb65273aca2b674d7628328"
+    },
+    {
+      "path": "CGIncludes/UnityStandardCoreForward.cginc",
+      "bytes": 1246,
+      "sha256": "bc0976e0b36398aa14f57e5d5085d690f8babc7876d5418b662e744d8eb0c7e8"
+    },
+    {
+      "path": "CGIncludes/UnityStandardCoreForwardSimple.cginc",
+      "bytes": 11469,
+      "sha256": "da1c9445e7780a4a711e10ebcd2dec1746e65c231d5cfb3ea473c5ca4823bbea"
+    },
+    {
+      "path": "CGIncludes/UnityStandardUtils.cginc",
+      "bytes": 10616,
+      "sha256": "933ebc67abe331d2120397b50323af034a2c8324db91505bbba140d4245f1dcc"
+    },
+    {
+      "path": "CGIncludes/UnityStandardBRDF.cginc",
+      "bytes": 17812,
+      "sha256": "abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054"
+    },
+    {
+      "path": "CGIncludes/UnityStandardConfig.cginc",
+      "bytes": 3910,
+      "sha256": "b859bce770fa777cb7e0c01692c81e4534c525a07da6cf1032ca5a9f948d7169"
+    },
+    {
+      "path": "CGIncludes/UnityPBSLighting.cginc",
+      "bytes": 7939,
+      "sha256": "b861bed9897b1fbf1a4907b0780899ade387bffba0783767c818c0e7587ba1db"
+    },
+    {
+      "path": "CGIncludes/UnityGlobalIllumination.cginc",
+      "bytes": 10003,
+      "sha256": "4ff3908caccee9d946650edcf49f42f813e796c7c2e9796ccb6db1763536cafe"
+    },
+    {
+      "path": "CGIncludes/UnityImageBasedLighting.cginc",
+      "bytes": 21217,
+      "sha256": "8c63c7fbac8148f50890cd4050ebce00cbcaac3c5c2ba8d47f12b594a9e79233"
+    },
+    {
+      "path": "CGIncludes/UnityLightingCommon.cginc",
+      "bytes": 1389,
+      "sha256": "a45068637ed7dccd9f9114d1c4fd8fc6d5e57107aa2c1dffdf161cb5f9f5992a"
+    },
+    {
+      "path": "CGIncludes/UnityShaderVariables.cginc",
+      "bytes": 11685,
+      "sha256": "712794cd6fdb4ba22669e8134c2345b261f4851f99245bac60f5358aac5b62c8"
+    },
+    {
+      "path": "CGIncludes/UnityCG.cginc",
+      "bytes": 45352,
+      "sha256": "44719b29ed7d8ecd513d123e415e8cec4814ef4944194529be8f1b5cda4503ad"
+    },
+    {
+      "path": "CGIncludes/HLSLSupport.cginc",
+      "bytes": 51851,
+      "sha256": "dba953e040b60669e0af83a08647bb858c663b0f1cab3505fd37a30a5e2cfafa"
+    },
+    {
+      "path": "CGIncludes/AutoLight.cginc",
+      "bytes": 14718,
+      "sha256": "a8d1d88a05f16fdcb8e145c492df01faa56b2d3452bfb7c1fd75e415e0be4290"
+    }
+  ],
+  "proof_boundary": "Official matching-version source package; not proof of installed compiled program, selected runtime variant, texture importer packing, light uniform values or golden pixels",
+  "other_version_reference_used": false,
+  "editor_installed": false,
+  "game_launched": false
+}

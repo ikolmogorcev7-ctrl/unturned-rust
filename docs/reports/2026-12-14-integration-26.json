@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "task": "INT026",
+  "date": "2026-12-14",
+  "assigned_base": "f9a845f12bb3244942137a73a7df6a4232dbf36313aeb1e55ba2b0333cfb9e58",
+  "source_commit": "9201278f741a8ece45faf64cd0e0df3c914358f70a3473767d403a732875a05d",
+  "source_runs": [
+    49171689532,
+    49171684401
+  ],
+  "tree": "d442e97bdd406e39cc3fad90d7d5c5738552fd3d005eb0070ab8f849172b230f",
+  "integrations": [
+    {
+      "pr": 53,
+      "task": "GPU-027",
+      "base": "f9a845f12bb3244942137a73a7df6a4232dbf36313aeb1e55ba2b0333cfb9e58",
+      "head": "739e73d9495355591dec24c7f1eac4c71b379be56f23ba61e4eb1f0949c621e0",
+      "merge": "22b983be6698e3706b018cea28adeb00fe1255703eec1b406328cba4c0c8ef01",
+      "tree": "9e9b0a645dab29985223ff325c172064b74c5891461e41d99282fe66d9d8db57",
+      "worker_ci": 49168258140,
+      "ready_ci": 49168925127,
+      "runs": [
+        49169552886,
+        49169545376
+      ]
+    },
+    {
+      "pr": 52,
+      "task": "CONTENT-026",
+      "base": "22b983be6698e3706b018cea28adeb00fe1255703eec1b406328cba4c0c8ef01",
+      "head": "6b1ce0035818f3ff56d4b56bdaa69850ebb074e445d22334c2922fcb946891c8",
+      "merge": "25fa987be1650b6cf06ec36b78db8842624f85cad42bf6dd5787c9c872b46f4e",
+      "tree": "d522e19c332df1f396e74209baaa19267661f169fe5e6a5c6bad16f40071d03a",
+      "worker_ci": 49168114528,
+      "ready_ci": 49170189570,
+      "runs": [
+        49171039401,
+        49171032738
+      ]
+    }
+  ],
+  "run_order": [
+    "pull_request",
+    "push"
+  ],
+  "engine_commit": "17604dd3e1ce335a84e6417de6aa88b3f154e6f953b695f91edc4be9c29f7faf",
+  "engine_tree": "be57398a3a740fd48f740a1dc1940a628f210bd44dba36440eaf2e70d87b7c93",
+  "tested_source": "61d42d57158c594f306b614bdd8c4f0d0f3863bdcd6ee1c4be41f15b0b027ed0",
+  "tested_tree": "9a68c422d5754c8d13df7c3d8b7afe8405b28f937cd70cf78e0e40eee9baa69e",
+  "local": {
+    "engine_clip": 18,
+    "vector_keys": 8,
+    "rotation_skin": 3,
+    "bridge": 41,
+    "clip_cli": 2,
+    "scope_files_per_worker": 6,
+    "scoped_clippy": "success",
+    "native_client_release": "success",
+    "filters": [
+      "native-engine --lib animation_clip::",
+      "native-assets --no-default-features --lib vector_keys::",
+      "native-client --bin native-client camera::character_framing::gpu_tests::rotation_skin::",
+      "native-client --bin native-client character_cpu::bridge::tests::",
+      "native-client --test character_cpu_cli joint_clip"
+    ]
+  },
+  "limits": [
+    "CPU only. Synthetic native data. The normal launcher, character appearance and camera were unchanged.",
+    "Sampled scale positivity is checked at each evaluated time. No claim for unsampled times.",
+    "PR52 Linux package download returned HTTP 403 before Rust ran. Retried successfully with the same commit and workflow.",
+    "Tested tree differs from final tree only by worker receipts in docs/agents."
+  ]
+}

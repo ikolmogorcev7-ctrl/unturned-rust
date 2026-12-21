@@ -1,0 +1,42 @@
+{
+  "schema": "CONTENT014_METADATA_RECEIPT_V1",
+  "task": "CONTENT-014",
+  "assigned_base": "cf3ce660121107ba3b3d8a778cb99e99d98b4cdc9e920f9ddbcf5c3b6a92b04a",
+  "tested_head": "ef2c086993ecca8a0912580f5e4e96b63522d229f4937ccec07dbedc54cc0bed",
+  "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "inventory_fingerprint": "edb8fbb4abcaa512e26df4f8ab9029f6d02f1ff3f654dd3d52aadc4372ce90c7",
+  "recipe_fingerprint": "29d3d2b5da2f2d08f2e065dcf2bb6e9347da102c43ab264e985d9394405131ec",
+  "source_files": 8,
+  "source_bytes": 239779,
+  "anchors": 17,
+  "properties": 10,
+  "body_writes": 9,
+  "assign_null": 6,
+  "requested_face_keys": 2,
+  "flip": "NotWritten",
+  "dirty_groups": 11,
+  "negative_cases": 9,
+  "policy_cases": 257,
+  "ownership": "PASS assigned-base to tested_head, 8 files",
+  "tested_output_bytes": 125756,
+  "repeat": {
+    "files": "Agent2 outputs/content014-tested-v1.json and -v2.json",
+    "bytes": 4097,
+    "sha256": "a49a30ba6b2dae3ac1f56be06940cbe9072c232357bef93ba662430bb939eb27",
+    "result": "ByteEqual"
+  },
+  "links": {
+    "pinned_source_extents": 80,
+    "relative": 18,
+    "reference_definitions": 27,
+    "unverified": "LICENSE.txt SDK link only; not read/fetched"
+  },
+  "scope": "Source consistency only, AuthoredControl conditional plan; not effective runtime appearance",
+  "not_run": [
+    "Local Cargo/workspace/release",
+    "GPU",
+    "Unity",
+    "original decode"
+  ],
+  "final_publication": "Exact final documentation head and fresh final receipt totals are recorded in NEW PR body and Agent2 outputs/content014-handoff.json; receipt above pins prior tested head, not its own containing commit"
+}

@@ -1,0 +1,152 @@
+{
+  "schema": "FACE0_RESOURCE_IDENTITIES_V1",
+  "sdk_pin": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "domain": "Windows19/Unity2022.3.62f3/serialized22/little-endian; no game-build equivalence",
+  "matching_policy": "ASCII-fold exact full container path; raw spelling/duplicates retained; no fallback",
+  "scope": "Offline original object bytes/identities only; no Unity execution, pixels, runtime appearance, shader defaults or runtime/cache admission",
+  "sources": [
+    {
+      "path": "Bundles/MasterBundle.dat",
+      "sha256": "e60f7b1280180944951b33f0754c4a5523add5794421ec9dea40a168206bf181",
+      "bytes": 571
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    }
+  ],
+  "generation": 6,
+  "asset_prefix": "Assets/CoreMasterBundle",
+  "requests": [
+    {
+      "requested_key": "Items/Faces/0/Texture.png",
+      "formatted_key": "Assets/CoreMasterBundle/Items/Faces/0/Texture.png",
+      "occurrences": [
+        {
+          "class142": {
+            "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+            "path_id": "1",
+            "class_id": 142,
+            "object_bytes": 3073988,
+            "object_sha256": "f56882bf9fffc433dd0cb5b65ca1201f179429ab395d627811dd1c2751d2ee13"
+          },
+          "ordinal": 3604,
+          "raw_key": "assets/coremasterbundle/items/faces/0/texture.png",
+          "raw_file_id": 0,
+          "raw_path_id": -4814103724627405627,
+          "preload_index": 33075,
+          "preload_size": 1,
+          "outcome": "UniqueTexture2D"
+        }
+      ],
+      "outcome": "UniqueTexture2D",
+      "target": {
+        "serialized_file": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "path_id": "-4814103724627405627",
+        "class_id": 28,
+        "object_bytes": 1488,
+        "object_sha256": "70a7efa429ef9245f0e917567035fbb6b0870884e7a0b20f1d8c65d117e8778f"
+      }
+    },
+    {
+      "requested_key": "Items/Faces/0/Emission.png",
+      "formatted_key": "Assets/CoreMasterBundle/Items/Faces/0/Emission.png",
+      "occurrences": [],
+      "outcome": "MissingContainer",
+      "target": null
+    }
+  ],
+  "closure_complete": false,
+  "source_stats": {
+    "caps": {
+      "compressed_bytes": 134217728,
+      "expanded_disk_bytes": 2147483648,
+      "frozen_serialized_bytes": 268435456,
+      "serialized_files": 4,
+      "blocks": 4096,
+      "entries": 4096,
+      "path_bytes": 4096,
+      "blocks_info_bytes": 16777216,
+      "lzma_memory_kib": 65536,
+      "metadata_bytes": 67108864,
+      "objects": 200000,
+      "regular_types_per_file": 2048,
+      "reference_types_per_file": 2048,
+      "type_tree_nodes": 500000,
+      "joint_raw_and_resolved_tt_strings": 33554432,
+      "reference_index_entries": 300000,
+      "resource_index_entries": 0,
+      "tt_string_partition": "Before each parser: half remaining joint allowance for raw buffers, remainder for resolved strings; conservative refusal is possible"
+    },
+    "compressed_bytes": 117317144,
+    "expanded_disk_bytes": 1440469139,
+    "blocks": 1,
+    "entries": 3,
+    "serialized_files": 1,
+    "resource_entries_not_materialized": 2,
+    "frozen_serialized_bytes": 181115235,
+    "metadata_bytes": 2873437,
+    "objects": 103554,
+    "regular_types": 75,
+    "reference_types": 0,
+    "type_tree_nodes": 10828,
+    "raw_tt_string_bytes": 38035,
+    "resolved_tt_string_bytes": 150745,
+    "reference_index_entries": 103555,
+    "resource_index_entries": 0,
+    "header_reader_calls": 1,
+    "serialized_parser_calls": 1,
+    "verified_entry_digests": 1,
+    "compressed_snapshot_dropped_before_parsing": true,
+    "frozen_before_first_parser": true,
+    "observations": [
+      {
+        "path": "CAB-13bab8a01683773dc7e9ece82d58bc7a",
+        "metadata_bytes": 2873437,
+        "objects": 103554,
+        "object_capacity": 103554,
+        "regular_types": 75,
+        "regular_type_capacity": 75,
+        "reference_types": 0,
+        "reference_type_capacity": 0,
+        "type_tree_nodes": 10828,
+        "type_tree_node_capacity": 10828,
+        "raw_tt_string_bytes": 38035,
+        "raw_tt_string_capacity": 38035,
+        "resolved_tt_string_bytes": 150745,
+        "resolved_tt_string_capacity": 150745,
+        "raw_tt_string_allowance": 16777216,
+        "resolved_tt_string_allowance": 16777216
+      }
+    ]
+  },
+  "metadata_stats": {
+    "class142_objects": 1,
+    "class142_bytes": 3073988,
+    "public_reader_calls": 1,
+    "transient_envelope_bytes_per_call": 38475520,
+    "metadata_hashed_bytes": 3073988,
+    "target_hashed_bytes": 1488,
+    "unique_target_objects": 1,
+    "selected_metadata_bytes": 5335,
+    "observations": [
+      {
+        "preload_count": 144105,
+        "preload_capacity": 144105,
+        "container_count": 14264,
+        "container_capacity": 14264,
+        "dependencies_count": 0,
+        "dependencies_capacity": 0,
+        "string_bytes": 980683,
+        "string_capacity_bytes": 980683
+      }
+    ],
+    "requested_preload_slots_per_call": 1000000,
+    "requested_container_slots_per_call": 100000,
+    "requested_dependency_slots_per_call": 4096,
+    "requested_class_version_slots_per_call": 4096,
+    "requested_string_bytes": 4096,
+    "requested_total_string_bytes_per_call": 8388608
+  }
+}

@@ -1,0 +1,874 @@
+{
+  "base": "93bd0bd48466f07117c967902ac4d1e060051df25360f51bdc296d330e47bd44",
+  "device": {
+    "aggregate_raw_readback_bytes_including_repeats": 1474560,
+    "aggregate_raw_readback_limit": 4194304,
+    "blend_enabled": false,
+    "cull_enabled": false,
+    "depth_enabled": false,
+    "device_api": "1.4.357",
+    "device_api_version": 4211045,
+    "device_id": 11524,
+    "device_lost_during_cleanup": false,
+    "device_name": "NVIDIA GeForce RTX 5060 Ti",
+    "device_type": "DISCRETE_GPU",
+    "diagnostic_passes_per_render": 4,
+    "driver_version_raw": 2605318144,
+    "fence_timeout_ns": 60000000000,
+    "format": "R32G32B32A32_SFLOAT",
+    "host_input_coherent": true,
+    "host_output_coherent": true,
+    "host_read_after": "color->transfer and transfer->host barriers + fence completion + invalidate when noncoherent",
+    "minimum_sub_pixel_precision_bits": 8,
+    "naga_adjust_coordinate_space": "default; one shader clip-Y flip",
+    "noncoherent_atom_size": 64,
+    "noncoherent_path_executed": false,
+    "noncoherent_support": "whole-allocation map/flush/invalidate with offset0 and VK_WHOLE_SIZE",
+    "nvidia_driver_version": "621.40.0.0",
+    "optional_device_features_enabled": false,
+    "queue_family": 0,
+    "queue_flags": "GRAPHICS | COMPUTE | TRANSFER | SPARSE_BINDING",
+    "renders_completed": 12,
+    "sample_count": 1,
+    "shader_float16_enabled": false,
+    "sub_pixel_precision_bits": 8,
+    "synchronization_validation": true,
+    "validation_errors": 0,
+    "validation_layer": "VK_LAYER_KHRONOS_validation",
+    "validation_messages": [],
+    "validation_required": true,
+    "validation_warnings": 0,
+    "vendor_id": 4318,
+    "viewport_height": "positive"
+  },
+  "execution_raw_readback_bytes_including_repeats": 1474560,
+  "fault_injections_verified": true,
+  "fixtures": [
+    {
+      "actual_upload_sha256": {
+        "indices": "ad5dc1478de06a4c2728ea528bd9361a4b945e92a414bf4d180cedaaeaa5f4cc",
+        "uniform": "62641463df0b1775167efcf0505c34ae7e455bceffe035e908bb77453bda11af",
+        "vertex": "a5dd2a466e1684e27e2608059dd7f8c37145eb307980cc5a235ed399f02d7b8b"
+      },
+      "budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      },
+      "fixture": "constant-front-asymmetric",
+      "guards_ok": true,
+      "input_unchanged": true,
+      "math": {
+        "clear_pixels": 1402,
+        "components": 2244,
+        "samples": 187,
+        "worst_absolute": {
+          "absolute_error": 0.00008279639116581805,
+          "actual": -0.7870636582374573,
+          "actual_bits": "bf497d01",
+          "allowed_error": 0.0010786980861846292,
+          "channel": 0,
+          "expected": -0.7869808618462915,
+          "fixture": "constant-front-asymmetric",
+          "pass": "world_position",
+          "pixel": [
+            12,
+            28
+          ],
+          "relative_error": 0.00010520762979111601,
+          "tolerance_fraction": 0.0767558524727434
+        },
+        "worst_fraction": {
+          "absolute_error": 0.0000794097229503965,
+          "actual": -0.06667973101139069,
+          "actual_bits": "bd888f62",
+          "allowed_error": 0.001006660032128844,
+          "channel": 1,
+          "expected": -0.06660032128844029,
+          "fixture": "constant-front-asymmetric",
+          "pass": "world_position",
+          "pixel": [
+            14,
+            21
+          ],
+          "relative_error": 0.0011923324304469911,
+          "tolerance_fraction": 0.07888435064066666
+        },
+        "worst_relative": {
+          "absolute_error": 0.000025619272925347415,
+          "actual": -0.0035308199003338814,
+          "actual_bits": "bb676554",
+          "allowed_error": 0.001000355643917326,
+          "channel": 1,
+          "expected": -0.003556439173259229,
+          "fixture": "constant-front-asymmetric",
+          "pass": "unit_view",
+          "pixel": [
+            15,
+            20
+          ],
+          "relative_error": 0.007203630282215438,
+          "tolerance_fraction": 0.02561016482600533
+        },
+        "wrong_alpha_or_clear": 0,
+        "wrong_rgb_or_diagnostic": 0
+      },
+      "repeat_bit_identical": true,
+      "repeat_budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      }
+    },
+    {
+      "actual_upload_sha256": {
+        "indices": "ad5dc1478de06a4c2728ea528bd9361a4b945e92a414bf4d180cedaaeaa5f4cc",
+        "uniform": "3f6a55b18b42f4e4c4fae5594a5682903a1f93b5c891d4db66aebc6c295bab28",
+        "vertex": "45f304952343f1936183122894be6005d34d28418f08f96515c3fcade51491a8"
+      },
+      "budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      },
+      "fixture": "oblique-different-w-authored-normals",
+      "guards_ok": true,
+      "input_unchanged": true,
+      "math": {
+        "clear_pixels": 1498,
+        "components": 1608,
+        "samples": 134,
+        "worst_absolute": {
+          "absolute_error": 0.00009138154153776057,
+          "actual": 1.0741065740585327,
+          "actual_bits": "3f897c53",
+          "allowed_error": 0.002648395911200141,
+          "channel": 0,
+          "expected": 1.0741979556000705,
+          "fixture": "oblique-different-w-authored-normals",
+          "pass": "rgb",
+          "pixel": [
+            28,
+            21
+          ],
+          "relative_error": 0.00008506955450935749,
+          "tolerance_fraction": 0.03450448671639518
+        },
+        "worst_fraction": {
+          "absolute_error": 0.00008241270130826539,
+          "actual": -0.7054514288902283,
+          "actual_bits": "bf349877",
+          "allowed_error": 0.0010705533841591536,
+          "channel": 0,
+          "expected": -0.7055338415915365,
+          "fixture": "oblique-different-w-authored-normals",
+          "pass": "world_position",
+          "pixel": [
+            14,
+            26
+          ],
+          "relative_error": 0.00011680899830738042,
+          "tolerance_fraction": 0.07698140282186387
+        },
+        "worst_relative": {
+          "absolute_error": 0.000007340733413352396,
+          "actual": 0.0001966960699064657,
+          "actual_bits": "394e4033",
+          "allowed_error": 0.001000020403680332,
+          "channel": 1,
+          "expected": 0.0002040368033198181,
+          "fixture": "oblique-different-w-authored-normals",
+          "pass": "world_position",
+          "pixel": [
+            24,
+            20
+          ],
+          "relative_error": 0.03597749667664682,
+          "tolerance_fraction": 0.007340583638430388
+        },
+        "wrong_alpha_or_clear": 0,
+        "wrong_rgb_or_diagnostic": 0
+      },
+      "repeat_bit_identical": true,
+      "repeat_budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      }
+    },
+    {
+      "actual_upload_sha256": {
+        "indices": "ad5dc1478de06a4c2728ea528bd9361a4b945e92a414bf4d180cedaaeaa5f4cc",
+        "uniform": "c60d098cdac5ae62efff7636a4bd08b91b8612e09aa800339e3b3968cd67dbf2",
+        "vertex": "a5dd2a466e1684e27e2608059dd7f8c37145eb307980cc5a235ed399f02d7b8b"
+      },
+      "budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      },
+      "fixture": "specular0-front-rough",
+      "guards_ok": true,
+      "input_unchanged": true,
+      "math": {
+        "clear_pixels": 1402,
+        "components": 2244,
+        "samples": 187,
+        "worst_absolute": {
+          "absolute_error": 0.00008279639116581805,
+          "actual": -0.7870636582374573,
+          "actual_bits": "bf497d01",
+          "allowed_error": 0.0010786980861846292,
+          "channel": 0,
+          "expected": -0.7869808618462915,
+          "fixture": "specular0-front-rough",
+          "pass": "world_position",
+          "pixel": [
+            12,
+            28
+          ],
+          "relative_error": 0.00010520762979111601,
+          "tolerance_fraction": 0.0767558524727434
+        },
+        "worst_fraction": {
+          "absolute_error": 0.0000794097229503965,
+          "actual": -0.06667973101139069,
+          "actual_bits": "bd888f62",
+          "allowed_error": 0.001006660032128844,
+          "channel": 1,
+          "expected": -0.06660032128844029,
+          "fixture": "specular0-front-rough",
+          "pass": "world_position",
+          "pixel": [
+            14,
+            21
+          ],
+          "relative_error": 0.0011923324304469911,
+          "tolerance_fraction": 0.07888435064066666
+        },
+        "worst_relative": {
+          "absolute_error": 0.000025619272925347415,
+          "actual": -0.0035308199003338814,
+          "actual_bits": "bb676554",
+          "allowed_error": 0.001000355643917326,
+          "channel": 1,
+          "expected": -0.003556439173259229,
+          "fixture": "specular0-front-rough",
+          "pass": "unit_view",
+          "pixel": [
+            15,
+            20
+          ],
+          "relative_error": 0.007203630282215438,
+          "tolerance_fraction": 0.02561016482600533
+        },
+        "wrong_alpha_or_clear": 0,
+        "wrong_rgb_or_diagnostic": 0
+      },
+      "repeat_bit_identical": true,
+      "repeat_budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      }
+    },
+    {
+      "actual_upload_sha256": {
+        "indices": "ad5dc1478de06a4c2728ea528bd9361a4b945e92a414bf4d180cedaaeaa5f4cc",
+        "uniform": "a576808e13284720ed583178eab6af6bcabbfdd9e0e2d1c895814355c94db087",
+        "vertex": "a5dd2a466e1684e27e2608059dd7f8c37145eb307980cc5a235ed399f02d7b8b"
+      },
+      "budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      },
+      "fixture": "specular0-oblique-rough",
+      "guards_ok": true,
+      "input_unchanged": true,
+      "math": {
+        "clear_pixels": 1530,
+        "components": 1368,
+        "samples": 114,
+        "worst_absolute": {
+          "absolute_error": 0.00011484696265851024,
+          "actual": -0.6527395844459534,
+          "actual_bits": "bf2719f1",
+          "allowed_error": 0.0010652624737483296,
+          "channel": 0,
+          "expected": -0.6526247374832949,
+          "fixture": "specular0-oblique-rough",
+          "pass": "world_position",
+          "pixel": [
+            16,
+            23
+          ],
+          "relative_error": 0.00017597702946626348,
+          "tolerance_fraction": 0.10781095315823833
+        },
+        "worst_fraction": {
+          "absolute_error": 0.00011484696265851024,
+          "actual": -0.6527395844459534,
+          "actual_bits": "bf2719f1",
+          "allowed_error": 0.0010652624737483296,
+          "channel": 0,
+          "expected": -0.6526247374832949,
+          "fixture": "specular0-oblique-rough",
+          "pass": "world_position",
+          "pixel": [
+            16,
+            23
+          ],
+          "relative_error": 0.00017597702946626348,
+          "tolerance_fraction": 0.10781095315823833
+        },
+        "worst_relative": {
+          "absolute_error": 0.00003527634865840845,
+          "actual": -0.002400304889306426,
+          "actual_bits": "bb1d4e6f",
+          "allowed_error": 0.0010002365028540649,
+          "channel": 1,
+          "expected": -0.0023650285406480176,
+          "fixture": "specular0-oblique-rough",
+          "pass": "world_position",
+          "pixel": [
+            22,
+            20
+          ],
+          "relative_error": 0.014915823657985428,
+          "tolerance_fraction": 0.03526800767393638
+        },
+        "wrong_alpha_or_clear": 0,
+        "wrong_rgb_or_diagnostic": 0
+      },
+      "repeat_bit_identical": true,
+      "repeat_budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      }
+    },
+    {
+      "actual_upload_sha256": {
+        "indices": "ad5dc1478de06a4c2728ea528bd9361a4b945e92a414bf4d180cedaaeaa5f4cc",
+        "uniform": "6aff26171f37879f2411fd3bb5327cf38ad86aa194cab23e97043c1c81ea0263",
+        "vertex": "a5dd2a466e1684e27e2608059dd7f8c37145eb307980cc5a235ed399f02d7b8b"
+      },
+      "budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      },
+      "fixture": "specular0-oblique-smooth",
+      "guards_ok": true,
+      "input_unchanged": true,
+      "math": {
+        "clear_pixels": 1530,
+        "components": 1368,
+        "samples": 114,
+        "worst_absolute": {
+          "absolute_error": 0.00011484696265851024,
+          "actual": -0.6527395844459534,
+          "actual_bits": "bf2719f1",
+          "allowed_error": 0.0010652624737483296,
+          "channel": 0,
+          "expected": -0.6526247374832949,
+          "fixture": "specular0-oblique-smooth",
+          "pass": "world_position",
+          "pixel": [
+            16,
+            23
+          ],
+          "relative_error": 0.00017597702946626348,
+          "tolerance_fraction": 0.10781095315823833
+        },
+        "worst_fraction": {
+          "absolute_error": 0.00011484696265851024,
+          "actual": -0.6527395844459534,
+          "actual_bits": "bf2719f1",
+          "allowed_error": 0.0010652624737483296,
+          "channel": 0,
+          "expected": -0.6526247374832949,
+          "fixture": "specular0-oblique-smooth",
+          "pass": "world_position",
+          "pixel": [
+            16,
+            23
+          ],
+          "relative_error": 0.00017597702946626348,
+          "tolerance_fraction": 0.10781095315823833
+        },
+        "worst_relative": {
+          "absolute_error": 0.00003527634865840845,
+          "actual": -0.002400304889306426,
+          "actual_bits": "bb1d4e6f",
+          "allowed_error": 0.0010002365028540649,
+          "channel": 1,
+          "expected": -0.0023650285406480176,
+          "fixture": "specular0-oblique-smooth",
+          "pass": "world_position",
+          "pixel": [
+            22,
+            20
+          ],
+          "relative_error": 0.014915823657985428,
+          "tolerance_fraction": 0.03526800767393638
+        },
+        "wrong_alpha_or_clear": 0,
+        "wrong_rgb_or_diagnostic": 0
+      },
+      "repeat_bit_identical": true,
+      "repeat_budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      }
+    },
+    {
+      "actual_upload_sha256": {
+        "indices": "ad5dc1478de06a4c2728ea528bd9361a4b945e92a414bf4d180cedaaeaa5f4cc",
+        "uniform": "21966443e069d072e398c8c9a2785fa0e65602fd7b2fc9ce272f0e5677571e78",
+        "vertex": "a5dd2a466e1684e27e2608059dd7f8c37145eb307980cc5a235ed399f02d7b8b"
+      },
+      "budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      },
+      "fixture": "linear-hdr-direct",
+      "guards_ok": true,
+      "input_unchanged": true,
+      "math": {
+        "clear_pixels": 1402,
+        "components": 2244,
+        "samples": 187,
+        "worst_absolute": {
+          "absolute_error": 0.00008279639116581805,
+          "actual": -0.7870636582374573,
+          "actual_bits": "bf497d01",
+          "allowed_error": 0.0010786980861846292,
+          "channel": 0,
+          "expected": -0.7869808618462915,
+          "fixture": "linear-hdr-direct",
+          "pass": "world_position",
+          "pixel": [
+            12,
+            28
+          ],
+          "relative_error": 0.00010520762979111601,
+          "tolerance_fraction": 0.0767558524727434
+        },
+        "worst_fraction": {
+          "absolute_error": 0.0000794097229503965,
+          "actual": -0.06667973101139069,
+          "actual_bits": "bd888f62",
+          "allowed_error": 0.001006660032128844,
+          "channel": 1,
+          "expected": -0.06660032128844029,
+          "fixture": "linear-hdr-direct",
+          "pass": "world_position",
+          "pixel": [
+            14,
+            21
+          ],
+          "relative_error": 0.0011923324304469911,
+          "tolerance_fraction": 0.07888435064066666
+        },
+        "worst_relative": {
+          "absolute_error": 0.000025619272925347415,
+          "actual": -0.0035308199003338814,
+          "actual_bits": "bb676554",
+          "allowed_error": 0.001000355643917326,
+          "channel": 1,
+          "expected": -0.003556439173259229,
+          "fixture": "linear-hdr-direct",
+          "pass": "unit_view",
+          "pixel": [
+            15,
+            20
+          ],
+          "relative_error": 0.007203630282215438,
+          "tolerance_fraction": 0.02561016482600533
+        },
+        "wrong_alpha_or_clear": 0,
+        "wrong_rgb_or_diagnostic": 0
+      },
+      "repeat_bit_identical": true,
+      "repeat_budgets": {
+        "attachment_allocation_bytes": 49152,
+        "attachment_bytes": 30720,
+        "diagnostic_passes": 4,
+        "driver_internal_allocations_rss_not_bounded": true,
+        "image_count": 1,
+        "index_allocation_bytes": 140,
+        "index_bytes_with_guards": 140,
+        "index_payload_bytes": 12,
+        "per_pass_prefix_guard_bytes": 64,
+        "per_pass_suffix_guard_bytes": 64,
+        "readback_raw_bytes": 122880,
+        "staging_allocation_bytes": 123392,
+        "staging_bytes_with_guards": 123392,
+        "total_explicit_allocation_bytes": 173212,
+        "uniform_allocation_bytes": 320,
+        "uniform_bytes_with_guards": 288,
+        "uniform_payload_bytes": 160,
+        "vertex_allocation_bytes": 208,
+        "vertex_bytes_with_guards": 200,
+        "vertex_payload_bytes": 72
+      }
+    }
+  ],
+  "head": "4105f04bcc35b1ba80f9d11686bc8f5d0e890e6427216cad2722fbe9718b8515",
+  "math_failures": 0,
+  "original_runtime_or_golden_proof": false,
+  "source_hashes": {
+    "compiler": "naga27.0.3 Options::default, PUSH_CONSTANT capability; once clipY flip, positive viewport",
+    "compute_spirv_sha256": "44af03f19f0346bfec97e934b64ba2723a49130da99c9944a9fb9bddb659851a",
+    "compute_wrapper_utf8_lf_sha256": "5472751b824f771f8cfff609d12cd2d8bedb485de9ee5a06306ba6c0ed47fd94",
+    "cpu_oracle_utf8_lf_sha256": "efc2bd78eb067e72a628f205d7dd1c4c23e77ae6ddb94059c2229a7d2da7d04d",
+    "fixtures_source_utf8_lf_sha256": "0d1bde32e268aa17b34a8c493e8e8e10e142d688de2054061fae71c8d3fac689",
+    "fragment_spirv_sha256": "640a6690f9a825deaad6f5ea3eb5c668bb45635df81dd9a5ffcca0c68f6426f3",
+    "frozen_cpu_utf8_lf_sha256": "d51e04545a31881768d05c282fa868873663bce1d9d8e8ac7ec997a7304f80c3",
+    "glam": "0.30.10, perspective_rh * look_at_rh, NativeWorld, depth0..1",
+    "kernel_utf8_lf_sha256": "d217820d67f0e4c4a58337a291f45dc2d39002dc819e48a2f6bcc7dfe4c1ea95",
+    "raster_utf8_lf_sha256": "3e710121db77608d2c83e279445089d2f54d7801756295916350aab2eb687421",
+    "unity_brdf_sha256": "abed4236a788bf9a6e8ac05abf7206f32901e45f49059af2f4480a629b950054",
+    "vertex_spirv_sha256": "88a9367cd9814c04010bc9a08ac2f68edde97d34c3c78e97c3ab9f9b4f69cf8e"
+  },
+  "task": "GPU-011",
+  "collection": {
+    "pre_gpu_freeze_commit": "097009459588c07c4ac177e4f05a3858c43fc5be8246d21ca84c6ded02b40c15",
+    "implementation_head": "4105f04bcc35b1ba80f9d11686bc8f5d0e890e6427216cad2722fbe9718b8515",
+    "actual_trace": {
+      "local_path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu011-nvidia-actual.json",
+      "bytes": 3082161,
+      "sha256": "d1aebd5a6b374774edda73cd08043934425c2156d8748a9f90f13ee5882d7a33",
+      "committed": false
+    },
+    "independent_audit": {
+      "audit": "PASS",
+      "source": "recorded GPU f32 bits against frozen independent CPU JSON",
+      "expected_utf8_lf_sha256": "d51e04545a31881768d05c282fa868873663bce1d9d8e8ac7ec997a7304f80c3",
+      "samples": 923,
+      "clear_pixels": 8764,
+      "components": 11076,
+      "exact_alpha_and_clear_checks": 143916,
+      "worst_absolute": {
+        "fixture": "specular0-oblique-smooth",
+        "pass": "world_position",
+        "pixel": [
+          16,
+          23
+        ],
+        "channel": 0,
+        "actual": -0.6527395844459534,
+        "actual_bits": "bf2719f1",
+        "expected": -0.6526247374832949,
+        "absolute_error": 0.00011484696265851024,
+        "relative_error": 0.00017597702946626348,
+        "allowed_error": 0.0010652624737483296,
+        "tolerance_fraction": 0.10781095315823833
+      },
+      "worst_fraction": {
+        "fixture": "specular0-oblique-smooth",
+        "pass": "world_position",
+        "pixel": [
+          16,
+          23
+        ],
+        "channel": 0,
+        "actual": -0.6527395844459534,
+        "actual_bits": "bf2719f1",
+        "expected": -0.6526247374832949,
+        "absolute_error": 0.00011484696265851024,
+        "relative_error": 0.00017597702946626348,
+        "allowed_error": 0.0010652624737483296,
+        "tolerance_fraction": 0.10781095315823833
+      },
+      "worst_relative": {
+        "fixture": "oblique-different-w-authored-normals",
+        "pass": "world_position",
+        "pixel": [
+          24,
+          20
+        ],
+        "channel": 1,
+        "actual": 0.0001966960699064657,
+        "actual_bits": "394e4033",
+        "expected": 0.0002040368033198181,
+        "absolute_error": 0.000007340733413352396,
+        "relative_error": 0.03597749667664682,
+        "allowed_error": 0.001000020403680332,
+        "tolerance_fraction": 0.007340583638430388
+      },
+      "per_pass": [
+        {
+          "max_absolute": 0.00009138154153776057,
+          "max_fraction": 0.03450448671639518
+        },
+        {
+          "max_absolute": 0.00011484696265851024,
+          "max_fraction": 0.10781095315823833
+        },
+        {
+          "max_absolute": 0.00002643468181112718,
+          "max_fraction": 0.026198520152298774
+        },
+        {
+          "max_absolute": 0.000026743236549109373,
+          "max_fraction": 0.025939496166658232
+        }
+      ]
+    },
+    "additional_source_hashes": [
+      {
+        "path": "crates/client/build.rs",
+        "canonical_utf8_lf_bytes": 4021,
+        "sha256": "adb57b63f32a564b60560feb1f8e0c42a70f66b962f6926a470ec6cfd8ef8aeb"
+      },
+      {
+        "path": "crates/client/src/renderer/brdf_raster_gpu.rs",
+        "canonical_utf8_lf_bytes": 17144,
+        "sha256": "b1b1e46827406e8f336f101c4639ab35a2b76b4564c40b09ea9c60ea935f968f"
+      },
+      {
+        "path": "crates/client/src/renderer/brdf_raster_gpu/vulkan.rs",
+        "canonical_utf8_lf_bytes": 65921,
+        "sha256": "17ffb6390587f08c2436d27fa6fa28b80212b941abc7775a13dc28c3ebcf6f91"
+      },
+      {
+        "path": "crates/client/src/renderer/brdf_probe_contract.rs",
+        "canonical_utf8_lf_bytes": 12658,
+        "sha256": "5d49712d840e53d6a3c2c83b339729b435d714b70d7571b4a4a3294931636d5d"
+      },
+      {
+        "path": "crates/client/src/renderer/brdf_reference.rs",
+        "canonical_utf8_lf_bytes": 7271,
+        "sha256": "63d35d3de26a4ebc1ecc2772d482a7f0012dd8ea9ad7d800ffe0f491da47a14d"
+      },
+      {
+        "path": "docs/agents/agent-3/gpu009/fixtures.json",
+        "canonical_utf8_lf_bytes": 32978,
+        "sha256": "b07a0babf2c81b6eae43a9f974da7aa454f270e76a6fb4c86cdaf042a801cb87"
+      },
+      {
+        "path": "docs/agents/agent-3/gpu009/SOURCE_MANIFEST.md",
+        "canonical_utf8_lf_bytes": 12676,
+        "sha256": "150aad9a9fb23cc930d14b414c0f0a1505cc4ffcf1d5475003f2fcfd3171257e"
+      },
+      {
+        "path": "docs/agents/agent-3/gpu008/UNITY-BUILTIN-SHADERS-LICENSE.txt",
+        "canonical_utf8_lf_bytes": 1062,
+        "sha256": "9ce7cf0c6902bea1d3919d78c20ef28fb052b545fecace901e4d98e8c2bcf4ce"
+      }
+    ],
+    "validation_manifest": {
+      "api_version": "1.4.370",
+      "implementation_version": "1",
+      "sha256": "a774bd5a5747bd9ebe2d531eae5b426ac6608459ab59e62bcc2b2747684af8fc"
+    },
+    "checks": {
+      "workspace": "PASS900 ordinary invocations/31ignored",
+      "clippy": "PASS workspace/all-targets/locked/-Dwarnings",
+      "release": "PASS workspace/Naga/SPIRV",
+      "ownership_policy_cases": 52,
+      "imported_ignored_functions": 13,
+      "frame_gpu_functions": 1,
+      "compute_regression": "PASS952 output words and784 input words equal acceptedNVIDIA baseline"
+    },
+    "not_run": [
+      "Original Unity/runtime/golden",
+      "Performance",
+      "Production Standard/terrain integration",
+      "Exact top-left/edge parity",
+      "Physical noncoherent branch"
+    ]
+  }
+}

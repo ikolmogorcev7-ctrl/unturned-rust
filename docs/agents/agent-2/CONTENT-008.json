@@ -1,0 +1,1472 @@
+{
+  "task": "CONTENT-008",
+  "base": "58f7bf7b5e1a3b274475b69a9151ce8644723edadd54b9a315d7e4e78ef031a7",
+  "implementation_head": "cf34eea311118b13f5ce27fc67acae52a7e985b4f140d44d1f45334555814cb9",
+  "final_test_head": "225c47bb6d73168a33487d75f0ad9088e639747c284021f66a43c612a59a114f",
+  "scope": "Metadata receipt only; original numeric skin/bind payload remains in isolated runtime reports",
+  "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "selection": "SDK remote Player_Client: Third/Model_0, Third/Model_1; authored Animation111 slots0Idle_Stand/3Move_Walk",
+  "source_version": "installed-version-unverified",
+  "sources": [
+    {
+      "path": "Unturned_Data/resources.assets",
+      "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428",
+      "bytes": 64059360
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers.assets",
+      "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed",
+      "bytes": 910192
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers",
+      "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85",
+      "bytes": 348012
+    }
+  ],
+  "sources_verified_unchanged": true,
+  "reports": [
+    {
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e",
+      "name": "content-008-final-v1.json",
+      "bytes": 307170
+    },
+    {
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e",
+      "name": "content-008-final-v2.json",
+      "bytes": 307170
+    }
+  ],
+  "node_count": 30,
+  "animation_components": [
+    {
+      "node": 1,
+      "component": {
+        "serialized_file": "resources.assets",
+        "path_id": "3480",
+        "class_id": 111,
+        "object_bytes": 380,
+        "object_sha256": "67cb6a4abb93088d40489a7f588e3385f2f4752dc48e15b76b6fa12f1141fe0e"
+      },
+      "default_clip": {
+        "ordinal": 0,
+        "raw_file_id": 0,
+        "raw_path_id": "1953",
+        "target": {
+          "serialized_file": "resources.assets",
+          "path_id": "1953",
+          "class_id": 74,
+          "object_bytes": 43240,
+          "object_sha256": "8e446792fda63dc67f664b509abacd49cf0e95f20710c471b1b496d3fe8af7a8"
+        },
+        "diagnostic": null
+      },
+      "clips": [
+        {
+          "ordinal": 0,
+          "raw_file_id": 0,
+          "raw_path_id": "1953",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1953",
+            "class_id": 74,
+            "object_bytes": 43240,
+            "object_sha256": "8e446792fda63dc67f664b509abacd49cf0e95f20710c471b1b496d3fe8af7a8"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 1,
+          "raw_file_id": 0,
+          "raw_path_id": "1957",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1957",
+            "class_id": 74,
+            "object_bytes": 33032,
+            "object_sha256": "9c3255d307ea13c8eaa0e46a07d24592d9e5ded2e22c18c2aa9f341b8ae37cea"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 2,
+          "raw_file_id": 0,
+          "raw_path_id": "1961",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1961",
+            "class_id": 74,
+            "object_bytes": 22824,
+            "object_sha256": "60d8b51f68096bf6290b5d6088c354a43022c8cae4f5416666f26d3270149883"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 3,
+          "raw_file_id": 0,
+          "raw_path_id": "1954",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1954",
+            "class_id": 74,
+            "object_bytes": 37256,
+            "object_sha256": "98a988d4e69f92fd4d157fd71f4e78db3bd27d8c9b56e7b154c35ed5698b1a74"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 4,
+          "raw_file_id": 0,
+          "raw_path_id": "1958",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1958",
+            "class_id": 74,
+            "object_bytes": 28452,
+            "object_sha256": "e62b4520d569d54f4587dfb04894ced17569ad50c33ef7a63bd0cfb184cdf735"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 5,
+          "raw_file_id": 0,
+          "raw_path_id": "1950",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1950",
+            "class_id": 74,
+            "object_bytes": 32328,
+            "object_sha256": "3b6df9c77133f236d244fd35c3149e7e8660af2536dc151e227aa50690c9307f"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 6,
+          "raw_file_id": 0,
+          "raw_path_id": "1962",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1962",
+            "class_id": 74,
+            "object_bytes": 36136,
+            "object_sha256": "2a0da95ee4c5d2dfbbe241b98d1e1792d9bdaf4dfe9d99bb79a000f9dda43b37"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 7,
+          "raw_file_id": 0,
+          "raw_path_id": "1967",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1967",
+            "class_id": 74,
+            "object_bytes": 22828,
+            "object_sha256": "436a2c67ceb78c44cafd12e88517e75b6f51dc82458730f94e499add1d3be2da"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 8,
+          "raw_file_id": 0,
+          "raw_path_id": "1948",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1948",
+            "class_id": 74,
+            "object_bytes": 16052,
+            "object_sha256": "edb83f205dd0d7e2bf209318c32848e463d1bec024175d41fdbd5a0c6cca1ac9"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 9,
+          "raw_file_id": 0,
+          "raw_path_id": "1968",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1968",
+            "class_id": 74,
+            "object_bytes": 22120,
+            "object_sha256": "57df3733b34e113ccc51505ff52889fba0dc60fe80ac1d108d52f0a2df2fcf3e"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 10,
+          "raw_file_id": 0,
+          "raw_path_id": "1973",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1973",
+            "class_id": 74,
+            "object_bytes": 22120,
+            "object_sha256": "018151f5bdc92cfeb51ed21698f55c6242232b59b376c2f5386789cef35c8b83"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 11,
+          "raw_file_id": 0,
+          "raw_path_id": "1944",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1944",
+            "class_id": 74,
+            "object_bytes": 22824,
+            "object_sha256": "f746c307f15481bbe6de49e6b930ab87bb76fe6d5dd1bce680be0e5b37e94e09"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 12,
+          "raw_file_id": 0,
+          "raw_path_id": "1965",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1965",
+            "class_id": 74,
+            "object_bytes": 60176,
+            "object_sha256": "f9799e4312f00a2ee3d3a8e2776a052c5b7a7ab00325b5408fcfc53d281574ba"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 13,
+          "raw_file_id": 0,
+          "raw_path_id": "1971",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1971",
+            "class_id": 74,
+            "object_bytes": 32328,
+            "object_sha256": "20fe539cccfbde0a537f6772762968f631bcd405bbc166198f1eef336addcb97"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 14,
+          "raw_file_id": 0,
+          "raw_path_id": "1966",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1966",
+            "class_id": 74,
+            "object_bytes": 38040,
+            "object_sha256": "73e2a045796ac6bd67268e4a4e8aab64a78a161dc21b26fa5b58407bc8d0ef3f"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 15,
+          "raw_file_id": 0,
+          "raw_path_id": "1970",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1970",
+            "class_id": 74,
+            "object_bytes": 22820,
+            "object_sha256": "8a0a4957596759fd4e4d7c973c609495ed08b75794f813ef5353e3371fb4e3a5"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 16,
+          "raw_file_id": 0,
+          "raw_path_id": "1975",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1975",
+            "class_id": 74,
+            "object_bytes": 22824,
+            "object_sha256": "0df14584e337a62e2e9e7f78f885c5ca8821f9f636b5d2e152e275f3406cfdaa"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 17,
+          "raw_file_id": 0,
+          "raw_path_id": "1951",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1951",
+            "class_id": 74,
+            "object_bytes": 22832,
+            "object_sha256": "f79fe2cf6baa6c3ad69be04e12d37870eddc1aa4d5789093a093ac48be84333e"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 18,
+          "raw_file_id": 0,
+          "raw_path_id": "1959",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1959",
+            "class_id": 74,
+            "object_bytes": 27932,
+            "object_sha256": "2abc7eca9b32d2f1dbd8c1157c34aad296cdbbc07ea901722e8e1b6a9df0a5a3"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 19,
+          "raw_file_id": 0,
+          "raw_path_id": "1955",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1955",
+            "class_id": 74,
+            "object_bytes": 53808,
+            "object_sha256": "ab82cd44ae9713efcbb68cfa262acd2a10ae0e4fe580925178680e5c3a9f5e5c"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 20,
+          "raw_file_id": 0,
+          "raw_path_id": "1979",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1979",
+            "class_id": 74,
+            "object_bytes": 22820,
+            "object_sha256": "61a2ea590c4b827001424b621e55dba608c2a7151e466682820e73a88c9cc863"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 21,
+          "raw_file_id": 0,
+          "raw_path_id": "1963",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1963",
+            "class_id": 74,
+            "object_bytes": 33740,
+            "object_sha256": "7d4798fcaccbbafa0e8125f3b7718bc476b786f82b853381e58bcc147cb3c5e7"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 22,
+          "raw_file_id": 0,
+          "raw_path_id": "1946",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1946",
+            "class_id": 74,
+            "object_bytes": 74928,
+            "object_sha256": "461cec11b55177ddaddcb75a1f28898857974745e2358c7703bccac9c39a401f"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 23,
+          "raw_file_id": 0,
+          "raw_path_id": "1972",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1972",
+            "class_id": 74,
+            "object_bytes": 22824,
+            "object_sha256": "c318321533c6a15a9c643b496dd962b905bd06d9364eac5da9f753a4553484b4"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 24,
+          "raw_file_id": 0,
+          "raw_path_id": "1976",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1976",
+            "class_id": 74,
+            "object_bytes": 53804,
+            "object_sha256": "6557f6045b56804d031bd7af554f4f222d049413cab24f9bd08711cf244221b6"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 25,
+          "raw_file_id": 0,
+          "raw_path_id": "1981",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1981",
+            "class_id": 74,
+            "object_bytes": 33036,
+            "object_sha256": "c066cc5b33c538919b418cb5f39a63b8a3c7eb5e85d3f9b0ae372d840b83492b"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 26,
+          "raw_file_id": 0,
+          "raw_path_id": "1984",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1984",
+            "class_id": 74,
+            "object_bytes": 25992,
+            "object_sha256": "9329876b4bc865cb93b88e8394251e4eed1d0a5528483424be30f9d1911f6f83"
+          },
+          "diagnostic": null
+        },
+        {
+          "ordinal": 27,
+          "raw_file_id": 0,
+          "raw_path_id": "1945",
+          "target": {
+            "serialized_file": "resources.assets",
+            "path_id": "1945",
+            "class_id": 74,
+            "object_bytes": 12608,
+            "object_sha256": "837fd9cdf4fa8f3fe058a9707840c22533fbfe95d71a0d73948be5f02d210726"
+          },
+          "diagnostic": null
+        }
+      ],
+      "trailing_bytes": 12
+    }
+  ],
+  "ordered_nodes": [
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2097",
+        "class_id": 1,
+        "object_bytes": 247,
+        "object_sha256": "7246d2c9746685b2f201e582065a0dd1790020ae794259c6d9d5119eb912f885"
+      },
+      "children": [
+        1,
+        2
+      ],
+      "name": "Player_Client",
+      "parent": null,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2631",
+        "class_id": 4,
+        "object_bytes": 92,
+        "object_sha256": "f5fab670ab6cd359b5d447c0d59cac6b4ccd67eac62840d63c2aaa1bdbd698c3"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2292",
+        "class_id": 1,
+        "object_bytes": 83,
+        "object_sha256": "f6a5d5272c94f04fa3d9cf6b66b6a10c5df5bb55d054659a3d01b571a351a9e5"
+      },
+      "children": [
+        3,
+        4,
+        5
+      ],
+      "name": "Third",
+      "parent": 0,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2826",
+        "class_id": 4,
+        "object_bytes": 104,
+        "object_sha256": "61ed1b763b8d5a1dec5787a13b4916a8dba3f1e9697adcf9cfff89efecd12442"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2337",
+        "class_id": 1,
+        "object_bytes": 31,
+        "object_sha256": "75397b580142ff3e851cf73b1b7971621e346b22f8bd44e3233a6b8876d2316b"
+      },
+      "children": [
+        6
+      ],
+      "name": "Aim",
+      "parent": 0,
+      "child_ordinal": 1,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2871",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "2646184928a614f08c45531e7448f3d5936f1b1d50f6954003bed161ad17f1d4"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2323",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "0b8fe4814f06d11bb7d0fedb64a6eea36ac1c984adfa9c2b22d9585be89d142e"
+      },
+      "children": [],
+      "name": "Model_0",
+      "parent": 1,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2857",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "22f6c1b3bc4859ceb83f1f9c45ca139d225da99de34a1119af27bdd56256e1ce"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2279",
+        "class_id": 1,
+        "object_bytes": 35,
+        "object_sha256": "5766ee405182b316212cdf1508cf98660a4e7de0f82b5575d9ed5815850ccbbb"
+      },
+      "children": [
+        7,
+        8,
+        9
+      ],
+      "name": "Skeleton",
+      "parent": 1,
+      "child_ordinal": 1,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2813",
+        "class_id": 4,
+        "object_bytes": 104,
+        "object_sha256": "e0a1c5e38f941f6f55424dc78c1ac4807c83d2daaf277cce1b65f47802787dd3"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2286",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "e31ce3bc249524c50c218c87319ca66f080c738b9f361b1413e2ca7c2c72f956"
+      },
+      "children": [],
+      "name": "Model_1",
+      "parent": 1,
+      "child_ordinal": 2,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2820",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "70a231d430ba0d5469e7cd0dfd848ed313492d2dc9545070ea0b10e46efdd07c"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2333",
+        "class_id": 1,
+        "object_bytes": 31,
+        "object_sha256": "fd6cea6c80e039da05d568da2a47a117ef71d77700b19c10d4a8dafb8210f067"
+      },
+      "children": [],
+      "name": "Fire",
+      "parent": 2,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2867",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "bbcc5a09fc142ee2241dc9a405e4ccf87a0b73d5b0047130cc85887a19bb61bb"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2265",
+        "class_id": 1,
+        "object_bytes": 35,
+        "object_sha256": "fb62b795f13a801500c0c3d42d504e1db78f7a894bb873443ef4084b5db85061"
+      },
+      "children": [
+        10
+      ],
+      "name": "Left_Hip",
+      "parent": 4,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2766",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "c1783381ad78d2b87f463a7a7e620ae4f9ed8c5faa38d486ede54b82b57913f6"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2249",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "41b58840c7e664a66bf204a4d163f9441d3047fb7b1d19c101bed3f60e25db48"
+      },
+      "children": [
+        11
+      ],
+      "name": "Right_Hip",
+      "parent": 4,
+      "child_ordinal": 1,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2775",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "f10d4920516cf70e792b39ae177264ad5ae22de9fca6ec12011a9f3c2a664db2"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2241",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "1e80f9e5b71d5b88426f788f838e707e74bfee5fbc32a3f5f9b6b6d1c937ac95"
+      },
+      "children": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18
+      ],
+      "name": "Spine",
+      "parent": 4,
+      "child_ordinal": 2,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2805",
+        "class_id": 4,
+        "object_bytes": 152,
+        "object_sha256": "fec968d5ce2c05bacb04ee1c1f5d2bd838c4722ae418e1acd3d50f3cac745ef7"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2188",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "d0c6cebb45072f55a2dd51209c7e2b117f8fb21414f9a9aff79166590dbd8a0d"
+      },
+      "children": [
+        19
+      ],
+      "name": "Left_Leg",
+      "parent": 7,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2705",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "916c2b3dff56d2aaff0a69f0ed1977251ad573139a06d229f661bcc98db216b2"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2171",
+        "class_id": 1,
+        "object_bytes": 51,
+        "object_sha256": "ed49d83956022e1520918d4042d4ac08385ba72c9e35a26659374b074136f816"
+      },
+      "children": [
+        20,
+        21,
+        22
+      ],
+      "name": "Right_Leg",
+      "parent": 8,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2685",
+        "class_id": 4,
+        "object_bytes": 104,
+        "object_sha256": "a7f96fa6251587390c2c5be438d51019e211874d226e9a9c64183b0508582060"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2232",
+        "class_id": 1,
+        "object_bytes": 43,
+        "object_sha256": "baf0a99191569284a0eedaba3f27bac97b2ef9254b7d55955b87403850cfeb42"
+      },
+      "children": [
+        23
+      ],
+      "name": "Left_Shoulder",
+      "parent": 9,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2791",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "3ae889bef91a3f50c67b6fa8ea7b9c205e3d270f72864f1bf30f24abaec7f38b"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2223",
+        "class_id": 1,
+        "object_bytes": 43,
+        "object_sha256": "2ccdc2b774bb1fb1c52a1a0d302ba859c477b0d8d77479f4000dc5b69a0831fe"
+      },
+      "children": [
+        24
+      ],
+      "name": "Right_Shoulder",
+      "parent": 9,
+      "child_ordinal": 1,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2799",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "2ce94283a7ea39c548ec0d5d2b9d61cb4b3d64831b90324aaec3719c6a94874c"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2215",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "c604ba7f70ff7d7cbcac3e0438030c0385587926778c5155dc4dbaa3aff7f044"
+      },
+      "children": [
+        25
+      ],
+      "name": "Skull",
+      "parent": 9,
+      "child_ordinal": 2,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2783",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "6c5becab6e81a4874fc84dff41ed1145b51a6d66d623f6db402823c261af830b"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2349",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "bde6b3338171cbd89bd189af8ae0a37432ee968140163eabec321d483beb0fd3"
+      },
+      "children": [],
+      "name": "Primary_Large_Gun",
+      "parent": 9,
+      "child_ordinal": 3,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2883",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "866ed2bbf95431b86778a83a0b54b28bd0027c9221c3ef3258c62991fd306848"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2327",
+        "class_id": 1,
+        "object_bytes": 43,
+        "object_sha256": "133b5e2a164cb4f473fc710c8cdb7aa7f3785d1fa7233002e1d1702cdf0ea19c"
+      },
+      "children": [],
+      "name": "Primary_Melee",
+      "parent": 9,
+      "child_ordinal": 4,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2861",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "50c93deb2be9141d50e2a4f754bc43767eba56a0578058d31a8755a062bb04da"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2346",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "d5740d04540124d5323278c9377478192296281e8a0235d7b04c8e82573e5f28"
+      },
+      "children": [],
+      "name": "Primary_Small_Gun",
+      "parent": 9,
+      "child_ordinal": 5,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2880",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "ecc419b740139e77895c5542b45ef0982707211c7cc1a953e1cd6dc7affac9d3"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2601",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "c9737df6be8989c1a4d566a9c61a6d8bc685f642e0bc046f68564dbf94352e9a"
+      },
+      "children": [],
+      "name": "Spine_Hook",
+      "parent": 9,
+      "child_ordinal": 6,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "3147",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "0fd47fbce098e74da2bda40d419462653627fb3ef1ab78fa4ac28a8d573dba69"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2180",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "4a08f2bc43e9bd4756baa65a42a16fdbdd114a7e9e415adf0b3ec6579c066d95"
+      },
+      "children": [],
+      "name": "Left_Foot",
+      "parent": 10,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2697",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "6050c19763711514ec8e36400b177f05495f8d64f0fe20bb226d03b69c0ff7a8"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2162",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "537fbc76ac3c6a3d806ae472b3709eefb5fd0d0d2dd4cf27a0fed0bd71f6ea06"
+      },
+      "children": [],
+      "name": "Right_Foot",
+      "parent": 11,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2661",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "ac869fce5005232e1302ced1889ffd0d7bb6cd336f24784c7767b5d12d8dcc3e"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2340",
+        "class_id": 1,
+        "object_bytes": 43,
+        "object_sha256": "6896bd39187407498a8bbd97d3213d04a29685f0fa3e41d6537704bb3783ba08"
+      },
+      "children": [],
+      "name": "Secondary_Melee",
+      "parent": 11,
+      "child_ordinal": 1,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2874",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "bce74b8407ab0e162eb14ba715fc8b027502d8c9a047643dfdddb6eb65a9c754"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2330",
+        "class_id": 1,
+        "object_bytes": 43,
+        "object_sha256": "24ff91ac0ecce3e805e1c8c65a4cfc8f850a7626b0049d045ae08ef8a0659d48"
+      },
+      "children": [],
+      "name": "Secondary_Gun",
+      "parent": 11,
+      "child_ordinal": 2,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2864",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "9f729b6db95775e99ba1af041dfc480ef49ed850b5bbf1f911015bcc7941d4e0"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2151",
+        "class_id": 1,
+        "object_bytes": 47,
+        "object_sha256": "46cfaa9179174f583867f8342f7cb80c8f37be9eef0f454312a8b5e2c24fa469"
+      },
+      "children": [
+        26
+      ],
+      "name": "Left_Arm",
+      "parent": 12,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2722",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "ab125c0f4bdfbc0d869c016e19d1da6801fcd0c281741635c5bd31efcaf231a8"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2127",
+        "class_id": 1,
+        "object_bytes": 51,
+        "object_sha256": "5e83b4bd2b8ad7ac3df6738f6effe0e1f2057d6103d6e826385fd0eae697c5eb"
+      },
+      "children": [
+        27
+      ],
+      "name": "Right_Arm",
+      "parent": 13,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2713",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "d71ad254f9dd0843454156aa8269bafb2cb32dc86ec886c7333c45c45c00b9b4"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2342",
+        "class_id": 1,
+        "object_bytes": 55,
+        "object_sha256": "f9efa24631977db7c2a479f225c1db9ae53f2ca9b33622ca9e201ce29877528f"
+      },
+      "children": [],
+      "name": "Spot",
+      "parent": 14,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2876",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "29ddbbbb56a02de52d1a833b43e5a33bafd86cee584ec7ac7e4157cec29733c1"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2271",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "eadd59ce784f1495b1c228382b061a9515382717e4aff831ac6b12c983807b6f"
+      },
+      "children": [
+        28
+      ],
+      "name": "Left_Hand",
+      "parent": 23,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2757",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "8ff0b7b7765a86e636f387295f16fface97ec5c7961149bc4e67a48dd551c214"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2257",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "34cc344404898b5d7f16beee9a5dbb4d68c4341ab0ca862e6bf2d8bd6b5b6211"
+      },
+      "children": [
+        29
+      ],
+      "name": "Right_Hand",
+      "parent": 24,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2749",
+        "class_id": 4,
+        "object_bytes": 80,
+        "object_sha256": "10f8e1267d2dbd3d06c550b938ff4061a7441f744d0e53f6fa7c98ff1ddb4485"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2206",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "190a6646b25864ad3e412ff3cb7fffc9d7dbc3986cd936b3ce9ff0c7f8e902b6"
+      },
+      "children": [],
+      "name": "Left_Hook",
+      "parent": 26,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2740",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "cda146a9f3bb5ef14ad0d0763cffb73873b8d90704160ce2af0388294816c4eb"
+      }
+    },
+    {
+      "game_object": {
+        "serialized_file": "resources.assets",
+        "path_id": "2197",
+        "class_id": 1,
+        "object_bytes": 39,
+        "object_sha256": "ce04d6d406619d2f150bad7b2a7083e429bfb4deeef713f10a2f564367f03795"
+      },
+      "children": [],
+      "name": "Right_Hook",
+      "parent": 27,
+      "child_ordinal": 0,
+      "transform": {
+        "serialized_file": "resources.assets",
+        "path_id": "2731",
+        "class_id": 4,
+        "object_bytes": 68,
+        "object_sha256": "297638ecaee563be7d19b2aea5dc4e16c845b6201cd99dcfd39b73ed942f12ef"
+      }
+    }
+  ],
+  "skins": [
+    {
+      "source": "decoded_library_unverified_presence",
+      "root_bone": null,
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1815",
+        "class_id": 43,
+        "object_bytes": 36360,
+        "object_sha256": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4"
+      },
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3516",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "2c3228168a1cd934ff6fa3c30b044e3b8b3355259b5c046cc6129752a8be5bb6"
+      },
+      "bind_pose_count": 16,
+      "renderer_trailing_bytes": 40,
+      "node": 3,
+      "statistics": {
+        "invalid_weight_values": 0,
+        "invalid_bone_indices": 0,
+        "zero_sum_vertices": 0,
+        "non_unit_sum_vertices": 0,
+        "weight_sum_overflow_vertices": 0,
+        "min_weight_sum": 1.0,
+        "max_weight_sum": 1.0
+      },
+      "vertex_count": 464,
+      "palette": [
+        9,
+        12,
+        23,
+        26,
+        28,
+        13,
+        24,
+        27,
+        29,
+        14,
+        7,
+        10,
+        19,
+        8,
+        11,
+        20
+      ],
+      "status": "unsupported",
+      "skin_record_count": 464,
+      "root_bone_status": "unavailable: unsupported: serialized object 3516 has no type tree; typed renderer prefix omits rootBone; not inferred from palette",
+      "blocker": null
+    },
+    {
+      "source": "decoded_library_unverified_presence",
+      "root_bone": null,
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1818",
+        "class_id": 43,
+        "object_bytes": 18404,
+        "object_sha256": "95be07548f01a4725bc9fe44f9fd0c415668b9056802bb95f6ec72793ac78872"
+      },
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3506",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "7564a382ca5114dd41f58a36f91e7d22278dbf63f829932490908bcc7591360f"
+      },
+      "bind_pose_count": 16,
+      "renderer_trailing_bytes": 40,
+      "node": 5,
+      "statistics": {
+        "invalid_weight_values": 0,
+        "invalid_bone_indices": 0,
+        "zero_sum_vertices": 0,
+        "non_unit_sum_vertices": 0,
+        "weight_sum_overflow_vertices": 0,
+        "min_weight_sum": 0.9999998863786459,
+        "max_weight_sum": 1.0000000686850399
+      },
+      "vertex_count": 188,
+      "palette": [
+        9,
+        12,
+        23,
+        26,
+        28,
+        13,
+        24,
+        27,
+        29,
+        14,
+        7,
+        10,
+        19,
+        8,
+        11,
+        20
+      ],
+      "status": "unsupported",
+      "skin_record_count": 188,
+      "root_bone_status": "unavailable: unsupported: serialized object 3506 has no type tree; typed renderer prefix omits rootBone; not inferred from palette",
+      "blocker": null
+    }
+  ],
+  "clips": [
+    {
+      "source": {
+        "serialized_file": "resources.assets",
+        "path_id": "1953",
+        "class_id": 74,
+        "object_bytes": 43240,
+        "object_sha256": "8e446792fda63dc67f664b509abacd49cf0e95f20710c471b1b496d3fe8af7a8"
+      },
+      "expected_sdk_name": "Idle_Stand",
+      "curve_counts": [
+        {
+          "source_field": "m_RotationCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 17,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_CompressedRotationCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_EulerCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_PositionCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 17,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_ScaleCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 17,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_FloatCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_PPtrCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        }
+      ],
+      "decoded_animation": false,
+      "compressed": {
+        "status": "present",
+        "raw": {
+          "type": "boolean",
+          "value": false
+        },
+        "value": false,
+        "diagnostic": null
+      },
+      "observed_name_matches": true,
+      "decode_status": "unsupported_compressed_data",
+      "length_seconds": 1.0,
+      "name": {
+        "status": "present",
+        "raw": {
+          "type": "string",
+          "value": "Idle_Stand"
+        },
+        "value": "Idle_Stand",
+        "diagnostic": null
+      },
+      "sample_rate": {
+        "status": "present",
+        "raw": {
+          "type": "float32_bits",
+          "value": 1106247680
+        },
+        "value": 30.0,
+        "diagnostic": null
+      },
+      "high_quality_curve": {
+        "status": "present",
+        "raw": {
+          "type": "boolean",
+          "value": true
+        },
+        "value": true,
+        "diagnostic": null
+      },
+      "legacy": {
+        "status": "present",
+        "raw": {
+          "type": "boolean",
+          "value": true
+        },
+        "value": true,
+        "diagnostic": null
+      },
+      "blocker": null,
+      "animation_slot": 0
+    },
+    {
+      "source": {
+        "serialized_file": "resources.assets",
+        "path_id": "1954",
+        "class_id": 74,
+        "object_bytes": 37256,
+        "object_sha256": "98a988d4e69f92fd4d157fd71f4e78db3bd27d8c9b56e7b154c35ed5698b1a74"
+      },
+      "expected_sdk_name": "Move_Walk",
+      "curve_counts": [
+        {
+          "source_field": "m_RotationCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 17,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_CompressedRotationCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_EulerCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_PositionCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 17,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_ScaleCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 17,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_FloatCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        },
+        {
+          "source_field": "m_PPtrCurves",
+          "count": {
+            "status": "present",
+            "raw": null,
+            "value": 0,
+            "diagnostic": null
+          }
+        }
+      ],
+      "decoded_animation": false,
+      "compressed": {
+        "status": "present",
+        "raw": {
+          "type": "boolean",
+          "value": false
+        },
+        "value": false,
+        "diagnostic": null
+      },
+      "observed_name_matches": true,
+      "decode_status": "unsupported_compressed_data",
+      "length_seconds": 1.0,
+      "name": {
+        "status": "present",
+        "raw": {
+          "type": "string",
+          "value": "Move_Walk"
+        },
+        "value": "Move_Walk",
+        "diagnostic": null
+      },
+      "sample_rate": {
+        "status": "present",
+        "raw": {
+          "type": "float32_bits",
+          "value": 1106247680
+        },
+        "value": 30.0,
+        "diagnostic": null
+      },
+      "high_quality_curve": {
+        "status": "present",
+        "raw": {
+          "type": "boolean",
+          "value": true
+        },
+        "value": true,
+        "diagnostic": null
+      },
+      "legacy": {
+        "status": "present",
+        "raw": {
+          "type": "boolean",
+          "value": true
+        },
+        "value": true,
+        "diagnostic": null
+      },
+      "blocker": null,
+      "animation_slot": 3
+    }
+  ],
+  "blockers": [
+    "Skin node3 status Unsupported: [\"Decoded-only evidence: unity-rs-core may pad missing components or synthesize index-only weight1; raw source layout/presence is unverified\"]",
+    "Skin node3 rootBone unavailable: unsupported: serialized object 3516 has no type tree; typed renderer prefix omits rootBone; not inferred from palette",
+    "Skin node5 status Unsupported: [\"Decoded-only evidence: unity-rs-core may pad missing components or synthesize index-only weight1; raw source layout/presence is unverified\"]",
+    "Skin node5 rootBone unavailable: unsupported: serialized object 3506 has no type tree; typed renderer prefix omits rootBone; not inferred from palette",
+    "Clip 1953 packed/muscle/streamed inputs are metadata-only; no animation evaluation",
+    "Clip 1954 packed/muscle/streamed inputs are metadata-only; no animation evaluation"
+  ],
+  "payload_source_bytes": 136044,
+  "hashed_object_bytes": 959562,
+  "fresh_character_checks": {
+    "new_targeted_tests": 35,
+    "original_opt_in_passed": true,
+    "reports_byte_identical": true
+  },
+  "regressions": {
+    "fmt": "PASS",
+    "workspace_ignored": 24,
+    "workspace_failed": 0,
+    "clippy_workspace_all_targets_D_warnings": "PASS",
+    "release": "PASS, workspace --release --locked, 2m08s",
+    "workspace_passed": 765,
+    "no_default": "134 PASS/0fail, existing feature-graph regression"
+  },
+  "ci": "Final documentation head and exact GitHub CI recorded in new draft PR; PR15 not reused",
+  "dependencies": "No Cargo changes. Shared DTO proposal and source-presence/packed-count prerequisites in CONTENT-008-SDK.md and CONTENT-008.md",
+  "ownership": {
+    "policy_cases": 40,
+    "paths": "checked at final documentation commit"
+  }
+}

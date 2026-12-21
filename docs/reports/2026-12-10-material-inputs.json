@@ -1,0 +1,90 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "task": "DATA-001A",
+  "implementation_commit": "7f8af3bacbf71aebb97283acee58f44cb307c7bda0ee3a3972d741a8b0e90f5b",
+  "module": "crates/assets/src/cache/materials.rs",
+  "module_sha256": "326fef70204444b72a23ce882eeffce5c11c668b6c327830f4babaff3a648c60",
+  "local_checks": {
+    "fmt": "pass",
+    "clippy_workspace_all_targets": "pass",
+    "ordinary_test_invocations": 276,
+    "repeated_module_tests": 19,
+    "new_material_tests": 12,
+    "assets_default_features_library_tests": 55,
+    "assets_no_default_features_library_tests": 30,
+    "release_workspace": "pass",
+    "ownership_policy_cases": 21,
+    "static_independent_review": "pass; no blocking findings"
+  },
+  "contract": {
+    "schema": 1,
+    "scene_schema": 2,
+    "max_bindings": 256,
+    "max_registered_textures": 4096,
+    "max_json_bytes": 1048576,
+    "max_source_slot": 65535,
+    "path_id": "nonzero i64 as canonical decimal string",
+    "workshop_id": "nonzero u64 as canonical decimal string",
+    "container_hash": "lowercase SHA256, shape validated; exact source-byte verification belongs to adapter",
+    "texture_states": [
+      "null",
+      "resolved identity in registry",
+      "pending with optional requested identity"
+    ],
+    "binding_identity": "source_slot; duplicate names retained",
+    "canonical_order": "source_slot",
+    "uv": "finite; negative/zero/tiled preserved; signed zero normalized",
+    "bounded_io_api": [
+      "from_json",
+      "to_canonical_json"
+    ]
+  },
+  "ci": {
+    "run_id": 48484442452,
+    "head_sha": "7f8af3bacbf71aebb97283acee58f44cb307c7bda0ee3a3972d741a8b0e90f5b",
+    "status": "success",
+    "jobs": [
+      {
+        "id": 148939729621,
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 148939730044,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 148939730377,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "compatibility": {
+    "native_scene_fields_changed": false,
+    "scene_schema_changed": false,
+    "default_feature_requirement_added": false,
+    "new_dependencies": false,
+    "module_uses_filesystem": false,
+    "renderer_changed": false,
+    "published_client_sha256": "4fba6ae34c2800a6d4c3e8cf0ac936694e876ef42bddfc254bc6adad4ea9617c",
+    "published_scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "local_gpu_repeated": false
+  },
+  "evidence_sha256": {
+    "clippy": "9c99b46bc2e8d5c9d3057586661d49f36fd95235b9d796e8127fe9cd4ec6e479",
+    "tests": "646073c140af901c707cac5d39a4add7d7b70db51d0ee4f7b4d575d0a973becc",
+    "no_default": "c3d6e6010e11b5c4606f291915197424833e61f396e7a34d57d555492da3667e",
+    "release": "1d87b297fe46c185ec12ec3cf8f389f721a7087295853ac71cdef1b27531d4e3"
+  },
+  "limits": [
+    "This is a neutral input envelope, not SceneCache3 or a complete runtime material/shader contract.",
+    "Raw Serialize is neither bounded nor canonical persistence; use the validated APIs.",
+    "Registry membership does not prove asset class, source bytes, rights, decoded texture or GPU readiness.",
+    "Logical identity is content-addressed for a source revision, not a persistent editor-material GUID.",
+    "DATA-001B channel/pass/vertex semantics and migration require reviewed GPU-002 requirements.",
+    "Local GPU tests were not repeated because this patch does not change rendering or published gameplay; remote CI covers the inherited Vulkan fixtures."
+  ]
+}

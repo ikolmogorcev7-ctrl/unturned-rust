@@ -1,0 +1,921 @@
+{
+  "schema": 1,
+  "date": "2026-12-10",
+  "implementation_commit": "4cd3cc0908d83c662f3ff338f338f6c08d7549e43864d36be17e7560604f8700",
+  "cache_sha256": "e40274183b949bf37c215b0740fbeb39e35b658b92e3a5c10993ced3ed5ef6d8",
+  "source_assets_in_repository": false,
+  "ordinary_tests": 139,
+  "gpu_tests": 2,
+  "jump_before": {
+    "barrier_height": 1.0,
+    "barrier_max": [
+      23.1893310546875,
+      34.825340270996094,
+      -1.2181400060653687
+    ],
+    "barrier_min": [
+      15.1893310546875,
+      33.825340270996094,
+      -2.218139886856079
+    ],
+    "collision_interval": 0.016666666666666666,
+    "failures": 12,
+    "jump_speed": 7.0,
+    "scenarios": [
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": -1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          16.007301330566406,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": -1,
+        "end": [
+          15.589341163635254,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": -1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.371360778808594,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": -1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": -1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          15.589341163635254,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": -1,
+        "end": [
+          15.589341163635254,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": -1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.78931999206543,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": -1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": 1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          16.007301330566406,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": -1,
+        "end": [
+          15.58934211730957,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": 1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.371360778808594,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": 1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": 1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          15.58934211730957,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": -1,
+        "end": [
+          15.58934211730957,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": 1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": false,
+        "crossed_at_tick": null,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.71696090698242,
+        "sign": 1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      }
+    ],
+    "sdk_movement_interval": 0.08,
+    "cache_sha256": "e40274183b949bf37c215b0740fbeb39e35b658b92e3a5c10993ced3ed5ef6d8",
+    "cache_name": "tutorial-current.native-scene.json"
+  },
+  "jump_after": {
+    "barrier_height": 1.0,
+    "barrier_max": [
+      23.1893310546875,
+      34.825340270996094,
+      -1.2181400060653687
+    ],
+    "barrier_min": [
+      15.1893310546875,
+      33.825340270996094,
+      -2.218139886856079
+    ],
+    "collision_interval": 0.016666666666666666,
+    "failures": 0,
+    "jump_speed": 7.0,
+    "scenarios": [
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 36,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          -17.918121337890625
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": -1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          16.007301330566406,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 45,
+        "diagonal": -1,
+        "end": [
+          15.589341163635254,
+          33.82535171508789,
+          -9.818129539489746
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": -1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.371360778808594,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 45,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -9.818129539489746
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": -1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 27,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          -18.818130493164062
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": -1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          15.589341163635254,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 33,
+        "diagonal": -1,
+        "end": [
+          15.589341163635254,
+          33.82535171508789,
+          -9.818129539489746
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": -1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.78931999206543,
+          33.82535171508789,
+          -0.8181295990943909
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 33,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -9.818129539489746
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": -1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -0.6681399941444397
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 36,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          6.38184928894043
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": 1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          16.007301330566406,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 45,
+        "diagonal": -1,
+        "end": [
+          7.3162126541137695,
+          33.82535171508789,
+          6.38184928894043
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": 1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.371360778808594,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 45,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          6.38184928894043
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": 1.0,
+        "sprint": false,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          19.1893310546875,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 27,
+        "diagonal": 0,
+        "end": [
+          19.1893310546875,
+          33.82535171508789,
+          6.38184928894043
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": 1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          15.58934211730957,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 33,
+        "diagonal": -1,
+        "end": [
+          6.58934211730957,
+          33.82535171508789,
+          6.38184928894043
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": 1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      },
+      {
+        "axis": 2,
+        "before_jump": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "before_jump_valid": true,
+        "crossed": true,
+        "crossed_at_tick": 33,
+        "diagonal": 1,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          6.38184928894043
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "initial_overlap": null,
+        "peak": 34.93964767456055,
+        "sign": 1.0,
+        "sprint": true,
+        "start": [
+          19.1893310546875,
+          34.325340270996094,
+          -2.7681398391723633
+        ]
+      }
+    ],
+    "sdk_movement_interval": 0.08,
+    "cache_sha256": "e40274183b949bf37c215b0740fbeb39e35b658b92e3a5c10993ced3ed5ef6d8",
+    "cache_name": "tutorial-current.native-scene.json"
+  },
+  "general_routes": {
+    "bvh_build_ms": 0.5006999999999999,
+    "cache_bytes": 38779767,
+    "cache_spawn": [
+      17.016918182373047,
+      34.325340270996094,
+      -17.64507293701172
+    ],
+    "cache_yaw": 162.0,
+    "direction": [
+      0.30901703238487244,
+      0.9510564804077148
+    ],
+    "initial_overlap": null,
+    "native_spawn": [
+      17.016918182373047,
+      34.325340270996094,
+      -17.64507293701172
+    ],
+    "scenarios": [
+      {
+        "airborne_ticks": 10,
+        "elapsed_ms": 2.8565,
+        "end": [
+          17.016918182373047,
+          33.82535171508789,
+          -17.64507293701172
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.325340270996094,
+        "min_y": 33.82535171508789,
+        "name": "idle",
+        "requested_ticks": 600
+      },
+      {
+        "airborne_ticks": 10,
+        "elapsed_ms": 0.6395,
+        "end": [
+          19.10277557373047,
+          33.82535171508789,
+          -11.225452423095703
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.325340270996094,
+        "min_y": 33.82535171508789,
+        "name": "walk90",
+        "requested_ticks": 90
+      },
+      {
+        "airborne_ticks": 43,
+        "elapsed_ms": 0.6179,
+        "end": [
+          20.261661529541016,
+          33.82535171508789,
+          -7.659013748168945
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.93964767456055,
+        "min_y": 33.82535171508789,
+        "name": "sprint_jump90",
+        "requested_ticks": 90
+      },
+      {
+        "airborne_ticks": 10,
+        "elapsed_ms": 4.945200000000001,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.325340270996094,
+        "min_y": 33.82535171508789,
+        "name": "walk600",
+        "requested_ticks": 600
+      },
+      {
+        "airborne_ticks": 43,
+        "elapsed_ms": 4.673100000000001,
+        "end": [
+          22.78931999206543,
+          33.82535171508789,
+          -2.618149995803833
+        ],
+        "first_overlap": null,
+        "grounded": true,
+        "max_y": 34.93964767456055,
+        "min_y": 33.82535171508789,
+        "name": "sprint_jump600",
+        "requested_ticks": 600
+      }
+    ],
+    "skipped_degenerate": 0,
+    "test_sdk_yaw": 162.0,
+    "triangles_input": 1664,
+    "triangles_retained": 1664,
+    "cache_sha256": "e40274183b949bf37c215b0740fbeb39e35b658b92e3a5c10993ced3ed5ef6d8",
+    "cache_name": "tutorial-current.native-scene.json"
+  },
+  "realtime_vulkan": {
+    "mode": "vulkan",
+    "ticks": 126,
+    "workers": 2,
+    "bodies": 0,
+    "checksum": 60049641867245581,
+    "presented_frames": 300,
+    "gpu": "NVIDIA GeForce RTX 5060 Ti",
+    "validation_enabled": true,
+    "validation_errors": 0,
+    "capture": null,
+    "present_mode": "FIFO",
+    "average_fps": 142.45803423741432,
+    "p99_frame_ms": 14.032599999999999,
+    "measured_frames": 270,
+    "width": 1280,
+    "height": 720,
+    "player": {
+      "position": [
+        20.261662,
+        33.82535,
+        -7.6590137
+      ],
+      "velocity": [
+        0.0,
+        0.0,
+        0.0
+      ],
+      "grounded": true,
+      "camera_position": [
+        20.261662,
+        35.57535,
+        -7.6590137
+      ],
+      "horizontal_distance": 10.499987,
+      "maximum_foot_height": 34.939648,
+      "jumps_started": 1,
+      "ticks": 126,
+      "scripted": true
+    },
+    "mesh": {
+      "static_vertices": 98658,
+      "dynamic_vertices": 0,
+      "static_geometry_builds": 1,
+      "dynamic_geometry_builds": 0,
+      "uploaded_vertex_bytes": 3551688,
+      "static_uploads": 1,
+      "dynamic_uploads": 0
+    },
+    "swapchain_builds": 3,
+    "forced_swapchain_recreation": true,
+    "vertex_stride": 36,
+    "scene": {
+      "map": "Tutorial",
+      "cache_schema": 1,
+      "instances": 47,
+      "source_files": 32,
+      "terrain_dimensions": [
+        65,
+        65
+      ],
+      "textures": 7,
+      "texture_bytes": 7340032,
+      "box_colliders": 23,
+      "triangle_colliders": 1664,
+      "diagnostics": [
+        "Camera_0: Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Ladder_Wood_0: Model_0: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Native heightfield triangle diagonal is explicit; Unity TerrainCollider diagonal equivalence remains unverified",
+        "Poster_0: Alive: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Preview: base colours and diffuse textures; original lighting/shader effects, seasonal redirects, foliage and animation are not yet reproduced",
+        "Table_Wood_0: Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Tank_Fuel_0: Model_0: shader \"Standard (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified",
+        "Terrain diffuse/splat composition is baked to a 512px preview layer; normal maps and original terrain shader remain pending",
+        "Tutorial_0: Object: shader \"Standard (Specular setup) (Decalable)\" uses base-color preview; lighting/specular/decal parity is unverified"
+      ]
+    },
+    "simulation_hz": 60,
+    "monitor_refresh_hz": 144.0,
+    "camera_interpolation_enabled": true
+  },
+  "limitations": [
+    "AABB controller and ordinary ledge fall remain partial; no stepOffset/skills implementation",
+    "Interpolation affects camera presentation, not physical tick frequency",
+    "Short real-time validation run is not proof of perfect frame pacing or minimum hardware FPS"
+  ],
+  "ci": {
+    "run": 48318772905,
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48318772905",
+    "head": "4cd3cc0908d83c662f3ff338f338f6c08d7549e43864d36be17e7560604f8700",
+    "windows": "success",
+    "ubuntu_with_vulkan": "success",
+    "msrv_1_88": "success"
+  },
+  "client_executable_sha256": "a0655121c0c342fe401fe3eab87168e90f63f8dc301cec073ade3ad4c73de100"
+}

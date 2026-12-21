@@ -1,0 +1,213 @@
+{
+  "schema": 1,
+  "task": "INT031",
+  "date": "2026-12-16",
+  "base": "f20ee76b9096d3161e89827abc67dc229c4f6aa1fbee69db5094c59b8fb0bc5a",
+  "merged": [
+    {
+      "pr": 63,
+      "head": "f7d4b4854d032e38b42aa377a1497e75caf899ff2c0f1e8129abe809831209a4",
+      "ci": 49530300245,
+      "merge": "e9f19f8f5e4ebb6ffe5fcbfd815bd8a3746f049f4207e83886e665b67cd36203"
+    },
+    {
+      "pr": 62,
+      "head": "aa5d8e45ea345acca3a85b7f2327c6042944233f6c26372479823278f3b625d4",
+      "ci": 49529923223,
+      "merge": "f250491c69259c899a4aaf020124ed681c1d9ee42e85447c0af1a8109c8f6946"
+    }
+  ],
+  "candidate": "c58466d63f4bc20043073fafeff3fa73aed39ed1c2f270b852bc4ec51c5e19d9",
+  "shared_tree": "01da8798f4624392abb1de5d5d9aa498b788075ec811ed6404838d4c5b41dce6",
+  "source_commit": "f250491c69259c899a4aaf020124ed681c1d9ee42e85447c0af1a8109c8f6946",
+  "source_runs": [
+    49535174760,
+    49535164430
+  ],
+  "ground": "b365d4909c8a66c06fcd625b66d285792d2f0879358845055c8836be0b628d76",
+  "camera": "455fc1585275c987f007d08f894a91435aae8db55256a9ac254c54aa73c3dc10",
+  "client_sha256": "bb933260e6f21922ae0e718fc55438e51b7bb45369282a3ba4914137b1b488c6",
+  "preview_sha256": "382dd1bab284403c8fc5c739d26839ccdf90f5d87de46f419fff8d352832bf4f",
+  "checks": {
+    "joint": {
+      "compose_surface": 13,
+      "motion_and_world": 26
+    },
+    "ground": {
+      "client": 69,
+      "clippy": "pass",
+      "release": "pass"
+    },
+    "camera": {
+      "client": 39,
+      "clippy": "pass",
+      "release": "pass"
+    },
+    "policy_cases": 1036
+  },
+  "source": {
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "generation": "504f4a6440778a21a961833e06b1c740b75125ff88d4b0c9d00e68c2dce94bc2",
+    "root": 0,
+    "ordinal": 0,
+    "vertices": [
+      464,
+      188
+    ],
+    "face": 0,
+    "clothes": "temporary authored layers"
+  },
+  "desktop": {
+    "release": "third-455fc158",
+    "launcher_sha256": "1e94c7d32b4fe4abae56c5d165e0cccfc720ebf9f8c736a2f4a4037751c79f68",
+    "backup_sha256": "2d7e40206a8f3d2dad312a80597891e83def1b0dac38b63a0e5738317b04d215"
+  },
+  "limits": [
+    "Ground runs used the integration build, including a separate walk run after adding the walk smoke selector.",
+    "The desktop launch and validated camera runs used scripted inputs. Manual play and full map coverage are unverified.",
+    "Earlier contact probes are estimates. No motion event keys or verified footstep lock. Crouch can go below ground.",
+    "The shoulder selector does not implement body lean. Check threshold stability on corners in GPU-033."
+  ],
+  "motion_checks": [
+    {
+      "clip": "Idle_Stand",
+      "duration_ticks": 118,
+      "frames": 94,
+      "final_weight": 1.0
+    },
+    {
+      "clip": "Move_Walk",
+      "duration_ticks": 58,
+      "frames": 28,
+      "final_weight": 1.0
+    },
+    {
+      "clip": "Move_Run",
+      "duration_ticks": 38,
+      "frames": 28,
+      "final_weight": 1.0
+    },
+    {
+      "clip": "Idle_Crouch",
+      "duration_ticks": 118,
+      "frames": 82,
+      "final_weight": 1.0
+    },
+    {
+      "clip": "Move_Crouch",
+      "duration_ticks": 58,
+      "frames": 60,
+      "final_weight": 1.0
+    },
+    {
+      "clip": "Idle_Prone",
+      "duration_ticks": 118,
+      "frames": 82,
+      "final_weight": 1.0
+    },
+    {
+      "clip": "Move_Prone",
+      "duration_ticks": 58,
+      "frames": 60,
+      "final_weight": 1.0
+    }
+  ],
+  "camera_checks": [
+    {
+      "case": "tp-final-right",
+      "extent": [
+        946,
+        396
+      ],
+      "frames": 94,
+      "validation": true,
+      "errors": 0,
+      "warnings": 0,
+      "visible_final": true,
+      "distance_final_m": 2.0,
+      "shoulder_final": 1.0,
+      "constrained_frames": 5,
+      "hidden_frames": 0
+    },
+    {
+      "case": "tp-final-left",
+      "extent": [
+        946,
+        396
+      ],
+      "frames": 94,
+      "validation": true,
+      "errors": 0,
+      "warnings": 0,
+      "visible_final": true,
+      "distance_final_m": 1.999999,
+      "shoulder_final": -1.0,
+      "constrained_frames": 5,
+      "hidden_frames": 0
+    },
+    {
+      "case": "tp-final-wall",
+      "extent": [
+        946,
+        396
+      ],
+      "frames": 26,
+      "validation": true,
+      "errors": 0,
+      "warnings": 0,
+      "visible_final": true,
+      "distance_final_m": 1.408893,
+      "shoulder_final": -1.0,
+      "constrained_frames": 26,
+      "hidden_frames": 0
+    },
+    {
+      "case": "tp-final-first",
+      "extent": [
+        946,
+        396
+      ],
+      "frames": 18,
+      "validation": true,
+      "errors": 0,
+      "warnings": 0,
+      "visible_final": false,
+      "distance_final_m": 0.0,
+      "shoulder_final": 1.0,
+      "constrained_frames": 0,
+      "hidden_frames": 18
+    },
+    {
+      "case": "tp-final-switch",
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 64,
+      "validation": true,
+      "errors": 0,
+      "warnings": 0,
+      "visible_final": true,
+      "distance_final_m": 1.992317,
+      "shoulder_final": 0.997605,
+      "constrained_frames": 48,
+      "hidden_frames": 8
+    },
+    {
+      "case": "third-active-desktop",
+      "extent": [
+        3440,
+        1440
+      ],
+      "frames": 60,
+      "validation": false,
+      "errors": 0,
+      "warnings": 0,
+      "visible_final": true,
+      "distance_final_m": 1.988295,
+      "shoulder_final": 0.995755,
+      "constrained_frames": 36,
+      "hidden_frames": 8
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "task": "INT036",
+  "date": "2026-12-16",
+  "base": "c4efde4792c8094cda3deca5b340531919ade4787e46aa128a6677191d44a649",
+  "merged": [
+    {
+      "pr": 73,
+      "head": "7b27ca3d2431a74fda3bb195de11879d6c2a18bcd2b91f32d2034c4ee4fb4f71",
+      "ci": 49673365693,
+      "ready_ci": 49675922898,
+      "merge": "45ba5aaf6dec6e5e59df76fee8ee8d8480285388e3037721acdae40b51457ec7",
+      "runs": [
+        49677181702
+      ]
+    },
+    {
+      "pr": 72,
+      "head": "cf0cf53957da81cead6dd170868fcf48d196fac548f866780c41727e8acaceef",
+      "ci": 49673066924,
+      "ready_ci": 49675933898,
+      "merge": "9ee25cd38ce5cb62d0a9b59bf18bfdf36706cdb42169e41b237d899a8c78f04e",
+      "runs": [
+        49680540502,
+        49680536818
+      ]
+    }
+  ],
+  "candidate": "becc7941f620b192d5880d571c48b752db215b0ddf55b89e93d65b5b6592cd1a",
+  "shared_tree": "cea03797cf408cad78fe24c65442c33cfce3b9a9a38ad634f0a6c382aa9e7a5b",
+  "source_commit": "9ee25cd38ce5cb62d0a9b59bf18bfdf36706cdb42169e41b237d899a8c78f04e",
+  "checks": {
+    "look_pose": 14,
+    "clippy": "native-client tests -D warnings",
+    "rustfmt": "three changed Rust files",
+    "sdk_source_hashes": 13,
+    "joint_cases": 42,
+    "mesh_cases": 84,
+    "ownership_cases": 1110
+  },
+  "cadence": "72d037745a6ae4075496836ef37efaf2683b87069c25316c62497fedfb531c66",
+  "desktop": {
+    "release": "gestures-4f511354",
+    "prior": "third-455fc158",
+    "extent": [
+      3440,
+      1440
+    ],
+    "scripted": [
+      {
+        "slot": 0,
+        "draws": 30
+      },
+      {
+        "slot": 1,
+        "draws": 30
+      }
+    ],
+    "validation_errors": 0
+  },
+  "limits": [
+    "Look and shoulder transforms are CPU reference calculations. The running game does not apply them yet.",
+    "The desktop checks invoked the same gesture commands in scripted mode. Physical keyboard input was not captured."
+  ]
+}

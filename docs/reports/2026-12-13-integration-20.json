@@ -1,0 +1,603 @@
+{
+  "schema": 1,
+  "date": "2026-12-13",
+  "task": "INT020",
+  "target_branch": "codex/native-foundation",
+  "assigned_base": "360c88ebfab067d5e6ffc2d1915a87d84e8e7fa456804ee91334c89b06318578",
+  "base": "0ee94ebef28682b201729d6cfd8a9e77f4974cfcebec02f18ff433ea03adc435",
+  "pose_code": "7acd68dbf8a45eca59cbaedfaac33d1601be04f93a55e13ef877099ab9d30ba4",
+  "base_ci": [
+    {
+      "event": "pull_request",
+      "run": 49084882169,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49084882169",
+      "status": "4/4 SUCCESS"
+    },
+    {
+      "event": "push",
+      "run": 49084878522,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49084878522",
+      "status": "3/3 SUCCESS, PR ownership skipped"
+    }
+  ],
+  "source_commit": "82eecfeb396c5fd4d7d48ea16936175ae216fcd1ebf4204a76efe7c6b394dfe0",
+  "source_tree": "5f2841f4761d18b7c2d29b8efd28861dcc96cfc92336c5c5b1b0bddd379dcaac",
+  "tested_candidate": "ce59fef561bac948662512b703798fd3ee0173d9fc50cbf1341378b9dd25bbe5",
+  "tested_tree_equal": true,
+  "merges": [
+    {
+      "pr": 40,
+      "task": "CONTENT-020",
+      "head": "b5712a2125f0678e4e14b1ba29fbd16d53a5fb128e612f2d79b9033c349d79f7",
+      "merge": "a103d333e9ec13ccca8cd5bc3796bb7f70dfc8fe41663a7cd626fd2aea1d28aa",
+      "worker_ci": 49084461479,
+      "ready_ci": 49085047901,
+      "ownership_files": 6,
+      "merged_ci": [
+        {
+          "event": "pull_request",
+          "run": 49086036095,
+          "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49086036095",
+          "status": "4/4 SUCCESS"
+        },
+        {
+          "event": "push",
+          "run": 49086032078,
+          "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49086032078",
+          "status": "3/3 SUCCESS, PR ownership skipped"
+        }
+      ]
+    },
+    {
+      "pr": 41,
+      "task": "GPU-021",
+      "head": "809028d589ff57a4a666b5739ae319ce595e588bcc403c9839f0978aeb20fde3",
+      "merge": "82eecfeb396c5fd4d7d48ea16936175ae216fcd1ebf4204a76efe7c6b394dfe0",
+      "worker_ci": 49084713752,
+      "ready_ci": 49085327536,
+      "ownership_files": 6
+    }
+  ],
+  "worker_results": "Both initial and ready runs passed 4/4 on the specified heads. Checked parent pairs and tree equality for both merges, plus predicted tree for PR41 after merging PR40.",
+  "local": {
+    "fmt": true,
+    "clippy_all_targets_deny_warnings": true,
+    "release": true,
+    "workspace_passed": 1478,
+    "unique_names": 1332,
+    "ignored": 61,
+    "failed": 0,
+    "ownership_cases": 806
+  },
+  "content": {
+    "golden_bytes": 108,
+    "sha256_payload": "796552c6e1dd6fa6cccc32773f462a1c0bae775333cf652d36260e2f768e5839",
+    "max_bytes": 800092,
+    "all_prefixes_rejected": 108,
+    "tests_no_default": 10,
+    "limit": "Checks count and pairing with an independently supplied position key. Recomputing a digest cannot prove trusted origin or intra-mesh vertex order."
+  },
+  "gpu_test": "camera::character_framing::gpu_tests::deformation::captures_transactional_two_mesh_deformation",
+  "gpu": [
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "revisions": [
+        1,
+        2,
+        2,
+        3
+      ],
+      "rejection": {
+        "error": "Skin { index: 1, error: VertexFailure(3) }",
+        "index_and_position_buffers_unchanged": true,
+        "published_revision": 2,
+        "renderer_stats_unchanged": true,
+        "submitted_frames_before_and_after_error": 2
+      },
+      "frames": [
+        "A",
+        "B",
+        "B-after-rejection",
+        "A-restored"
+      ],
+      "frame_sha256": [
+        "96640185bf232bafb6f8ecf8a5a9a80ef07a9b3fe0742ef0c630e99b7f6d6265",
+        "7c521815194e568a5fe46c3bc17a6f83024aa1d522a144a316d91fc7b2adda52",
+        "7c521815194e568a5fe46c3bc17a6f83024aa1d522a144a316d91fc7b2adda52",
+        "96640185bf232bafb6f8ecf8a5a9a80ef07a9b3fe0742ef0c630e99b7f6d6265"
+      ],
+      "completed_draws": 8,
+      "index_upload_bytes": 24,
+      "position_upload_bytes": 336,
+      "allocation_bytes": 632,
+      "logical_bytes": 620,
+      "pixels": 252,
+      "max_rgb_error": 0,
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      }
+    },
+    {
+      "device": "SwiftShader Device (Subzero)",
+      "revisions": [
+        1,
+        2,
+        2,
+        3
+      ],
+      "rejection": {
+        "error": "Skin { index: 1, error: VertexFailure(3) }",
+        "index_and_position_buffers_unchanged": true,
+        "published_revision": 2,
+        "renderer_stats_unchanged": true,
+        "submitted_frames_before_and_after_error": 2
+      },
+      "frames": [
+        "A",
+        "B",
+        "B-after-rejection",
+        "A-restored"
+      ],
+      "frame_sha256": [
+        "ea41fc54ada77a501d51e4fba47cbed755f4d6759286a36d5078f391b7fc6957",
+        "26d7b861df79339a60172c0a2f70f600f72b8db679f0151f3f5873fb5f0c860c",
+        "26d7b861df79339a60172c0a2f70f600f72b8db679f0151f3f5873fb5f0c860c",
+        "ea41fc54ada77a501d51e4fba47cbed755f4d6759286a36d5078f391b7fc6957"
+      ],
+      "completed_draws": 8,
+      "index_upload_bytes": 24,
+      "position_upload_bytes": 336,
+      "allocation_bytes": 620,
+      "logical_bytes": 620,
+      "pixels": 252,
+      "max_rgb_error": 0,
+      "validation_after_drop": {
+        "device_losses": 0,
+        "errors": 0,
+        "warnings": 0
+      }
+    }
+  ],
+  "regression": [
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        512,
+        384
+      ],
+      "same_as_before_merge": true,
+      "world_checksum": "8211227300228303760",
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "ordinal": 0,
+      "axis": "z",
+      "angle_degrees": 60,
+      "vertices": 9,
+      "triangles": 5,
+      "png_sha256": "c06af413dae1b8a465e7a50757d2211f0091679f9734849f2a1180a010c73f09",
+      "predicted_pixels": 5722,
+      "observed_tint_pixels": 5722,
+      "extra_edge_pixels": 0,
+      "missing_edge_pixels": 0,
+      "max_edge_distance_px": 0.0,
+      "edge_margin_pixels": 1
+    },
+    {
+      "device": "SwiftShader Device (Subzero)",
+      "extent": [
+        512,
+        384
+      ],
+      "same_as_before_merge": true,
+      "world_checksum": "8211227300228303760",
+      "validation_errors": 0,
+      "validation_warnings": 0,
+      "ordinal": 1,
+      "axis": "z",
+      "angle_degrees": 60,
+      "vertices": 8,
+      "triangles": 4,
+      "png_sha256": "7d98a938d21a008909dd643c639457e4e59c6b9c8fdfe6ec409f2b54739ef962",
+      "predicted_pixels": 5205,
+      "observed_tint_pixels": 5206,
+      "extra_edge_pixels": 1,
+      "missing_edge_pixels": 0,
+      "max_edge_distance_px": 0.021794595950439127,
+      "edge_margin_pixels": 1
+    }
+  ],
+  "wide": [
+    {
+      "device": "NVIDIA GeForce RTX 5060 Ti",
+      "extent": [
+        860,
+        360
+      ],
+      "aspect": "43:18",
+      "peak_degrees": -80,
+      "peak_ticks": 12,
+      "frames": [
+        {
+          "tick": 9,
+          "revision": 10,
+          "feet_y": 0.0,
+          "recreates": 2,
+          "same_as_direct_key_png": true,
+          "ordinal": 0,
+          "axis": "z",
+          "angle_degrees": -67.5,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "af5118b906d4a49aa84ce7ad23a1aa9f47a9c4d40975c2ce651f7389c1fb2c4f",
+          "predicted_pixels": 4887,
+          "observed_tint_pixels": 4887,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        },
+        {
+          "tick": 15,
+          "revision": 16,
+          "feet_y": 0.0,
+          "recreates": 2,
+          "same_as_direct_key_png": true,
+          "ordinal": 0,
+          "axis": "z",
+          "angle_degrees": -67.5,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "42be460568847fabbf9c32f54cc4afd0f9d0a6eb9297be7a4186f205167f424e",
+          "predicted_pixels": 4887,
+          "observed_tint_pixels": 4887,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        },
+        {
+          "tick": 33,
+          "revision": 34,
+          "feet_y": 0.3500000238418579,
+          "recreates": 2,
+          "same_as_direct_key_png": true,
+          "ordinal": 0,
+          "axis": "z",
+          "angle_degrees": -67.5,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "dae267821d2e8eafe85e015804aa61121d794ac6431e13a48d73df8bbfc8227a",
+          "predicted_pixels": 4896,
+          "observed_tint_pixels": 4896,
+          "extra_edge_pixels": 0,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0,
+          "edge_margin_pixels": 1
+        }
+      ],
+      "same_silhouette_out_and_back": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    },
+    {
+      "device": "SwiftShader Device (Subzero)",
+      "extent": [
+        860,
+        360
+      ],
+      "aspect": "43:18",
+      "peak_degrees": -80,
+      "peak_ticks": 12,
+      "frames": [
+        {
+          "tick": 9,
+          "revision": 10,
+          "feet_y": 0.0,
+          "recreates": 2,
+          "same_as_direct_key_png": true,
+          "ordinal": 0,
+          "axis": "z",
+          "angle_degrees": -67.5,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "57681d3fc17f7e663a51a0c8167e774eca92a2d08eafe2dd2325c40d15f47b9a",
+          "predicted_pixels": 4887,
+          "observed_tint_pixels": 4889,
+          "extra_edge_pixels": 2,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.025369657188136257,
+          "edge_margin_pixels": 1
+        },
+        {
+          "tick": 15,
+          "revision": 16,
+          "feet_y": 0.0,
+          "recreates": 2,
+          "same_as_direct_key_png": true,
+          "ordinal": 0,
+          "axis": "z",
+          "angle_degrees": -67.5,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "d0a257cc83e18543c123d0db1756f0f02a2ffbdf9f755cf3a0e9939323b1b02f",
+          "predicted_pixels": 4887,
+          "observed_tint_pixels": 4889,
+          "extra_edge_pixels": 2,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.025369657188136257,
+          "edge_margin_pixels": 1
+        },
+        {
+          "tick": 33,
+          "revision": 34,
+          "feet_y": 0.3500000238418579,
+          "recreates": 2,
+          "same_as_direct_key_png": true,
+          "ordinal": 0,
+          "axis": "z",
+          "angle_degrees": -67.5,
+          "vertices": 9,
+          "triangles": 5,
+          "png_sha256": "3e74b13b6df67381677e1a28535c32a8c40c473e68e4dfb4fab0549d363610de",
+          "predicted_pixels": 4896,
+          "observed_tint_pixels": 4897,
+          "extra_edge_pixels": 1,
+          "missing_edge_pixels": 0,
+          "max_edge_distance_px": 0.0065831717147295035,
+          "edge_margin_pixels": 1
+        }
+      ],
+      "same_silhouette_out_and_back": true,
+      "validation_errors": 0,
+      "validation_warnings": 0
+    }
+  ],
+  "depth_verification": {
+    "verifier_commit": "9aa357a87cf6d4c2f8ee3913fb88756e6d5ac71cc55c988f1e59ff8ad4de58c2",
+    "client_commit": "82eecfeb396c5fd4d7d48ea16936175ae216fcd1ebf4204a76efe7c6b394dfe0",
+    "quarter_turns_and_cli": {
+      "quarter_turn_point_cases": 102,
+      "cli_accepts": 10,
+      "cli_rejects": 2
+    },
+    "captures": [
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "x",
+        "angle_degrees": 55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "a68c2deb39223cbcb84f2fda9d1adaac00fa5ec330a9c558959d7249b253589e",
+        "predicted_pixels": 4614,
+        "observed_tint_pixels": 4614,
+        "extra_edge_pixels": 0,
+        "missing_edge_pixels": 0,
+        "max_edge_distance_px": 0.0,
+        "edge_margin_pixels": 1
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "x",
+        "angle_degrees": -55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "916d1aa172c6b833b34d5465b4e5ba8e68a93def8be58b6c7d26b3ed69354ba1",
+        "predicted_pixels": 4146,
+        "observed_tint_pixels": 4146,
+        "extra_edge_pixels": 0,
+        "missing_edge_pixels": 0,
+        "max_edge_distance_px": 0.0,
+        "edge_margin_pixels": 1
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "y",
+        "angle_degrees": 55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "fed13bffe5d2a70234a87fbb736b41dee4ae1c7adf6367fabc7ea5082cfad015",
+        "predicted_pixels": 3994,
+        "observed_tint_pixels": 3994,
+        "extra_edge_pixels": 0,
+        "missing_edge_pixels": 0,
+        "max_edge_distance_px": 0.0,
+        "edge_margin_pixels": 1
+      },
+      {
+        "device": "NVIDIA GeForce RTX 5060 Ti",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "y",
+        "angle_degrees": -55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "258f7dc4fbc5f9b93821afbe1b16131bda44679ef4271c2579cca032c77badbc",
+        "predicted_pixels": 4904,
+        "observed_tint_pixels": 4903,
+        "extra_edge_pixels": 0,
+        "missing_edge_pixels": 1,
+        "max_edge_distance_px": 0.0002516131493750767,
+        "edge_margin_pixels": 1
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "x",
+        "angle_degrees": 55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "557129f135c9dd932d775d1af552246ca403f1b143b0daf6fcc589099c76284a",
+        "predicted_pixels": 4614,
+        "observed_tint_pixels": 4614,
+        "extra_edge_pixels": 1,
+        "missing_edge_pixels": 1,
+        "max_edge_distance_px": 0.004524996957439177,
+        "edge_margin_pixels": 1
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "x",
+        "angle_degrees": -55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "396a38c9ff3653f7a8252eaae5d00d986e5886c2197b80399760721eb547e8bf",
+        "predicted_pixels": 4146,
+        "observed_tint_pixels": 4146,
+        "extra_edge_pixels": 0,
+        "missing_edge_pixels": 0,
+        "max_edge_distance_px": 0.0,
+        "edge_margin_pixels": 1
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "y",
+        "angle_degrees": 55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "546d1cff6c541f10ccd04a0833a4027e63341c076f255462cd6a3cbbebf85b95",
+        "predicted_pixels": 3994,
+        "observed_tint_pixels": 3995,
+        "extra_edge_pixels": 1,
+        "missing_edge_pixels": 0,
+        "max_edge_distance_px": 0.004210563930548964,
+        "edge_margin_pixels": 1
+      },
+      {
+        "device": "SwiftShader Device (Subzero)",
+        "extent": [
+          512,
+          384
+        ],
+        "ticks": 12,
+        "validation_errors": 0,
+        "validation_warnings": 0,
+        "rejected_despite_matching_metadata": [
+          "swapped axis",
+          "reversed angle"
+        ],
+        "ordinal": 1,
+        "axis": "y",
+        "angle_degrees": -55,
+        "vertices": 8,
+        "triangles": 4,
+        "png_sha256": "1bc72787e87720e8bcb087527db341acbee0ff08101ee96d2bcb93ac1c6ccd8f",
+        "predicted_pixels": 4904,
+        "observed_tint_pixels": 4906,
+        "extra_edge_pixels": 2,
+        "missing_edge_pixels": 0,
+        "max_edge_distance_px": 0.015795855328699107,
+        "edge_margin_pixels": 1
+      }
+    ],
+    "protocol": "Use the X and Y recipe in docs/contracts/CHARACTER_WORLD_PREVIEW_V1.md. Test each image again with a reversed angle and swapped axis separately. Change the reported metadata to agree with the wrong expectation. Require a silhouette mismatch in both cases."
+  },
+  "reproduce": [
+    "Use the authored fixture, observer and one movement tick in docs/contracts/CHARACTER_WORLD_PREVIEW_V1.md. Use a fresh output name per run. Enable Vulkan and synchronization validation.",
+    "Baseline cross-check at 512x384, 12 ticks, swing 1,z,60,12. Hardware uses ordinal 0 and recreation at 6, SwiftShader uses ordinal 1 and recreation at 4. Compare with docs/reports/2026-12-13-world-pose.json.",
+    "At 860x360 use ordinal 0, recreation at 5 and swing 1,z,-80,12. For N of 9, 15 and 33 frames, compare against swing 1,z,-67.5,N on the same backend at N. Both reach -67.5 degrees. Check the first capture with verify_pose_swing.py --angle -67.5 --ordinal 0.",
+    "Compare only the tint masks between ticks 9 and 15 because the background changes. The script starts a jump at player tick 30. At 33 verify the shifted silhouette and compare the entire PNG only with its same-tick control."
+  ],
+  "limits": [
+    "Authored data only. Standalone UV stream with no change to position cache or renderer and no material binding.",
+    "GPU-021 explicitly resubmits the previous published pair after CPU rejection. The opt-in world diagnostic still aborts on such an error. GPU submission failure is outside the rollback boundary.",
+    "The world checks exercise one native joint. They evaluate two skins and display one. No playback of authored clips or gameplay camera.",
+    "860x360 matches the aspect of 3440x1440. No native-resolution, frame-time or minimum GPU claim. Desktop build and launcher unchanged."
+  ],
+  "ci": [
+    {
+      "event": "pull_request",
+      "run": 49086559141,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49086559141",
+      "status": "4/4 SUCCESS"
+    },
+    {
+      "event": "push",
+      "run": 49086554339,
+      "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/49086554339",
+      "status": "3/3 SUCCESS, PR ownership skipped"
+    }
+  ]
+}

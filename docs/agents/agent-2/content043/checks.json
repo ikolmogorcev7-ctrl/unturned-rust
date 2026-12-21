@@ -1,0 +1,200 @@
+{
+  "task": "CONTENT-043",
+  "base": "d171f2696cf359511e5a87dd14ea73260f47885490678c0d0039a1e560e4daa2",
+  "prior_head": "481a51c5b61f26554595a551e7cd44901b47d8154e313d7d6c2c930704932d78",
+  "scope": "Read-only analysis of a pinned local movement bank before gain, routing, interpolation or output. No audio export.",
+  "evidence": ["../../../../crates/assets/src/cache/audio.rs", "../../../reports/2026-12-10-original-audio-bank.json", "../../../reports/2026-12-11-audio-contacts.json", "../../../reports/2026-12-11-terrain-surfaces.json", "../../../reports/2026-12-16-ground-stride.json", "../CONTENT-006.json", "../../../COLLISION_SURFACES.md"],
+  "input": {
+    "format": "NATPCM01",
+    "schema": 1,
+    "source_version": "installed-version-unverified",
+    "rights_status": "local-import-only",
+    "sdk": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+    "sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf",
+    "bytes": 29183175,
+    "metadata_bytes": 188903,
+    "pcm_bytes": 28994260,
+    "distinct_pcm_sha256": 366,
+    "mono_48000": 366,
+    "stereo": 0,
+    "max_clip_bytes": 217996,
+    "hashes_before_after_equal": true
+  },
+  "coverage": {
+    "surfaces": 24,
+    "ascii_aliases": 41,
+    "bindings": {
+      "absent": 8,
+      "resolved": 64,
+      "declared_null": 0
+    },
+    "definitions": 29,
+    "empty_definitions": 0,
+    "slots": 366,
+    "null_slots": 0,
+    "unreferenced_clips": 0,
+    "tutorial_six_candidate_names_clips": 245,
+    "tutorial_seven_source_names_clips": 275,
+    "counts": "Each distinct PCM once within a set. No slot frequency or route probability inferred. Metal_Dynamic source excluded from the six candidates."
+  },
+  "method": {
+    "thresholds_dbfs": [-60, -50, -40, -30],
+    "reference_dbfs": -40,
+    "sample_test": "abs(source_f32) >= 10^(dBFS/20), full scale 1, no normalization",
+    "window": "Full consecutive disjoint blocks from frame 0, W=floor((Fs+500)/1000), at least ceil(W/5) hits in each of two blocks in the same channel. Choose earliest first hit of first qualified pair across channels. Null if none.",
+    "frame_ms": "1000*i/(Fs*pitch), i zero-based. Endpoints converted to f32 as in client. No rounding before aggregation.",
+    "pitch": [0.95, 1.05],
+    "summary_columns": ["detected", "undetected", "min_ms", "median_ms", "p95_ms", "max_ms", "min_fast_ms", "max_slow_ms"],
+    "stats": "Nominal pitch 1 except last two columns. Median averages central pair if even. P95 nearest rank ceil(.95*n). Four decimals, nearest even from binary64. One tick = 1000/60 ms, strict > comparison."
+  },
+  "by_role": {
+    "walk": {
+      "definitions": 10,
+      "clips": 146,
+      "over_one_tick_fast_nominal_slow": [2, 2, 3],
+      "summary": [146, 0, 0.0, 0.2812, 10.0208, 25.1042, 0.0, 26.4254],
+      "latest_ms_by_threshold": [3.2292, 7.2083, 25.1042, 51.0208]
+    },
+    "run": {
+      "definitions": 10,
+      "clips": 168,
+      "over_one_tick_fast_nominal_slow": [0, 0, 0],
+      "summary": [168, 0, 0.0, 0.3958, 8.1458, 14.4167, 0.0, 15.1754],
+      "latest_ms_by_threshold": [2.125, 6.0, 14.4167, 42.0208]
+    },
+    "land": {
+      "definitions": 9,
+      "clips": 52,
+      "over_one_tick_fast_nominal_slow": [3, 3, 3],
+      "summary": [52, 0, 0.0, 0.1979, 28.0833, 94.0833, 0.0, 99.0351],
+      "latest_ms_by_threshold": [91.5208, 94.0417, 94.0833, 95.0417]
+    }
+  },
+  "by_tutorial_source": {
+    "Tile_Static": {
+      "walk": [22, 0, 0.0, 0.0625, 0.5625, 1.25, 0.0, 1.3158],
+      "run": [21, 0, 0.0, 0.0417, 0.3333, 0.5, 0.0, 0.5263],
+      "land": [6, 0, 0.0, 0.0521, 94.0833, 94.0833, 0.0, 99.0351]
+    },
+    "Cloth_Dynamic": {
+      "walk": [13, 0, 3.0417, 6.1875, 11.0208, 11.0208, 2.8968, 11.6009],
+      "run": [20, 0, 1.4792, 7.3854, 12.125, 14.4167, 1.4087, 15.1754],
+      "land": [4, 0, 4.0417, 16.5833, 44.2083, 44.2083, 3.8492, 46.5351]
+    },
+    "Foliage": {
+      "walk": [10, 0, 0.1042, 0.9896, 25.1042, 25.1042, 0.0992, 26.4254],
+      "run": [10, 0, 0.1458, 1.0938, 4.5833, 4.5833, 0.1389, 4.8246],
+      "land": [6, 0, 0.0, 0.3021, 0.6875, 0.6875, 0.0, 0.7237]
+    },
+    "Gravel": {
+      "walk": [18, 0, 0.25, 1.0625, 13.3333, 13.3333, 0.2381, 14.0351],
+      "run": [16, 0, 0.0833, 0.4792, 2.0, 2.0, 0.0794, 2.1053],
+      "land": [6, 0, 0.0208, 0.1146, 0.2917, 0.2917, 0.0198, 0.307]
+    },
+    "Metal_Static": {
+      "walk": [16, 0, 0.0, 0.0208, 0.1667, 0.1667, 0.0, 0.1754],
+      "run": [27, 0, 0.0, 0.2917, 3.2292, 5.1042, 0.0, 5.3728],
+      "land": [6, 0, 0.0, 0.1458, 0.6042, 0.6042, 0.0, 0.636]
+    },
+    "Wood_Static": {
+      "walk": [20, 0, 0.0, 0.0104, 0.1875, 0.2083, 0.0, 0.2193],
+      "run": [18, 0, 0.0, 0.0104, 0.4583, 0.4583, 0.0, 0.4825],
+      "land": [6, 0, 0.0, 0.0208, 0.5417, 0.5417, 0.0, 0.5702]
+    },
+    "Metal_Dynamic": {
+      "walk": [10, 0, 0.0, 0.0729, 0.4167, 0.4167, 0.0, 0.4386],
+      "run": [20, 0, 0.0, 0.0729, 0.4792, 0.5, 0.0, 0.5263],
+      "land": [6, 0, 0.0, 0.1458, 0.6042, 0.6042, 0.0, 0.636]
+    }
+  },
+  "sensitivity": {
+    "bank_by_dbfs": {
+      "-60": [366, 0, 0.0, 0.0, 1.0417, 91.5208, 0.0, 96.3377],
+      "-50": [366, 0, 0.0, 0.0625, 3.0417, 94.0417, 0.0, 98.9912],
+      "-40": [366, 0, 0.0, 0.3125, 9.0, 94.0833, 0.0, 99.0351],
+      "-30": [366, 0, 0.0, 1.1562, 28.0208, 95.0417, 0.0, 100.0439]
+    },
+    "tile_by_dbfs": {
+      "-60": {
+        "walk": [22, 0, 0.0, 0.0, 0.0208, 0.0208, 0.0, 0.0219],
+        "run": [21, 0, 0.0, 0.0, 0.0208, 0.0208, 0.0, 0.0219],
+        "land": [6, 0, 0.0, 0.0, 91.5208, 91.5208, 0.0, 96.3377]
+      },
+      "-50": {
+        "walk": [22, 0, 0.0, 0.0, 0.0417, 0.0625, 0.0, 0.0658],
+        "run": [21, 0, 0.0, 0.0, 0.0625, 0.0625, 0.0, 0.0658],
+        "land": [6, 0, 0.0, 0.0, 94.0417, 94.0417, 0.0, 98.9912]
+      },
+      "-40": {
+        "walk": [22, 0, 0.0, 0.0625, 0.5625, 1.25, 0.0, 1.3158],
+        "run": [21, 0, 0.0, 0.0417, 0.3333, 0.5, 0.0, 0.5263],
+        "land": [6, 0, 0.0, 0.0521, 94.0833, 94.0833, 0.0, 99.0351]
+      },
+      "-30": {
+        "walk": [22, 0, 0.0208, 0.4271, 1.5625, 1.7083, 0.0198, 1.7982],
+        "run": [21, 0, 0.0, 0.4583, 0.7292, 1.0, 0.0, 1.0526],
+        "land": [6, 0, 0.1042, 0.875, 95.0417, 95.0417, 0.0992, 100.0439]
+      }
+    },
+    "first_hit_only_at_minus_40": [366, 0, 0.0, 0.2917, 5.5208, 94.0833, 0.0, 99.0351],
+    "two_blocks_later_than_first_count": 102,
+    "max_extra_ms": 25.0417,
+    "three_blocks_at_minus_40": {
+      "detected": 366,
+      "later_than_two_count": 13,
+      "max_extra_ms": 19.1458,
+      "tile_maxima_ms": [1.25, 0.5, 94.0833]
+    }
+  },
+  "outliers": {
+    "tile_concrete_land_max": {
+      "count": 1,
+      "pcm_sha256": "960f30e9c4b8d7586e27cd1c26087f904668a08ec66715ad72b0d58e6100292c",
+      "first_nonzero_ms": 90.7708,
+      "first_sustained_frame": 4516,
+      "nominal_ms": 94.0833,
+      "pitch_span_ms": [89.6032, 99.0351],
+      "other_five_span_ms": [0.0, 0.375]
+    },
+    "over_one_tick_nominal_ms": {
+      "walk": [25.0, 25.1042],
+      "run": [],
+      "land": [28.0833, 44.2083, 94.0833]
+    }
+  },
+  "checks": {
+    "python": "3.13.14",
+    "local_method_sha256": "a4da0d93392dc72ec5c64192ff06b519585982889b283467996fe3cef85de77a",
+    "cross_checks": 1464,
+    "cross_check": "Second pass with LE unpacking, byte masks and consecutive block search. Hash input = LE u32(first hit), u32(sustained), nested by bank clip order then thresholds in listed order.",
+    "pair_stream_sha256": "e19d7ee9362fd411320dbf936f01a5b58795986ec81b6b764353492853c66c17",
+    "invalid_metadata_rejected": ["empty_bank", "zero_frames", "three_channels", "overlap", "dangling_slot", "duplicate_alias_ascii_case", "invalid_pitch", "missing_definition"],
+    "synthetic_routing": ["absent and declared_null", "resolved definition zero, repeated binding", "empty and all-null lists", "duplicate slots, null and clip zero"],
+    "synthetic_columns": ["first_hit_frame", "sustained_frame"],
+    "synthetic": {
+      "silence": [null, null],
+      "isolated_peak": [4, null],
+      "immediate": [0, 0],
+      "10ms": [480, 480],
+      "peak_then_10ms": [4, 480],
+      "unaligned": [491, 491],
+      "edge_misses_9": [519, 528],
+      "edge_passes_10": [518, 518],
+      "incomplete_second_window": [0, null],
+      "one_ms": [0, null],
+      "8k_10ms": [80, 80],
+      "44k1_10ms": [441, 441],
+      "96k_5ms": [480, 480],
+      "left": [480, 480],
+      "right": [480, 480],
+      "opposed": [480, 480],
+      "alternating_channels": [0, null],
+      "right_earlier": [240, 240],
+      "stereo_peak_only": [4, null],
+      "peak_in_accepted_window": [480, 480]
+    },
+    "threshold_steps_synthetic_frames": [0, 0, 240, 240],
+    "equality_and_below_threshold": true
+  },
+  "limits": ["No gameplay, animation phases, backend latency, physical output or hearing measurement. No map reconstruction or import.", "Not a time to perceptual impact. Leading low-level noise may pass. A spike inside an accepted first window can advance the timestamp within that window. Brief signals may fail.", "Reference time comparison only. One tick is not an audibility criterion. Source SHA and SDK pin do not establish installed game version."]
+}

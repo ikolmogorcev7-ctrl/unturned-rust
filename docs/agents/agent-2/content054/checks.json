@@ -1,0 +1,208 @@
+{
+  "task": "CONTENT-054",
+  "base": "a27c17283b677ba630167a6fa81b0d9e473094a0b1828f1fc4ab30089ba5642d",
+  "sdk_revision": "c8f74c43e229e0510f246b17c0650c050ae0d203",
+  "scope": {
+    "ids": [
+      337,
+      481,
+      482,
+      483
+    ],
+    "states": [
+      "EMPTY",
+      "CLEAN",
+      "SALTY",
+      "DIRTY"
+    ],
+    "buttons": [
+      "primary",
+      "secondary"
+    ],
+    "cards": 16,
+    "skills": 0,
+    "model": "standard local host",
+    "live_verified": false
+  },
+  "water_units": "validation.water[id][state byte] = [water delta, immunity delta] before saturation",
+  "masks": {
+    "BLOCK_WIND": 402685952,
+    "DAMAGE_CLIENT": 479970304,
+    "DAMAGE_SERVER": 404340736,
+    "PLAYER_INTERACT": 505144321
+  },
+  "animation_units": "[ticks at 60 Hz, last curve time in seconds, first eligible step on aligned 80 ms grid]",
+  "animation": {
+    "Equip": [
+      28,
+      0.46666669845581055,
+      6
+    ],
+    "Refill": [
+      78,
+      1.3000000715255737,
+      17
+    ],
+    "Use": [
+      138,
+      2.3000001907348633,
+      29
+    ]
+  },
+  "tutorial": {
+    "scene_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+    "placements": 53,
+    "loaded": 47,
+    "outside": 6,
+    "buildables": 0,
+    "water_objects": 0,
+    "fuel_instances": 2,
+    "heights": 4225,
+    "triangle_colliders": 1664,
+    "boxes": 23,
+    "water_volume_in_scene": false,
+    "salty_ray_hits": 3,
+    "other_ray_results": 5
+  },
+  "validation": {
+    "actions": {
+      "Refill": 332,
+      "Use": 568,
+      "empty_primary": 236,
+      "rejected": 816
+    },
+    "boundaries": {
+      "server": 28,
+      "timing": 6
+    },
+    "bytes": 1001652,
+    "counts": {
+      "drink": 256,
+      "gates": 384,
+      "interrupt": 192,
+      "matrix": 864,
+      "modifiers": 256
+    },
+    "extra": {
+      "both": 80,
+      "equip": 16,
+      "repair": 128
+    },
+    "markers": 118,
+    "negative": [
+      "unknown_byte",
+      "quality_bound",
+      "empty_latch",
+      "early_water",
+      "late_empty",
+      "lost_penalty",
+      "lost_saved",
+      "refill_quality",
+      "wrong_source",
+      "false_audio",
+      "wrong_timer",
+      "negative_level",
+      "no_alert",
+      "out_of_order"
+    ],
+    "rays": 8,
+    "sdk_files": 39,
+    "sha256": "7f46033f0d23403239414179f93247a9a416fb6d337affbf2f76d520df255830",
+    "targets": 27,
+    "total": 1952,
+    "water": {
+      "337": [
+        [
+          0,
+          0
+        ],
+        [
+          35,
+          0
+        ],
+        [
+          9,
+          -26
+        ],
+        [
+          21,
+          -14
+        ]
+      ],
+      "481": [
+        [
+          0,
+          0
+        ],
+        [
+          20,
+          0
+        ],
+        [
+          5,
+          -15
+        ],
+        [
+          12,
+          -8
+        ]
+      ],
+      "482": [
+        [
+          0,
+          0
+        ],
+        [
+          15,
+          0
+        ],
+        [
+          4,
+          -11
+        ],
+        [
+          9,
+          -6
+        ]
+      ],
+      "483": [
+        [
+          0,
+          0
+        ],
+        [
+          25,
+          0
+        ],
+        [
+          6,
+          -19
+        ],
+        [
+          15,
+          -10
+        ]
+      ]
+    }
+  },
+  "repeat_byte_identical": true,
+  "local_files": {
+    "audit.json": {
+      "bytes": 1546,
+      "sha256": "ce82f31fe400a9d4fe18923f6d33630d41c1113e418651c498d1b5c74721ac69"
+    },
+    "refill.json": {
+      "bytes": 1001652,
+      "sha256": "7f46033f0d23403239414179f93247a9a416fb6d337affbf2f76d520df255830"
+    },
+    "repeat.json": {
+      "bytes": 1001652,
+      "sha256": "7f46033f0d23403239414179f93247a9a416fb6d337affbf2f76d520df255830"
+    }
+  },
+  "local_tools": {
+    "audit.py": "2df84528acba3ea5c21a94ba3ac877b9adb807b3313be47eba4f363f31a8929b",
+    "build.py": "a3614fdea0dd13b027c946da1e5355169327178f9880c3357382d4b851b41505",
+    "run.ps1": "470d45b020f31779567d26d6fccd83b37c7544bb54ff680656bc67505205fb1a"
+  }
+}

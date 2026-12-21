@@ -1,0 +1,192 @@
+{
+  "scope": "Prototype scene: 64 bodies and five AABBs; rendering-call throughput, not full-game FPS or screen refresh rate",
+  "captured_png_bytes_identical": true,
+  "captured_pixels_identical": true,
+  "cpu_geometry": {
+    "cached_ns_per_frame": 4538.9,
+    "baseline_ns_per_frame": 62343.0,
+    "ratio": 13.74,
+    "iterations": 4000
+  },
+  "validation": {
+    "optimized": {
+      "mode": "vulkan",
+      "ticks": 90,
+      "workers": 2,
+      "bodies": 64,
+      "checksum": 13243327252529273146,
+      "presented_frames": 90,
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "capture": "optimized.png",
+      "present_mode": "FIFO",
+      "average_fps": 146.42488988848282,
+      "p99_frame_ms": 21.0489,
+      "measured_frames": 60,
+      "width": 1280,
+      "height": 720,
+      "player": {
+        "position": [
+          0.0,
+          0.05037491,
+          -0.5000088
+        ],
+        "velocity": [
+          0.0,
+          -4.905,
+          -7.0
+        ],
+        "grounded": false,
+        "camera_position": [
+          0.0,
+          1.8003749,
+          -0.5000088
+        ],
+        "horizontal_distance": 10.500011,
+        "maximum_foot_height": 0.89162517,
+        "jumps_started": 1,
+        "ticks": 90,
+        "scripted": true
+      },
+      "mesh": {
+        "static_vertices": 24756,
+        "dynamic_vertices": 2304,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 90,
+        "uploaded_vertex_bytes": 5570784,
+        "static_uploads": 1,
+        "dynamic_uploads": 90
+      },
+      "swapchain_builds": 3
+    },
+    "baseline": {
+      "mode": "vulkan",
+      "ticks": 90,
+      "workers": 2,
+      "bodies": 64,
+      "checksum": 13243327252529273146,
+      "presented_frames": 90,
+      "gpu": "NVIDIA GeForce RTX 5060 Ti",
+      "validation_enabled": true,
+      "validation_errors": 0,
+      "capture": "baseline.png",
+      "present_mode": "FIFO",
+      "average_fps": 144.0497029094919,
+      "p99_frame_ms": 7.6191,
+      "measured_frames": 60,
+      "width": 1280,
+      "height": 720,
+      "player": {
+        "position": [
+          0.0,
+          0.05037491,
+          -0.5000088
+        ],
+        "velocity": [
+          0.0,
+          -4.905,
+          -7.0
+        ],
+        "grounded": false,
+        "camera_position": [
+          0.0,
+          1.8003749,
+          -0.5000088
+        ],
+        "horizontal_distance": 10.500011,
+        "maximum_foot_height": 0.89162517,
+        "jumps_started": 1,
+        "ticks": 90,
+        "scripted": true
+      }
+    }
+  },
+  "measurements": [
+    {
+      "pair": 1,
+      "variant": "baseline",
+      "wall_seconds": 12.648954,
+      "average_fps": 2435.40023673845,
+      "p99_frame_ms": 0.9412,
+      "checksum": 6280074470890071930,
+      "measured_frames": 29970,
+      "width": 1920,
+      "height": 1080,
+      "present_mode": "IMMEDIATE"
+    },
+    {
+      "pair": 1,
+      "variant": "optimized",
+      "wall_seconds": 8.2052192,
+      "average_fps": 3838.602997499386,
+      "p99_frame_ms": 0.6809999999999999,
+      "checksum": 6280074470890071930,
+      "measured_frames": 29970,
+      "width": 1920,
+      "height": 1080,
+      "present_mode": "IMMEDIATE"
+    },
+    {
+      "pair": 2,
+      "variant": "optimized",
+      "wall_seconds": 9.5313774,
+      "average_fps": 3297.82618785622,
+      "p99_frame_ms": 0.8317,
+      "checksum": 6280074470890071930,
+      "measured_frames": 29970,
+      "width": 1920,
+      "height": 1080,
+      "present_mode": "IMMEDIATE"
+    },
+    {
+      "pair": 2,
+      "variant": "baseline",
+      "wall_seconds": 12.3210758,
+      "average_fps": 2509.794626361362,
+      "p99_frame_ms": 0.856,
+      "checksum": 6280074470890071930,
+      "measured_frames": 29970,
+      "width": 1920,
+      "height": 1080,
+      "present_mode": "IMMEDIATE"
+    },
+    {
+      "pair": 3,
+      "variant": "baseline",
+      "wall_seconds": 10.7127283,
+      "average_fps": 2932.918602789288,
+      "p99_frame_ms": 0.7978,
+      "checksum": 6280074470890071930,
+      "measured_frames": 29970,
+      "width": 1920,
+      "height": 1080,
+      "present_mode": "IMMEDIATE"
+    },
+    {
+      "pair": 3,
+      "variant": "optimized",
+      "wall_seconds": 8.6038173,
+      "average_fps": 3644.157603724534,
+      "p99_frame_ms": 0.7105,
+      "checksum": 6280074470890071930,
+      "measured_frames": 29970,
+      "width": 1920,
+      "height": 1080,
+      "present_mode": "IMMEDIATE"
+    }
+  ],
+  "baseline_executable_sha256": "682E3CB003C7BCB400750D3A55A84FD6FD2A003B605CAA0045005986C6379B9A",
+  "optimized_executable_sha256": "36D21507EB8C3854552303E4119A9A0F2F4C6747057D1D141F0DE4AF93A7841E",
+  "baseline_png_sha256": "C207C0222B8031BCD1396DB0FFE5A62F861849AC9CED0FDEB2F470B767A39456",
+  "optimized_png_sha256": "C207C0222B8031BCD1396DB0FFE5A62F861849AC9CED0FDEB2F470B767A39456",
+  "decoded_pixel_comparison": {
+    "method": "Decode both PNGs with png 0.18 and compare each RGBA8 pixel",
+    "width": 1280,
+    "height": 720,
+    "decoded_bytes": 3686400,
+    "different_decoded_pixels": 0,
+    "equal": true
+  },
+  "local_capture_paths_redacted": true
+}

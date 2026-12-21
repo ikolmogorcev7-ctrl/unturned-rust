@@ -1,0 +1,199 @@
+{
+  "schema": 1,
+  "date": "2026-12-12",
+  "task": "CHAR-RIG001B2B1",
+  "status": "ACCEPTED_SOURCE_PAIR_SUBSTAGE",
+  "source_commit": "f98ee46532b4adf1223f9eb525333441d6fcd2bd882a1703601d5194789ddd68",
+  "source_tree": "a0efa3f156a12faf069b41bed40d7a127045499fda7f1e242556eaa96875d092",
+  "base": "b3adff19b86dd91468d451a2975d70b17693cc68a3af60e67eda6192923fb6df",
+  "problem": "Separately admitted rig and geometry offer no same-live snapshot handle to a future offline exporter.",
+  "result": "Import-only private-field CharacterSourcePair retains existing C012 geometry and the SourceRig projected from its own retained C010. Both getters return shared references. The existing sealed layout proof precedes C012 and is matched by the unchanged source projection.",
+  "no_second_character_import": true,
+  "no_geometry_clone": true,
+  "existing_layout_decoder_pins_and_limits_unchanged": true,
+  "dependency_versions_unchanged": true,
+  "no_production_assets_engine_edge_added": true,
+  "checks": {
+    "ordinary_passes": 1122,
+    "unique_names": 1001,
+    "reused_names": 121,
+    "ignored": 43,
+    "new_ordinary_tests": 0,
+    "new_original_ignored_test": 1,
+    "explicit_original_passes": 1,
+    "no_default_lib_passes": 149,
+    "fmt": "PASS including final --check",
+    "clippy": "PASS workspace/all-targets/locked/-Dwarnings",
+    "release": "PASS workspace/locked",
+    "exact_lead_ownership_files": 4,
+    "independent_code_review": "No open P1/P2; explicit GeometryError-to-String conversion fixed before checks"
+  },
+  "original": {
+    "accepted_c010": {
+      "bytes": 390961,
+      "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762"
+    },
+    "accepted_c012": {
+      "bytes": 41412,
+      "sha256": "e5fd94838273f3811b6e0d4d1814d89a483ce02149e9de72b2705f99d9d99bf5"
+    },
+    "all_four_source_hashes_unchanged": true,
+    "authored_binds": 32,
+    "authored_influence_pairs": 1680,
+    "bindings": 2,
+    "canonical_pretty_lf_baselines_equal": true,
+    "fresh_paired_reads": 2,
+    "full_identity_palette_joins_equal": true,
+    "geometry_attribute_index_influence_bits_repeat_equal": true,
+    "indices": 1830,
+    "meshes": 2,
+    "native_geometry_or_instance_constructed": false,
+    "nodes": 30,
+    "original_numeric_payloads_exported": false,
+    "pose_status": "SerializedDefaultsBeforeRuntime",
+    "runtime_frame": "NotCaptured",
+    "runtime_publication": false,
+    "source_geometry_payload_generation": "dc8294550dc5bfedc519f68276d9662fd5a428ed5a43c41ce524197c69cbe733",
+    "source_graph_generation": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+    "source_rig_content_generation": "2c5350c12f9d14d610332745cede9f8b2519395c605d9f98a052cad6a584641d",
+    "source_trs_bind_bits_immutable_and_repeat_equal": true,
+    "sources": [
+      {
+        "bytes": 64059360,
+        "path": "Unturned_Data/resources.assets",
+        "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428"
+      },
+      {
+        "bytes": 910192,
+        "path": "Unturned_Data/globalgamemanagers.assets",
+        "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed"
+      },
+      {
+        "bytes": 348012,
+        "path": "Unturned_Data/globalgamemanagers",
+        "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85"
+      },
+      {
+        "bytes": 117317144,
+        "path": "Bundles/core.masterbundle",
+        "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf"
+      }
+    ],
+    "task": "CHAR-RIG001B2B1",
+    "vertices": 652
+  },
+  "timing_scope": "Observed verification runtimes, not frame/throughput benchmark; other workers may build independently",
+  "compiler_seconds": {
+    "clippy": 43.61,
+    "original_compile": 53.41,
+    "original_test": 151.23,
+    "no_default_test": 11.25,
+    "release": 134
+  },
+  "wall_seconds": {
+    "fmt": 5.8069321,
+    "clippy": 43.9691551,
+    "original": 205.1380188,
+    "workspace": 254.6558871,
+    "no-default": 22.7953835,
+    "release": 135.2804046
+  },
+  "ci": {
+    "event": "push",
+    "run_id": 48897967539,
+    "head": "f98ee46532b4adf1223f9eb525333441d6fcd2bd882a1703601d5194789ddd68",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 150381337741,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      },
+      {
+        "id": 150381338206,
+        "name": "Rust / ubuntu-24.04",
+        "conclusion": "success"
+      },
+      {
+        "id": 150381338218,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 150381339429,
+        "name": "Task and path ownership",
+        "conclusion": "skipped"
+      }
+    ],
+    "push_ownership_note": "Ownership is PR-only; exact lead paths checked locally"
+  },
+  "bounds": {
+    "rig_nodes": 256,
+    "rig_bindings": 2,
+    "palette_entries_per_binding": 256,
+    "geometry": "Existing C012 source/decode/payload limits unchanged",
+    "pair_coexistence": "One existing C012 payload/legacy audit plus compact admitted source descriptor; no extra geometry clone, not an allocator/RSS bound",
+    "receipt_max_bytes": 65536,
+    "source_hash_buffer_bytes": 65536
+  },
+  "commands": [
+    ".\\tools\\dev.ps1 -Agent 1 -CargoArgs @('fmt','--all','--','--check')",
+    ".\\tools\\dev.ps1 -Agent 1 -CargoArgs @('clippy','--workspace','--all-targets','--locked','--','-D','warnings')",
+    ".\\tools\\dev.ps1 -Agent 1 -CargoArgs @('test','--workspace','--locked')",
+    ".\\tools\\dev.ps1 -Agent 1 -CargoArgs @('test','-p','native-assets','--no-default-features','--lib','--locked')",
+    ".\\tools\\dev.ps1 -Agent 1 -CargoArgs @('test','-p','native-assets','--test','original_character_pair','--locked','--','--ignored','--nocapture')",
+    ".\\tools\\dev.ps1 -Agent 1 -CargoArgs @('build','--release','--workspace','--locked')"
+  ],
+  "original_environment": {
+    "UNTURNED_ORIGINAL_ROOT": "D:\\SteamLibrary\\steamapps\\common\\Unturned",
+    "UNTURNED_C010_BASELINE_REPORT": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int010-character-root-v1.json",
+    "UNTURNED_C012_BASELINE_REPORT": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\int012-character-root-v1.json",
+    "UNTURNED_CHARACTER_PAIR_PREFIX": "rig-pair-b2b1-root",
+    "output_prefix_already_used": true,
+    "rerun_requires_fresh_prefix": true
+  },
+  "evidence": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-pair-b2b1-root.json",
+      "bytes": 1941,
+      "sha256": "4df4b84ebc83a07d8850d3c438c15ec64e37cb33f3e3343e85389b4b2eb8d510"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-pair-b2b1-fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-pair-b2b1-clippy.log",
+      "bytes": 218,
+      "sha256": "9af32082012a88fc679873bf8daabb714b02e4fbf39666e21e8d87742ccd8846"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-pair-b2b1-original.log",
+      "bytes": 846,
+      "sha256": "42b4bb0dc250c345d84b2548f017f009a061eb569c8791935d2e6172df9fd936"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-pair-b2b1-workspace.log",
+      "bytes": 133445,
+      "sha256": "b371df17dfe707431292c184ca94736097eb5d5823c6d3b7dd1d234bb1c43da4"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-pair-b2b1-no-default.log",
+      "bytes": 15757,
+      "sha256": "140040eb390e2e3f329e0c672cf8ce1a4f4368366aa0cbb6129f7d743d5a5e42"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-pair-b2b1-release.log",
+      "bytes": 208,
+      "sha256": "7e8f0179f7de248c3087da06b4fe0c841c2037928070fc3e22ce95915e347ca4"
+    }
+  ],
+  "not_run": [
+    "Local GPU/gameplay/audio replay: these paths unchanged",
+    "Original native PreparedSkin, cache, loader, renderer frame, clip evaluation or draw",
+    "Physical noncoherent or driver-fault execution",
+    "New Desktop publication or 60FPS proof"
+  ],
+  "next": "Integrate ready C013/PR27 and G014/PR26 after combined root checks, then a distinct bounded neutral cache/normal-client bridge. B2 remains open."
+}

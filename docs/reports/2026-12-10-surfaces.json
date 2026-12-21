@@ -1,0 +1,889 @@
+{
+  "report_schema": 1,
+  "date": "2026-12-10",
+  "implementation_commit": "cd479e8f04910e57eeb2db65f46d7659bd2b27de967b296c9f44820f2e68af2e",
+  "ci": {
+    "run_id": 48465936544,
+    "head_sha": "cd479e8f04910e57eeb2db65f46d7659bd2b27de967b296c9f44820f2e68af2e",
+    "status": "success",
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48465936544",
+    "jobs": [
+      {
+        "id": 148877850301,
+        "name": "Rust / windows-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 148877850566,
+        "name": "Rust / ubuntu-latest",
+        "conclusion": "success"
+      },
+      {
+        "id": 148877850724,
+        "name": "Rust / MSRV 1.88",
+        "conclusion": "success"
+      }
+    ]
+  },
+  "local_checks": {
+    "ordinary_tests": 218,
+    "engine_tests": 105,
+    "assets_library_tests": 32,
+    "gpu_test_functions": 6,
+    "gpu_fixture_clients": 7,
+    "fmt": "pass",
+    "clippy": "pass",
+    "release": "pass",
+    "desktop_frames": 3,
+    "desktop_exit_code": 0,
+    "gpu_validation_errors": 0,
+    "gpu_tests_log_sha256": "61b76497ce71987b9ce79ccf75a8e56420f33436d8a0e4c19f075b38c0cbfdff"
+  },
+  "source_and_physics": {
+    "report_schema": 1,
+    "stage": "Original surface diagnosis, authored normals import, independent final105 physics",
+    "geometry_equivalence": {
+      "baseline_cache_sha256": "ab1cd022121f6c152ad8652908df000683af3cdf371940e5bf829d61e3964a1c",
+      "new_cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+      "vertices": 98658,
+      "instances": 47,
+      "box_colliders": 23,
+      "triangle_colliders": 1664,
+      "ladders": 10,
+      "all_non_color_fields_equal": true,
+      "f32_geometry": {
+        "positions": {
+          "f32_sha256_before": "30da2706d8e584f7ef45dcc757fd5448ed641c4bf5fe29f7ae3fa0d22997ca2b",
+          "f32_sha256_after": "30da2706d8e584f7ef45dcc757fd5448ed641c4bf5fe29f7ae3fa0d22997ca2b",
+          "bitwise_equal": true
+        },
+        "uv": {
+          "f32_sha256_before": "d808589b13131754c521b53bee1fd4c8212b9d8cac317192d9bfc7811d51bbc6",
+          "f32_sha256_after": "d808589b13131754c521b53bee1fd4c8212b9d8cac317192d9bfc7811d51bbc6",
+          "bitwise_equal": true
+        },
+        "height_samples": {
+          "f32_sha256_before": "1b09c172285d229be6fc3167f9b61b98c2414fe132f45540ea7f16e501090d75",
+          "f32_sha256_after": "1b09c172285d229be6fc3167f9b61b98c2414fe132f45540ea7f16e501090d75",
+          "bitwise_equal": true
+        },
+        "box_colliders": {
+          "f32_sha256_before": "f75c5862c761fc564a821932bab1c7e877e79cd9aa8f3f5fc716dbac82368ca5",
+          "f32_sha256_after": "f75c5862c761fc564a821932bab1c7e877e79cd9aa8f3f5fc716dbac82368ca5",
+          "bitwise_equal": true
+        },
+        "triangle_colliders": {
+          "f32_sha256_before": "6aaf437dc25635d8422b5e979c67f813ab0482c88ecd3b70b5fd07c2f4db436d",
+          "f32_sha256_after": "6aaf437dc25635d8422b5e979c67f813ab0482c88ecd3b70b5fd07c2f4db436d",
+          "bitwise_equal": true
+        }
+      },
+      "changed_color_vertices": 17837,
+      "changed_tank_color_vertices": 387,
+      "changed_terrain_color_vertices": 0,
+      "maximum_color_component_delta": 0.06047119999999995,
+      "changed_vertices_by_instance": {
+        "original/Tutorial/6": 36,
+        "original/Tutorial/7": 78,
+        "original/Tutorial/8": 78,
+        "original/Tutorial/9": 78,
+        "original/Tutorial/10": 21,
+        "original/Tutorial/11": 36,
+        "original/Tutorial/12": 42,
+        "original/Tutorial/13": 57,
+        "original/Tutorial/14": 57,
+        "original/Tutorial/15": 66,
+        "original/Tutorial/16": 39,
+        "original/Tutorial/17": 12,
+        "original/Tutorial/18": 15242,
+        "original/Tutorial/19": 78,
+        "original/Tutorial/20": 78,
+        "original/Tutorial/21": 84,
+        "original/Tutorial/22": 90,
+        "original/Tutorial/23": 90,
+        "original/Tutorial/24": 90,
+        "original/Tutorial/25": 30,
+        "original/Tutorial/26": 30,
+        "original/Tutorial/27": 48,
+        "original/Tutorial/28": 42,
+        "original/Tutorial/29": 48,
+        "original/Tutorial/30": 48,
+        "original/Tutorial/31": 36,
+        "original/Tutorial/32": 30,
+        "original/Tutorial/33": 90,
+        "original/Tutorial/34": 42,
+        "original/Tutorial/35": 42,
+        "original/Tutorial/36": 42,
+        "original/Tutorial/37": 30,
+        "original/Tutorial/38": 42,
+        "original/Tutorial/39": 42,
+        "original/Tutorial/40": 48,
+        "original/Tutorial/41": 42,
+        "original/Tutorial/42": 42,
+        "original/Tutorial/43": 42,
+        "original/Tutorial/44": 36,
+        "original/Tutorial/45": 36,
+        "original/Tutorial/46": 48,
+        "original/Tutorial/47": 42,
+        "original/Tutorial/48": 192,
+        "original/Tutorial/49": 30,
+        "original/Tutorial/50": 42,
+        "original/Tutorial/51": 195,
+        "original/Tutorial/56": 48
+      },
+      "normal_fallback_diagnostics": []
+    },
+    "asset_checks": {
+      "cache_schema_change": false,
+      "clippy_assets_all_targets": "PASS -D warnings",
+      "normal_math_tests": "Analytical hierarchy shear/translation invariant, nonuniform placement+rotation+Z reflection, negative determinant/small scale, missing-normal fallback/malformed-normal rejection",
+      "runtime_vertex_layout_change": false,
+      "tests_passed": 32
+    },
+    "source_materials": [
+      {
+        "asset": "Camera_0",
+        "materials": [
+          {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "indices": 132,
+            "material": "Material",
+            "node": "Alive/Model_0",
+            "shader": "Standard (Specular setup) (Decalable)",
+            "texture": "2022.3.62f3:0:-5590812486399732021"
+          }
+        ]
+      },
+      {
+        "asset": "Ladder_Wood_0",
+        "materials": [
+          {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "indices": 288,
+            "material": "Material",
+            "node": "Model_0/Model_0",
+            "shader": "Standard (Specular setup) (Decalable)",
+            "texture": "2022.3.62f3:0:5090476216738254771"
+          }
+        ]
+      },
+      {
+        "asset": "Poster_0",
+        "materials": [
+          {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "indices": 30,
+            "material": "Material",
+            "node": "Alive/Model_0",
+            "shader": "Standard (Specular setup) (Decalable)",
+            "texture": "2022.3.62f3:0:8947046734138787603"
+          }
+        ]
+      },
+      {
+        "asset": "Table_Wood_0",
+        "materials": [
+          {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "indices": 156,
+            "material": "Material",
+            "node": "Object/Model_0",
+            "shader": "Standard (Specular setup) (Decalable)",
+            "texture": "2022.3.62f3:0:5761292496827938831"
+          }
+        ]
+      },
+      {
+        "asset": "Tank_Fuel_0",
+        "materials": [
+          {
+            "color": [
+              0.75,
+              0.75,
+              0.75,
+              1.0
+            ],
+            "indices": 420,
+            "material": "Material",
+            "node": "Model_0/Model_0",
+            "shader": "Standard (Decalable)",
+            "texture": null
+          }
+        ]
+      },
+      {
+        "asset": "Tutorial_0",
+        "materials": [
+          {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "indices": 21396,
+            "material": "Material_Black",
+            "node": "Object/Model_0",
+            "shader": "Standard (Specular setup) (Decalable)",
+            "texture": "2022.3.62f3:0:-7066239200931607735"
+          },
+          {
+            "color": [
+              1.0,
+              1.0,
+              1.0,
+              1.0
+            ],
+            "indices": 44268,
+            "material": "Material_Orange",
+            "node": "Object/Model_0",
+            "shader": "Standard (Specular setup) (Decalable)",
+            "texture": "2022.3.62f3:0:3613851555227640913"
+          }
+        ]
+      }
+    ],
+    "source_culling": {
+      "each_pass_cull_value": 2,
+      "state_is_fixed_not_material_property": true,
+      "meaning": "Back",
+      "each_shader_passes": 7,
+      "shader_names": [
+        "Standard (Specular setup) (Decalable)",
+        "Standard (Decalable)"
+      ]
+    },
+    "source_normals": [
+      {
+        "path_id": -2351621448050642326,
+        "name": "Model_0",
+        "vertices": 19503,
+        "normal_count": 19503,
+        "submesh_triangles": [
+          7132,
+          14756
+        ],
+        "normal_face_dots": {
+          "below_abs_99": 0,
+          "max": 1.0,
+          "median": 1.0,
+          "min": 1.0,
+          "values": 65664
+        }
+      },
+      {
+        "path_id": 2199407368870217526,
+        "name": "Model_0",
+        "vertices": 238,
+        "normal_count": 238,
+        "submesh_triangles": [
+          140
+        ],
+        "normal_face_dots": {
+          "below_abs_99": 216,
+          "max": 1.0,
+          "median": 0.9825202822685242,
+          "min": 0.9493197202682495,
+          "values": 420
+        }
+      },
+      {
+        "path_id": -3478281161517525732,
+        "name": "Model_1",
+        "vertices": 136,
+        "normal_count": 136,
+        "submesh_triangles": [
+          76
+        ],
+        "normal_face_dots": {
+          "below_abs_99": 108,
+          "max": 1.0,
+          "median": 1.0,
+          "min": 0.9258193969726562,
+          "values": 228
+        }
+      }
+    ],
+    "terrain_intrusion": {
+      "original_floor_y": 17.825340270996094,
+      "repro_intrusion_metres": 0.90928,
+      "cache_collider_floor_triangle": 590,
+      "native_point": [
+        24.6,
+        17.9,
+        10.7
+      ],
+      "original_prefab_collider_triangle": 414,
+      "repro_terrain_y": 18.73462,
+      "repro_floor_y": 17.82534,
+      "interpretation": "Grey sheets belong to original Landscape, not malformed Tutorial mesh, a missing texture, or a duplicate LOD. Original runtime terrain visibility parity remains a separate source-audit question.",
+      "original_prefab_floor_triangle": 1730,
+      "cache_render_floor_triangle": 10588,
+      "prefab_monobehaviours": 0,
+      "material": "Material_Black",
+      "heightfield_center_y": 17.7549325,
+      "f32_height_mismatches": 0,
+      "terrain_above_floor_points": 14,
+      "nearest_original_height_nodes_checked": 36,
+      "room_grid_points_with_original_floor": 34,
+      "owner": "original/Tutorial/18 Tutorial_0",
+      "repro_point_xz": [
+        20,
+        12
+      ],
+      "prefab_gameobjects": 1
+    },
+    "seam": {
+      "near_radius_metres": 5,
+      "coplanar_overlapping_pairs_near_point": 0,
+      "native_point": [
+        4.9,
+        37.7,
+        -4.3
+      ],
+      "tutorial_render_triangles": 21888,
+      "exact_duplicate_triangles": 0,
+      "interpretation": "Visible distant gridline stair-steps are consistent with minification aliasing; duplicate-face z-fighting is not established. Original Back culling differs from previous native NONE."
+    },
+    "tank_source_physics": {
+      "original_collider_triangle": 33,
+      "box_index": 21,
+      "material_color": [
+        0.75,
+        0.75,
+        0.75,
+        1
+      ],
+      "box_enabled": true,
+      "box_layer_overrides": 0,
+      "box_is_trigger": false,
+      "main_texture_present": false,
+      "mesh_layer": 15,
+      "owner": "original/Tutorial/48 Tank_Fuel_0",
+      "collider_triangles": 76,
+      "cached_triangle": 1389,
+      "box_node": "Object/Block",
+      "maximum_transformed_component_error_metres": 4.76837158203125E-07,
+      "box_layer": 21,
+      "render_triangles": 140
+    },
+    "physics": {
+      "exact3058_inputs": true,
+      "cache_sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771",
+      "canonical": {
+        "first_block_during_jump_tick": 40,
+        "full_forward_progress_resumed_tick": 43,
+        "maximum_zero_motion_run_ticks": 0,
+        "maximum_script_stall_run_ticks_before_mount": 0,
+        "lost_commanded_distance_before_mount": 0.0981673002243042,
+        "strict_overlaps": 0,
+        "final": [
+          -1.9441454410552979,
+          35.012847900390625,
+          11.831541061401367
+        ]
+      },
+      "expanded3058": {
+        "cases": 3058,
+        "center_landings": 3058,
+        "contact_to_mount_ticks": {
+          "max": 20,
+          "median": 19,
+          "min": 3,
+          "p99": 20
+        },
+        "edge_landings": 3058,
+        "max_reachable_zero_run_ticks": {
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "p99": 0
+        },
+        "max_script_threshold_stall_run_ticks": {
+          "max": 8,
+          "median": 8,
+          "min": 0,
+          "p99": 8
+        },
+        "max_zero_run_ticks": {
+          "max": 7,
+          "median": 7,
+          "min": 0,
+          "p99": 7
+        },
+        "reachable_zero_ticks_total": 0,
+        "script_threshold_stall_ticks_total": 16692,
+        "strict_overlaps": 0
+      },
+      "tank_idle": {
+        "case": "Original Tank_Fuel_0 instance48 steep wall, idle with no movement/jump commands",
+        "ticks": 120,
+        "start": [
+          3.0,
+          35.61979675292969,
+          -0.5699999928474426
+        ],
+        "first_grounded_tick": 20,
+        "strict_capsule_overlaps": 0,
+        "maximum_upward_displacement": 0.0,
+        "maximum_airborne_stationary_ticks": 0,
+        "final": [
+          2.987166166305542,
+          33.82535171508789,
+          -0.5270035266876221
+        ],
+        "final_grounded": true
+      },
+      "ladder_regressions": [
+        {
+          "instance": "original/Tutorial/7",
+          "ticks": 400,
+          "attach_ticks": [
+            0
+          ],
+          "exit_ticks": [
+            141
+          ],
+          "climb_ticks": 141,
+          "progress_after_exit_metres": 6.973725140094757,
+          "strict_capsule_overlaps": 0,
+          "final_grounded": true
+        },
+        {
+          "instance": "original/Tutorial/8",
+          "ticks": 400,
+          "attach_ticks": [
+            0,
+            139
+          ],
+          "exit_ticks": [
+            319
+          ],
+          "climb_ticks": 319,
+          "progress_after_exit_metres": 5.99996417760849,
+          "strict_capsule_overlaps": 0,
+          "final_grounded": true
+        }
+      ],
+      "engine_snapshot_manifest": "surface-fixes-engine-source-manifest.json",
+      "exact726_inputs": true,
+      "matrix726": {
+        "cases": 726,
+        "center_landings": 726,
+        "contact_to_mount_ticks": {
+          "max": 20,
+          "median": 19,
+          "min": 3,
+          "p99": 20
+        },
+        "edge_landings": 726,
+        "max_reachable_zero_run_ticks": {
+          "max": 0,
+          "median": 0,
+          "min": 0,
+          "p99": 0
+        },
+        "max_script_threshold_stall_run_ticks": {
+          "max": 8,
+          "median": 8,
+          "min": 0,
+          "p99": 8
+        },
+        "max_zero_run_ticks": {
+          "max": 7,
+          "median": 7,
+          "min": 0,
+          "p99": 7
+        },
+        "reachable_zero_ticks_total": 0,
+        "script_threshold_stall_ticks_total": 3960,
+        "strict_overlaps": 0
+      }
+    },
+    "immutable_executables": [
+      {
+        "file": "surface-fixes-table-qa.exe",
+        "sha256": "9d8c5ee25cef2354b0fd87a0551ef60512851ea4844724716003feb1273d128b"
+      },
+      {
+        "file": "surface-fixes-ladder-qa.exe",
+        "sha256": "eaad58a986549bf9e361ce1b15b57945d5597adeb3366e5687bc1d38004ae1bb"
+      },
+      {
+        "file": "surface-fixes-tank-qa.exe",
+        "sha256": "caae0abc86e9954c1e69b3a34d4317fd93284287c83dea265d7143b2a707625d"
+      }
+    ],
+    "limitations": [
+      "GPU runs are performed by the parent agent; this report claims only independent CPU/source checks.",
+      "Authored vertex normals improve the current baked-light preview; original specular/decal/normal-map lighting parity is not claimed.",
+      "Source terrain heights are preserved; their intrusion is not hidden by flattening or deleting the Landscape."
+    ],
+    "report_hashes": {
+      "ladder": "4ec627c66d1c3829306ef5e21d6a19562c3a26f5e3c275dbc97a2463845e519a",
+      "tank": "81e282a456ddb6945be8cdaeb0c538ec0fcc87afc76631e135f0bd72be13638c",
+      "table": "2503285d9f408712da40d44f481fb3f1d82e119bab7e51fea68e6c83024794c1"
+    }
+  },
+  "terrain_support_benchmark": {
+    "allocations": 0,
+    "cases": [
+      {
+        "case": "original_room",
+        "max_us": 1.1017199999999998,
+        "median_us": 0.966925,
+        "min_us": 0.9641,
+        "queries": 140000,
+        "support": 17.777732849121094
+      },
+      {
+        "case": "flat_grid_intersection",
+        "max_us": 1.7197349999999998,
+        "median_us": 1.68085,
+        "min_us": 1.6781399999999997,
+        "queries": 140000,
+        "support": 0.0
+      },
+      {
+        "case": "minimum_spacing_sloped",
+        "max_us": 8.338005,
+        "median_us": 8.304225,
+        "min_us": 8.24079,
+        "queries": 140000,
+        "support": 0.7278311848640442
+      }
+    ],
+    "reallocations": 0,
+    "scope": "Release CPU query only, not FPS; same existing cache and no BVH/query allocation"
+  },
+  "sampling": {
+    "fixture_sha256": "ce6cf484edc0af10aef114152079e19ef8994569912bcec7eb80f4461f2d4597",
+    "predicates": {
+      "red": "R>200,G<40,B<40; at least1% of image",
+      "blue": "B>200,R<40,G<40; expect0",
+      "neutral": "abs(R-G)<=4 and abs(G-B)<=4; at least0.2% of image",
+      "near_srgb188": "each RGB component175..201; at least95% of neutral pixels",
+      "alpha": "255 for all pixels"
+    },
+    "captures": {
+      "before": {
+        "capture_sha256": "710b3016965c7a87bf38b3657503b6543a45c340d9422520e788f3d1342a323a",
+        "neutral_checker_pixels": 4065,
+        "near_srgb188_pixels": 1598,
+        "near_srgb188_fraction": 0.3931119311193112,
+        "blue_reverse_face_pixels": 951,
+        "combined_pixels_pass": false,
+        "validation_errors": 0,
+        "camera_position": [
+          0.0,
+          6.75,
+          10.0
+        ]
+      },
+      "after": {
+        "capture_sha256": "7146cde79e594057e0c1cec9648a25a35815ac546e3e4456b77a81417525dc47",
+        "neutral_checker_pixels": 4112,
+        "near_srgb188_pixels": 4112,
+        "near_srgb188_fraction": 1.0,
+        "blue_reverse_face_pixels": 0,
+        "combined_pixels_pass": true,
+        "validation_errors": 0,
+        "camera_position": [
+          0.0,
+          6.75,
+          10.0
+        ]
+      }
+    },
+    "limits": [
+      "Static screenshots do not measure temporal shimmer or motion stability.",
+      "The40-frame captures do not establish an FPS improvement.",
+      "Texture upload bytes are logical mip data, excluding Vulkan allocation alignment.",
+      "The original seam captures also include imported-normal and terrain-support changes, so whole-image differences cannot isolate filtering."
+    ]
+  },
+  "original_tutorial_vulkan": [
+    {
+      "route": "table",
+      "report_sha256": "0bc9ef899af6f10d6116c284fcb98e8f67d4ebe223500dc1b8f15777f0b24d7a",
+      "presented_frames": 110,
+      "player_ticks": 110,
+      "position": [
+        -1.9441454,
+        35.012848,
+        11.831541
+      ],
+      "grounded": true,
+      "stance": "stand",
+      "climb_ticks": 0,
+      "maximum_horizontal_stall_ticks": 0,
+      "validation_errors": 0,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "texture_upload": {
+        "side": 512,
+        "layers": 7,
+        "mip_levels": 10,
+        "upload_bytes": 9786700,
+        "anisotropy": 8.0
+      },
+      "cull_mode": "BACK",
+      "swapchain_builds": 3
+    },
+    {
+      "route": "ladder7",
+      "report_sha256": "4c677d837ca488f202c02345473ef194d0a6f8d704596bf1339ea284e8b9ad3e",
+      "presented_frames": 240,
+      "player_ticks": 240,
+      "position": [
+        2.1730871,
+        33.82535,
+        10.8068695
+      ],
+      "grounded": true,
+      "stance": "stand",
+      "climb_ticks": 141,
+      "maximum_horizontal_stall_ticks": 0,
+      "validation_errors": 0,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "texture_upload": {
+        "side": 512,
+        "layers": 7,
+        "mip_levels": 10,
+        "upload_bytes": 9786700,
+        "anisotropy": 8.0
+      },
+      "cull_mode": "BACK",
+      "swapchain_builds": 3
+    },
+    {
+      "route": "crouch",
+      "report_sha256": "792ba320a48a0583faaf1d6e71c436b60376277bb45982877a8d8974a161f6ae",
+      "presented_frames": 360,
+      "player_ticks": 360,
+      "position": [
+        8.999995,
+        33.82535,
+        -79.0
+      ],
+      "grounded": true,
+      "stance": "stand",
+      "climb_ticks": 0,
+      "maximum_horizontal_stall_ticks": 0,
+      "validation_errors": 0,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "texture_upload": {
+        "side": 512,
+        "layers": 7,
+        "mip_levels": 10,
+        "upload_bytes": 9786700,
+        "anisotropy": 8.0
+      },
+      "cull_mode": "BACK",
+      "swapchain_builds": 3
+    },
+    {
+      "route": "prone",
+      "report_sha256": "d06241f820df74e9ba92307a0a282bfb59c710bd6fe65efb7f42765baf97a8d7",
+      "presented_frames": 380,
+      "player_ticks": 380,
+      "position": [
+        -1.5142783,
+        33.82535,
+        14.578703
+      ],
+      "grounded": true,
+      "stance": "stand",
+      "climb_ticks": 0,
+      "maximum_horizontal_stall_ticks": 0,
+      "validation_errors": 0,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "texture_upload": {
+        "side": 512,
+        "layers": 7,
+        "mip_levels": 10,
+        "upload_bytes": 9786700,
+        "anisotropy": 8.0
+      },
+      "cull_mode": "BACK",
+      "swapchain_builds": 3
+    },
+    {
+      "route": "tank-idle",
+      "report_sha256": "811ab7469fa00df92dc1dc5aa74cfea767fc40d080173cc564391e227b1818bc",
+      "presented_frames": 120,
+      "player_ticks": 49,
+      "position": [
+        2.9871662,
+        33.82535,
+        -0.5270035
+      ],
+      "grounded": true,
+      "stance": "stand",
+      "climb_ticks": 0,
+      "maximum_horizontal_stall_ticks": null,
+      "validation_errors": 0,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "texture_upload": {
+        "side": 512,
+        "layers": 7,
+        "mip_levels": 10,
+        "upload_bytes": 9786700,
+        "anisotropy": 8.0
+      },
+      "cull_mode": "BACK",
+      "swapchain_builds": 2
+    },
+    {
+      "route": "room-idle",
+      "report_sha256": "520649287188d5d5f40a574c790323206d82a41f451ced913a53103278a6c02b",
+      "presented_frames": 120,
+      "player_ticks": 49,
+      "position": [
+        24.6,
+        17.82535,
+        10.7
+      ],
+      "grounded": true,
+      "stance": "stand",
+      "climb_ticks": 0,
+      "maximum_horizontal_stall_ticks": null,
+      "validation_errors": 0,
+      "mesh": {
+        "static_vertices": 98658,
+        "dynamic_vertices": 0,
+        "static_geometry_builds": 1,
+        "dynamic_geometry_builds": 0,
+        "uploaded_vertex_bytes": 3551688,
+        "static_uploads": 1,
+        "dynamic_uploads": 0
+      },
+      "texture_upload": {
+        "side": 512,
+        "layers": 7,
+        "mip_levels": 10,
+        "upload_bytes": 9786700,
+        "anisotropy": 8.0
+      },
+      "cull_mode": "BACK",
+      "swapchain_builds": 2
+    }
+  ],
+  "short_static_1080p_profile": {
+    "runs": {
+      "before": {
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "presented_frames": 720,
+        "width": 1920,
+        "height": 1080,
+        "present_mode": "FIFO",
+        "average_fps": 144.01904858553564,
+        "p99_frame_ms": 7.8466000000000005,
+        "average_gpu_ms": 0.3339577507246377,
+        "p99_gpu_ms": 0.349216,
+        "gpu_measured_frames": 690
+      },
+      "after": {
+        "gpu": "NVIDIA GeForce RTX 5060 Ti",
+        "presented_frames": 720,
+        "width": 1920,
+        "height": 1080,
+        "present_mode": "FIFO",
+        "average_fps": 143.59433177815814,
+        "p99_frame_ms": 8.3259,
+        "average_gpu_ms": 0.2910902724637681,
+        "p99_gpu_ms": 0.33776,
+        "gpu_measured_frames": 690
+      }
+    },
+    "limits": [
+      "One short sequential pair; combined normals/mips/AF/culling/depth changes, not isolated optimizations.",
+      "No validation or capture; FIFO144, 720frames, timestamp scope excludes acquire/present.",
+      "Frame p99 increased; no sustained speedup or weak-GPU FPS claim."
+    ]
+  },
+  "texture_mips": {
+    "side": 512,
+    "layers": 7,
+    "levels": 10,
+    "base_bytes": 7340032,
+    "upload_bytes": 9786700,
+    "additional_bytes": 2446668,
+    "startup_cpu_median_ms": 83.77,
+    "startup_cpu_samples": 15,
+    "startup_scope": "Mip layout, allocation and construction only; excludes decoding, scene validation and Vulkan upload",
+    "frame_mip_construction": false
+  },
+  "binaries": {
+    "client_sha256": "f5ae4d91a4a2c6562cb3eefa3497a082fa4276d794e2745884a2a1c6a92e5200",
+    "launcher_sha256": "dcd33434712ed516ede27cd72d49c7ced3efca84d8955b2d4bbdd73f980b4787",
+    "desktop_target_script_sha256": "8591826845957ff2ada25ce0e89a31831866b2f407a8bf16357723f2af692f4d",
+    "desktop_cache": "tutorial-surface-fixes-v1.native-scene.json"
+  },
+  "limitations": [
+    "Full original rendering/shader/normal-map parity remains pending.",
+    "Original runtime at the same screenshot pose was not compared; source geometry alone does not establish visual parity.",
+    "Full CCT/terrain CCD/Unity diagonal/friction/slide16/air-feedback remain pending.",
+    "No original meshes, textures, scene caches or original-content screenshots are committed; all artifacts remain on D.",
+    "60FPS1080p low on an unspecified old discrete GPU is not verified."
+  ]
+}

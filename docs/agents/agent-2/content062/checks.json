@@ -1,0 +1,171 @@
+{
+  "task": "CONTENT-062",
+  "branch": "codex/agent-2-content",
+  "base": "0d4bed9a753eaa2938282ec7aa5dd68a853da10aedd38368c65e1d96f1b8410a",
+  "previous_head": "9243f3d3fcb4074de8362adb68b6512eea05710328d752beeb02ac4a2c02d03c",
+  "environment_probe": "pass",
+  "scope": "local Inspect collider lookup and input reference",
+  "profile": {
+    "inventory": 183,
+    "excluded": [
+      66,
+      68,
+      69,
+      1930
+    ],
+    "inspect_variants": 2,
+    "inspect_nodes_each": 26,
+    "body_triggers_each": 6,
+    "worn_boxes": 2,
+    "stow_bindings": 3,
+    "unique_stow_roots": 2,
+    "default_attachment_prefabs_without_colliders": 3,
+    "source_prefabs": 254,
+    "source_nodes": 1286,
+    "source_shape_mismatches": 0,
+    "ground_matches": 179,
+    "active_item": 105,
+    "active_equipable": 74,
+    "unique_equipable": 73,
+    "shared_equipable_ids": [
+      471,
+      1431
+    ],
+    "child_boxes": 0
+  },
+  "selection": {
+    "distance_m": 8,
+    "mask": 9728,
+    "layers": [
+      9,
+      10,
+      13
+    ],
+    "queries_hit_triggers": true,
+    "nearest_only": true,
+    "can_13": {
+      "held_hit_m": 7.953518,
+      "ground_substitution_entry_m": 8.053518,
+      "ground_substitution_hit": false
+    }
+  },
+  "local_files": {
+    "attachments.json": {
+      "bytes": 3372,
+      "sha256": "ed8e1ab2aa70e49fb495cc1139a1cd2c065ba473dc54db21b5dfac00062be6b9"
+    },
+    "cases.json": {
+      "bytes": 11649,
+      "sha256": "5c2f0d8f81d4bc47cafe14404eca1ee6491ab8029d1594d2ab85a92b14e01178"
+    },
+    "independent.json": {
+      "bytes": 476,
+      "sha256": "9f5fd3d97f49fbdfa233d2932e78f478118c87b94771a1c008f91b96f981398b"
+    },
+    "inspect.json": {
+      "bytes": 101210,
+      "sha256": "830eb66284f868da0a9fd48e90a1fb4b82fdff631661c519f68cf82b296211b2"
+    },
+    "links.json": {
+      "bytes": 37128,
+      "sha256": "303bf22131eba7a8cf9ed0a25bc0fc0e3c4c295a1a97ed03f2c5b8c5e96317ac"
+    },
+    "sources.json": {
+      "bytes": 513767,
+      "sha256": "3a4eb392a09e41bfadcb7b4fd69296ea24ae8aa14ded28e16a9cc5c3f2aef2ac"
+    }
+  },
+  "validation": {
+    "files": 6,
+    "total_bytes": 667602,
+    "items": 179,
+    "ground_delta": [
+      13,
+      77,
+      78,
+      83,
+      84,
+      85,
+      86,
+      87,
+      1510,
+      1947
+    ],
+    "active_roots": 178,
+    "attached": 170,
+    "tracked": 73,
+    "hooks": {
+      "28": 16,
+      "29": 163
+    },
+    "overrides": 48,
+    "rays": 27,
+    "handed": 358,
+    "clicks": 21,
+    "layout": 4,
+    "source_checks": 148,
+    "sdk_files": 27,
+    "rejected": [
+      "schema",
+      "mask",
+      "distance",
+      "triggers",
+      "units",
+      "quaternion",
+      "left_inspect_scale",
+      "missing_body",
+      "missing_wear",
+      "missing_active",
+      "missing_stow",
+      "duplicate_body",
+      "duplicate_active",
+      "duplicate_wear",
+      "duplicate_stow",
+      "can_name",
+      "can_layer",
+      "can_tag",
+      "can_prefab",
+      "can_prefab_guid",
+      "can_guid",
+      "can_root_id",
+      "can_box_id",
+      "can_trigger",
+      "can_offset",
+      "can_scale",
+      "can_joint",
+      "can_rotation",
+      "can_center",
+      "can_size",
+      "can_root_tracks",
+      "can_use_parts_root",
+      "nan",
+      "zero_height",
+      "barricade",
+      "fake_track",
+      "rename_alias",
+      "stow_page",
+      "flip_hand",
+      "disable_trigger",
+      "skull_passthrough",
+      "wear_reflection",
+      "wear_z"
+    ]
+  },
+  "local_tools": {
+    "archive.py": "6e83d3ad2a87bc196583e2c655702af7b571797f64cca75ef3a1b3e6403de076",
+    "audit.py": "7b0b0b8ddca7721856855a6d5d54c81ac2b45d1bdb730968794d1b4fd21d60cb",
+    "independent.py": "fad9ba35b7d7d18d3e1bf75ab246a93a012f7793d606a494adcea588df5d54a9",
+    "normalize.py": "074234183cd3e502f17a4fef792c5f38e90702dfd4d818f38bf25c26d5035ae7",
+    "rules.py": "927ee5c3defac3c316ca7eb305113dcfea43981a0e3d623afeae68c80f5298c4",
+    "run.ps1": "aeca8248f8135aaf869ef4d7a252a4d41fb6afbaa41ef30da2b50c9748a2fcdd"
+  },
+  "fileset_count": 3,
+  "execution": {
+    "games": false,
+    "gpu": false,
+    "audio": false,
+    "source_writes": false,
+    "client_changes": false,
+    "live_checks": "lead review pending"
+  }
+}

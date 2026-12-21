@@ -1,0 +1,271 @@
+//! Visibility is a projection of actual drops. The scene owns coordinates
+//! and tests reach. This module owns instance state and the Nearby grid.
+//! U3 SDK c8f74c43, Managers/ItemManager.cs:362-389,
+//! UI/Player/PlayerDashboardInventoryUI.cs:1771-1785,2440-2533.
+use super::*;
+use std::collections::BTreeSet;
+
+impl Inventory {
+    pub(crate) fn pending_id(&self) -> ItemId {
+        self.next_id
+    }
+    pub(crate) fn instance_count(&self) -> usize {
+        self.items.len() + self.distant.len()
+    }
+    // A server has no UI grid. The sender retains only carried instances.
+    pub(crate) fn unproject_ground(&mut self) {
+        let page = self.nearby.page;
+        self.items.retain(|i| {
+            if i.place.is_some_and(|p| p.page == page) {
+                let previous = self.distant.insert(i.id, *i);
+                debug_assert!(previous.is_none());
+                false
+            } else {
+                true
+            }
+        })
+    }
+    pub(crate) fn lend_ground(&mut self, next: &mut Inventory) {
+        self.unproject_ground();
+        debug_assert!(next.distant.is_empty());
+        next.distant = std::mem::take(&mut self.distant);
+        next.next_id = self.next_id;
+    }
+
+    /// Create a genuine world instance. Visibility is decided later by
+    /// `refresh_nearby`. Administrative grants use the pristine path instead.
+    pub fn spawn_ground(
+        &mut self,
+        expected: u64,
+        kind: DefinitionId,
+        quality: u8,
+        fill_percent: u8,
+    ) -> Result<ItemId, Reject> {
+        let next = self.next_revision(expected)?;
+        if quality > 100 || fill_percent > 100 {
+            return Err(Reject::InvalidData);
+        }
+        let end = self.checked_end(kind, 1)?;
+        let id = self.next_id;
+        self.distant.insert(
+            id,
+            Item {
+                id,
+                kind,
+                quality,
+                water: WaterKind::Empty,
+                fill_percent,
+                place: Some(Place {
+                    page: self.nearby.page,
+                    cell: [0, 0],
+                    turn: 0,
+                }),
+            },
+        );
+        self.next_id = end;
+        self.revision = next;
+        Ok(id)
+    }
+
+    pub(super) fn is_ground(&self, item: &Item) -> bool {
+        item.place.is_some_and(|p| p.page == self.nearby.page)
+    }
+
+    /// Resolve a picked target without scanning distant items every frame.
+    pub fn ground_item(&self, id: ItemId) -> Option<Item> {
+        self.distant
+            .get(&id)
+            .copied()
+            .or_else(|| self.item(id).filter(|item| self.is_ground(item)))
+    }
+
+    /// Enumerate each drop once. Only visible entries returned by `items`
+    /// have assigned cells. Never derive world coordinates from the UI.
+    pub fn ground_items(&self) -> impl Iterator<Item = Item> + '_ {
+        self.items
+            .iter()
+            .filter(|item| self.is_ground(item))
+            .chain(self.distant.values())
+            .copied()
+    }
+
+    #[cfg(any(test, feature = "test-fixtures"))]
+    pub fn refresh_nearby(
+        &mut self,
+        mut visible: impl FnMut(ItemId) -> bool,
+    ) -> Result<bool, Reject> {
+        let ids = self
+            .ground_items()
+            .map(|item| item.id)
+            .filter(|id| visible(*id))
+            .collect();
+        self.project_ids(&ids, |_| {})
+    }
+
+    /// Check the previous projection and only the IDs supplied by the spatial
+    /// index. Keep occupied cells stable and place arrivals in ascending ID order.
+    pub(super) fn project_ids(
+        &mut self,
+        ids: &BTreeSet<ItemId>,
+        mut visit: impl FnMut(ItemId),
+    ) -> Result<bool, Reject> {
+        let leaving: BTreeSet<_> = self
+            .items
+            .iter()
+            .filter(|item| self.is_ground(item))
+            .map(|item| item.id)
+            .inspect(|id| visit(*id))
+            .filter(|id| !ids.contains(id))
+            .collect();
+        let mut arriving: Vec<_> = ids
+            .iter()
+            .inspect(|id| visit(**id))
+            .filter_map(|id| self.distant.get(id).copied())
+            // Width is fixed even for a scrolling grid. Keep oversize bodies
+            // in the world for direct pickup without blocking their neighbors.
+            .filter(|item| {
+                let [w, h] = self.definitions[&item.kind].size;
+                w.min(h) <= self.nearby.size[0]
+            })
+            .collect();
+        if leaving.is_empty() && arriving.is_empty() {
+            return Ok(false);
+        }
+        let next = self.next_revision(self.revision)?;
+        // Resolve every destination before moving any instance. A bounded
+        // profile can still run out of cells.
+        if !arriving.is_empty() {
+            let kept = self.items.iter().filter(|item| !leaving.contains(&item.id));
+            let mut slots = GroundSlots::new(self, kept);
+            for item in &mut arriving {
+                item.place = Some(slots.take(self.definitions[&item.kind])?);
+            }
+        }
+        self.items.retain(|item| {
+            if leaving.contains(&item.id) {
+                self.distant.insert(item.id, *item);
+                false
+            } else {
+                true
+            }
+        });
+        for item in arriving {
+            self.distant.remove(&item.id);
+            self.items.push(item);
+        }
+        self.revision = next;
+        // Count only completed projections. next_revision guarded both counters
+        // since projection_changes never exceeds revision.
+        self.projection_changes += 1;
+        Ok(true)
+    }
+
+    // Both automatic pickup actions choose a destination before removing
+    // the source. A valid world ray need not have an open Nearby view.
+    pub(super) fn pickup(&mut self, id: ItemId, index: Option<usize>) -> Result<(), Reject> {
+        let mut item = match index {
+            Some(i) => self.items[i],
+            None => *self.distant.get(&id).ok_or(Reject::UnknownItem)?,
+        };
+        if !self.is_ground(&item) {
+            return Err(Reject::InvalidData);
+        }
+        item.place = self.auto_place(item.kind)?;
+        if let Some(i) = index {
+            // Entry into a personal page is ordered by pickup, even if a
+            // proximity query projected this item into the list earlier.
+            // Replacement after consumption depends on this stable order.
+            self.items.remove(i);
+        } else {
+            self.distant.remove(&id);
+        }
+        self.items.push(item);
+        Ok(())
+    }
+}
+
+const _: () = assert!(MAX_SIDE <= u16::BITS);
+
+pub(super) struct GroundSlots {
+    grid: Grid,
+    // One bit per column, allocated only through the last occupied row.
+    rows: Vec<u16>,
+    // At most MAX_SIDE² shapes. Multiple definitions with the same shape
+    // start where the previous scan stopped, even in a mixed batch.
+    cursors: BTreeMap<Size, Cursor>,
+}
+
+#[derive(Default)]
+struct Cursor {
+    turn: u8,
+    row: u32,
+}
+
+fn mask(x: u32, width: u32) -> u16 {
+    (u16::MAX >> (u16::BITS - width)) << x
+}
+
+impl GroundSlots {
+    pub(super) fn new<'a>(inv: &Inventory, items: impl IntoIterator<Item = &'a Item>) -> Self {
+        let mut slots = Self {
+            grid: inv.nearby,
+            rows: Vec::new(),
+            cursors: BTreeMap::new(),
+        };
+        for item in items {
+            if let Some(p) = item.place
+                && p.page == slots.grid.page
+            {
+                let [w, h] = inv.definitions[&item.kind].footprint(p.turn);
+                slots.occupy(p.cell[1], h, mask(p.cell[0], w));
+            }
+        }
+        slots
+    }
+
+    fn occupy(&mut self, y: u32, h: u32, bits: u16) {
+        let end = (y + h) as usize;
+        if self.rows.len() < end {
+            self.rows.resize(end, 0);
+        }
+        for row in &mut self.rows[y as usize..end] {
+            *row |= bits;
+        }
+    }
+
+    pub(super) fn take(&mut self, def: Definition) -> Result<Place, Reject> {
+        let [cols, height] = self.grid.size;
+        let cursor = self.cursors.entry(def.size).or_default();
+        while cursor.turn <= u8::from(def.size[0] != def.size[1]) {
+            let [w, h] = def.footprint(cursor.turn);
+            if w <= cols && h <= height {
+                while cursor.row <= height - h {
+                    let y = cursor.row;
+                    let occupied = self
+                        .rows
+                        .iter()
+                        .skip(y as usize)
+                        .take(h as usize)
+                        .fold(0u16, |bits, row| bits | row);
+                    for x in 0..=cols - w {
+                        let bits = mask(x, w);
+                        if occupied & bits == 0 {
+                            let turn = cursor.turn;
+                            self.occupy(y, h, bits);
+                            return Ok(Place {
+                                page: self.grid.page,
+                                cell: [x, y],
+                                turn,
+                            });
+                        }
+                    }
+                    // No removals during a batch, so rejected rows stay full.
+                    cursor.row += 1;
+                }
+            }
+            cursor.row = 0;
+            cursor.turn += 1;
+        }
+        Err(Reject::Full)
+    }
+}

@@ -1,0 +1,19 @@
+{
+  "task": "GPU-015",
+  "source_head": "3e7a2ae6dc3636cf126d01c8070c4bd293055184b3a114c801f5e23c083eec05",
+  "hardware_tested_head": "28a5d5078d4dcdc845a2350e5349261518f959f77fba5071ba991685d5165c86",
+  "source_difference": "Only independent pre-GPU notes/helper; crates byte identical",
+  "run": 48928145558,
+  "job": 150483687157,
+  "actual_merge_checkout": "16d814541fffd5036677f4e65aa51bdb4621d12a5eadcf934011849d8af5246f",
+  "runtime_head": null,
+  "conclusion": "4/4 SUCCESS",
+  "software_log": {
+    "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-software-v1-full-job.log",
+    "sha256": "2a46befe2a946f66ea7510b3db0f440d12371804a145ba6cdeee980db1434470"
+  },
+  "hardware_log": {
+    "path": "D:\\UnturnedRust\\agents\\agent-3\\outputs\\gpu015-hardware-v1.log",
+    "sha256": "8e17eb61248f2583c0680741fdcd003b265a918e476c4d9d6058ba7450885538"
+  }
+}

@@ -1,0 +1,246 @@
+{
+  "schema": 1,
+  "date": "2026-12-11",
+  "task": "CHAR-RIG-001A",
+  "source_commit": "b325375d2256428efe762fe2fc93c3e7da7b199a0e11853b0255b5cca3c21bd6",
+  "source_tree": "d5f20d68dc75f1e90de96e3e47f4877cf183947d0fd2bf9280c94b5c36eb00cf",
+  "implementation": {
+    "public_API": "engine::rig: Affine/Skeleton/Pose/SkinBinding/SkinPalette/Influences/PreparedSkin/SkinOutput",
+    "coordinate_space": "NativeWorld column vectors; explicit from_cols/from_rows; XYZW T*R*S; C*M*C one native-Z reflection",
+    "world_pose": "Full affine matrices; iterative arbitrary-parent topology; unweighted ancestors/forests preserved",
+    "palette": "inverse(explicit renderer world)*bone world*bind; native node-frame convenience separately declared",
+    "vertices": "Position-only sum of weighted affine points, fixed influence order, no normalization/projective divide",
+    "ownership": "Immutable exact Skeleton/Binding Arc identity guards; mutable instance snapshots private",
+    "transactional": "Pose/palette/output compute into retained scratch and swap only on full success",
+    "data_layout": "Separate flat positions,indices,weights; no per-vertex object graph",
+    "parallel": "Explicit caller-owned Rayon pool;128vertex chunks; no global or per-character pool; no locks inside work",
+    "failure": "Minimum failing vertex index deterministic across serial and workers; previous output retained",
+    "max_nodes": 4096,
+    "max_palette": 256,
+    "max_vertices": 50000,
+    "max_influences": 4,
+    "weight_sum_tolerance": 0.0001,
+    "quaternion_squared_norm_tolerance": 0.0001,
+    "silent_normalization_or_identity_fallback": false,
+    "repeated_result_collection_allocation": false,
+    "scheduler_allocation_measurement": false
+  },
+  "independent_checks": {
+    "rig_integration_tests": 20,
+    "layout_unique_CPU_tests": 2,
+    "layout_module_entrypoints": 1,
+    "new_unique_tests": 22,
+    "new_invocations": 22,
+    "ordinary_invocations": 908,
+    "unique_names": 811,
+    "reused_module_invocations": 97,
+    "analytic_reference": "Authored hand/f64 noncommuting examples, no glam reference oracle",
+    "serial_workers": [
+      1,
+      2,
+      4,
+      8
+    ],
+    "vertex_fixture": 513,
+    "bit_identical": true,
+    "covered": [
+      "Nonidentity renderer/rig/bind space and common-instance cancellation",
+      "Parent-after-child/4096chain/unweighted ancestors/sibling hips",
+      "Reflection/negative scale/nonuniform scale/shear",
+      "Explicit Renderer frame distinct from Transform frame",
+      "Singular weighted blend remains valid for positions",
+      "Bad dimensions/cycles/indices/quaternion/weights/generations",
+      "Unavailable snapshots and partial failures",
+      "Deterministic minimum overflow index and recovery"
+    ],
+    "reviews": "Independent source/math production review and metadata helper review; no P1/P2"
+  },
+  "source_layout": {
+    "original_opt_in": "1 passed;48.33s test body; no numeric Mesh decoder",
+    "reference_source": {
+      "bytes": 117317144,
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf"
+    },
+    "source_unchanged": true,
+    "unity": "2022.3.62f3",
+    "serialized_version": 22,
+    "endianness": "little",
+    "platform": 19,
+    "class_id": 43,
+    "old_type_hash": "c18fd529f71dbfc0f9b3cdbfb98ea7cd",
+    "tree_nodes": 239,
+    "tree_fingerprint": "b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4",
+    "matrix_bytes": 64,
+    "named_float32_fields": 16,
+    "observed_order": "e00,e01,e02,e03,e10,e11,e12,e13,e20,e21,e22,e23,e30,e31,e32,e33",
+    "derived_storage": "row-major for this exact source context; arbitrary CoreFlatSerializedOrder is not automatically reinterpreted",
+    "receipt": {
+      "path": "D:\\UnturnedRust\\repo\\docs\\reports\\2026-12-11-rig-layout.json",
+      "bytes": 5500,
+      "sha256": "ecbc35eb4b214651ca21a3e50fb3fc3e2a03e01c54e20c4d5a8c721166d8c735"
+    },
+    "implementation_unchanged_since_original_opt_in": "rig_matrix_layout.rs identical between3a3ed30 and b325375",
+    "original_numeric_mesh_or_matrix_export": false
+  },
+  "validation": {
+    "fmt": "pass",
+    "clippy": "    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1m 42s",
+    "release_workspace": "    Finished `release` profile [optimized] target(s) in 2m 39s",
+    "no_default_assets_lib": "149 passed",
+    "policy": "52 cases passed",
+    "local_rustc": "1.99.1",
+    "CI_stable": "1.100.1",
+    "MSRV": "1.88",
+    "new_local_GPU_or_runtime_capture": false,
+    "performance_profile": false,
+    "scope": "CPU library and cfg(test) metadata proof; ordinary client does not yet invoke rig kernel"
+  },
+  "CI": {
+    "run_id": 48715685793,
+    "source_commit": "b325375d2256428efe762fe2fc93c3e7da7b199a0e11853b0255b5cca3c21bd6",
+    "conclusion": "4/4 success: task/path ownership, Windows, Ubuntu24.04/Vulkan, MSRV1.88",
+    "url": "https://github.com/ikolmogorcev7-ctrl/unturned-rust/actions/runs/48715685793"
+  },
+  "dependency_change": {
+    "reused": "Locked glam0.30.10 already used by client/assets, now engine direct dependency",
+    "new_dependency_versions": false,
+    "cargo_lock": {
+      "path": "D:\\UnturnedRust\\repo\\Cargo.lock",
+      "bytes": 75375,
+      "sha256": "c3ba97224e331f775d94719b1a4b32a3ebad5d820c70473ea90d7c5fbb0e4d12"
+    },
+    "graph_delta": "native-engine dependencies adds glam; no package/version upgrades"
+  },
+  "corrections": [
+    "Intermediatee87a0c4 invalid publish.workspace=false corrected inc5779ab; workspace publish=false preserved",
+    "CI3a3ed30 failed stable1.100 Clippy needless_range_loop, absent locally1.99; fixed iter_mut/enumerate inb325375 without waiver",
+    "First full local test run interrupted after discovering CI lint; incomplete tests not counted as passed"
+  ],
+  "preserved": {
+    "original_scene": {
+      "path": "D:\\UnturnedRust\\cache\\tutorial-surface-fixes-v1.native-scene.json",
+      "bytes": 38789304,
+      "sha256": "a7232e7e0946bf18a8ce8fcb681b855520acf2c176d0ec23c94a4b4a1074c771"
+    },
+    "bank": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\movement.native-audio.bank",
+      "bytes": 29183175,
+      "sha256": "61f850ce27eed7959367bc513943936c54dbf9f4c9b4b94bc2435b1a3d6590bf"
+    },
+    "collision": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\collision.native-surfaces.json",
+      "bytes": 61954,
+      "sha256": "996ca280ba709cb4e0367108876ffbccde507985d4f71ae75d3a5086b8e66367"
+    },
+    "effective": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\effective.native-surfaces.json",
+      "bytes": 26770,
+      "sha256": "5ed7e40cfa6ace1d836d669a910d3ac6bef5d6cbf5ce58b50db1836f5d827259"
+    },
+    "terrain": {
+      "path": "D:\\UnturnedRust\\cache\\movement-contacts-d4dad7e\\terrain.native-surfaces.json",
+      "bytes": 528764,
+      "sha256": "64522416b787f2e6be00b0b04f8c0978dd76d20d8eec7edd15782398afb55eb0"
+    },
+    "SDK_license": {
+      "path": "D:\\UnturnedRust\\repo\\LICENSE.txt",
+      "bytes": 6568,
+      "sha256": "122f386daa860e8f662c2aab3e692d3eab5d75dadfad313824b151c9478d0eb8"
+    },
+    "third_party_notices": {
+      "path": "D:\\UnturnedRust\\repo\\THIRDPARTYNOTICES.txt",
+      "bytes": 32179,
+      "sha256": "fe0c0131ebc7a5d1bb553222642054f5e973d03c948781020351e66791b8adcb"
+    },
+    "published_client": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\native-client.exe",
+      "bytes": 2710528,
+      "sha256": "e5aa7f901c05cd51048a59a348be5f304e248eadf45769d87e2868a5c5d0e2c4"
+    },
+    "published_launcher": {
+      "path": "D:\\UnturnedRust\\releases\\terrain-grid-262d75e\\native-launcher.exe",
+      "bytes": 758272,
+      "sha256": "a63f429a7a6bdfee1b13435d98d59212781f023973c8e078d3256e9b02347d8c"
+    },
+    "published_entrypoint": {
+      "path": "D:\\UnturnedRust\\play-tutorial.cmd",
+      "bytes": 842,
+      "sha256": "b209fb6c9b14ef92359b702622550399cd0474fa23d0a528d3531859afbbc402"
+    }
+  },
+  "artifacts": [
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-targeted-fixed.log",
+      "bytes": 1927,
+      "sha256": "ad070fdfe39464b5595c3c6e2ecc3a02816aa5087af7576bca3d5f61ef8688e1"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-layout-tests.log",
+      "bytes": 760,
+      "sha256": "1236e41ed3eddeab98f3f833c8c36cfe1cb6aa01175ffabbff21b9e99ca7d885"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-original-layout.log",
+      "bytes": 499,
+      "sha256": "a0225c51975b07f5229f06f49cbfaded50dada2922a3e604f9298e55a2c948f7"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-fmt.log",
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-clippy.log",
+      "bytes": 218,
+      "sha256": "2771cee4b85b48c8493dac2742d310a368fe4a07cb0cda8ea3826d9e24b1b0e8"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-tests.log",
+      "bytes": 104369,
+      "sha256": "5288bf7b45ac0c3de66068c283be2e2ca54dfaf973ef6ad25e5fa0667d4c87c3"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-no-default.log",
+      "bytes": 15684,
+      "sha256": "35f4803223a9a337ea59208ee3282f53c8b23ce8671e5acf60b9ac5284fb8564"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-release.log",
+      "bytes": 280,
+      "sha256": "198d4e92c94bffc4e7f696a3908b2d27e123f92c5f059cbe24681397af35e6bf"
+    },
+    {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig001-policy.log",
+      "bytes": 39,
+      "sha256": "93cc22a29aa5f36483fbbbafdb1c3aa6a2515289ccd27cf500588c5d6ba5578a"
+    }
+  ],
+  "boundaries": [
+    "Original renderer rootBone/Transform join belongs to CONTENT010",
+    "No original bind-pose identity deformation/golden claimed",
+    "No source audit data automatically converted to runtime rig",
+    "No clip curve evaluator, animation state machine or client/GPU skinning integration",
+    "Normal/tangent policy under nonuniform/blended singular transforms deferred",
+    "No full-game FPS/performance claim"
+  ],
+  "next": "Native rig asset adapter/generation/source binding after accepted CONTENT010; separate normal/tangent and clip evaluator contracts",
+  "default_pose_diagnostic": {
+    "scope": "Historical C009 default TRS only; descriptive residuals, not an original bind-pose acceptance test",
+    "path": "docs/reports/2026-12-11-rig-default-pose.json",
+    "bytes": 3632,
+    "sha256": "35c4a0f0e4ddfe5e34077c46273d249aca7598323d22f49ca36d4528300e84d4",
+    "default_TRS_proven_bind_pose": false,
+    "raw_bind_matrices_finite": 32,
+    "raw_affine_bottom_entries_exact": 128,
+    "max_f64_bind_inverse_residual": 2.220446049250313E-16,
+    "runtime_init_source": "docs/reports/2026-12-11-rig-init-source.md",
+    "fitted_correction_or_recomputed_binds": false,
+    "reproduction_script": {
+      "path": "D:\\UnturnedRust\\agents\\agent-1\\outputs\\rig-default-pose-diagnostic.ps1",
+      "bytes": 10647,
+      "sha256": "d713f649bbbfc5b08bb2a8b3d36fdcc91af07d3a584e612e10e93154ace4daea"
+    }
+  },
+  "final_metadata_review": "Independent source/tree/test-accounting/artifact/preserved/dependency/diagnostic-boundary review PASS; no P1/P2 or fingerprint mismatch"
+}

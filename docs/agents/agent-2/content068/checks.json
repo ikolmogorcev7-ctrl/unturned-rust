@@ -1,0 +1,154 @@
+{
+  "task": "CONTENT-068",
+  "branch": "codex/agent-2-content",
+  "base": "321a2a59e56970ceba03b964d81f322ef42e6a0dc23d61987813456f24540629",
+  "previous_head": "e758cd24faa5bba7224b0466fbfcc7ad7b6212ec18d77889490414e06e56ece0",
+  "environment_probe": "pass",
+  "scope": "analysis_only",
+  "sources": [
+    "CONTENT-056",
+    "CONTENT-064",
+    "CONTENT-067"
+  ],
+  "reference": {
+    "viewport": [
+      1440,
+      810
+    ],
+    "scale": 1,
+    "definition": 14,
+    "quality": 100,
+    "coordinate_space": "top_left_client_xywh",
+    "frames": [
+      {
+        "release": [
+          465,
+          171
+        ],
+        "panel": [
+          220,
+          6,
+          490,
+          330
+        ]
+      },
+      {
+        "release": [
+          465,
+          175
+        ],
+        "panel": [
+          220,
+          10,
+          490,
+          330
+        ]
+      }
+    ]
+  },
+  "source_comparison": {
+    "editor": "2022.3.62f3",
+    "ugui": "1.0.0",
+    "tmp": "3.0.7",
+    "glyphs": 250,
+    "codepoints": 250,
+    "kerning_pairs": 104
+  },
+  "checks": {
+    "ids": 171,
+    "unique_guids": 171,
+    "geometry": {
+      "square": 137,
+      "wide": 21,
+      "tall": 13
+    },
+    "variants": 678,
+    "overflow": 132,
+    "scroll_ids": 61,
+    "reflow_variants": 16,
+    "reflow_ids": 7,
+    "multiline_names": 8,
+    "actions_5": 1,
+    "repair_ids": 16,
+    "scenes": 321,
+    "rects": 6273,
+    "different_panel_projections": 60,
+    "interactions": 102,
+    "bindings": 412,
+    "sources": 35,
+    "marks": 339,
+    "methods": 28,
+    "il_marks": 176,
+    "characters": 74,
+    "negative": 24,
+    "manual": 14,
+    "negative_cases": {
+      "window_border": "rejected",
+      "drag_threshold": "rejected",
+      "center_on_cell": "rejected",
+      "y_flip": "rejected",
+      "round": "rejected",
+      "auto_resize": "rejected",
+      "vertical": "rejected",
+      "wide": "rejected",
+      "false_equip": "rejected",
+      "nearby": "rejected",
+      "storage": "rejected",
+      "unassigned": "rejected",
+      "repair_at_max": "rejected",
+      "wrong_order": "rejected",
+      "scroll_reset": "rejected",
+      "viewport": "rejected",
+      "clip": "rejected",
+      "action_overflow": "rejected",
+      "scale": "rejected",
+      "extra_row": "rejected",
+      "reflow": "rejected",
+      "rarity": "rejected",
+      "name_fit": "rejected",
+      "guid": "rejected"
+    },
+    "byte_identical_builds": 3,
+    "recomputed_match": true,
+    "model_discrepancies": 0
+  },
+  "local_set": {
+    "catalog.json": {
+      "bytes": 428074,
+      "sha256": "330944c4964a6ad6bf2ed214b5bf1aea1323e824186afbd975283bf8fd12dc32"
+    },
+    "scenes.json": {
+      "bytes": 857504,
+      "sha256": "2085fe1d88eed5ce9ff410d6c0e414f32ea9067aa90f8f9a7649c80a81a5bb3c"
+    },
+    "input.json": {
+      "bytes": 5114,
+      "sha256": "26d9c61e32ecd58fbd2196131809b3581b38c1453ea927682b7b419368318fea"
+    },
+    "live.json": {
+      "bytes": 3360,
+      "sha256": "a2478cecd773887f0b34e5ec09bd231942bb747294201e5a0edc909d97823f8c"
+    },
+    "sources.json": {
+      "bytes": 66861,
+      "sha256": "b74c2f542fc6417a5df25ae7d94d989532078cbdfd535a51fb1e4e506fee6520"
+    },
+    "verification.json": {
+      "bytes": 1483,
+      "sha256": "f8d8f8ad5575d8d49b90a8a8f523af2d746d1cb531f39bd707bee924014cd2fe"
+    },
+    "sha256.json": {
+      "bytes": 642,
+      "sha256": "68c11d767ac4cb2c584e712fc12fea9b26cbc12b43ce4f066f4e50b329232e53"
+    },
+    "total_bytes": 1363038
+  },
+  "limits": [
+    "static SDK and managed metadata",
+    "no game, window, GPU or audio",
+    "default settings only",
+    "font metrics and clipping after layout, no pixel sampling",
+    "client comparison uses an eight-cell widest grid",
+    "actual release coordinates and repeated action scrolling require live comparison"
+  ]
+}

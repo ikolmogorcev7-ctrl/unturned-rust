@@ -1,0 +1,705 @@
+{
+  "task": "CONTENT-012",
+  "schema": 1,
+  "assigned_base": "5d737d4d5c8b2235036d9b1ad5caf7e64eef1fa3ae89ad8a5e8d2363fd1f7a25",
+  "tested_rust_head": "d629416e3651d533478903429e8554d2ef7121b3e84aed4c1612c17547a1bf79",
+  "scope": "Metadata only; immutable source numeric arrays remain in callable memory; no native/cache/runtime readiness",
+  "sources_verified_unchanged": true,
+  "sources": [
+    {
+      "path": "Unturned_Data/resources.assets",
+      "sha256": "3e3f9f8bba584cee3ca231e7ae03b8ee76356a143849e295d852273c36d1e428",
+      "bytes": 64059360
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers.assets",
+      "sha256": "a18c9b90400b6b6d9594052daa9ce6630f36dcfbf005c73afc104fd540ba31ed",
+      "bytes": 910192
+    },
+    {
+      "path": "Unturned_Data/globalgamemanagers",
+      "sha256": "2b78cacda8fb7639a942d6c3f533d53dd9f32697bb99e21aae0e0864e48d8b85",
+      "bytes": 348012
+    },
+    {
+      "path": "Bundles/core.masterbundle",
+      "sha256": "a3c7fc77448f7136f01fc0c9d996045a919436d308b57fef734988d3af7e58cf",
+      "bytes": 117317144
+    }
+  ],
+  "reader": {
+    "crate_version": "unity-rs-core=0.6.3",
+    "api": "mesh::read_mesh_geometry",
+    "vcs": "bc6e2a78f60d93d6e21b9445171fb431dff18c30",
+    "mesh_rs_bytes": 178891,
+    "mesh_rs_sha256": "987db172af25fcfefdcbe6aee49e539e088993372552447a8b50a60a087c3922",
+    "raw_and_exact_pin_guards_retained": true
+  },
+  "class43_layout_provenance": "Unity2022.3.62f3/typehashc18fd529f71dbfc0f9b3cdbfb98ea7cd; independently matched core.masterbundle Mesh TT fingerprint b6dd59db0636cce1bf62d56151fb50f3a2fc52c26c8788e6cbcd097f22e296f4",
+  "source_graph_fingerprint": "090ad801a1200d34f2a894bca09658f3e12b5f0ff206c581e6d1f0b34a577de0",
+  "payload_generation": "dc8294550dc5bfedc519f68276d9662fd5a428ed5a43c41ce524197c69cbe733",
+  "report": {
+    "files": [
+      "content-012-final-v1.json",
+      "content-012-final-v2.json"
+    ],
+    "bytes": 41412,
+    "sha256": "e5fd94838273f3811b6e0d4d1814d89a483ce02149e9de72b2705f99d9d99bf5",
+    "repeat_equal": true,
+    "full_bit_comparison": "PASS in Rust; no raw numeric dump"
+  },
+  "meshes": [
+    {
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3516",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "2c3228168a1cd934ff6fa3c30b044e3b8b3355259b5c046cc6129752a8be5bb6"
+      },
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1815",
+        "class_id": 43,
+        "object_bytes": 36360,
+        "object_sha256": "50498aa46cb0405891c3d509cb990057e27011801d13a449e7a2e2b21b465af4"
+      },
+      "layout": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 43,
+        "old_type_hash_hex": "c18fd529f71dbfc0f9b3cdbfb98ea7cd",
+        "object_byte_start": 5085048,
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "type_tree_enabled": false
+      },
+      "legacy_geometry_sha256": "3faab38385093b294c5ab72f574f27071969106599125c3245fa97d77a7d6c52",
+      "payload_fingerprint": "12fe2cd4a8a4f295e94c6a061853f0b284be8e7e2648dac01ed1217ff016a28e",
+      "vertex_count": 464,
+      "index_count": 1464,
+      "readability_raw": [
+        1,
+        0,
+        0
+      ],
+      "attributes": [
+        {
+          "channel": 0,
+          "source": {
+            "ordinal": 0,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 3,
+            "dimension": 3
+          },
+          "presence": "present",
+          "decoded_dimension": 3,
+          "scalar_values": 1392,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 1,
+          "source": {
+            "ordinal": 1,
+            "stream": 0,
+            "offset": 12,
+            "format": 0,
+            "dimension_raw": 3,
+            "dimension": 3
+          },
+          "presence": "present",
+          "decoded_dimension": 3,
+          "scalar_values": 1392,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 2,
+          "source": {
+            "ordinal": 2,
+            "stream": 0,
+            "offset": 24,
+            "format": 0,
+            "dimension_raw": 4,
+            "dimension": 4
+          },
+          "presence": "present",
+          "decoded_dimension": 4,
+          "scalar_values": 1856,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 3,
+          "source": {
+            "ordinal": 3,
+            "stream": 1,
+            "offset": 0,
+            "format": 2,
+            "dimension_raw": 4,
+            "dimension": 4
+          },
+          "presence": "present",
+          "decoded_dimension": 4,
+          "scalar_values": 1856,
+          "decoded_representation": "unorm8_decoded_f32_not_source_bytes"
+        },
+        {
+          "channel": 4,
+          "source": {
+            "ordinal": 4,
+            "stream": 1,
+            "offset": 4,
+            "format": 0,
+            "dimension_raw": 2,
+            "dimension": 2
+          },
+          "presence": "present",
+          "decoded_dimension": 2,
+          "scalar_values": 928,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 5,
+          "source": {
+            "ordinal": 5,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 6,
+          "source": {
+            "ordinal": 6,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 7,
+          "source": {
+            "ordinal": 7,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 8,
+          "source": {
+            "ordinal": 8,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 9,
+          "source": {
+            "ordinal": 9,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 10,
+          "source": {
+            "ordinal": 10,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 11,
+          "source": {
+            "ordinal": 11,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        }
+      ],
+      "attribute_diagnostics": {
+        "normals": {
+          "zero_length_records": 0,
+          "nonunit_records": 0,
+          "norm_squared_minimum": 1,
+          "norm_squared_maximum": 1
+        },
+        "tangent_xyz": {
+          "zero_length_records": 0,
+          "nonunit_records": 0,
+          "norm_squared_minimum": 0.999999945288977,
+          "norm_squared_maximum": 1.0000000595452327
+        },
+        "unusual_tangent_w_records": 0,
+        "squared_norm_warning_tolerance": 0.0001,
+        "normalization_applied": false
+      },
+      "influences": {
+        "status": "authored_components_verified_source_only",
+        "vertex_count": 464,
+        "dimension": 2,
+        "weight_scalar_count": 928,
+        "index_scalar_count": 928,
+        "numeric_bytes": 7424,
+        "excluded_padding_weight_count": 928,
+        "excluded_padding_index_count": 928,
+        "decoded_fixed4_transient_bytes": 14848,
+        "weight_sum_tolerance": 0.0001,
+        "minimum_weight_sum": 1,
+        "maximum_weight_sum": 1,
+        "maximum_sum_error": 0,
+        "duplicate_palette_slot_vertices": 131,
+        "weight_channel": {
+          "ordinal": 12,
+          "stream": 2,
+          "offset": 0,
+          "format": 0,
+          "dimension_raw": 2,
+          "dimension": 2
+        },
+        "index_channel": {
+          "ordinal": 13,
+          "stream": 2,
+          "offset": 8,
+          "format": 10,
+          "dimension_raw": 2,
+          "dimension": 2
+        },
+        "skin_stream": {
+          "ordinal": 2,
+          "offset": 24128,
+          "stride": 16
+        }
+      },
+      "sub_meshes": [
+        {
+          "ordinal": 0,
+          "source": {
+            "first_byte": 0,
+            "index_count": 1464,
+            "topology": 0,
+            "base_vertex": 0,
+            "first_vertex": 0,
+            "vertex_count": 464
+          },
+          "decoded_index_count": 1464,
+          "decoded_representation": "public_decoder_u32_unreordered"
+        }
+      ],
+      "retained_numeric_bytes": 43104
+    },
+    {
+      "renderer": {
+        "serialized_file": "resources.assets",
+        "path_id": "3506",
+        "class_id": 137,
+        "object_bytes": 392,
+        "object_sha256": "7564a382ca5114dd41f58a36f91e7d22278dbf63f829932490908bcc7591360f"
+      },
+      "mesh": {
+        "serialized_file": "resources.assets",
+        "path_id": "1818",
+        "class_id": 43,
+        "object_bytes": 18404,
+        "object_sha256": "95be07548f01a4725bc9fe44f9fd0c415668b9056802bb95f6ec72793ac78872"
+      },
+      "layout": {
+        "unity_version": "2022.3.62f3",
+        "serialized_version": 22,
+        "endianness": 0,
+        "target_platform": 19,
+        "class_id": 43,
+        "old_type_hash_hex": "c18fd529f71dbfc0f9b3cdbfb98ea7cd",
+        "object_byte_start": 5183264,
+        "is_stripped_type": false,
+        "script_type_index": -1,
+        "type_tree_enabled": false
+      },
+      "legacy_geometry_sha256": "ec752fb1d5639844e52ac94272ed5552de562347802f8abffc0601c43d2737dc",
+      "payload_fingerprint": "d7183d7bf1b8d04e1f3655eff07f7606d9a8e9fb5c4bae784bfbbe16d3aa43d2",
+      "vertex_count": 188,
+      "index_count": 366,
+      "readability_raw": [
+        1,
+        1,
+        1
+      ],
+      "attributes": [
+        {
+          "channel": 0,
+          "source": {
+            "ordinal": 0,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 3,
+            "dimension": 3
+          },
+          "presence": "present",
+          "decoded_dimension": 3,
+          "scalar_values": 564,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 1,
+          "source": {
+            "ordinal": 1,
+            "stream": 0,
+            "offset": 12,
+            "format": 0,
+            "dimension_raw": 3,
+            "dimension": 3
+          },
+          "presence": "present",
+          "decoded_dimension": 3,
+          "scalar_values": 564,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 2,
+          "source": {
+            "ordinal": 2,
+            "stream": 0,
+            "offset": 24,
+            "format": 0,
+            "dimension_raw": 4,
+            "dimension": 4
+          },
+          "presence": "present",
+          "decoded_dimension": 4,
+          "scalar_values": 752,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 3,
+          "source": {
+            "ordinal": 3,
+            "stream": 1,
+            "offset": 0,
+            "format": 2,
+            "dimension_raw": 4,
+            "dimension": 4
+          },
+          "presence": "present",
+          "decoded_dimension": 4,
+          "scalar_values": 752,
+          "decoded_representation": "unorm8_decoded_f32_not_source_bytes"
+        },
+        {
+          "channel": 4,
+          "source": {
+            "ordinal": 4,
+            "stream": 1,
+            "offset": 4,
+            "format": 0,
+            "dimension_raw": 2,
+            "dimension": 2
+          },
+          "presence": "present",
+          "decoded_dimension": 2,
+          "scalar_values": 376,
+          "decoded_representation": "source_float32"
+        },
+        {
+          "channel": 5,
+          "source": {
+            "ordinal": 5,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 6,
+          "source": {
+            "ordinal": 6,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 7,
+          "source": {
+            "ordinal": 7,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 8,
+          "source": {
+            "ordinal": 8,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 9,
+          "source": {
+            "ordinal": 9,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 10,
+          "source": {
+            "ordinal": 10,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        },
+        {
+          "channel": 11,
+          "source": {
+            "ordinal": 11,
+            "stream": 0,
+            "offset": 0,
+            "format": 0,
+            "dimension_raw": 0,
+            "dimension": 0
+          },
+          "presence": "declared_absent",
+          "decoded_dimension": null,
+          "scalar_values": 0,
+          "decoded_representation": null
+        }
+      ],
+      "attribute_diagnostics": {
+        "normals": {
+          "zero_length_records": 0,
+          "nonunit_records": 0,
+          "norm_squared_minimum": 1,
+          "norm_squared_maximum": 1
+        },
+        "tangent_xyz": {
+          "zero_length_records": 0,
+          "nonunit_records": 0,
+          "norm_squared_minimum": 0.9999999430750608,
+          "norm_squared_maximum": 1.00000005447207
+        },
+        "unusual_tangent_w_records": 0,
+        "squared_norm_warning_tolerance": 0.0001,
+        "normalization_applied": false
+      },
+      "influences": {
+        "status": "authored_components_verified_source_only",
+        "vertex_count": 188,
+        "dimension": 4,
+        "weight_scalar_count": 752,
+        "index_scalar_count": 752,
+        "numeric_bytes": 6016,
+        "excluded_padding_weight_count": 0,
+        "excluded_padding_index_count": 0,
+        "decoded_fixed4_transient_bytes": 6016,
+        "weight_sum_tolerance": 0.0001,
+        "minimum_weight_sum": 0.9999998863786459,
+        "maximum_weight_sum": 1.0000000686850399,
+        "maximum_sum_error": 1.1362135410308838e-7,
+        "duplicate_palette_slot_vertices": 182,
+        "weight_channel": {
+          "ordinal": 12,
+          "stream": 2,
+          "offset": 0,
+          "format": 0,
+          "dimension_raw": 4,
+          "dimension": 4
+        },
+        "index_channel": {
+          "ordinal": 13,
+          "stream": 2,
+          "offset": 16,
+          "format": 10,
+          "dimension_raw": 4,
+          "dimension": 4
+        },
+        "skin_stream": {
+          "ordinal": 2,
+          "offset": 9776,
+          "stride": 32
+        }
+      },
+      "sub_meshes": [
+        {
+          "ordinal": 0,
+          "source": {
+            "first_byte": 0,
+            "index_count": 366,
+            "topology": 0,
+            "base_vertex": 0,
+            "first_vertex": 0,
+            "vertex_count": 188
+          },
+          "decoded_index_count": 366,
+          "decoded_representation": "public_decoder_u32_unreordered"
+        }
+      ],
+      "retained_numeric_bytes": 19640
+    }
+  ],
+  "counters": {
+    "raw_capture_bytes": 54764,
+    "geometry_decoder_calls": 2,
+    "legacy_mesh_decoder_calls": 2,
+    "decoded_numeric_bytes": 77304,
+    "decoded_fixed4_skin_bytes": 20864,
+    "legacy_uv0_duplicate_bytes": 5216,
+    "resident_vertex_source_bytes": 47344,
+    "decoded_source_index_buffer_bytes": 7320,
+    "authored_influence_copy_bytes": 13440,
+    "retained_numeric_bytes": 62744,
+    "transferred_attribute_index_bytes": 49048,
+    "retained_identity_string_bytes": 902,
+    "retained_vertices": 652,
+    "retained_indices": 1830,
+    "retained_sub_meshes": 2,
+    "retained_bind_references": 32,
+    "retained_influence_pairs": 1680
+  },
+  "compatibility": {
+    "c008": {
+      "bytes": 307170,
+      "sha256": "fb40732b0ee7ae430a26100608036acd679bbee2f0fe3475c0e0a8b2cf52e47e"
+    },
+    "c009": {
+      "bytes": 352704,
+      "sha256": "d4d972009933ae26ceee7eecaaaebaa47bed67ded47cde705634bac841f15b4e"
+    },
+    "c010": {
+      "bytes": 390961,
+      "sha256": "7450b1d5f2ff90d26cb3bb1666090906e6e9abf28ff1da0c38933dde14777762"
+    },
+    "c011": {
+      "bytes": 239365,
+      "sha256": "610ade2c0e5767a565d51b0168797666bdbd09f3cdbc906c34a5551e11d6286f"
+    }
+  },
+  "checks": {
+    "workspace": {
+      "passed": 1094,
+      "failed": 0,
+      "ignored": 40
+    },
+    "new_geometry_tests": 46,
+    "ownership_cases": 117,
+    "original_repeat": "PASS two fresh imports; all payload bits/order equal; all four files unchanged",
+    "fmt": "PASS",
+    "clippy_workspace_all_targets": "PASS -D warnings",
+    "assets_no_default_lib": "PASS149",
+    "release_workspace": "PASS",
+    "independent_metadata_receipt": "PASS"
+  },
+  "limits": {
+    "meshes": 2,
+    "raw_bytes": 8388608,
+    "vertices": 100000,
+    "indices": 300000,
+    "sub_meshes": 64,
+    "bind_references": 512,
+    "numeric_bytes": 16777216,
+    "influence_pairs": 400000,
+    "string_bytes": 65536
+  },
+  "source_only_status": "Known pinned N2/N4 fully admitted; no PendingRawInfluences fallback used",
+  "limitations": [
+    "Source Unity mesh-local bits only; no reflection, UV flip, normalization, vertex reorder or native/runtime identity",
+    "UNorm8 colors are public-decoder normalized f32, not original color bytes; no gamma conversion",
+    "Only exact pinned resident Mesh1815/N2 and1818/N4 admitted; absent channels stay absent; decoded padding excluded",
+    "Authored bind matrices remain in unchanged legacy/SourceRig evidence; decoded temporary binds and bone hashes are dropped",
+    "Legacy C008/C009/C010/C011 meanings/limits/counters/blockers unchanged; new influence proof is separate",
+    "Source geometry admission is not B2 instance/frame/LOD/material/normal-tangent deformation, animation evaluator or original render parity",
+    "Numeric byte counters are logical array representation, not allocator/RSS or process peak; immutable FrozenSource and old C011 coexist"
+  ],
+  "dependency_proposal": "No new dependencies/upstream reader needed. Lead B2 joins full renderer/Mesh+graph/payload generations to SourceRig; explicitly converts source coords/UV/native frame then validates runtime instance/LOD/pose. Evaluator, materials, normals/tangent deformation and original rendering remain separate."
+}
