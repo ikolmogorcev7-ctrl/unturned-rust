@@ -19,6 +19,10 @@ enum Case {
     Reselect,
     OpenAfterPress,
     PressInMenu,
+    OpenAtReady,
+    OpenAfterReselect,
+    CancelAtReady,
+    MissThenOpen,
 }
 
 fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
@@ -51,15 +55,21 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
     p.initialize_ground(&player, world).unwrap();
     let press = match case {
         BeforeReady => 28,
-        AtReady => 29,
-        Miss | HoldThenOpen => 34,
-        Reselect => 42,
+        AtReady | OpenAtReady | CancelAtReady => 29,
+        Miss | HoldThenOpen | MissThenOpen => 34,
+        Reselect | OpenAfterReselect => 42,
         _ => 30,
     };
+    let release = match case {
+        Miss | HoldThenOpen | MissThenOpen if !short => 40,
+        _ if short => press,
+        _ => press + 1,
+    };
+    let reselect = matches!(case, Reselect | OpenAfterReselect);
     let mut starts = Vec::new();
     for tick in 1..=210 {
-        let upward =
-            (case == Miss && tick == press) || (case == HoldThenOpen && (34..=39).contains(&tick));
+        let upward = (matches!(case, Miss | MissThenOpen) && tick == press)
+            || (case == HoldThenOpen && (34..=39).contains(&tick));
         let mut cmd = Command {
             pitch: if upward { 4500 } else { -4500 },
             ..Default::default()
@@ -86,10 +96,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         if tick == press && mouse_first {
             p.button(button, true, &life);
         }
-        if tick == 2
-            || tick == 30 && matches!(case, Holster | Reselect)
-            || tick == 42 && case == Reselect
-        {
+        if tick == 2 || tick == 30 && (case == Holster || reselect) || tick == 42 && reselect {
             assert!(p.mode == Mode::Closed && p.select_key(Digit3));
             cmd.slot = Some(2);
         }
@@ -98,29 +105,26 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         }
         // A short offline click has two edges inside this tick. For the
         // host it is represented by a one-tick pulse, as on the wire.
-        if tick == press && short {
+        if tick == release {
             p.button(button, false, &life);
         }
-        if (tick == press
-            || matches!(case, Miss | HoldThenOpen) && !short && (press..=39).contains(&tick))
-            && case != PressInMenu
-        {
+        let gameplay_press = tick == press && !matches!(case, PressInMenu | CancelAtReady);
+        let held = tick > press && tick < release && p.mode == Mode::Closed;
+        if gameplay_press || held {
             cmd.primary = drinking;
             cmd.secondary = !drinking;
         }
-        if tick == press && case == OpenAfterPress {
+        if tick == press
+            && matches!(
+                case,
+                OpenAfterPress | OpenAtReady | OpenAfterReselect | CancelAtReady | MissThenOpen
+            )
+        {
             assert!(p.open_key(Tab));
             p.actor.buttons.release_latches();
-        }
-        if !short
-            && tick
-                == if matches!(case, Miss | HoldThenOpen) {
-                    40
-                } else {
-                    press + 1
-                }
-        {
-            p.button(button, false, &life);
+            if case == CancelAtReady {
+                p.actor.buttons.cancel();
+            }
         }
         p.commit_item_input(tick, life.alive(), &player, world);
         let remote = host.step(&sim, tick, cmd, &scene).unwrap();
@@ -164,9 +168,9 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         }
     }
     let expected = match case {
-        BeforeReady | Holster | PressInMenu => None,
+        BeforeReady | Holster | PressInMenu | CancelAtReady | MissThenOpen => None,
         Miss => (!short).then_some(39),
-        Reselect | HoldThenOpen => Some(44),
+        Reselect | OpenAfterReselect | HoldThenOpen => Some(44),
         _ => Some(34),
     };
     assert_eq!(
@@ -175,7 +179,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         "{case:?} {button:?}"
     );
     assert!(p.using.is_none());
-    if case == Miss && short {
+    if case == MissThenOpen || case == Miss && short {
         assert_eq!(p.state.item(1).unwrap().water, WaterKind::Empty);
     }
     if expected.is_some() {
@@ -245,4 +249,34 @@ fn only_a_continuing_hold_retries_a_miss_after_the_view_turns_to_water() {
         exercise(Case::Miss, Button::Secondary, true, short);
     }
     exercise(Case::HoldThenOpen, Button::Secondary, true, false);
+}
+
+#[test]
+fn opening_the_menu_after_a_ready_boundary_click_keeps_the_gameplay_press() {
+    for button in [Button::Primary, Button::Secondary] {
+        for short in [false, true] {
+            exercise(Case::OpenAtReady, button, true, short);
+        }
+    }
+}
+
+#[test]
+fn opening_the_menu_after_a_reselection_keeps_only_the_prior_click() {
+    for button in [Button::Primary, Button::Secondary] {
+        for short in [false, true] {
+            for first in [false, true] {
+                exercise(Case::OpenAfterReselect, button, first, short);
+            }
+        }
+    }
+}
+
+#[test]
+fn focus_loss_cancels_the_press_and_the_cursor_suppresses_held_retries() {
+    for short in [false, true] {
+        for button in [Button::Primary, Button::Secondary] {
+            exercise(Case::CancelAtReady, button, true, short);
+        }
+        exercise(Case::MissThenOpen, Button::Secondary, true, short);
+    }
 }

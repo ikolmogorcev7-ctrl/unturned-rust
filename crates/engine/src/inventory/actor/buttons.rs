@@ -91,8 +91,9 @@ impl Buttons {
         }
     }
 
+    /// Opening a cursor gates further gameplay input. It cannot revoke
+    /// a press that arrived in gameplay before the cursor opened.
     pub fn release_latches(&mut self) {
-        self.pressed = [None; 2];
         self.primary_latched = false;
         self.secondary_latched = false;
     }
@@ -107,12 +108,13 @@ impl Buttons {
         &mut self,
         target: Option<ItemId>,
         life: &Life,
+        allow_hold: bool,
         attempted: [bool; 2],
     ) {
         let Some(id) = target else { return };
         let active = |i: usize, held: bool| match self.pressed[i] {
             Some(original) => original == id && !attempted[i],
-            None => held,
+            None => allow_hold && held,
         };
         self.capture(
             active(0, self.held),
@@ -137,11 +139,13 @@ impl Buttons {
     /// Update both physical levels together. Releases rearm the button, but
     /// must not erase a short, already accepted click on the same instance.
     pub(crate) fn levels(&mut self, primary: bool, secondary: bool, hand: Option<ItemId>) {
-        if primary && !self.held {
-            self.pressed[0] = hand;
-        }
-        if secondary && !self.secondary_held {
-            self.pressed[1] = hand;
+        if hand.is_some() {
+            if primary && !self.held {
+                self.pressed[0] = hand;
+            }
+            if secondary && !self.secondary_held {
+                self.pressed[1] = hand;
+            }
         }
         self.held = primary;
         self.secondary_held = secondary;
@@ -175,11 +179,7 @@ impl Buttons {
         self.capture(false, down, target, life);
     }
     pub fn cancel(&mut self) {
-        self.release_latches();
-        self.held = false;
-        self.pending = None;
-        self.secondary_held = false;
-        self.secondary_pending = None;
+        *self = Self::default();
     }
     pub fn idle(&self) -> bool {
         !self.held
@@ -243,8 +243,9 @@ impl Buttons {
                 }
             }
             self.sample_tick(
-                actor.ready_target(life).filter(|_| input_enabled),
+                actor.ready_target(life),
                 life,
+                input_enabled,
                 [primary, secondary],
             );
         }
@@ -294,15 +295,15 @@ mod tests {
             let mut b = Buttons::default();
             b.levels(primary, !primary, Some(2));
             b.levels(false, false, Some(2));
-            b.sample_tick(Some(3), &life, [false; 2]);
+            b.sample_tick(Some(3), &life, true, [false; 2]);
             assert_eq!((b.pending, b.secondary_pending), (None, None));
             let saved = serde_json::to_value(&b).unwrap();
             assert!(saved.get("pressed").is_none());
             let mut restored: Buttons = serde_json::from_value(saved).unwrap();
-            restored.sample_tick(Some(2), &life, [false; 2]);
+            restored.sample_tick(Some(2), &life, true, [false; 2]);
             assert!(restored.idle());
             b.cancel();
-            b.sample_tick(Some(2), &life, [false; 2]);
+            b.sample_tick(Some(2), &life, true, [false; 2]);
             assert!(b.idle());
         }
     }
