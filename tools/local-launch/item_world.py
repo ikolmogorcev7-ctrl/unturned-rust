@@ -5,15 +5,13 @@ import hashlib
 import json
 from pathlib import Path
 
+import bounded_input
+
 INVENTORY_LIMIT = 96 * 1024
 
 
 def checked(path, digest, limit):
-    with path.open("rb") as f:
-        blob = f.read(limit + 1)
-    if len(blob) > limit or hashlib.sha256(blob).hexdigest() != digest:
-        raise ValueError(f"{path.name}: size or SHA-256 mismatch")
-    return blob
+    return bounded_input.checked(path, digest, limit)
 
 
 def indexed(rows, entry=False):

@@ -12,7 +12,6 @@ use crate::{
 use graph::{Budget, Manifest, Node, Reference, Source, Status};
 use serde::Serialize;
 use serde_json::json;
-use sha2::{Digest, Sha256};
 #[cfg(test)]
 use std::fs;
 use std::{collections::BTreeMap, path::Path};
@@ -79,7 +78,7 @@ pub fn audit_tutorial(
     if guids.is_empty() {
         return Err("No Tutorial object definitions selected".into());
     }
-    let registry = registry::resolve_tutorial_definitions(&root, &guids)
+    let registry = registry::resolve_tutorial_sources(&root, &guids)
         .map_err(|e| format!("Definitions: {e}"))?;
     let core = fingerprint(&root, "Bundles/core.masterbundle")
         .map_err(|e| format!("Bundle fingerprint: {e}"))?;
@@ -93,41 +92,10 @@ pub fn audit_tutorial(
     };
     let mut catalog = Catalog::new(&bundle, origin)?;
     let mut sources = input.sources;
-    sources.extend(registry.sources.clone());
+    sources.push(registry.config);
     sources.push(core);
     let mut roots = Vec::new();
-    for definition in registry.assets {
-        // The resolver already refuses duplicate GUIDs. Recover exact definition provenance
-        // from the bytes, never by assuming a filename or a directory is an identity.
-        let mut matches = Vec::new();
-        for source in &registry.sources {
-            let bytes = import_map::read_regular_file(&root, &source.path, 1024 * 1024)
-                .map_err(|e| e.to_string())?;
-            if format!("{:x}", Sha256::digest(&bytes)) != source.sha256 {
-                return Err("Definition changed during audit".into());
-            }
-            let Some(text) = std::str::from_utf8(&bytes).ok() else {
-                continue;
-            };
-            let Ok(parsed) = native_dat::parse_report(text.trim_start_matches('\u{feff}')) else {
-                continue;
-            };
-            let tree = &parsed.document.root;
-            let metadata = tree.get("Metadata").and_then(native_dat::Value::as_object);
-            let guid = metadata
-                .and_then(|m| m.get_str("GUID"))
-                .or_else(|| tree.get_str("GUID"));
-            if guid.is_some_and(|g| g.replace('-', "").eq_ignore_ascii_case(&definition.guid)) {
-                matches.push(source);
-            }
-        }
-        if matches.len() != 1 {
-            return Err(format!(
-                "Expected one definition source for {}",
-                definition.guid
-            ));
-        }
-        let source = matches[0];
+    for (definition, source) in registry.by_guid.into_values() {
         let id = format!("original:definition:{}", definition.guid);
         let mut node = Node {
             id: id.clone(),
@@ -150,6 +118,7 @@ pub fn audit_tutorial(
             references: vec![],
             diagnostics: vec![],
         };
+        sources.push(source);
         if let Some(path) = definition.prefab_path.as_deref() {
             match catalog.container_reference(path, 1) {
                 Ok(target) => node.references.push(Reference {
@@ -174,14 +143,9 @@ pub fn audit_tutorial(
     let mut manifest = graph::audit(&roots, &catalog, workers, Budget::default())?;
     manifest.diagnostics.push("Scope: six current Tutorial object types when using the pinned installation; terrain materials, Workshop, animation and behavior parity are separate tasks".into());
     manifest.diagnostics.sort();
-    sources.sort_by(|a, b| a.path.cmp(&b.path));
-    sources.dedup_by(|a, b| a.path == b.path && a.sha256 == b.sha256);
-    for source in &sources {
-        let after = fingerprint(&root, &source.path)?;
-        if source.sha256 != after.sha256 || source.bytes != after.bytes {
-            return Err(format!("Source changed during audit: {}", source.path));
-        }
-    }
+    verify_sources(&mut sources, |path, limit| {
+        crate::source_io::fingerprint(&root, path, limit)
+    })?;
     let report = TutorialAudit {
         schema: 1,
         scope: "tutorial_preview_object_material_dependencies",
@@ -197,6 +161,26 @@ pub fn audit_tutorial(
     Ok(report)
 }
 
+/// One bounded recheck per distinct file after graph traversal, before publication.
+fn verify_sources(
+    sources: &mut Vec<SourceFile>,
+    mut read: impl FnMut(&str, u64) -> Result<SourceFile, String>,
+) -> Result<(), String> {
+    sources.sort_by(|a, b| a.path.cmp(&b.path));
+    sources.dedup_by(|a, b| a.path == b.path && a.sha256 == b.sha256 && a.bytes == b.bytes);
+    if sources.windows(2).any(|pair| pair[0].path == pair[1].path) {
+        return Err("Conflicting fingerprints for the same source".into());
+    }
+    for source in sources {
+        let after = read(&source.path, source.bytes.min(MAX_SOURCE_BYTES))
+            .map_err(|why| format!("Rechecking {}: {why}", source.path))?;
+        if source.sha256 != after.sha256 || source.bytes != after.bytes {
+            return Err(format!("Source changed during audit: {}", source.path));
+        }
+    }
+    Ok(())
+}
+
 fn fingerprint(root: &Path, relative: &str) -> Result<SourceFile, String> {
     crate::source_io::fingerprint(root, relative, MAX_SOURCE_BYTES)
 }
@@ -206,85 +190,4 @@ fn save_new(report: &TutorialAudit, root: &Path, path: &Path) -> Result<(), Stri
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-    #[test]
-    fn refuses_traversal_and_source_outputs_before_opening_content() {
-        let temp = tempfile::tempdir().unwrap();
-        let root = plain_directory(temp.path()).unwrap();
-        fs::write(root.join("source.dat"), "preserve").unwrap();
-        for rel in [
-            "../source.dat",
-            "/source.dat",
-            "a/../../source.dat",
-            "a\\b",
-            "C:foo",
-            "./source.dat",
-            "a//b",
-        ] {
-            assert!(checked_input(&root, rel).is_err(), "{rel}");
-        }
-        assert!(checked_output(&root, &root.join("new.json")).is_err());
-        assert!(audit_tutorial(&root, &root, &root.join("source.dat"), "fixture", 1).is_err());
-        assert_eq!(fs::read(root.join("source.dat")).unwrap(), b"preserve");
-    }
-    #[test]
-    fn refuses_existing_output_and_checks_source_fingerprint() {
-        let source = tempfile::tempdir().unwrap();
-        let out = tempfile::tempdir().unwrap();
-        let root = plain_directory(source.path()).unwrap();
-        assert_eq!(plain_directory(&root).unwrap(), root);
-        fs::write(root.join("a.dat"), "hello").unwrap();
-        let before = fingerprint(&root, "a.dat").unwrap();
-        assert_eq!(before.bytes, 5);
-        assert_eq!(before.sha256, format!("{:x}", Sha256::digest(b"hello")));
-        fs::write(out.path().join("audit.json"), "keep").unwrap();
-        assert!(checked_output(&root, &out.path().join("audit.json")).is_err());
-        assert_eq!(fs::read(out.path().join("audit.json")).unwrap(), b"keep");
-    }
-    #[test]
-    fn publishes_metadata_atomically_and_never_replaces_a_report() {
-        let source = tempfile::tempdir().unwrap();
-        let out = tempfile::tempdir().unwrap();
-        let root = plain_directory(source.path()).unwrap();
-        let output = out.path().join("audit.json");
-        let report = TutorialAudit {
-            schema: 1,
-            scope: "fixture",
-            sdk_revision: SDK_REVISION,
-            source_version: "fixture".into(),
-            version_evidence: "fixture",
-            rights_status: "fixture",
-            sources_verified_unchanged: true,
-            sources: vec![],
-            manifest: Manifest {
-                schema: 1,
-                roots: vec![],
-                nodes: vec![],
-                diagnostics: vec![],
-            },
-        };
-        let canonical_output = checked_output(&root, &output).unwrap();
-        save_new(&report, &root, &canonical_output).unwrap();
-        let before = fs::read(&output).unwrap();
-        assert!(save_new(&report, &root, &output).is_err());
-        assert_eq!(fs::read(&output).unwrap(), before);
-        assert_eq!(fs::read_dir(out.path()).unwrap().count(), 1);
-        assert!(checked_output(&root, &out.path().join("audit.json:stream")).is_err());
-    }
-    #[cfg(unix)]
-    #[test]
-    fn refuses_symlink_roots_parents_inputs_and_outputs() {
-        use std::os::unix::fs::symlink;
-        let temp = tempfile::tempdir().unwrap();
-        let root = temp.path().join("root");
-        let outside = temp.path().join("outside");
-        fs::create_dir(&root).unwrap();
-        fs::create_dir(&outside).unwrap();
-        symlink(&outside, root.join("link")).unwrap();
-        let root = plain_directory(&root).unwrap();
-        assert!(checked_input(&root, "link").is_err());
-        assert!(plain_directory(&root.join("link")).is_err());
-        assert!(checked_output(&root, &root.join("link/a.json")).is_err());
-    }
-}
+mod tests;

@@ -4,13 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 
-
-def checked(path, expected, limit):
-    with path.open("rb") as stream:
-        raw = stream.read(limit + 1)
-    if len(raw) > limit or hashlib.sha256(raw).hexdigest() != expected:
-        raise ValueError(f"{path.name}: oversized input or SHA-256 mismatch")
-    return raw
+from bounded_input import checked
 
 
 def unique(entries, key):

@@ -6,6 +6,18 @@ import re
 import struct
 from pathlib import Path
 
+from bounded_input import checked, read_limited
+
+# Match the dashboard, character preview, animation set and scene readers.
+INVENTORY_LIMIT = 16 * 1024**2
+PREVIEW_LIMIT = 4096
+ANIMATIONS_LIMIT = 32 * 1024
+EQUIPMENT_LIMIT = 1024**2
+GROUND_LIMIT = 4 * 1024**2
+CLIP_LIMIT = 68 * 1024
+PACKED_CLIP_LIMIT = 384 * 1024
+SCENE_LIMIT = 128 * 1024**2
+
 
 def encoded(obj):
     return json.dumps(obj, ensure_ascii=False, sort_keys=True, allow_nan=False,
@@ -16,11 +28,8 @@ def digest(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def verified(path, pin):
-    data = path.read_bytes()
-    if digest(data) != pin:
-        raise ValueError(f"{path.name} hash mismatch")
-    return data
+def verified(path, pin, limit=GROUND_LIMIT):
+    return checked(path, pin, limit)
 
 
 def duration(player, clips, name):
@@ -29,7 +38,7 @@ def duration(player, clips, name):
     clip = clips[name]
     packed = clip.get("packed", False)
     path = player / ("anim_" + name + (".bin" if packed else ".json"))
-    data = verified(path, clip["sha256"])
+    data = verified(path, clip["sha256"], PACKED_CLIP_LIMIT if packed else CLIP_LIMIT)
     if packed:
         if len(data) < 44 or data[:8] != b"RIGACT01":
             raise ValueError("Invalid clip header")
@@ -83,9 +92,10 @@ def keyed(rows, key):
 
 def build(profile, player, map_path=None):
     folder = profile.parent
-    inv = json.loads(profile.read_bytes())
-    preview = json.loads((player/"preview.json").read_bytes())
-    bank = json.loads(verified(player/"animations.json", preview["animation_set_sha256"]))
+    inv = json.loads(read_limited(profile, INVENTORY_LIMIT, "inventory"))
+    preview = json.loads(read_limited(player / "preview.json", PREVIEW_LIMIT, "preview"))
+    bank = json.loads(verified(player / "animations.json", preview["animation_set_sha256"],
+                               ANIMATIONS_LIMIT))
     clips = keyed(bank["actions"], "id")
     gestures = []
     for row in bank.get("gestures", []):
@@ -93,9 +103,10 @@ def build(profile, player, map_path=None):
         if hold is not None:
             hold = {k: hold[k] for k in ("stance", "level_view") if k in hold}
         gestures.append(dict(id=row["id"], hold=hold))
-    equipment = json.loads(verified(folder/"equipment.json", inv["equipment_sha256"]))
+    equipment = json.loads(verified(folder / "equipment.json", inv["equipment_sha256"],
+                                    EQUIPMENT_LIMIT))
     models = keyed(equipment["models"], "kind")
-    scene = json.loads(verified(folder/"ground.json", inv["ground_sha256"]))
+    scene = json.loads(verified(folder / "ground.json", inv["ground_sha256"], GROUND_LIMIT))
     physics = keyed(scene["colliders"], "kind")
     override = keyed(scene["shapes"] + (scene.get("page") or {}).get("shapes", []), "kind")
     definitions = {}
@@ -128,7 +139,7 @@ def build(profile, player, map_path=None):
             from inventory_variants import bind_geometry, bind_map
         finally:
             sys.path.pop(0)
-        bind_geometry(rules, scene, map_path.read_bytes())
+        bind_geometry(rules, scene, read_limited(map_path, SCENE_LIMIT, "scene"))
         bind_map(rules, scene, inv)
     return encoded(rules)
 
