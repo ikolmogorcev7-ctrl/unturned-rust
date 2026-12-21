@@ -60,6 +60,50 @@ pub(crate) fn load_with_menu(profile: &str, seed: u64) -> (Dashboard, crate::Pre
 }
 
 #[test]
+#[ignore = "requires NATIVE_INTERACTION_PROFILE for the dashboard"]
+fn local_respawn_after_inventory_or_chat_restores_capture_without_button_replay() {
+    use native_engine::{Player, ground::DropWorld, life::Life};
+    use winit::keyboard::KeyCode;
+    let (mut d, _, mut menu) = load_with_menu("inventory/inventory.json", 42);
+    for key in [KeyCode::Tab, KeyCode::Enter] {
+        for captured in [true, false] {
+            let mut inputs = crate::platform_input::Inputs::default();
+            let mut player = Player::spawn([0.; 3]);
+            let mut life = Life::default();
+            d.primary_button(true, &life);
+            d.secondary_button(true, &life);
+            let panel = &mut d.active.as_deref_mut().unwrap().0;
+            assert!(!panel.actor.buttons.idle());
+            assert!(panel.open_key(key));
+            d.restore = captured;
+            assert!(d.open());
+            life.damage(100, false);
+            d.update_vitals(life.vitals());
+            inputs.closed_on_death(d.take_restore(), menu.close());
+            assert!(!d.open());
+            assert!(!d.take_restore());
+            let wall = vec![native_engine::Aabb {
+                min: [-1., 0., -1.],
+                max: [1., 3., 1.],
+            }];
+            let blocked = DropWorld {
+                boxes: &wall,
+                ..Default::default()
+            };
+            assert!(d.respawn(&mut player, &mut life, [0.; 3], blocked).is_err());
+            inputs.closed_on_death(d.take_restore(), menu.close());
+            assert!(
+                d.respawn(&mut player, &mut life, [0.; 3], DropWorld::default())
+                    .unwrap()
+            );
+            assert_eq!(inputs.take_recapture(true), captured);
+            assert!(d.active.as_deref().unwrap().0.actor.buttons.idle());
+            assert!(!inputs.take_recapture(true));
+        }
+    }
+}
+
+#[test]
 #[ignore = "requires NATIVE_INTERACTION_PROFILE with self-use clips for drinks and medicine"]
 fn local_consumable_clips_start_and_finish_on_input_frames() {
     use native_engine::life::{Effect, Life};

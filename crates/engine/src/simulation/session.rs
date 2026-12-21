@@ -327,7 +327,7 @@ impl Session {
         }
         if let Some(actor) = actor {
             actor.buttons = Buttons::default();
-            actor.inventory.clock = Default::default();
+            actor.inventory.respawn(life);
         }
         Ok(true)
     }
@@ -377,15 +377,14 @@ impl Session {
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
         let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
         let world = scene.geometry(&self.world, movement_query.as_ref());
-        if command.respawn {
-            Self::respawn_player(
+        let respawned = command.respawn
+            && Self::respawn_player(
                 &mut self.player,
                 &mut self.life,
                 spawn,
                 world,
                 Some(&mut self.actor),
             )?;
-        }
         let sight = scene.geometry(&self.world, aim_query.as_ref());
         let ground_revision = self.actor.ground_revision();
         let mut binding = None;
@@ -504,7 +503,8 @@ impl Session {
                 simulator: sim,
                 scene: *scene,
                 attached,
-            },
+            }
+            .for_respawn(respawned),
             &mut self.player,
             &mut self.life,
             &mut self.gestures,
@@ -680,6 +680,84 @@ mod tests {
         assert!(after.position[0].abs() < 1.);
         assert_eq!(after.revision, before.revision);
     }
+    #[test]
+    fn respawn_between_ticks_cancels_the_old_use_without_refunding_it() {
+        let flask = Scenario::load(
+            br#"{
+            "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
+            "catalog":[{"definition":{"id":337,"size":[1,1],"flask":{"clean_water":35}},
+              "usable":true,"equip_ticks":28,"action":{"flask":{"drink":138,"transfer":78}}}],
+            "items":[{"kind":337,"water":2,"id":1,"place":{"page":2,"cell":[0,0]}}],
+            "shortcuts":[1,null,null,null,null,null,null,null]}"#,
+        )
+        .unwrap();
+        let sim = Simulator::new(1).unwrap();
+        let wall = vec![crate::Aabb {
+            min: [-1., 0., -1.],
+            max: [1., 3., 1.],
+        }];
+        for rules in [flask, session_rules()] {
+            let mut world = World::demo(11, 0);
+            world.obstacles.clear();
+            let mut game = Session::new(world, &rules).unwrap();
+            for tick in 1..=39 {
+                let cmd = Command {
+                    slot: (tick == 1).then_some(2),
+                    primary: tick == 36,
+                    ..Default::default()
+                };
+                let result = game.step(&sim, tick, cmd, &Scene::default()).unwrap();
+                assert_eq!(result.started, tick == 39);
+            }
+            assert_eq!(game.snapshot().using, Some(1));
+            let item = game.actor().state.item(1).unwrap();
+            assert_eq!(item.water, crate::life::WaterKind::Empty);
+            game.life.damage(100, false);
+            let before = serde_json::to_value(game.freeze()).unwrap();
+            let blocked = DropWorld {
+                boxes: &wall,
+                ..Default::default()
+            };
+            assert_eq!(
+                Session::respawn_player(
+                    &mut game.player,
+                    &mut game.life,
+                    [0.; 3],
+                    blocked,
+                    Some(&mut game.actor)
+                ),
+                Err(Reject::InvalidData)
+            );
+            assert_eq!(serde_json::to_value(game.freeze()).unwrap(), before);
+            assert!(
+                Session::respawn_player(
+                    &mut game.player,
+                    &mut game.life,
+                    [0.; 3],
+                    DropWorld::default(),
+                    Some(&mut game.actor)
+                )
+                .unwrap()
+            );
+            assert!(game.actor().using.is_none(), "old action survived respawn");
+            let mut resumed = game.freeze().restore(&rules).unwrap();
+            for tick in 40..=400 {
+                for current in [&mut game, &mut resumed] {
+                    let result = current
+                        .step(&sim, tick, Command::default(), &Scene::default())
+                        .unwrap();
+                    assert!(!result.started && matches!(result.outcome, Outcome::Waiting));
+                    assert_eq!(current.actor().state.item(1), Some(item));
+                }
+                assert_eq!(game.snapshot(), resumed.snapshot());
+            }
+            assert_eq!(
+                game.freeze().restore(&rules).unwrap().snapshot(),
+                game.snapshot()
+            );
+        }
+    }
+
     #[test]
     fn gesture_commands_run_without_render_or_animation_data() {
         use crate::gestures::{Change as Gesture, Command as Intent};

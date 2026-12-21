@@ -400,3 +400,90 @@ fn respawn_keeps_inventory_but_resets_the_draw_clock_before_a_fresh_click() {
     assert!(p.using.is_none());
     assert_eq!(p.state.item(1).unwrap().water, WaterKind::Empty);
 }
+
+#[test]
+fn respawn_disarms_automatic_ladders_until_next_look_on_either_side() {
+    use native_engine::{collision::StaticTriangleScene, ladder::LadderVolume};
+    let terrain = HeightField::new([-5.; 2], 1., [11; 2], vec![0.; 121]).unwrap();
+    let triangles = StaticTriangleScene::new(vec![]).unwrap();
+    let sim = Simulator::new(1).unwrap();
+    let paired = [-0.65, 0.65].map(|z| {
+        let ladders = [LadderVolume::new(
+            [0., 4., z],
+            [0., 4., z],
+            [0.6, 0.05, 4.],
+            [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]],
+        )
+        .unwrap()];
+        let scene = Scene {
+            terrain: Some(&terrain),
+            triangles: Some(&triangles),
+            ladders: &ladders,
+            ..Default::default()
+        };
+        let sight = DropWorld {
+            terrain: Some(&terrain),
+            triangles: Some(&triangles),
+            ..Default::default()
+        };
+        let (sc, mut p, mut host) = setup(7, Some(2), false);
+        let mut offline = empty_world();
+        let mut life = Life::default();
+        life.damage(100, false);
+        let mut saved = serde_json::to_value(host.freeze()).unwrap();
+        saved["life"] = serde_json::to_value(&life).unwrap();
+        host = serde_json::from_value::<SessionSave>(saved)
+            .unwrap()
+            .restore(&sc)
+            .unwrap();
+        let mut player = Player::spawn([0.; 3]);
+        let mut gestures = Default::default();
+        p.initialize_ground(&player, sight).unwrap();
+        assert!(
+            Session::respawn_player(&mut player, &mut life, [0.; 3], sight, Some(&mut p.actor))
+                .unwrap()
+        );
+        [1, 2].map(|tick| {
+            let cmd = if tick == 1 {
+                Command {
+                    respawn: true,
+                    ..Default::default()
+                }
+            } else {
+                Command {
+                    yaw: 18000,
+                    ..Default::default()
+                }
+            };
+            host.step(&sim, tick, cmd, &scene).unwrap();
+            let yaw = std::f32::consts::PI;
+            let turn = PlayerTick {
+                tick,
+                input: Default::default(),
+                ladder: LadderInput {
+                    view_forward: [yaw.sin(), -yaw.cos()],
+                    forward: 0.,
+                },
+                desired: Default::default(),
+                direction: Vec3::Z,
+                scene,
+                world: &mut offline,
+                simulator: &sim,
+                attached: false,
+            }
+            .for_respawn(tick == 1);
+            p.advance_player(turn, &mut player, &mut life, &mut gestures, yaw)
+                .unwrap();
+            assert_eq!(player.position, host.snapshot().position);
+            compare(&p, &host);
+            (player.is_climbing(), host.snapshot().climbing)
+        })
+    });
+    assert_eq!(
+        paired,
+        [
+            [(false, false), (false, false)],
+            [(false, false), (true, true)]
+        ]
+    );
+}

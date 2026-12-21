@@ -242,7 +242,7 @@ impl App {
         }
     }
     // The local view follows a confirmed respawn at the tick boundary.
-    fn respawn_local(&mut self) {
+    fn respawn_local(&mut self) -> bool {
         let spawn = self
             .imported_scene
             .as_ref()
@@ -258,7 +258,7 @@ impl App {
             },
         ) != Ok(true)
         {
-            return;
+            return false;
         }
         self.health_feedback = Default::default();
         self.vision.update(self.life.vision());
@@ -268,6 +268,13 @@ impl App {
         self.camera_height = CameraHeight::new(self.player.eye_height());
         self.source_ground = SourceGroundState::new();
         self.interaction.cancel();
+        if self
+            .inputs
+            .take_recapture(self.window.as_ref().is_some_and(|w| w.has_focus()))
+        {
+            self.capture_mouse(true);
+        }
+        true
     }
     fn fail(&mut self, event_loop: &ActiveEventLoop, error: impl ToString) {
         self.error = Some(error.to_string());

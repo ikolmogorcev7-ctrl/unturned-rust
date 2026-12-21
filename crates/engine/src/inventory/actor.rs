@@ -356,6 +356,15 @@ impl Actor {
         }
     }
 
+    /// A death between ticks can bypass the usual cancellation in step().
+    /// Committed costs belong to the item. The old deadline belongs to the life.
+    pub(crate) fn respawn(&mut self, life: &Life) {
+        self.view.using = None;
+        self.view.climbing = false;
+        self.clock = Default::default();
+        self.view.equip_complete = self.clock.ready(life);
+    }
+
     pub fn step_equipment(&mut self, buttons: &mut Buttons, life: &Life, tick: u64) -> Change {
         self.validate_selection();
         let change = self.selection.step(

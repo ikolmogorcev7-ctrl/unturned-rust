@@ -16,6 +16,27 @@ const CAPACITY: usize = 1024;
 mod cursor;
 mod look;
 
+#[derive(PartialEq, Debug)]
+enum MouseAction {
+    Capture,
+    Use,
+    Ignore,
+}
+
+fn mouse_action(captured: bool, climbing: bool, button: MouseButton, pressed: bool) -> MouseAction {
+    if !captured && pressed {
+        if button == MouseButton::Left {
+            MouseAction::Capture
+        } else {
+            MouseAction::Ignore
+        }
+    } else if !pressed || !climbing {
+        MouseAction::Use
+    } else {
+        MouseAction::Ignore
+    }
+}
+
 enum Edge {
     // The following raw motion may belong to a menu or a released cursor.
     CaptureKey(WindowEvent),
@@ -26,6 +47,7 @@ pub(super) struct Inputs {
     queue: VecDeque<(Duration, Edge)>,
     pub overflows: u64,
     respawn: bool,
+    recapture: bool,
 }
 
 impl Default for Inputs {
@@ -34,18 +56,45 @@ impl Default for Inputs {
             queue: VecDeque::with_capacity(CAPACITY),
             overflows: 0,
             respawn: false,
+            recapture: false,
         }
     }
 }
 impl Inputs {
     // All keyboard and mouse events up to this tick's deadline still
     // belong to the dead player. Enter requests one exclusive turn.
-    fn dead_key(&mut self, key: PhysicalKey, scripted: bool) {
+    fn dead_key(
+        &mut self,
+        key: PhysicalKey,
+        state: ElementState,
+        repeat: bool,
+        synthetic: bool,
+        scripted: bool,
+    ) -> bool {
+        if state != ElementState::Pressed || repeat || synthetic {
+            return false;
+        }
         self.respawn |= !scripted && key == PhysicalKey::Code(KeyCode::Enter);
+        key == PhysicalKey::Code(KeyCode::Escape)
+    }
+
+    fn lose_focus(&mut self) {
+        self.respawn = false;
+        self.recapture = false;
     }
 
     pub(super) fn take_respawn(&mut self) -> bool {
         std::mem::take(&mut self.respawn)
+    }
+
+    // Closing an overlay at death releases its UI state immediately. Keep
+    // only the previous cursor mode until a successful respawn or focus loss.
+    pub(super) fn closed_on_death(&mut self, dashboard: bool, menu: bool) {
+        self.recapture |= dashboard || menu;
+    }
+
+    pub(super) fn take_recapture(&mut self, focused: bool) -> bool {
+        std::mem::take(&mut self.recapture) && focused
     }
 
     fn push(&mut self, time: Duration, edge: Edge) -> bool {
@@ -135,16 +184,24 @@ impl App {
         event: WindowEvent,
         event_time: Duration,
     ) {
+        if matches!(event, WindowEvent::Focused(false)) {
+            self.inputs.lose_focus();
+        }
         if !self.life.alive() {
             match &event {
-                WindowEvent::KeyboardInput { event, .. } => {
-                    if event.state == ElementState::Pressed && !event.repeat {
-                        if event.physical_key == PhysicalKey::Code(KeyCode::Escape) {
-                            event_loop.exit();
-                        } else {
-                            self.inputs
-                                .dead_key(event.physical_key, self.args.player_smoke);
-                        }
+                WindowEvent::KeyboardInput {
+                    event,
+                    is_synthetic,
+                    ..
+                } => {
+                    if self.inputs.dead_key(
+                        event.physical_key,
+                        event.state,
+                        event.repeat,
+                        *is_synthetic,
+                        self.args.player_smoke,
+                    ) {
+                        event_loop.exit();
                     }
                     return;
                 }
@@ -168,7 +225,6 @@ impl App {
             WindowEvent::Resized(_) => self.resized = true,
             WindowEvent::Focused(true) => self.interaction.set_focused(true),
             WindowEvent::Focused(false) => {
-                self.inputs.respawn = false;
                 if !self.args.player_smoke {
                     self.gestures.cancel();
                     if let Some(preview) = &mut self.preview {
@@ -188,12 +244,15 @@ impl App {
                 ..
             } if !self.args.player_smoke => {
                 let pressed = state == ElementState::Pressed;
-                if !self.mouse_captured && pressed {
-                    if button == MouseButton::Left {
-                        self.capture_mouse(true);
-                    }
-                } else if !pressed || !self.player.is_climbing() {
-                    self.use_button(button, pressed);
+                match mouse_action(
+                    self.mouse_captured,
+                    self.player.is_climbing(),
+                    button,
+                    pressed,
+                ) {
+                    MouseAction::Capture => self.capture_mouse(true),
+                    MouseAction::Use => self.use_button(button, pressed),
+                    MouseAction::Ignore => {}
                 }
             }
             WindowEvent::KeyboardInput {
@@ -295,7 +354,8 @@ mod tests {
     use super::*;
     use native_engine::simulation::clock::{deadline, due};
     #[test]
-    fn enter_consumes_one_dead_turn_without_forwarding_other_keys() {
+    fn respawn_dead_keys_only_use_fresh_physical_presses() {
+        use ElementState::{Pressed, Released};
         let mut inputs = Inputs::default();
         for code in [
             KeyCode::Digit3,
@@ -303,13 +363,54 @@ mod tests {
             KeyCode::Space,
             KeyCode::Enter,
         ] {
-            inputs.dead_key(PhysicalKey::Code(code), false);
+            assert!(!inputs.dead_key(PhysicalKey::Code(code), Pressed, false, false, false));
         }
         assert!(inputs.take_respawn());
         assert!(!inputs.take_respawn());
-        inputs.dead_key(PhysicalKey::Code(KeyCode::Space), false);
-        inputs.dead_key(PhysicalKey::Code(KeyCode::Enter), true);
+        let enter = PhysicalKey::Code(KeyCode::Enter);
+        let esc = PhysicalKey::Code(KeyCode::Escape);
+        assert!(inputs.dead_key(esc, Pressed, false, false, false));
+        assert!(!inputs.dead_key(enter, Pressed, false, false, true));
         assert!(!inputs.take_respawn());
+        inputs.dead_key(enter, Pressed, false, false, false);
+        inputs.lose_focus();
+        assert!(!inputs.take_respawn());
+        for (state, repeat, synthetic) in [
+            (Released, false, false),
+            (Pressed, true, false),
+            (Pressed, false, true),
+        ] {
+            let exit = inputs.dead_key(esc, state, repeat, synthetic, false);
+            inputs.dead_key(enter, state, repeat, synthetic, false);
+            assert_eq!((exit, inputs.take_respawn()), (false, false));
+        }
+    }
+
+    #[test]
+    fn respawn_after_overlay_restores_only_previous_capture_for_both_buttons() {
+        for (dashboard, menu) in [(true, false), (false, true), (false, false)] {
+            for lose_focus in [false, true] {
+                let mut inputs = Inputs::default();
+                inputs.closed_on_death(dashboard, menu);
+                inputs.closed_on_death(false, false);
+                if lose_focus {
+                    inputs.lose_focus();
+                }
+                let grab = inputs.take_recapture(true);
+                let actions = [MouseButton::Left, MouseButton::Right]
+                    .map(|b| mouse_action(grab, false, b, true));
+                if !lose_focus && (dashboard || menu) {
+                    assert_eq!(actions, [MouseAction::Use, MouseAction::Use]);
+                } else {
+                    assert_eq!(actions, [MouseAction::Capture, MouseAction::Ignore]);
+                }
+                assert!(!inputs.take_recapture(true));
+            }
+        }
+        let mut inputs = Inputs::default();
+        inputs.closed_on_death(true, false);
+        assert!(!inputs.take_recapture(false));
+        assert!(!inputs.take_recapture(true));
     }
 
     #[test]

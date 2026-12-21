@@ -23,6 +23,25 @@ pub struct PlayerTick<'a> {
     pub scene: Scene<'a>,
     pub attached: bool,
 }
+
+impl PlayerTick<'_> {
+    /// A successful respawn is an exclusive turn. In particular a neutral
+    /// command still has a forward vector, which can auto-attach a ladder.
+    /// Keep the camera and the original scene intact for the next turn.
+    #[must_use]
+    pub fn for_respawn(mut self, respawned: bool) -> Self {
+        if respawned {
+            self.input = PlayerInput::default();
+            self.desired = PlayerStance::Stand;
+            self.ladder = LadderInput::default();
+            self.direction = Vec3::NEG_Z;
+            self.attached = false;
+            self.scene.ladders = &[];
+        }
+        self
+    }
+}
+
 pub struct TickOutcome {
     pub movement: MovementEvents,
     pub input: PlayerInput,

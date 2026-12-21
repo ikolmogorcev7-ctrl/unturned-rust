@@ -313,7 +313,8 @@ fn move_local(
             ..Default::default()
         },
         attached: false,
-    };
+    }
+    .for_respawn(cmd.respawn);
     p.advance_player(
         input,
         player,

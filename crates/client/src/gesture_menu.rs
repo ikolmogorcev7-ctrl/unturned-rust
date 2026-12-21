@@ -311,6 +311,23 @@ mod tests {
     }
 
     #[test]
+    fn respawn_after_gesture_menu_forgets_the_press_and_restores_its_cursor_mode() {
+        for captured in [false, true] {
+            let mut menu = menu();
+            let mut inputs = crate::platform_input::Inputs::default();
+            assert!(menu.open(captured));
+            menu.point(Some([960., 500.]));
+            menu.press();
+            inputs.closed_on_death(false, menu.close());
+            assert!(!menu.is_open());
+            assert!(menu.click().is_none());
+            inputs.closed_on_death(false, menu.close());
+            assert_eq!(inputs.take_recapture(true), captured);
+            assert!(!inputs.take_recapture(true));
+        }
+    }
+
+    #[test]
     fn click_maps_to_actual_slot_and_consumes_only_one_selection() {
         let mut menu = menu();
         assert!(menu.open(true));

@@ -212,6 +212,10 @@ fn opening(key: KeyCode) -> Option<(Mode, Option<usize>)> {
 }
 
 impl Dashboard {
+    pub(crate) fn take_restore(&mut self) -> bool {
+        std::mem::take(&mut self.restore)
+    }
+
     pub(crate) fn may_open(&self, key: KeyCode) -> bool {
         self.active.is_some() && opening(key).is_some()
     }
@@ -346,7 +350,7 @@ impl App {
 
     pub(crate) fn after_dashboard_close(&mut self, inventory: bool, resized: bool) {
         self.menu.invalidate();
-        let restore = std::mem::take(&mut self.dashboard.restore);
+        let restore = self.dashboard.take_restore();
         self.capture_mouse(restore);
         if !self.mouse_captured || self.player.is_climbing() || resized {
             self.dashboard.cancel_primary();

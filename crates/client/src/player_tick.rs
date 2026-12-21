@@ -7,9 +7,7 @@ impl App {
         &mut self,
         world_tick: u64,
     ) -> Result<(), Box<dyn std::error::Error>> {
-        if self.inputs.take_respawn() {
-            self.respawn_local();
-        }
+        let respawned = self.inputs.take_respawn() && self.respawn_local();
         if self.args.switch_smoke {
             self.switches
                 .tick(&mut self.dashboard, self.player_ticks, self.frames)?;
@@ -112,7 +110,10 @@ impl App {
                     * self.vision.controls.forward
             },
         };
-        let attached = self.activate_focus(ladder_input.forward, !item_input && self.life.alive());
+        let attached = self.activate_focus(
+            ladder_input.forward,
+            !respawned && !item_input && self.life.alive(),
+        );
         if attached {
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())
@@ -133,7 +134,8 @@ impl App {
                 ..Default::default()
             },
             attached,
-        };
+        }
+        .for_respawn(respawned);
         let result = self.dashboard.advance_player(
             input_tick,
             &mut self.player,
@@ -214,7 +216,8 @@ impl App {
         }
         self.dashboard.update_vitals(self.life.vitals());
         if !self.life.alive() {
-            self.menu.close();
+            self.inputs
+                .closed_on_death(self.dashboard.take_restore(), self.menu.close());
             self.interaction.cancel();
             self.jump_pending = false;
             self.keys.clear();
