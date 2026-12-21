@@ -88,10 +88,18 @@ impl Command {
             })
             && !matches!(self.gesture, Some(crate::gestures::Command::Select(n)) if n > usize::from(u8::MAX))
     }
-    fn input(self) -> TurnInput {
+    fn input(self, player: &Player, gestures: &crate::gestures::HeldActions) -> TurnInput {
+        self.decode(TurnInput::pitch_limits(
+            player.stance(),
+            player.is_climbing(),
+            gestures.level_view(),
+        ))
+    }
+
+    fn decode(self, [min, max]: [f32; 2]) -> TurnInput {
         TurnInput::from_axes(
             (f32::from(self.yaw) * 0.01).to_radians(),
-            (f32::from(self.pitch) * 0.01).to_radians(),
+            (f32::from(self.pitch) * 0.01).to_radians().clamp(min, max),
             self.axes.map(|v| f32::from(v) * 0.001),
             self.sprint,
             self.jump,
@@ -152,6 +160,12 @@ pub struct Events {
     pub outcome: Outcome,
     pub equipment: Change,
     pub gesture: Option<crate::gestures::Change>,
+}
+
+enum Driver<'a> {
+    Single,
+    Group(&'a mut roster::Batch),
+    JournalV1,
 }
 
 pub struct Session {
@@ -340,7 +354,19 @@ impl Session {
         command: Command,
         scene: &Scene<'_>,
     ) -> Result<Events, Reject> {
-        self.turn(sim, tick, command, scene, None)
+        self.turn(sim, tick, command, scene, Driver::Single)
+    }
+
+    /// Import already recorded commands only. Schema 1 used the full wire
+    /// range for aim. The next live step always uses the current pose.
+    pub fn replay_journal_v1(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        command: Command,
+        scene: &Scene<'_>,
+    ) -> Result<Events, Reject> {
+        self.turn(sim, tick, command, scene, Driver::JournalV1)
     }
     fn turn(
         &mut self,
@@ -348,7 +374,7 @@ impl Session {
         tick: u64,
         command: Command,
         scene: &Scene<'_>,
-        batch: Option<&mut roster::Batch>,
+        driver: Driver<'_>,
     ) -> Result<Events, Reject> {
         let spawn = self.spawn_point();
         let geometry;
@@ -373,7 +399,14 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
-        let input = command.input();
+        let (input, batch) = match driver {
+            Driver::JournalV1 => (
+                command.decode([-std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2]),
+                None,
+            ),
+            Driver::Single => (command.input(&self.player, &self.gestures), None),
+            Driver::Group(group) => (command.input(&self.player, &self.gestures), Some(group)),
+        };
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
         let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
         let world = scene.geometry(&self.world, movement_query.as_ref());
@@ -883,6 +916,36 @@ mod tests {
             )
             .unwrap();
         assert_eq!(restored.snapshot().gesture, Some(1));
+    }
+
+    #[test]
+    fn wire_aim_uses_actual_stance_before_the_requested_change() {
+        for (pose, limit) in [
+            (PlayerStance::Crouch, 7000_i16),
+            (PlayerStance::Prone, 3000),
+        ] {
+            let mut s = session();
+            s.player
+                .try_set_stance(pose, &s.world.obstacles, None, None);
+            assert_eq!(s.player.stance(), pose);
+            for sign in [-1, 1] {
+                for difference in [-1, 0, 1] {
+                    let pitch = sign * (limit + difference);
+                    let command = Command {
+                        pitch,
+                        stance: PlayerStance::Stand,
+                        ..Default::default()
+                    };
+                    let input = command.input(&s.player, &s.gestures);
+                    let angle = (f32::from(pitch.clamp(-limit, limit)) * 0.01).to_radians();
+                    let expected = Vec3::new(0., angle.sin(), -angle.cos());
+                    assert!(
+                        input.direction.abs_diff_eq(expected, 1e-6),
+                        "{pose:?}, pitch {pitch}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]

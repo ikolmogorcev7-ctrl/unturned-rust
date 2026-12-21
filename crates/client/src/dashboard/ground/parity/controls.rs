@@ -16,6 +16,7 @@ fn window_keys_match_host_motion_and_do_not_leak_a_jump_through_a_menu() {
     let mut gestures = Default::default();
     let mut world = empty_world();
     p.initialize_ground(&player, DropWorld::default()).unwrap();
+    let mut stance = crate::stance_controls::StanceControls::default();
     let mut jumps = Vec::new();
     let mut sprinted = false;
     let mut jump = false;
@@ -39,14 +40,14 @@ fn window_keys_match_host_motion_and_do_not_leak_a_jump_through_a_menu() {
         if tick == 61 {
             p.set_mode(Mode::Closed);
         }
-        let input = keyboard(
-            &keys.into_iter().collect(),
+        let (input, desired) = crate::player_tick::KeyboardSample {
+            keys: &keys.into_iter().collect(),
             controls,
-            &mut jump,
-            (f32::from(yaw) * 0.01).to_radians(),
-            15_f32.to_radians(),
-            p.mode != Mode::Closed,
-        );
+            yaw: (f32::from(yaw) * 0.01).to_radians(),
+            pitch: 15_f32.to_radians(),
+            blocked: p.mode != Mode::Closed,
+        }
+        .sample(&mut jump, &mut stance, &player, tick);
         let cmd = Command {
             axes,
             yaw,
@@ -63,7 +64,7 @@ fn window_keys_match_host_motion_and_do_not_leak_a_jump_through_a_menu() {
                     input: input.movement,
                     ladder: input.ladder,
                     direction: input.direction,
-                    desired: Default::default(),
+                    desired,
                     world: &mut world,
                     simulator: &sim,
                     scene: Default::default(),

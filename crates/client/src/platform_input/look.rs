@@ -1,11 +1,11 @@
 //! Display raw motion on the next image. Only the fixed step removes it
 //! from the queue. Both paths use the same order, sign and pitch limits.
 use super::{App, Edge, Inputs};
-use crate::{MAX_CLIMB_PITCH, MIN_CLIMB_PITCH, PlayerStance};
+use crate::PlayerStance;
 use glam::Vec3;
+use native_engine::simulation::TurnInput;
 
 const SENSITIVITY: f32 = 0.002;
-const MAX_PITCH: f32 = 1.569;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Look {
@@ -15,7 +15,7 @@ pub(crate) struct Look {
 
 impl Look {
     pub fn forward(self) -> Vec3 {
-        native_engine::simulation::TurnInput::looking(self.yaw, self.pitch).direction
+        TurnInput::looking(self.yaw, self.pitch).direction
     }
 
     fn sample_keys(self, turn: [f32; 2], alpha: f64) -> Self {
@@ -43,18 +43,12 @@ pub(super) struct MouseLook {
 
 impl MouseLook {
     fn new(stance: PlayerStance, climbing: bool, level: bool, yaw: f32, pitch: f32) -> Self {
-        let [min, max] = if level {
-            [0., 0.]
-        } else if climbing {
-            [MIN_CLIMB_PITCH, MAX_CLIMB_PITCH]
-        } else {
-            stance.pitch_limits_radians()
-        };
+        let [min, max] = TurnInput::pitch_limits(stance, climbing, level);
         Self {
             yaw,
             pitch,
-            min: min.max(-MAX_PITCH),
-            max: max.min(MAX_PITCH),
+            min,
+            max,
         }
     }
 }

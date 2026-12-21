@@ -45,18 +45,18 @@ impl App {
         } else {
             self.player_ticks < move_ticks
         };
-        let desired = if let Some(stance) = self.args.scripted_stance(self.player_ticks, move_ticks)
-        {
-            stance
-        } else {
-            self.stance_controls.sample(
-                self.player.stance(),
-                self.jump_pending || self.keys.contains(&KeyCode::Space),
-                self.player.is_climbing(),
-                native_engine::simulation::clock::deadline(self.player_ticks + 1),
-            )
-        };
-        let controls = if self.args.player_smoke {
+        let (controls, desired) = if self.args.player_smoke {
+            let desired = self
+                .args
+                .scripted_stance(self.player_ticks, move_ticks)
+                .unwrap_or_else(|| {
+                    self.stance_controls.sample(
+                        self.player.stance(),
+                        false,
+                        self.player.is_climbing(),
+                        native_engine::simulation::clock::deadline(self.player_ticks + 1),
+                    )
+                });
             let mut input = TurnInput::from_axes(
                 self.yaw,
                 self.pitch,
@@ -68,15 +68,20 @@ impl App {
             if scripted_moving && self.imported_scene.is_none() {
                 input.movement.wish_direction = [0., -1.];
             }
-            input
+            (input, desired)
         } else {
-            keyboard(
-                &self.keys,
-                self.vision.controls,
+            KeyboardSample {
+                keys: &self.keys,
+                controls: self.vision.controls,
+                yaw: self.yaw,
+                pitch: self.pitch,
+                blocked: self.menu.is_open() || self.dashboard.open(),
+            }
+            .sample(
                 &mut self.jump_pending,
-                self.yaw,
-                self.pitch,
-                self.menu.is_open() || self.dashboard.open(),
+                &mut self.stance_controls,
+                &self.player,
+                self.player_ticks + 1,
             )
         };
         let previous = self.player.position;
@@ -318,6 +323,40 @@ impl App {
         self.tick_focus(climbing || (motion.sprinting && motion.requested_moving));
         self.camera_motion.record_tick(motion.position);
         Ok(())
+    }
+}
+
+pub(crate) struct KeyboardSample<'a> {
+    pub keys: &'a HashSet<KeyCode>,
+    pub controls: vision::Controls,
+    pub yaw: f32,
+    pub pitch: f32,
+    pub blocked: bool,
+}
+
+impl KeyboardSample<'_> {
+    pub fn sample(
+        self,
+        jump_pending: &mut bool,
+        stance: &mut StanceControls,
+        player: &Player,
+        tick: u64,
+    ) -> (TurnInput, PlayerStance) {
+        let input = keyboard(
+            self.keys,
+            self.controls,
+            jump_pending,
+            self.yaw,
+            self.pitch,
+            self.blocked,
+        );
+        let desired = stance.sample(
+            player.stance(),
+            input.movement.jump,
+            player.is_climbing(),
+            native_engine::simulation::clock::deadline(tick),
+        );
+        (input, desired)
     }
 }
 

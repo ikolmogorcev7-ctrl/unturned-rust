@@ -106,11 +106,13 @@ impl Roster {
             drops: BTreeMap::new(),
         };
         self.game
-            .turn(sim, tick, commands[0], &scene, Some(&mut batch))?;
+            .turn(sim, tick, commands[0], &scene, Driver::Group(&mut batch))?;
         for (i, (other, &cmd)) in self.others.iter_mut().zip(&commands[1..]).enumerate() {
             batch.last = i + 2 == commands.len();
             other.exchange(&mut self.game);
-            let result = self.game.turn(sim, tick, cmd, &scene, Some(&mut batch));
+            let result = self
+                .game
+                .turn(sim, tick, cmd, &scene, Driver::Group(&mut batch));
             other.exchange(&mut self.game);
             result?;
         }

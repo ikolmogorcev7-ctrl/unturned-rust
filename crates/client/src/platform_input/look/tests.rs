@@ -152,3 +152,25 @@ fn keyboard_turns_interpolate_without_delaying_the_mouse() {
     commit(&mut q, &mut committed, rule, deadline(2));
     assert_eq!(committed.sample_keys([0.; 2], 0.), committed);
 }
+
+#[test]
+fn view_limits_match_stance_ladder_and_held_gesture_at_both_ends() {
+    use PlayerStance::{Crouch, Prone, Stand};
+    for (stance, climb, level, lo, hi) in [
+        (Crouch, false, false, -70., 70.),
+        (Prone, false, false, -30., 30.),
+        (Stand, true, false, -10., 45.),
+        (Stand, false, true, 0., 0.),
+        (Crouch, true, true, 0., 0.),
+    ] {
+        let limits = MouseLook::new(stance, climb, level, 1., 1.);
+        for bound in [lo, hi] {
+            for delta in [-0.01_f32, 0., 0.01] {
+                let angle = bound + delta;
+                let mut look = ZERO;
+                look.turn((0., -f64::from(angle.to_radians() / SENSITIVITY)), &limits);
+                assert!((look.pitch - angle.clamp(lo, hi).to_radians()).abs() < 1e-6);
+            }
+        }
+    }
+}

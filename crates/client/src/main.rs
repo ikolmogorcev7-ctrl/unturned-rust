@@ -61,7 +61,7 @@ pub use native_client::{
     item_particles,
 };
 use native_engine::collision::StaticTriangleScene;
-use native_engine::ladder::{LadderVolume, MAX_CLIMB_PITCH, MIN_CLIMB_PITCH};
+use native_engine::ladder::LadderVolume;
 use native_engine::motion_audio::{
     MotionSoundSample, MotionSoundStats, MotionSoundTracker,
     phase::{GroundSample, NormalBranch, SourceGroundState},

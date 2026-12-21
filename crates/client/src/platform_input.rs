@@ -327,26 +327,22 @@ impl App {
                             self.stance_controls.key_event(key, pressed, event_time);
                         }
                     }
-                    if event.state == ElementState::Pressed {
-                        if key == KeyCode::Escape && !event.repeat && !is_synthetic {
-                            if self.mouse_captured {
-                                self.capture_mouse(false);
-                            } else {
-                                event_loop.exit();
-                            }
-                            return;
+                    if pressed && key == KeyCode::Escape && !event.repeat && !is_synthetic {
+                        if self.mouse_captured {
+                            self.capture_mouse(false);
+                        } else {
+                            event_loop.exit();
                         }
-                        if key == KeyCode::Space
-                            && !event.repeat
-                            && !is_synthetic
-                            && !self.keys.contains(&key)
-                        {
-                            self.jump_pending = true;
-                        }
-                        self.keys.insert(key);
-                    } else {
-                        self.keys.remove(&key);
+                        return;
                     }
+                    track_key(
+                        &mut self.keys,
+                        &mut self.jump_pending,
+                        key,
+                        event.state,
+                        event.repeat,
+                        is_synthetic,
+                    );
                 }
             }
             _ => {}
@@ -354,10 +350,72 @@ impl App {
     }
 }
 
+fn track_key(
+    keys: &mut std::collections::HashSet<KeyCode>,
+    jump: &mut bool,
+    key: KeyCode,
+    state: ElementState,
+    repeat: bool,
+    synthetic: bool,
+) {
+    if state == ElementState::Released {
+        keys.remove(&key);
+    } else if key == KeyCode::Space {
+        // A focus notification or OS repeat cannot start a hold when the
+        // physical press went to a menu. Leave a real hold unchanged.
+        if !repeat && !synthetic && keys.insert(key) {
+            *jump = true;
+        }
+    } else {
+        keys.insert(key);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use native_engine::simulation::clock::{deadline, due};
+    #[test]
+    fn space_repeat_cannot_create_a_hold_after_the_menu_swallowed_the_press() {
+        check_space_transition(true, false);
+    }
+
+    #[test]
+    fn synthetic_space_cannot_create_a_hold_after_focus_loss() {
+        check_space_transition(false, true);
+    }
+
+    fn check_space_transition(repeat: bool, synthetic: bool) {
+        use ElementState::{Pressed, Released};
+        let mut keys = std::collections::HashSet::new();
+        let mut jump = false;
+        let mut sample = |state, repeat, synthetic| {
+            track_key(
+                &mut keys,
+                &mut jump,
+                KeyCode::Space,
+                state,
+                repeat,
+                synthetic,
+            );
+            let edge = jump;
+            let turn = crate::player_tick::keyboard(
+                &keys,
+                crate::vision::VisionInput::new(Some(7)).controls,
+                &mut jump,
+                0.,
+                0.,
+                false,
+            );
+            (edge, turn.movement.jump)
+        };
+        assert_eq!(sample(Pressed, repeat, synthetic), (false, false));
+        assert_eq!(sample(Released, false, false), (false, false));
+        assert_eq!(sample(Pressed, false, false), (true, true));
+        assert_eq!(sample(Pressed, repeat, synthetic), (false, true));
+        assert_eq!(sample(Released, false, synthetic), (false, false));
+    }
+
     #[test]
     fn respawn_dead_keys_only_use_fresh_physical_presses() {
         use ElementState::{Pressed, Released};

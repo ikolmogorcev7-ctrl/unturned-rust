@@ -15,6 +15,23 @@ pub struct TurnInput {
 }
 
 impl TurnInput {
+    /// Evaluate before changing stance, equipment or held gestures. Keeping a
+    /// small distance from vertical also preserves the window camera basis.
+    pub fn pitch_limits(stance: crate::PlayerStance, climbing: bool, level: bool) -> [f32; 2] {
+        const MAX_PITCH: f32 = 1.569;
+        if level {
+            [0., 0.]
+        } else if climbing {
+            [
+                crate::ladder::MIN_CLIMB_PITCH,
+                crate::ladder::MAX_CLIMB_PITCH,
+            ]
+        } else {
+            let [lo, hi] = stance.pitch_limits_radians();
+            [lo.max(-MAX_PITCH), hi.min(MAX_PITCH)]
+        }
+    }
+
     /// Same continuous view for hover, movement-free input and activation.
     pub fn looking(yaw: f32, pitch: f32) -> Self {
         Self::from_axes(yaw, pitch, [0.; 2], false, false)

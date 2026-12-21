@@ -15,7 +15,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const SCHEMA: u32 = 1;
+const SCHEMA: u32 = 2;
 const MAX_TICKS: u64 = 216_000;
 const MAX_RUNS: usize = 65_536;
 const MAX_BODY_STEPS: u64 = 64 << 20;
@@ -30,6 +30,10 @@ struct Run {
 #[serde(deny_unknown_fields)]
 pub struct Journal {
     schema: u32,
+    // Length of imported history, relative to initial.tick. A command run
+    // can span this boundary when the first new input repeats the last one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    legacy_ticks: Option<u64>,
     rules: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     regions: Option<[u8; 32]>,
@@ -60,6 +64,7 @@ impl Journal {
         validate(world)?;
         Ok(Self {
             schema: SCHEMA,
+            legacy_ticks: None,
             rules: format!("{:x}", Sha256::digest(rules)),
             regions: None,
             map_items: scenario.initial_ground_bodies(),
@@ -155,7 +160,12 @@ impl Journal {
             sha256,
         } = serde_json::from_slice(&bytes)?;
         validate(&journal.initial)?;
-        if journal.schema != SCHEMA
+        let supported = match journal.schema {
+            1 => journal.legacy_ticks.is_none(),
+            SCHEMA => journal.legacy_ticks.is_none_or(|n| n <= journal.ticks),
+            _ => false,
+        };
+        if !supported
             || !valid_cost(&journal.initial, 0, journal.ticks)
             || journal.runs.len() > MAX_RUNS
             || journal
@@ -177,17 +187,28 @@ impl Journal {
         if stream.as_ref().map(Stream::digest) != journal.regions {
             return Err(invalid("region manifest mismatch"));
         }
+        // Authenticate before upgrading. Only the original prefix gets the
+        // old angle rules, including after appending and saving again.
+        if journal.schema == 1 {
+            journal.schema = SCHEMA;
+            journal.legacy_ticks = Some(journal.ticks);
+        }
+        let legacy = journal.legacy_ticks.unwrap_or_default();
         for run in &journal.runs {
             for _ in 0..run.count {
                 let scene = regions::scene(stream.as_mut(), &session, run.command)?;
-                session
-                    .step(sim, session.world().tick + 1, run.command, &scene)
-                    .map_err(|e| {
-                        invalid(&format!(
-                            "invalid replay at tick {}: {e:?}",
-                            session.world().tick + 1
-                        ))
-                    })?;
+                let tick = session.world().tick;
+                let result = if tick - journal.initial.tick < legacy {
+                    session.replay_journal_v1(sim, tick + 1, run.command, &scene)
+                } else {
+                    session.step(sim, tick + 1, run.command, &scene)
+                };
+                result.map_err(|e| {
+                    invalid(&format!(
+                        "invalid replay at tick {}: {e:?}",
+                        session.world().tick + 1
+                    ))
+                })?;
             }
         }
         Ok((journal, session, stream))
@@ -270,6 +291,134 @@ mod tests {
                 "{err}"
             );
         }
+    }
+
+    fn level_view_rules() -> Vec<u8> {
+        serde_json::to_vec(&serde_json::json!({
+            "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,3]},
+            "gestures":[{"id":"stay","hold":{"stance":"stand","level_view":true}}],
+            "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":true,"equip_ticks":11,
+                "action":{"consume":{"ticks":60,"effect":{"food":55}}},
+                "ground":{"half":[0.36,0.36,0.36],"center":[0.,0.,0.],"pivot":[0.,0.,0.],"height":0.36}}],
+            "loot_seed":7,"shortcuts":[1,null,null,null,null,null,null,null],
+            "items":[{"kind":13,"id":1,"place":{"page":2,"cell":[0,0]}}],
+            "spawns":[{"kind":13,"position":[0.,0.,-2.],"yaw":0.,"quality":47,"fill_percent":62}]
+        })).unwrap()
+    }
+
+    fn level_pick() -> Command {
+        Command {
+            pitch: -3100,
+            ground: Some(native_engine::ground::GroundRequest {
+                revision: 1,
+                id: 2,
+                action: native_engine::ground::GroundAction::Pick,
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn level_view_limits_pick_but_old_journal_keeps_its_original_result() {
+        let rules = level_view_rules();
+        let mut world = World::demo(42, 0);
+        world.obstacles.clear();
+        let sim = Simulator::new(1).unwrap();
+        let scene = Scene::default();
+        let mut game = Session::new(world, &Scenario::load(&rules).unwrap()).unwrap();
+        let mut journal = Journal::new(game.world(), &rules).unwrap();
+        for tick in 1..=180 {
+            let cmd = Command {
+                gesture: (tick == 160).then_some(native_engine::gestures::Command::Select(0)),
+                ..Default::default()
+            };
+            game.step(&sim, tick, cmd, &scene).unwrap();
+            journal.record(cmd).unwrap();
+        }
+        let before = game.snapshot();
+        assert_eq!(before.gesture, Some(0));
+        assert_eq!(before.revision, level_pick().ground.unwrap().revision);
+        let tmp = tempfile::tempdir().unwrap();
+        let write = |j: Journal, name: &str| {
+            let path = tmp.path().join(name);
+            let mut writer = Writer::default();
+            j.submit(path.clone(), &mut writer).unwrap();
+            writer.finish().unwrap();
+            Journal::restore(&path, &rules, &sim)
+        };
+        // Byte-for-byte outputs of the schema 1 writer on 57e5ec6d.
+        let old = |bytes: &[u8], name: &str| {
+            let path = tmp.path().join(name);
+            std::fs::write(&path, bytes).unwrap();
+            Journal::restore(&path, &rules, &sim).unwrap()
+        };
+        let (mut prefix, mut horizontal) = old(
+            include_bytes!("../tests/fixtures/level-before.json"),
+            "before",
+        );
+        let (historical, imported) = old(
+            include_bytes!("../tests/fixtures/level-picked.json"),
+            "after",
+        );
+        assert_eq!(before, horizontal.snapshot());
+        let item = imported.actor().state.item(2).unwrap();
+        assert_eq!((item.kind, item.quality, item.fill_percent), (13, 47, 62));
+        assert!(imported.actor().state.ground_item(2).is_none());
+        assert_eq!(
+            imported.snapshot().ground.unwrap().last_request,
+            Some((181, 2, true))
+        );
+        assert_eq!(historical.legacy_ticks, Some(181));
+        let (_, again) = write(historical, "upgraded").unwrap();
+        assert_eq!(again.snapshot(), imported.snapshot());
+
+        let mut clamped = level_pick();
+        clamped.pitch = 0;
+        assert!(
+            horizontal
+                .step(&sim, 181, clamped, &scene)
+                .unwrap()
+                .pickup
+                .is_none()
+        );
+        assert!(
+            game.step(&sim, 181, level_pick(), &scene)
+                .unwrap()
+                .pickup
+                .is_none()
+        );
+        assert_eq!(game.snapshot(), horizontal.snapshot());
+        assert_eq!(
+            game.snapshot().ground.unwrap().last_request,
+            Some((181, 2, false))
+        );
+        // A new journal and the same live command appended to imported history
+        // both use the current rule. Verify it after another full disk cycle.
+        journal.record(level_pick()).unwrap();
+        prefix.record(level_pick()).unwrap();
+        for (j, name, count) in [(journal, "new", None), (prefix, "extended", Some(180))] {
+            let (mut j, restored) = write(j, name).unwrap();
+            assert_eq!(j.legacy_ticks, count);
+            assert_eq!(restored.snapshot(), game.snapshot());
+            assert_eq!(game.actor().state, restored.actor().state);
+            j.legacy_ticks = Some(j.ticks + 1);
+            assert!(write(j, &format!("{name}-bad")).is_err());
+        }
+        // Cancelling the gesture cannot remove the restriction retroactively.
+        let mut cancel = level_pick();
+        cancel.gesture = Some(native_engine::gestures::Command::Cancel);
+        assert!(
+            game.step(&sim, 182, cancel, &scene)
+                .unwrap()
+                .pickup
+                .is_none()
+        );
+        assert!(
+            game.step(&sim, 183, level_pick(), &scene)
+                .unwrap()
+                .pickup
+                .is_some()
+        );
     }
 
     #[test]

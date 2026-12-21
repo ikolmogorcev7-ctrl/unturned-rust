@@ -311,6 +311,93 @@ mod tests {
     }
 
     #[test]
+    fn gesture_menu_blocks_held_space_for_both_movement_and_stance() {
+        use crate::{
+            player_tick::KeyboardSample,
+            stance_controls::{StanceControls, StanceKey},
+            vision::VisionInput,
+        };
+        use native_engine::{
+            Player, PlayerStance, Simulator, World,
+            simulation::{PlayerTick, Session},
+        };
+        use std::{collections::HashSet, time::Duration};
+        use winit::keyboard::KeyCode::Space;
+        let mut menu = menu();
+        let mut keys = HashSet::new();
+        let mut jump = false;
+        let mut stance = StanceControls::default();
+        let mut world = World::demo(7, 0);
+        world.obstacles.clear();
+        let sim = Simulator::new(1).unwrap();
+        let mut player = Player::spawn([0.; 3]);
+        let mut life = Default::default();
+        let mut gestures = Default::default();
+        let mut jumps = Vec::new();
+        for tick in 1..=12 {
+            match tick {
+                1 => stance.key_event(StanceKey::Crouch, true, Duration::ZERO),
+                2 => {
+                    // Space down, then C before sampling. Opening the wheel
+                    // clears the edge but Space is still physically held.
+                    keys.insert(Space);
+                    menu.set_context(player.stance(), false);
+                    assert!(menu.open(true));
+                    jump = false;
+                }
+                3 => assert!(keys.remove(&Space)),
+                4 => assert!(menu.close()),
+                8 => {
+                    keys.insert(Space);
+                    jump = true;
+                }
+                9 => assert!(keys.remove(&Space)),
+                _ => {}
+            }
+            let (input, desired) = KeyboardSample {
+                keys: &keys,
+                controls: VisionInput::new(Some(7)).controls,
+                yaw: 0.,
+                pitch: 0.,
+                blocked: menu.is_open(),
+            }
+            .sample(&mut jump, &mut stance, &player, tick);
+            let result = Session::advance_player(
+                PlayerTick {
+                    tick,
+                    input: input.movement,
+                    ladder: input.ladder,
+                    desired,
+                    direction: input.direction,
+                    world: &mut world,
+                    simulator: &sim,
+                    scene: Default::default(),
+                    attached: false,
+                },
+                &mut player,
+                &mut life,
+                &mut gestures,
+                None,
+                None,
+            )
+            .unwrap();
+            assert!(!jump);
+            assert_eq!(input.movement.jump, tick == 8);
+            let expected = if tick < 8 {
+                PlayerStance::Crouch
+            } else {
+                PlayerStance::Stand
+            };
+            assert_eq!(player.stance(), expected, "tick {tick}");
+            assert_eq!(desired, expected, "tick {tick}");
+            if result.movement.jumped {
+                jumps.push(tick);
+            }
+        }
+        assert_eq!(jumps, [8]);
+    }
+
+    #[test]
     fn respawn_after_gesture_menu_forgets_the_press_and_restores_its_cursor_mode() {
         for captured in [false, true] {
             let mut menu = menu();
