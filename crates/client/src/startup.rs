@@ -161,6 +161,12 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         let (world, avatar) = native_host::save::load_local(path)?;
         if let Some(saved) = avatar {
             local = saved;
+        } else {
+            native_engine::simulation::geometry::validate_spawn(
+                &local.player,
+                &world.obstacles,
+                None,
+            )?;
         }
         world
     } else {
@@ -283,7 +289,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             args.player_view.unwrap_or(camera::third::Start::First),
         ),
         health_feedback: Default::default(),
-        vision: vision::VisionInput::new(args.loot_seed.or_else(|| args.player_smoke.then_some(0))),
+        vision: vision::VisionInput::new(dashboard.loot_seed),
         args,
         world,
         simulator,

@@ -9,6 +9,8 @@ use native_engine::ground::{
 };
 use std::collections::{BTreeSet, HashMap};
 
+use crate::renderer::ground::GroundWindow;
+
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error>>;
 
 #[derive(Deserialize)]
@@ -156,6 +158,7 @@ pub(super) struct Ground {
     pub bodies: Dynamics,
     slots: HashMap<ItemId, usize>,
     pub render: Vec<GroundItem>,
+    window: GroundWindow,
     ground_revision: Option<u64>,
     eyes: Option<Vec3>,
     // Explicit releases use the forward footprint and a world cue. Automatic
@@ -239,7 +242,7 @@ impl Ground {
             }
         }
         require_colliders(panel.catalog.keys().copied(), &shapes)?;
-        let mut rng = quality::stream(panel.actor.rules().loot_seed().or(seed));
+        let mut rng = quality::stream(seed);
         let mut render = Vec::new();
         let mut bodies = Dynamics::default();
         let mut slots = HashMap::new();
@@ -293,7 +296,10 @@ impl Ground {
         if rules.spawns().is_some_and(|s| s.len() != matched) {
             return Err("Missing physical spawns".into());
         }
+        let mut window = GroundWindow::default();
+        window.rebuild(&render);
         Ok(Self {
+            window,
             models: Some(models),
             scene: map.scene_sha256,
             waters: map.waters,
@@ -336,6 +342,7 @@ impl Ground {
                 },
             )
             .map_err(|why| format!("Invalid released body: {why:?}"))?;
+        self.window.rebuild(&self.render);
         self.manual.clear();
         self.eyes = None;
         Ok(())
@@ -372,8 +379,11 @@ impl Dashboard {
             return;
         };
         if g.bodies.step(sim, world, focus, |body| {
-            let slot = &mut g.render[g.slots[&body.id]];
-            *slot = instance(slot.kind, body);
+            let index = g.slots[&body.id];
+            let slot = &mut g.render[index];
+            let next = instance(slot.kind, body);
+            g.window.moved(index, slot, &next);
+            *slot = next;
         }) != 0
         {
             g.eyes = None;
@@ -411,6 +421,18 @@ impl Dashboard {
         self.ground()?.bodies.get(id)
     }
 
+    pub fn local_ground_instances(&mut self, feet: [f32; 3]) -> &[GroundItem] {
+        let Some(g) = self
+            .active
+            .as_deref_mut()
+            .and_then(|(p, _)| p.ground.as_mut())
+        else {
+            return &[];
+        };
+        g.window.get(&g.render, feet)
+    }
+
+    #[cfg(test)]
     pub fn ground_instances(&self) -> &[GroundItem] {
         self.ground().map_or(&[], |g| g.render.as_slice())
     }
@@ -612,6 +634,7 @@ mod tests {
             bodies: Dynamics::default(),
             slots: HashMap::new(),
             render: Vec::new(),
+            window: Default::default(),
             ground_revision: None,
             eyes: None,
             manual: BTreeSet::new(),

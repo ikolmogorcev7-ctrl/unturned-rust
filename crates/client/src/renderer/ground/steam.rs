@@ -195,11 +195,8 @@ impl GroundSteam {
         changed: bool,
         time: f64,
     ) -> Result<()> {
-        let dt = self.time.map_or(0., |last| time - last);
-        if !time.is_finite() || !(0. ..=10.).contains(&dt) {
-            return Err("Invalid ground particle clock".into());
-        }
-        self.time = Some(time);
+        let dt = crate::item_emitters::presentation_step(&mut self.time, time, 1.)
+            .ok_or("Invalid ground particle clock")?;
         let previous = self.sequence;
         if changed || self.overflow {
             self.reconcile(drops, feet, focus)?;

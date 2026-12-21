@@ -247,12 +247,17 @@ impl App {
             .imported_scene
             .as_ref()
             .map_or([0., 0., 10.], |s| s.spawn);
-        if !native_engine::simulation::respawn(
+        if native_engine::simulation::respawn_in(
             &mut self.player,
             &mut self.life,
             spawn,
-            self.terrain.as_ref(),
-        ) {
+            native_engine::ground::DropWorld {
+                boxes: &self.world.obstacles,
+                terrain: self.terrain.as_ref(),
+                triangles: self.triangle_scene.as_ref(),
+            },
+        ) != Ok(true)
+        {
             return;
         }
         self.health_feedback = Default::default();

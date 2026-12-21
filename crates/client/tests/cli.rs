@@ -442,3 +442,47 @@ fn restored_first_tick_keeps_crouch_prone_or_blocked_stand_intent() {
         assert_eq!(after.desired, desired);
     }
 }
+
+#[test]
+fn blocked_sandbox_spawn_is_checked_only_when_creating_the_avatar() {
+    use native_engine::{Aabb, Player, PlayerStance, World};
+    use native_host::save::{LocalPlayer, Writer};
+    let d = tempfile::tempdir().unwrap();
+    let bare = d.path().join("bare.json");
+    let moved = d.path().join("moved.json");
+    let mut world = World::demo(42, 0);
+    world.obstacles = vec![Aabb {
+        min: [-1., 0., 9.],
+        max: [1., 3., 11.],
+    }]
+    .into();
+    let mut w = Writer::default();
+    w.submit(bare.clone(), world.clone()).unwrap();
+    w.finish().unwrap();
+    let load = |path: &Path| {
+        client()
+            .args(["--headless", "--ticks", "1", "--load"])
+            .arg(path)
+            .output()
+            .unwrap()
+    };
+    let denied = load(&bare);
+    assert!(!denied.status.success());
+    assert!(String::from_utf8_lossy(&denied.stderr).contains("spawn intersects"));
+    let mut w = Writer::default();
+    w.submit_local(
+        moved.clone(),
+        world,
+        LocalPlayer {
+            player: Player::spawn([6., 0., 10.]),
+            desired: PlayerStance::Stand,
+            life: Default::default(),
+            gestures: Default::default(),
+            yaw: 0.,
+            pitch: 0.,
+        },
+    )
+    .unwrap();
+    w.finish().unwrap();
+    assert_eq!(successful_report(load(&moved))["ticks"], 1);
+}

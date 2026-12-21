@@ -9,6 +9,22 @@ use crate::{
 };
 use glam::Mat4;
 
+/// The simulation can continue while the window is minimized. Preserve
+/// live emitters but skip the invisible interval instead of replaying it.
+pub fn presentation_step(
+    previous: &mut Option<f64>,
+    now: f64,
+    units_per_second: f64,
+) -> Option<f64> {
+    let elapsed = now - previous.unwrap_or(now);
+    let seconds = elapsed / units_per_second;
+    if !now.is_finite() || elapsed < 0. || !seconds.is_finite() || units_per_second <= 0. {
+        return None;
+    }
+    *previous = Some(now);
+    Some(if seconds > 1. { 0. } else { seconds })
+}
+
 pub const MAX_SOURCES: usize = 64;
 /// Submit out[..count].chunks(item_billboards::MAX_QUADS), in order.
 pub const MAX_OUTPUT: usize = MAX_SOURCES * LIMIT;

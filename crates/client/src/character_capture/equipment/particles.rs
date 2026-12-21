@@ -157,11 +157,8 @@ impl Steam {
         // Motion::bind requires an identity socket. Sign changes in the hook
         // and its children are part of the forward transform only.
         active.mesh_from_node = joint * Mat4::from_scale(scale) * pose.hook_from_node;
-        let dt = active.time.map_or(0., |last| (time - last) / 60.);
-        if !time.is_finite() || !(0. ..=10.).contains(&dt) {
-            return Err("Invalid character particle clock".into());
-        }
-        active.time = Some(time);
+        let dt = crate::item_emitters::presentation_step(&mut active.time, time, 60.)
+            .ok_or("Invalid character particle clock")?;
         if dt == 0. {
             return Ok(());
         }
@@ -391,6 +388,25 @@ fn local_steam_rejects_missing_models_and_replaced_inputs() {
             steam.active.is_some(),
             matches!(item.id, 1931 | 1938 | 1978)
         );
+    }
+    steam.select(models.item(1931)).unwrap();
+    let pose = ParticlePose {
+        hook_from_node: Mat4::IDENTITY,
+        rotation: Quat::IDENTITY,
+    };
+    let keys = steam.active.as_ref().unwrap().keys;
+    let elapsed = |s: &Steam| keys.map(|k| s.emitters.get(k).unwrap().elapsed());
+    let initial = elapsed(&steam);
+    for t in [10., 671.] {
+        steam.step(t, Mat4::IDENTITY, Vec3::ONE, pose).unwrap();
+        assert_eq!(elapsed(&steam), initial);
+    }
+    for t in [670., f64::NAN] {
+        assert!(steam.step(t, Mat4::IDENTITY, Vec3::ONE, pose).is_err());
+    }
+    steam.step(672., Mat4::IDENTITY, Vec3::ONE, pose).unwrap();
+    for (old, new) in initial.into_iter().zip(elapsed(&steam)) {
+        assert!((new - old - 1. / 60.).abs() < 1e-6);
     }
     let old = steam.emitters.slot_bytes();
     assert!(old > 0);

@@ -165,6 +165,23 @@ fn compare_timestamp_slots() {
 #[test]
 #[ignore = "requires Vulkan GPU/display and Khronos validation layer"]
 fn vulkan_renders_visible_opaque_scene_and_playable_player_without_validation_errors() {
+    // The last possible rebuild and capture must both occur on frame 1.
+    let (last, image) = probe(&[
+        "--frames",
+        "2",
+        "--recreate-at-frame",
+        "1",
+        "--capture-at-frame",
+        "1",
+        "--player-smoke",
+        "--validation",
+    ]);
+    assert_eq!(last["presented_frames"], 2);
+    assert_eq!(last["forced_swapchain_recreation"], true);
+    assert!(last["swapchain_builds"].as_u64().unwrap() >= 2);
+    assert_eq!(last["validation_errors"], 0);
+    assert_eq!(last["validation_warnings"], 0);
+    assert!(image.starts_with(b"\x89PNG\r\n\x1a\n"));
     compare_instance_slots();
     compare_timestamp_slots();
     let (report, capture_bytes) = probe(&[

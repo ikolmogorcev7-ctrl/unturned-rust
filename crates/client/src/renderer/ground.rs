@@ -15,6 +15,9 @@ pub(crate) use steam::GroundAnchor;
 mod visibility;
 pub(super) use gpu::GroundGpu;
 pub(super) use visibility::Instance;
+#[path = "ground/window.rs"]
+mod window;
+pub(crate) use window::GroundWindow;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct GroundItem {

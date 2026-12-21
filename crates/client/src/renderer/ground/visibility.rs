@@ -5,7 +5,7 @@ use crate::renderer::culling::Frustum;
 use glam::Mat4;
 use native_engine::inventory::MAX_LOCAL_ITEMS;
 
-const MAX_DISTANCE: f32 = 64.;
+pub(crate) const MAX_DISTANCE: f32 = 64.;
 const CELL: f32 = 0.25;
 const PER_CELL: u8 = 4;
 /// 14 KiB of transforms, one upload at most per changed visibility set.
@@ -30,6 +30,8 @@ pub(super) struct Draw {
 
 #[derive(Default)]
 pub(super) struct Frame {
+    #[cfg(test)]
+    pub visits: usize,
     pub ranges: BTreeMap<DefinitionId, Range>,
     // Rebuild spatial buckets only if the drop list or focus changes.
     last: Vec<GroundItem>,
@@ -70,6 +72,10 @@ impl Frame {
             .filter(|d| Some(d.id) == target)
             .chain(drops.iter().filter(|d| Some(d.id) != target))
         {
+            #[cfg(test)]
+            {
+                self.visits += 1;
+            }
             let Some(&range) = self.ranges.get(&drop.kind) else {
                 continue;
             };

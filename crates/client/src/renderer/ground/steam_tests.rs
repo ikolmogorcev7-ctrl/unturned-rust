@@ -113,6 +113,23 @@ fn markers_must_agree_with_the_page_and_bank() {
 }
 
 #[test]
+fn presentation_gap_keeps_keys_and_resumes_at_the_next_frame() {
+    let (models, bank) = sample();
+    let mut s = GroundSteam::install(&models, Some(&bank)).unwrap().unwrap();
+    let a = drop_at(1, 0.);
+    s.update(&[a], Vec3::ZERO, None, true, 30.).unwrap();
+    let key = s.live[0].key;
+    let elapsed = s.emitters.get(key).unwrap().elapsed();
+    s.update(&[a], Vec3::ZERO, None, false, 41.).unwrap();
+    assert_eq!(s.emitters.get(key).unwrap().elapsed(), elapsed);
+    for bad in [40., f64::NAN, f64::INFINITY] {
+        assert!(s.update(&[a], Vec3::ZERO, None, false, bad).is_err());
+    }
+    s.update(&[a], Vec3::ZERO, None, false, 41.016).unwrap();
+    assert!((s.emitters.get(key).unwrap().elapsed() - elapsed - 0.016).abs() < 1e-6);
+}
+
+#[test]
 fn two_instances_time_visibility_pickup_and_new_lifetime() {
     let (models, bank) = sample();
     let mut s = GroundSteam::install(&models, Some(&bank)).unwrap().unwrap();

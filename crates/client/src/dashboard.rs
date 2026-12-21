@@ -741,6 +741,7 @@ struct InspectSample {
 
 #[derive(Default)]
 pub(crate) struct Dashboard {
+    pub(crate) loot_seed: Option<u64>,
     pub(crate) geometry: Option<native_engine::simulation::geometry::MapData>,
     active: Option<Box<(Panel, Font)>>,
     restore: bool,
@@ -755,7 +756,10 @@ impl Dashboard {
         preview: Option<&mut crate::Preview>,
     ) -> Result<Self, Box<dyn std::error::Error>> {
         let Some(path) = &args.inventory_profile else {
-            return Ok(Self::default());
+            return Ok(Self {
+                loot_seed: quality::resolve_seed(false, None, args.loot_seed, args.player_smoke)?,
+                ..Self::default()
+            });
         };
         let digest = parse_generation(
             args.inventory_profile_sha256
@@ -843,7 +847,7 @@ impl Dashboard {
             let actor = scenario
                 .spawn()
                 .map_err(|e| format!("Invalid start {e:?}"))?;
-            if actor.state != state
+            if !actor.state.same_initial_layout(&state)
                 || scenario.rules.entries().len() != catalog.len()
                 || scenario.rules.entries().any(|r| {
                     !catalog.get(&r.definition.id).is_some_and(|entry| {
@@ -863,6 +867,12 @@ impl Dashboard {
             Actor::new(state, legacy_rules(&catalog, &BTreeMap::new())?)
                 .map_err(|_| "incompatible inventory rules")?
         };
+        let loot_seed = quality::resolve_seed(
+            ground.is_some(),
+            actor.rules().loot_seed(),
+            args.loot_seed,
+            args.player_smoke,
+        )?;
         let mut panel = Panel::with_actor(actor, catalog);
         let mut equip_ticks = BTreeMap::new();
         panel.pro_badge = pro_badge;
@@ -1002,8 +1012,7 @@ impl Dashboard {
             }
         }
         if let Some(key) = ground {
-            let seed = args.loot_seed.or_else(|| args.player_smoke.then_some(0));
-            let mut world = ground::Ground::load(path, &key, &mut panel, seed)?;
+            let mut world = ground::Ground::load(path, &key, &mut panel, loot_seed)?;
             if let Some(index) = pages {
                 for (&id, meta) in index.entries.iter() {
                     let hull = world.shapes.get(&id).ok_or("Missing page shape")?;
@@ -1033,6 +1042,7 @@ impl Dashboard {
         }
         Ok(Self {
             geometry,
+            loot_seed,
             active: Some(Box::new((panel, font))),
             ..Self::default()
         })
@@ -1158,6 +1168,55 @@ mod art_reference {
             "items":[{"id":7,"kind":n,"place":{"page":2,"cell":[0,0]}}]
         }))
         .unwrap()
+    }
+
+    #[test]
+    fn independent_inventory_without_ground_validates_before_the_theme() {
+        use clap::Parser;
+        let temp = tempfile::tempdir().unwrap();
+        let path = temp.path().join("inventory.json");
+        let digest = native_assets::source::sha256;
+        let mut ui = json!({"schema":1,"font_sha256":digest(b"font"),"hands":{"page":2,"size":[5,3]},
+            "nearby":{"page":8,"size":[8,3]},"catalog":[{"definition":{"id":1,"size":[1,1]},"icon":"milk","name":"Milk"}],
+            "items":[{"kind":1,"id":7,"place":{"page":2,"cell":[0,0]}}]});
+        let mut rules = ui.clone();
+        rules.as_object_mut().unwrap().remove("font_sha256");
+        rules["catalog"][0] = json!({"definition":{"id":1,"size":[1,1]},"usable":false});
+        rules["shortcuts"] = json!([null, null, null, null, null, null, null, null]);
+        std::fs::write(temp.path().join("inventory.ttf"), b"font").unwrap();
+        let check = |profile: &serde_json::Value| {
+            let bytes = serde_json::to_vec(profile).unwrap();
+            std::fs::write(&path, &bytes).unwrap();
+            let mut args = Args::try_parse_from(["check"]).unwrap();
+            args.inventory_profile = Some(path.clone());
+            args.inventory_profile_sha256 = Some(digest(&bytes));
+            Dashboard::load(&args, &mut Menu::default(), None)
+                .err()
+                .unwrap()
+                .to_string()
+        };
+        assert_eq!(check(&ui), "Inventory needs a theme");
+        let bytes = serde_json::to_vec(&rules).unwrap();
+        std::fs::write(temp.path().join("rules.json"), &bytes).unwrap();
+        ui["rules_sha256"] = json!(digest(&bytes));
+        assert_eq!(check(&ui), "Inventory needs a theme");
+        for (field, val) in [
+            ("/items/0/place/cell", json!([1, 0])),
+            ("/items/0/quality", json!(43)),
+            ("/catalog/0/definition/size", json!([1, 2])),
+        ] {
+            let mut other = ui.clone();
+            if field.ends_with("quality") {
+                other["items"][0]["quality"] = val;
+            } else {
+                *other.pointer_mut(field).unwrap() = val;
+            }
+            assert_eq!(
+                check(&other),
+                "Gameplay and presentation profiles disagree",
+                "{field}"
+            );
+        }
     }
 
     #[test]

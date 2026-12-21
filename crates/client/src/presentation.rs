@@ -125,12 +125,13 @@ impl App {
                 .update(&self.life, camera_dt)
                 .submit(r)?;
         }
+        let focus = selected.map(|i| (i.id, self.dashboard.highlight(i.kind)));
         let rack;
         let drops = if self.args.catalog_smoke {
             rack = r.catalog_probe(self.frames, eye, look.forward())?;
             &rack[..]
         } else {
-            self.dashboard.ground_instances()
+            self.dashboard.local_ground_instances(self.player.position)
         };
         r.set_ground(
             drops,
@@ -138,7 +139,7 @@ impl App {
             if self.args.effects_smoke && self.frames % 80 >= 20 {
                 drops.first().map(|d| (d.id, [0., 1., 0.]))
             } else {
-                selected.map(|i| (i.id, self.dashboard.highlight(i.kind)))
+                focus
             },
             (self.player_ticks as f64 + f64::from(alpha as f32)) / 60.,
         )?;
