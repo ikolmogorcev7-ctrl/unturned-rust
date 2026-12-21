@@ -5,6 +5,15 @@ use super::*;
 #[command(
     version,
     about = "Native Rust/Vulkan survival development prototype (U3 SDK based)",
+    group = clap::ArgGroup::new("window_options")
+        .multiple(true)
+        .args([
+            "scene", "frames", "validation", "gpu_timing", "frames_in_flight", "uncapped",
+            "capture", "gpu_memory_mib", "width", "height", "outline_quality",
+            "interact_key", "lean_keys", "recreate_at_frame", "capture_at_frame",
+            "player_smoke", "realtime_player_smoke", "smoke_move_ticks", "stance_smoke",
+        ])
+        .conflicts_with_all(["headless", "ticks", "audio_bank_test", "audio_self_test"]),
     group = clap::ArgGroup::new("character_source")
         .args(["character_cpu_cache", "character_capture_cache", "character_world_cache"]),
     group = clap::ArgGroup::new("character_draw")
@@ -32,8 +41,8 @@ use super::*;
     group = clap::ArgGroup::new("character_world")
         .args(["character_world_cache", "character_preview"])
         .requires_all(["frame_limit_or_live", "world_camera"])
-        .conflicts_with_all(["headless", "audio_bank_test", "audio_self_test",
-            "capture", "report", "load", "save"]),
+        .conflicts_with_all(["headless", "ticks", "audio_bank_test", "audio_self_test",
+            "capture", "capture_at_frame", "report", "load", "save"]),
     group = clap::ArgGroup::new("character_input")
         .args(["character_cpu_cache", "character_capture_cache"])
         .requires("character_frame_nodes")
@@ -42,7 +51,8 @@ use super::*;
         "audio_bank_test", "audio_test_surface", "audio_surface", "audio_self_test",
         "scene", "headless", "ticks", "workers", "frames", "player_smoke",
         "realtime_player_smoke", "smoke_move_ticks", "stance_smoke", "recreate_at_frame",
-        "gpu_timing", "capture", "uncapped", "width", "height", "report", "load", "save"
+        "gpu_timing", "frames_in_flight", "capture", "capture_at_frame", "uncapped",
+        "width", "height", "report", "load", "save"
     ])
 )]
 pub(super) struct Args {
@@ -154,7 +164,9 @@ pub(super) struct Args {
     pub(super) inventory_profile: Option<PathBuf>,
     #[arg(long, requires = "inventory_profile")]
     pub(super) inventory_profile_sha256: Option<String>,
-    /// Replay world item condition rolls. A fresh seed is used in interactive play.
+    /// Replay item condition rolls. An explicit seed requires a profile with ground
+    /// items and must match the seed in the rules if set. The rules take precedence
+    /// over the automatic --player-smoke seed of 0.
     #[arg(long, requires = "inventory_profile")]
     pub(super) loot_seed: Option<u64>,
     /// Bind an animation action outside the gesture menu, e.g. --action-key F5=inspect.
@@ -215,7 +227,7 @@ pub(super) struct Args {
     #[arg(long, requires_all = ["audio_bank", "collision_surfaces", "effective_surfaces"], conflicts_with = "audio_surface")]
     pub(super) terrain_surfaces: Option<PathBuf>,
     /// Verify original bank clips through native output, then exit before Vulkan.
-    #[arg(long, conflicts_with_all = ["scene", "headless", "load", "save", "frames", "capture", "player_smoke", "audio_self_test"])]
+    #[arg(long, conflicts_with_all = ["headless", "ticks", "load", "save", "audio_self_test"])]
     pub(super) audio_bank_test: Option<PathBuf>,
     #[arg(long, requires = "audio_bank_test")]
     pub(super) audio_test_surface: Option<String>,
@@ -223,7 +235,7 @@ pub(super) struct Args {
     #[arg(long, hide = true, requires = "audio_bank")]
     pub(super) audio_surface: Option<String>,
     /// Play quiet synthetic diagnostic tones, verify native callbacks, then exit (no Vulkan).
-    #[arg(long, conflicts_with_all = ["scene", "headless", "load", "save", "frames", "capture", "player_smoke"])]
+    #[arg(long, conflicts_with_all = ["headless", "ticks", "load", "save"])]
     pub(super) audio_self_test: bool,
     /// Load a separately imported native scene cache; original Steam files are never opened here.
     #[arg(long, conflicts_with_all = ["load", "save", "headless"])]
@@ -231,7 +243,8 @@ pub(super) struct Args {
     /// Run deterministic CPU simulation without opening a window or loading Vulkan.
     #[arg(long)]
     pub(super) headless: bool,
-    #[arg(long, default_value_t = 120, value_parser = clap::value_parser!(u64).range(1..))]
+    /// Number of simulation ticks to run in --headless mode.
+    #[arg(long, requires = "headless", default_value_t = 120, value_parser = clap::value_parser!(u64).range(1..))]
     pub(super) ticks: u64,
     #[arg(long, default_value_t = 2, value_parser = clap::value_parser!(u16).range(1..=64))]
     pub(super) workers: u16,
@@ -239,7 +252,7 @@ pub(super) struct Args {
     #[arg(long, value_parser = clap::value_parser!(u64).range(1..))]
     pub(super) frames: Option<u64>,
     /// Script walking, sprinting and a jump. Ignore live movement and camera input.
-    #[arg(long, requires = "frames", conflicts_with = "headless")]
+    #[arg(long, requires = "frames")]
     pub(super) player_smoke: bool,
     /// Select one hotbar digit on the first scripted tick, with normal draw timing.
     #[arg(long, hide = true, requires_all = ["player_smoke", "inventory_profile"],
@@ -271,8 +284,8 @@ pub(super) struct Args {
     /// Internal probe: lower at tick 30, attempt standing at 120..150 and after traversal.
     #[arg(long, hide = true, requires = "player_smoke")]
     pub(super) stance_smoke: Option<StanceProbe>,
-    /// Internal GPU probe for swapchain rebuilds without UI automation.
-    #[arg(long, hide = true, requires = "frames", conflicts_with = "headless", value_parser = clap::value_parser!(u64).range(1..))]
+    /// Rebuild after this many successful presentations, before the next frame.
+    #[arg(long, hide = true, requires = "frames", value_parser = clap::value_parser!(u64).range(1..))]
     pub(super) recreate_at_frame: Option<u64>,
     /// Internal probe for readback from a particular presented frame (zero based).
     #[arg(long, hide = true, requires_all = ["capture","frames"])]
@@ -281,20 +294,20 @@ pub(super) struct Args {
     #[arg(long)]
     pub(super) validation: bool,
     /// Allow two independent scene submissions. Single-owner draws drain both.
-    #[arg(long, default_value_t=1, conflicts_with = "headless", value_parser=clap::value_parser!(u8).range(1..=2))]
+    #[arg(long, default_value_t=1, value_parser=clap::value_parser!(u8).range(1..=2))]
     pub(super) frames_in_flight: u8,
     /// Optional cap on all live explicit Vulkan allocations, including staging, in MiB.
-    #[arg(long, conflicts_with_all = ["headless","character_capture_cache","character_cpu_cache","audio_bank_test","audio_self_test"], value_parser = clap::value_parser!(u32).range(1..))]
+    #[arg(long, conflicts_with_all = ["character_capture_cache","character_cpu_cache"], value_parser = clap::value_parser!(u32).range(1..))]
     pub(super) gpu_memory_mib: Option<u32>,
     /// Measure GPU render commands with timestamp queries. Profiling gates
     /// acquisition at the top of the pipeline to exclude image-wait time.
-    #[arg(long, conflicts_with = "headless")]
+    #[arg(long)]
     pub(super) gpu_timing: bool,
     /// Save the first presented Vulkan frame as a PNG image.
-    #[arg(long, conflicts_with = "headless", value_name = "PATH.png")]
+    #[arg(long, value_name = "PATH.png")]
     pub(super) capture: Option<PathBuf>,
     /// Prefer immediate presentation, then mailbox, for uncapped GPU measurements.
-    #[arg(long, conflicts_with = "headless")]
+    #[arg(long)]
     pub(super) uncapped: bool,
     /// Requested framebuffer width in physical pixels.
     #[arg(long, default_value_t = 1280, default_value_if("character_world_cache", clap::builder::ArgPredicate::IsPresent, "512"),
@@ -316,6 +329,28 @@ pub(super) struct Args {
 }
 
 impl Args {
+    pub(super) fn check_frame_bounds(&self) -> Result<(), clap::Error> {
+        use clap::CommandFactory;
+
+        // clap checks the prerequisites and lower bounds on the options themselves.
+        if let Some(limit) = self.frames {
+            for (name, index) in [
+                ("--recreate-at-frame", self.recreate_at_frame),
+                ("--capture-at-frame", self.capture_at_frame),
+            ] {
+                if let Some(index) = index
+                    && index >= limit
+                {
+                    return Err(Self::command().error(
+                        clap::error::ErrorKind::ValueValidation,
+                        format!("{name} {index} must be less than --frames {limit}"),
+                    ));
+                }
+            }
+        }
+        Ok(())
+    }
+
     pub(super) fn scripted_stance(&self, tick: u64, move_ticks: u64) -> Option<PlayerStance> {
         // The menu driver injects a pointer only. A forced standing request
         // on every tick would cancel a successfully accepted crouching pose.

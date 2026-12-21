@@ -121,6 +121,70 @@ fn report_file_matches_stdout_and_confirms_headless_run_did_not_present_frames()
 }
 
 #[test]
+fn headless_default_tick_limit_matches_explicit_smoke() {
+    let default = successful_report(client().arg("--headless").output().unwrap());
+    let explicit = successful_report(
+        client()
+            .args(["--headless", "--ticks", "120", "--workers", "2"])
+            .output()
+            .unwrap(),
+    );
+    for report in [&default, &explicit] {
+        assert_eq!(report["ticks"], 120);
+        assert_eq!(report["presented_frames"], 0);
+        assert!(report["gpu"].is_null());
+    }
+    assert_eq!(default["checksum"], explicit["checksum"]);
+}
+
+#[test]
+fn incompatible_modes_and_unreachable_frames_are_usage_errors() {
+    let mut failures = Vec::new();
+    for (args, required) in [
+        ("--headless --frames 1", "--frames"),
+        ("--validation --headless", "--validation"),
+        ("--headless --width 1280", "--width"),
+        ("--headless --height 720", "--height"),
+        ("--headless --outline-quality low", "--outline-quality"),
+        ("--headless --interact-key f", "--interact-key"),
+        ("--headless --lean-keys Q,E", "--lean-keys"),
+        ("--ticks 1", "--headless"),
+        ("--ticks=120 --frames 2", "--ticks"),
+        ("--frames 2 --recreate-at-frame 0", "--recreate-at-frame"),
+        ("--frames 2 --recreate-at-frame 2", "--recreate-at-frame"),
+        ("--recreate-at-frame 3 --frames 2", "--recreate-at-frame"),
+        (
+            "--frames 1 --capture a.png --capture-at-frame 1",
+            "--capture-at-frame",
+        ),
+        (
+            "--capture-at-frame 3 --capture a.png --frames 2",
+            "--capture-at-frame",
+        ),
+    ] {
+        let directory = tempfile::tempdir().unwrap();
+        let mut command = client();
+        command
+            .current_dir(directory.path())
+            .args(args.split_whitespace());
+        // Even a regression in the windowed parser must stop before the event loop.
+        if !args.contains("--headless") {
+            command.args(["--load", "missing.json"]);
+        }
+        let output = command.args(["--report", "report.json"]).output().unwrap();
+        let diagnostic = String::from_utf8_lossy(&output.stderr);
+        if output.status.code() != Some(2)
+            || !diagnostic.contains(required)
+            || !output.stdout.is_empty()
+            || directory.path().read_dir().unwrap().next().is_some()
+        {
+            failures.push(format!("{args}: {:?} {diagnostic}", output.status.code()));
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
+}
+
+#[test]
 fn invalid_cli_inputs_fail_before_starting_a_run() {
     for args in [
         vec!["--headless", "--ticks", "0"],
