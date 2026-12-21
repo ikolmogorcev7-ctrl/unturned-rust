@@ -170,6 +170,40 @@ class Publication(unittest.TestCase):
                 raise KeyboardInterrupt
         self.assertEqual(list(self.root.iterdir()), [keep])
 
+    def test_rules_file_partial_write_and_conflict_at_publish(self):
+        from publish_directory import publish_file
+        write = Path.write_bytes
+
+        def fail(path, data):
+            write(path, data[:1])
+            raise OSError("no space")
+
+        with patch.object(Path, "write_bytes", fail), self.assertRaises(OSError):
+            publish_file(self.target, b"rules")
+        self.assertEqual(list(self.root.iterdir()), [])
+        publish_file(self.target, b"rules")
+        self.assertEqual(self.target.read_bytes(), b"rules")
+        late = self.root/"late"
+
+        def conflict(path, data):
+            write(late, b"winner")
+            return write(path, data)
+
+        with patch.object(Path, "write_bytes", conflict), self.assertRaises(OSError):
+            publish_file(late, b"loser")
+        self.assertEqual(late.read_bytes(), b"winner")
+
+    def test_dangling_output_link_is_not_followed(self):
+        dest = self.root/"not-created"
+        try:
+            self.target.symlink_to(dest, target_is_directory=True)
+        except (NotImplementedError, OSError):
+            self.skipTest("directory symlinks unavailable")
+        with self.assertRaises(FileExistsError):
+            publish_files(self.target, {"data": b"test"})
+        self.assertTrue(self.target.is_symlink())
+        self.assertFalse(dest.exists())
+
     def test_parent_policy_and_flat_filenames(self):
         nested = self.target/"nested"
         with self.assertRaises(FileNotFoundError):

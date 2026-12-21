@@ -6,7 +6,7 @@ import re
 import shutil
 import struct
 from pathlib import Path
-from tempfile import TemporaryDirectory
+from publish_directory import publish_directory, write_complete
 
 import bounded_input
 from gameplay_rules import (ANIMATIONS_LIMIT, CLIP_LIMIT, EQUIPMENT_LIMIT, INVENTORY_LIMIT,
@@ -278,7 +278,7 @@ def build(kit, assets, catalog, target):
     omit.update(overlay_paths)
     output = target/"player"
     copy_others(player, output, omit)
-    (output/"positions.bin").write_bytes(positions)
+    write_complete(output/"positions.bin", positions)
     total = 0
     for name, action in overlay_paths.items():
         limit = min(PACKED_CLIP_LIMIT if action.get("packed") else CLIP_LIMIT,
@@ -305,15 +305,13 @@ def main():
     for key in ("kit", "assets", "catalog", "output"):
         parser.add_argument("--" + key, required=True, type=Path)
     args = parser.parse_args()
-    output = args.output.resolve()
+    output = args.output.parent.resolve()/args.output.name
     for p in (args.kit, args.assets, args.catalog.parent):
         if output.exists() or output.is_relative_to(p.resolve()):
             parser.error("Choose a fresh output directory outside the inputs")
-    with TemporaryDirectory(dir=output.parent) as tmp:
-        target = Path(tmp)/"candidate"
+    with publish_directory(output, parents=False) as target:
         catalog = json.loads(bounded_input.read_limited(args.catalog, CATALOG_LIMIT, "catalog"))
         build(args.kit, args.assets.resolve(), catalog, target)
-        target.rename(output)
 
 
 if __name__ == "__main__":

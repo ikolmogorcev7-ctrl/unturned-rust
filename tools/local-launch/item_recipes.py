@@ -7,7 +7,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
-import tempfile
+from publish_directory import publish_directory, write_complete
 
 from item_world import checked, encode, indexed
 
@@ -61,18 +61,15 @@ def build(base, inventory, normal, bank, reference, rip, wrench, output):
         raise ValueError("Use a new folder outside the source")
     book = recipes(reference)
     result = {}
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
-        stage = Path(tmp) / "overlays"
+    with publish_directory(output) as stage:
         for name, pin in [("inventory", inventory), ("normal", normal)]:
             blobs = profile(base / name, pin, book)
             if name == "inventory":
                 blobs.update(audio(base / name, bank, rip, wrench))
             (stage / name).mkdir(parents=True)
             for path, data in blobs.items():
-                (stage / name / path).write_bytes(data)
+                write_complete(stage / name / path, data)
                 result[name + "/" + path] = digest(data)
-        stage.rename(output)
     return result
 
 

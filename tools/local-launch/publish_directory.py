@@ -59,3 +59,14 @@ def publish_files(target, files, *, parents=True):
             if not name or Path(name).name != name or name == "..":
                 raise ValueError("Invalid overlay filename")
             write_complete(stage/name, data)
+
+
+def publish_file(target, data):
+    """Single-file variant with the same no-replace guarantee."""
+    target = Path(target).absolute()
+    if os.path.lexists(target):
+        raise FileExistsError(errno.EEXIST, "Output already exists", target)
+    with TemporaryDirectory(dir=target.parent, prefix=".profile-") as private:
+        stage = Path(private)/"data"
+        write_complete(stage, data)
+        _rename_new(stage, target)

@@ -7,6 +7,7 @@ import struct
 from pathlib import Path
 
 from bounded_input import checked, read_limited
+from publish_directory import publish_file
 
 # Match the dashboard, character preview, animation set and scene readers.
 INVENTORY_LIMIT = 16 * 1024**2
@@ -152,6 +153,5 @@ if __name__ == "__main__":
     parser.add_argument("--scene", type=Path, help="Include the matching numeric physics map")
     args = parser.parse_args()
     payload = build(args.profile, args.player, args.scene)
-    with args.output.open("xb") as f:
-        f.write(payload)
+    publish_file(args.output, payload)
     print("rules_sha256", digest(payload))
