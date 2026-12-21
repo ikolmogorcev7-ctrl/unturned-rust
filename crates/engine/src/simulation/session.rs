@@ -312,6 +312,26 @@ impl Session {
         }
     }
 
+    /// Reset the clocks and physical buttons of the same retained inventory
+    /// only after validating the player's destination. The spawn is local
+    /// scene data, never a position accepted from a remote player.
+    pub fn respawn_player(
+        player: &mut Player,
+        life: &mut Life,
+        spawn: [f32; 3],
+        world: DropWorld<'_>,
+        actor: Option<&mut InventoryPlayer>,
+    ) -> Result<bool, Reject> {
+        if !super::respawn_in(player, life, spawn, world)? {
+            return Ok(false);
+        }
+        if let Some(actor) = actor {
+            actor.buttons = Buttons::default();
+            actor.inventory.clock = Default::default();
+        }
+        Ok(true)
+    }
+
     /// Reject the whole input before changing any counter, latch, world or inventory.
     pub fn step(
         &mut self,
@@ -357,9 +377,14 @@ impl Session {
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
         let aim_query = scene.regions.map(|w| w.query(crate::regions::Mask::AIM));
         let world = scene.geometry(&self.world, movement_query.as_ref());
-        if command.respawn && super::respawn_in(&mut self.player, &mut self.life, spawn, world)? {
-            self.actor.buttons = Buttons::default();
-            self.actor.inventory.clock = Default::default();
+        if command.respawn {
+            Self::respawn_player(
+                &mut self.player,
+                &mut self.life,
+                spawn,
+                world,
+                Some(&mut self.actor),
+            )?;
         }
         let sight = scene.geometry(&self.world, aim_query.as_ref());
         let ground_revision = self.actor.ground_revision();

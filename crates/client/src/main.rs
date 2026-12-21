@@ -241,13 +241,13 @@ impl App {
             }
         }
     }
-    // Local prototype respawn. Inventory and the static world stay in place.
+    // The local view follows a confirmed respawn at the tick boundary.
     fn respawn_local(&mut self) {
         let spawn = self
             .imported_scene
             .as_ref()
             .map_or([0., 0., 10.], |s| s.spawn);
-        if native_engine::simulation::respawn_in(
+        if self.dashboard.respawn(
             &mut self.player,
             &mut self.life,
             spawn,
@@ -262,7 +262,6 @@ impl App {
         }
         self.health_feedback = Default::default();
         self.vision.update(self.life.vision());
-        self.dashboard.cancel_primary();
         self.dashboard.update_vitals(self.life.vitals());
         self.stance_controls = Default::default();
         self.camera_motion = CameraMotion::new(self.player.position);

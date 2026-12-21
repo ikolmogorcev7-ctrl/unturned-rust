@@ -282,3 +282,121 @@ fn focus_loss_cancels_the_press_and_the_cursor_suppresses_held_retries() {
         exercise(Case::MissThenOpen, Button::Secondary, true, short);
     }
 }
+
+#[test]
+fn respawn_keeps_inventory_but_resets_the_draw_clock_before_a_fresh_click() {
+    let sim = Simulator::new(1).unwrap();
+    let (sc, mut p, mut host) = setup(7, Some(2), false);
+    let mut player = Player::spawn([0.; 3]);
+    let mut life = Life::default();
+    let mut gestures = Default::default();
+    let mut local = empty_world();
+    let sight = DropWorld::default();
+    p.initialize_ground(&player, sight).unwrap();
+    let mut starts = Vec::new();
+    for tick in 1..=180 {
+        let mut cmd = Command::default();
+        match tick {
+            1 => {
+                p.set_mode(Mode::Inventory);
+                p.context = Some((1, [0., 0.]));
+                p.key(Digit3, None, false);
+                cmd.control = Some((
+                    0,
+                    Control::Bind {
+                        index: 0,
+                        item: Some(1),
+                    },
+                ));
+            }
+            2 => {
+                p.key(Tab, None, false);
+                assert!(p.select_key(Digit3));
+                cmd.slot = Some(2);
+            }
+            13 => {
+                // Both adapters start this turn from the same dead state
+                // during the first draw. No extra dead tick to clear the clock.
+                assert_eq!(p.actor.held(), Some(1));
+                assert!(!p.actor.equip_complete);
+                life.damage(100, false);
+                let mut saved = serde_json::to_value(host.freeze()).unwrap();
+                saved["life"] = serde_json::to_value(&life).unwrap();
+                host = serde_json::from_value::<SessionSave>(saved)
+                    .unwrap()
+                    .restore(&sc)
+                    .unwrap();
+                let previous = p.state.item(1).unwrap();
+                let wall = vec![native_engine::Aabb {
+                    min: [-1., 0., -1.],
+                    max: [1., 3., 1.],
+                }];
+                let blocked = DropWorld {
+                    boxes: &wall,
+                    ..Default::default()
+                };
+                let before = (player.clone(), life.clone());
+                assert_eq!(
+                    Session::respawn_player(
+                        &mut player,
+                        &mut life,
+                        [0.; 3],
+                        blocked,
+                        Some(&mut p.actor)
+                    ),
+                    Err(Reject::InvalidData)
+                );
+                assert_eq!((&player, &life), (&before.0, &before.1));
+                assert!(!p.actor.equip_complete);
+                assert!(
+                    Session::respawn_player(
+                        &mut player,
+                        &mut life,
+                        [0.; 3],
+                        sight,
+                        Some(&mut p.actor)
+                    )
+                    .unwrap()
+                );
+                cmd.respawn = true;
+                assert_eq!(p.state.item(1), Some(previous));
+                assert_eq!(p.quick().key(1), Some("3"));
+            }
+            14 => {
+                p.button(Button::Primary, true, &life);
+                p.button(Button::Primary, false, &life);
+                cmd.primary = true;
+            }
+            _ => {}
+        }
+        p.commit_item_input(tick, life.alive(), &player, sight);
+        let remote = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+        move_local(
+            &mut p,
+            &mut player,
+            &mut life,
+            &mut gestures,
+            (&sim, &mut local, sight),
+            tick,
+            cmd,
+        );
+        compare(&p, &host);
+        assert_eq!(
+            p.actor.equip_complete,
+            host.actor().equip_complete,
+            "tick {tick}"
+        );
+        assert_eq!(p.using.as_ref().map(|u| u.id()), host.snapshot().using);
+        assert_eq!(player.position, host.snapshot().position);
+        assert_eq!(life.vitals(), host.snapshot().vitals);
+        if remote.started {
+            starts.push(tick);
+        }
+        if matches!(tick, 13 | 17 | 70) {
+            host = host.freeze().restore(&sc).unwrap();
+        }
+    }
+    assert_eq!(starts, [17]);
+    assert!(p.using.is_none());
+    assert_eq!(p.state.item(1).unwrap().water, WaterKind::Empty);
+}

@@ -3,6 +3,20 @@
 use super::*;
 
 impl Dashboard {
+    pub fn respawn(
+        &mut self,
+        player: &mut Player,
+        life: &mut Life,
+        spawn: [f32; 3],
+        world: DropWorld<'_>,
+    ) -> std::result::Result<bool, Reject> {
+        let actor = self
+            .active
+            .as_deref_mut()
+            .map(|(panel, _)| &mut panel.actor);
+        Session::respawn_player(player, life, spawn, world, actor)
+    }
+
     pub fn advance_player(
         &mut self,
         input: PlayerTick<'_>,

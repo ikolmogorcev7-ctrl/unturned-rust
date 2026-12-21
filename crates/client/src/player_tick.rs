@@ -7,6 +7,9 @@ impl App {
         &mut self,
         world_tick: u64,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        if self.inputs.take_respawn() {
+            self.respawn_local();
+        }
         if self.args.switch_smoke {
             self.switches
                 .tick(&mut self.dashboard, self.player_ticks, self.frames)?;

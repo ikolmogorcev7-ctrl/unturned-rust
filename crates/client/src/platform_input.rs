@@ -25,6 +25,7 @@ enum Edge {
 pub(super) struct Inputs {
     queue: VecDeque<(Duration, Edge)>,
     pub overflows: u64,
+    respawn: bool,
 }
 
 impl Default for Inputs {
@@ -32,10 +33,21 @@ impl Default for Inputs {
         Self {
             queue: VecDeque::with_capacity(CAPACITY),
             overflows: 0,
+            respawn: false,
         }
     }
 }
 impl Inputs {
+    // All keyboard and mouse events up to this tick's deadline still
+    // belong to the dead player. Enter requests one exclusive turn.
+    fn dead_key(&mut self, key: PhysicalKey, scripted: bool) {
+        self.respawn |= !scripted && key == PhysicalKey::Code(KeyCode::Enter);
+    }
+
+    pub(super) fn take_respawn(&mut self) -> bool {
+        std::mem::take(&mut self.respawn)
+    }
+
     fn push(&mut self, time: Duration, edge: Edge) -> bool {
         if self.queue.len() >= CAPACITY {
             // Dropping just a release would leave a physical input latched.
@@ -127,12 +139,11 @@ impl App {
             match &event {
                 WindowEvent::KeyboardInput { event, .. } => {
                     if event.state == ElementState::Pressed && !event.repeat {
-                        match event.physical_key {
-                            PhysicalKey::Code(KeyCode::Escape) => event_loop.exit(),
-                            PhysicalKey::Code(KeyCode::Enter) if !self.args.player_smoke => {
-                                self.respawn_local()
-                            }
-                            _ => {}
+                        if event.physical_key == PhysicalKey::Code(KeyCode::Escape) {
+                            event_loop.exit();
+                        } else {
+                            self.inputs
+                                .dead_key(event.physical_key, self.args.player_smoke);
                         }
                     }
                     return;
@@ -157,6 +168,7 @@ impl App {
             WindowEvent::Resized(_) => self.resized = true,
             WindowEvent::Focused(true) => self.interaction.set_focused(true),
             WindowEvent::Focused(false) => {
+                self.inputs.respawn = false;
                 if !self.args.player_smoke {
                     self.gestures.cancel();
                     if let Some(preview) = &mut self.preview {
@@ -282,6 +294,24 @@ impl App {
 mod tests {
     use super::*;
     use native_engine::simulation::clock::{deadline, due};
+    #[test]
+    fn enter_consumes_one_dead_turn_without_forwarding_other_keys() {
+        let mut inputs = Inputs::default();
+        for code in [
+            KeyCode::Digit3,
+            KeyCode::Enter,
+            KeyCode::Space,
+            KeyCode::Enter,
+        ] {
+            inputs.dead_key(PhysicalKey::Code(code), false);
+        }
+        assert!(inputs.take_respawn());
+        assert!(!inputs.take_respawn());
+        inputs.dead_key(PhysicalKey::Code(KeyCode::Space), false);
+        inputs.dead_key(PhysicalKey::Code(KeyCode::Enter), true);
+        assert!(!inputs.take_respawn());
+    }
+
     #[test]
     fn edges_are_not_applied_to_an_earlier_tick_during_catch_up() {
         for limit in [1, 2, 8, 64] {
