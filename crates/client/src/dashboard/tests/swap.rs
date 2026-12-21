@@ -86,6 +86,7 @@ fn identical_kinds_preserve_bound_addresses_and_unrelated_selection() {
 fn occupied_nearby_cells_never_exchange_with_carried_items() {
     let mut p = panel();
     p.apply(0, p.quick_transfer(2));
+    p.test_tick();
     let old = p.state.clone();
     let ground = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
     click(&mut p, ground.x + 10., ground.y + 10.);
@@ -103,6 +104,7 @@ fn occupied_nearby_cells_never_exchange_with_carried_items() {
 fn occupied_weapon_slot_uses_the_requested_slot_and_draws_the_incoming_weapon() {
     let mut p = weapon_panel();
     p.apply(0, Action::SlotWeapon(1));
+    p.test_tick();
     click(&mut p, 615., 175.);
     let r = p.layout.slots()[0];
     click(&mut p, r.x + 5., r.y + 5.);
@@ -117,7 +119,9 @@ fn occupied_weapon_slot_uses_the_requested_slot_and_draws_the_incoming_weapon() 
 fn between_occupied_slots_the_current_slot_wins_before_exchange() {
     let mut p = weapon_panel();
     p.apply(0, Action::SlotWeapon(1));
+    p.test_tick();
     p.apply(1, Action::SlotWeapon(2));
+    p.test_tick();
     let before = p.state.clone();
     let [primary, secondary] = p.layout.slots();
     click(

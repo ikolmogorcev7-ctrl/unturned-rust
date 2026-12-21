@@ -1,3 +1,4 @@
+use super::click_before_tick as click;
 use super::*;
 use crate::dashboard::craft::Preference;
 use native_engine::inventory::actor::Operation;
@@ -50,8 +51,8 @@ fn card_link_has_no_side_effect_until_confirmed_and_committed_on_tick() {
         assert_eq!(p.craft.selected, Some(22));
         click(&mut p, 1305., 735.);
         assert_eq!(p.state.revision(), 0);
-        p.commit_recipe(true);
-        p.commit_recipe(true);
+        p.test_tick();
+        p.test_tick();
         assert_eq!(p.state.revision(), u64::from(count > 0));
         assert_eq!(p.sounds.events.len(), usize::from(count > 0));
         assert_eq!(
@@ -73,10 +74,15 @@ fn shift_uses_the_same_command_and_late_death_or_another_edit_cannot_spend() {
         assert!(p.context.is_none());
         assert_eq!(p.motion.selected, 0);
         if case == 1 {
-            p.apply(0, Action::Give(21));
+            p.actor.inventory.grant(0, 21, 1).unwrap();
         }
         let before = p.state.clone();
-        p.commit_recipe(case != 2);
+        p.commit_item_input(
+            1,
+            case != 2,
+            &native_engine::Player::spawn([0.; 3]),
+            Default::default(),
+        );
         if case == 0 {
             assert_eq!(p.sounds.events.len(), 1);
             assert_eq!(p.sounds.events[0].cue, Cue::Wrench);
@@ -210,7 +216,7 @@ fn preference_reverses_on_right_click_and_disabled_or_cancelled_clicks_never_spe
         assert!(p.craft.preference(22) == pref);
         if pref == Preference::Ignored {
             click(&mut p, 3300., 1365.);
-            p.commit_recipe(true);
+            p.test_tick();
             assert_eq!(p.state.revision(), 0);
             p.cursor = Some([3300., 1405.]);
         }
@@ -218,12 +224,12 @@ fn preference_reverses_on_right_click_and_disabled_or_cancelled_clicks_never_spe
     down(&mut p, 3300., 1365.);
     p.cursor = Some([3300., 1405.]);
     p.mouse(Left, false);
-    p.commit_recipe(true);
+    p.test_tick();
     assert_eq!(p.state.revision(), 0);
     assert!(p.craft.preference(22) == Preference::Default);
     click(&mut p, 3300., 1365.);
     click(&mut p, 3300., 1365.);
-    p.commit_recipe(true);
+    p.test_tick();
     assert_eq!(p.state.revision(), 1);
     assert_eq!(p.sounds.events.len(), 1);
 }
@@ -323,7 +329,7 @@ fn local_all_recipe_controls() {
         p.control = false;
         p.shift = false;
         assert_eq!(p.state.revision(), 0);
-        p.commit_recipe(true);
+        p.test_tick();
         assert_eq!(p.state.revision(), 1);
         let all = matches!(mode, 1 | 3);
         assert_eq!(
@@ -333,6 +339,30 @@ fn local_all_recipe_controls() {
         assert_eq!(
             p.state.items().iter().filter(|i| i.kind == 393).count(),
             if all { 4 } else { 3 }
+        );
+    }
+}
+
+#[test]
+fn shortcut_and_recipe_cannot_displace_each_other_or_repeat_next_tick() {
+    for first in [true, false] {
+        let mut p = make(2);
+        p.shift = true;
+        if first {
+            p.select_key(Digit3);
+        }
+        press_action(&mut p);
+        if !first {
+            p.select_key(Digit3);
+        }
+        assert_eq!(p.state.revision(), 0);
+        p.test_tick();
+        p.test_tick();
+        assert_eq!(p.state.revision(), u64::from(!first));
+        assert_eq!(p.sounds.events.len(), usize::from(!first));
+        assert_eq!(
+            p.state.item(15).unwrap().quality,
+            if first { 37 } else { 100 }
         );
     }
 }

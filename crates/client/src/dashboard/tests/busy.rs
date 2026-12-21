@@ -114,11 +114,14 @@ fn busy_item_blocks_removing_its_container_and_changing_the_selection() {
         .unwrap();
     let snapshot = p.state.clone();
     p.apply(1, Action::Remove(3));
+    p.test_tick();
     assert_eq!(p.state, snapshot);
     p.check_action(2);
+    p.test_tick();
     assert_eq!(p.selected(), Some(2));
     p.catalog.get_mut(&21).unwrap().details.usable = true;
     p.check_action(1);
+    p.test_tick();
     assert_eq!(p.selected(), Some(2));
     assert!(p.using.is_some());
 }
@@ -177,9 +180,11 @@ fn busy_hotkey_clears_without_a_card_even_while_carrying_an_item() {
     p.cursor = Some([615., 175.]);
     right_click(&mut p);
     p.key(Digit3, None, false);
+    p.test_tick();
     assert_eq!(p.quick().key(2), Some("3"));
     click(&mut p, 465., 175.);
     p.key(Digit3, None, false);
+    p.test_tick();
     assert_eq!(p.quick().key(2), None);
     assert_eq!(p.drag.unwrap().id, 1);
     assert_eq!(p.selected(), Some(2));

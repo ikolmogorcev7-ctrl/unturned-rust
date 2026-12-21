@@ -356,7 +356,12 @@ pub(crate) fn inspect_recipes(r: &mut Renderer, mut capture: impl FnMut(&mut Ren
     show(&mut d);
     click(&mut d, Left, 1305., 735.);
     assert_eq!(d.active.as_deref().unwrap().0.state.revision(), 0);
-    d.commit_recipe(true);
+    d.commit_item_input(
+        1,
+        true,
+        &native_engine::Player::spawn([0.; 3]),
+        Default::default(),
+    );
     let p = &mut d.active.as_deref_mut().unwrap().0;
     assert_eq!(
         p.state.item(1).unwrap().water,
@@ -368,7 +373,12 @@ pub(crate) fn inspect_recipes(r: &mut Renderer, mut capture: impl FnMut(&mut Ren
     click(&mut d, Right, 615., 171.);
     show(&mut d);
     click(&mut d, Left, 680., 231.);
-    d.commit_recipe(true);
+    d.commit_item_input(
+        1,
+        true,
+        &native_engine::Player::spawn([0.; 3]),
+        Default::default(),
+    );
     let p = &mut d.active.as_deref_mut().unwrap().0;
     assert_eq!(p.state.revision(), 2);
     assert_eq!(p.state.item(6).unwrap().kind, 393);
@@ -464,7 +474,12 @@ pub(crate) fn inspect_wide_recipes(
     d.draw(r, &mut menu, preview.face_index(), None).unwrap();
     capture(r, &mut preview);
     click(&mut d, 3290., 1370.);
-    d.commit_recipe(true);
+    d.commit_item_input(
+        1,
+        true,
+        &native_engine::Player::spawn([0.; 3]),
+        Default::default(),
+    );
     let p = &mut d.active.as_deref_mut().unwrap().0;
     assert_eq!(p.state.item(1).unwrap().quality, 100);
     assert_eq!(p.state.items().len(), 2);

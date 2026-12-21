@@ -4,10 +4,12 @@ use winit::event::MouseButton;
 fn release(p: &mut Panel, button: MouseButton, x: f32, y: f32) {
     p.cursor = Some([x, y]);
     p.mouse(button, false);
+    p.test_tick();
 }
 fn held(p: &mut Panel, x: f32, y: f32) {
     p.cursor = Some([x, y]);
-    p.commit_ground_input(
+    p.commit_item_input(
+        1,
         true,
         &native_engine::Player::spawn([0.; 3]),
         Default::default(),
@@ -34,6 +36,7 @@ fn dragging_from_an_item_to_the_portrait_never_starts_a_click() {
             down(&mut p, x, y);
             assert_eq!(p.selected(), None);
             p.mouse(Left, false);
+            p.test_tick();
             assert_eq!(p.selected(), Some(2));
             assert_eq!(p.sounds.events.len(), 2);
             assert_eq!(p.mode, Mode::Closed);
@@ -64,6 +67,7 @@ fn scroll_rect_cancellation_uses_held_ticks_and_physical_pixels() {
                 held(&mut p, x + dx, y + dy);
                 held(&mut p, x, y);
                 p.mouse(button, false);
+                p.test_tick();
                 assert_eq!(p.drag.is_some(), click && button == Left);
                 assert_eq!(p.context.is_some(), click && button == Right);
                 assert_eq!(p.sounds.events.len(), usize::from(click && button == Left));
@@ -88,6 +92,7 @@ fn release_uses_one_widget_not_the_initial_pixel_or_cell() {
     assert_eq!(p.state.item(1).unwrap().place.unwrap().cell, [1, 0]);
     assert_eq!(p.sounds.events.len(), 2);
     p.mouse(Left, false);
+    p.test_tick();
     assert_eq!(p.sounds.events.len(), 2);
 }
 
@@ -95,6 +100,7 @@ fn release_uses_one_widget_not_the_initial_pixel_or_cell() {
 fn only_scroll_views_cancel_clicks_that_return_to_the_same_widget() {
     let mut p = weapon_panel();
     p.apply(0, Action::SlotWeapon(1));
+    p.test_tick();
     let r = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
     let x = r.x + 4.;
     let y = r.y + 4.;
@@ -126,7 +132,10 @@ fn a_press_does_not_survive_mode_changes_or_changed_inventory() {
             2 => {
                 p.pointer.clear();
             }
-            _ => p.apply(p.state.revision(), Action::Give(22)),
+            _ => {
+                p.apply(p.state.revision(), Action::Give(22));
+                p.test_tick();
+            }
         }
         p.motion
             .advance(Instant::now() + Duration::from_secs(2), true);
@@ -141,6 +150,7 @@ fn modifier_is_sampled_on_click_and_right_click_uses_check_action() {
     down(&mut p, 615., 175.);
     p.control = true;
     p.mouse(Left, false);
+    p.test_tick();
     assert_eq!(p.state.item(2).unwrap().place.unwrap().page, 8);
     let r = p.layout.item(p.state.item(2).unwrap(), &p.catalog).unwrap();
     p.cursor = Some([r.x + 4., r.y + 4.]);
@@ -152,6 +162,7 @@ fn modifier_is_sampled_on_click_and_right_click_uses_check_action() {
     p.mouse(Right, true);
     p.control = false;
     p.mouse(Right, false);
+    p.test_tick();
     assert_eq!(p.context.unwrap().0, 2);
     p.key(Escape, None, false);
     assert!(p.context.is_none());
@@ -185,6 +196,7 @@ fn background_drop_and_cancellation_require_the_matching_handler() {
         p.mouse(button, true);
         assert_eq!(p.state.revision(), 0);
         p.mouse(button, false);
+        p.test_tick();
         assert!(p.drag.is_none());
         assert_eq!(p.sounds.events.len(), 2);
         let page = p.state.item(2).unwrap().place.unwrap().page;
@@ -205,6 +217,7 @@ fn card_content_intercepts_both_buttons_but_background_dismisses() {
             p.cursor = Some([r.x + 2., r.y + 2.]);
             p.mouse(button, true);
             p.mouse(button, false);
+            p.test_tick();
             assert_eq!(p.context, Some((id, origin)));
             assert_eq!(p.state.revision(), 0);
             assert!(p.drag.is_none());
@@ -212,6 +225,7 @@ fn card_content_intercepts_both_buttons_but_background_dismisses() {
         p.cursor = Some([card.panel.x - 1., card.panel.y + 2.]);
         p.mouse(button, true);
         p.mouse(button, false);
+        p.test_tick();
         assert!(p.context.is_none());
     }
 }

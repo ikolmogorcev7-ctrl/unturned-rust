@@ -30,6 +30,13 @@ impl GridCommand {
         }
     }
 
+    /// A personal drag can share a tick with a shortcut, just like
+    /// Command.inventory + Command.slot. Physical transfers stay exclusive.
+    pub fn allows_slot(self, actor: &Actor) -> bool {
+        matches!(self, Self::Drag(edit) if edit.valid() && actor.is_carried_edit(edit.action))
+            && !self.needs_world(actor)
+    }
+
     pub fn needs_world(self, actor: &Actor) -> bool {
         let nearby = actor.state.nearby().page;
         let release = match self {

@@ -63,22 +63,26 @@ fn local_inspect_hits_follow_camera_and_only_act_on_click() {
         p.cursor = Some(can);
         p.mouse(Right, true);
         p.mouse(Right, false);
+        p.test_tick();
         assert!(p.context.is_none());
         p.mouse(Left, true);
         p.cursor = Some([440., can[1]]);
         p.mouse(Left, false);
+        p.test_tick();
         assert_eq!(p.selected(), Some(id));
         let holster = find(p, Target::Item, Some(9), Some(Pick::Dequip));
         p.cursor = Some(holster);
         p.mouse(Left, true);
         assert_eq!(p.selected(), Some(id));
         p.mouse(Left, false);
+        p.test_tick();
         assert_eq!(p.selected(), None);
         assert_eq!(before, p.state);
         let skull = find(p, Target::Block, None, None);
         p.cursor = Some(skull);
         p.mouse(Left, true);
         p.mouse(Left, false);
+        p.test_tick();
         assert_eq!(before, p.state);
         for (kind, target) in [
             (1169, Target::Worn(1169)),
@@ -93,6 +97,7 @@ fn local_inspect_hits_follow_camera_and_only_act_on_click() {
             p.mouse(Left, true);
             assert_eq!(revision, p.state.revision());
             p.mouse(Left, false);
+            p.test_tick();
             assert_eq!(revision + 1, p.state.revision());
             assert!(p.state.worn().all(|(i, _)| i.id != id));
         }

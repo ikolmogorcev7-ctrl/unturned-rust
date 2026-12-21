@@ -7,7 +7,7 @@ use crate::{
         Body, Dynamics, GroundAction, GroundRequest, InteractionRay, MapSpawn, Release, Shape,
     },
     inventory::{
-        Action, DefinitionId, Inventory, Item,
+        Action, DefinitionId, Grant, Inventory, Item,
         actor::{MoveResult, Response},
     },
 };
@@ -42,13 +42,26 @@ pub struct ItemView<'a> {
     pub sight: DropWorld<'a>,
 }
 
-/// Only Ground, Carried and Control can originate on the wire. The local
+/// Only Ground, Carried, Slot and Control can originate on the wire. The local
 /// projection has an additional revision for changes to the Nearby grid.
 pub enum ItemCommand<'a> {
     Ground(GroundRequest, Option<ItemView<'a>>),
-    Carried(Edit),
-    Control(u64, Control),
-    Grid(GridCommand, Option<ItemView<'a>>),
+    Carried(Edit, Option<usize>),
+    Control {
+        tick: u64,
+        alive: bool,
+        revision: u64,
+        action: Control,
+    },
+    Slot(usize),
+    HandsHeader,
+    // Offline administration is never decoded from a player packet.
+    Grant {
+        revision: u64,
+        kind: DefinitionId,
+        count: u16,
+    },
+    Grid(GridCommand, Option<ItemView<'a>>, Option<usize>),
 }
 
 mod grid;
@@ -66,6 +79,9 @@ pub struct Pickup {
 pub struct ItemEvents {
     pub response: Response,
     pub pickup: Option<Pickup>,
+    pub binding: Option<super::BindingAck>,
+    pub slot_changed: bool,
+    pub grant: Option<Result<Grant, Reject>>,
 }
 
 impl InventoryPlayer {
@@ -75,6 +91,8 @@ impl InventoryPlayer {
         cmd: ItemCommand<'_>,
     ) -> ItemEvents {
         let actor = &mut self.inventory;
+        let mut events = ItemEvents::default();
+        let mut slot = None;
         let mut gesture = !actor.climbing;
         let mut response = Response::default();
         match cmd {
@@ -84,18 +102,51 @@ impl InventoryPlayer {
                     None => Some(Err(Reject::InvalidData)),
                 };
             }
-            ItemCommand::Carried(edit) => response.edit = actor.edit_carried(edit),
-            ItemCommand::Control(revision, control) => {
-                response = actor.control_at(revision, control)
+            ItemCommand::Carried(edit, key) => {
+                response.edit = actor.edit_carried(edit);
+                slot = key;
             }
-            ItemCommand::Grid(intent, view) => {
+            ItemCommand::Control {
+                tick,
+                alive,
+                revision,
+                action,
+            } => {
+                if alive {
+                    response = actor.control_at(revision, action);
+                }
+                if let Control::Bind { index, item } = action {
+                    let result = response.binding.unwrap_or(Err(Reject::InvalidData));
+                    response.binding = Some(result);
+                    let ack = super::BindingAck(tick, index, item, result.err());
+                    actor.binding = Some(ack);
+                    events.binding = Some(ack);
+                }
+            }
+            ItemCommand::Slot(key) => slot = Some(key),
+            ItemCommand::HandsHeader => response.stow = Some(actor.request_stow()),
+            ItemCommand::Grant {
+                revision,
+                kind,
+                count,
+            } => {
+                events.grant = Some(if revision != actor.state.gameplay_revision() {
+                    Err(Reject::Stale)
+                } else {
+                    actor.grant(actor.state.revision(), kind, count)
+                });
+            }
+            ItemCommand::Grid(intent, view, key) => {
+                slot = key.filter(|_| intent.allows_slot(actor));
                 if let GridCommand::Apply(_, can_draw) = intent {
                     gesture &= can_draw;
                 }
                 response = intent.execute(actor, ground.as_deref(), view);
             }
         }
-        let mut pickup = None;
+        // The shortcut resolves against the resulting layout, even if the
+        // move failed. A successful move may have removed its binding.
+        events.slot_changed = slot.is_some_and(|key| actor.choose_slot(key));
         if let Some(Ok(moved)) = response.edit
             && let Some(g) = ground
         {
@@ -104,7 +155,7 @@ impl InventoryPlayer {
                 if let Some(body) = g.physics.remove(moved.id)
                     && let Some(item) = actor.state.item(moved.id)
                 {
-                    pickup = Some(Pickup {
+                    events.pickup = Some(Pickup {
                         id: moved.id,
                         kind: item.kind,
                         anchor: body.anchor,
@@ -115,7 +166,8 @@ impl InventoryPlayer {
                 g.manual.insert(moved.id);
             }
         }
-        ItemEvents { response, pickup }
+        events.response = response;
+        events
     }
 }
 

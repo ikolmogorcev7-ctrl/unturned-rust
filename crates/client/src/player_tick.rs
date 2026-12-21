@@ -16,7 +16,9 @@ impl App {
                 .switch_slot(usize::from((digit + 9) % 10))
                 .ok_or("Missing scripted hotbar item")?;
         }
-        let ground_input = self.dashboard.commit_ground_input(
+        let was_inventory = self.dashboard.inventory_open();
+        let item_input = self.dashboard.commit_item_input(
+            self.player_ticks + 1,
             self.life.alive(),
             &self.player,
             native_engine::ground::DropWorld {
@@ -25,10 +27,11 @@ impl App {
                 triangles: self.triangle_scene.as_ref(),
             },
         );
-        if ground_input {
+        if item_input {
             self.interaction.cancel();
-        } else {
-            self.dashboard.commit_recipe(self.life.alive());
+            if was_inventory && !self.dashboard.open() {
+                self.after_dashboard_close(true, false);
+            }
         }
         let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);
         let scripted_moving = if self.args.stance_smoke.is_some() {
@@ -104,10 +107,8 @@ impl App {
             },
         };
         let busy = self.dashboard.using_item();
-        let attached = !ground_input
-            && self.life.alive()
-            && !busy
-            && self.activate_focus(ladder_input.forward);
+        let attached =
+            !item_input && self.life.alive() && !busy && self.activate_focus(ladder_input.forward);
         if attached {
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())

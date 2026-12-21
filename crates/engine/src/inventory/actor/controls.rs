@@ -179,7 +179,11 @@ impl Actor {
             Control::Bind { index, item } => {
                 let result = if self.bind_slot(index.into(), item) {
                     Ok((index, item))
-                } else if item.is_some_and(|id| self.view.state.item(id).is_none()) {
+                } else if item.is_some_and(|id| {
+                    // A host has no projected Nearby cells. Known loose
+                    // instances are equally ineligible with either layout.
+                    self.view.state.item(id).is_none() && self.view.state.ground_item(id).is_none()
+                }) {
                     Err(Reject::UnknownItem)
                 } else {
                     Err(Reject::InvalidData)

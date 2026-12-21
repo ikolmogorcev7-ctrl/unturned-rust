@@ -280,7 +280,7 @@ impl Session {
         ack: Option<(u64, ItemId, bool)>,
     ) -> Snapshot {
         Snapshot {
-            binding: actor.binding,
+            binding: actor.last_binding(),
             tick: self.world.tick,
             position: player.position,
             velocity: player.velocity,
@@ -383,15 +383,25 @@ impl Session {
         };
         let ground_revision = self.actor.ground_revision();
         let mut binding = None;
-        if !self.life.alive()
-            && let Some((_, Control::Bind { index, item })) = command.control
-        {
-            binding = Some(BindingAck(tick, index, item, Some(Reject::InvalidData)));
-            self.actor.inventory.binding = binding;
-        }
         let mut inventory = None;
         let mut pickup = None;
-        if self.life.alive() {
+        let alive = self.life.alive();
+        // Command::valid excludes a simultaneous edit, ground action or slot.
+        // A dead player still receives an explicit binding rejection.
+        if let Some((revision, action)) = command.control {
+            let events = self.actor.item_command(
+                self.loose.enabled.then_some(&mut self.loose.bodies),
+                ItemCommand::Control {
+                    tick,
+                    alive,
+                    revision,
+                    action,
+                },
+            );
+            inventory = events.response.edit;
+            binding = events.binding;
+        }
+        if alive {
             if let Some(intent) = command.ground {
                 let feet = Vec3::from_array(self.player.position);
                 let ray = crate::ground::InteractionRay::from_player(
@@ -435,32 +445,13 @@ impl Session {
                     .actor
                     .item_command(
                         self.loose.enabled.then_some(&mut self.loose.bodies),
-                        ItemCommand::Carried(edit),
+                        ItemCommand::Carried(edit, command.slot.map(usize::from)),
                     )
                     .response
                     .edit;
-            }
-            if let Some((revision, control)) = command.control {
-                let response = self
-                    .actor
-                    .item_command(
-                        self.loose.enabled.then_some(&mut self.loose.bodies),
-                        ItemCommand::Control(revision, control),
-                    )
-                    .response;
-                inventory = response.edit;
-                if let Control::Bind { index, item } = control {
-                    binding = Some(BindingAck(
-                        tick,
-                        index,
-                        item,
-                        response.binding.unwrap().err(),
-                    ));
-                    self.actor.inventory.binding = binding;
-                }
-            }
-            if let Some(slot) = command.slot {
-                self.actor.inventory.choose_slot(usize::from(slot));
+            } else if let Some(slot) = command.slot {
+                self.actor
+                    .item_command(None, ItemCommand::Slot(usize::from(slot)));
             }
             if let Some(intent) = command.gesture {
                 // A wire-valid slot may be absent from this profile. Ignore only

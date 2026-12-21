@@ -195,15 +195,15 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
             }
             assert_eq!(
                 p.state.gameplay_revision(),
-                if tick == 3 || (tick == 2 && water.is_none()) {
+                if tick == 2 && water.is_none() {
                     revision + 1
                 } else {
                     revision
                 }
             );
             assert_eq!(
-                p.commit_ground_input(life.alive(), &player, world),
-                matches!(tick, 4 | 181 | 182)
+                p.commit_item_input(tick, life.alive(), &player, world),
+                matches!(tick, 3 | 4 | 181 | 182)
             );
             let event = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
             p.actor.sample_buttons(false, false, &life);
@@ -449,9 +449,9 @@ fn nearby_clicks_use_tick_geometry_and_never_redirect_to_a_new_projection() {
             };
             let expected = case == "near";
             let token = p.state.gameplay_revision();
-            let committed = p.commit_ground_input(case != "dead", &player, world);
+            let committed = p.commit_item_input(1, case != "dead", &player, world);
             assert_eq!(committed, case != "dead");
-            assert!(!p.commit_ground_input(true, &player, DropWorld::default()));
+            assert!(!p.commit_item_input(1, true, &player, DropWorld::default()));
             let g = p.ground.as_ref().unwrap();
             assert_eq!(g.bodies.is_empty(), expected);
             assert_eq!(p.state.gameplay_revision(), token + u64::from(expected));
@@ -535,7 +535,7 @@ fn delayed_nearby_action_after_walking_away_matches_the_host() {
     assert_eq!(revision, p.state.revision());
     assert!(p.state.item(1).is_some());
     p.check_action(1);
-    assert!(p.commit_ground_input(true, &player, world));
+    assert!(p.commit_item_input(1, true, &player, world));
     let req = GroundRequest {
         revision: p.state.gameplay_revision(),
         id: 1,
@@ -568,7 +568,7 @@ fn projected_commands_do_not_claim_hidden_items_or_replace_a_pending_drag() {
     p.initialize_ground(&player, world).unwrap();
     assert!(p.state.item(1).is_none());
     p.check_action(1);
-    assert!(p.commit_ground_input(true, &player, world));
+    assert!(p.commit_item_input(1, true, &player, world));
     assert_eq!(p.notice, Some(reason(Reject::UnknownItem)));
     assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
     assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
@@ -585,8 +585,8 @@ fn projected_commands_do_not_claim_hidden_items_or_replace_a_pending_drag() {
     });
     p.check_action(1);
     p.set_mode(Mode::Closed);
-    assert!(p.commit_ground_input(true, &player, world));
-    assert!(!p.commit_ground_input(true, &player, world));
+    assert!(p.commit_item_input(1, true, &player, world));
+    assert!(!p.commit_item_input(1, true, &player, world));
     assert_eq!(p.state.item(1).unwrap().place, Some(target));
     assert_eq!(p.sounds.events.len(), 1);
     assert!(p.ground.as_ref().unwrap().bodies.is_empty());
@@ -633,8 +633,8 @@ fn pointer_drag_between_click_and_tick_survives_only_unchanged_ownership() {
             // A third press has not yet been released when ownership changes.
             p.mouse(Left, true);
         }
-        assert!(p.commit_ground_input(true, &player, world));
-        assert!(!p.commit_ground_input(true, &player, world));
+        assert!(p.commit_item_input(1, true, &player, world));
+        assert!(!p.commit_item_input(1, true, &player, world));
         let world_cues = |p: &Panel| {
             p.sounds
                 .events
@@ -662,7 +662,7 @@ fn pointer_drag_between_click_and_tick_survives_only_unchanged_ownership() {
             assert!(p.drag.is_none());
             click(&mut p);
             assert_eq!(p.drag.map(|d| (d.id, d.revision)), Some((1, before + 1)));
-            assert!(!p.commit_ground_input(true, &player, world));
+            assert!(!p.commit_item_input(1, true, &player, world));
             assert!(!p.pickup_gesture);
             assert_eq!(p.state.item(1), Some(item));
             assert_eq!(world_cues(&p), 1);
@@ -691,7 +691,7 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
                 p.control = true;
                 p.cursor = Some([x, y]);
                 p.mouse(Left, true);
-                assert!(!p.commit_ground_input(true, &player, world));
+                assert!(!p.commit_item_input(1, true, &player, world));
                 p.cursor = Some([x + 6., y]);
                 assert_eq!(p.hover(), Some(1));
                 for _ in 0..draws {
@@ -699,11 +699,11 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
                 }
                 // Release before the next tick wins over this final move.
                 if hold {
-                    assert!(!p.commit_ground_input(true, &player, world));
+                    assert!(!p.commit_item_input(1, true, &player, world));
                     p.cursor = Some([x, y]);
                 }
                 p.mouse(Left, false);
-                p.commit_ground_input(true, &player, world);
+                p.commit_item_input(1, true, &player, world);
                 sync(&mut p);
                 (
                     p.state.gameplay_revision() - rev,
@@ -739,3 +739,5 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
         }
     }
 }
+
+mod carried;

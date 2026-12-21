@@ -6,6 +6,8 @@ mod details;
 mod equipment;
 mod ground;
 mod input;
+mod item_input;
+use item_input::PendingItem;
 mod layout;
 mod medical;
 mod motion;
@@ -352,7 +354,7 @@ struct Panel {
     ground: Option<ground::Ground>,
     sounds: sounds::Pending,
     pickup_gesture: bool,
-    pending_ground: Option<GridCommand>,
+    pending_item: Option<PendingItem>,
     catalog: Catalog,
     mode: Mode,
     motion: motion::Motion,
@@ -407,7 +409,7 @@ impl Panel {
             ground: None,
             sounds: Default::default(),
             pickup_gesture: false,
-            pending_ground: None,
+            pending_item: None,
             display_name: "Survivor".into(),
             pro_badge: false,
             skillset: None,
@@ -495,47 +497,57 @@ impl Panel {
         let raw = self.chat.text.trim();
         if raw.starts_with(['/', '@']) {
             self.chat.last_command = raw.to_owned();
-            let response = if let Some((id, quantity)) = item_command(raw) {
-                match self.actor.inventory.grant(
-                    self.actor.inventory.state.revision(),
+            if let Some((id, quantity)) = item_command(raw) {
+                self.queue_item(PendingItem::Grant(
+                    self.state.gameplay_revision(),
                     id,
                     quantity,
-                ) {
-                    Ok(grant) => {
-                        if self
-                            .state
-                            .item(grant.first_id)
-                            .is_some_and(|i| i.place.is_none())
-                        {
-                            self.sounds.queue(id, Cue::Wear);
-                        }
-                        self.layout.rebuild(&self.actor.state);
-                        self.dismiss_message(MessageScope::Inventory);
-                        let name = &self.catalog[&id].name;
-                        if grant.dropped == 0 {
-                            format!("Received {name} [{id}] x{quantity}")
-                        } else {
-                            format!(
-                                "{name} [{id}]  Inventory: {}  Nearby: {}",
-                                grant.carried, grant.dropped
-                            )
-                        }
-                    }
-                    Err(Reject::Full) => {
-                        self.missing_space(Instant::now());
-                        "No items issued. Try a smaller quantity.".into()
-                    }
-                    Err(e) => format!("{} [{}]", reason(e), id),
-                }
+                ));
             } else {
-                ITEM_USAGE.into()
-            };
-            self.chat.message(response);
+                self.chat.message(ITEM_USAGE.into());
+            }
         } else if !raw.is_empty() {
             self.chat
                 .message(format!("{} {}", CHANNELS[self.chat.channel], raw));
         }
         self.set_mode(Mode::Closed);
+    }
+    fn present_grant(
+        &mut self,
+        id: DefinitionId,
+        quantity: u16,
+        result: Result<native_engine::inventory::Grant, Reject>,
+    ) {
+        let response = match result {
+            Ok(grant) => {
+                self.cancel_obsolete_drag();
+                if self
+                    .state
+                    .item(grant.first_id)
+                    .is_some_and(|i| i.place.is_none())
+                {
+                    self.sounds.queue(id, Cue::Wear);
+                }
+                self.layout.rebuild(&self.actor.state);
+                self.dismiss_message(MessageScope::Inventory);
+                let name = &self.catalog[&id].name;
+                if grant.dropped == 0 {
+                    format!("Received {name} [{id}] x{quantity}")
+                } else {
+                    format!(
+                        "{name} [{id}]  Inventory: {}  Nearby: {}",
+                        grant.carried, grant.dropped
+                    )
+                }
+            }
+            Err(Reject::Full) => {
+                self.missing_space(Instant::now());
+                "No items issued. Try a smaller quantity.".into()
+            }
+            Err(e) => format!("{} [{}]", reason(e), id),
+        };
+        self.chat.message(response);
+        self.dirty = true;
     }
     fn set_climbing(&mut self, climbing: bool) {
         self.dirty |= self.actor.inventory.set_climbing(climbing);
@@ -549,36 +561,25 @@ impl Panel {
     }
 
     fn submit_grid(&mut self, cmd: GridCommand) {
-        if self.ground.is_some() && cmd.needs_world(&self.actor) {
-            // One item intention per simulation tick, as in Session::turn.
-            // Never replace a pending click with a later target.
-            if self.pending_ground.is_some_and(|prior| prior != cmd) {
-                self.show_message(
-                    MessageScope::Inventory,
-                    reason(Reject::InvalidData),
-                    Instant::now(),
-                );
-            } else {
-                self.pending_ground = Some(cmd);
-            }
-        } else {
-            self.commit_grid(cmd, None);
-        }
+        self.queue_item(PendingItem::Grid(cmd, None));
     }
 
-    fn commit_grid(&mut self, cmd: GridCommand, view: Option<ItemView<'_>>) {
+    fn commit_grid(&mut self, cmd: GridCommand, view: Option<ItemView<'_>>, slot: Option<usize>) {
         let revision = cmd.revision();
-        let event = self.item_command(ItemCommand::Grid(cmd, view));
+        let event = self.item_command(ItemCommand::Grid(cmd, view, slot));
+        self.dirty |= event.slot_changed;
         let close = event.response.draw_requested
             || matches!(event.response.edit,Some(Ok(ref moved)) if moved.draw_requested);
-        if revision != self.state.revision()
-            && let Some(Ok(moved)) = event.response.edit
-            && self.context.is_some_and(|(id, _)| id == moved.id)
-        {
+        let edited = revision != self.state.revision()
+            && matches!(event.response.edit, Some(Ok(moved)) if self.context.is_some_and(|(id, _)| id == moved.id));
+        let stowed = matches!(cmd,GridCommand::Activate{id,..} if self.context.is_some_and(|(target, _)| target == id))
+            && event.response.stow == Some(Ok(()));
+        if edited || stowed {
             self.context = None;
+            self.dirty = true;
         }
         self.present_edit(revision, event);
-        if close {
+        if close && self.mode == Mode::Inventory {
             self.set_mode(Mode::Closed);
         }
     }
@@ -587,10 +588,7 @@ impl Panel {
         self.actor
             .item_command(self.ground.as_mut().map(|g| &mut g.bodies), cmd)
     }
-    fn present_edit(&mut self, revision: u64, event: ItemEvents) {
-        let Some(result) = event.response.edit else {
-            return;
-        };
+    fn cancel_obsolete_drag(&mut self) {
         // Another pointer gesture can start after queuing the command.
         // Never allow a later release to act on an obsolete projection.
         if self
@@ -600,6 +598,12 @@ impl Panel {
             self.pointer.clear();
             self.stop_drag();
         }
+    }
+    fn present_edit(&mut self, revision: u64, event: ItemEvents) {
+        let Some(result) = event.response.edit else {
+            return;
+        };
+        self.cancel_obsolete_drag();
         self.notice = match result {
             Ok(moved) => {
                 if revision != self.state.revision()
@@ -1137,7 +1141,7 @@ impl Dashboard {
 
     pub fn catalog_probe(&mut self, tick: u64) -> Result<(), Box<dyn std::error::Error>> {
         let p = &mut self.active.as_deref_mut().ok_or("Missing smoke catalog")?.0;
-        if tick == 0 && !p.actor.inventory.choose_slot(2) {
+        if tick == 0 && !p.item_command(ItemCommand::Slot(2)).slot_changed {
             return Err("Missing smoke shortcut".into());
         }
         match tick % 480 {
@@ -1152,7 +1156,7 @@ impl Dashboard {
     }
 
     pub fn hands_busy(&self) -> bool {
-        // Selection changes on input. The old model stays until release completes.
+        // Selection changes at the tick boundary. The old model stays until release completes.
         self.active.as_deref().is_some_and(|(p, _)| p.hands_busy())
     }
 

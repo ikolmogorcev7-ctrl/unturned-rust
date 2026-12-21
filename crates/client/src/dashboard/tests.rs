@@ -40,17 +40,33 @@ fn panel_with(configure: impl FnOnce(&mut [Entry])) -> Panel {
     p
 }
 
+impl Panel {
+    pub(crate) fn test_tick(&mut self) {
+        self.commit_item_input(
+            1,
+            true,
+            &native_engine::Player::spawn([0.; 3]),
+            Default::default(),
+        );
+    }
+}
+
 fn down(p: &mut Panel, x: f32, y: f32) {
     p.cursor = Some([x, y]);
     p.mouse(Left, true);
 }
 fn click(p: &mut Panel, x: f32, y: f32) {
+    click_before_tick(p, x, y);
+    p.test_tick();
+}
+fn click_before_tick(p: &mut Panel, x: f32, y: f32) {
     down(p, x, y);
     p.mouse(Left, false);
 }
 fn right_click(p: &mut Panel) {
     p.mouse(Right, true);
     p.mouse(Right, false);
+    p.test_tick();
 }
 
 #[test]
@@ -74,6 +90,7 @@ fn vanished_item_cannot_receive_a_late_rotation_drop_or_card_click() {
     p.card_click(gone, pos, pos);
     assert!(p.context.is_none());
     p.apply(p.state.revision(), p.quick_transfer(gone));
+    p.test_tick();
     assert_eq!(before, p.state);
     assert!(p.sounds.events.is_empty());
 }
@@ -95,6 +112,7 @@ fn two_completed_clicks_move_an_item_once() {
     p.mouse(Left, true);
     assert_eq!(p.state, before);
     p.mouse(Left, false);
+    p.test_tick();
     assert_eq!(p.state.item(1).unwrap().place, Some(goal));
     assert!(p.drag.is_none());
     assert_eq!(p.state.revision(), 1);
@@ -150,6 +168,7 @@ fn header_takes_off_in_one_left_click_and_garment_can_be_worn_again() {
     assert!(p.context.is_none());
     assert_eq!(p.layout.sections.len(), before);
     p.mouse(Left, false);
+    p.test_tick();
     assert_eq!(p.layout.sections.len(), before - 1);
     assert_eq!(p.actions(3)[0], Some(details::CardAction::Wear));
     let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
@@ -175,6 +194,7 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
     assert!(p.open_key(Tab));
     assert_eq!(p.mode, Mode::Inventory);
     p.key(Enter, None, false);
+    p.test_tick();
     for channel in [1, 2, 0] {
         click(&mut p, 50., 230.);
         assert_eq!(p.chat.channel, channel);
@@ -183,6 +203,7 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
     p.key(Backspace, None, false);
     p.key(Tab, Some("\t"), false);
     p.key(Enter, Some("\r"), true);
+    p.test_tick();
     assert_eq!(p.chat.text, "Привет");
     click(&mut p, 625., 230.);
     assert_eq!(p.chat.history.back().unwrap(), "[World] Привет");
@@ -190,6 +211,7 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
     p.set_mode(Mode::Chat);
     p.chat.append(" /I 22 ");
     p.key(Enter, None, false);
+    p.test_tick();
     assert_eq!(p.state.items().len(), 4);
     assert_eq!(p.state.item(4).unwrap().kind, 22);
     p.set_mode(Mode::Chat);
@@ -203,6 +225,7 @@ fn tab_and_enter_are_distinct_and_chat_does_not_invoke_game_keys() {
         p.set_mode(Mode::Chat);
         p.chat.append(bad);
         p.submit();
+        p.test_tick();
     }
     assert_eq!(p.state.revision(), 1);
     assert_eq!(p.chat.history.len(), 5);
@@ -241,9 +264,11 @@ fn chat_caret_blinks_only_while_open_and_resets_on_input() {
 fn chat_auto_wear_updates_geometry_before_reopening() {
     let mut p = panel_with(|entries| entries[2].details.usable = true);
     p.apply(0, Action::Remove(3));
+    p.test_tick();
     p.set_mode(Mode::Chat);
     p.chat.append("/i 23 2");
     p.submit();
+    p.test_tick();
     assert_eq!(p.layout.sections[1].owner, Some(4));
     assert!(p.state.item(5).unwrap().place.is_some());
     assert_eq!(p.selected(), Some(5));
@@ -324,8 +349,10 @@ fn clothing_drag_uses_the_source_on_second_click() {
         assert_eq!(p.state.revision(), 0);
         p.mouse(Left, true);
         p.mouse(Left, false);
+        p.test_tick();
         if nearby {
             p.apply(p.state.revision(), Action::Transfer(3, 8));
+            p.test_tick();
         }
         let rev = p.state.revision();
         let r = p.layout.item(p.state.item(3).unwrap(), &p.catalog).unwrap();
@@ -335,6 +362,7 @@ fn clothing_drag_uses_the_source_on_second_click() {
         p.mouse(Left, true);
         assert_eq!(p.state.revision(), rev);
         p.mouse(Left, false);
+        p.test_tick();
         assert_eq!(p.state.revision(), rev + 1);
         assert!(p.state.item(3).unwrap().place.is_none());
         assert!(p.drag.is_none());
@@ -359,6 +387,7 @@ fn slider_release_stops_rotation_and_never_mutates_items() {
     assert!(p.rotating);
     assert!((p.turntable - 0.5).abs() < 0.001);
     p.mouse(Left, false);
+    p.test_tick();
     assert!(!p.rotating);
     assert_eq!(p.state.revision(), 0);
     assert_eq!(
@@ -394,6 +423,7 @@ fn tooltip_tracks_item_identity_and_wakes_the_idle_ui_once() {
     assert!(!p.hint_visible);
     p.mouse(Left, true);
     p.mouse(Left, false);
+    p.test_tick();
     p.update_hint(t + Duration::from_secs(2));
     assert!(p.item_hint.is_none() && !p.hint_visible);
 }
@@ -468,6 +498,7 @@ fn nearby_grows_for_a_full_garment_and_shrinks_on_reopen() {
     assert_eq!(rows(&p), 8);
     assert_eq!(p.state.item(40).unwrap().place.unwrap().cell, [0, 3]);
     p.apply(p.state.revision(), Action::Transfer(40, 2));
+    p.test_tick();
     assert!(p.notice.is_none());
     assert_eq!(rows(&p), 8);
     p.set_mode(Mode::Closed);
@@ -502,8 +533,10 @@ fn empty_ground_has_three_rows_and_rotated_drop_uses_its_actual_height() {
             },
         ),
     );
+    p.test_tick();
     assert_eq!(rows(&p), 4);
     p.apply(1, Action::Transfer(1, 2));
+    p.test_tick();
     assert_eq!(rows(&p), 4);
     p.set_mode(Mode::Closed);
     p.set_mode(Mode::Inventory);
@@ -538,19 +571,24 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
     right_click(&mut p);
     assert_eq!(p.context.unwrap().0, 2);
     p.key(Digit3, None, false);
+    p.test_tick();
     assert_eq!(p.quick().key(2), Some("3"));
     assert!(p.context.is_none());
     assert_eq!(p.mode, Mode::Inventory);
     p.key(Digit3, None, true);
+    p.test_tick();
     assert_eq!(p.quick().key(2), Some("3"));
     right_click(&mut p);
     p.key(Digit0, None, false);
+    p.test_tick();
     assert_eq!(p.quick().key(2), Some("0"));
     assert!(p.context.is_none());
     p.key(Digit0, None, false);
+    p.test_tick();
     assert_eq!(p.quick().key(2), None);
     right_click(&mut p);
     p.key(Digit4, None, false);
+    p.test_tick();
     assert!(p.context.is_none());
     right_click(&mut p);
     let primary = details::Card::new(&p.layout, p.cursor.unwrap(), [1, 1]).buttons[0];
@@ -567,12 +605,15 @@ fn card_binds_by_identity_clears_on_drop_and_ignores_chat() {
             },
         ),
     );
+    p.test_tick();
     assert_eq!(p.quick().key(2), Some("4"));
     p.set_mode(Mode::Chat);
     p.key(Digit4, Some("4"), false);
+    p.test_tick();
     assert_eq!(p.chat.text, "4");
     assert_eq!(p.quick().key(2), Some("4"));
     p.apply(p.state.revision(), Action::Remove(3));
+    p.test_tick();
     assert_eq!(p.quick().key(2), None);
     assert!(!p.bindable(2));
     assert_eq!(p.actions(2), [Some(details::CardAction::Take), None, None]);
@@ -615,6 +656,7 @@ fn fill_message_expires_without_stowing_or_restarting_on_inventory_changes() {
     p.commit_selection(now);
     assert_eq!(p.message.as_ref().unwrap().text, "Fuel: 100%");
     p.apply(p.state.revision(), Action::Give(21));
+    p.test_tick();
     p.commit_selection(now + Duration::from_secs(1));
     p.dirty = false;
     p.update_deadlines(now + Duration::from_millis(1999));
@@ -672,6 +714,7 @@ fn full_event_is_bottom_center_for_two_seconds_and_survives_close() {
     let mut p = panel();
     for _ in 0..50 {
         p.apply(p.state.revision(), Action::Give(22));
+        p.test_tick();
     }
     let end = p.message.as_ref().unwrap().until;
     assert!(p.notice.is_none());
@@ -734,12 +777,14 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
     p.key(ArrowUp, None, false);
     assert_eq!(p.chat.text, "/i   22  42");
     p.key(Enter, None, false);
+    p.test_tick();
     assert_eq!(p.state.items().len(), 87);
     assert_eq!(p.layout.sections.last().unwrap().grid.size[1], 9);
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22 65535");
     let before = p.state.clone();
     p.key(Enter, None, false);
+    p.test_tick();
     assert_eq!(p.state, before);
     assert!(
         p.message
@@ -749,6 +794,8 @@ fn chat_quantity_with_recall_drops_overflow_without_losing_items() {
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22");
     p.key(NumpadEnter, None, false);
+    assert_eq!(p.state.items().len(), 87);
+    p.test_tick();
     assert_eq!(
         p.chat.history.back().unwrap(),
         "Bottle [22]  Inventory: 0  Nearby: 1"
@@ -790,6 +837,7 @@ fn nearby_scroll_reaches_last_grant_and_pickup_preserves_identity() {
         p.set_mode(Mode::Chat);
         p.chat.append("/i 22 500");
         p.submit();
+        p.test_tick();
         assert_eq!(
             p.chat.history.back().unwrap(),
             "Bottle [22]  Inventory: 40  Nearby: 460"
@@ -812,7 +860,9 @@ fn nearby_scroll_reaches_last_grant_and_pickup_preserves_identity() {
         );
         assert_eq!(p.state.item(503), Some(last));
         p.apply(p.state.revision(), Action::Transfer(2, 8));
+        p.test_tick();
         p.apply(p.state.revision(), Action::Transfer(503, 2));
+        p.test_tick();
         assert_eq!(p.state.item(503).unwrap().place.unwrap().page, 2);
         assert_eq!(p.state.items().len(), 503);
     }
@@ -823,6 +873,7 @@ fn unavailable_quickslot_does_not_close_the_card() {
     p.cursor = Some([612., 175.]);
     right_click(&mut p);
     p.key(Digit3, None, false);
+    p.test_tick();
     assert_eq!(p.context.unwrap().0, 2);
     assert_eq!(p.quick().key(2), None);
 }
@@ -861,6 +912,7 @@ fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
             assert_eq!(p.layout.scroll[0], 0.);
         }
         p.mouse(Left, false);
+        p.test_tick();
         assert!(p.scrolling.is_none());
         p.cursor = Some([x, bar.track.y]);
         p.move_slider();
@@ -887,6 +939,7 @@ fn chat_counts_existing_items_towards_the_session_cap() {
         p.set_mode(Mode::Chat);
         p.chat.append(command);
         p.key(Enter, None, false);
+        p.test_tick();
         assert_eq!(p.state.items().len(), count);
         assert_eq!(p.state.revision(), revision);
         assert_eq!(
@@ -950,25 +1003,30 @@ fn shortcuts_resolve_instances_and_quality_survives_moves() {
     assert!(p.actor.inventory.bind_slot(0, Some(2)));
     p.set_mode(Mode::Closed);
     assert!(p.select_key(Digit3));
+    p.test_tick();
     assert_eq!(p.selected(), Some(2));
     assert!(p.actor.inventory.bind_slot(7, Some(2)));
     assert_eq!(p.quick().key(2), Some("0"));
     assert_eq!(p.quick().bindings().collect::<Vec<_>>(), [("0", 2)]);
     p.select_key(Digit0);
+    p.test_tick();
     assert!(p.selected().is_none());
     p.select_key(Digit0);
+    p.test_tick();
     let at = Place {
         page: 3,
         cell: [0, 0],
         turn: 0,
     };
     p.apply(0, Action::Move(2, at));
+    p.test_tick();
     assert_eq!(p.selected(), Some(2));
     let item = p.state.item(2).unwrap();
     assert_eq!(p.catalog[&22].quality(item), Some(100));
     p.catalog.get_mut(&22).unwrap().details.show_quality = Some(false);
     assert_eq!(p.catalog[&22].quality(item), None);
     p.apply(1, p.quick_transfer(2));
+    p.test_tick();
     assert!(p.selected().is_none());
     assert!(p.quick().bindings().next().is_none());
 }
@@ -1000,6 +1058,7 @@ fn ctrl_pickup_draws_the_exact_weapon_in_either_slot_and_drop_releases_it() {
         let dropped = p.state.item(id).unwrap();
         assert_eq!(dropped.place.unwrap().page, 8);
         p.apply(0, p.quick_transfer(id)); // stale pickup
+        p.test_tick();
         assert!(!p.hands_busy());
         ctrl_click(&mut p, id);
         assert_eq!(p.state.weapon(slot).unwrap().id, id);
@@ -1026,7 +1085,9 @@ fn pickup_preserves_busy_hands_and_never_draws_a_weapon_from_storage() {
     assert_eq!(p.state.weapon(1).unwrap().id, 2);
     assert_eq!(p.selected(), Some(1));
     p.select_key(Digit1);
+    p.test_tick();
     p.apply(p.state.revision(), Action::Give(21));
+    p.test_tick();
     let extra = p.state.items().last().unwrap().id;
     ctrl_click(&mut p, extra);
     ctrl_click(&mut p, extra);
@@ -1041,6 +1102,7 @@ fn weapon_slot_uses_move_validation_and_two_click_controls() {
         p.cursor = Some([b.x + b.width * 0.5, b.y + b.height * 0.5]);
         p.mouse(Left, true);
         p.mouse(Left, false);
+        p.test_tick();
     };
     let [a, b] = p.layout.slots();
     let origin = p.layout.item(p.state.item(1).unwrap(), &p.catalog).unwrap();
@@ -1092,6 +1154,7 @@ fn world_and_ctrl_pickup_preserve_condition_and_only_draw_usable_items() {
             } else {
                 p.set_mode(Mode::Closed);
                 p.commit_action(p.state.revision(), Action::Pickup(id), true);
+                p.test_tick();
             }
             let item = p.state.item(id).unwrap();
             assert_eq!(item.place.unwrap().page, 2);
@@ -1117,6 +1180,7 @@ fn world_pickup_respects_drawing_holding_and_stowing_another_instance() {
             .spawn_ground(0, 22, 61, 100)
             .unwrap();
         p.commit_action(p.state.revision(), Action::Pickup(id), true);
+        p.test_tick();
         assert_eq!(p.state.item(id).unwrap().place.unwrap().page, 2);
         assert_eq!((p.selected(), p.held()), (selected, held));
     }
@@ -1137,8 +1201,10 @@ fn ladder_stows_weapon_without_moving_it_and_requires_a_fresh_draw() {
         p.commit_selection(Instant::now());
         assert!(!p.hands_busy());
         assert!(p.select_key(key));
+        p.test_tick();
         assert!(!p.select_key(KeyW));
         p.check_action(id);
+        p.test_tick();
         assert!(!p.hands_busy());
         p.set_climbing(true);
         p.set_climbing(false);
@@ -1147,6 +1213,7 @@ fn ladder_stows_weapon_without_moving_it_and_requires_a_fresh_draw() {
         assert_eq!(p.state.weapon(slot).unwrap().id, id);
         assert_eq!(p.quick().key(id), Some(binding));
         assert!(p.select_key(key));
+        p.test_tick();
         assert_eq!(p.selected(), Some(id));
     }
 }
@@ -1156,16 +1223,20 @@ fn ladder_blocks_card_and_quickslot_during_a_pending_draw() {
     let mut p = panel_with(|entries| entries[1].details.usable = true);
     assert!(p.actor.inventory.bind_slot(0, Some(2)));
     assert!(p.select_key(Digit3));
+    p.test_tick();
     assert_eq!(p.selected(), Some(2));
     p.set_climbing(true);
     p.set_mode(Mode::Inventory);
-    p.try_draw(2);
+    p.check_action(2);
+    p.test_tick();
     assert_eq!(p.mode, Mode::Closed);
     assert!(p.select_key(Digit3));
+    p.test_tick();
     assert!(!p.hands_busy());
     assert_eq!(p.quick().key(2), Some("3"));
     p.set_climbing(false);
     assert!(p.select_key(Digit3));
+    p.test_tick();
     assert_eq!(p.selected(), Some(2));
 }
 
@@ -1191,8 +1262,10 @@ fn ladders_allow_weapon_pickup_and_slot_binding_but_block_draw() {
                         .refresh_nearby(|_| true)
                         .unwrap();
                     p.apply(p.state.revision(), p.quick_transfer(id));
+                    p.test_tick();
                 } else {
                     p.commit_action(p.state.revision(), Action::Pickup(id), !climbing);
+                    p.test_tick();
                 }
                 assert_eq!(p.state.weapon(page).unwrap().id, id);
                 assert_eq!(p.quick().key(id), Some(key));
@@ -1224,6 +1297,7 @@ fn placing_a_ground_weapon_in_a_specific_slot_does_not_draw_it() {
         turn: 0,
     };
     p.apply(p.state.revision(), Action::Move(id, target));
+    p.test_tick();
     assert_eq!(p.state.item(id).unwrap().place, Some(target));
     assert_eq!(p.quick().key(id), Some("1"));
     assert!(!p.hands_busy());
@@ -1233,6 +1307,7 @@ fn placing_a_ground_weapon_in_a_specific_slot_does_not_draw_it() {
 fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
     let mut p = panel_with(|entries| entries[2].details.usable = true);
     p.apply(0, Action::Remove(3));
+    p.test_tick();
     let rev = p.state.revision();
     let first = p
         .actor
@@ -1242,6 +1317,7 @@ fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
         .spawn_ground(rev, 23, 38, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(first), true);
+    p.test_tick();
     assert_eq!(p.state.item(first).unwrap().place, None);
     assert!(!p.hands_busy());
     let rev = p.state.revision();
@@ -1253,6 +1329,7 @@ fn world_pickup_wears_the_first_bag_and_keeps_the_spare_in_inventory() {
         .spawn_ground(rev, 23, 62, 100)
         .unwrap();
     p.commit_action(p.state.revision(), Action::Pickup(spare), true);
+    p.test_tick();
     assert_eq!(p.layout.sections[1].owner, Some(first));
     assert_eq!(p.state.worn().count(), 1);
     assert_eq!(p.state.item(spare).unwrap().place.unwrap().page, 2);
@@ -1282,6 +1359,7 @@ fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
         .unwrap();
     let full = p.state.clone();
     p.commit_action(full.revision(), Action::Pickup(id), true);
+    p.test_tick();
     assert_eq!(p.state, full);
     assert!(p.notice.is_none());
     assert!(
@@ -1292,11 +1370,14 @@ fn missing_space_and_stale_world_pickup_leave_the_same_instance_for_retry() {
     assert!(!p.hands_busy());
 
     p.apply(p.state.revision(), Action::Transfer(2, 8));
+    p.test_tick();
     let available = p.state.clone();
     p.commit_action(full.revision(), Action::Pickup(id), true);
+    p.test_tick();
     assert_eq!(p.state, available);
     assert!(!p.hands_busy());
     p.commit_action(p.state.revision(), Action::Pickup(id), true);
+    p.test_tick();
     let item = p.state.item(id).unwrap();
     assert_eq!((item.quality, item.fill_percent), (37, 25));
     assert_eq!(p.selected(), Some(id));
@@ -1312,6 +1393,7 @@ fn chat_draws_only_the_first_usable_carried_grant_and_never_its_overflow() {
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22 42");
     p.submit();
+    p.test_tick();
     assert_eq!(p.selected(), Some(4));
     assert_eq!(p.state.item(4).unwrap().quality, 100);
     assert_eq!(p.state.ground_items().count(), 2);
@@ -1319,6 +1401,7 @@ fn chat_draws_only_the_first_usable_carried_grant_and_never_its_overflow() {
     p.set_mode(Mode::Chat);
     p.chat.append("/i 22");
     p.submit();
+    p.test_tick();
     assert_eq!(p.state.ground_items().count(), 3);
     assert!(!p.hands_busy());
 }
@@ -1332,6 +1415,7 @@ fn chat_binds_both_weapon_slots_without_interrupting_a_hold_or_climb() {
             p.set_mode(Mode::Chat);
             p.chat.append(command);
             p.submit();
+            p.test_tick();
             assert_eq!(p.selected(), (!climbing).then_some(4));
         }
         assert_eq!(p.quick().key(4), Some("2"));
@@ -1362,6 +1446,7 @@ fn picking_up_the_last_item_keeps_nearby_height_until_reopened() {
     let full = rows(&p);
     assert!(full > 3);
     p.apply(p.state.revision(), p.quick_transfer(id));
+    p.test_tick();
     assert_eq!(p.state.ground_items().count(), 0);
     assert_eq!(rows(&p), full);
     p.set_mode(Mode::Closed);
@@ -1393,9 +1478,12 @@ fn clothing_sound_follows_actual_change_and_equip_is_not_replayed() {
         items[1].details.usable = true;
     });
     p.apply(0, Action::Remove(3));
+    p.test_tick();
     assert!(p.sounds.events.is_empty());
     p.apply(p.state.revision(), Action::Wear(3));
+    p.test_tick();
     p.apply(p.state.revision(), Action::Wear(3));
+    p.test_tick();
     p.actor.inventory.fixture_select(Some(2));
     p.commit_selection(Instant::now());
     p.commit_selection(Instant::now());
@@ -1429,12 +1517,15 @@ fn explicit_and_saved_rolls_survive_failed_pickup_then_drop_and_reacquire() {
             .spawn_ground(0, 22, quality, 0)
             .unwrap();
         p.commit_action(0, Action::Pickup(id), true);
+        p.test_tick();
         assert!(p.sounds.events.is_empty());
         for _ in 0..2 {
             p.commit_action(p.state.revision(), Action::Pickup(id), true);
+            p.test_tick();
             let item = p.state.item(id).unwrap();
             assert_eq!((item.quality, item.fill_percent), (quality, 0));
             p.apply(p.state.revision(), Action::Transfer(id, 8));
+            p.test_tick();
             p.actor
                 .inventory
                 .fixture_mut()
@@ -1474,6 +1565,7 @@ fn inspect_image_uses_full_square_and_respects_scroll_content_and_card() {
     p.layout = Layout::new([3440, 1440], 1., &p.state);
     // Hand page only, no worn bag. Content ends at 80+70+150+30.
     p.apply(0, Action::Remove(3));
+    p.test_tick();
     assert!(!p.on_image([451., 329.]));
     assert!(p.on_image([451., 330.]));
     assert!(!p.on_image([635., 330.]));
@@ -1508,6 +1600,7 @@ fn drag_to_empty_image_takes_equips_and_dequips_only_after_equip() {
     assert!(p.mode == Mode::Inventory);
     p.actor.inventory.fixture_hand(None);
     p.apply(p.state.revision(), Action::Transfer(2, 8));
+    p.test_tick();
     drag(&mut p);
     assert_ne!(p.state.item(2).unwrap().place.unwrap().page, 8);
     assert_eq!(p.selected(), Some(2));
@@ -1560,6 +1653,7 @@ fn hotkey_permissions_are_unchanged_by_a_presentation_flag() {
     p.catalog.get_mut(&22).unwrap().details.usable = true;
     p.context = Some((2, [615., 175.]));
     p.key(Digit0, None, false);
+    p.test_tick();
     assert_eq!(p.quick().key(2), None);
     assert_eq!(p.hotkey_hint(2), None);
 }
@@ -1570,10 +1664,13 @@ fn english_unset_hint_preserves_the_working_zero_shortcut() {
     assert_eq!(p.hotkey_hint(2), Some("[3-9]"));
     p.context = Some((2, [615., 175.]));
     p.key(Digit0, None, false);
+    p.test_tick();
     assert_eq!(p.hotkey_hint(2), Some("0"));
     assert!(p.select_key(Digit0));
+    p.test_tick();
     assert_eq!(p.selected(), Some(2));
     p.key(Digit0, None, false);
+    p.test_tick();
     assert_eq!(p.hotkey_hint(2), Some("[3-9]"));
 }
 
@@ -1585,9 +1682,11 @@ fn presentation_flags_cannot_change_item_controls_or_shortcuts() {
     assert_eq!(p.actions(1), [Some(details::CardAction::Drop), None, None]);
     assert_eq!(p.actions(2)[0], Some(details::CardAction::Equip));
     p.check_action(1);
+    p.test_tick();
     assert_eq!(p.mode, Mode::Inventory);
     assert_eq!(p.selected(), None);
     p.check_action(2);
+    p.test_tick();
     assert_eq!(p.mode, Mode::Closed);
     assert_eq!(p.selected(), Some(2));
 }
@@ -1612,5 +1711,28 @@ fn legacy_profile_cannot_assign_external_pages_to_hands_or_storage() {
             }),
             "{msg}"
         );
+    }
+}
+
+#[test]
+fn queued_grant_does_not_leave_an_outdated_drag_or_duplicate_items() {
+    for accepted in [true, false] {
+        let mut p = panel();
+        let before = p.state.clone();
+        p.set_mode(Mode::Chat);
+        p.chat.append(if accepted { "/i 22" } else { "/i 99" });
+        p.submit();
+        assert_eq!(p.state, before);
+        p.set_mode(Mode::Inventory);
+        p.motion
+            .advance(Instant::now() + Duration::from_secs(1), true);
+        click_before_tick(&mut p, 465., 175.);
+        assert_eq!(p.drag.unwrap().id, 1);
+        p.test_tick();
+        assert_eq!(p.drag.is_none(), accepted);
+        let after = p.state.clone();
+        assert_eq!(p.state.items().len(), 3 + usize::from(accepted));
+        p.test_tick();
+        assert_eq!(p.state, after);
     }
 }

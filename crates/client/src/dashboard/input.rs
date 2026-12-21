@@ -51,13 +51,10 @@ impl Panel {
                 if self.motion.selected == 0
                     && let Some(index) = details::digit(key)
                 {
-                    if let Some((id, _)) = self.context {
-                        if self.actor.inventory.bind_slot(index, Some(id)) {
-                            self.context = None;
-                        }
-                    } else {
-                        self.actor.inventory.bind_slot(index, None);
-                    }
+                    self.queue_control(native_engine::inventory::actor::Control::Bind {
+                        index: index as u8,
+                        item: self.context.map(|(id, _)| id),
+                    });
                 }
             }
             (Mode::Inventory, KeyCode::KeyR) if !repeat => self.rotate(),
@@ -153,10 +150,6 @@ impl Panel {
         let revision = self.state.revision();
         self.submit_grid(GridCommand::Activate { revision, id });
     }
-    pub(super) fn try_draw(&mut self, id: ItemId) {
-        self.actor.inventory.request_draw(id);
-        self.set_mode(Mode::Closed);
-    }
     pub(super) fn select_key(&mut self, key: KeyCode) -> bool {
         let slot = match key {
             KeyCode::Digit1 => 0,
@@ -166,7 +159,7 @@ impl Panel {
                 None => return false,
             },
         };
-        self.dirty |= self.actor.inventory.choose_slot(slot);
+        self.queue_item(PendingItem::Slot(slot));
         true
     }
 
@@ -185,9 +178,7 @@ impl Panel {
             match action {
                 portrait::Pick::Remove(id) => self.apply(self.state.revision(), Action::Remove(id)),
                 portrait::Pick::Dequip => {
-                    self.actor
-                        .inventory
-                        .control_carried(native_engine::inventory::actor::Control::Stow);
+                    self.queue_control(native_engine::inventory::actor::Control::Stow);
                 }
             }
         }
@@ -348,18 +339,19 @@ impl App {
         if inventory && panel.mode == Mode::Chat {
             self.dashboard.cancel_primary();
         } else if open && panel.mode == Mode::Closed {
-            self.menu.invalidate();
-            let restore = std::mem::take(&mut self.dashboard.restore);
-            self.capture_mouse(restore);
-            if !self.mouse_captured
-                || self.player.is_climbing()
-                || matches!(event, WindowEvent::Resized(_))
-            {
-                self.dashboard.cancel_primary();
-            } else if inventory {
-                self.dashboard.resume_buttons(&self.life);
-            }
+            self.after_dashboard_close(inventory, matches!(event, WindowEvent::Resized(_)));
         }
         consume
+    }
+
+    pub(crate) fn after_dashboard_close(&mut self, inventory: bool, resized: bool) {
+        self.menu.invalidate();
+        let restore = std::mem::take(&mut self.dashboard.restore);
+        self.capture_mouse(restore);
+        if !self.mouse_captured || self.player.is_climbing() || resized {
+            self.dashboard.cancel_primary();
+        } else if inventory {
+            self.dashboard.resume_buttons(&self.life);
+        }
     }
 }

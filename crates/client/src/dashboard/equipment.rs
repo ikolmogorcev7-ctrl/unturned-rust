@@ -57,7 +57,7 @@ fn hints_keep_selected_priority_and_skip_duplicate_templates() {
 impl Dashboard {
     pub(crate) fn switch_slot(&mut self, slot: usize) -> Option<(ItemId, DefinitionId, bool)> {
         let p = &mut self.active.as_deref_mut()?.0;
-        if !p.actor.inventory.choose_slot(slot) {
+        if !p.item_command(ItemCommand::Slot(slot)).slot_changed {
             return None;
         }
         p.dirty = true;

@@ -134,7 +134,8 @@ fn local_consumable_clips_start_and_finish_on_input_frames() {
 }
 
 fn sync(d: &mut Dashboard, feet: Vec3) {
-    d.commit_ground_input(
+    d.commit_item_input(
+        1,
         true,
         &native_engine::Player::spawn(feet.into()),
         Default::default(),

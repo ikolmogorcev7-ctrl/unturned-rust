@@ -1,5 +1,5 @@
 //! Presentation and queued requests only. Stock and final choices belong to Actor.
-use super::{Cue, Dashboard, DefinitionId, ItemCommand, Mode, Panel, Rect, layout};
+use super::{Cue, DefinitionId, ItemCommand, Mode, Panel, PendingItem, Rect, layout};
 use native_engine::inventory::actor::{Control, Offer, Operation, Recipe};
 
 use std::{
@@ -55,7 +55,6 @@ pub(super) struct Craft {
     pub tooltip: Option<Button>,
     pub selected: Option<DefinitionId>,
     pub first: usize,
-    pending: Option<(u64, Recipe, bool)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -173,7 +172,7 @@ impl Panel {
         self.dirty = true;
     }
     pub(super) fn can_craft(&self, recipe: Recipe) -> bool {
-        self.craft.pending.is_none() && self.actor.using.is_none() && self.craft.available(recipe)
+        self.pending_item.is_none() && self.actor.using.is_none() && self.craft.available(recipe)
     }
     pub(super) fn recipe_click(&mut self, r: Recipe) {
         self.refresh_recipes();
@@ -188,7 +187,11 @@ impl Panel {
     }
     fn queue_recipe(&mut self, r: Recipe) {
         if self.can_craft(r) {
-            self.craft.pending = Some((self.state.gameplay_revision(), r, self.control));
+            self.queue_item(PendingItem::Recipe(
+                self.state.gameplay_revision(),
+                r,
+                self.control,
+            ));
         }
     }
     pub(super) fn cycle_preference(&mut self, id: DefinitionId, reverse: bool) {
@@ -321,21 +324,17 @@ impl Panel {
         c.tooltip = hint;
     }
 
-    pub(super) fn commit_recipe(&mut self, alive: bool) {
-        let Some((revision, r, all)) = self.craft.pending.take() else {
-            return;
-        };
-        if !alive {
-            return;
-        }
+    pub(super) fn commit_recipe(&mut self, tick: u64, revision: u64, r: Recipe, all: bool) {
         let before = self.state.revision();
-        let event = self.item_command(ItemCommand::Control(
+        let event = self.item_command(ItemCommand::Control {
+            tick,
+            alive: true,
             revision,
-            Control::Craft {
+            action: Control::Craft {
                 product: r.product,
                 all,
             },
-        ));
+        });
         if matches!(event.response.edit, Some(Ok(_))) {
             self.sounds.queue(
                 r.product,
@@ -353,14 +352,6 @@ impl Panel {
         }
         self.present_edit(before, event);
         self.refresh_recipes();
-    }
-}
-
-impl Dashboard {
-    pub fn commit_recipe(&mut self, alive: bool) {
-        if let Some((p, _)) = self.active.as_deref_mut() {
-            p.commit_recipe(alive);
-        }
     }
 }
 

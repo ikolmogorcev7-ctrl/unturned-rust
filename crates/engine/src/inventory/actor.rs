@@ -130,6 +130,9 @@ impl Actor {
     pub fn fixture_commit(&mut self) -> bool {
         self.commit_selection()
     }
+    pub fn last_binding(&self) -> Option<crate::simulation::BindingAck> {
+        self.binding
+    }
     pub fn quick(&self) -> &QuickSlots {
         &self.quick
     }

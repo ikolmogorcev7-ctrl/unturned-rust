@@ -22,7 +22,8 @@ fn local_selection_and_use_match_with_or_without_a_character() {
             .find(|i| i.kind == 13 && i.place.is_some_and(|p| p.page < 8))
             .unwrap()
             .id;
-        p.try_draw(id);
+        p.check_action(id);
+        p.test_tick();
         d.step_equipment(view.as_mut(), 0, &life).unwrap();
         d.primary_button(true, &life);
         let mut history = Vec::new();
@@ -67,7 +68,8 @@ fn local_ladder_clears_draw_and_pending_use_on_the_first_frame() {
             assert!(p.actor.inventory.bind_slot(0, Some(item.id)));
         }
         let binding = p.quick().key(item.id).unwrap();
-        p.try_draw(item.id);
+        p.check_action(item.id);
+        p.test_tick();
         d.sync_equipment(&mut preview, start, &life).unwrap();
         assert_eq!(d.active.as_deref().unwrap().0.held(), Some(item.id));
         d.primary_button(true, &life);
@@ -87,6 +89,7 @@ fn local_ladder_clears_draw_and_pending_use_on_the_first_frame() {
             assert_eq!(p.quick().key(item.id), Some(binding));
             if offset <= 6 {
                 assert!(p.select_key(key));
+                p.test_tick();
                 assert!(!p.hands_busy());
             }
         }
@@ -119,43 +122,11 @@ fn local_session_and_client_items_agree_every_tick() {
         .id;
     let (mut client, mut view, _menu) = local::load_with_menu("inventory/inventory.json", 42);
     let mut life = Life::default();
-    // The local profile can also allocate stationary world items. Rebuild
-    // these from the authored input, not from either revision counter. The
-    // tested consumption neither grants nor touches world instances, so the
-    // additions commute with the action. With no spawns this is an exact
-    // comparison of the two unmodified inventories.
-    #[derive(serde::Deserialize)]
-    struct Spawn {
-        kind: u16,
-        quality: Option<u8>,
-        fill_percent: u8,
-    }
-    #[derive(serde::Deserialize)]
-    struct Map {
-        spawns: Vec<Spawn>,
-    }
-    let dir = std::path::PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
-    let map: Map =
-        serde_json::from_slice(&std::fs::read(dir.join("inventory/ground.json")).unwrap()).unwrap();
-    let populated = |session: &Session| {
-        let mut expected = session.actor().state.clone();
-        for entry in &map.spawns {
-            if expected.definition(entry.kind).is_some() {
-                expected
-                    .spawn_ground(
-                        expected.revision(),
-                        entry.kind,
-                        entry.quality.expect("fixed-quality fixture"),
-                        entry.fill_percent,
-                    )
-                    .unwrap();
-            }
-        }
-        expected
-    };
+    // Both adapters install the same profile including authored spawns.
+    // No synthetic grants or extra bodies on the expected side.
     assert_eq!(
         client.active.as_deref().unwrap().0.state,
-        populated(&session)
+        session.actor().state
     );
     let mut starts = 0;
     let mut consumed = 0;
@@ -175,8 +146,13 @@ fn local_session_and_client_items_agree_every_tick() {
             )
             .unwrap();
         if tick == 1 {
-            client.active.as_deref_mut().unwrap().0.try_draw(id);
+            client.active.as_deref_mut().unwrap().0.check_action(id);
         }
+        let player = native_engine::Player::spawn([0.; 3]);
+        assert_eq!(
+            client.commit_item_input(tick, life.alive(), &player, Default::default()),
+            tick == 1
+        );
         client.primary_button(primary, &life);
         life.begin_tick(Default::default(), Default::default());
         life.finish_tick(false, false, None);
@@ -198,7 +174,7 @@ fn local_session_and_client_items_agree_every_tick() {
             "use at {tick}"
         );
         assert_eq!(snapshot.vitals, life.vitals(), "vitals at {tick}");
-        assert_eq!(populated(&session), panel.state, "inventory at {tick}");
+        assert_eq!(session.actor().state, panel.state, "inventory at {tick}");
     }
     assert_eq!((starts, consumed), (1, 1));
     assert!(session.actor().state.item(id).is_none());

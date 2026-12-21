@@ -274,13 +274,7 @@ impl Panel {
         let revision = self.state.revision();
         match self.actions(id)[n] {
             Some(CardAction::Recipe(r)) => self.recipe_click(r),
-            Some(CardAction::Equip) => self.try_draw(id),
-            Some(CardAction::Dequip) => {
-                self.check_action(id);
-                if self.selected() != Some(id) {
-                    self.context = None;
-                }
-            }
+            Some(CardAction::Equip | CardAction::Dequip) => self.check_action(id),
             Some(CardAction::Wear) => self.apply(revision, Action::Wear(id)),
             Some(CardAction::Take) => {
                 self.context = None;
@@ -288,9 +282,6 @@ impl Panel {
             }
             Some(CardAction::Drop) => self.apply(revision, self.quick_transfer(id)),
             None => {}
-        }
-        if self.state.revision() != revision {
-            self.context = None;
         }
     }
 }
