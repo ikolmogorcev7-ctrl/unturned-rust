@@ -43,11 +43,6 @@ impl InventoryPlayer {
             input_enabled,
         }
     }
-    pub fn sample_buttons(&mut self, primary: bool, secondary: bool, life: &Life) {
-        let target = self.inventory.ready_target(life);
-        self.buttons.input(primary, target, life);
-        self.buttons.secondary(secondary, target, life);
-    }
 }
 
 /// Input can be gated (e.g. while a menu is open). Completion and selection
@@ -59,6 +54,14 @@ pub struct Hands<'a> {
     pub input_enabled: bool,
 }
 impl Hands<'_> {
+    /// Resolve held buttons after inventory commands and before the life
+    /// clock advances. Opening a menu only gates new input.
+    pub(super) fn begin_tick(&mut self, life: &Life) {
+        if self.input_enabled {
+            self.buttons.sample(self.actor.ready_target(life), life);
+        }
+    }
+
     pub fn step(
         &mut self,
         life: &mut Life,

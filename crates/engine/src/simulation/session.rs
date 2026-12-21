@@ -459,7 +459,8 @@ impl Session {
                 self.gestures.queue(intent);
             }
             self.actor
-                .sample_buttons(command.primary, command.secondary, &self.life);
+                .buttons
+                .levels(command.primary, command.secondary);
         }
         let attached = if let (Some(index), Some(terrain), Some(triangles)) =
             (command.ladder_target, scene.terrain, scene.triangles)

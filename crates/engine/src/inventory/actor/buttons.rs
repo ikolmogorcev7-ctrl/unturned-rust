@@ -91,32 +91,38 @@ impl Buttons {
     }
 
     pub fn sample(&mut self, target: Option<ItemId>, life: &Life) {
+        self.capture(self.held, self.secondary_held, target, life);
+    }
+    fn capture(&mut self, primary: bool, secondary: bool, target: Option<ItemId>, life: &Life) {
         if life.alive()
             && let Some(item) = target
         {
-            if self.held && !self.primary_latched {
+            if primary && !self.primary_latched {
                 self.pending = Some(item);
             }
-            if self.secondary_held && !self.secondary_latched {
+            if secondary && !self.secondary_latched {
                 self.secondary_pending = Some(item);
             }
         }
     }
 
+    /// Update both physical levels together. Releases rearm the button, but
+    /// must not erase a short, already accepted click on the same instance.
+    pub(crate) fn levels(&mut self, primary: bool, secondary: bool) {
+        self.held = primary;
+        self.secondary_held = secondary;
+        self.primary_latched &= primary;
+        self.secondary_latched &= secondary;
+    }
+
     pub fn input(&mut self, down: bool, target: Option<ItemId>, life: &Life) {
-        self.held = down;
-        if !down {
-            self.primary_latched = false;
-        }
-        self.sample(target, life);
+        self.levels(down, self.secondary_held);
+        self.capture(down, false, target, life);
     }
 
     pub fn secondary(&mut self, down: bool, target: Option<ItemId>, life: &Life) {
-        self.secondary_held = down;
-        if !down {
-            self.secondary_latched = false
-        }
-        self.sample(target, life);
+        self.levels(self.held, down);
+        self.capture(false, down, target, life);
     }
     pub fn cancel(&mut self) {
         self.release_latches();
@@ -198,6 +204,33 @@ impl Buttons {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn a_release_cannot_sample_the_other_button_or_discard_a_short_click() {
+        let life = Life::default();
+        for primary in [true, false] {
+            let mut buttons = Buttons::default();
+            buttons.levels(true, true);
+            if primary {
+                buttons.input(false, Some(2), &life);
+            } else {
+                buttons.secondary(false, Some(2), &life);
+            }
+            buttons.levels(false, false);
+            buttons.sample(Some(2), &life);
+            assert!(buttons.idle());
+            if primary {
+                buttons.input(true, Some(2), &life);
+                buttons.input(false, Some(2), &life);
+            } else {
+                buttons.secondary(true, Some(2), &life);
+                buttons.secondary(false, Some(2), &life);
+            }
+            buttons.sample(Some(2), &life);
+            assert_eq!(buttons.pending, primary.then_some(2));
+            assert_eq!(buttons.secondary_pending, (!primary).then_some(2));
+        }
+    }
+
     #[test]
     fn changed_mapping_tracks_physical_holds_without_stale_actions() {
         let target = Some(2);

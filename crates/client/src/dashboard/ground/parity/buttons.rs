@@ -1,0 +1,198 @@
+//! One physical press, optionally on the same tick as a number key.
+//! The window observes edges. The host sees the corresponding level at each tick.
+use super::*;
+use native_engine::{
+    ground::WaterVolume,
+    inventory::{actor::Control, refill::Button},
+    terrain::HeightField,
+};
+use winit::keyboard::KeyCode::{Digit3, Tab};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Case {
+    BeforeReady,
+    AtReady,
+    Ready,
+    ShortClick,
+    Holster,
+    Reselect,
+    OpenAfterPress,
+    PressInMenu,
+}
+
+fn exercise(case: Case, button: Button, mouse_first: bool) {
+    use Case::*;
+    let sim = Simulator::new(1).unwrap();
+    let drinking = button == Button::Primary;
+    let (sc, mut p, mut host) = setup(7, Some(if drinking { 2 } else { 0 }), false);
+    let terrain = HeightField::new([-5.; 2], 1., [11; 2], vec![0.; 121]).unwrap();
+    let waters = [WaterVolume {
+        center: [0., 0., -1.],
+        size: [4.; 3],
+        water: WaterKind::Clean,
+    }];
+    let triangles = native_engine::collision::StaticTriangleScene::new(Vec::new()).unwrap();
+    let scene = Scene {
+        terrain: Some(&terrain),
+        triangles: Some(&triangles),
+        waters: &waters,
+        ..Default::default()
+    };
+    p.ground.as_mut().unwrap().waters = waters.to_vec();
+    let world = DropWorld {
+        terrain: Some(&terrain),
+        triangles: Some(&triangles),
+        ..Default::default()
+    };
+    let mut player = Player::spawn([0.; 3]);
+    let mut life = Life::default();
+    let mut gestures = Default::default();
+    p.initialize_ground(&player, world).unwrap();
+    let press = match case {
+        BeforeReady => 28,
+        AtReady => 29,
+        Reselect => 42,
+        _ => 30,
+    };
+    let mut starts = Vec::new();
+    for tick in 1..=210 {
+        let mut cmd = Command {
+            pitch: -4500,
+            ..Default::default()
+        };
+        if tick == 1 {
+            p.set_mode(Mode::Inventory);
+            p.context = Some((1, [0., 0.]));
+            p.key(Digit3, None, false);
+            cmd.control = Some((
+                0,
+                Control::Bind {
+                    index: 0,
+                    item: Some(1),
+                },
+            ));
+        }
+        if tick == 2 {
+            p.key(Tab, None, false);
+        }
+        if tick == press && case == PressInMenu {
+            assert!(p.open_key(Tab));
+            p.actor.buttons.release_latches();
+        }
+        if tick == press && mouse_first {
+            p.button(button, true, &life);
+        }
+        if tick == 2
+            || tick == 30 && matches!(case, Holster | Reselect)
+            || tick == 42 && case == Reselect
+        {
+            assert!(p.mode == Mode::Closed && p.select_key(Digit3));
+            cmd.slot = Some(2);
+        }
+        if tick == press && !mouse_first {
+            p.button(button, true, &life);
+        }
+        // A short offline click has two edges inside this tick. For the
+        // host it is represented by a one-tick pulse, as on the wire.
+        if tick == press && case == ShortClick {
+            p.button(button, false, &life);
+        }
+        if tick == press && case != PressInMenu {
+            cmd.primary = drinking;
+            cmd.secondary = !drinking;
+        }
+        if tick == press && case == OpenAfterPress {
+            assert!(p.open_key(Tab));
+            p.actor.buttons.release_latches();
+        }
+        if tick == press + 1 && case != ShortClick {
+            p.button(button, false, &life);
+        }
+        p.commit_item_input(tick, life.alive(), &player, world);
+        let remote = host.step(&sim, tick, cmd, &scene).unwrap();
+        let local = PlayerTick {
+            tick,
+            input: Default::default(),
+            desired: cmd.stance,
+            ladder: LadderInput {
+                view_forward: [0., -1.],
+                forward: 0.,
+            },
+            direction: Vec3::new(0., -1., -1.).normalize(),
+            world,
+            sight: world,
+            ladders: &[],
+            attached: false,
+            regions: false,
+        }
+        .simulate(&mut player, &mut life, &mut gestures, Some(p.hands()))
+        .hands
+        .unwrap();
+        assert_eq!(
+            local.action.started, remote.started,
+            "{case:?} {button:?} first={mouse_first} tick {tick}"
+        );
+        assert_eq!(local.action.outcome, remote.outcome);
+        assert_eq!(local.equipment, remote.equipment);
+        if remote.started {
+            starts.push(tick);
+        }
+        compare(&p, &host);
+        let snapshot = host.snapshot();
+        assert_eq!(snapshot.using, p.using.as_ref().map(|action| action.id()));
+        assert_eq!(snapshot.vitals, life.vitals());
+        if matches!(tick, 29 | 30 | 34 | 42 | 44) {
+            let bytes = serde_json::to_vec(&host.freeze()).unwrap();
+            host = serde_json::from_slice::<SessionSave>(&bytes)
+                .unwrap()
+                .restore(&sc)
+                .unwrap();
+        }
+    }
+    let expected = match case {
+        BeforeReady | Holster | PressInMenu => None,
+        Reselect => Some(44),
+        _ => Some(34),
+    };
+    assert_eq!(
+        starts,
+        expected.into_iter().collect::<Vec<_>>(),
+        "{case:?} {button:?}"
+    );
+    assert!(p.using.is_none());
+    if expected.is_some() {
+        assert_eq!(
+            p.state.item(1).unwrap().water,
+            if drinking {
+                WaterKind::Empty
+            } else {
+                WaterKind::Clean
+            }
+        );
+    }
+}
+#[test]
+fn press_on_last_release_tick_follows_reselection_in_either_input_order() {
+    for button in [Button::Primary, Button::Secondary] {
+        for mouse_first in [true, false] {
+            exercise(Case::Reselect, button, mouse_first);
+        }
+    }
+}
+#[test]
+fn readiness_holstering_and_the_open_inventory_gate_both_buttons() {
+    use Case::*;
+    for case in [
+        BeforeReady,
+        AtReady,
+        Ready,
+        ShortClick,
+        Holster,
+        OpenAfterPress,
+        PressInMenu,
+    ] {
+        for button in [Button::Primary, Button::Secondary] {
+            exercise(case, button, true);
+        }
+    }
+}

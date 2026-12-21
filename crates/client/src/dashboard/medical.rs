@@ -7,6 +7,7 @@ use super::*;
 use native_engine::inventory::actor::Buttons as Primary;
 #[cfg(test)]
 pub(super) type Input = Primary;
+use native_engine::inventory::refill::Button;
 use native_engine::life::{Consumable, Life, WaterKind};
 
 #[derive(Default, Deserialize)]
@@ -201,18 +202,35 @@ impl Panel {
     }
 }
 
+impl Panel {
+    pub(super) fn button(&mut self, button: Button, down: bool, life: &Life) {
+        let target = self.use_target(life);
+        match button {
+            Button::Primary => self.actor.buttons.input(down, target, life),
+            Button::Secondary => self.actor.buttons.secondary(down, target, life),
+        }
+    }
+
+    pub(super) fn hands(&mut self) -> native_engine::simulation::Hands<'_> {
+        self.actor.hands(
+            self.ground
+                .as_ref()
+                .map_or(&[][..], |g| g.waters.as_slice()),
+            self.mode == Mode::Closed,
+        )
+    }
+}
+
 impl Dashboard {
     pub fn primary_button(&mut self, down: bool, life: &Life) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            let target = panel.use_target(life);
-            panel.actor.buttons.input(down, target, life);
+            panel.button(Button::Primary, down, life);
         }
     }
 
     pub fn secondary_button(&mut self, down: bool, life: &Life) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            let target = panel.use_target(life);
-            panel.actor.buttons.secondary(down, target, life);
+            panel.button(Button::Secondary, down, life);
         }
     }
 
@@ -234,15 +252,7 @@ impl Dashboard {
     /// runs until after the action, items and gesture state have all committed.
     pub fn hands(&mut self) -> Option<native_engine::simulation::Hands<'_>> {
         let (panel, _) = self.active.as_deref_mut()?;
-        Some(
-            panel.actor.hands(
-                panel
-                    .ground
-                    .as_ref()
-                    .map_or(&[][..], |g| g.waters.as_slice()),
-                panel.mode == Mode::Closed,
-            ),
-        )
+        Some(panel.hands())
     }
     #[cfg(test)]
     pub(crate) fn release_latches(&mut self) {

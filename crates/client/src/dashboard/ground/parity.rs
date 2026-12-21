@@ -206,7 +206,6 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                 matches!(tick, 3 | 4 | 181 | 182)
             );
             let event = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
-            p.actor.sample_buttons(false, false, &life);
             PlayerTick {
                 tick,
                 input: Default::default(),
@@ -222,12 +221,7 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                 attached: false,
                 regions: false,
             }
-            .simulate(
-                &mut player,
-                &mut life,
-                &mut gestures,
-                Some(p.actor.hands(&[], true)),
-            );
+            .simulate(&mut player, &mut life, &mut gestures, Some(p.hands()));
             p.ground
                 .as_mut()
                 .unwrap()
@@ -294,7 +288,6 @@ fn move_local(
 ) {
     let forward = cmd.axes[1];
     let speed = f32::from(forward) * 0.001;
-    p.actor.sample_buttons(false, false, life);
     PlayerTick {
         tick,
         input: native_engine::PlayerInput {
@@ -313,7 +306,7 @@ fn move_local(
         attached: false,
         regions: false,
     }
-    .simulate(player, life, gestures, Some(p.actor.hands(&[], true)));
+    .simulate(player, life, gestures, Some(p.hands()));
 }
 
 #[test]
@@ -740,4 +733,5 @@ fn held_pointer_action_is_independent_of_draw_frequency() {
     }
 }
 
+mod buttons;
 mod carried;

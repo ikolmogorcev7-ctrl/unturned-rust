@@ -37,8 +37,11 @@ impl PlayerTick<'_> {
         player: &mut Player,
         life: &mut Life,
         gestures: &mut HeldActions,
-        hands: Option<Hands<'_>>,
+        mut hands: Option<Hands<'_>>,
     ) -> TickOutcome {
+        if let Some(hands) = &mut hands {
+            hands.begin_tick(life);
+        }
         let busy = hands.as_ref().is_some_and(|h| h.actor.hands_busy());
         let using = hands.as_ref().is_some_and(|h| h.actor.using.is_some());
         let actions = ActionStart::begin(gestures, player, life.alive(), busy, self.desired);
