@@ -39,6 +39,14 @@ pub struct PreviewRegistry {
     pub scanned_definitions: usize,
 }
 
+/// Keep each selected file paired with its parsed definition until the
+/// consumer chooses an ordering. The public preview format sorts them separately.
+pub(crate) struct DefinitionSources {
+    pub config: SourceFile,
+    pub by_guid: BTreeMap<String, (ResolvedDefinition, SourceFile)>,
+    pub scanned_definitions: usize,
+}
+
 /// Resolve selected object and landscape-material GUIDs from the original
 /// installation. Definitions are scanned in the two relevant categories only.
 /// Supported content must resolve to the official Windows core.masterbundle.
@@ -46,6 +54,21 @@ pub fn resolve_tutorial_definitions(
     installation_root: &Path,
     guids: &[String],
 ) -> Result<PreviewRegistry, MapError> {
+    let resolved = resolve_tutorial_sources(installation_root, guids)?;
+    let (assets, mut sources): (Vec<_>, Vec<_>) = resolved.by_guid.into_values().unzip();
+    sources.push(resolved.config);
+    sources.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(PreviewRegistry {
+        assets,
+        sources,
+        scanned_definitions: resolved.scanned_definitions,
+    })
+}
+
+pub(crate) fn resolve_tutorial_sources(
+    installation_root: &Path,
+    guids: &[String],
+) -> Result<DefinitionSources, MapError> {
     let metadata = fs::symlink_metadata(installation_root).map_err(io_error)?;
     if !metadata.is_dir() || is_link(&metadata) {
         return Err(MapError(
@@ -60,11 +83,18 @@ pub fn resolve_tutorial_definitions(
     if wanted.len() > 4096 {
         return Err(MapError("preview registry GUID budget exceeded".into()));
     }
-    let mut sources = Vec::new();
-    let config_bytes = read_regular_file(&root, "Bundles/MasterBundle.dat", 1024 * 1024)?;
-    sources.push(source("Bundles/MasterBundle.dat", &config_bytes));
+    let config_path = "Bundles/MasterBundle.dat";
+    let config_bytes = read_regular_file(&root, config_path, 1024 * 1024)?;
+    let config_source = source(config_path, &config_bytes);
     let config = parse_text(&config_bytes)?;
     let config = &config.root;
+    // The audit used to reject a matching GUID even in the bundle config.
+    if let Some(guid) = definition_guid(config) {
+        let guid = guid.replace('-', "").to_ascii_lowercase();
+        if wanted.contains(&guid) {
+            return Err(MapError(format!("ambiguous master bundle GUID {guid}")));
+        }
+    }
     let bundle = config
         .get_str("Asset_Bundle_Name")
         .ok_or_else(|| MapError("missing core bundle name".into()))?;
@@ -156,11 +186,7 @@ pub fn resolve_tutorial_definitions(
                 continue;
             };
             let document = &report.document;
-            let metadata = document.root.get("Metadata").and_then(Value::as_object);
-            let Some(guid) = metadata
-                .and_then(|m| m.get_str("GUID"))
-                .or_else(|| document.root.get_str("GUID"))
-            else {
+            let Some(guid) = definition_guid(&document.root) else {
                 continue;
             };
             let Ok(guid) = canonical_guid(guid) else {
@@ -184,7 +210,10 @@ pub fn resolve_tutorial_definitions(
                 .get("Asset")
                 .and_then(Value::as_object)
                 .unwrap_or(&document.root);
-            let kind = metadata
+            let kind = document
+                .root
+                .get("Metadata")
+                .and_then(Value::as_object)
                 .and_then(|m| m.get_str("Type"))
                 .or_else(|| document.root.get_str("Type"))
                 .ok_or_else(|| MapError(format!("selected definition missing Type: {path}")))?;
@@ -242,21 +271,18 @@ pub fn resolve_tutorial_definitions(
             };
             let physics_material = body.get_str("Physics_Material").map(str::to_owned);
             let rubble_destroy = prefab_path.is_some() && has_destroy_rubble(body)?;
-            sources.push(source(&path, &bytes));
-            resolved.insert(
-                guid.clone(),
-                ResolvedDefinition {
-                    guid,
-                    name,
-                    kind: kind.to_owned(),
-                    legacy_id,
-                    prefab_path,
-                    texture_path,
-                    mask_path,
-                    physics_material,
-                    rubble_destroy,
-                },
-            );
+            let definition = ResolvedDefinition {
+                guid,
+                name,
+                kind: kind.to_owned(),
+                legacy_id,
+                prefab_path,
+                texture_path,
+                mask_path,
+                physics_material,
+                rubble_destroy,
+            };
+            resolved.insert(definition.guid.clone(), (definition, source(&path, &bytes)));
         }
     }
     let missing = wanted
@@ -270,12 +296,18 @@ pub fn resolve_tutorial_definitions(
             missing.join(",")
         )));
     }
-    sources.sort_by(|a, b| a.path.cmp(&b.path));
-    Ok(PreviewRegistry {
-        assets: resolved.into_values().collect(),
-        sources,
+    Ok(DefinitionSources {
+        config: config_source,
+        by_guid: resolved,
         scanned_definitions,
     })
+}
+
+fn definition_guid(root: &Dictionary) -> Option<&str> {
+    root.get("Metadata")
+        .and_then(Value::as_object)
+        .and_then(|metadata| metadata.get_str("GUID"))
+        .or_else(|| root.get_str("GUID"))
 }
 
 fn has_destroy_rubble(body: &Dictionary) -> Result<bool, MapError> {
@@ -538,6 +570,53 @@ mod tests {
                 .unwrap_err()
                 .0
                 .contains("nested")
+        );
+    }
+
+    #[test]
+    fn metadata_guid_keeps_the_correct_file_and_preview_order() {
+        let dir = setup();
+        let path = "Bundles/Objects/A.asset";
+        let a = "0123456789abcdef1032547698badcfe";
+        let b = "facefacefacefacefacefacefaceface";
+        fs::write(
+            dir.path().join(path),
+            format!("Metadata\n{{\nGUID {b}\nType Medium\n}}\nAsset\n{{\nID 7\n}}\n"),
+        )
+        .unwrap();
+        let chosen = [b.to_uppercase(), a.into()];
+        let resolved = resolve_tutorial_sources(dir.path(), &chosen).unwrap();
+        assert_eq!(resolved.by_guid[b].1.path, path);
+        assert_eq!(resolved.by_guid[b].0.legacy_id, Some(7));
+        let registry = resolve_tutorial_definitions(dir.path(), &chosen).unwrap();
+        assert_eq!(registry.assets[0].guid, a);
+        assert_eq!(registry.sources[1].path, path);
+        let value = serde_json::to_value(&registry).unwrap();
+        assert_eq!(value.as_object().unwrap().len(), 3);
+        assert_eq!(value["assets"][1]["guid"], b);
+        assert_eq!(value["sources"][0]["path"], "Bundles/MasterBundle.dat");
+        assert_eq!(value["scanned_definitions"], 2);
+        let mut reversed = chosen;
+        reversed.reverse();
+        assert_eq!(
+            value,
+            serde_json::to_value(resolve_tutorial_definitions(dir.path(), &reversed).unwrap())
+                .unwrap()
+        );
+    }
+
+    #[test]
+    fn master_config_cannot_impersonate_a_selected_source() {
+        let dir = setup();
+        let path = dir.path().join("Bundles/MasterBundle.dat");
+        let mut text = fs::read_to_string(&path).unwrap();
+        text.push_str("GUID 01234567-89AB-CDEF-1032-547698BADCFE\n");
+        fs::write(path, text).unwrap();
+        assert!(
+            resolve_tutorial_definitions(dir.path(), &["0123456789abcdef1032547698badcfe".into()])
+                .unwrap_err()
+                .0
+                .contains("ambiguous")
         );
     }
 }
