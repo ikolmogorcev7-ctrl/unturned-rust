@@ -89,11 +89,10 @@ pub(crate) fn resolve_tutorial_sources(
     let config = parse_text(&config_bytes)?;
     let config = &config.root;
     // The audit used to reject a matching GUID even in the bundle config.
-    if let Some(guid) = definition_guid(config) {
-        let guid = guid.replace('-', "").to_ascii_lowercase();
-        if wanted.contains(&guid) {
-            return Err(MapError(format!("ambiguous master bundle GUID {guid}")));
-        }
+    if let Some(guid) = definition_guid(config).and_then(crate::source::canonical_guid)
+        && wanted.contains(&guid)
+    {
+        return Err(MapError(format!("ambiguous master bundle GUID {guid}")));
     }
     let bundle = config
         .get_str("Asset_Bundle_Name")
@@ -186,10 +185,9 @@ pub(crate) fn resolve_tutorial_sources(
                 continue;
             };
             let document = &report.document;
-            let Some(guid) = definition_guid(&document.root) else {
-                continue;
-            };
-            let Ok(guid) = canonical_guid(guid) else {
+            let Some(guid) =
+                definition_guid(&document.root).and_then(crate::source::canonical_guid)
+            else {
                 continue;
             };
             if !wanted.contains(&guid) {
@@ -418,6 +416,7 @@ fn parse_text(bytes: &[u8]) -> Result<native_dat::Document, MapError> {
     native_dat::parse(text.trim_start_matches('\u{feff}'))
         .map_err(|error| MapError(error.to_string()))
 }
+/// Fixed-width map references. Text definitions use source::canonical_guid.
 fn canonical_guid(guid: &str) -> Result<String, MapError> {
     if guid.len() != 32
         || !guid.bytes().all(|byte| byte.is_ascii_hexdigit())
@@ -571,6 +570,36 @@ mod tests {
                 .0
                 .contains("nested")
         );
+    }
+
+    #[test]
+    fn text_guid_spellings_share_identity_but_map_references_stay_compact() {
+        let dir = setup();
+        let wanted = ["0123456789abcdef1032547698badcfe".to_owned()];
+        let dashed = "01234567-89ab-cdef-1032-547698badcfe";
+        let invalid = "0123456-789ab-cdef-1032-547698badcfe";
+        let house = dir.path().join("Bundles/Objects/Large/House/House.dat");
+        let other = house.with_file_name("Other.dat");
+        fs::write(&other, format!("GUID {dashed}\nType Large\nID 43\n")).unwrap();
+        let resolve = || resolve_tutorial_definitions(dir.path(), &wanted);
+        assert!(resolve().unwrap_err().0.contains("ambiguous duplicate"));
+        fs::remove_file(house).unwrap();
+        assert_eq!(resolve().unwrap().assets[0].legacy_id, Some(43));
+        fs::write(
+            &other,
+            format!("Metadata\n{{\nGUID {dashed}\nType Large\n}}\nAsset\n{{\nID 44\n}}\n"),
+        )
+        .unwrap();
+        assert_eq!(resolve().unwrap().assets[0].legacy_id, Some(44));
+        assert!(resolve_tutorial_definitions(dir.path(), &[dashed.into()]).is_err());
+        let cfg = dir.path().join("Bundles/MasterBundle.dat");
+        let base = fs::read_to_string(&cfg).unwrap();
+        fs::write(&cfg, format!("{base}Metadata\n{{\nGUID {dashed}\n}}\n")).unwrap();
+        assert!(resolve().unwrap_err().0.contains("ambiguous master"));
+        fs::write(&cfg, format!("{base}GUID {invalid}\n")).unwrap();
+        assert_eq!(resolve().unwrap().assets[0].legacy_id, Some(44));
+        fs::write(&other, format!("GUID {invalid}\nType Large\nID 43\n")).unwrap();
+        assert!(resolve().is_err());
     }
 
     #[test]

@@ -1,7 +1,7 @@
 //! Read-only SDK inventory and offline import. Never loads Unity/CLR or changes original files.
 use clap::{Parser, Subcommand};
 use native_assets::source;
-use rayon::prelude::*;
+mod inspect;
 use serde::Serialize;
 use source::{Origin, SourceKind};
 use std::{
@@ -673,8 +673,9 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
             let pool = rayon::ThreadPoolBuilder::new()
                 .num_threads(usize::from(workers))
                 .build()?;
-            let records: Vec<Record> =
-                pool.install(|| files.par_iter().map(|p| inspect_file(p, &path)).collect());
+            let records = inspect::records(&pool, &files, inspect::MAX_RETAINED, |p| {
+                inspect_file(p, &path)
+            })?;
             let mut guids = std::collections::BTreeMap::<String, Vec<String>>::new();
             for record in &records {
                 if let Some(guid) = &record.canonical_guid {
@@ -720,20 +721,26 @@ fn run(cli: Cli) -> Result<bool, Box<dyn std::error::Error>> {
                 identity_conflicts,
                 records,
             };
-            let json = serde_json::to_string_pretty(&inventory)?;
+            use std::io::Write;
             if let Some(path) = report {
-                use std::io::Write;
                 let parent = path
                     .parent()
                     .filter(|p| !p.as_os_str().is_empty())
                     .unwrap_or(Path::new("."));
                 let mut file = tempfile::NamedTempFile::new_in(parent)?;
-                file.write_all(json.as_bytes())?;
+                {
+                    let mut writer = io::BufWriter::new(&mut file);
+                    serde_json::to_writer_pretty(&mut writer, &inventory)?;
+                    writer.flush()?;
+                }
                 file.as_file().sync_all()?;
                 // Publish only a complete report and never replace an existing target.
                 file.persist_noclobber(path)?;
             }
-            println!("{json}");
+            let mut out = io::BufWriter::new(io::stdout().lock());
+            serde_json::to_writer_pretty(&mut out, &inventory)?;
+            writeln!(out)?;
+            out.flush()?;
             Ok(inventory.errors == 0
                 && (!strict
                     || (inventory.with_diagnostics == 0
