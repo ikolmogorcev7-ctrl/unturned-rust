@@ -157,6 +157,26 @@ impl InventoryPlayer {
 }
 
 impl ItemSession {
+    /// Publish authored spawns and initially loose inventory at the actual
+    /// spawn point, before any input, movement, or step of the fall solver.
+    pub fn initialize(
+        &mut self,
+        actor: &Actor,
+        feet: Vec3,
+        world: DropWorld<'_>,
+        shape: impl Fn(DefinitionId) -> Option<Shape>,
+        mut publish: impl FnMut(Item, Body),
+    ) -> Result<(), Reject> {
+        self.reconcile(
+            &actor.state,
+            feet,
+            0.,
+            shape,
+            |p, delta, r| world.settle(p, delta, r),
+            |item, body, _| publish(item, body),
+        )
+    }
+
     pub fn place(
         &mut self,
         actor: &mut Actor,

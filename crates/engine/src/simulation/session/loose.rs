@@ -112,7 +112,13 @@ impl Loose {
             self.bodies.place(actor, entry, shape, &mut rng)?;
         }
         if self.enabled {
-            self.sync(actor, feet, 0., world)?;
+            self.bodies.initialize(
+                actor,
+                feet,
+                world,
+                |id| actor.rules().get(id)?.ground?.shape().ok(),
+                |_, _| {},
+            )?;
         }
         self.advance();
         Ok(())

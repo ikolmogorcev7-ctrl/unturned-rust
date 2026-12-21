@@ -364,6 +364,17 @@ fn instance(kind: DefinitionId, body: &Body) -> GroundItem {
 }
 
 impl Dashboard {
+    pub fn initialize_ground(
+        &mut self,
+        player: &native_engine::Player,
+        world: DropWorld<'_>,
+    ) -> Result<()> {
+        if let Some((panel, _)) = self.active.as_deref_mut() {
+            panel.initialize_ground(player, world)?;
+        }
+        Ok(())
+    }
+
     #[cfg(test)]
     pub fn step_drops(&mut self, world: DropWorld<'_>) {
         self.advance_drops(None, world, Vec3::ZERO);
@@ -494,6 +505,37 @@ impl Dashboard {
 }
 
 impl Panel {
+    fn initialize_ground(
+        &mut self,
+        player: &native_engine::Player,
+        world: DropWorld<'_>,
+    ) -> Result<()> {
+        let Some(g) = self.ground.as_mut() else {
+            return Ok(());
+        };
+        if g.ground_revision.is_some() {
+            return Ok(());
+        }
+        g.render.clear();
+        g.slots.clear();
+        g.bodies
+            .initialize(
+                &self.actor,
+                Vec3::from_array(player.position),
+                world,
+                |id| g.shapes.get(&id).copied(),
+                |item, body| {
+                    g.slots.insert(item.id, g.render.len());
+                    g.render
+                        .push(instance(self.catalog[&item.kind].ground_id(), &body));
+                },
+            )
+            .map_err(|why| format!("Invalid initial ground item: {why:?}"))?;
+        g.window.rebuild(&g.render);
+        g.ground_revision = Some(self.actor.ground_revision());
+        Ok(())
+    }
+
     fn pick_at_tick(
         &mut self,
         item: Item,

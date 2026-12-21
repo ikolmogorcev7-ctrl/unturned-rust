@@ -234,6 +234,14 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     } else {
         (local.player, None, None, Vec::new())
     };
+    dashboard.initialize_ground(
+        &player,
+        native_engine::ground::DropWorld {
+            boxes: &world.obstacles,
+            terrain: terrain.as_ref(),
+            triangles: triangle_scene.as_ref(),
+        },
+    )?;
     let yaw = local.yaw;
     let mut geometry = imported_scene
         .as_ref()

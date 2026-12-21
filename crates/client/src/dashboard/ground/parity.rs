@@ -9,7 +9,7 @@ use native_engine::{
 };
 use serde_json::json;
 
-fn setup(seed: u64, water: Option<u8>) -> (Scenario, Panel, Session) {
+fn setup(seed: u64, water: Option<u8>, nearby: bool) -> (Scenario, Panel, Session) {
     let eyes = Player::spawn([0.; 3]).eye_height();
     let mut profile = json!({
         "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,3]},
@@ -24,6 +24,12 @@ fn setup(seed: u64, water: Option<u8>) -> (Scenario, Panel, Session) {
         profile["spawns"] = json!([]);
         profile["items"] = json!([{"id":1,"kind":22,"water":water,"quality":73,"fill_percent":37,
             "place":{"page":2,"cell":[0,0]}}]);
+    }
+    if nearby {
+        profile["items"][0]["place"]["page"] = json!(8);
+        profile["geometry"] = json!({"spawn":[100.,4.,100.],
+            "terrain":{"origin":[90.,90.],"spacing":1.,"dimensions":[21,21],"heights":vec![4.;441]},
+            "box_colliders":[],"triangle_colliders":[],"ladders":[]});
     }
     let scenario = Scenario::load_detailed(&serde_json::to_vec(&profile).unwrap()).unwrap();
     let mut world = World::demo(42, 0);
@@ -55,7 +61,6 @@ fn setup(seed: u64, water: Option<u8>) -> (Scenario, Panel, Session) {
         ground_revision: None,
         eyes: None,
     });
-    sync(&mut panel);
     (scenario, panel, host)
 }
 
@@ -122,11 +127,12 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
         (7, Some(2)),
         (7, Some(3)),
     ] {
-        let (sc, mut p, mut host) = setup(seed, water);
+        let (sc, mut p, mut host) = setup(seed, water, false);
         let mut player = Player::spawn([0.; 3]);
         let mut life = Life::default();
         let mut gestures = Default::default();
         let world = DropWorld::default();
+        p.initialize_ground(&player, world).unwrap();
         compare(&p, &host);
         let initial = p.state.item(1).or_else(|| p.state.ground_item(1)).unwrap();
         assert_eq!(initial.fill_percent, 37);
@@ -261,6 +267,104 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
         );
         if water.is_none() {
             assert_eq!(item.water, WaterKind::Empty);
+        }
+    }
+}
+
+#[test]
+fn startup_places_nearby_before_the_first_movement_or_fall() {
+    let sim = Simulator::new(1).unwrap();
+    for forward in [0, 1000] {
+        let (sc, mut p, mut host) = setup(7, Some(2), true);
+        let map = sc.geometry.unwrap().build().unwrap();
+        let world = DropWorld {
+            boxes: &map.boxes,
+            terrain: Some(&map.terrain),
+            triangles: Some(&map.triangles),
+        };
+        let mut player = Player::spawn_on_terrain(map.spawn, &map.terrain);
+        let spawn = player.position;
+        let mut life = Life::default();
+        let mut gestures = Default::default();
+        // Reproduce the old ordering separately: load left page 8 unbound.
+        let (_, mut late, _) = setup(7, Some(2), true);
+        assert!(late.ground.as_ref().unwrap().bodies.is_empty());
+        assert_eq!(host.snapshot().ground.unwrap().count, 1);
+        p.initialize_ground(&player, world).unwrap();
+        compare(&p, &host);
+        let first = *p.ground.as_ref().unwrap().bodies.get(1).unwrap();
+        assert!(first.anchor.distance(player.position.into()) < 2.);
+        assert!(first.anchor.y >= 4.);
+        for tick in 1..=90 {
+            let cmd = Command {
+                axes: [0, forward],
+                ..Command::default()
+            };
+            host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+            let speed = f32::from(forward) * 0.001;
+            p.actor.sample_buttons(false, false, &life);
+            PlayerTick {
+                tick,
+                input: native_engine::PlayerInput {
+                    wish_direction: [0., -speed],
+                    ..Default::default()
+                },
+                desired: cmd.stance,
+                ladder: LadderInput {
+                    view_forward: [0., -1.],
+                    forward: speed,
+                },
+                direction: Vec3::NEG_Z,
+                world,
+                sight: world,
+                ladders: &[],
+                attached: false,
+                regions: false,
+            }
+            .simulate(
+                &mut player,
+                &mut life,
+                &mut gestures,
+                Some(p.actor.hands(&[], true)),
+            );
+            assert_eq!(host.snapshot().position, player.position);
+            let feet = Vec3::from_array(player.position);
+            if tick == 1 {
+                if forward != 0 {
+                    assert_ne!(player.position, spawn);
+                }
+                late.ground
+                    .as_mut()
+                    .unwrap()
+                    .advance(Some(&sim), world, feet);
+                late.sync_ground(
+                    feet,
+                    feet + Vec3::Y * player.eye_height(),
+                    0.,
+                    |a, b, r| world.settle(a, b, r),
+                    |a, b| world.visible(a, b),
+                )
+                .unwrap();
+                let delayed = late.ground.as_ref().unwrap().bodies.get(1).unwrap();
+                assert_ne!(
+                    delayed.base.to_array(),
+                    host.snapshot().ground.unwrap().sample.unwrap().base
+                );
+            }
+            p.ground.as_mut().unwrap().advance(Some(&sim), world, feet);
+            p.sync_ground(
+                feet,
+                feet + Vec3::Y * player.eye_height(),
+                1.,
+                |a, b, r| world.settle(a, b, r),
+                |a, b| world.visible(a, b),
+            )
+            .unwrap();
+            p.initialize_ground(&player, world).unwrap();
+            compare(&p, &host);
+            let body = p.ground.as_ref().unwrap().bodies.get(1).unwrap();
+            assert_eq!(body.anchor, first.anchor);
+            assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
         }
     }
 }
