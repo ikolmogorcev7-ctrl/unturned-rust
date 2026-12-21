@@ -3,6 +3,8 @@ use super::*;
 
 pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let args = Args::parse();
+    args.check_frame_bounds()
+        .unwrap_or_else(|error| error.exit());
     let mut plan = native_host::outputs::Plan::default();
     // Exclusive character captures use artifact::stage and publish with
     // no replacement after validating the cache and the simple PNG name.
@@ -368,12 +370,12 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     if let Some(error) = app.error.take() {
         return Err(error.into());
     }
-    if app.args.frames.is_some_and(|limit| app.frames < limit) {
-        return Err("Window closed before requested frame count".into());
-    }
-    if app.args.capture.is_some() && !app.captured {
-        return Err("Window closed before a Vulkan frame could be captured".into());
-    }
+    check_window_completion(
+        &app.args,
+        app.frames,
+        app.captured,
+        app.forced_recreation_done,
+    )?;
     let preview = app.preview.take();
     let stats = preview
         .as_ref()
@@ -427,6 +429,24 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     )
 }
 
+fn check_window_completion(
+    args: &Args,
+    frames: u64,
+    captured: bool,
+    forced_recreation_done: bool,
+) -> Result<(), &'static str> {
+    if args.frames.is_some_and(|limit| frames < limit) {
+        return Err("Window closed before requested frame count");
+    }
+    if args.capture.is_some() && !captured {
+        return Err("Window closed before a Vulkan frame could be captured");
+    }
+    if args.recreate_at_frame.is_some() && !forced_recreation_done {
+        return Err("Window closed without the swapchain rebuild requested by --recreate-at-frame");
+    }
+    Ok(())
+}
+
 fn physics_data(s: &SceneCache) -> native_engine::simulation::geometry::MapData {
     use native_engine::simulation::geometry::{LadderData, MapData, TerrainData};
     MapData {
@@ -449,5 +469,139 @@ fn physics_data(s: &SceneCache) -> native_engine::simulation::geometry::MapData 
                 axes: l.axes,
             })
             .collect(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn checked_args(flags: &str) -> Args {
+        let args =
+            Args::try_parse_from(["client"].into_iter().chain(flags.split_whitespace())).unwrap();
+        args.check_frame_bounds().unwrap();
+        args
+    }
+
+    #[test]
+    fn normal_and_smoke_launches_preserve_window_defaults() {
+        for flags in [
+            "",
+            "--validation",
+            "--frames 1 --player-smoke",
+            "--scene scene.json --frames 90 --player-smoke --recreate-at-frame 30",
+        ] {
+            let args = checked_args(flags);
+            assert!(!args.headless);
+            assert_eq!(args.ticks, 120);
+            assert_eq!((args.width, args.height), (1280, 720));
+            check_window_completion(
+                &args,
+                args.frames.unwrap_or(0),
+                false,
+                args.recreate_at_frame.is_some(),
+            )
+            .unwrap();
+        }
+    }
+
+    #[test]
+    fn audio_tests_and_headless_reject_explicit_window_options() {
+        for mode in ["--audio-self-test", "--audio-bank-test bank", "--headless"] {
+            let args = ["client"].into_iter().chain(mode.split_whitespace());
+            assert!(Args::try_parse_from(args.clone()).is_ok(), "{mode}");
+            for flag in [
+                "--validation",
+                "--gpu-timing",
+                "--uncapped",
+                "--frames-in-flight 1",
+                "--frames-in-flight 2",
+                "--frames 1",
+                "--player-smoke",
+                "--realtime-player-smoke",
+                "--smoke-move-ticks 1",
+                "--stance-smoke crouch",
+                "--recreate-at-frame 1",
+                "--capture-at-frame 0",
+                "--capture a.png",
+                "--gpu-memory-mib 64",
+                "--width 1280",
+                "--height 720",
+                "--scene scene.json",
+                "--outline-quality low",
+                "--interact-key f",
+                "--lean-keys Q,E",
+            ] {
+                let result = Args::try_parse_from(args.clone().chain(flag.split_whitespace()));
+                assert!(
+                    matches!(result, Err(e) if e.kind() == clap::error::ErrorKind::ArgumentConflict),
+                    "{mode} {flag}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn explicit_ticks_require_headless_even_if_another_flag_excludes_it() {
+        for flags in [
+            "",
+            "--frames 2",
+            "--validation",
+            "--scene scene.json",
+            "--audio-self-test",
+            "--audio-bank-test bank",
+        ] {
+            let argv = ["client", "--ticks=120"]
+                .into_iter()
+                .chain(flags.split_whitespace());
+            assert!(Args::try_parse_from(argv).is_err(), "{flags}");
+        }
+    }
+
+    #[test]
+    fn character_capture_still_accepts_validation() {
+        let args = checked_args(&format!(
+            "--character-capture-cache cache --character-frame-nodes 2,3 \
+             --character-expected-generation {} --character-skin-ordinal 0 \
+             --character-png frame.png --validation",
+            "01".repeat(32)
+        ));
+        assert!(args.validation);
+    }
+
+    #[test]
+    fn probes_require_a_finite_run_and_capture_needs_a_destination() {
+        for flags in [
+            "--capture a.png --capture-at-frame 0",
+            "--frames 1 --capture-at-frame 0",
+            "--recreate-at-frame 1",
+            "--headless --validation",
+        ] {
+            let argv = ["client"].into_iter().chain(flags.split_whitespace());
+            assert!(Args::try_parse_from(argv).is_err(), "{flags}");
+        }
+    }
+
+    #[test]
+    fn capture_can_target_the_only_frame() {
+        let args = checked_args("--frames 1 --capture a.png --capture-at-frame 0");
+        check_window_completion(&args, 1, true, false).unwrap();
+        assert!(check_window_completion(&args, 1, false, false).is_err());
+    }
+
+    #[test]
+    fn reaching_frame_limit_is_not_proof_of_recreation() {
+        let args = checked_args(
+            "--frames 2 --player-smoke --validation --frames-in-flight 2 --gpu-timing \
+             --recreate-at-frame 1 --capture a.png --capture-at-frame 1",
+        );
+        check_window_completion(&args, 2, true, true).unwrap();
+        assert!(
+            check_window_completion(&args, 2, true, false)
+                .unwrap_err()
+                .contains("--recreate-at-frame")
+        );
+        assert!(check_window_completion(&args, 1, true, true).is_err());
+        assert!(check_window_completion(&args, 2, false, true).is_err());
     }
 }
