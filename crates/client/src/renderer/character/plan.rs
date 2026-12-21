@@ -206,7 +206,7 @@ impl CharacterPlan {
     /// Only the skinned prefix uses authored lighting. Rigid attachments use
     /// the zero-filled tail for the lifetime of the installation.
     pub(crate) fn set_normal_count(&mut self, count: usize) -> Result<(), CharacterError> {
-        if !self.lit_surface || count > self.meshes[0].vertex_count() {
+        if !self.lit_surface || count > self.held_vertex_start() {
             return Err(CharacterError::PositionCount { mesh: 0 });
         }
         self.normal_count = count;

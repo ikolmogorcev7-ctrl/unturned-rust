@@ -59,7 +59,7 @@ fn fs_main(in: Out) -> @location(0) vec4<f32> {
     let dx = dpdx(in.uv);
     let dy = dpdy(in.uv);
     let plane = cross(dpdy(in.local_position), dpdx(in.local_position));
-    // Held draws use local indices and can address the body's prefix.
+    // Atlas-backed equipment shares the body material but has zero normals.
     let skinned = in.material == 0xffffffffu && dot(in.normal,in.normal) > 1e-8;
     let face = select(plane, in.normal, skinned);
     var albedo: vec3<f32>;

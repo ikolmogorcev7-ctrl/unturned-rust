@@ -9,6 +9,12 @@ impl App {
                 .tick(&mut self.dashboard, self.player_ticks, self.frames)?;
         } else if self.args.catalog_smoke {
             self.dashboard.catalog_probe(self.player_ticks)?;
+        } else if self.player_ticks == 0
+            && let Some(digit) = self.args.smoke_hotkey
+        {
+            self.dashboard
+                .switch_slot(usize::from((digit + 9) % 10))
+                .ok_or("Missing scripted hotbar item")?;
         }
         self.dashboard.commit_recipe(self.life.alive());
         let move_ticks = self.args.smoke_move_ticks.unwrap_or(90);

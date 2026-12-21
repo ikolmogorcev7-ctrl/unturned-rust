@@ -44,7 +44,7 @@ impl CharacterPlan {
             .vertex_count()
             .checked_sub(largest)
             .ok_or(Error::Budget)?;
-        if base < 3 || first_index < 3 {
+        if base < 3 || first_index < 3 || self.normal_count > base {
             return Err(Error::Budget);
         }
         let validate = |start: usize, stop: usize, length: usize| {
@@ -83,6 +83,13 @@ impl CharacterPlan {
         self.bytes.retained_mesh_metadata_bytes += draws.capacity() * size_of::<Draw>();
         self.held = Some(Selections { draws, uv_vertices });
         Ok(())
+    }
+
+    pub(super) fn held_vertex_start(&self) -> usize {
+        self.held.as_ref().map_or_else(
+            || self.meshes()[0].vertex_count(),
+            |s| s.draws[0].first_position as usize,
+        )
     }
 
     pub(in crate::renderer::character) fn has_selections(&self) -> bool {
@@ -174,6 +181,32 @@ mod tests {
             );
             assert_eq!(selected.with_held(None).unwrap().held_draw(), None);
         }
+    }
+
+    #[test]
+    fn normal_prefix_cannot_overwrite_the_held_range_in_either_order() {
+        let make = || {
+            CharacterPlan::new_lit_surface(
+                [1; 32],
+                &[CharacterMeshInput {
+                    vertex_count: 7,
+                    indices: &[0, 1, 2, 0, 1, 2, 0, 2, 3],
+                    tint: [1.; 4],
+                }],
+            )
+            .unwrap()
+        };
+        let mut p = make();
+        p.set_normal_count(4).unwrap();
+        assert!(p.set_held_ranges(&[[4, 6]]).is_err());
+        assert!(!p.has_selections());
+        p.set_normal_count(3).unwrap();
+        p.set_held_ranges(&[[4, 6]]).unwrap();
+
+        let mut p = make();
+        p.set_held_ranges(&[[4, 6]]).unwrap();
+        assert!(p.set_normal_count(4).is_err());
+        p.set_normal_count(3).unwrap();
     }
 
     #[test]

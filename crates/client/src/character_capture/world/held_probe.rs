@@ -208,6 +208,18 @@ impl Preview {
 }
 
 impl Preview {
+    pub(crate) fn light_probe_models(&mut self) -> Vec<u16> {
+        self.light = Some("0,0,1,0.25".parse().unwrap());
+        self.outfit
+            .as_ref()
+            .unwrap()
+            .gear
+            .models
+            .iter()
+            .map(|m| m.kind)
+            .collect()
+    }
+
     /// Isolate the actual hand range against the clear color. The normal
     /// pose sampler, index order, UV stream and descriptor bindings are live.
     pub(crate) fn draw_held_probe(
@@ -216,6 +228,7 @@ impl Preview {
         id: Option<u16>,
         i: usize,
         dir: &std::path::Path,
+        hands: bool,
     ) {
         use crate::character_capture::equipment::Loadout;
         let tick = 100 * i as u64;
@@ -234,9 +247,9 @@ impl Preview {
         let count = outfit
             .gear
             .selected
-            .map_or(0, |idx| outfit.gear.models[idx].shape.vertices.len());
+            .map_or(0, |idx| outfit.gear.models[idx].size()[0]);
         let origin = outfit.face_origin;
-        let mut xyz = outfit.pose(&self.mesh, true).unwrap().to_vec();
+        let mut xyz = outfit.pose(&self.mesh, hands).unwrap().to_vec();
         xyz[..offset].fill([0.; 3]);
         let obj = &mut xyz[offset..offset + count];
         if id.is_some() {
@@ -250,35 +263,52 @@ impl Preview {
             let scale = 1.7 / (hi - lo).max_element();
             for p in obj.iter_mut() {
                 let v = (Vec3::from(*p) - (hi + lo) * 0.5) * scale;
-                *p = [v.x * 2. / 3., -v.y, 0.5 - v.z * 0.5];
+                *p = if hands {
+                    [v.x * 2. / 3., -v.y, 0.5 - v.z * 0.5]
+                } else {
+                    v.to_array()
+                };
             }
         }
-        let bytes: Vec<_> = obj.iter().flatten().flat_map(|x| x.to_le_bytes()).collect();
-        std::fs::write(dir.join(format!("xyz-{i}.bin")), bytes).unwrap();
+        if hands {
+            let bytes: Vec<_> = obj.iter().flatten().flat_map(|x| x.to_le_bytes()).collect();
+            std::fs::write(dir.join(format!("xyz-{i}.bin")), bytes).unwrap();
+        }
         let streams = [xyz.as_slice()];
         let handle = self.handle.as_ref().unwrap();
-        let mut frame = handle
-            .frame(self.mesh.revision().unwrap(), &streams, &[Affine::IDENTITY])
-            .unwrap()
-            .with_held(slot)
-            .unwrap()
-            .with_outfit_page(0, origin, 0)
-            .unwrap()
-            .with_viewmodel(glam::Mat4::IDENTITY, 3)
-            .unwrap();
-        if self.light.is_some() {
-            frame = frame
-                .with_surface_light([0., 0., 1., 1.])
+        // Keep the third-person geometry, texture, pose and lighting fixed.
+        // Removing the body normals must leave every item pixel unchanged.
+        let empty = vec![[0i8; 4]; if hands { 0 } else { self.mesh.normals().len() }];
+        for reference in [false, true].into_iter().take(if hands { 1 } else { 2 }) {
+            let mut frame = handle
+                .frame(self.mesh.revision().unwrap(), &streams, &[Affine::IDENTITY])
                 .unwrap()
-                .with_normals(self.mesh.normals())
+                .with_held(slot)
                 .unwrap()
+                .with_outfit_page(0, origin, 0)
+                .unwrap();
+            if hands {
+                frame = frame.with_viewmodel(glam::Mat4::IDENTITY, 3).unwrap();
+            }
+            if let Some(light) = self.light {
+                frame = frame
+                    .with_surface_light(light.for_yaw(0.).unwrap())
+                    .unwrap()
+                    .with_normals(if reference {
+                        &empty
+                    } else {
+                        self.mesh.normals()
+                    })
+                    .unwrap()
+            }
+            let name = if reference { "reference" } else { "item" };
+            let path = dir.join(format!("{name}-{i}.png"));
+            let result = r
+                .draw_with_character(None, Vec3::new(0., 0., 3.), Vec3::ZERO, Some(&path), &frame)
+                .unwrap();
+            assert!(result.presented && !result.needs_recreate);
+            r.finish_character().unwrap();
         }
-        let path = dir.join(format!("item-{i}.png"));
-        let result = r
-            .draw_with_character(None, Vec3::new(0., 0., 3.), Vec3::ZERO, Some(&path), &frame)
-            .unwrap();
-        assert!(result.presented && !result.needs_recreate);
-        r.finish_character().unwrap();
     }
 }
 

@@ -609,33 +609,43 @@ impl CharacterGpu {
                 let pos = (GUARD + self.frame_slot * (mesh.position.payload / self.position_slots))
                     as u64;
                 // Draw the selected model first, preserving the original
-                // depth order. Its indices are local to both bound slices.
+                // depth order. Its indices are local to every bound slice.
                 // All ranges are verified before installation, and a frame
                 // can only name a slot in this exact immutable plan.
                 if let Some(surface) = &self.surface {
-                    if self.stats.normal_capacity_per_slot != 0 {
-                        self.device.cmd_bind_vertex_buffers(
-                            command,
-                            2,
-                            &[mesh.position.buffer],
-                            &[pos + frame.positions()[i].len() as u64 * 12],
-                        );
-                    }
-                    let buffers = [mesh.position.buffer, surface.uv.buffer];
                     let (start, stride) = surface
                         .table
                         .as_ref()
                         .map_or((GUARD as u64, 8), |t| (t.vertex_start, 16));
-                    if let Some(draw) = frame.held_draw() {
+                    let buffers = [
+                        mesh.position.buffer,
+                        surface.uv.buffer,
+                        mesh.position.buffer,
+                    ];
+                    let count = if self.stats.normal_capacity_per_slot == 0 {
+                        2
+                    } else {
+                        3
+                    };
+                    let normals = pos + frame.positions()[i].len() as u64 * 12;
+                    // Positions and normals share one vertex range. UVs are
+                    // unique per model. The held range has zero normals, so
+                    // even equipment sharing the outfit atlas stays flat-lit.
+                    let bind = |vertex: u32, uv: u32| {
+                        let offsets = [
+                            pos + u64::from(vertex) * 12,
+                            start + u64::from(uv) * stride,
+                            normals + u64::from(vertex) * 4,
+                        ];
                         self.device.cmd_bind_vertex_buffers(
                             command,
                             0,
-                            &buffers,
-                            &[
-                                pos + u64::from(draw.first_position) * 12,
-                                start + u64::from(draw.first_uv) * stride,
-                            ],
+                            &buffers[..count],
+                            &offsets[..count],
                         );
+                    };
+                    if let Some(draw) = frame.held_draw() {
+                        bind(draw.first_position, draw.first_uv);
                         self.device.cmd_draw_indexed(
                             command,
                             draw.count,
@@ -645,9 +655,8 @@ impl CharacterGpu {
                             frame.surface_layer(),
                         );
                     }
-                    // Restore both streams for the body or first-person prefix.
-                    self.device
-                        .cmd_bind_vertex_buffers(command, 0, &buffers, &[pos, start]);
+                    // Restore every stream for the body or first-person prefix.
+                    bind(0, 0);
                 } else {
                     self.device.cmd_bind_vertex_buffers(
                         command,

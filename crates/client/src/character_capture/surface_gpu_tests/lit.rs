@@ -330,6 +330,73 @@ fn phases() -> impl Iterator<Item = Case> {
     cases().into_iter().chain([repeat, unlit()])
 }
 
+// The item and body both use local indices 0..3. Only the body should
+// react when its normals are flipped. The held triangle stays plane-lit.
+fn check_rigid_light(r: &mut Renderer, dir: &Path) {
+    let mut plan = CharacterPlan::new_lit_surface(
+        GENERATION,
+        &[CharacterMeshInput {
+            vertex_count: 6,
+            indices: &[0, 1, 2, 0, 1, 2],
+            tint: TINT,
+        }],
+    )
+    .unwrap();
+    plan.set_normal_count(3).unwrap();
+    plan.set_held_ranges(&[[3, 3]]).unwrap();
+    let uv = [0.5_f32.to_ne_bytes(); 12];
+    let input = CharacterSurfaceInput {
+        uv0_native_bytes: uv.as_flattened(),
+        ..texture()
+    };
+    let handle = r.install_textured_character(Arc::new(plan), input).unwrap();
+    let mut points = [[0.; 3]; 6];
+    for (tri, center) in points.as_chunks_mut::<3>().0.iter_mut().zip([-0.7, 0.7]) {
+        tri.copy_from_slice(&FLAT.map(|[x, y, z]| [center + 0.5 * x, y, z]));
+    }
+    let streams = [points.as_slice()];
+    let mut captures = Vec::new();
+    for (i, z) in [127, -127].into_iter().enumerate() {
+        let normals = [[0, 0, z, 0]; 3];
+        let frame = handle
+            .frame(i as u64 + 1, &streams, &[Affine::IDENTITY])
+            .unwrap()
+            .with_surface_light([0., 0., 1., 0.25])
+            .unwrap()
+            .with_normals(&normals)
+            .unwrap()
+            .with_held(Some(0))
+            .unwrap();
+        let path = dir.join(format!("held-light-{i}.png"));
+        let outcome = r
+            .draw_with_character(None, Vec3::Z * 3., Vec3::ZERO, Some(&path), &frame)
+            .unwrap();
+        assert!(outcome.presented && !outcome.needs_recreate);
+        r.finish_character().unwrap();
+        captures.push(read_capture(&path).1);
+    }
+    // Count changed rows separately on the body (left) and held item (right).
+    let half = EXTENT[0] as usize * 2;
+    let mut changed = [0; 2];
+    let mut item_visible = false;
+    for (a, b) in captures[0]
+        .chunks_exact(half * 2)
+        .zip(captures[1].chunks_exact(half * 2))
+    {
+        for (i, (x, y)) in a.chunks_exact(half).zip(b.chunks_exact(half)).enumerate() {
+            changed[i] += usize::from(x != y);
+        }
+        item_visible |= a[half..]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .any(|pixel| pixel[0] > 150 && pixel[1] < 140 && pixel[2] < 30);
+    }
+    assert!(item_visible && changed[0] > 4);
+    assert_eq!(changed[1], 0, "body normals leaked into the held draw");
+    r.remove_character().unwrap();
+}
+
 fn exercise(dir: &Path, backend: &str) {
     let (mut events, mut window, mut r) = validated_renderer(backend);
     let device = r.character_device_for_test();
@@ -388,6 +455,7 @@ fn exercise(dir: &Path, backend: &str) {
         r.character_live_allocation_counts_for_test().unwrap(),
         initial
     );
+    check_rigid_light(&mut r, dir);
     drop(r);
     drop(window);
     drop(events);

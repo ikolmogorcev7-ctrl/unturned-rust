@@ -22,7 +22,7 @@ fn exercise(dir: &Path, backend: &str) {
             recreate(&mut renderer, window.0.as_ref().unwrap())
         }
         events.pump_app_events(Some(Duration::ZERO), &mut window);
-        preview.draw_held_probe(&mut renderer, (kind != 0).then_some(kind), i, dir);
+        preview.draw_held_probe(&mut renderer, (kind != 0).then_some(kind), i, dir, true);
     }
     let stats = renderer.character_stats();
     assert_eq!(renderer.character_installations(), 1);
@@ -84,4 +84,62 @@ fn selects_packed_and_legacy_items() {
         module_path!().split_once("::").unwrap().1
     );
     supervise("EQUIPPED", &test, exercise, verify);
+}
+
+fn third_person(dir: &Path, backend: &str) {
+    let mut preview = crate::dashboard::held_test_preview();
+    let ids = preview.light_probe_models();
+    assert!(!ids.is_empty());
+    let (mut events, mut window, mut renderer) = validated_renderer(backend);
+    preview.install(&mut renderer).unwrap();
+    preview.draw_held_probe(&mut renderer, None, 0, dir, false);
+    for (i, &id) in ids.iter().enumerate() {
+        events.pump_app_events(Some(Duration::ZERO), &mut window);
+        preview.draw_held_probe(&mut renderer, Some(id), i + 1, dir, false);
+    }
+    let stats = renderer.character_stats();
+    assert_eq!(stats.held_draws, 2 * ids.len() as u64);
+    assert!(stats.normal_upload_bytes > 0);
+    renderer.remove_character().unwrap();
+    drop(renderer);
+    drop(window);
+    drop(events);
+    assert_eq!(validation(), [0; 3]);
+    serde_json::to_writer(File::create_new(dir.join("ids.json")).unwrap(), &ids).unwrap();
+}
+
+fn verify_third_person(dir: &Path, _: &str) {
+    let ids: Vec<u16> = serde_json::from_slice(&read_bounded(&dir.join("ids.json"))).unwrap();
+    let clear = read_capture(&dir.join("item-0.png")).1;
+    let mut visible = 0;
+    for (i, id) in ids.iter().enumerate() {
+        let n = i + 1;
+        let rgba = read_capture(&dir.join(format!("item-{n}.png"))).1;
+        let reference = read_capture(&dir.join(format!("reference-{n}.png"))).1;
+        let pixels = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(clear.as_chunks::<4>().0)
+            .filter(|(p, q)| p != q)
+            .count();
+        assert!(pixels > 0, "empty third-person item {id}");
+        assert!(rgba == reference, "body changed lighting for {id}");
+        visible += pixels;
+    }
+    println!(
+        "{} items, {visible} visible pixels, {}",
+        ids.len(),
+        dir.display()
+    );
+}
+
+#[test]
+#[ignore = "local NATIVE_INTERACTION_PROFILE and EQUIPPED_BACKEND, tools/dev.ps1 -Gpu"]
+fn third_person_items_use_their_own_lighting() {
+    let test = format!(
+        "{}::third_person_items_use_their_own_lighting",
+        module_path!().split_once("::").unwrap().1
+    );
+    supervise("EQUIPPED", &test, third_person, verify_third_person);
 }

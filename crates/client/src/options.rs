@@ -241,6 +241,10 @@ pub(super) struct Args {
     /// Script walking, sprinting and a jump. Ignore live movement and camera input.
     #[arg(long, requires = "frames", conflicts_with = "headless")]
     pub(super) player_smoke: bool,
+    /// Select one hotbar digit on the first scripted tick, with normal draw timing.
+    #[arg(long, hide = true, requires_all = ["player_smoke", "inventory_profile"],
+          conflicts_with = "catalog_smoke", value_parser = clap::value_parser!(u8).range(0..=9))]
+    pub(super) smoke_hotkey: Option<u8>,
     /// Synthetic display rack for load testing the paged inventory.
     #[arg(long,hide=true,requires_all=["player_smoke","inventory_profile","player_view"])]
     pub(super) catalog_smoke: bool,
