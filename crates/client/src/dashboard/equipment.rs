@@ -1,4 +1,6 @@
 //! Adapt fixed-tick selection changes to optional character presentation.
+#[cfg(test)]
+mod resume;
 use super::*;
 use native_engine::inventory::equipment::Change;
 #[cfg(test)]
@@ -13,6 +15,31 @@ fn hints(ids: impl Iterator<Item = DefinitionId>) -> [Option<DefinitionId>; 2] {
 }
 
 impl Panel {
+    /// Share the visual projection only. Applying a selection also produces
+    /// notifications and may consume a pickup gesture. Resuming does neither.
+    fn install_loadout(
+        &self,
+        view: &mut crate::Preview,
+        tick: u64,
+        restart: bool,
+    ) -> Result<(), Box<dyn std::error::Error>> {
+        let held = self.held().and_then(|id| self.state.item(id));
+        let weapons = [0, 1].map(|slot| self.state.weapon(slot));
+        let model = |item: Item| (item.id, self.catalog[&item.kind].art_id());
+        view.equip(self.equipped());
+        view.set_loadout(
+            crate::character_capture::equipment::Loadout {
+                held: held.map(model),
+                weapons: weapons.map(|weapon| weapon.map(model)),
+            },
+            tick,
+            restart,
+        )?;
+        let page = |item: Item| self.catalog[&item.kind].paged.then_some(item.kind);
+        view.page_ids([held, weapons[0], weapons[1]].map(|item| item.and_then(page)));
+        Ok(())
+    }
+
     fn candidates(&self) -> impl Iterator<Item = &Entry> {
         self.actor
             .selected()
@@ -110,25 +137,7 @@ impl Dashboard {
         if change == Change::Apply {
             let pickup = std::mem::take(&mut panel.pickup_gesture) && !panel.hands_busy();
             if let Some(view) = preview {
-                view.equip(panel.equipped());
-                let entry = |item: Item| (item.id, panel.catalog[&item.kind].art_id());
-                view.set_loadout(
-                    crate::character_capture::equipment::Loadout {
-                        held: panel.held().and_then(|id| panel.state.item(id)).map(entry),
-                        weapons: std::array::from_fn(|i| panel.state.weapon(i as u8).map(entry)),
-                    },
-                    tick,
-                    was_changing,
-                )?;
-                let page = |item: Item| panel.catalog[&item.kind].paged.then_some(item.kind);
-                view.page_ids([
-                    panel
-                        .held()
-                        .and_then(|id| panel.state.item(id))
-                        .and_then(page),
-                    panel.state.weapon(0).and_then(page),
-                    panel.state.weapon(1).and_then(page),
-                ]);
+                panel.install_loadout(view, tick, was_changing)?;
                 if pickup {
                     view.pickup_gesture(tick)?;
                 }

@@ -256,6 +256,26 @@ impl Preview {
         }
         Ok(())
     }
+    #[cfg(test)]
+    pub(crate) fn resume_pose(
+        &mut self,
+        gesture: Option<usize>,
+        draw_age: Option<u32>,
+        release_age: Option<u32>,
+        using: Option<(&str, u32)>,
+    ) -> Result<()> {
+        if let Some(control) = &mut self.controls {
+            let action = match using {
+                Some((name, age)) => Some((control.action_slot(name)?, age)),
+                None => None,
+            };
+            control
+                .layer
+                .resume(gesture, draw_age, release_age, action)?;
+        }
+        Ok(())
+    }
+
     pub(crate) fn release_held(&mut self, tick: u64) {
         if let Some(control) = &mut self.controls {
             control.layer.releasing(tick);
@@ -281,6 +301,19 @@ impl Preview {
         let slot = control.action_slot(action)?;
         Ok(control.layer.use_held(slot, tick))
     }
+    #[cfg(test)]
+    pub(crate) fn check_restored_outfit(
+        &self,
+        clothes: outfit::Equipped,
+        weapons: [Option<(u32, u16)>; 2],
+        pages: [Option<u16>; 3],
+    ) {
+        let o = self.outfit.as_ref().unwrap();
+        assert_eq!(o.active, clothes);
+        assert_eq!(o.gear.active.weapons, weapons);
+        assert_eq!(o.gear.paged, pages);
+    }
+
     #[cfg(test)]
     pub(crate) fn page_probe(
         &mut self,
@@ -622,6 +655,15 @@ impl Preview {
         {
             layer.play_action("pickup", ticks)?;
         }
+        Ok(())
+    }
+
+    #[cfg(test)]
+    pub(crate) fn restore_follow(
+        &mut self,
+        camera: Follow,
+    ) -> std::result::Result<(), &'static str> {
+        *self.follow.as_mut().ok_or("Missing follow camera")? = camera;
         Ok(())
     }
 
@@ -1067,6 +1109,23 @@ impl Preview {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    #[ignore = "requires NATIVE_INTERACTION_PROFILE with a follow camera"]
+    fn local_resume_follow_replaces_only_an_existing_camera() {
+        use crate::camera::third::Start;
+        let mut view = crate::dashboard::held_test_preview();
+        for start in [Start::First, Start::Left] {
+            view.restore_follow(Follow::new(start)).unwrap();
+            assert_eq!(
+                view.follow.as_ref().unwrap().third_person(),
+                start == Start::Left
+            );
+        }
+        view.follow = None;
+        assert!(view.restore_follow(Follow::new(Start::Right)).is_err());
+        assert!(view.follow.is_none());
+    }
 
     #[test]
     #[ignore = "requires the local nine-cycle player with gestures"]

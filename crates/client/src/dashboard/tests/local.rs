@@ -3,6 +3,7 @@
 mod can;
 mod exchanges;
 mod flask;
+mod resume;
 mod timed;
 use super::*;
 use clap::Parser;
