@@ -120,6 +120,7 @@ impl App {
             &mut self.life,
             &mut self.gestures,
             controls.yaw,
+            &mut self.vision,
         )?;
         // A sandbox without an inventory has only its local player. For
         // profiled sessions all post-step observations use the same seat as
@@ -171,18 +172,13 @@ impl App {
         .sqrt();
         self.maximum_foot_height = self.maximum_foot_height.max(player.position[1]);
         let climbing = player.is_climbing();
-        self.dashboard.present_bodies();
+        self.dashboard.present_bodies()?;
         let jumped = outcome.jumped;
         self.jumps_started += u64::from(jumped);
         let motion = outcome.motion;
         let fracture = outcome.fractured;
-        let expired_swap = self.vision.update(result.before_dose);
         let inventory = result.hands;
         let changes = result.gestures;
-        let dose_swap = self.vision.update(self.life.vision());
-        if expired_swap != dose_swap {
-            self.dashboard.swap_held_buttons(&self.life);
-        }
         // Presentation drains the two gesture phases around the committed
         // hand change. Neither presentation path feeds back into the rules.
         if fracture && let Some(audio) = self.playback.as_mut() {

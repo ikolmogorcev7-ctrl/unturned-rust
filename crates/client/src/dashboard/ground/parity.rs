@@ -16,7 +16,20 @@ fn empty_world() -> World {
 }
 
 fn setup(seed: u64, water: Option<u8>, nearby: bool) -> (Scenario, Panel, Session) {
-    let eyes = Player::spawn([0.; 3]).eye_height();
+    setup_with_height(
+        seed,
+        water,
+        nearby,
+        Player::spawn([0.; 3]).eye_height() - 0.75,
+    )
+}
+
+fn setup_with_height(
+    seed: u64,
+    water: Option<u8>,
+    nearby: bool,
+    height: f32,
+) -> (Scenario, Panel, Session) {
     let mut profile = json!({
         "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,3]},
         "catalog":[{"definition":{"id":22,"size":[1,1],"flask":{"clean_water":35}},
@@ -24,7 +37,7 @@ fn setup(seed: u64, water: Option<u8>, nearby: bool) -> (Scenario, Panel, Sessio
             "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.,0.],"pivot":[0.,0.,0.],"height":0.18}}],
         "loot_seed":seed,
         "shortcuts":[null,null,null,null,null,null,null,null],"items":[],
-        "spawns":[{"kind":22,"fill_percent":37,"yaw":0.0,"position":[0.,eyes - 0.75,-2.]}]
+        "spawns":[{"kind":22,"fill_percent":37,"yaw":0.0,"position":[0.,height,-2.]}]
     });
     if let Some(water) = water {
         profile["spawns"] = json!([]);
@@ -63,6 +76,7 @@ fn setup(seed: u64, water: Option<u8>, nearby: bool) -> (Scenario, Panel, Sessio
         render: vec![],
         window: Default::default(),
         updates: Vec::new(),
+        rebuild_pending: false,
         ground_revision: None,
         eyes: None,
     });

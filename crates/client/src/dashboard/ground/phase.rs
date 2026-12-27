@@ -1,6 +1,7 @@
 //! The offline seat lends the engine its existing actor and body store.
 //! Pose notifications update only the visible instances and their index.
 use super::*;
+use crate::vision::VisionInput;
 use native_engine::{World, simulation::CompletedSeat};
 
 impl Dashboard {
@@ -26,12 +27,15 @@ impl Dashboard {
         life: &mut Life,
         gestures: &mut HeldActions,
         yaw: f32,
+        vision: &mut VisionInput,
     ) -> Result<TickOutcome> {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.simulate_player(input, player, life, gestures, yaw)
+            panel.simulate_player(input, player, life, gestures, yaw, vision)
         } else {
-            Session::advance_player(input, player, life, gestures, None, None)
-                .map_err(|why| format!("Player step: {why:?}").into())
+            let done = Session::advance_player(input, player, life, gestures, None, None)
+                .map_err(|why| format!("Player step: {why:?}"))?;
+            vision.finish_tick(done.before_dose, life.vision());
+            Ok(done)
         }
     }
 
@@ -48,10 +52,11 @@ impl Dashboard {
             .transpose()
     }
 
-    pub fn present_bodies(&mut self) {
+    pub fn present_bodies(&mut self) -> Result<()> {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.present_bodies();
+            panel.present_bodies()?;
         }
+        Ok(())
     }
 
     pub fn project_nearby(&mut self, player: &Player, sight: DropWorld<'_>) -> Result<()> {
@@ -91,8 +96,15 @@ impl Panel {
         gestures: &mut HeldActions,
         yaw: f32,
     ) -> Result<TickOutcome> {
-        let done = self.simulate_player(input, player, life, gestures, yaw)?;
-        self.present_bodies();
+        let done = self.simulate_player(
+            input,
+            player,
+            life,
+            gestures,
+            yaw,
+            &mut VisionInput::new(Some(0)),
+        )?;
+        self.present_bodies()?;
         Ok(done)
     }
 
@@ -103,37 +115,59 @@ impl Panel {
         life: &mut Life,
         gestures: &mut HeldActions,
         yaw: f32,
+        vision: &mut VisionInput,
     ) -> Result<TickOutcome> {
-        let Some(g) = &mut self.ground else {
-            return Session::advance_player(
-                input,
-                player,
-                life,
-                gestures,
-                Some(self.hands()),
-                None,
-            )
-            .map_err(|why| format!("Inventory step: {why:?}").into());
+        let done = if let Some(g) = &mut self.ground {
+            // The engine replaces last tick's updates. Remember a gap even
+            // when the next tick has no changes (e.g. the last pickup).
+            g.rebuild_pending |= !g.updates.is_empty();
+            let ground = GroundTick {
+                yaw,
+                bodies: &mut g.bodies,
+                legacy: Some(&g.shapes),
+                updates: Some(&mut g.updates),
+            };
+            let hands = self.actor.hands(&g.waters, self.mode == Mode::Closed);
+            let done =
+                Session::advance_player(input, player, life, gestures, Some(hands), Some(ground))
+                    .map_err(|why| format!("Item step: {why:?}"))?;
+            if !g.updates.is_empty() {
+                g.eyes = None;
+            }
+            done
+        } else {
+            Session::advance_player(input, player, life, gestures, Some(self.hands()), None)
+                .map_err(|why| format!("Inventory step: {why:?}"))?
         };
-        let ground = GroundTick {
-            yaw,
-            bodies: &mut g.bodies,
-            legacy: Some(&g.shapes),
-            updates: Some(&mut g.updates),
-        };
-        let hands = self.actor.hands(&g.waters, self.mode == Mode::Closed);
-        Session::advance_player(input, player, life, gestures, Some(hands), Some(ground))
-            .map_err(|why| format!("Item step: {why:?}").into())
+        // Changing the physical mapping may enqueue an action. Commit it
+        // before lending the completed seat, even with no visible frame.
+        if vision.finish_tick(done.before_dose, life.vision()) {
+            let target = self.use_target(life);
+            self.actor.buttons.swap_held(target, life);
+        }
+        Ok(done)
     }
 
-    pub(super) fn present_bodies(&mut self) {
-        let Some(g) = &mut self.ground else { return };
+    pub(super) fn present_bodies(&mut self) -> Result<()> {
+        let Some(g) = &mut self.ground else {
+            return Ok(());
+        };
+        if std::mem::take(&mut g.rebuild_pending) {
+            // Recover from the authoritative bodies once. Old sounds cannot
+            // be replayed, and current release cues must play only once.
+            g.rebuild_from_bodies(&self.actor.state, &self.catalog)?;
+            for update in g.updates.drain(..) {
+                if let BodyUpdate::Released { kind, anchor } = update {
+                    self.sounds.queue(kind, Cue::World(anchor));
+                }
+            }
+            return Ok(());
+        }
         let mut rebuild = false;
         for update in g.updates.drain(..) {
-            g.eyes = None;
             match update {
                 BodyUpdate::Moved { id, base, rotation } => {
-                    let index = g.slots[&id];
+                    let &index = g.slots.get(&id).ok_or("Unpublished item movement")?;
                     let slot = &mut g.render[index];
                     let next = GroundItem {
                         id,
@@ -171,5 +205,6 @@ impl Panel {
         if rebuild {
             g.window.rebuild(&g.render);
         }
+        Ok(())
     }
 }

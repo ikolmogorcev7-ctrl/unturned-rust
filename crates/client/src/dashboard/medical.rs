@@ -236,13 +236,6 @@ impl Dashboard {
         }
     }
 
-    pub fn swap_held_buttons(&mut self, life: &Life) {
-        if let Some((panel, _)) = self.active.as_deref_mut() {
-            let target = panel.use_target(life);
-            panel.actor.buttons.swap_held(target, life);
-        }
-    }
-
     pub(super) fn resume_buttons(&mut self, life: &Life) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
             let target = panel.use_target(life);

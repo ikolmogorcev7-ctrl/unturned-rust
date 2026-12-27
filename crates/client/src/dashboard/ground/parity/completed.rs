@@ -30,6 +30,7 @@ fn check_completed(present: bool) {
     let mut player = Player::spawn([0.; 3]);
     let mut life = Life::default();
     let mut gestures = Default::default();
+    let mut vision = crate::vision::VisionInput::new(Some(7));
     let sight = DropWorld::default();
     let scene = Scene::default();
     assert!(panel.completed(&world, &player, &life, &gestures).is_err());
@@ -150,7 +151,14 @@ fn check_completed(present: bool) {
         }
         .for_respawn(cmd.respawn);
         let local = panel
-            .simulate_player(step, &mut player, &mut life, &mut gestures, input.yaw)
+            .simulate_player(
+                step,
+                &mut player,
+                &mut life,
+                &mut gestures,
+                input.yaw,
+                &mut vision,
+            )
             .unwrap()
             .hands
             .unwrap();
@@ -189,7 +197,7 @@ fn check_completed(present: bool) {
             .restore(&rules)
             .unwrap();
         if present {
-            panel.present_bodies();
+            panel.present_bodies().unwrap();
             compare(&panel, &host);
         } else {
             assert!(panel.ground.as_ref().unwrap().render.is_empty());
@@ -261,4 +269,287 @@ fn restored_nearby_projection_preserves_the_next_pickup() {
         gameplay(loaded.completed())
     );
     compare(&panel, &host);
+}
+
+fn idle<'a>(simulator: &'a Simulator, world: &'a mut World) -> PlayerTick<'a> {
+    PlayerTick {
+        tick: world.tick + 1,
+        input: Default::default(),
+        ladder: Default::default(),
+        desired: native_engine::PlayerStance::Stand,
+        direction: -Vec3::Z,
+        simulator,
+        world,
+        scene: Scene::default(),
+        attached: false,
+    }
+}
+
+#[test]
+fn stationary_nearby_follows_falling_body_without_presentation() {
+    let sim = Simulator::new(1).unwrap();
+    let mut outcomes = Vec::new();
+    for present in [true, false] {
+        let (_, mut p, mut host) = setup_with_height(7, None, false, 7.);
+        let mut world = empty_world();
+        let mut player = Player::spawn([0.; 3]);
+        let mut life = Life::default();
+        let mut gestures = Default::default();
+        let mut vision = crate::vision::VisionInput::new(Some(7));
+        let sight = DropWorld::default();
+        p.initialize_ground(&player, sight).unwrap();
+        p.set_mode(Mode::Inventory);
+        let eyes = InteractionRay::eyes(&player);
+        show_nearby(&mut p);
+        assert!(p.state.item(1).is_none());
+        let mut first = None;
+        for tick in 1..=120 {
+            p.simulate_player(
+                idle(&sim, &mut world),
+                &mut player,
+                &mut life,
+                &mut gestures,
+                0.,
+                &mut vision,
+            )
+            .unwrap();
+            host.step(&sim, tick, Command::default(), &Scene::default())
+                .unwrap();
+            if present {
+                p.present_bodies().unwrap();
+            }
+            assert_eq!(InteractionRay::eyes(&player), eyes);
+            show_nearby(&mut p);
+            let b = p.ground.as_ref().unwrap().bodies.get(1).unwrap();
+            let reachable = b.nearby(eyes, |a, b| sight.visible(a, b));
+            if reachable && first.is_none() {
+                first = Some(tick);
+            }
+            assert_eq!(
+                p.state.item(1).is_some(),
+                reachable,
+                "tick {tick}, present={present}"
+            );
+        }
+        let revision = host.snapshot().revision;
+        p.check_action(1);
+        assert!(p.commit_item_input(121, true, &player, sight));
+        let cmd = Command {
+            ground: Some(GroundRequest {
+                revision,
+                id: 1,
+                action: GroundAction::Nearby,
+            }),
+            ..Default::default()
+        };
+        let pickup = host
+            .step(&sim, 121, cmd, &Scene::default())
+            .unwrap()
+            .pickup
+            .unwrap();
+        p.simulate_player(
+            idle(&sim, &mut world),
+            &mut player,
+            &mut life,
+            &mut gestures,
+            0.,
+            &mut vision,
+        )
+        .unwrap();
+        if present {
+            p.present_bodies().unwrap();
+        }
+        assert_eq!(pickup.id, 1);
+        assert_eq!(p.state.item(1), host.actor().state.item(1));
+        assert!(p.ground.as_ref().unwrap().bodies.is_empty());
+        outcomes.push((first.unwrap(), p.state.item(1), p.state.gameplay_revision()));
+    }
+    assert_eq!(outcomes[0], outcomes[1]);
+}
+
+#[test]
+fn resume_presentation_after_a_missed_drop_and_pickup() {
+    let sim = Simulator::new(1).unwrap();
+    let (_, mut p, mut host) = setup(7, Some(2), false);
+    let mut world = empty_world();
+    let mut player = Player::spawn([0.; 3]);
+    let mut life = Life::default();
+    let mut gestures = Default::default();
+    let mut vision = crate::vision::VisionInput::new(Some(7));
+    let sight = DropWorld::default();
+    p.initialize_ground(&player, sight).unwrap();
+    // Skip the initial drop, a pickup followed by an idle tick, and a
+    // pickup immediately followed by a fresh drop on the next shown tick.
+    for tick in 1..=8 {
+        let mut cmd = Command::default();
+        if matches!(tick, 1 | 4 | 6..=8) {
+            p.set_mode(Mode::Inventory);
+            show_nearby(&mut p);
+            let action = if matches!(tick, 1 | 6 | 8) {
+                p.apply(p.state.revision(), p.quick_transfer(1));
+                GroundAction::Drop
+            } else {
+                p.check_action(1);
+                GroundAction::Nearby
+            };
+            assert!(p.commit_item_input(tick, true, &player, sight));
+            cmd.ground = Some(GroundRequest {
+                revision: host.snapshot().revision,
+                id: 1,
+                action,
+            });
+        }
+        let event = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+        p.simulate_player(
+            idle(&sim, &mut world),
+            &mut player,
+            &mut life,
+            &mut gestures,
+            0.,
+            &mut vision,
+        )
+        .unwrap();
+        if !matches!(tick, 1 | 4 | 7) {
+            p.present_bodies().unwrap();
+            compare(&p, &host);
+            if tick == 5 {
+                let ground = p.ground.as_ref().unwrap();
+                assert!(ground.render.is_empty() && ground.slots.is_empty());
+            }
+        }
+        let cue = event.pickup.map(|pickup| pickup.anchor).or_else(|| {
+            matches!(tick, 6 | 8).then(|| p.ground.as_ref().unwrap().bodies.get(1).unwrap().anchor)
+        });
+        let expected: Vec<_> = cue
+            .into_iter()
+            .map(|anchor| ItemEvent {
+                kind: 22,
+                cue: Cue::World(anchor),
+            })
+            .collect();
+        assert_eq!(
+            std::mem::take(&mut p.sounds.events),
+            expected,
+            "tick {tick}"
+        );
+        if tick == 8 {
+            p.present_bodies().unwrap();
+            assert!(p.sounds.events.is_empty());
+            compare(&p, &host);
+        }
+    }
+}
+
+#[test]
+fn committed_buttons_include_expired_vision_before_release_and_reload() {
+    use crate::vision::VisionInput;
+    use native_engine::life::Consumable;
+    let sim = Simulator::new(1).unwrap();
+    let (rules, mut p, _) = setup(7, Some(2), false);
+    let mut world = empty_world();
+    let mut player = Player::spawn([0.; 3]);
+    let mut life = Life::default();
+    let mut gestures = Default::default();
+    let sight = DropWorld::default();
+    p.initialize_ground(&player, sight).unwrap();
+    life.consume(
+        Consumable {
+            vision: 1,
+            ..Default::default()
+        },
+        100,
+    );
+    let mut vision = (0..100)
+        .find_map(|seed| {
+            let mut v = VisionInput::new(Some(seed));
+            v.update(life.vision()).then_some(v)
+        })
+        .unwrap();
+    let mut resumed: Option<Session> = None;
+    let mut starts = Vec::new();
+    let mut same_at_expiry = false;
+    for tick in 1..=240 {
+        match tick {
+            1 => {
+                p.set_mode(Mode::Inventory);
+                p.context = Some((1, [0., 0.]));
+                p.key(Digit3, None, false);
+            }
+            2 => {
+                p.key(Tab, None, false);
+                assert!(p.mode == Mode::Closed && p.select_key(Digit3));
+            }
+            63 | 64 => {
+                assert_eq!(vision.controls.swap, tick == 63);
+                assert_eq!(p.use_target(&life), Some(1));
+                let button = if vision.controls.swap {
+                    Button::Secondary
+                } else {
+                    Button::Primary
+                };
+                p.button(button, tick == 63, &life);
+            }
+            _ => {}
+        }
+        p.commit_item_input(tick, true, &player, sight);
+        let step = p
+            .simulate_player(
+                idle(&sim, &mut world),
+                &mut player,
+                &mut life,
+                &mut gestures,
+                0.,
+                &mut vision,
+            )
+            .unwrap();
+        let state = p
+            .completed(&world, &player, &life, &gestures)
+            .unwrap()
+            .freeze();
+        p.present_bodies().unwrap();
+        let started = step.hands.unwrap().action.started;
+        if let Some(reader) = resumed.as_mut() {
+            let event = reader
+                .step(&sim, tick, Command::default(), &Scene::default())
+                .unwrap();
+            assert_eq!(
+                gameplay(p.completed(&world, &player, &life, &gestures).unwrap()),
+                gameplay(reader.completed()),
+                "tick {tick}"
+            );
+            if started || event.started {
+                starts.push((tick, started, event.started));
+            }
+        }
+        if tick == 63 {
+            assert_eq!(life.vision().remaining, 0);
+            let past = serde_json::to_value(&state).unwrap();
+            let now = serde_json::to_value(
+                p.completed(&world, &player, &life, &gestures)
+                    .unwrap()
+                    .freeze(),
+            )
+            .unwrap();
+            same_at_expiry = past == now;
+            let bytes = serde_json::to_vec(&state).unwrap();
+            resumed = Some(
+                serde_json::from_slice::<SessionSave>(&bytes)
+                    .unwrap()
+                    .restore(&rules)
+                    .unwrap(),
+            );
+        }
+    }
+    assert!(p.using.is_none());
+    let item = p.state.item(1).unwrap();
+    let other = resumed.unwrap().actor().state.item(1).unwrap();
+    assert_eq!(
+        (same_at_expiry, starts, item.water, other.water),
+        (
+            true,
+            vec![(68, true, true)],
+            WaterKind::Empty,
+            WaterKind::Empty
+        )
+    );
 }

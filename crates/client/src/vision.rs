@@ -46,6 +46,14 @@ impl VisionInput {
         }
     }
 
+    /// Expiry and another dose may both change the mapping in one tick.
+    /// Always consume both notifications, but apply only the net swap.
+    pub fn finish_tick(&mut self, before_dose: Vision, after_dose: Vision) -> bool {
+        let expired = self.update(before_dose);
+        let applied = self.update(after_dose);
+        expired != applied
+    }
+
     /// Returns whether physical buttons changed roles. Countdown alone
     /// leaves the mapping intact. A weaker repeated dose still rerolls it.
     pub fn update(&mut self, vision: Vision) -> bool {

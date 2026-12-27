@@ -158,6 +158,7 @@ pub(super) struct Ground {
     pub(super) shapes: BTreeMap<DefinitionId, Shape>,
     pub bodies: ItemSession,
     updates: Vec<BodyUpdate>,
+    rebuild_pending: bool,
     slots: HashMap<ItemId, usize>,
     pub render: Vec<GroundItem>,
     window: GroundWindow,
@@ -167,6 +168,22 @@ pub(super) struct Ground {
 }
 
 impl Ground {
+    fn rebuild_from_bodies(&mut self, state: &Inventory, catalog: &Catalog) -> Result<()> {
+        self.render.clear();
+        self.slots.clear();
+        for item in state.ground_items() {
+            let body = self
+                .bodies
+                .get(item.id)
+                .ok_or("Missing committed physical item")?;
+            self.slots.insert(item.id, self.render.len());
+            self.render
+                .push(instance(catalog[&item.kind].ground_id(), body));
+        }
+        self.window.rebuild(&self.render);
+        Ok(())
+    }
+
     pub fn load(
         path: &std::path::Path,
         checksum: &str,
@@ -305,6 +322,7 @@ impl Ground {
             #[cfg(test)]
             ground_revision: None,
             updates: Vec::new(),
+            rebuild_pending: false,
             eyes: None,
         })
     }
@@ -708,6 +726,7 @@ mod tests {
             window: Default::default(),
             ground_revision: None,
             updates: Vec::new(),
+            rebuild_pending: false,
             eyes: None,
         };
         let feet = Vec3::new(10., 4., -12.);
