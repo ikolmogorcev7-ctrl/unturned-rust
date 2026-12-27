@@ -18,22 +18,18 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-086"
+        "CONTENT-087"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-086.md",
-        "tools/local-launch/medical.py",
-        "tools/local-launch/item_audio.py",
-        "tools/local-launch/item_world.py",
-        "tools/local-launch/ground_steam.py",
-        "tools/local-launch/item_cards.py",
-        "tools/local-launch/item_controls.py",
-        "tools/local-launch/item_flasks.py",
-        "tools/local-launch/item_inspect.py",
-        "tools/local-launch/life_hud.py",
-        "tools/local-launch/publish_directory.py",
-        "tools/local-launch/test_publish_directory.py"
+        "docs/agents/agent-2/CONTENT-087.md",
+        "crates/client/src/dashboard/equipment.rs",
+        "crates/client/src/dashboard/equipment/resume.rs",
+        "crates/client/src/character_capture/world.rs",
+        "crates/client/src/pose_layer.rs",
+        "crates/client/src/pose_layer/resume.rs",
+        "crates/client/src/dashboard/tests/local.rs",
+        "crates/client/src/dashboard/tests/local/resume.rs"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -202,15 +198,13 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-081"
+        "GPU-082"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-081.md",
-        "crates/client/src/options.rs",
-        "crates/client/src/startup.rs",
-        "crates/client/src/presentation.rs",
-        "crates/client/tests/cli.rs"
+        "docs/agents/agent-3/GPU-082.md",
+        "crates/client/tests/imported_save.rs",
+        "crates/client/tests/imported_save/checks.rs"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
