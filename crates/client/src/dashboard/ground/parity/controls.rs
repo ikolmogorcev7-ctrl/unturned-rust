@@ -60,6 +60,7 @@ fn window_keys_match_host_motion_and_do_not_leak_a_jump_through_a_menu() {
         let local = p
             .advance_player(
                 PlayerTick {
+                    lean: None,
                     tick,
                     input: input.movement,
                     ladder: input.ladder,
@@ -179,9 +180,8 @@ fn queued_card_action_wins_over_ladder_release_even_on_rejection() {
             assert_eq!(selected, cmd.ladder_target.map(usize::from));
             let attached = selected
                 .and_then(|index| {
-                    input.enter_ladder(
+                    input.aiming(&life, None, None, sight).enter_ladder(
                         &mut player,
-                        false,
                         index,
                         &Reach {
                             ladders: &ladders,
@@ -201,6 +201,7 @@ fn queued_card_action_wins_over_ladder_release_even_on_rejection() {
             }
             p.advance_player(
                 PlayerTick {
+                    lean: None,
                     tick,
                     input: input.movement,
                     ladder: input.ladder,

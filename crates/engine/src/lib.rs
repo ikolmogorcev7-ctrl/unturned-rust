@@ -7,6 +7,7 @@ use std::fmt;
 
 pub mod animation_clip;
 pub mod animation_curve;
+pub mod camera;
 pub mod collision;
 pub mod gestures;
 pub mod ground;

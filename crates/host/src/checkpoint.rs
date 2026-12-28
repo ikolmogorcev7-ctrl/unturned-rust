@@ -15,7 +15,10 @@ use std::{
     path::{Path, PathBuf},
 };
 
-const SCHEMA: u32 = 2;
+// This is the replay envelope ("journal"), separate from the direct
+// session and imported-slot envelopes. Two independent historical cutoffs
+// preserve the original pitch and ray even across concatenated runs.
+const SCHEMA: u32 = 3;
 const MAX_TICKS: u64 = 216_000;
 const MAX_RUNS: usize = 65_536;
 const MAX_BODY_STEPS: u64 = 64 << 20;
@@ -34,6 +37,8 @@ pub struct Journal {
     // can span this boundary when the first new input repeats the last one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     legacy_ticks: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    eyes_ticks: Option<u64>,
     rules: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     regions: Option<[u8; 32]>,
@@ -65,6 +70,7 @@ impl Journal {
         Ok(Self {
             schema: SCHEMA,
             legacy_ticks: None,
+            eyes_ticks: None,
             rules: format!("{:x}", Sha256::digest(rules)),
             regions: None,
             map_items: scenario.initial_ground_bodies(),
@@ -161,8 +167,16 @@ impl Journal {
         } = serde_json::from_slice(&bytes)?;
         validate(&journal.initial)?;
         let supported = match journal.schema {
-            1 => journal.legacy_ticks.is_none(),
-            SCHEMA => journal.legacy_ticks.is_none_or(|n| n <= journal.ticks),
+            1 => journal.legacy_ticks.is_none() && journal.eyes_ticks.is_none(),
+            2 => {
+                journal.eyes_ticks.is_none()
+                    && journal.legacy_ticks.is_none_or(|n| n <= journal.ticks)
+            }
+            SCHEMA => {
+                journal.eyes_ticks.is_none_or(|n| n <= journal.ticks)
+                    && journal.legacy_ticks.unwrap_or_default()
+                        <= journal.eyes_ticks.unwrap_or_default()
+            }
             _ => false,
         };
         if !supported
@@ -187,19 +201,25 @@ impl Journal {
         if stream.as_ref().map(Stream::digest) != journal.regions {
             return Err(invalid("region manifest mismatch"));
         }
-        // Authenticate before upgrading. Only the original prefix gets the
-        // old angle rules, including after appending and saving again.
+        // Authenticate before adding either cutoff. A run can cross
+        // both boundaries when a player keeps sending the same command.
         if journal.schema == 1 {
-            journal.schema = SCHEMA;
             journal.legacy_ticks = Some(journal.ticks);
         }
+        if journal.schema < SCHEMA {
+            journal.eyes_ticks = Some(journal.ticks);
+            journal.schema = SCHEMA;
+        }
         let legacy = journal.legacy_ticks.unwrap_or_default();
+        let eyes = journal.eyes_ticks.unwrap_or_default();
         for run in &journal.runs {
             for _ in 0..run.count {
                 let scene = regions::scene(stream.as_mut(), &session, run.command)?;
                 let tick = session.world().tick;
                 let result = if tick - journal.initial.tick < legacy {
                     session.replay_journal_v1(sim, tick + 1, run.command, &scene)
+                } else if tick - journal.initial.tick < eyes {
+                    session.replay_journal_v2(sim, tick + 1, run.command, &scene)
                 } else {
                     session.step(sim, tick + 1, run.command, &scene)
                 };
@@ -419,6 +439,60 @@ mod tests {
                 .pickup
                 .is_some()
         );
+    }
+
+    #[test]
+    fn pitch_and_camera_cutoffs_are_independent_inside_a_repeated_run() {
+        let sim = Simulator::new(1).unwrap();
+        let rules = level_view_rules();
+        let d = tempfile::tempdir().unwrap();
+        let old = d.path().join("v1");
+        std::fs::write(&old, include_bytes!("../tests/fixtures/level-before.json")).unwrap();
+        let (mut j, mut live) = Journal::restore(&old, &rules, &sim).unwrap();
+        assert_eq!((j.legacy_ticks, j.eyes_ticks), (Some(180), Some(180)));
+        let write = |j: Journal, name: &str| {
+            let path = d.path().join(name);
+            let mut writer = Writer::default();
+            j.submit(path.clone(), &mut writer).unwrap();
+            writer.finish().unwrap();
+            Journal::restore(&path, &rules, &sim)
+        };
+        // Schema 2 may itself contain a schema 1 prefix. Extend its last
+        // repeated neutral command through both relative boundaries.
+        j.schema = 2;
+        j.eyes_ticks = None;
+        let cmd = j.runs.last().unwrap().command;
+        let count = j.runs.len();
+        j.record(cmd).unwrap();
+        live.replay_journal_v2(&sim, 181, cmd, &Scene::default())
+            .unwrap();
+        let (mut j, restored) = write(j, "v2").unwrap();
+        assert_eq!((j.legacy_ticks, j.eyes_ticks), (Some(180), Some(181)));
+        assert_eq!(live.snapshot(), restored.snapshot());
+        for tick in 182..=184 {
+            j.record(cmd).unwrap();
+            live.step(&sim, tick, cmd, &Scene::default()).unwrap();
+        }
+        let (j, restored) = write(j, "v3").unwrap();
+        assert_eq!(j.runs.len(), count);
+        assert_eq!((j.legacy_ticks, j.eyes_ticks), (Some(180), Some(181)));
+        assert_eq!(live.snapshot(), restored.snapshot());
+        for (i, (schema, legacy, eyes)) in [
+            (3, Some(183), Some(181)),
+            (3, Some(180), None),
+            (3, None, Some(185)),
+            (2, Some(180), Some(181)),
+            (1, None, Some(181)),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let (mut bad, _) = Journal::restore(&d.path().join("v3"), &rules, &sim).unwrap();
+            bad.schema = schema;
+            bad.legacy_ticks = legacy;
+            bad.eyes_ticks = eyes;
+            assert!(write(bad, &format!("bad-{i}")).is_err());
+        }
     }
 
     #[test]

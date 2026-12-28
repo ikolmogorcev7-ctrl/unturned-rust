@@ -5,8 +5,7 @@ impl Renderer {
     pub(super) fn draw_inner(
         &mut self,
         geometry: Option<&SceneGeometry>,
-        eye: Vec3,
-        target: Vec3,
+        pose: CameraPose,
         capture: Option<&Path>,
         culling_enabled: bool,
         character_input: Option<CharacterInput<'_, '_>>,
@@ -22,7 +21,7 @@ impl Renderer {
         let character_frame = character_input.and_then(CharacterInput::frame);
         submission::FrameGuard::check(&self.submission_failed)?;
         let checked_vp = if let Some(input) = character_input {
-            let vp = input.camera(eye, target, self.dimensions())?;
+            let vp = input.camera(pose, self.dimensions())?;
             if let Some(frame) = character_frame {
                 self.character
                     .as_ref()
@@ -54,14 +53,7 @@ impl Renderer {
             return Err("Renderer was not initialized for frame capture".into());
         }
         // Naga's SPIR-V backend flips clip Y; glam uses Vulkan's 0..1 depth convention.
-        let view_projection = checked_vp.unwrap_or_else(|| {
-            Mat4::perspective_rh(
-                65_f32.to_radians(),
-                self.extent.width as f32 / self.extent.height as f32,
-                0.05,
-                300.,
-            ) * Mat4::look_at_rh(eye, target, Vec3::Y)
-        });
+        let view_projection = checked_vp.unwrap_or_else(|| pose.scene(self.dimensions()));
         if !body_instances.is_empty() && self.bodies_pipeline == vk::Pipeline::null() {
             if self.material.is_some() || static_vertices.len() < crate::scene::BODY_VERTICES {
                 return Err("Missing body prototype".into());
@@ -199,7 +191,7 @@ impl Renderer {
             let world = if let (Some(_), Some(gpu)) = (geometry, &mut self.ground) {
                 gpu.project(
                     view_projection,
-                    eye,
+                    pose.eye,
                     extent,
                     third,
                     character_frame.map_or(0., |f| f.particle_depth),

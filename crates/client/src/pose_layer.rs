@@ -516,6 +516,7 @@ mod tests {
                 _ => {}
             }
             let turn = PlayerTick {
+                lean: None,
                 tick,
                 input: Default::default(),
                 ladder: Default::default(),

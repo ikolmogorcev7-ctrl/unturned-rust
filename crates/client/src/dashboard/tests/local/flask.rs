@@ -226,6 +226,7 @@ fn interrupt_drink(
             preview.reset_life_pose();
         }
         let turn = PlayerTick {
+            lean: None,
             tick,
             input: Default::default(),
             ladder: Default::default(),

@@ -148,7 +148,9 @@ impl App {
                 self.completed_scene()?,
                 self.stance_controls.desired(),
                 [self.yaw, self.pitch],
-                &self.interaction_aim,
+                self.interaction_aim
+                    .follow()
+                    .ok_or("Scene save requires a player camera")?,
                 self.dashboard.loot_seed,
                 &self.vision,
             );

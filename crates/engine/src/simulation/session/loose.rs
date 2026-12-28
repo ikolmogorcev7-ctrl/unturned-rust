@@ -269,6 +269,56 @@ mod tests {
         }
     }
     #[test]
+    fn aimed_pickup_follows_the_current_player_even_with_unchanged_id_and_revision() {
+        use crate::{
+            Player,
+            simulation::{ItemCommand, ItemView, TurnInput},
+        };
+        let mut data = profile();
+        data["spawns"].as_array_mut().unwrap().truncate(1);
+        data["spawns"][0]["position"] = json!([0., 0.82, -10.]);
+        let sc = Scenario::load(&serde_json::to_vec(&data).unwrap()).unwrap();
+        let mut world = World::demo(42, 0);
+        world.obstacles.clear();
+        let mut g = Session::new(world, &sc).unwrap();
+        let revision = g.actor.state.gameplay_revision();
+        let request = GroundRequest {
+            id: 1,
+            revision,
+            action: GroundAction::Pick,
+        };
+        let scene = DropWorld::default();
+        let input = TurnInput::looking(0., 0.);
+        let original = Player::spawn([0., 0., -8.]);
+        let controls = input.aiming(&g.life, None, None, scene);
+        let sample = |player| {
+            controls.sight(player).view.item(
+                g.loose.bodies.candidates(Vec3::from_array(player.position)),
+                None,
+                |_, _| true,
+            )
+        };
+        assert_eq!(sample(&original), Some(1));
+        let far = Player::spawn([0.; 3]);
+        assert_eq!(sample(&far), None);
+        // Keep the original controls after moving. No mutating API accepts
+        // a previously sampled ray or an externally supplied eye.
+        let mut take = |player: &Player| {
+            g.actor.item_command(
+                Some(&mut g.loose.bodies),
+                ItemCommand::Ground(request, Some(ItemView::aimed(player, controls, &[], scene))),
+            )
+        };
+        assert!(take(&far).pickup.is_none());
+        let other = Player::spawn(original.position);
+        let picked = take(&other);
+        assert!(picked.pickup.is_some());
+        assert!(g.loose.bodies.get(1).is_none());
+        assert!(g.actor.state.item(1).is_some());
+        assert_eq!(g.actor.state.gameplay_revision(), revision + 1);
+    }
+
+    #[test]
     fn commits_do_not_depend_on_consuming_the_presentation_receipt() {
         use crate::simulation::{ItemCommand, ItemView};
         let mut game = session();
@@ -475,58 +525,140 @@ mod tests {
         assert!(game.loose.bodies.get(1).is_none());
     }
     #[test]
+    fn both_shoulders_stop_at_six_metres_on_an_intersecting_ray() {
+        use crate::camera::Shoulder::{Left, Right};
+        let sim = Simulator::new(1).unwrap();
+        for shoulder in [Left, Right] {
+            // Centre line at yaw=pitch=0. The spawn includes a small
+            // initial tumble, so measure the near face on the real body.
+            for (x, z, expected) in [(0.717173, -4.590964, true), (0.713686, -4.630812, false)] {
+                let mut p = profile();
+                p["spawns"].as_array_mut().unwrap().truncate(1);
+                p["spawns"][0]["position"] = json!([x * shoulder.side(), 1.129721, z]);
+                p["catalog"][0]["ground"]["center"] = json!([0., 0., 0.]);
+                let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+                let mut world = World::demo(42, 0);
+                world.obstacles.clear();
+                let mut g = Session::new(world, &sc).unwrap();
+                let view = crate::simulation::TurnInput::looking(0., 0.)
+                    .sight(
+                        &g.player,
+                        &g.life,
+                        Some(shoulder),
+                        None,
+                        DropWorld::default(),
+                    )
+                    .view;
+                let distance = g
+                    .loose
+                    .bodies
+                    .get(1)
+                    .unwrap()
+                    .hit(view.eye, view.direction, 8.)
+                    .unwrap();
+                assert!((distance - 6.).abs() < 0.04);
+                assert_eq!(distance <= 6., expected, "{shoulder:?} {distance}");
+                let take = Command {
+                    third_person: true,
+                    shoulder: Some(shoulder),
+                    ..cmd(1, g.snapshot().revision, GroundAction::Pick)
+                };
+                let receipt = g.step(&sim, 1, take, &Scene::default()).unwrap();
+                assert_eq!(
+                    receipt.pickup.is_some(),
+                    expected,
+                    "{shoulder:?} {distance}"
+                );
+                assert_eq!(
+                    g.snapshot().ground.unwrap().last_request,
+                    Some((1, 1, expected))
+                );
+            }
+        }
+    }
+
+    #[test]
     fn ray_results_are_identical_for_local_and_wire_aim() {
         let sim = Simulator::new(1).unwrap();
-        for (z, third, wall, expected) in [
-            (-3., false, false, true),
-            (-5., false, false, false),
-            (-5., true, false, true),
-            (-5., true, true, false),
-            (-7., true, false, false),
+        use crate::camera::Shoulder::{Left, Right};
+        for (legacy, shoulder) in [
+            (true, None),
+            (false, None),
+            (false, Some(Right)),
+            (false, Some(Left)),
         ] {
-            let mut p = profile();
-            let eyes = crate::Player::spawn([0.; 3]).eye_height();
-            let mut drop = p["spawns"][0].clone();
-            // The initial fall starts 0.75 m above the spawn anchor.
-            drop["position"] = json!([0., eyes - 0.75, z]);
-            p["spawns"] = json!([drop]);
-            p["catalog"][0]["ground"]["center"] = json!([0., 0., 0.]);
-            let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
-            let mut world = World::demo(42, 0);
-            world.obstacles.clear();
-            if wall {
-                world.obstacles.push(Aabb {
-                    min: [-1., 0., -2.],
-                    max: [1., 4., -1.],
-                })
-            }
-            let mut g = Session::new(world, &sc).unwrap();
-            let ray =
-                crate::ground::InteractionRay::from_player(&g.player, glam::Vec3::NEG_Z, third);
-            let scene = crate::ground::DropWorld {
-                boxes: &g.world.obstacles,
-                ..Default::default()
-            };
-            let local = ray.item(g.loose.bodies.candidates(ray.eye), None, |a, b| {
-                scene.visible(a, b)
-            });
-            let id = g.snapshot().ground.unwrap().sample.unwrap().id;
-            assert_eq!(
-                local,
-                expected.then_some(id),
-                "z={z} third={third} wall={wall}"
-            );
-            let pick = Command {
-                third_person: third,
-                ..cmd(id, g.snapshot().revision, GroundAction::Pick)
-            };
-            let accepted = g
-                .step(&sim, 1, pick, &Scene::default())
+            for (z, third, wall, expected) in [
+                (-3., false, false, true),
+                (-5., false, false, false),
+                (-5., true, false, true),
+                (-5., true, true, false),
+                (-7., true, false, false),
+            ] {
+                let mut p = profile();
+                let eyes = crate::Player::spawn([0.; 3]).eye_height();
+                let mut drop = p["spawns"][0].clone();
+                // The initial fall starts 0.75 m above the spawn anchor.
+                let side = third.then_some(shoulder.unwrap_or_default());
+                // With a two-metre boom the centre ray reaches z=-3 in
+                // 4.56 m. The former eyes-only endpoint z=-5 is out of range.
+                let (x, y, z) = if third && !legacy {
+                    (
+                        side.unwrap().side() * 0.84,
+                        1.13,
+                        if z == -5. { -3. } else { z },
+                    )
+                } else {
+                    (0., eyes - 0.75, z)
+                };
+                drop["position"] = json!([x, y, z]);
+                p["spawns"] = json!([drop]);
+                p["catalog"][0]["ground"]["center"] = json!([0., 0., 0.]);
+                let sc = Scenario::load(&serde_json::to_vec(&p).unwrap()).unwrap();
+                let mut world = World::demo(42, 0);
+                world.obstacles.clear();
+                if wall {
+                    world.obstacles.push(Aabb {
+                        min: [-1.4, 0., -2.],
+                        max: [1.4, 4., -1.],
+                    })
+                }
+                let mut g = Session::new(world, &sc).unwrap();
+                let scene = crate::ground::DropWorld {
+                    boxes: &g.world.obstacles,
+                    ..Default::default()
+                };
+                let ray = if legacy {
+                    crate::ground::InteractionRay::from_player(&g.player, glam::Vec3::NEG_Z, third)
+                } else {
+                    crate::simulation::TurnInput::looking(0., 0.)
+                        .sight(&g.player, &g.life, side, None, scene)
+                        .view
+                };
+                let local = ray.item(g.loose.bodies.candidates(ray.eye), None, |a, b| {
+                    scene.visible(a, b)
+                });
+                let id = g.snapshot().ground.unwrap().sample.unwrap().id;
+                assert_eq!(
+                    local,
+                    expected.then_some(id),
+                    "z={z} third={third} wall={wall}"
+                );
+                let pick = Command {
+                    third_person: third,
+                    shoulder: shoulder.filter(|_| third),
+                    ..cmd(id, g.snapshot().revision, GroundAction::Pick)
+                };
+                let accepted = if legacy {
+                    g.replay_journal_v2(&sim, 1, pick, &Scene::default())
+                } else {
+                    g.step(&sim, 1, pick, &Scene::default())
+                }
                 .unwrap()
                 .inventory
                 .unwrap()
                 .is_ok();
-            assert_eq!(accepted, expected);
+                assert_eq!(accepted, expected);
+            }
         }
     }
 

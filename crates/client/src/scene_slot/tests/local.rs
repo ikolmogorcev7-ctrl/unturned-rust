@@ -126,6 +126,7 @@ fn local_scene_slot_projects_the_actual_draw_and_dead_holster_in_both_views() {
                     );
                 }
                 let input = PlayerTick {
+                    lean: None,
                     tick: t + step,
                     input: Default::default(),
                     ladder: Default::default(),

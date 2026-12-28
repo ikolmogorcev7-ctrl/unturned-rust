@@ -20,8 +20,7 @@ struct Plane {
 
 impl Plane {
     fn new(view: View, size: [u32; 2]) -> Self {
-        let vp =
-            crate::renderer::validate_player_camera(view.eye, view.target, view.up, size).unwrap();
+        let vp = crate::renderer::validate_player_camera(view.pose(), size).unwrap();
         let aspect = f64::from(size[0]) / f64::from(size[1]);
         let near = (0.2499 / 1_f64.hypot(50_f64.to_radians().tan() * aspect.hypot(1.))).min(0.08);
         Self::unproject(view, size, vp.as_dmat4(), near)
@@ -30,7 +29,7 @@ impl Plane {
     fn unproject(view: View, size: [u32; 2], vp: glam::DMat4, near: f64) -> Self {
         let inverse = vp.inverse();
         let eye = view.eye.as_dvec3();
-        let forward = (view.target.as_dvec3() - eye).normalize();
+        let forward = view.direction.as_dvec3().normalize();
         let right = forward.cross(DVec3::Y).normalize();
         let up = right.cross(forward);
         // Independent extents at up to 80 mm, vertical 100 degrees. The projected
@@ -147,7 +146,11 @@ fn near_plane_fits_the_eye_guard_across_formats_and_fields_of_view() {
     for size in [[0, 1080], [1920, 0]] {
         assert!(player_near(size, PLAYER_FOV).is_none());
         assert!(
-            crate::renderer::validate_player_camera(Vec3::ZERO, -Vec3::Z, Vec3::Y, size).is_err()
+            crate::renderer::validate_player_camera(
+                crate::projection::CameraPose::observer(Vec3::ZERO, -Vec3::Z),
+                size
+            )
+            .is_err()
         );
     }
     for fov in [0., 180., f32::NAN] {
@@ -245,7 +248,7 @@ fn clears_thin_overhang_and_reproduces_the_original_fixed_near_failure() {
             }
             // Negative control with the original 80 mm projection.
             let old = glam::Mat4::perspective_rh(100_f32.to_radians(), 3440. / 1440., 0.08, 300.)
-                * glam::Mat4::look_at_rh(v.eye, v.target, Vec3::Y);
+                * v.pose().view();
             let wide = Plane::unproject(v, WIDE, old.as_dmat4(), 0.08);
             let gap = hd.gap(0, lip.min[0], true);
             let entrance = wide.gap(0, lip.min[0], true);
@@ -445,10 +448,10 @@ fn approach_and_leave_corner_during_fast_shoulder_changes_and_height_transitions
                 if start == Start::Right {
                     assert_eq!(limited, [true; 2]);
                     assert!(recoveries >= 3 && !shortened);
-                    assert_eq!(shoulder_sign_changes, 36);
-                } else {
-                    assert_eq!(shoulder_sign_changes, 0);
                 }
+                // A manual first-person view keeps its eye fixed above,
+                // but the hidden shoulder follows the same Q/E sequence.
+                assert_eq!(shoulder_sign_changes, 36);
             }
             assert_eq!(body.samples + close.samples, 6 * hz);
             assert_eq!(manual.samples, 6 * hz);

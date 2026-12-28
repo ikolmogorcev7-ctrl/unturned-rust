@@ -6,17 +6,33 @@ fn aimed_release_and_host_recast_before_awarding_an_item() {
     use native_engine::ladder::LadderVolume;
     let sim = Simulator::new(1).unwrap();
     let world = DropWorld::default();
-    for third_person in [false, true] {
+    use native_engine::{
+        camera::Shoulder::{Left, Right},
+        simulation::TurnInput,
+    };
+    let y = Player::spawn([0.; 3]).eye_height() - 0.75;
+    // Keep the entire eyes-only matrix, then exercise the selected shoulder
+    // and both first-person leans. Positions do not come from the ray code.
+    for (historical, third_person, shoulder, lean, x, height) in [
+        (true, false, None, None, 0., y),
+        (true, true, None, None, 0., y),
+        (false, false, None, None, 0., y),
+        (false, true, None, None, 0.928, 1.13),
+        (false, true, Some(Left), None, -0.928, 1.13),
+        (false, true, Some(Right), Some(Left), 0.928, 1.13),
+        (false, false, None, Some(Left), -0.598535, 0.894462),
+        (false, false, None, Some(Right), 0.598535, 0.894462),
+    ] {
         for (z, action, accepted) in [
             (-1., GroundAction::Pick, false),
             (-3., GroundAction::Pick, true),
             (-1., GroundAction::Nearby, true),
         ] {
-            let (scenario, mut panel, mut host) = setup(83, None, false);
+            let (scenario, mut panel, mut host) = setup_at(83, None, false, [x, height, -2.]);
             let mut player = Player::spawn([0.; 3]);
             let ladders = [LadderVolume::new(
-                [0., 2., z],
-                [0., 2., z],
+                [x, 2., z],
+                [x, 2., z],
                 [0.575, 0.075, 2.],
                 [[1., 0., 0.], [0., 0., 1.], [0., 1., 0.]],
             )
@@ -29,6 +45,8 @@ fn aimed_release_and_host_recast_before_awarding_an_item() {
             let revision = panel.state.gameplay_revision();
             let cmd = Command {
                 third_person,
+                shoulder,
+                lean,
                 ground: Some(GroundRequest {
                     revision,
                     id: 1,
@@ -38,17 +56,25 @@ fn aimed_release_and_host_recast_before_awarding_an_item() {
             };
             let item = panel.state.ground_item(1).unwrap();
             if action == GroundAction::Pick {
-                panel.pick_at_tick(
-                    item,
-                    ItemView::aimed(&player, Vec3::NEG_Z, third_person, &ladders, world),
-                );
+                // The old eyes-only cases are within both ranges. Give the
+                // panel an on-axis view; only journal replay can opt into
+                // the historical six-metre ray from the player's eyes.
+                let side = (!historical && third_person).then_some(shoulder.unwrap_or_default());
+                let controls =
+                    TurnInput::looking(0., 0.).aiming(&Life::default(), side, lean, world);
+                panel.pick_at_tick(item, ItemView::aimed(&player, controls, &ladders, world));
             } else {
                 panel.set_mode(Mode::Inventory);
                 show_nearby(&mut panel);
                 panel.check_action(item.id);
                 assert!(panel.commit_item_input(1, true, &player, world));
             }
-            let event = host.step(&sim, 1, cmd, &scene).unwrap();
+            let event = if historical {
+                host.replay_journal_v2(&sim, 1, cmd, &scene)
+            } else {
+                host.step(&sim, 1, cmd, &scene)
+            }
+            .unwrap();
             let result = event.inventory.unwrap();
             if accepted {
                 assert!(result.unwrap().picked_up);
@@ -60,6 +86,7 @@ fn aimed_release_and_host_recast_before_awarding_an_item() {
             panel
                 .advance_player(
                     PlayerTick {
+                        lean,
                         tick: 1,
                         input: Default::default(),
                         desired: cmd.stance,

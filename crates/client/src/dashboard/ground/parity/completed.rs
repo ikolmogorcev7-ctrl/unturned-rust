@@ -64,7 +64,13 @@ fn check_completed(present: bool) {
                 cmd.ground = request(GroundAction::Pick);
                 panel.pick_at_tick(
                     panel.state.ground_item(1).unwrap(),
-                    ItemView::aimed(&player, aim, false, &[], sight),
+                    ItemView::aimed(
+                        &player,
+                        TurnInput::looking(aim.x.atan2(-aim.z), aim.y.asin())
+                            .aiming(&life, None, None, sight),
+                        &[],
+                        sight,
+                    ),
                 );
             }
             9 => {
@@ -139,6 +145,7 @@ fn check_completed(present: bool) {
             (f32::from(cmd.pitch) * 0.01).to_radians(),
         );
         let step = PlayerTick {
+            lean: None,
             tick,
             input: input.movement,
             ladder: input.ladder,
@@ -273,6 +280,7 @@ fn restored_nearby_projection_preserves_the_next_pickup() {
 
 fn idle<'a>(simulator: &'a Simulator, world: &'a mut World) -> PlayerTick<'a> {
     PlayerTick {
+        lean: None,
         tick: world.tick + 1,
         input: Default::default(),
         ladder: Default::default(),

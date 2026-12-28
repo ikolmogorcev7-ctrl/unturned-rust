@@ -119,6 +119,7 @@ mod upload;
 use crate::scene::{SceneGeometry, VERTEX_BUFFER_BYTES, Vertex};
 use ash::{Entry, vk};
 // The imported_gpu test includes renderer.rs without either capture client.
+use crate::projection::CameraPose;
 #[cfg_attr(test, allow(unused_imports))]
 pub(crate) use character::CharacterMeshInput;
 pub(crate) use character::validate_player_camera;
@@ -206,7 +207,7 @@ enum CharacterInput<'frame, 'data> {
     Legacy(&'frame CharacterFrame<'data>),
     #[cfg(test)]
     Material(&'frame CharacterFrame<'data>),
-    Player(Option<&'frame CharacterFrame<'data>>, Vec3),
+    Player(Option<&'frame CharacterFrame<'data>>),
 }
 impl<'frame, 'data> CharacterInput<'frame, 'data> {
     fn profile(self) -> CharacterProfile {
@@ -221,20 +222,19 @@ impl<'frame, 'data> CharacterInput<'frame, 'data> {
             Self::Legacy(frame) => Some(frame),
             #[cfg(test)]
             Self::Material(frame) => Some(frame),
-            Self::Player(frame, _) => frame,
+            Self::Player(frame) => frame,
         }
     }
     fn camera(
         self,
-        eye: Vec3,
-        target: Vec3,
+        pose: CameraPose,
         extent: [u32; 2],
     ) -> std::result::Result<Mat4, character::CharacterError> {
         match self {
-            Self::Player(_, up) => validate_player_camera(eye, target, up, extent),
-            Self::Legacy(_) => character::validate_camera(eye, target, extent),
+            Self::Player(_) => validate_player_camera(pose, extent),
+            Self::Legacy(_) => character::validate_camera(pose, extent),
             #[cfg(test)]
-            Self::Material(_) => character::validate_camera(eye, target, extent),
+            Self::Material(_) => character::validate_camera(pose, extent),
         }
     }
 }
@@ -993,7 +993,13 @@ impl Renderer {
         if self.material.is_none() {
             return Err("Renderer has no MaterialScene".into());
         }
-        self.draw_inner(None, eye, target, capture, false, None)
+        self.draw_inner(
+            None,
+            CameraPose::observer(eye, target),
+            capture,
+            false,
+            None,
+        )
     }
 
     #[allow(dead_code)]
@@ -1390,8 +1396,7 @@ impl Renderer {
     ) -> Result<DrawOutcome> {
         self.draw_inner(
             geometry,
-            eye,
-            target,
+            CameraPose::observer(eye, target),
             capture,
             true,
             Some(CharacterInput::Legacy(frame)),
@@ -1401,19 +1406,16 @@ impl Renderer {
     pub(crate) fn draw_player_view(
         &mut self,
         geometry: &SceneGeometry,
-        eye: Vec3,
-        target: Vec3,
-        up: Vec3,
+        pose: CameraPose,
         capture: Option<&Path>,
         frame: Option<&CharacterFrame<'_>>,
     ) -> Result<DrawOutcome> {
         self.draw_inner(
             Some(geometry),
-            eye,
-            target,
+            pose,
             capture,
             true,
-            Some(CharacterInput::Player(frame, up)),
+            Some(CharacterInput::Player(frame)),
         )
     }
     #[cfg(test)]
@@ -1426,8 +1428,7 @@ impl Renderer {
     ) -> Result<DrawOutcome> {
         self.draw_inner(
             None,
-            eye,
-            target,
+            CameraPose::observer(eye, target),
             capture,
             false,
             Some(CharacterInput::Material(frame)),
@@ -1706,11 +1707,10 @@ impl Renderer {
     pub fn draw(
         &mut self,
         geometry: &SceneGeometry,
-        eye: Vec3,
-        target: Vec3,
+        pose: CameraPose,
         capture: Option<&Path>,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(Some(geometry), eye, target, capture, true, None)
+        self.draw_inner(Some(geometry), pose, capture, true, None)
     }
 
     // Test-only control: no new product CLI, environment or report contract.
@@ -1724,7 +1724,13 @@ impl Renderer {
         capture: Option<&Path>,
         enabled: bool,
     ) -> Result<DrawOutcome> {
-        self.draw_inner(Some(geometry), eye, target, capture, enabled, None)
+        self.draw_inner(
+            Some(geometry),
+            CameraPose::observer(eye, target),
+            capture,
+            enabled,
+            None,
+        )
     }
 
     #[cfg(test)]

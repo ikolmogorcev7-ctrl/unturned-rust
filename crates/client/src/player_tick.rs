@@ -8,6 +8,7 @@ impl App {
         &mut self,
         world_tick: u64,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        self.script_view()?;
         let respawned = self.inputs.take_respawn() && self.respawn_local();
         if self.args.switch_smoke {
             self.switches
@@ -100,13 +101,20 @@ impl App {
         // Querying geometry updates diagnostics, never this source cache.
         let source_was_grounded = self.source_ground.cached_grounded();
         let pre_sound_ground = self.check_sound_ground(previous, grounded);
-        let attached = self.activate_focus(controls, actions);
+        let held_lean = crate::camera::lean::for_tick(
+            self.held_lean(self.player_ticks).map(Into::into),
+            self.interaction_aim.shoulder().is_some(),
+            self.last_shoulder_press,
+            self.player_ticks + 1,
+        );
+        let attached = self.activate_focus(controls, actions, held_lean);
         if attached {
             self.audio_listener = (Vec3::from_array(self.player.position)
                 + Vec3::Y * self.player.eye_height())
             .to_array();
         }
         let input_tick = native_engine::simulation::PlayerTick {
+            lean: held_lean,
             tick: world_tick,
             input: controls.movement,
             ladder: controls.ladder,
@@ -343,7 +351,7 @@ impl App {
             },
         )?;
         self.player_ticks += 1;
-        self.tick_focus(climbing || (motion.sprinting && motion.requested_moving));
+        self.tick_focus(held_lean.filter(|_| !motion.blocks_lean()));
         self.camera_motion.record_tick(motion.position);
         Ok(())
     }

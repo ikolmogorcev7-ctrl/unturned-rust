@@ -3,6 +3,7 @@
 //! the caller; an opaque generation is evidence, never authentication here.
 #[path = "plan/held.rs"]
 mod held;
+use crate::projection::CameraPose;
 use glam::{Mat4, Vec3};
 use native_engine::rig::Affine;
 use std::{fmt, sync::Arc};
@@ -634,25 +635,17 @@ pub(crate) fn validate_view_projection(view_projection: &Mat4) -> Result<(), Cha
     }
 }
 /// Preserve the original observer and material projection.
-pub(crate) fn validate_camera(
-    eye: Vec3,
-    target: Vec3,
-    extent: [u32; 2],
-) -> Result<Mat4, CharacterError> {
-    checked_camera(eye, target, Vec3::Y, extent, 65_f32.to_radians(), 0.05)
+pub(crate) fn validate_camera(pose: CameraPose, extent: [u32; 2]) -> Result<Mat4, CharacterError> {
+    checked_camera(pose, extent, 65_f32.to_radians(), 0.05)
 }
 
 /// Both player perspectives use the same vertical field of view and depth range.
 pub(crate) fn validate_player_camera(
-    eye: Vec3,
-    target: Vec3,
-    up: Vec3,
+    pose: CameraPose,
     extent: [u32; 2],
 ) -> Result<Mat4, CharacterError> {
     checked_camera(
-        eye,
-        target,
-        up,
+        pose,
         extent,
         super::super::PLAYER_FOV.to_radians(),
         crate::projection::player_near(extent, super::super::PLAYER_FOV)
@@ -661,9 +654,7 @@ pub(crate) fn validate_player_camera(
 }
 
 fn checked_camera(
-    eye: Vec3,
-    target: Vec3,
-    up: Vec3,
+    pose: CameraPose,
     extent: [u32; 2],
     vertical_fov: f32,
     near: f32,
@@ -671,10 +662,14 @@ fn checked_camera(
     if extent.contains(&0) {
         return Err(CharacterError::Camera("zero extent"));
     }
-    if !eye.is_finite() || !target.is_finite() {
+    let CameraPose {
+        eye,
+        forward: direction,
+        up,
+    } = pose;
+    if !eye.is_finite() || !direction.is_finite() {
         return Err(CharacterError::Camera("nonfinite eye/target"));
     }
-    let direction = target - eye;
     let length = direction.length_squared();
     if !length.is_finite() || length <= 0. {
         return Err(CharacterError::Camera("degenerate eye/target direction"));
@@ -693,7 +688,7 @@ fn checked_camera(
         extent[0] as f32 / extent[1] as f32,
         near,
         300.,
-    ) * Mat4::look_at_rh(eye, target, up);
+    ) * pose.view();
     validate_view_projection(&view_projection)?;
     Ok(view_projection)
 }

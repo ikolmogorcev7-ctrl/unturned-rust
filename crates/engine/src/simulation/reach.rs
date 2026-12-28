@@ -62,15 +62,18 @@ impl Reach<'_> {
     }
 
     pub fn entry(&self, player: &Player, view: InteractionRay) -> Option<Entry> {
-        self.approach(player, self.hover(player, view)?)
+        self.approach(
+            player,
+            self.hover(player, view)?,
+            InteractionRay::eyes(player),
+        )
     }
 
-    pub fn approach(&self, player: &Player, focus: LadderHit) -> Option<Entry> {
+    pub fn approach(&self, player: &Player, focus: LadderHit, eye: Vec3) -> Option<Entry> {
         if !player.stance().can_enter_ladder() {
             return None;
         }
         let point = Vec3::from_array(focus.point);
-        let eye = InteractionRay::eyes(player);
         let hit = target_ladder(
             self.ladders,
             eye.to_array(),
@@ -121,22 +124,24 @@ impl Reach<'_> {
         })
     }
 
-    pub fn activate<'a>(
+    pub fn activate<'a, I: Iterator<Item = &'a crate::ground::Body>>(
         &self,
         player: &mut Player,
-        view: InteractionRay,
+        controls: super::AimInput<'_>,
         index: usize,
-        forward: f32,
-        drops: impl Iterator<Item = &'a crate::ground::Body>,
+        candidates: impl FnOnce(Vec3) -> I,
     ) -> Option<f32> {
-        // Recast at activation, including items that arrived after hover.
-        let RayTarget::Ladder(hit) = self.target(player, view, drops)? else {
+        // Derive both eyes from this player, then sample the current scene.
+        let sight = controls.sight(player);
+        let forward = controls.forward();
+        let drops = candidates(sight.view.eye);
+        let RayTarget::Ladder(hit) = self.target(player, sight.view, drops)? else {
             return None;
         };
         if hit.ladder_index != index {
             return None;
         }
-        let entry = self.approach(player, hit)?;
+        let entry = self.approach(player, hit, sight.personal.eye)?;
         if entry.index != index {
             return None;
         }

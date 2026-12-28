@@ -189,15 +189,22 @@ fn close_wall_preserves_shoulder_commands_and_respects_manual_first_person() {
             assert!(v.show_body && v.constrained && v.distance > 0. && v.distance < 0.4);
             clearance(v, &wall[0]);
         }
+        assert!(camera.left_shoulder());
         camera.press(KeyCode::KeyH);
+        // PlayerAnimator.cs:1321–1359 records E in first person too.
+        // The hidden shoulder changes without returning to third person.
         camera.press(KeyCode::KeyE);
+        assert!(!camera.left_shoulder());
         for i in 1..=hz {
             let feet = Vec3::new(1., 0., -0.60 - 3. * i as f32 / hz as f32);
             let v = camera.update(Frame {
                 obstacles: &wall,
                 ..frame(hz, feet, PlayerStance::Stand)
             });
-            assert!(!v.show_body && !v.constrained && v.shoulder < -0.99);
+            assert!(!v.show_body && !v.constrained);
+            if i == hz {
+                assert!(v.shoulder > 0.99);
+            }
             assert_eq!(v.eye, feet + Vec3::Y * 1.75);
         }
         camera.press(KeyCode::KeyH);
@@ -208,7 +215,7 @@ fn close_wall_preserves_shoulder_commands_and_respects_manual_first_person() {
             returns += usize::from(v.show_body != shown);
             shown = v.show_body;
             if i == hz {
-                check_return(v, -1.);
+                check_return(v, 1.);
             }
         }
         assert_eq!(returns, 1);

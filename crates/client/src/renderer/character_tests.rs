@@ -1,8 +1,8 @@
 //! CPU-only CHARACTER_DRAW_V1 input, ownership and preflight checks.
 use super::character::{
     CharacterError, CharacterHandle, CharacterMeshInput, CharacterPlan, CharacterPlanBytes,
-    validate_camera,
 };
+use crate::projection::CameraPose;
 use glam::{Mat4, Vec3};
 use native_engine::rig::Affine;
 use std::sync::Arc;
@@ -507,8 +507,10 @@ fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
     assert!((near - 0.077027).abs() < 0.000002);
     let player = Mat4::perspective_rh(100_f32.to_radians(), aspect, near, 300.);
     for visible in [true, false, true] {
-        let input = CharacterInput::Player(visible.then_some(&frame), Vec3::Y);
-        let vp = input.camera(eye, target, extent).unwrap();
+        let input = CharacterInput::Player(visible.then_some(&frame));
+        let vp = input
+            .camera(CameraPose::observer(eye, target), extent)
+            .unwrap();
         assert_eq!(vp, player);
         assert_eq!(input.frame().is_some(), visible);
         if let Some(frame) = input.frame() {
@@ -522,8 +524,8 @@ fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
     assert!(player.project_point3(target * near).z.abs() < 1e-6);
     assert!((player.project_point3(target * 300.).z - 1.).abs() < 1e-6);
     assert!(
-        CharacterInput::Player(None, Vec3::Y)
-            .camera(eye, eye, extent)
+        CharacterInput::Player(None)
+            .camera(CameraPose::observer(eye, eye), extent)
             .is_err()
     );
 
@@ -532,12 +534,20 @@ fn player_view_keeps_the_same_ultrawide_projection_when_hiding_the_character() {
         CharacterInput::Legacy(&frame),
         CharacterInput::Material(&frame),
     ] {
-        assert_eq!(input.camera(eye, target, extent).unwrap(), original);
+        assert_eq!(
+            input
+                .camera(CameraPose::observer(eye, target), extent)
+                .unwrap(),
+            original
+        );
     }
 }
 
 #[test]
 fn character_camera_reuses_renderer_policy_and_rejects_invalid_inputs() {
+    let validate_camera = |eye, target, extent| {
+        super::character::validate_camera(CameraPose::observer(eye, target), extent)
+    };
     let eye = Vec3::new(1., 2., 3.);
     let target = Vec3::new(-1., 0.25, 0.);
     let extent = [195, 101];

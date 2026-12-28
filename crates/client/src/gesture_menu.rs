@@ -364,6 +364,7 @@ mod tests {
             .sample(&mut jump, &mut stance, &player, tick);
             let result = Session::advance_player(
                 PlayerTick {
+                    lean: None,
                     tick,
                     input: input.movement,
                     ladder: input.ladder,

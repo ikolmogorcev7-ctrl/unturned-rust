@@ -216,7 +216,7 @@ impl Life {
 
     /// Run once before resolving native movement. 1/60 s is exactly 5/24
     /// of PlayerInput.RATE. Frame zero starts at spawn. Never round to 5 ticks.
-    pub fn begin_tick(&mut self, mut input: PlayerInput, environment: Environment) -> PlayerInput {
+    pub fn begin_tick(&mut self, input: PlayerInput, environment: Environment) -> PlayerInput {
         if self.alive() {
             self.phase += NATIVE_STEP;
             if self.phase >= INPUT_STEP {
@@ -225,6 +225,10 @@ impl Life {
                 self.simulate(environment);
             }
         }
+        self.allowed_input(input)
+    }
+
+    pub(crate) fn allowed_input(&self, mut input: PlayerInput) -> PlayerInput {
         if !self.alive() {
             return PlayerInput::default();
         }

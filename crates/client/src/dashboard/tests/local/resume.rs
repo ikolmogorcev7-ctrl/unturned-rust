@@ -199,6 +199,7 @@ fn local_reselect_during_release_matches_reopened_draw_and_the_same_click() {
             }
             p.commit_item_input(tick, life.alive(), &player, Default::default());
             let input = PlayerTick {
+                lean: None,
                 tick,
                 input: Default::default(),
                 ladder: Default::default(),

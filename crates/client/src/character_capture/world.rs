@@ -169,7 +169,6 @@ pub(crate) struct Preview {
     lean_blocked: bool,
     look: Option<crate::look_pose::LookState>,
     view: Option<View>,
-    last_script: Option<u64>,
     hidden_attempts: u64,
     hidden_frames: u64,
     constrained_frames: u64,
@@ -579,7 +578,6 @@ impl Preview {
             lean_blocked: false,
             look: None,
             view: None,
-            last_script: None,
             hidden_attempts: 0,
             hidden_frames: 0,
             constrained_frames: 0,
@@ -713,8 +711,7 @@ impl Preview {
         wish: [f32; 2],
         yaw: f32,
     ) -> Result<()> {
-        self.lean_blocked = motion.mode == native_engine::player::MotionMode::Climb
-            || (motion.sprinting && motion.requested_moving);
+        self.lean_blocked = motion.blocks_lean();
         let (hand_motion, hand_wish) = if let Some(g) = &mut self.controls {
             let input = g.layer.hand_motion(*motion, wish, ticks);
             g.layer.resolve(&input.0, ticks)?;
@@ -764,27 +761,10 @@ impl Preview {
         self.view
     }
 
-    pub(crate) fn update_camera(
-        &mut self,
-        frame: Frame<'_>,
-        script: Option<u64>,
-        lean: Option<Side>,
-    ) -> Result<()> {
+    pub(crate) fn update_camera(&mut self, frame: Frame<'_>, lean: Option<Side>) -> Result<()> {
         let Some(camera) = &mut self.follow else {
             return Ok(());
         };
-        if let Some(i) = script {
-            if self.last_script == Some(i) {
-                return Ok(());
-            }
-            self.last_script = Some(i);
-            match i {
-                4 => camera.press(KeyCode::KeyQ),
-                18 => camera.press(KeyCode::KeyE),
-                26 | 34 => camera.press(KeyCode::KeyH),
-                _ => {}
-            }
-        }
         if let Some(vm) = &mut self.viewmodel {
             vm.update_camera(frame.pitch, frame.yaw, frame.dt);
         }
@@ -919,12 +899,7 @@ impl Preview {
             let clip_from_mesh = if let Some((projection, _)) = hands {
                 projection
             } else {
-                let clip = crate::renderer::validate_player_camera(
-                    view.eye,
-                    view.target,
-                    view.up,
-                    extent,
-                )?;
+                let clip = crate::renderer::validate_player_camera(view.pose(), extent)?;
                 clip * glam::Mat4::from_cols_array(&worlds[0].to_cols())
             };
             let pages = o.gear.page_poses(&self.mesh, first, clip_from_mesh)?;
@@ -984,9 +959,7 @@ impl Preview {
             self.hidden_attempts += u64::from(!visible);
             let result = renderer.draw_player_view(
                 geometry,
-                view.eye,
-                view.target,
-                view.up,
+                view.pose(),
                 capture,
                 visible.then_some(&frame),
             )?;
@@ -1068,7 +1041,7 @@ impl Preview {
         if let Some(view) = self.view {
             report["player_view"] = json!({"body_visible":view.show_body,
                 "look_pitch_degrees":self.look.map(|s|s.pitch_degrees()),
-                "up":view.up.to_array(),"lean_degrees":view.lean_radians.to_degrees(),
+                "forward":view.direction.to_array(),"up":view.up.to_array(),"lean_degrees":view.lean_radians.to_degrees(),
                 "viewmodel_frames":self.viewmodel_frames, "viewmodel_indices":self.viewmodel.as_ref().map(|vm|vm.indices),"distance":view.distance,
                 "shoulder":view.shoulder,"constrained":view.constrained,"constrained_frames":self.constrained_frames,
                 "hidden_frames":self.hidden_frames,"vertical_fov_degrees":crate::renderer::PLAYER_FOV,"near":crate::projection::player_near(extent, crate::renderer::PLAYER_FOV)});

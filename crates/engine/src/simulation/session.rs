@@ -35,6 +35,12 @@ pub struct Command {
     pub pitch: i16,
     #[serde(skip_serializing_if = "is_false")]
     pub third_person: bool,
+    /// Omitted in first person. Live third person starts on the right.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shoulder: Option<crate::camera::Shoulder>,
+    /// Current held side. Both keys down are resolved as no lean.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lean: Option<crate::camera::Shoulder>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ladder_target: Option<u16>,
     pub stance: PlayerStance,
@@ -72,6 +78,7 @@ impl Command {
                 && self.inventory.is_none()
                 && self.control.is_none()
                 && self.slot.is_none()))
+            && (self.third_person || self.shoulder.is_none())
             && self.axes.into_iter().all(|v| v.unsigned_abs() <= 1000)
             && self.yaw.unsigned_abs() <= 18000
             && self.pitch.unsigned_abs() <= 9000
@@ -166,6 +173,7 @@ enum Driver<'a> {
     Single,
     Group(&'a mut roster::Batch),
     JournalV1,
+    JournalV2,
 }
 
 pub struct Session {
@@ -383,6 +391,18 @@ impl Session {
     ) -> Result<Events, Reject> {
         self.turn(sim, tick, command, scene, Driver::JournalV1)
     }
+    /// Schema 2 applied the current pitch limits but cast from the eyes
+    /// in both perspectives. Only the authenticated old prefix uses it.
+    pub fn replay_journal_v2(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        command: Command,
+        scene: &Scene<'_>,
+    ) -> Result<Events, Reject> {
+        self.turn(sim, tick, command, scene, Driver::JournalV2)
+    }
+
     fn turn(
         &mut self,
         sim: &Simulator,
@@ -414,12 +434,18 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
+        let from_eyes = matches!(driver, Driver::JournalV1 | Driver::JournalV2);
+        if from_eyes && (command.shoulder.is_some() || command.lean.is_some()) {
+            return Err(Reject::InvalidData);
+        }
         let (input, batch) = match driver {
             Driver::JournalV1 => (
                 command.decode([-std::f32::consts::FRAC_PI_2, std::f32::consts::FRAC_PI_2]),
                 None,
             ),
-            Driver::Single => (command.input(&self.player, &self.gestures), None),
+            Driver::Single | Driver::JournalV2 => {
+                (command.input(&self.player, &self.gestures), None)
+            }
             Driver::Group(group) => (command.input(&self.player, &self.gestures), Some(group)),
         };
         let movement_query = scene.regions.map(|w| w.query(crate::regions::Mask::PLAYER));
@@ -435,6 +461,30 @@ impl Session {
                 Some(&mut self.actor),
             )?;
         let sight = scene.geometry(&self.world, aim_query.as_ref());
+        // Build the camera only on a targeted request. Neither a keyboard
+        // move nor a Nearby projection needs a sphere sweep for the boom.
+        let targeted = command.ladder_target.is_some()
+            || command
+                .ground
+                .is_some_and(|r| r.action == crate::ground::GroundAction::Pick);
+        let lens = scene
+            .regions
+            .filter(|_| targeted && !from_eyes)
+            .map(|w| w.query(crate::regions::Mask::CAMERA));
+        let side = command
+            .third_person
+            .then_some(command.shoulder.unwrap_or_default());
+        let controls = input.aiming(
+            &self.life,
+            side,
+            command.lean,
+            scene.geometry(&self.world, lens.as_ref()),
+        );
+        let controls = if from_eyes {
+            controls.recorded(command.third_person)
+        } else {
+            controls
+        };
         let ground_revision = self.actor.ground_revision();
         let mut binding = None;
         let mut inventory = None;
@@ -480,13 +530,11 @@ impl Session {
                         self.loose.enabled.then_some(&mut self.loose.bodies),
                         ItemCommand::Ground(
                             intent,
-                            Some(ItemView::aimed(
-                                &self.player,
-                                input.direction,
-                                command.third_person,
-                                scene.ladders,
-                                sight,
-                            )),
+                            Some(if intent.action == crate::ground::GroundAction::Pick {
+                                ItemView::aimed(&self.player, controls, scene.ladders, sight)
+                            } else {
+                                ItemView::nearby(&self.player, sight)
+                            }),
                         ),
                     );
                     pickup = event.pickup;
@@ -527,10 +575,9 @@ impl Session {
                 boxes: world.boxes,
             };
             actions.can_interact()
-                && input
+                && controls
                     .enter_ladder(
                         &mut self.player,
-                        command.third_person,
                         index.into(),
                         &reach,
                         self.loose.enabled.then_some(&self.loose.bodies),
@@ -548,6 +595,7 @@ impl Session {
         });
         let done = Self::advance_seat(
             super::PlayerTick {
+                lean: command.lean,
                 tick,
                 input: input.movement,
                 ladder: input.ladder,

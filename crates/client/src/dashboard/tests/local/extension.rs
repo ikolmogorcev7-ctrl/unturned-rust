@@ -63,6 +63,7 @@ fn local_extended_definition_is_preserved_through_drop_and_pickup() {
             matches!(tick, 1 | 2 | 90)
         );
         let input = PlayerTick {
+            lean: None,
             tick,
             input: Default::default(),
             ladder: Default::default(),

@@ -37,7 +37,8 @@ impl InteractionRay {
             .or_else(|| ladder.map(RayTarget::Ladder))
     }
 
-    /// Camera interpolation and third-person camera offsets are visual only.
+    /// Original eyes-only ray. Used by old recorded commands, which did
+    /// not identify a shoulder. Current aimed actions use TurnInput::sight.
     pub fn from_player(player: &crate::Player, direction: Vec3, third_person: bool) -> Self {
         Self {
             eye: Self::eyes(player),

@@ -47,7 +47,9 @@ impl Binding {
 
 #[cfg(test)]
 mod busy;
+mod camera_input;
 mod items;
+pub(crate) use camera_input::CameraInput;
 use items::Candidate;
 use native_engine::inventory::Item;
 mod prompt;
@@ -137,6 +139,16 @@ impl Interaction {
         self.sampled
             .is_none_or(|t| now.saturating_sub(t) > Duration::from_millis(100))
     }
+    /// Only a ladder needs the personal eye between 100 ms samples.
+    /// A cached item is resolved by ID until the next sample or release.
+    fn sample_sight(
+        &self,
+        sample: bool,
+        inventory: bool,
+        cast: impl FnOnce() -> native_engine::camera::Sight,
+    ) -> Option<native_engine::camera::Sight> {
+        (sample || (!inventory && matches!(self.hovered, Some(Candidate::Ladder(_))))).then(cast)
+    }
     pub fn cancel(&mut self) {
         *self = Self {
             suspended: self.suspended,
@@ -153,13 +165,18 @@ struct Scene<'a> {
 }
 use native_engine::{
     ground::InteractionRay,
-    simulation::{
-        TurnActions, TurnInput,
-        reach::{Entry, Reach},
-    },
+    simulation::{TurnActions, TurnInput, reach::Reach},
 };
 const RAY_RADIUS: f64 = 0.00001;
 impl Scene<'_> {
+    fn geometry(&self) -> native_engine::ground::DropWorld<'_> {
+        native_engine::ground::DropWorld {
+            boxes: self.boxes,
+            terrain: Some(self.terrain),
+            triangles: Some(self.triangles),
+        }
+    }
+
     fn reach(&self) -> Reach<'_> {
         Reach {
             sight: self.boxes,
@@ -203,31 +220,101 @@ impl Scene<'_> {
     }
 
     #[cfg(test)]
-    fn entry(&self, player: &Player, view: InteractionRay) -> Option<Entry> {
+    fn entry(
+        &self,
+        player: &Player,
+        view: InteractionRay,
+    ) -> Option<native_engine::simulation::reach::Entry> {
         self.reach().entry(player, view)
-    }
-    fn approach(&self, player: &Player, focus: LadderHit) -> Option<Entry> {
-        self.reach().approach(player, focus)
     }
     #[cfg(test)]
     fn activate(&self, player: &mut Player, focus: Focus, forward: f32) -> Option<f32> {
-        self.reach()
-            .activate(player, focus.view, focus.index, forward, std::iter::empty())
+        // These synthetic observer rays exercise hover independently.
+        // Releasing the key must still go through the player's own controls.
+        let dir = focus.view.direction;
+        TurnInput::from_axes(
+            dir.x.atan2(-dir.z),
+            dir.y.asin(),
+            [0., forward],
+            false,
+            false,
+        )
+        .aiming(&Default::default(), None, None, self.geometry())
+        .enter_ladder(player, focus.index, &self.reach(), None)
     }
 }
 
 impl App {
+    /// The release boundary is expressed in completed ticks *before*
+    /// this command. A skipped picture cannot prolong a lean.
+    pub(crate) fn held_lean(&self, before: u64) -> Option<crate::camera::lean::Side> {
+        self.interaction_aim.follow()?;
+        if self.menu.is_open() || self.dashboard.open() || self.interaction.suspended {
+            None
+        } else if self.args.player_smoke {
+            self.args
+                .lean_smoke
+                .filter(|_| self.args.lean_release_at.is_none_or(|t| before < t))
+        } else {
+            self.args.lean_keys.held(&self.keys)
+        }
+    }
+
+    pub(crate) fn choose_shoulder(&mut self, side: crate::camera::lean::Side, at: Duration) {
+        let CameraInput::Player(aim) = &mut self.interaction_aim else {
+            return;
+        };
+        self.last_shoulder_press = Some(at);
+        aim.choose_side(side);
+        if let Some(preview) = &mut self.preview {
+            preview.select_shoulder(side);
+        }
+    }
+
+    pub(crate) fn view_key(&mut self, key: KeyCode) -> Result<(), Box<dyn std::error::Error>> {
+        if key == KeyCode::KeyH
+            && let CameraInput::Player(aim) = &mut self.interaction_aim
+        {
+            aim.press(key);
+        }
+        if let Some(preview) = &mut self.preview {
+            preview.press(key, self.player_ticks)?;
+        }
+        Ok(())
+    }
+
+    pub(crate) fn script_view(&mut self) -> Result<(), Box<dyn std::error::Error>> {
+        use crate::camera::lean::Side;
+        let at = native_engine::simulation::clock::deadline(self.player_ticks);
+        match self.player_ticks {
+            0 => {
+                if let Some(side) = self.args.lean_smoke {
+                    self.choose_shoulder(side, at)
+                }
+            }
+            4 if self.args.view_smoke => self.choose_shoulder(Side::Left, at),
+            18 if self.args.view_smoke => self.choose_shoulder(Side::Right, at),
+            26 | 34 if self.args.view_smoke => self.view_key(KeyCode::KeyH)?,
+            _ => {}
+        }
+        Ok(())
+    }
+
     fn interaction_enabled(&self) -> bool {
         // A held pose is not an equipment lock. The change to Climb
         // ends Surrender and T-Pose through HeldActions::resolve.
-        !self.menu.is_open() && !self.dashboard.open() && !self.interaction.suspended
+        self.interaction_aim.can_focus()
+            && !self.menu.is_open()
+            && !self.dashboard.open()
+            && !self.interaction.suspended
     }
 
     /// Sample only the confirmed aim. A resize, a skipped redraw, or an
     /// interpolated view cannot grant or suppress an interaction.
-    pub(crate) fn tick_focus(&mut self, _blocked_lean: bool) {
+    pub(crate) fn tick_focus(&mut self, held: Option<native_engine::camera::Shoulder>) {
         let inventory = self.dashboard.inventory_open();
         if !self.life.alive()
+            || !self.interaction_aim.can_focus()
             || self.interaction.suspended
             || (self.dashboard.open() && !inventory)
             || self.menu.is_open()
@@ -245,13 +332,19 @@ impl App {
             terrain,
             triangles,
         };
-        let view = InteractionRay::from_player(
-            &self.player,
-            self.look().forward(),
-            self.interaction_aim.third_person(),
-        );
         let now = native_engine::simulation::clock::deadline(self.player_ticks);
-        if self.interaction.sample_due(now) {
+        let sample = self.interaction.sample_due(now);
+        let sight = self.interaction.sample_sight(sample, inventory, || {
+            let look = self.look();
+            TurnInput::looking(look.yaw, look.pitch).sight(
+                &self.player,
+                &self.life,
+                self.interaction_aim.shoulder(),
+                held,
+                scene.geometry(),
+            )
+        });
+        if let Some(view) = sight.filter(|_| sample).map(|s| s.view) {
             self.interaction.hovered =
                 scene.select(&self.player, view, self.dashboard.candidates(view.eye));
             self.interaction.sampled = Some(now);
@@ -261,9 +354,12 @@ impl App {
             .hovered
             .and_then(|candidate| match candidate {
                 Candidate::Ladder(_) if inventory => None,
-                Candidate::Ladder(h) => {
-                    Some(Choice::Ladder(scene.approach(&self.player, h.hit)?.index))
-                }
+                Candidate::Ladder(h) => Some(Choice::Ladder(
+                    scene
+                        .reach()
+                        .approach(&self.player, h.hit, sight?.personal.eye)?
+                        .index,
+                )),
                 Candidate::Item { id } => Some(Choice::Item {
                     item: self.dashboard.ground_item(id)?,
                 }),
@@ -291,7 +387,12 @@ impl App {
         }
     }
 
-    pub(crate) fn activate_focus(&mut self, input: TurnInput, actions: TurnActions) -> bool {
+    pub(crate) fn activate_focus(
+        &mut self,
+        input: TurnInput,
+        actions: TurnActions,
+        held: Option<native_engine::camera::Shoulder>,
+    ) -> bool {
         let enabled = self.interaction_enabled();
         let Some(focus) = self.interaction.take_at_tick(enabled, actions) else {
             return false;
@@ -305,8 +406,12 @@ impl App {
             terrain,
             triangles,
         };
-        let direction = input.direction;
-        let third = self.interaction_aim.third_person();
+        let controls = input.aiming(
+            &self.life,
+            self.interaction_aim.shoulder(),
+            held,
+            scene.geometry(),
+        );
         let index = match focus {
             Choice::Ladder(index) => index,
             Choice::Item { item, .. } => {
@@ -317,22 +422,16 @@ impl App {
                     item,
                     native_engine::simulation::ItemView::aimed(
                         &self.player,
-                        direction,
-                        third,
+                        controls,
                         scene.ladders,
-                        native_engine::ground::DropWorld {
-                            boxes: scene.boxes,
-                            terrain: Some(terrain),
-                            triangles: Some(triangles),
-                        },
+                        scene.geometry(),
                     ),
                 );
                 return false;
             }
         };
-        let Some(yaw) = input.enter_ladder(
+        let Some(yaw) = controls.enter_ladder(
             &mut self.player,
-            third,
             index,
             &scene.reach(),
             self.dashboard.item_session(),
@@ -368,6 +467,7 @@ mod tests {
     fn visual(eye: Vec3, dir: Vec3, third: bool) -> View {
         View {
             eye,
+            direction: dir,
             target: eye + dir,
             show_body: third,
             up: Vec3::Y,
@@ -377,6 +477,37 @@ mod tests {
             shoulder: 1.,
         }
     }
+    #[test]
+    fn a_hint_on_a_nearly_vertical_ray_stays_centred_far_from_the_origin() {
+        for x in [-3000., 0., 3000.] {
+            for pitch in [-1.569_f32, 1.569] {
+                for degrees in [3.8_f32, 4.] {
+                    let yaw = degrees.to_radians();
+                    let eye = Vec3::new(x, 1.75, x);
+                    let forward = Vec3::new(
+                        yaw.sin() * pitch.cos(),
+                        pitch.sin(),
+                        -yaw.cos() * pitch.cos(),
+                    );
+                    let camera = visual(eye, forward, false);
+                    let hint = Hint::project(
+                        Binding::F.climb_label(),
+                        eye + forward * 2.5,
+                        camera,
+                        [1920, 1080],
+                    )
+                    .unwrap();
+                    for (actual, expected) in hint.center_px.into_iter().zip([960., 540.]) {
+                        assert!(
+                            (actual - expected).abs() < 0.25,
+                            "{x} {pitch} {yaw} {actual} vs {expected}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
     #[test]
     fn prompt_follows_world_center_on_every_frame_with_both_cameras() {
         let center = Vec3::new(0., 2., 0.);

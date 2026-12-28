@@ -90,6 +90,12 @@ pub struct MotionState {
     pub grounded: bool,
 }
 
+impl MotionState {
+    pub fn blocks_lean(self) -> bool {
+        self.mode == MotionMode::Climb || (self.sprinting && self.requested_moving)
+    }
+}
+
 impl Player {
     /// Sample after resolving stance and movement, using the same tick's command.
     pub fn motion_state(&self, input: PlayerInput) -> MotionState {

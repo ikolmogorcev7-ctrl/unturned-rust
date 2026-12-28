@@ -2,7 +2,12 @@
 //! Device bindings and wire units have already been decoded by the caller.
 use super::{ItemSession, reach::Reach};
 use crate::{
-    Player, PlayerInput, ground::InteractionRay, inventory::actor::Actor, ladder::LadderInput,
+    Player, PlayerInput,
+    camera::{self, Shoulder, Sight},
+    ground::{DropWorld, InteractionRay},
+    inventory::actor::Actor,
+    ladder::LadderInput,
+    life::Life,
 };
 use glam::Vec3;
 
@@ -12,6 +17,7 @@ pub struct TurnInput {
     pub ladder: LadderInput,
     pub direction: Vec3,
     pub yaw: f32,
+    pub pitch: f32,
 }
 
 impl TurnInput {
@@ -60,7 +66,117 @@ impl TurnInput {
             },
             direction: Vec3::new(s * horizontal, up, -c * horizontal),
             yaw,
+            pitch,
         }
+    }
+
+    /// Input suitable for recasting against whichever player is executing
+    /// the request. A cached camera origin cannot be supplied by a caller.
+    pub fn aiming<'a>(
+        self,
+        life: &Life,
+        shoulder: Option<Shoulder>,
+        held: Option<Shoulder>,
+        camera: DropWorld<'a>,
+    ) -> AimInput<'a> {
+        AimInput {
+            input: Self {
+                movement: life.allowed_input(self.movement),
+                ..self
+            },
+            shoulder,
+            held,
+            camera,
+            historical: None,
+        }
+    }
+
+    /// Read-only sampling for a settled on-foot view.
+    pub fn sight(
+        self,
+        player: &Player,
+        life: &Life,
+        shoulder: Option<Shoulder>,
+        held: Option<Shoulder>,
+        camera: DropWorld<'_>,
+    ) -> Sight {
+        self.aiming(life, shoulder, held, camera).sight(player)
+    }
+}
+
+/// A direction and controls, without an origin. Only the journal can
+/// enable the former eyes-only behaviour. The camera and target masks
+/// are independent in regional scenes.
+#[derive(Clone, Copy)]
+pub struct AimInput<'a> {
+    input: TurnInput,
+    shoulder: Option<Shoulder>,
+    held: Option<Shoulder>,
+    camera: DropWorld<'a>,
+    historical: Option<bool>,
+}
+
+impl AimInput<'_> {
+    pub(super) fn recorded(mut self, third_person: bool) -> Self {
+        self.historical = Some(third_person);
+        self
+    }
+
+    pub(super) fn forward(self) -> f32 {
+        self.input.ladder.forward
+    }
+
+    fn first(self, player: &Player) -> Sight {
+        let held = self
+            .held
+            .filter(|_| !player.motion_state(self.input.movement).blocks_lean());
+        let yaw = self.input.yaw;
+        camera::first_person(
+            player,
+            self.input.direction,
+            Vec3::new(yaw.cos(), 0., yaw.sin()),
+            held,
+            self.camera,
+        )
+    }
+
+    fn third(self, player: &Player, side: Shoulder) -> InteractionRay {
+        let origin =
+            Vec3::from_array(player.position) + Vec3::Y * camera::pivot_height(player.stance());
+        let boom = camera::Boom::new(self.input.yaw, self.input.pitch, side.side());
+        let free = camera::safe_distance(
+            origin,
+            boom.direction,
+            camera::BOOM_LENGTH,
+            self.camera.boxes,
+            self.camera.triangles,
+            self.camera.terrain,
+        );
+        InteractionRay {
+            eye: origin + boom.direction * free,
+            direction: boom.look,
+            third_person: true,
+        }
+    }
+
+    /// An aimed pickup in third person does not need a personal aim sweep.
+    pub(super) fn view(self, player: &Player) -> InteractionRay {
+        if let (None, Some(side)) = (self.historical, self.shoulder) {
+            self.third(player, side)
+        } else {
+            self.sight(player).view
+        }
+    }
+
+    pub fn sight(self, player: &Player) -> Sight {
+        if let Some(third) = self.historical {
+            return Sight::from_eyes(player, self.input.direction, third);
+        }
+        let mut first = self.first(player);
+        if let Some(side) = self.shoulder {
+            first.view = self.third(player, side);
+        }
+        first
     }
 
     /// The saved target supplies only an index. Both drivers recast from
@@ -68,14 +184,13 @@ impl TurnInput {
     pub fn enter_ladder(
         self,
         player: &mut Player,
-        third_person: bool,
         index: usize,
         reach: &Reach<'_>,
         items: Option<&ItemSession>,
     ) -> Option<f32> {
-        let view = InteractionRay::from_player(player, self.direction, third_person);
-        let candidates = items.into_iter().flat_map(|g| g.candidates(view.eye));
-        reach.activate(player, view, index, self.ladder.forward, candidates)
+        reach.activate(player, self, index, |eye| {
+            items.into_iter().flat_map(move |g| g.candidates(eye))
+        })
     }
 }
 

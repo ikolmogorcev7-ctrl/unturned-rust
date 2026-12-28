@@ -58,9 +58,7 @@ impl Target {
 
 impl Hint {
     pub fn project(label: Label, center: Vec3, camera: View, size: [u32; 2]) -> Option<Self> {
-        let vp =
-            crate::renderer::validate_player_camera(camera.eye, camera.target, camera.up, size)
-                .ok()?;
+        let vp = crate::renderer::validate_player_camera(camera.pose(), size).ok()?;
         let clip = vp * center.extend(1.);
         if !clip.is_finite() || clip.w <= 0. || clip.z < 0. || clip.z > clip.w {
             return None;

@@ -1,6 +1,41 @@
 //! Shared clearance budget for the player camera and its projection.
-pub(crate) const EYE_CONTACT_MARGIN: f64 = 0.0001;
-pub(crate) const EYE_SWEEP_RADIUS: f64 = 0.25;
+use glam::{Mat4, Vec3};
+
+/// Keep a player's direction relative all the way to the view matrix.
+/// Adding a metre to a distant eye and subtracting it again destroys
+/// small horizontal components at steep pitch.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct CameraPose {
+    pub eye: Vec3,
+    pub forward: Vec3,
+    pub up: Vec3,
+}
+
+impl CameraPose {
+    /// The fixed observer takes a genuine world-space target.
+    pub fn observer(eye: Vec3, target: Vec3) -> Self {
+        Self {
+            eye,
+            forward: target - eye,
+            up: Vec3::Y,
+        }
+    }
+
+    pub fn view(self) -> Mat4 {
+        Mat4::look_to_rh(self.eye, self.forward.normalize(), self.up)
+    }
+
+    pub fn scene(self, extent: [u32; 2]) -> Mat4 {
+        Mat4::perspective_rh(
+            65_f32.to_radians(),
+            extent[0] as f32 / extent[1] as f32,
+            0.05,
+            300.,
+        ) * self.view()
+    }
+}
+
+pub(crate) use native_engine::camera::{EYE_CONTACT_MARGIN, EYE_SWEEP_RADIUS};
 /// Bound the entire near rectangle by the eye sweep's inscribed sphere.
 /// Rotating the view cannot change the distance from the eye to a corner.
 /// This does not resolve an initial overlap or move the audio listener.

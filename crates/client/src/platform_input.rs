@@ -297,19 +297,10 @@ impl App {
                             event_time,
                         );
                         if pressed {
-                            let aim = &mut self.interaction_aim;
                             if let Some(side) = self.args.lean_keys.side(key) {
-                                aim.choose_side(side);
+                                self.choose_shoulder(side, event_time);
                             }
-                            if key == KeyCode::KeyH {
-                                aim.press(key);
-                            }
-                        }
-                        if pressed && let Some(preview) = &mut self.preview {
-                            if let Some(side) = self.args.lean_keys.side(key) {
-                                preview.select_shoulder(side);
-                            }
-                            if let Err(error) = preview.press(key, self.player_ticks) {
+                            if let Err(error) = self.view_key(key) {
                                 self.fail(event_loop, error);
                                 return;
                             }

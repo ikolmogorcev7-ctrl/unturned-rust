@@ -74,7 +74,6 @@ fn exercise(dir: &Path, backend: &str) {
                             terrain: None,
                         },
                         None,
-                        None,
                     )
                     .unwrap();
                 assert_eq!(preview.current_view().unwrap().show_body, view == 0);

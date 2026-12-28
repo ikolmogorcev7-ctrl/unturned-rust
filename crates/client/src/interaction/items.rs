@@ -69,6 +69,36 @@ mod tests {
     }
 
     #[test]
+    fn a_cached_item_requires_no_camera_queries_between_samples() {
+        let player = Player::spawn([0.; 3]);
+        let mut interaction = Interaction {
+            sampled: Some(Duration::ZERO),
+            hovered: Some(Candidate::Item { id: 5 }),
+            ..Default::default()
+        };
+        let mut casts = 0;
+        for ms in [1, 17, 34, 50, 67, 84, 100, 101, 110] {
+            let now = Duration::from_millis(ms);
+            let due = interaction.sample_due(now);
+            let sight = interaction.sample_sight(due, false, || {
+                casts += 1;
+                TurnInput::looking(0., 0.).sight(
+                    &player,
+                    &Default::default(),
+                    None,
+                    None,
+                    Default::default(),
+                )
+            });
+            assert_eq!(sight.is_some(), ms == 101);
+            if due {
+                interaction.sampled = Some(now);
+            }
+        }
+        assert_eq!(casts, 1);
+    }
+
+    #[test]
     fn nearest_visible_item_competes_with_the_ladder_in_both_orders() {
         let (terrain, triangles, ladders) = setup();
         let scene = Scene {
@@ -87,19 +117,25 @@ mod tests {
             Some(Candidate::Ladder(_))
         ));
         let mut current = player.clone();
+        let controls =
+            TurnInput::looking(0., -0.09).aiming(&Default::default(), None, None, scene.geometry());
         let entry = scene.entry(&player, camera).unwrap();
         let before = current.position;
         assert!(
             scene
                 .reach()
-                .activate(&mut current, camera, entry.index, 0., [front].iter())
+                .activate(&mut current, controls, entry.index, |_| std::iter::once(
+                    &front
+                ))
                 .is_none()
         );
         assert_eq!(current.position, before);
         assert!(
             scene
                 .reach()
-                .activate(&mut current, camera, entry.index, 0., [behind].iter())
+                .activate(&mut current, controls, entry.index, |_| std::iter::once(
+                    &behind
+                ))
                 .is_some()
         );
         for drops in [[behind, front, nearest], [nearest, front, behind]] {

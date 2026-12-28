@@ -1,13 +1,13 @@
 //! Presentation between fixed simulation snapshots. Never feeds positions back
 //! into physics or predicts a position beyond the most recent collision result.
-use crate::projection::{EYE_CONTACT_MARGIN, EYE_SWEEP_RADIUS};
 use glam::Vec3;
+pub use native_engine::camera::eye_position;
+#[cfg(test)]
+use native_engine::{Aabb, camera::EYE_SWEEP_RADIUS};
 use native_engine::{
-    Aabb, PLAYER_EYE_HEIGHT, collision::StaticTriangleScene, stance::EYE_HEIGHT_LERP_RATE,
+    PLAYER_EYE_HEIGHT, camera::valid_eye_height, collision::StaticTriangleScene,
+    stance::EYE_HEIGHT_LERP_RATE,
 };
-
-const EYE_SWEEP_START: f64 = 0.1;
-const EYE_SWEEP_LENGTH: f64 = 1.4;
 
 pub struct CameraMotion {
     previous: Vec3,
@@ -74,82 +74,6 @@ impl CameraHeight {
             self.current = self.current.min(max_height);
         }
     }
-}
-
-fn valid_eye_height(height: f32) -> Option<f32> {
-    (height.is_finite() && height >= 0.0).then_some(height)
-}
-
-/// Prevents the smoothed first-person eye from passing through a low ceiling
-/// immediately after the body shrinks. U3 SDK PlayerLook.cs:1776-1792 sweeps a
-/// radius .25 sphere upward from feet+.1 by 1.4m, ignoring initial overlaps.
-/// Here a swept .25 AABB conservatively approximates that sphere on the native
-/// blocking geometry; separate SDK camera layer masks are not yet imported.
-/// Triangle winding does not affect the native two-sided sweep. The result is
-/// (world eye position, whether a ceiling constrained the requested height).
-pub fn eye_position(
-    feet: Vec3,
-    height: f32,
-    obstacles: &(impl native_engine::BoxSource + ?Sized),
-    triangles: Option<&StaticTriangleScene>,
-) -> (Vec3, bool) {
-    let height = valid_eye_height(height).unwrap_or(PLAYER_EYE_HEIGHT);
-    let origin = [
-        f64::from(feet.x),
-        f64::from(feet.y) + EYE_SWEEP_START,
-        f64::from(feet.z),
-    ];
-    let mut first = triangles.and_then(|scene| {
-        scene
-            .sweep_box(origin, [EYE_SWEEP_RADIUS; 3], [0.0, EYE_SWEEP_LENGTH, 0.0])
-            .map(|hit| hit.fraction)
-    });
-    for (_, obstacle) in
-        obstacles
-            .view()
-            .sweep(origin, [EYE_SWEEP_RADIUS; 3], [0., EYE_SWEEP_LENGTH, 0.])
-    {
-        if let Some(fraction) = upward_box_contact(origin, obstacle) {
-            first = Some(first.map_or(fraction, |previous| previous.min(fraction)));
-        }
-    }
-    let capped = first.map_or(height, |fraction| {
-        // The swept box center at contact already equals surfaceY - radius
-        // on a flat ceiling. Subtracting the radius again would lower the eye
-        // by an extra .25m. A tiny native contact margin avoids f32 overlap.
-        let cap = EYE_SWEEP_START + fraction * EYE_SWEEP_LENGTH - EYE_CONTACT_MARGIN;
-        height.min(cap.max(0.0) as f32)
-    });
-    (feet + Vec3::Y * capped, capped < height)
-}
-
-/// Upward sweep against a Minkowski-expanded obstacle. Initial overlap is
-/// ignored, just like SphereCast: the initial cast volume intersects the floor
-/// below the feet and must still be able to discover a ceiling above it.
-fn upward_box_contact(origin: [f64; 3], obstacle: &Aabb) -> Option<f64> {
-    if obstacle
-        .min
-        .iter()
-        .zip(&obstacle.max)
-        .any(|(&min, &max)| !min.is_finite() || !max.is_finite() || min >= max)
-    {
-        return None;
-    }
-    let min: [f64; 3] = obstacle
-        .min
-        .map(|value| f64::from(value) - EYE_SWEEP_RADIUS);
-    let max: [f64; 3] = obstacle
-        .max
-        .map(|value| f64::from(value) + EYE_SWEEP_RADIUS);
-    if [0, 2]
-        .into_iter()
-        .any(|axis| origin[axis] < min[axis] || origin[axis] > max[axis])
-    {
-        return None;
-    }
-    let entry = (min[1] - origin[1]) / EYE_SWEEP_LENGTH;
-    let exit = (max[1] - origin[1]) / EYE_SWEEP_LENGTH;
-    ((0.0..=1.0).contains(&entry) && exit > 0.0).then_some(entry)
 }
 
 /// Diagnostic for the near-camera point used by stance smoke tests. This small

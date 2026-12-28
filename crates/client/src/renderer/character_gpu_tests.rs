@@ -595,8 +595,7 @@ fn capture(
         } else {
             renderer.draw(
                 ordinary_geometry.as_ref().unwrap(),
-                Vec3::new(0., 0., 6.),
-                Vec3::ZERO,
+                crate::projection::CameraPose::observer(Vec3::new(0., 0., 6.), Vec3::ZERO),
                 Some(path),
             )
         }

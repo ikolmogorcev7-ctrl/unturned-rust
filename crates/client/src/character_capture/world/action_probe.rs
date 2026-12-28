@@ -65,7 +65,6 @@ fn check_action(has_hands: bool) {
                         terrain: None,
                     },
                     None,
-                    None,
                 )
                 .unwrap();
             let view = player.view.unwrap();

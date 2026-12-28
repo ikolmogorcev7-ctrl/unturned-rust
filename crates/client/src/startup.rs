@@ -186,8 +186,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         .transpose()?;
     let resuming = restored.is_some();
     let mut restored_vision = None;
-    let mut interaction_aim =
-        camera::third::Follow::new(args.player_view.unwrap_or(camera::third::Start::First));
+    let mut interaction_aim = crate::interaction::CameraInput::new(&args);
     let mut map = if resuming {
         None
     } else {
@@ -211,7 +210,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         local = loaded.player;
         map = Some(loaded.map);
         restored_vision = Some(loaded.vision);
-        interaction_aim = loaded.aim;
+        interaction_aim = crate::interaction::CameraInput::Player(loaded.aim);
         loaded.world
     } else if let Some(physical) = &map {
         let mut world = World::demo(42, 0);
@@ -249,6 +248,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             let start = Samples::start(args.report.is_some());
             native_engine::simulation::Session::advance_player(
                 native_engine::simulation::PlayerTick {
+                    lean: None,
                     tick: world.tick + 1,
                     input: PlayerInput::default(),
                     ladder: Default::default(),
@@ -358,6 +358,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let pitch = local.pitch;
     let mut app = App {
         interaction_aim,
+        last_shoulder_press: None,
         committed_scene: None,
         health_feedback: Default::default(),
         vision: restored_vision.unwrap_or_else(|| vision::VisionInput::new(dashboard.loot_seed)),

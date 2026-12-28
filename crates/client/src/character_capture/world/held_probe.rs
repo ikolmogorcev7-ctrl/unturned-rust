@@ -362,9 +362,10 @@ impl Preview {
             .projection(&self.mesh, extent)
             .unwrap();
         let third = crate::renderer::validate_player_camera(
-            Vec3::new(0.35, 1.75, 2.),
-            Vec3::new(0.35, 1.75, 0.),
-            Vec3::Y,
+            crate::projection::CameraPose::observer(
+                Vec3::new(0.35, 1.75, 2.),
+                Vec3::new(0.35, 1.75, 0.),
+            ),
             extent,
         )
         .unwrap();
@@ -509,9 +510,11 @@ impl Preview {
         let result = r
             .draw_player_view(
                 geometry,
-                eye,
-                eye + Vec3::new(yaw.sin(), -0.1, -yaw.cos()),
-                Vec3::Y,
+                crate::projection::CameraPose {
+                    eye,
+                    forward: Vec3::new(yaw.sin(), -0.1, -yaw.cos()),
+                    up: Vec3::Y,
+                },
                 Some(path),
                 Some(&frame),
             )

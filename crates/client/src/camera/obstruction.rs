@@ -2,37 +2,12 @@
 //! PlayerLook.cs:1087–1129 in U3 SDK c8f74c43e229e0510f246b17c0650c050ae0d203.
 //! Native geometry is two-sided. Initial penetration and invalid input
 //! block travel. Perspective and simulation state are independent of this query.
-use glam::Vec3;
 #[cfg(test)]
-use native_engine::Aabb;
+use glam::Vec3;
+pub(super) use native_engine::camera::safe_distance;
 pub(crate) use native_engine::ground::sphere_distance;
-use native_engine::{collision::StaticTriangleScene, terrain::HeightField};
-
-// Keep the f32 radius exact when the simulation puts an eye one radius above a floor.
-const RADIUS: f64 = 0.39_f32 as f64;
-const MARGIN: f64 = 0.002;
-
-pub(super) fn safe_distance(
-    origin: Vec3,
-    direction: Vec3,
-    length: f32,
-    obstacles: &(impl native_engine::BoxSource + ?Sized),
-    triangles: Option<&StaticTriangleScene>,
-    terrain: Option<&HeightField>,
-) -> f32 {
-    let free = sphere_distance(
-        origin, direction, length, obstacles, triangles, terrain, RADIUS,
-    );
-    // Player::step uses a flat floor only in the absence of a heightfield.
-    // The demo floor has no AABB. A terrain scene may extend below zero.
-    if terrain.is_none() && direction.y < 0. {
-        let hit = (f64::from(origin.y) - RADIUS) / -f64::from(direction.y);
-        if hit <= f64::from(length) {
-            return free.min((hit - MARGIN).max(0.) as f32);
-        }
-    }
-    free
-}
+#[cfg(test)]
+use native_engine::{Aabb, collision::StaticTriangleScene, terrain::HeightField};
 
 #[cfg(test)]
 mod tests {

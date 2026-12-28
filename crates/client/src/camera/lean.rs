@@ -1,8 +1,9 @@
 //! Side lean for a player view, separate from the shoulder selection.
 //! SDK c8f74c43 PlayerAnimator.cs:1068–1142,1321–1360 and PlayerLook.cs:738–748.
 //! See LICENSE.txt and THIRDPARTYNOTICES.txt.
-use super::{obstruction::sphere_distance, third::Frame};
+use super::third::Frame;
 use glam::Vec3;
+use native_engine::camera::{LEAN_RADIANS, Shoulder};
 use std::{collections::HashSet, str::FromStr};
 use winit::keyboard::KeyCode;
 
@@ -58,6 +59,15 @@ pub(crate) enum Side {
     Right,
 }
 
+impl From<Side> for Shoulder {
+    fn from(side: Side) -> Self {
+        match side {
+            Side::Left => Self::Left,
+            Side::Right => Self::Right,
+        }
+    }
+}
+
 impl Side {
     pub fn sign(self) -> f32 {
         match self {
@@ -65,6 +75,26 @@ impl Side {
             Self::Right => -1.,
         }
     }
+}
+
+const SHOULDER_ONLY: std::time::Duration = std::time::Duration::from_millis(75);
+
+/// PlayerAnimator.cs:1321–1359 (hold mode). A shoulder tap changes
+/// perspective-side immediately. Gate only the personal tilt at the
+/// input tick, using the same clock as the queued press. Rendering
+/// gets the raw button, since State already integrates the short delay.
+pub(crate) fn for_tick(
+    held: Option<Shoulder>,
+    third: bool,
+    pressed: Option<std::time::Duration>,
+    tick: u64,
+) -> Option<Shoulder> {
+    held.filter(|_| {
+        !third
+            || pressed.is_none_or(|at| {
+                native_engine::simulation::clock::deadline(tick).saturating_sub(at) > SHOULDER_ONLY
+            })
+    })
 }
 
 #[derive(Default)]
@@ -75,7 +105,7 @@ pub(super) struct State {
 
 impl State {
     pub fn shoulder_pressed(&mut self) {
-        self.delay = 0.075;
+        self.delay = SHOULDER_ONLY.as_secs_f32();
     }
 
     /// The rendered eye is already height- and ceiling-corrected. Recheck
@@ -89,7 +119,7 @@ impl State {
     ) -> (f32, Vec3, Vec3) {
         let delay = if third { self.delay } else { 0. };
         self.delay = (self.delay - dt).max(0.);
-        let target = held.map_or(0., Side::sign) * 20_f32.to_radians();
+        let target = held.map_or(0., Side::sign) * LEAN_RADIANS;
         // Continuous response at 4/s. Consume only the portion of a frame
         // after the shoulder-only interval, even at low refresh rates.
         let waiting = delay.min(dt);
@@ -98,36 +128,44 @@ impl State {
         if self.roll.abs() < 1e-5 {
             self.roll = 0.;
         }
-        if self.roll == 0. {
-            return (0., f.eye, Vec3::Y);
-        }
-        let right = Vec3::new(f.yaw.cos(), 0., f.yaw.sin());
-        let side = -self.roll.signum() * right;
-        let height = f.eye.y - f.feet.y;
-        let (sin, cos) = self.roll.sin_cos();
-        let up = Vec3::Y * cos - right * sin;
-        let offset = (up - Vec3::Y) * height;
-        let radius = native_engine::PLAYER_HALF_WIDTH;
-        let reach = 1.2 - radius;
-        // A prone eye can be lower than the standing clearance radius.
-        let sweep =
-            |dir, len, r| sphere_distance(f.eye, dir, len, f.obstacles, f.triangles, f.terrain, r);
-        let length = offset.length();
-        if height <= 0.
-            || sweep(side, reach, f64::from(radius.min(height))) < reach
-            || (length > 0.
-                && sweep(offset / length, length, crate::projection::EYE_SWEEP_RADIUS) < length)
-        {
-            self.roll = 0.;
-            return (0., f.eye, Vec3::Y);
-        }
-        (self.roll, f.eye + offset, up)
+        let (roll, eye, up) = native_engine::camera::lean(
+            self.roll,
+            f.eye,
+            f.feet.y,
+            Vec3::new(f.yaw.cos(), 0., f.yaw.sin()),
+            native_engine::ground::DropWorld {
+                boxes: f.obstacles,
+                terrain: f.terrain,
+                triangles: f.triangles,
+            },
+        );
+        self.roll = roll;
+        (roll, eye, up)
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn shoulder_only_interval_uses_event_time_and_includes_exactly_75_ms() {
+        use native_engine::simulation::clock::deadline;
+        use std::time::Duration;
+        for side in [Shoulder::Left, Shoulder::Right] {
+            for (ns, allowed) in [
+                (0, false),
+                (74_999_999, false),
+                (75_000_000, false),
+                (75_000_001, true),
+            ] {
+                let at = Some(deadline(12) - Duration::from_nanos(ns));
+                assert_eq!(for_tick(Some(side), true, at, 12), allowed.then_some(side));
+                assert_eq!(for_tick(Some(side), false, at, 12), Some(side));
+                assert_eq!(for_tick(None, true, at, 12), None);
+            }
+        }
+    }
+
     #[test]
     fn remap_affects_tap_and_hold_and_opposites_cancel() {
         let bindings: Bindings = "e, r".parse().unwrap();

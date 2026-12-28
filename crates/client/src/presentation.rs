@@ -80,12 +80,9 @@ impl App {
         self.sync_menu_context();
         self.drive_menu_probe()?;
         self.geometry.receive();
+        // Render timing integrates its own 75 ms shoulder interval exactly once.
+        let lean = self.held_lean(self.player_ticks.saturating_sub(1));
         if let Some(preview) = &mut self.preview {
-            if self.frames == 0
-                && let Some(side) = self.args.lean_smoke
-            {
-                preview.select_shoulder(side);
-            }
             preview.update_camera(
                 camera::third::Frame {
                     feet,
@@ -98,16 +95,7 @@ impl App {
                     triangles: self.triangle_scene.as_ref(),
                     terrain: self.terrain.as_ref(),
                 },
-                self.args.view_smoke.then_some(self.frames),
-                if self.menu.is_open() || self.dashboard.open() {
-                    None
-                } else if self.args.player_smoke {
-                    self.args
-                        .lean_smoke
-                        .filter(|_| self.args.lean_release_at.is_none_or(|t| self.frames < t))
-                } else {
-                    self.args.lean_keys.held(&self.keys)
-                },
+                lean,
             )?;
         }
         let hint = self.focus_hint(self.preview.as_ref().and_then(Preview::current_view));
@@ -189,7 +177,15 @@ impl App {
         } else {
             self.cpu.prepare.stop(prepare);
             draw = Samples::start(profile);
-            r.draw(&self.geometry, eye, eye + look.forward(), capture)?
+            r.draw(
+                &self.geometry,
+                crate::projection::CameraPose {
+                    eye,
+                    forward: look.forward(),
+                    up: glam::Vec3::Y,
+                },
+                capture,
+            )?
         };
         self.cpu.submit.stop(draw);
         if let Some(waits) = r.take_waits() {

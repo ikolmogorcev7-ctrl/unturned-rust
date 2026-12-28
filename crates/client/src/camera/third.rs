@@ -30,6 +30,8 @@ pub(crate) struct Frame<'a> {
 #[derive(Clone, Copy, Debug)]
 pub(crate) struct View {
     pub eye: Vec3,
+    pub direction: Vec3,
+    /// Absolute point for the observer report only.
     pub target: Vec3,
     pub show_body: bool,
     pub up: Vec3,
@@ -39,8 +41,17 @@ pub(crate) struct View {
     pub shoulder: f32,
 }
 
-const REACH: f32 = 2.;
-const MIN_PIVOT: f32 = 0.395;
+impl View {
+    pub fn pose(self) -> crate::projection::CameraPose {
+        crate::projection::CameraPose {
+            eye: self.eye,
+            forward: self.direction,
+            up: self.up,
+        }
+    }
+}
+
+use native_engine::camera::{BOOM_LENGTH as REACH, Boom, Shoulder, pivot_height as height};
 
 pub(crate) struct Follow {
     third: bool,
@@ -51,10 +62,17 @@ pub(crate) struct Follow {
     distance: f32,
 }
 
-fn height(stance: PlayerStance) -> f32 {
-    stance
-        .eye_height()
-        .clamp(MIN_PIVOT, stance.source_height() - MIN_PIVOT)
+// A rounding stall of a few micrometres can move a grazing floor
+// contact much farther. Snap only the small tail and keep collision
+// checks after the easing. An arbitrarily small dt must not skip motion.
+fn ease(value: f32, target: f32, step: f32) -> f32 {
+    let next = value + (target - value) * step.min(1.);
+    let rest = (target - next).abs();
+    if step > 0. && (rest <= 1e-6 || (next == value && rest <= 1e-5)) {
+        target
+    } else {
+        next
+    }
 }
 
 impl Follow {
@@ -87,6 +105,16 @@ impl Follow {
         self.selected < 0.
     }
 
+    /// A fixed-tick action uses the selected side. The fraction between
+    /// shoulders belongs to the presentation clock alone.
+    pub fn shoulder(&self) -> Option<Shoulder> {
+        self.third.then_some(if self.left_shoulder() {
+            Shoulder::Left
+        } else {
+            Shoulder::Right
+        })
+    }
+
     /// The caller filters repeats, synthetic keys, and lost focus.
     pub fn press(&mut self, code: KeyCode) {
         match code {
@@ -98,10 +126,10 @@ impl Follow {
     }
 
     pub fn choose_side(&mut self, side: lean::Side) {
-        if self.third {
-            self.selected = -side.sign();
-            self.lean.shoulder_pressed();
-        }
+        // The shoulder is also remembered while it is hidden in 1P.
+        // Only the lean delay depends on the active perspective.
+        self.selected = -side.sign();
+        self.lean.shoulder_pressed();
     }
 
     #[cfg(test)]
@@ -115,10 +143,10 @@ impl Follow {
 
     pub fn update_held(&mut self, f: Frame<'_>, held: Option<lean::Side>) -> View {
         let dt = if f.dt.is_finite() { f.dt.max(0.) } else { 0. };
-        self.side += (self.selected - self.side) * (8. * dt).min(1.);
+        self.side = ease(self.side, self.selected, 8. * dt);
         let desired_height = height(f.stance);
         let lower = self.height.min(desired_height);
-        self.height += (desired_height - self.height) * (4. * dt).min(1.);
+        self.height = ease(self.height, desired_height, 4. * dt);
         let forward = |yaw: f32| {
             Vec3::new(
                 yaw.sin() * f.pitch.cos(),
@@ -128,9 +156,11 @@ impl Follow {
         };
         let (lean_radians, eye, up) = self.lean.update(&f, held, self.third, dt);
         if !self.third {
+            let direction = forward(f.yaw) + (up - Vec3::Y) * f.pitch.sin();
             return View {
                 eye,
-                target: eye + forward(f.yaw) + (up - Vec3::Y) * f.pitch.sin(),
+                direction,
+                target: eye + direction,
                 lean_radians,
                 up,
                 show_body: false,
@@ -139,11 +169,7 @@ impl Follow {
                 shoulder: self.side,
             };
         }
-        let yaw = f.yaw - self.side * 5_f32.to_radians();
-        let look = forward(yaw);
-        let right = Vec3::new(yaw.cos(), 0., yaw.sin());
-        let up = right.cross(look);
-        let direction = (-1.5 * look + 0.25 * up + self.side * right).normalize();
+        let Boom { look, direction } = Boom::new(f.yaw, f.pitch, self.side);
         // The feet between two ticks may still be under a thin roof as
         // the stance grows, or already under it as the stance shrinks.
         // Sweep from the lower pivot before moving the boom in either case.
@@ -169,12 +195,13 @@ impl Follow {
             f.terrain,
         );
         // Pull in immediately. Ease out only along a newly checked clear path.
-        self.distance = free.min(self.distance + (REACH - self.distance) * (8. * dt).min(1.));
+        self.distance = free.min(ease(self.distance, REACH, 8. * dt));
         // An obstruction shortens the boom, even to zero at the pivot.
         // Only a perspective command switches the body to camera-space arms.
         let eye = origin + direction * self.distance;
         View {
             eye,
+            direction: look,
             target: eye + look,
             up: Vec3::Y,
             lean_radians,
@@ -186,6 +213,8 @@ impl Follow {
     }
 }
 
+#[cfg(test)]
+mod gameplay;
 #[cfg(test)]
 mod regressions;
 #[cfg(test)]
@@ -221,9 +250,7 @@ mod tests {
                 assert!(v.eye.x * side.sign() < -0.5 && v.eye.y < 1.75);
                 assert!(v.up.x * side.sign() < -0.3);
                 for extent in [[1920, 1080], [3440, 1440], [1024, 768]] {
-                    let cam =
-                        crate::renderer::validate_player_camera(v.eye, v.target, v.up, extent)
-                            .unwrap();
+                    let cam = crate::renderer::validate_player_camera(v.pose(), extent).unwrap();
                     let horizon = cam.project_point3(v.target + Vec3::X)
                         - cam.project_point3(v.target - Vec3::X);
                     assert!(horizon.y * side.sign() < -0.5);
@@ -234,6 +261,51 @@ mod tests {
                     v = camera.update(frame(1. / hz as f32));
                 }
                 assert_eq!((v.up, v.eye, v.lean_radians), (Vec3::Y, frame(0.).eye, 0.));
+            }
+        }
+    }
+
+    #[test]
+    fn tap_and_hold_at_each_tick_do_not_depend_on_the_render_rate() {
+        use native_engine::simulation::clock::deadline;
+        for (start, side) in [
+            (Start::Left, lean::Side::Right),
+            (Start::Right, lean::Side::Left),
+        ] {
+            let pressed = deadline(15);
+            for hz in [0_u64, 30, 60, 144] {
+                let mut render = Follow::new(start);
+                let mut input = Follow::new(start);
+                input.choose_side(side);
+                render.choose_side(side);
+                let mut frames = 0;
+                for tick in 16..=27 {
+                    let elapsed = deadline(tick) - pressed;
+                    let raw = (tick < 26).then_some(side);
+                    while frames < (elapsed.as_nanos() * u128::from(hz) / 1_000_000_000) {
+                        let view = render.update_held(frame(1. / hz as f32), raw);
+                        frames += 1;
+                        if frames * 1000 <= u128::from(hz) * 75 {
+                            assert_eq!(view.lean_radians, 0.);
+                        }
+                        if frames * 1000 > u128::from(hz) * 75 && raw.is_some() {
+                            assert!(view.lean_radians * side.sign() > 0.);
+                        }
+                    }
+                    assert_eq!(input.shoulder(), Some(side.into()));
+                    let held = lean::for_tick(
+                        raw.map(Into::into),
+                        input.third_person(),
+                        Some(pressed),
+                        tick,
+                    );
+                    assert_eq!(held, (20..26).contains(&tick).then_some(side.into()));
+                }
+                // A new press resets the 75 ms interval even on the same side.
+                assert_eq!(
+                    lean::for_tick(Some(side.into()), true, Some(deadline(27)), 28),
+                    None
+                );
             }
         }
     }
@@ -302,8 +374,7 @@ mod tests {
         for (start, sign) in [(Start::Left, -1.), (Start::Right, 1.)] {
             let v = Follow::new(start).update(frame(1. / 60.));
             assert!(v.show_body && (v.distance - 2.).abs() < 1e-5);
-            let cam = crate::renderer::validate_player_camera(v.eye, v.target, v.up, [3440, 1440])
-                .unwrap();
+            let cam = crate::renderer::validate_player_camera(v.pose(), [3440, 1440]).unwrap();
             let head = cam.project_point3(Vec3::Y * 1.96);
             assert!((head.x * 0.5 + sign * 0.116).abs() < 0.01);
             assert!((head.y * 0.5 - 0.044).abs() < 0.05);

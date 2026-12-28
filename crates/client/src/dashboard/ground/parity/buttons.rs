@@ -130,6 +130,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         p.commit_item_input(tick, life.alive(), &player, world);
         let remote = host.step(&sim, tick, cmd, &scene).unwrap();
         let input = PlayerTick {
+            lean: None,
             tick,
             input: Default::default(),
             desired: cmd.stance,
@@ -467,6 +468,7 @@ fn respawn_disarms_automatic_ladders_until_next_look_on_either_side() {
             host.step(&sim, tick, cmd, &scene).unwrap();
             let yaw = std::f32::consts::PI;
             let turn = PlayerTick {
+                lean: None,
                 tick,
                 input: Default::default(),
                 ladder: LadderInput {
@@ -496,3 +498,5 @@ fn respawn_disarms_automatic_ladders_until_next_look_on_either_side() {
         ]
     );
 }
+
+mod personal;

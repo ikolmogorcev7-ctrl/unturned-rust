@@ -264,6 +264,7 @@ fn exercise(id: ItemId, kind: DefinitionId, immunity: u8, replacement: Option<It
         );
         assert!(panel.mode == Mode::Closed);
         let step = PlayerTick {
+            lean: None,
             tick,
             input: Default::default(),
             ladder: Default::default(),

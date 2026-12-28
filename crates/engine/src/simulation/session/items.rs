@@ -50,17 +50,13 @@ pub struct ItemView<'a> {
 impl<'a> ItemView<'a> {
     pub fn aimed(
         player: &'a crate::Player,
-        direction: Vec3,
-        third_person: bool,
+        controls: crate::simulation::AimInput<'_>,
         ladders: &'a [crate::ladder::LadderVolume],
         sight: DropWorld<'a>,
     ) -> Self {
         Self {
             player,
-            aim: Some((
-                InteractionRay::from_player(player, direction, third_person),
-                ladders,
-            )),
+            aim: Some((controls.view(player), ladders)),
             sight,
         }
     }

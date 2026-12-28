@@ -30,6 +30,15 @@ fn setup_with_height(
     nearby: bool,
     height: f32,
 ) -> (Scenario, Panel, Session) {
+    setup_at(seed, water, nearby, [0., height, -2.])
+}
+
+fn setup_at(
+    seed: u64,
+    water: Option<u8>,
+    nearby: bool,
+    position: [f32; 3],
+) -> (Scenario, Panel, Session) {
     let mut profile = json!({
         "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,3]},
         "catalog":[{"definition":{"id":22,"size":[1,1],"flask":{"clean_water":35}},
@@ -37,7 +46,7 @@ fn setup_with_height(
             "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.,0.],"pivot":[0.,0.,0.],"height":0.18}}],
         "loot_seed":seed,
         "shortcuts":[null,null,null,null,null,null,null,null],"items":[],
-        "spawns":[{"kind":22,"fill_percent":37,"yaw":0.0,"position":[0.,height,-2.]}]
+        "spawns":[{"kind":22,"fill_percent":37,"yaw":0.0,"position":position}]
     });
     if let Some(water) = water {
         profile["spawns"] = json!([]);
@@ -173,7 +182,16 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
                     cmd.ground = request(GroundAction::Pick);
                     p.pick_at_tick(
                         p.state.ground_item(1).unwrap(),
-                        ItemView::aimed(&player, dir, false, &[], world),
+                        ItemView::aimed(
+                            &player,
+                            native_engine::simulation::TurnInput::looking(
+                                dir.x.atan2(-dir.z),
+                                dir.y.asin(),
+                            )
+                            .aiming(&life, None, None, world),
+                            &[],
+                            world,
+                        ),
                     );
                 }
                 3 => {
@@ -218,6 +236,7 @@ fn offline_and_host_match_every_tick_including_rejection_and_resume() {
             );
             let event = host.step(&sim, tick, cmd, &Scene::default()).unwrap();
             let input = PlayerTick {
+                lean: None,
                 tick,
                 input: Default::default(),
                 desired: cmd.stance,
@@ -333,6 +352,7 @@ fn move_local(
         p.mode != Mode::Closed,
     );
     let input = PlayerTick {
+        lean: None,
         tick,
         input: input.movement,
         desired: cmd.stance,

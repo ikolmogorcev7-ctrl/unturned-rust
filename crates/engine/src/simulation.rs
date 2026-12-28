@@ -166,7 +166,7 @@ impl Movement {
 
 mod input;
 pub mod reach;
-pub use input::{TurnActions, TurnInput};
+pub use input::{AimInput, TurnActions, TurnInput};
 mod tick;
 pub use tick::{PlayerTick, TickOutcome};
 mod actions;

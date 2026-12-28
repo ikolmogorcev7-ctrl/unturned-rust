@@ -4,7 +4,10 @@ use crate::{
     Player, PlayerStance,
     gestures::{Change, HeldActions},
     ground::{Aim, WaterVolume},
-    inventory::actor::{Actor, Buttons, TickEvents},
+    inventory::{
+        actor::{Actor, Buttons, TickEvents},
+        refill::Hit,
+    },
     life::Life,
     player::MotionState,
 };
@@ -72,13 +75,25 @@ impl Hands<'_> {
         climbing: bool,
         aim: Option<Aim<'_>>,
     ) -> TickEvents {
+        self.step_with(life, tick, climbing, |waters| {
+            aim.and_then(|a| a.hit(waters))
+        })
+    }
+
+    fn step_with(
+        &mut self,
+        life: &mut Life,
+        tick: u64,
+        climbing: bool,
+        mut refill: impl FnMut(&[WaterVolume]) -> Option<Hit<'static>>,
+    ) -> TickEvents {
         self.actor.step(
             self.buttons,
             life,
             tick,
             climbing,
             self.input_enabled,
-            || aim.and_then(|a| a.hit(self.waters)),
+            || refill(self.waters),
         )
     }
 }
@@ -125,13 +140,13 @@ impl ActionStart {
         gestures: &mut HeldActions,
         motion: &MotionState,
         life: &mut Life,
-        aim: Option<Aim<'_>>,
+        refill: impl FnMut(&[WaterVolume]) -> Option<Hit<'static>>,
     ) -> ActionEvents {
-        let items = hands.step(
+        let items = hands.step_with(
             life,
             tick,
             motion.mode == crate::player::MotionMode::Climb,
-            aim,
+            refill,
         );
         let gestures = self.finish(gestures, motion, life, hands.actor.hands_busy());
         ActionEvents {

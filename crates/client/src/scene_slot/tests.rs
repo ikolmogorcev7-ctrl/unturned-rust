@@ -19,7 +19,9 @@ fn rules() -> Vec<u8> {
             "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.,0.],"pivot":[0.,0.,0.],"height":0.18}}],
         "loot_seed":7,
         "shortcuts":[null,null,null,null,null,null,null,null],"items":[],
-        "spawns":[{"kind":22,"fill_percent":37,"yaw":0.0,"position":[0.,y,-5.]}],
+        "spawns":[{"kind":22,"fill_percent":37,"yaw":0.0,"position":[0.,y,-5.]},
+                  {"kind":22,"fill_percent":37,"yaw":0.0,"position":[0.84,1.13,-3.]},
+                  {"kind":22,"fill_percent":37,"yaw":0.0,"position":[-0.84,1.13,-3.]}],
         "gestures":[{"id":"hold","hold":{"stance":"stand"}}],
         "geometry":{"spawn":[0.,0.,0.],
             "terrain":{"origin":[-8.,-8.],"spacing":1.,"dimensions":[17,17],"heights":vec![0.;289]},
@@ -128,6 +130,37 @@ fn exit_after_a_partial_batch_keeps_the_committed_gesture_and_stance() {
 }
 
 #[test]
+fn first_person_side_selection_survives_reload_before_return_to_the_shoulder() {
+    use native_engine::camera::Shoulder::{Left, Right};
+    for (start, key, expected) in [
+        (Start::Left, KeyCode::KeyE, Right),
+        (Start::Right, KeyCode::KeyQ, Left),
+    ] {
+        let seat = setup(false);
+        let mut aim = Follow::new(start);
+        aim.press(KeyCode::KeyH);
+        aim.press(key);
+        assert!(aim.shoulder().is_none());
+        let mark = Boundary::capture(
+            completed(&seat),
+            PlayerStance::Stand,
+            [0., 0.],
+            &aim,
+            Some(7),
+            &VisionInput::new(Some(7)),
+        );
+        let (_, view) = reopen(mark, &seat);
+        assert!(!view.third_person);
+        assert_eq!(view.left_shoulder, expected == Left);
+        let mut restored = Follow::resume(view.third_person, view.left_shoulder);
+        for camera in [&mut aim, &mut restored] {
+            camera.press(KeyCode::KeyH);
+            assert_eq!(camera.shoulder(), Some(expected));
+        }
+    }
+}
+
+#[test]
 fn saved_camera_controls_reach_even_when_the_selected_shoulder_is_hidden() {
     for start in [Start::First, Start::Left, Start::Right] {
         let seat = setup(false);
@@ -143,16 +176,42 @@ fn saved_camera_controls_reach_even_when_the_selected_shoulder_is_hidden() {
         );
         let (loaded, view) = reopen(mark, &seat);
         let mut restored = Follow::resume(view.third_person, view.left_shoulder);
-        let query = |follow: &Follow| {
+        let old_query = |follow: &Follow| {
             let ray =
                 InteractionRay::from_player(&loaded.player, -glam::Vec3::Z, follow.third_person());
             ray.item(loaded.ground.as_ref().unwrap().get(1), None, |_, _| true)
         };
-        assert_eq!(query(&restored), (start == Start::First).then_some(1));
-        assert_eq!(query(&aim), query(&restored));
+        assert_eq!(old_query(&restored), (start == Start::First).then_some(1));
+        assert_eq!(old_query(&aim), old_query(&restored));
+        let current = |follow: &Follow| {
+            let ray = native_engine::simulation::TurnInput::looking(0., 0.)
+                .sight(
+                    &loaded.player,
+                    &loaded.life,
+                    follow.shoulder(),
+                    None,
+                    Default::default(),
+                )
+                .view;
+            ray.item(
+                loaded.ground.as_ref().unwrap().candidates(ray.eye),
+                None,
+                |_, _| true,
+            )
+        };
+        assert_eq!(current(&restored), (start == Start::First).then_some(2));
+        assert_eq!(current(&aim), current(&restored));
         restored.press(KeyCode::KeyH);
         assert_eq!(restored.left_shoulder(), start == Start::Left);
-        assert_eq!(query(&restored), (start != Start::First).then_some(1));
+        assert_eq!(old_query(&restored), (start != Start::First).then_some(1));
+        assert_eq!(
+            current(&restored),
+            match start {
+                Start::First => None,
+                Start::Left => Some(3),
+                Start::Right => Some(2),
+            }
+        );
     }
 }
 
@@ -174,6 +233,7 @@ fn disk_resume_preserves_active_vision_expiry_and_next_dose() {
     let step = |seat: &mut OfflineSeat, controls: &mut VisionInput| {
         let map = seat.map.as_ref().unwrap();
         let step = PlayerTick {
+            lean: None,
             tick: seat.world.tick + 1,
             input: Default::default(),
             ladder: Default::default(),
