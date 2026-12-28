@@ -285,6 +285,34 @@ mod tests {
     };
     use serde_json::json;
 
+    #[test]
+    fn restoring_dense_nearby_does_not_scan_each_item_for_every_body_or_cell() {
+        use crate::inventory::restore_work as work;
+        let mut results = Vec::new();
+        for n in [1_000usize, 10_000] {
+            let profile = physical_scenario(n);
+            let mut session = Session::new(World::demo(42, 0), &profile).unwrap();
+            let ids = session.actor.state.ground_items().map(|i| i.id).collect();
+            assert!(session.actor.inventory.project_nearby(&ids).unwrap());
+            assert_eq!(session.actor.state.items().len(), n + 1);
+            let saved = session.freeze();
+            work::take();
+            let resumed = saved.restore(&profile).unwrap();
+            let cost = work::take();
+            assert_eq!(resumed.actor.state.items(), session.actor.state.items());
+            assert_eq!(resumed.actor.state.ground_items().count(), n);
+            println!("Nearby {n}: lookups, placements, row updates, binary comparisons = {cost:?}");
+            results.push((n, cost));
+        }
+        for (n, cost) in results {
+            // One carried item can require a constant number of full scans.
+            // Every ground entry here is 1x1 and has a corresponding body.
+            assert!(cost[work::ITEM] + cost[work::PLACEMENT] <= 8 * n);
+            assert_eq!(cost[work::ROW], n);
+            assert!((n..=n * (n.ilog2() as usize + 2)).contains(&cost[work::SEARCH]));
+        }
+    }
+
     fn physical_scenario(n: usize) -> Scenario {
         scenario_at(vec![[64., 0., 32.]; n])
     }

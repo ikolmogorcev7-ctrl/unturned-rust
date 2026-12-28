@@ -774,6 +774,66 @@ fn slot_weapon_swaps_at_the_source_cell_rotates_and_falls_back_atomically() {
 }
 
 #[test]
+fn nearby_restoration_agrees_with_ordinary_placement_for_every_footprint() {
+    // Every legal definition size, orientation and cell of a full-width
+    // page, including its first invalid column and row. Keep earlier valid
+    // placements so a failed insert must not reserve any part of a cell.
+    for width in 1..=MAX_SIDE {
+        for height in 1..=MAX_SIDE {
+            let item = def(1, [width, height]);
+            let mut inv =
+                Inventory::new(grid(2, [1, 1]), grid(8, [MAX_SIDE; 2]), [item], vec![]).unwrap();
+            let mut saved = GroundSlots::new(&inv, []);
+            for y in 0..=MAX_SIDE {
+                for x in 0..=MAX_SIDE {
+                    for i in 0..4 {
+                        let p = at(8, x, y, ((x + y + i) % 4) as u8);
+                        let expected = inv.check(None, item, p);
+                        assert_eq!(saved.restore_cell(item, p), expected, "{item:?} {p:?}");
+                        if expected.is_ok() {
+                            inv.items.push(Item {
+                                id: inv.items.len() as ItemId + 1,
+                                kind: item.id,
+                                quality: 100,
+                                fill_percent: 100,
+                                water: Default::default(),
+                                place: Some(p),
+                            });
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn last_nearby_row_accepts_the_high_bit_and_a_full_width_mask() {
+    let inv = seed([MAX_SIDE, 1]).with_growing_nearby();
+    let mut saved = GroundSlots::new(&inv, []);
+    let full = def(1, [MAX_SIDE, 1]);
+    let dot = def(2, [1, 1]);
+    let last = at(8, MAX_SIDE - 1, MAX_LOCAL_ROWS - 1, 0);
+    assert_eq!(saved.restore_cell(dot, last), Ok(()));
+    assert_eq!(
+        saved.restore_cell(full, at(8, 0, MAX_LOCAL_ROWS - 1, 2)),
+        Err(Reject::Occupied)
+    );
+    assert_eq!(
+        saved.restore_cell(full, at(8, 0, MAX_LOCAL_ROWS - 2, 2)),
+        Ok(())
+    );
+    assert_eq!(
+        saved.restore_cell(dot, at(8, 0, MAX_LOCAL_ROWS - 1, 0)),
+        Ok(())
+    );
+    assert_eq!(
+        saved.restore_cell(dot, at(8, 0, MAX_LOCAL_ROWS, 0)),
+        Err(Reject::OutOfBounds)
+    );
+}
+
+#[test]
 fn nearby_visits_only_the_previous_projection_and_index_hits() {
     for distant in [1_000, 10_000] {
         let mut inv = Inventory::new(grid(2, [1, 1]), grid(8, [4, 3]), [def(1, [1, 1])], vec![])

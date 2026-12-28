@@ -79,6 +79,31 @@ impl Inventory {
             .or_else(|| self.item(id).filter(|item| self.is_ground(item)))
     }
 
+    /// One lookup per physical body while resuming. Distant records already
+    /// have their own index. Keep only the visible IDs and definition numbers
+    /// temporarily, in a different order than the player's saved cells.
+    pub(crate) fn saved_ground_kinds(&self) -> impl Fn(ItemId) -> Option<DefinitionId> + '_ {
+        let mut nearby: Vec<_> = self
+            .items
+            .iter()
+            .filter(|i| self.is_ground(i))
+            .map(|i| (i.id, i.kind))
+            .collect();
+        nearby.sort_unstable_by_key(|i| i.0);
+        move |id| {
+            self.distant.get(&id).map(|i| i.kind).or_else(|| {
+                nearby
+                    .binary_search_by_key(&id, |pair| {
+                        #[cfg(test)]
+                        super::restore_work::increment(super::restore_work::SEARCH);
+                        pair.0
+                    })
+                    .ok()
+                    .map(|pos| nearby[pos].1)
+            })
+        }
+    }
+
     /// Enumerate each drop once. Only visible entries returned by `items`
     /// have assigned cells. Never derive world coordinates from the UI.
     pub fn ground_items(&self) -> impl Iterator<Item = Item> + '_ {
@@ -223,12 +248,35 @@ impl GroundSlots {
         slots
     }
 
+    /// A saved cell is authoritative. Check bounds before shifting a
+    /// column mask or reserving any rows. Never move an overlapping entry
+    /// into a free cell during load.
+    pub(super) fn restore_cell(&mut self, def: Definition, p: Place) -> Result<(), Reject> {
+        debug_assert_eq!(p.page, self.grid.page);
+        let [w, h] = Inventory::checked_size(self.grid, def, p)?;
+        let [x, y] = p.cell;
+        let bits = mask(x, w);
+        if self
+            .rows
+            .iter()
+            .skip(y as usize)
+            .take(h as usize)
+            .any(|row| row & bits != 0)
+        {
+            return Err(Reject::Occupied);
+        }
+        self.occupy(y, h, bits);
+        Ok(())
+    }
+
     fn occupy(&mut self, y: u32, h: u32, bits: u16) {
         let end = (y + h) as usize;
         if self.rows.len() < end {
             self.rows.resize(end, 0);
         }
         for row in &mut self.rows[y as usize..end] {
+            #[cfg(test)]
+            super::restore_work::increment(super::restore_work::ROW);
             *row |= bits;
         }
     }

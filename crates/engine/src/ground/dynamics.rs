@@ -430,34 +430,37 @@ impl Dynamics {
         if data.active.len() + data.pending.len() + data.sleeping.len() != expected {
             return Err(InvalidData);
         }
-        use super::fall::Phase;
-        for (phase, motion) in data
-            .active
-            .iter_mut()
-            .map(|m| (Phase::Active, m))
-            .chain(data.pending.iter_mut().map(|m| (Phase::Pending, m)))
-            .chain(data.sleeping.iter_mut().map(|m| (Phase::Sleeping, m)))
-        {
-            let item = actor.state.ground_item(motion.id).ok_or(InvalidData)?;
-            let shape = actor
-                .rules()
-                .get(item.kind)
-                .and_then(|r| r.ground)
-                .ok_or(InvalidData)?
-                .shape()?;
-            if motion.shape != shape || !motion.fall.valid_phase(shape, phase, motion.asleep) {
-                return Err(InvalidData);
+        if expected > 0 {
+            let kind_for = actor.state.saved_ground_kinds();
+            use super::fall::Phase;
+            for (phase, motion) in data
+                .active
+                .iter_mut()
+                .map(|m| (Phase::Active, m))
+                .chain(data.pending.iter_mut().map(|m| (Phase::Pending, m)))
+                .chain(data.sleeping.iter_mut().map(|m| (Phase::Sleeping, m)))
+            {
+                let kind = kind_for(motion.id).ok_or(InvalidData)?;
+                let shape = actor
+                    .rules()
+                    .get(kind)
+                    .and_then(|r| r.ground)
+                    .ok_or(InvalidData)?
+                    .shape()?;
+                if motion.shape != shape || !motion.fall.valid_phase(shape, phase, motion.asleep) {
+                    return Err(InvalidData);
+                }
+                // Validate the original record before recovering older v3 releases
+                // that crossed the horizontal world limit.
+                motion
+                    .fall
+                    .constrain_horizontal(shape, phase == Phase::Pending);
+                let body = Self::prepare(motion.id, shape, motion.fall).map_err(|_| InvalidData)?;
+                if d.published.insert(motion.id, body).is_some() {
+                    return Err(InvalidData);
+                }
+                d.index.add(&body);
             }
-            // Validate the original record before recovering older v3 releases
-            // that crossed the horizontal world limit.
-            motion
-                .fall
-                .constrain_horizontal(shape, phase == Phase::Pending);
-            let body = Self::prepare(item.id, shape, motion.fall).map_err(|_| InvalidData)?;
-            if d.published.insert(item.id, body).is_some() {
-                return Err(InvalidData);
-            }
-            d.index.add(&body);
         }
         if let Some(terrain) = terrain {
             data.sleeping.retain_mut(|m| {

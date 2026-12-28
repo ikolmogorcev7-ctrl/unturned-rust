@@ -181,6 +181,7 @@ impl Actor {
             }
             s.distant.insert(item.id, item);
         }
+        let mut cells = crate::inventory::GroundSlots::new(s, []);
         for item in kit
             .items
             .iter()
@@ -189,6 +190,12 @@ impl Actor {
         {
             let def = s.definition(item.kind).ok_or(Reject::UnknownDefinition)?;
             if let Some(p) = item.place {
+                if p.page == s.nearby.page {
+                    cells.restore_cell(def, p)?;
+                    // Keep the ordinary personal-page checks independent
+                    // of Nearby. The final assignment restores saved order.
+                    continue;
+                }
                 s.check(None, def, p)?;
             } else if s.grid(def.storage.ok_or(InvalidData)?.page).is_some() {
                 return Err(InvalidData);

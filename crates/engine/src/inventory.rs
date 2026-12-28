@@ -3,6 +3,8 @@
 //! Player/PlayerInventory.cs:701-791,1468-1533. See LICENSE.txt and THIRDPARTYNOTICES.txt.
 pub mod actor;
 mod catalog;
+#[cfg(test)]
+pub(crate) mod restore_work;
 pub use catalog::InventoryCatalog;
 pub mod equipment;
 pub mod refill;
@@ -268,7 +270,14 @@ impl Inventory {
         self.definitions.get(&kind).copied()
     }
     pub fn item(&self, id: ItemId) -> Option<Item> {
-        self.items.iter().find(|i| i.id == id).copied()
+        self.items
+            .iter()
+            .find(|i| {
+                #[cfg(test)]
+                restore_work::increment(restore_work::ITEM);
+                i.id == id
+            })
+            .copied()
     }
     /// Includes unequipped storage so changing gear keeps the same UI scale.
     pub fn storage_grids(&self) -> impl Iterator<Item = Grid> + '_ {
@@ -309,6 +318,20 @@ impl Inventory {
         self.check(Some(id), self.definitions[&item.kind], to)
     }
 
+    fn checked_size(grid: Grid, def: Definition, p: Place) -> Result<Size, Reject> {
+        let size = def.footprint(p.turn);
+        if p.turn > 3
+            || (0..2).any(|axis| {
+                p.cell[axis]
+                    .checked_add(size[axis])
+                    .is_none_or(|end| end > grid.size[axis])
+            })
+        {
+            return Err(Reject::OutOfBounds);
+        }
+        Ok(size)
+    }
+
     fn check(&self, ignore: Option<ItemId>, def: Definition, p: Place) -> Result<(), Reject> {
         if self.weapon_pages && p.page < 2 {
             if !def.slot.allows(p.page) || p.cell != [0, 0] || p.turn != 0 {
@@ -320,17 +343,10 @@ impl Inventory {
             return Ok(());
         }
         let grid = self.grid(p.page).ok_or(Reject::InactivePage)?;
-        let size = def.footprint(p.turn);
-        if p.turn > 3
-            || (0..2).any(|axis| {
-                p.cell[axis]
-                    .checked_add(size[axis])
-                    .is_none_or(|end| end > grid.size[axis])
-            })
-        {
-            return Err(Reject::OutOfBounds);
-        }
+        let size = Self::checked_size(grid, def, p)?;
         for item in &self.items {
+            #[cfg(test)]
+            restore_work::increment(restore_work::PLACEMENT);
             let Some(other) = item.place else { continue };
             if Some(item.id) == ignore || other.page != p.page {
                 continue;
