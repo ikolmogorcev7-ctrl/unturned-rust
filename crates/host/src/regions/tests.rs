@@ -432,3 +432,66 @@ fn eight_disjoint_players_use_eight_bounded_guards_then_release_seven() {
     assert_eq!(stream.stats().hits as usize, per_player);
     stream.finish().unwrap();
 }
+
+#[test]
+fn a_v3_migration_must_read_the_next_window_but_not_unloaded_cells() {
+    use crate::session_save::{migrate_catalog, open, submit};
+    let temp = tempfile::tempdir().unwrap();
+    let dir = temp.path();
+    let index = write_map(dir);
+    let [a, b, from, to, legacy] =
+        ["rules", "extra", "v3", "extended", "commands"].map(|n| dir.join(n));
+    let old = include_bytes!("../../tests/fixtures/rules.json");
+    let mut profile: serde_json::Value = serde_json::from_slice(old).unwrap();
+    let mut extra = profile["catalog"][0].clone();
+    extra["definition"]["id"] = serde_json::json!(43);
+    profile["catalog"].as_array_mut().unwrap().push(extra);
+    let new = serde_json::to_vec(&profile).unwrap();
+    fs::write(&a, old).unwrap();
+    fs::write(&b, &new).unwrap();
+    let sim = Simulator::new(1).unwrap();
+    let (game, mut stream) = open(None, false, old, &sim, Some(&index)).unwrap();
+    let mut writer = Writer::default();
+    submit(
+        &mut writer,
+        from.clone(),
+        &game,
+        Sha256::digest(old).into(),
+        stream.as_ref(),
+    )
+    .unwrap();
+    writer.finish().unwrap();
+    let source = fs::read(&from).unwrap();
+    let mut log = Journal::new(game.world(), old)
+        .unwrap()
+        .with_stream(stream.as_ref().unwrap())
+        .unwrap();
+    log.record(Command::default()).unwrap();
+    log.submit(legacy.clone(), &mut writer).unwrap();
+    writer.finish().unwrap();
+    stream.as_mut().unwrap().finish().unwrap();
+    assert!(open(Some(&legacy), true, old, &sim, Some(&index)).is_ok());
+    assert!(migrate_catalog(&legacy, &to, &a, &b, Some(&index)).is_err());
+    assert!(!to.exists());
+    let near = dir.join("32-32.json");
+    let original = fs::read(&near).unwrap();
+    fs::write(&near, b"unavailable").unwrap();
+    // Opening the old schema is lazy. A newly published target must
+    // also pass preparation for the first neutral tick.
+    assert!(open(Some(&from), true, old, &sim, Some(&index)).is_ok());
+    assert!(migrate_catalog(&from, &to, &a, &b, Some(&index)).is_err());
+    assert!(!to.exists());
+    fs::write(&near, original).unwrap();
+    fs::write(dir.join("36-32.json"), b"not required here").unwrap();
+    assert_eq!(
+        migrate_catalog(&from, &to, &a, &b, Some(&index))
+            .unwrap()
+            .tick,
+        0
+    );
+    let (mut resumed, mut stream) = open(Some(&to), true, &new, &sim, Some(&index)).unwrap();
+    let tile = scene(stream.as_mut(), &resumed, Command::default()).unwrap();
+    resumed.step(&sim, 1, Command::default(), &tile).unwrap();
+    assert_eq!(resumed.world().tick, 1);
+    assert_eq!(source, fs::read(&from).unwrap());
+}

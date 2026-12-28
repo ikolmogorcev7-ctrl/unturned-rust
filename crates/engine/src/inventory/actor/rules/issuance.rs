@@ -1,33 +1,75 @@
 //! Bounds for a closed roster. There is no grant command in this mode.
+use super::super::craft::Operation;
 use super::{DefinitionId, Item, ItemAction, ItemId, Reject, Reward, Rules, Scenario};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 pub(crate) struct GroupIssuance<'a> {
     rules: &'a Rules,
-    highest: ItemId,
-    sparse: Option<BTreeSet<ItemId>>,
+    // Only the original allocation has a prescribed definition per ID.
+    // Transfers preserve it. New IDs must be producible by gameplay.
+    initial: BTreeMap<ItemId, DefinitionId>,
+    first_created: ItemId,
+    products: BTreeSet<DefinitionId>,
     next: ItemId,
     count: usize,
     remaining: usize,
 }
 
 impl Rules {
-    fn returns_item(&self, kind: DefinitionId) -> bool {
-        matches!(
-            self.get(kind).and_then(|r| r.action),
+    fn returned_item(&self, kind: DefinitionId) -> Option<DefinitionId> {
+        match self.get(kind).and_then(|r| r.action) {
             Some(ItemAction::Consume {
-                reward: Some(Reward::Item(_)),
+                reward: Some(Reward::Item(item)),
                 ..
-            })
-        )
+            }) => Some(item),
+            _ => None,
+        }
+    }
+
+    /// Follow types starting from actual supplies, not all definitions.
+    /// The closed group can combine or consume things it has obtained.
+    /// Purify changes an existing instance. Cycles add no new work.
+    /// This bounds possible kinds, without reconstructing the exact stock
+    /// available at each step of the group's history.
+    fn issuable_products(
+        &self,
+        sources: impl Iterator<Item = DefinitionId>,
+    ) -> (BTreeSet<DefinitionId>, bool) {
+        let mut seen: BTreeSet<_> = sources.collect();
+        let mut pending: VecDeque<_> = seen.iter().copied().collect();
+        let mut products = BTreeSet::new();
+        let mut can_combine = false;
+        while let Some(kind) = pending.pop_front() {
+            let combined = self
+                .book
+                .cards
+                .get(&kind)
+                .and_then(|id| self.book.recipes.get(id))
+                .filter(|r| r.operation == Operation::Combine && r.material == kind)
+                .map(|r| r.product);
+            can_combine |= combined.is_some();
+            for id in combined.into_iter().chain(self.returned_item(kind)) {
+                products.insert(id);
+                if seen.insert(id) {
+                    pending.push_back(id);
+                }
+            }
+        }
+        (products, can_combine)
     }
 }
 
 impl GroupIssuance<'_> {
     pub(crate) fn issued(&self, id: ItemId) -> bool {
-        id != 0
-            && id < self.next
-            && (id > self.highest || self.sparse.as_ref().is_none_or(|ids| ids.contains(&id)))
+        id != 0 && id < self.next && (id >= self.first_created || self.initial.contains_key(&id))
+    }
+
+    fn accepts(&self, item: Item) -> bool {
+        if item.id >= self.first_created {
+            item.id < self.next && self.products.contains(&item.kind)
+        } else {
+            self.initial.get(&item.id) == Some(&item.kind)
+        }
     }
 
     /// Count all seats and the shared ground exactly once. A Combine spends
@@ -38,8 +80,8 @@ impl GroupIssuance<'_> {
     pub(crate) fn fits(self, items: impl Iterator<Item = Item>) -> bool {
         let mut remaining = self.remaining;
         for (i, item) in items.enumerate() {
-            let cost = 2 + usize::from(self.rules.returns_item(item.kind));
-            if i >= self.count || remaining < cost {
+            let cost = 2 + usize::from(self.rules.returned_item(item.kind).is_some());
+            if i >= self.count || remaining < cost || !self.accepts(item) {
                 return false;
             }
             remaining -= cost;
@@ -64,7 +106,7 @@ impl Scenario {
         for item in &self.items {
             let carried = !item.place.is_some_and(|p| p.page == nearby);
             personal += usize::from(carried);
-            if self.rules.returns_item(item.kind) {
+            if self.rules.returned_item(item.kind).is_some() {
                 returns += if carried { 1 + guests } else { 1 };
             }
         }
@@ -74,7 +116,7 @@ impl Scenario {
             .ok_or(Reject::Full)?;
         returns += spawns
             .iter()
-            .filter(|s| self.rules.returns_item(s.kind))
+            .filter(|s| self.rules.returned_item(s.kind).is_some())
             .count();
         if issued > crate::inventory::MAX_LOCAL_ITEMS.saturating_sub(self.items.len()) {
             return Err(Reject::Full);
@@ -86,34 +128,38 @@ impl Scenario {
         if next < floor || (tick == 0 && next != floor) {
             return Err(Reject::InvalidData);
         }
-        // The initial kit may use sparse IDs. The shared allocator issues
-        // every subsequent number, including ones no longer in inventory.
-        let sparse = (highest as usize != self.items.len()).then(|| {
+        // Follow Session::prepare, Loose::initialize and spawn_guest in
+        // their original allocation order. Never index storage by sparse IDs.
+        let mut initial: BTreeMap<_, _> = self.items.iter().map(|i| (i.id, i.kind)).collect();
+        let personal = || {
             self.items
                 .iter()
-                .map(|item| item.id)
-                .collect::<std::collections::BTreeSet<_>>()
-        });
+                .filter(|i| !i.place.is_some_and(|p| p.page == nearby))
+                .map(|i| i.kind)
+        };
+        let assigned = spawns
+            .iter()
+            .map(|s| s.kind)
+            .chain((0..guests).flat_map(|_| personal()));
+        initial.extend((highest + 1..floor).zip(assigned));
         let count = self.items.len() + issued;
         let remaining = (2 * count + returns)
             .checked_sub((next - floor) as usize)
             .ok_or(Reject::InvalidData)?;
-        // No Combine recipe means only initial consumed containers could
-        // ever have minted an ID, even if other items were destroyed.
-        if (next - floor) as usize > returns
-            && !self
-                .rules
-                .book
-                .recipes
-                .values()
-                .any(|r| r.operation == super::super::craft::Operation::Combine)
-        {
-            return Err(Reject::InvalidData);
-        }
+        let products = if next > floor {
+            let (products, can_combine) = self.rules.issuable_products(initial.values().copied());
+            if !can_combine && (next - floor) as usize > returns {
+                return Err(Reject::InvalidData);
+            }
+            products
+        } else {
+            BTreeSet::new()
+        };
         Ok(GroupIssuance {
             rules: &self.rules,
-            highest,
-            sparse,
+            initial,
+            first_created: floor,
+            products,
             next,
             count,
             remaining,

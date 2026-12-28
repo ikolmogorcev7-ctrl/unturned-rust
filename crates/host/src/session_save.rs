@@ -2,17 +2,20 @@
 //! bounded command journal is supported only as an import format by the CLI.
 pub mod group;
 pub mod imported;
+mod migration;
 use crate::{
     checkpoint::Journal,
     regions::Stream,
     save::{self, Writer, invalid},
 };
+pub use migration::{MigrationReport, migrate_catalog};
 use native_engine::{
     Simulator, World,
     inventory::actor::Scenario,
     simulation::{Session, SessionSave},
 };
 use serde::{Deserialize, Serialize};
+#[cfg(test)]
 use sha2::{Digest, Sha256};
 use std::{
     io,
@@ -20,11 +23,11 @@ use std::{
 };
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct Image {
+struct Image<T = SessionSave> {
     schema: u32,
     rules: [u8; 32],
     regions: Option<[u8; 32]>,
-    state: SessionSave,
+    state: T,
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -32,7 +35,7 @@ struct File<T = Image> {
     session: T,
     sha256: String,
 }
-impl Image {
+impl<T: Serialize> Image<T> {
     fn digest(&self) -> io::Result<String> {
         save::digest(self)
     }
@@ -74,6 +77,37 @@ pub fn submit(
         )
     })
 }
+fn restore_session(
+    file: File,
+    scenario: &Scenario,
+    index: Option<&Path>,
+) -> io::Result<(Session, Option<Stream>)> {
+    let File {
+        session: image,
+        sha256,
+    } = file;
+    save::validate(image.state.world())?;
+    if image.schema != 3
+        || scenario.rules().source_sha256() != Some(image.rules)
+        || image.digest()? != sha256
+    {
+        return Err(invalid("session integrity, schema or rules mismatch"));
+    }
+    let stream = index
+        .map(|p| Stream::open(p, image.state.world().obstacles.clone()))
+        .transpose()?;
+    if image.regions != stream.as_ref().map(Stream::digest) {
+        return Err(invalid("region manifest mismatch"));
+    }
+    Ok((
+        image
+            .state
+            .restore(scenario)
+            .map_err(|e| invalid(&format!("invalid session state {e:?}")))?,
+        stream,
+    ))
+}
+
 pub fn open(
     path: Option<&Path>,
     resume: bool,
@@ -94,30 +128,9 @@ pub fn open(
         }
         let kind = serde_json::from_slice::<Kind>(&bytes)?;
         if kind.session.is_some() {
-            let File {
-                session: image,
-                sha256,
-            }: File = serde_json::from_slice(&bytes)?;
-            save::validate(image.state.world())?;
-            if image.schema != 3
-                || image.rules != <[u8; 32]>::from(Sha256::digest(rules))
-                || image.digest()? != sha256
-            {
-                return Err(invalid("session integrity, schema or rules mismatch"));
-            }
-            let stream = index
-                .map(|p| Stream::open(p, image.state.world().obstacles.clone()))
-                .transpose()?;
-            if image.regions != stream.as_ref().map(Stream::digest) {
-                return Err(invalid("region manifest mismatch"));
-            }
-            return Ok((
-                image
-                    .state
-                    .restore(&scenario)
-                    .map_err(|e| invalid(&format!("invalid session state {e:?}")))?,
-                stream,
-            ));
+            let file = serde_json::from_slice(&bytes)?;
+            drop(bytes);
+            return restore_session(file, &scenario, index);
         }
         drop(bytes);
         if kind.journal.is_some() {

@@ -157,7 +157,7 @@ impl Rules {
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 struct Input {
     geometry: Option<crate::simulation::geometry::MapData>,
@@ -295,12 +295,59 @@ impl Scenario {
     pub fn load(bytes: &[u8]) -> Result<Self, Reject> {
         Self::load_detailed(bytes).map_err(|e| e.reason())
     }
-    pub fn load_detailed(bytes: &[u8]) -> Result<Self, RuleLoadError> {
-        use RuleLoadError as ErrAt;
+    fn decode(bytes: &[u8]) -> Result<Input, RuleLoadError> {
         if bytes.len() > MAX_RULES_BYTES {
-            return Err(ErrAt::invalid("byte limit"));
+            return Err(RuleLoadError::invalid("byte limit"));
         }
-        let raw: Input = serde_json::from_slice(bytes).map_err(ErrAt::Json)?;
+        serde_json::from_slice(bytes).map_err(RuleLoadError::Json)
+    }
+    pub fn load_detailed(bytes: &[u8]) -> Result<Self, RuleLoadError> {
+        Self::validate_input(bytes, Self::decode(bytes)?)
+    }
+
+    /// Check a strictly additive migration. Compare all typed gameplay fields
+    /// (including future ones), before constructing either runtime catalog.
+    /// Both scenarios keep their own file identity for exact ordinary loads.
+    pub fn load_catalog_extension(
+        original: &[u8],
+        candidate: &[u8],
+    ) -> Result<(Self, Self, usize), RuleLoadError> {
+        let old = Self::decode(original)?;
+        let mut new = Self::decode(candidate)?;
+        let incompatible = || RuleLoadError::invalid("incompatible catalog extension");
+        if new.catalog.len() <= old.catalog.len() || new.catalog.len() > u16::MAX as usize {
+            return Err(incompatible());
+        }
+        let extra = new.catalog.split_off(old.catalog.len());
+        let added = extra.len();
+        if old != new {
+            return Err(incompatible());
+        }
+        let before = Self::validate_input(original, old)?;
+        // A missing physical description in a single new definition would
+        // change how all existing drops work, even with no map spawns.
+        // Leave the legacy parser alone. For an explicit extension, report
+        // the offending entry before broad scenario checks (e.g. spawns).
+        for (i, rule) in extra.iter().enumerate() {
+            if rule.ground.is_some() != before.rules.physical_ground() {
+                return Err(RuleLoadError::at(
+                    "catalog.ground",
+                    new.catalog.len() + i,
+                    rule.definition.id.into(),
+                    Reject::InvalidData,
+                ));
+            }
+        }
+        new.catalog.extend(extra);
+        let after = Self::validate_input(candidate, new)?;
+        if before.rules.physical_ground() != after.rules.physical_ground() {
+            return Err(incompatible());
+        }
+        Ok((before, after, added))
+    }
+
+    fn validate_input(bytes: &[u8], raw: Input) -> Result<Self, RuleLoadError> {
+        use RuleLoadError as ErrAt;
         if raw.schema != 1 {
             return Err(ErrAt::invalid("unsupported schema"));
         }

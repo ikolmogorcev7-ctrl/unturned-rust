@@ -15,7 +15,7 @@ pub enum RequiredStance {
     Crouch,
 }
 
-#[derive(Clone, Debug, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Definition {
     pub id: String,

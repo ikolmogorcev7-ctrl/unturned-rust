@@ -12,6 +12,12 @@ use std::{net::SocketAddr, path::PathBuf, time::Instant};
 struct Args {
     #[arg(long)]
     rules: PathBuf,
+    /// Copy an exact v3/v5 snapshot to a new slot under a larger catalog.
+    #[arg(long,requires_all=["resume","save"],conflicts_with_all=[
+        "ticks","workers","listen","peer","extra_seat","player_id","load","save_world",
+        "checkpoint","checkpoint_interval"
+    ])]
+    migrate_from_rules: Option<PathBuf>,
     #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=5_184_000))]
     ticks: u64,
     #[arg(long,default_value_t=1,value_parser=clap::value_parser!(u8).range(1..=64))]
@@ -68,6 +74,17 @@ fn run(
         &Inbox,
     ) -> std::io::Result<()>,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    if let Some(old) = args.migrate_from_rules.as_deref() {
+        let result = session_save::migrate_catalog(
+            args.resume.as_deref().ok_or("missing source slot")?,
+            args.save.as_deref().ok_or("missing destination slot")?,
+            old,
+            &args.rules,
+            args.regions.as_deref(),
+        )?;
+        println!("{}", serde_json::to_string(&result)?);
+        return Ok(());
+    }
     let mut plan = native_host::outputs::Plan::default();
     let inputs = [Some(args.rules.as_path()), args.regions.as_deref()];
     plan.check(

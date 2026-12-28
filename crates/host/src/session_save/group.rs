@@ -6,7 +6,6 @@ use native_engine::{
     inventory::actor::Scenario,
     simulation::{PlayerId, Roster, RosterSave},
 };
-use serde::{Deserialize, Serialize};
 use std::{
     io,
     path::{Path, PathBuf},
@@ -16,15 +15,24 @@ use std::{
 mod active;
 pub use active::Active;
 
-const SCHEMA: u32 = 5;
+pub(super) const SCHEMA: u32 = 5;
 
-#[derive(Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Image {
-    schema: u32,
-    rules: [u8; 32],
-    regions: Option<[u8; 32]>,
-    state: RosterSave,
+type Image = super::Image<RosterSave>;
+
+pub(super) fn restore_group(
+    file: File<Image>,
+    rules: &Scenario,
+    index: Option<&Path>,
+) -> io::Result<Active> {
+    let File { session, sha256 } = file;
+    if session.schema != SCHEMA
+        || rules.rules().source_sha256() != Some(session.rules)
+        || session.digest()? != sha256
+    {
+        return Err(invalid("group integrity, schema or rules mismatch"));
+    }
+    save::validate(session.state.world())?;
+    Active::resume(session, rules, index)
 }
 
 #[derive(Clone)]
@@ -78,15 +86,7 @@ impl Binding {
     }
 
     fn restore_in(&self, file: File<Image>, index: Option<&Path>) -> io::Result<Active> {
-        let File { session, sha256 } = file;
-        if session.schema != SCHEMA
-            || self.digest != session.rules
-            || save::digest(&session)? != sha256
-        {
-            return Err(invalid("group integrity, schema or rules mismatch"));
-        }
-        save::validate(session.state.world())?;
-        Active::resume(session, &self.rules, index)
+        restore_group(file, &self.rules, index)
     }
     pub fn submit(&self, writer: &mut Writer, path: PathBuf, group: &Roster) -> io::Result<()> {
         self.publish(writer, path, group, None)
