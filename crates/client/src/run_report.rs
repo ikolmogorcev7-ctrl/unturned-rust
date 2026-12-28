@@ -1,6 +1,5 @@
 //! Bounded performance summaries and publication of a finished run.
 //! No drawing or gameplay changes take place here.
-mod process;
 use super::{
     Args,
     player_report::PlayerReport,
@@ -10,6 +9,7 @@ use super::{
 };
 use native_assets::cache::SceneCache;
 use native_engine::{Simulator, World};
+use native_metrics::process;
 use std::{error::Error, path::PathBuf};
 use winit::window::Window;
 
@@ -21,8 +21,10 @@ struct Report {
     bodies: usize,
     checksum: u64,
     presented_frames: u64,
+    scene_load_ms: f64,
     input_overflows: u64,
     gpu: Option<String>,
+    gpu_versions: Option<renderer::DeviceVersions>,
     process_memory: Option<process::ProcessMemory>,
     gpu_allocations: Option<renderer::allocations::Snapshot>,
     gpu_after_shutdown: Option<renderer::allocations::Snapshot>,
@@ -147,6 +149,7 @@ pub(super) struct GpuInfo {
     ledger: renderer::allocations::Ledger,
     pub(super) before_shutdown: Option<renderer::allocations::Snapshot>,
     name: String,
+    versions: renderer::DeviceVersions,
     timing_active: bool,
     present_mode: String,
     width: u32,
@@ -196,6 +199,7 @@ impl GpuInfo {
             ledger: renderer.allocation_ledger(),
             before_shutdown: None,
             name: renderer.device_name().to_owned(),
+            versions: renderer.device_versions(),
             timing_active: renderer.gpu_timing_active(),
             present_mode: format!("{:?}", renderer.present_mode()),
             width,
@@ -216,6 +220,7 @@ impl GpuInfo {
 #[derive(Default)]
 pub(super) struct RunOutcome<'a> {
     pub(super) frames: u64,
+    pub(super) scene_load_ms: f64,
     pub(super) input_overflows: u64,
     pub(super) gpu: Option<GpuInfo>,
     pub(super) frame_times_ms: profiling::Samples,
@@ -237,6 +242,7 @@ pub(super) fn finish(
 ) -> Result<(), Box<dyn Error>> {
     let RunOutcome {
         frames,
+        scene_load_ms,
         input_overflows,
         gpu,
         frame_times_ms,
@@ -262,8 +268,10 @@ pub(super) fn finish(
         bodies: world.bodies.len(),
         checksum: world.checksum(),
         presented_frames: frames,
+        scene_load_ms,
         input_overflows,
         gpu: gpu.as_ref().map(|info| info.name.clone()),
+        gpu_versions: gpu.as_ref().map(|info| info.versions),
         process_memory: process::read(),
         gpu_allocations: gpu.as_ref().and_then(|i| i.before_shutdown),
         gpu_after_shutdown: gpu.as_ref().map(|i| i.ledger.snapshot()),

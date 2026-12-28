@@ -496,3 +496,45 @@ fn optional_pressure_releases_partial_pass_before_retry_and_keeps_failures_visib
     drop((fallback, scene));
     assert!(ledger.snapshot().released());
 }
+
+#[test]
+fn device_local_peak_requires_simultaneous_reservations() {
+    let mut props = properties(100, 300);
+    props.memory_heap_count = 3;
+    props.memory_heaps[2] = props.memory_heaps[0];
+    props.memory_types[1].heap_index = 2;
+    let ledger = Ledger::new(&props, 6, None).unwrap();
+    let staging = ledger.reserve(2, 240).unwrap();
+    let first = ledger.reserve(0, 90).unwrap();
+    let overlap = ledger.reserve(1, 10).unwrap();
+    drop(first);
+    let next = ledger.reserve(1, 70).unwrap();
+    assert_eq!(ledger.reserve(1, 21).unwrap_err(), Error::HeapLimit);
+    let before = ledger.snapshot();
+    assert_eq!(before.total.peak_bytes, 340);
+    assert_eq!(
+        (
+            before.heaps[0].usage.peak_bytes,
+            before.heaps[2].usage.peak_bytes
+        ),
+        (90, 80)
+    );
+    assert_eq!(
+        (
+            before.device_local.current_bytes,
+            before.device_local.peak_bytes
+        ),
+        (80, 100)
+    );
+    assert_eq!(
+        (
+            before.device_local.current_count,
+            before.device_local.peak_count
+        ),
+        (2, 2)
+    );
+    assert_eq!(before.device_local.errors, 1);
+    drop((staging, overlap, next));
+    assert!(ledger.snapshot().released());
+    assert_eq!(ledger.snapshot().device_local.peak_bytes, 100);
+}

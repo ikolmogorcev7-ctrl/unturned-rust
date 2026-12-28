@@ -349,6 +349,7 @@ struct DeviceContext {
     #[cfg(test)]
     requested_api: u32,
     name: String,
+    versions: DeviceVersions,
     /// One means anisotropy was unavailable; otherwise the enabled device
     /// feature and physical sampler limit have both been checked.
     texture_anisotropy: f32,
@@ -358,6 +359,15 @@ struct DeviceContext {
     storage_buffer_class: bool,
     viewport_limits: inspect::ViewportLimits,
 }
+/// Model and driver of the device actually used. No adapter serial numbers.
+#[derive(Clone, Copy, Debug, serde::Serialize)]
+pub(crate) struct DeviceVersions {
+    vendor: u32,
+    device: u32,
+    driver: u32,
+    api: u32,
+}
+
 // Only use a genuinely dedicated transfer family. A combined family keeps
 // the original single graphics queue and requires no ownership transfer.
 fn dedicated_transfer(families: &[vk::QueueFamilyProperties], timeline: bool) -> Option<u32> {
@@ -681,6 +691,12 @@ impl DeviceContext {
                 #[cfg(test)]
                 requested_api: api,
                 name,
+                versions: DeviceVersions {
+                    vendor: props.vendor_id,
+                    device: props.device_id,
+                    driver: props.driver_version,
+                    api: props.api_version,
+                },
                 storage_buffer_class: storage_buffer_class || core >= vk::API_VERSION_1_1,
                 viewport_limits: inspect::ViewportLimits::new(&props.limits),
                 texture_anisotropy,
@@ -1516,6 +1532,9 @@ impl Renderer {
         Self::character_cleanup_losses()
     }
 
+    pub(crate) fn device_versions(&self) -> DeviceVersions {
+        self.ctx.versions
+    }
     pub fn device_name(&self) -> &str {
         &self.ctx.name
     }

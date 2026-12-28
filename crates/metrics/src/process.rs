@@ -1,7 +1,7 @@
 //! OS process counters include driver, thread and allocator overhead.
 //! These are process peaks over the run, independent of sampling cadence.
 #[derive(Debug, serde::Serialize)]
-pub(super) struct ProcessMemory {
+pub struct ProcessMemory {
     working_set_bytes: u64,
     peak_working_set_bytes: u64,
     private_commit_bytes: Option<u64>,
@@ -9,7 +9,7 @@ pub(super) struct ProcessMemory {
 }
 
 #[cfg(windows)]
-pub(super) fn read() -> Option<ProcessMemory> {
+pub fn read() -> Option<ProcessMemory> {
     use std::ffi::c_void;
     // PROCESS_MEMORY_COUNTERS_EX (psapi.h). The pagefile fields measure
     // committed private bytes, not bytes physically paged out.
@@ -51,7 +51,7 @@ pub(super) fn read() -> Option<ProcessMemory> {
 }
 
 #[cfg(target_os = "linux")]
-pub(super) fn read() -> Option<ProcessMemory> {
+pub fn read() -> Option<ProcessMemory> {
     let s = std::fs::read_to_string("/proc/self/status").ok()?;
     let kib = |name: &str| {
         let line = s.lines().find_map(|l| l.strip_prefix(name))?;
@@ -72,7 +72,7 @@ pub(super) fn read() -> Option<ProcessMemory> {
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]
-pub(super) fn read() -> Option<ProcessMemory> {
+pub fn read() -> Option<ProcessMemory> {
     None
 }
 

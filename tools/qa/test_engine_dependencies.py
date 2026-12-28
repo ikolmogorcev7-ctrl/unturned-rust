@@ -46,7 +46,7 @@ class EngineDependencies(unittest.TestCase):
         self.assertEqual(verify(self.data), dict(packages=5, reachable=2, normal_edges=2))
 
     def test_each_banned_crate_is_identified_by_package_not_alias(self):
-        for name in ("native-client", "native-host", "native-assets", "native-launcher",
+        for name in ("native-client", "native-host", "native-assets", "native-launcher", "native-metrics",
                      "winit", "ash", "cpal"):
             with self.subTest(name=name):
                 self.data["packages"][2]["name"] = name

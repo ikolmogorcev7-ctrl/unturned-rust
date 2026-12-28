@@ -95,6 +95,9 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         println!("{json}");
         return Ok(());
     }
+    // Reading the scene and actor, restoring gameplay and preparing the
+    // simulator. No window creation, GPU upload or presentation in this span.
+    let load_started = Instant::now();
     let mut preview = Preview::prepare(&args)?;
     let mut menu = gesture_menu::Menu::load(&args, preview.as_mut())?;
     let mut dashboard = dashboard::Dashboard::load(&args, &mut menu, preview.as_mut())?;
@@ -234,10 +237,14 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         .map_err(|_| "incompatible saved gestures")?;
     local.gestures = gestures;
     let simulator = Simulator::new(args.workers as usize)?;
+    let scene_load_ms = load_started.elapsed().as_secs_f64() * 1000.;
     if args.headless {
         world.checked_end_tick(args.ticks)?;
         let mut world = world;
-        let mut outcome = RunOutcome::default();
+        let mut outcome = RunOutcome {
+            scene_load_ms,
+            ..RunOutcome::default()
+        };
         for _ in 0..args.ticks {
             let start = Samples::start(args.report.is_some());
             native_engine::simulation::Session::advance_player(
@@ -259,7 +266,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
                 None,
             )
             .map_err(|why| format!("Headless player step: {why:?}"))?;
-            outcome.cpu.tick.stop(start);
+            outcome.cpu.stop_tick(start);
         }
         return finish(&args, world, local, plan, &simulator, outcome);
     }
@@ -482,6 +489,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         &app.simulator,
         RunOutcome {
             frames: app.frames,
+            scene_load_ms,
             gpu: app.gpu,
             frame_times_ms: app.frame_times_ms,
             gpu_frame_times_ms: app.gpu_frame_times_ms,

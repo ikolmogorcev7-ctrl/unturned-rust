@@ -134,6 +134,9 @@ pub(crate) struct Snapshot {
     pub max_count: u32,
     pub total_limit: Option<u64>,
     pub total: Usage,
+    /// Simultaneous reservations across device-local heaps. The driver
+    /// observations are separate and may include other memory.
+    pub device_local: Usage,
     /// Optional target sets downgraded or skipped after allocation failure.
     pub effect_fallbacks: u64,
     pub heaps: Heaps,
@@ -142,7 +145,9 @@ pub(crate) struct Snapshot {
 impl Snapshot {
     pub(crate) fn released(&self) -> bool {
         let empty = |u: &Usage| u.current_bytes == 0 && u.current_count == 0;
-        empty(&self.total) && self.heaps.iter().all(|h| empty(&h.usage))
+        empty(&self.total)
+            && empty(&self.device_local)
+            && self.heaps.iter().all(|h| empty(&h.usage))
     }
 
     fn admit(&mut self, heap: usize, bytes: u64) -> Result<(), Error> {
@@ -173,7 +178,11 @@ impl Snapshot {
         }) {
             return Err(Error::DriverBudget);
         }
-        // Both totals, including peaks, are committed together.
+        // Only simultaneous reservations can contribute to a peak. Two
+        // heaps can reach their individual maximum at different times.
+        if target.device_local {
+            self.device_local = self.device_local.adding(bytes)?;
+        }
         target.usage = usage;
         self.total = total;
         Ok(())
@@ -242,6 +251,7 @@ impl Ledger {
                 max_count,
                 total_limit,
                 total: Usage::default(),
+                device_local: Usage::default(),
                 effect_fallbacks: 0,
                 heaps,
             }),
@@ -267,6 +277,9 @@ impl Ledger {
         let heap = self.0.heap_for_type[memory_type_index as usize] as usize;
         if let Err(e) = state.admit(heap, size) {
             state.total.errors = state.total.errors.saturating_add(1);
+            if state.heaps.entries[heap].device_local {
+                state.device_local.errors = state.device_local.errors.saturating_add(1);
+            }
             let usage = &mut state.heaps.entries[heap].usage;
             usage.errors = usage.errors.saturating_add(1);
             return Err(e);
@@ -339,6 +352,9 @@ impl Drop for Charge {
     fn drop(&mut self) {
         let mut state = self.device.lock();
         state.heaps.entries[self.heap].usage.release(self.size);
+        if state.heaps.entries[self.heap].device_local {
+            state.device_local.release(self.size);
+        }
         state.total.release(self.size);
     }
 }

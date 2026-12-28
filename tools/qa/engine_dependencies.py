@@ -8,7 +8,7 @@ import sys
 
 ENGINE = "native-engine"
 FORBIDDEN = frozenset({
-    "native-client", "native-host", "native-assets", "native-launcher",
+    "native-client", "native-host", "native-assets", "native-launcher", "native-metrics",
     "winit", "ash", "cpal",
 })
 

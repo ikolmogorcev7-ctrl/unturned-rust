@@ -75,7 +75,7 @@ impl App {
             // A ladder or stance correction takes effect immediately.
             [0.; 2]
         };
-        self.cpu.tick.stop(start);
+        self.cpu.stop_tick(start);
         Ok(())
     }
 }

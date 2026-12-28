@@ -1199,6 +1199,7 @@ dependencies = [
  "native-assets",
  "native-engine",
  "native-host",
+ "native-metrics",
  "png",
  "raw-window-handle",
  "rtrb",
@@ -1235,6 +1236,7 @@ dependencies = [
  "crossbeam-channel",
  "fs2",
  "native-engine",
+ "native-metrics",
  "same-file",
  "serde",
  "serde_json",
@@ -1249,6 +1251,13 @@ version = "0.1.0"
 dependencies = [
  "clap",
  "tempfile",
+]
+
+[[package]]
+name = "native-metrics"
+version = "0.1.0"
+dependencies = [
+ "serde",
 ]
 
 [[package]]
