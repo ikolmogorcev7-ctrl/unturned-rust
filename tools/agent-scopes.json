@@ -18,13 +18,13 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-092"
+        "CONTENT-093"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-092.md",
-        "crates/client/src/camera/third/regressions.rs",
-        "crates/client/src/camera/third/regressions/aim.rs"
+        "docs/agents/agent-2/CONTENT-093.md",
+        "crates/client/src/dashboard/ground/parity/buttons.rs",
+        "crates/client/src/dashboard/ground/parity/buttons/handoff.rs"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -193,13 +193,13 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-087"
+        "GPU-088"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-087.md",
-        "tools/qa/shoulder_pick.py",
-        "tools/qa/test_shoulder_pick.py"
+        "docs/agents/agent-3/GPU-088.md",
+        "crates/host/tests/delivery.rs",
+        "crates/host/tests/support/transit.rs"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
