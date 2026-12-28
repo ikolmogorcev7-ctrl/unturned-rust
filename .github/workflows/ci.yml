@@ -134,6 +134,12 @@ jobs:
         run: python -B -m unittest discover -v -s tools/local-launch -p "test_*.py"
       - name: QA tool regressions
         run: python -B -m unittest discover -v -s tools/qa -p "test_*.py"
+      - name: Check engine dependencies with default and all features
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo metadata --locked --format-version 1 | python -B tools/qa/engine_dependencies.py
+          cargo metadata --locked --format-version 1 --all-features | python -B tools/qa/engine_dependencies.py
       - name: Client headless smoke
         run: cargo run --locked -p native-client -- --headless --ticks 120 --workers 2
       - name: Launcher smoke
