@@ -18,13 +18,13 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-090"
+        "CONTENT-091"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-090.md",
-        "crates/client/src/dashboard/ground/parity.rs",
-        "crates/client/src/dashboard/ground/parity/consumables.rs"
+        "docs/agents/agent-2/CONTENT-091.md",
+        "tools/qa/client_metrics.py",
+        "tools/qa/test_client_metrics.py"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -193,13 +193,13 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-085"
+        "GPU-086"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-085.md",
-        "tools/qa/catalog_migration.py",
-        "tools/qa/test_catalog_migration.py"
+        "docs/agents/agent-3/GPU-086.md",
+        "tools/qa/perf_compare.py",
+        "tools/qa/test_perf_compare.py"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
