@@ -62,7 +62,7 @@ fn continuous_motion_reaches_both_cameras_between_ticks() {
                     triangles: None,
                     terrain: None,
                 });
-                let direction = view.target - view.eye;
+                let direction = view.direction;
                 let offset = match start {
                     Start::First => 0.,
                     Start::Right => -5f32.to_radians(),

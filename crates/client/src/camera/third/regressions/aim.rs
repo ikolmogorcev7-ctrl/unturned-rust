@@ -60,7 +60,7 @@ fn settled(
 fn ray(view: View) -> InteractionRay {
     InteractionRay {
         eye: view.eye,
-        direction: (view.target - view.eye).normalize(),
+        direction: view.direction,
         third_person: view.show_body,
     }
 }

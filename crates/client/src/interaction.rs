@@ -468,7 +468,6 @@ mod tests {
         View {
             eye,
             direction: dir,
-            target: eye + dir,
             show_body: third,
             up: Vec3::Y,
             lean_radians: 0.,
@@ -531,7 +530,6 @@ mod tests {
                 let mut rolled = centered;
                 rolled.up = Vec3::X;
                 rolled.eye.x = 0.3;
-                rolled.target.x = 0.3;
                 assert!(project(rolled).center_px[1] > h / 2.);
             }
         }

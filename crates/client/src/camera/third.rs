@@ -31,8 +31,6 @@ pub(crate) struct Frame<'a> {
 pub(crate) struct View {
     pub eye: Vec3,
     pub direction: Vec3,
-    /// Absolute point for the observer report only.
-    pub target: Vec3,
     pub show_body: bool,
     pub up: Vec3,
     pub lean_radians: f32,
@@ -160,7 +158,6 @@ impl Follow {
             return View {
                 eye,
                 direction,
-                target: eye + direction,
                 lean_radians,
                 up,
                 show_body: false,
@@ -202,7 +199,6 @@ impl Follow {
         View {
             eye,
             direction: look,
-            target: eye + look,
             up: Vec3::Y,
             lean_radians,
             show_body: true,
@@ -251,8 +247,8 @@ mod tests {
                 assert!(v.up.x * side.sign() < -0.3);
                 for extent in [[1920, 1080], [3440, 1440], [1024, 768]] {
                     let cam = crate::renderer::validate_player_camera(v.pose(), extent).unwrap();
-                    let horizon = cam.project_point3(v.target + Vec3::X)
-                        - cam.project_point3(v.target - Vec3::X);
+                    let horizon = cam.project_point3(v.eye + v.direction + Vec3::X)
+                        - cam.project_point3(v.eye + v.direction - Vec3::X);
                     assert!(horizon.y * side.sign() < -0.5);
                 }
                 let back = camera.update(frame(1. / hz as f32));
@@ -399,7 +395,7 @@ mod tests {
             assert!(next > side && next < 0.);
             camera.press(KeyCode::KeyH);
             let v = camera.update(frame(0.));
-            assert!(!v.show_body && v.eye == frame(0.).eye && v.target.x == 0.);
+            assert!(!v.show_body && v.eye == frame(0.).eye && v.direction.x == 0.);
             camera.press(KeyCode::KeyH);
             assert!(camera.update(frame(0.)).show_body);
         }

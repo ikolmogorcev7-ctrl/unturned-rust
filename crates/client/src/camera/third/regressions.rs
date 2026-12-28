@@ -57,7 +57,7 @@ fn short_boom_tracks_contact_without_changing_perspective() {
             assert!(v.show_body && v.constrained && v.shoulder == 1.);
             assert!((v.distance - length).abs() < 1e-5);
             assert!(((v.eye - feet - Vec3::Y * camera.height).length() - length).abs() < 1e-5);
-            assert!((v.target - v.eye).abs_diff_eq(Vec3::NEG_Z, 1e-6));
+            assert!(v.direction.abs_diff_eq(Vec3::NEG_Z, 1e-6));
             clearance(v, &wall[0]);
         }
     }

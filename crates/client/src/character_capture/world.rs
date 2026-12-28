@@ -779,7 +779,9 @@ impl Preview {
         )?);
         self.observer = Observer {
             eye: view.eye,
-            target: view.target,
+            // The observer report uses an absolute point. Rendering
+            // and interaction retain the original direction throughout.
+            target: view.eye + view.direction,
         };
         self.view = Some(view);
         Ok(())
