@@ -34,7 +34,7 @@ fn restored_capsule_must_fit_the_scene_before_publication() {
     assert!(check([0., 7., 0.], stand));
     assert!(check([2., 8., 2.], stand));
     assert!(check([-2., 4., 2.], PlayerStance::Prone));
-    let map = rules.geometry.as_ref().unwrap().clone().build().unwrap();
+    let map = rules.geometry().unwrap().clone().build().unwrap();
     let edge = native_engine::Player::spawn_on_terrain([4., 4., 0.], &map.terrain);
     assert!(check(edge.position, stand));
     let invalid = [

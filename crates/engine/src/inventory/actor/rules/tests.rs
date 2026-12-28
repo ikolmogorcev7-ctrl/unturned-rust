@@ -124,11 +124,11 @@ fn standalone_profile() {
     let b = scenario.spawn().unwrap();
     assert_eq!(a.state, b.state);
     assert!(Arc::ptr_eq(&a.rules.items, &b.rules.items));
-    assert_eq!(scenario.rules.entries().len(), 183);
-    assert!(scenario.rules.entries().all(|r| r.ground.is_some()));
-    assert_eq!(scenario.rules.get(13).unwrap().equip_ticks, Some(30));
+    assert_eq!(scenario.rules().entries().len(), 183);
+    assert!(scenario.rules().entries().all(|r| r.ground.is_some()));
+    assert_eq!(scenario.rules().get(13).unwrap().equip_ticks, Some(30));
     assert!(matches!(
-        scenario.rules.get(337).unwrap().action,
+        scenario.rules().get(337).unwrap().action,
         Some(ItemAction::Flask {
             drink: 138,
             transfer: 78

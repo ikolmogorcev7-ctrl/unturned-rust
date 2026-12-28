@@ -87,7 +87,7 @@ impl Binding {
         save::validate(session.state.world())?;
         let rules = Scenario::load_detailed(&self.rules)
             .map_err(|why| invalid(&format!("invalid gameplay rules: {why}")))?;
-        if rules.geometry.is_none() {
+        if rules.geometry().is_none() {
             return Err(invalid(
                 "imported slot requires the physical map in gameplay rules",
             ));
@@ -105,7 +105,7 @@ impl Binding {
         if !view.yaw.is_finite()
             || !(lo..=hi).contains(&view.pitch)
             || rules
-                .rules
+                .rules()
                 .loot_seed()
                 .is_some_and(|s| view.loot_seed != Some(s))
             || !view.vision.valid_for(seat.life.vision())

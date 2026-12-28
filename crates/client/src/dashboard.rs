@@ -918,8 +918,8 @@ impl Dashboard {
                 .spawn()
                 .map_err(|e| format!("Invalid start {e:?}"))?;
             if !actor.state.same_initial_layout(&state)
-                || scenario.rules.entries().len() != catalog.len()
-                || scenario.rules.entries().any(|r| {
+                || scenario.rules().entries().len() != catalog.len()
+                || scenario.rules().entries().any(|r| {
                     !catalog.get(&r.definition.id).is_some_and(|entry| {
                         r.definition == entry.definition
                             && r.usable == entry.details.usable
@@ -931,7 +931,7 @@ impl Dashboard {
             {
                 return Err("Gameplay and presentation profiles disagree".into());
             }
-            geometry = scenario.geometry;
+            geometry = scenario.into_geometry();
             if args.load.is_some() || args.save.is_some() {
                 slot_rules = Some((digest, bytes));
             }

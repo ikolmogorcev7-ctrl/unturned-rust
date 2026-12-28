@@ -103,6 +103,21 @@ fn a_blocked_last_respawn_does_not_commit_earlier_seats() {
     resume(&r, &rules);
 }
 
+// A consistent cursor in every seat and a real source of new IDs are
+// insufficient. The saved items still have to account for the allocation.
+fn reject_unearned_number(r: &Roster, rules: &Scenario, next: ItemId) {
+    assert_eq!(r.game.actor.state.pending_id() + 1, next);
+    assert!(rules.group_issued(r.others.len(), next, r.tick()).is_ok());
+    let mut image = serde_json::to_value(r.freeze().unwrap()).unwrap();
+    image["game"]["kit"]["next_id"] = json!(next);
+    for seat in image["guests"].as_array_mut().unwrap() {
+        seat["kit"]["next_id"] = json!(next);
+    }
+    let edited = serde_json::from_value::<RosterSave>(image).unwrap();
+    assert!(matches!(edited.restore(rules), Err(Reject::InvalidData)));
+    resume(r, rules);
+}
+
 #[test]
 fn guest_crafting_continues_one_allocator_after_every_handoff() {
     let rules = scenario(
@@ -115,6 +130,10 @@ fn guest_crafting_continues_one_allocator_after_every_handoff() {
         "recipes":[{"product":11,"material":10,"count":2,"operation":"combine"}]}),
     );
     let sim = Simulator::new(1).unwrap();
+    let mut idle = identified(&rules, 3);
+    idle.step(&sim, 1, &[Command::default(); 3]).unwrap();
+    reject_unearned_number(&idle, &rules, 8);
+
     let mut r = identified(&rules, 3);
     let mut again = resume(&r, &rules);
     for (tick, seat) in [(1, 2), (2, 0), (3, 1)] {
@@ -183,6 +202,7 @@ fn simultaneous_container_returns_overflow_only_once_across_a_checkpoint() {
         again.step(&sim, tick, &[cmd; 2]).unwrap();
         if tick == 80 {
             assert!(r.game.actor.using.is_some() && r.others[0].actor.using.is_some());
+            reject_unearned_number(&r, &rules, 4);
             again = resume(&again, &rules);
         }
         let count = r.game.loose.bodies.len();

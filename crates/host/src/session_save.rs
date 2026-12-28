@@ -50,6 +50,9 @@ pub fn submit(
     }
     writer.finish()?;
     save::validate(game.world())?;
+    if game.actor().rules().source_sha256() != Some(rules) {
+        return Err(invalid("session rules source mismatch"));
+    }
     if !game.valid_controller() {
         return Err(invalid("invalid session player"));
     }
@@ -158,6 +161,7 @@ mod tests {
     use super::*;
     use native_engine::simulation::{Command, Scene};
 
+    mod origin;
     // Test semantic validation separately from accidental corruption.
     fn write_checked(path: &Path, session: Image) {
         let archive = File {
@@ -417,9 +421,11 @@ mod tests {
         }
     }
 
-    pub(super) fn bad_climb() -> [(&'static str, serde_json::Value); 8] {
+    pub(super) fn bad_climb() -> [(&'static str, serde_json::Value); 10] {
         use serde_json::json;
         [
+            ("position", json!([3., 4.45, -0.15])),
+            ("position", json!([0., 100., -0.15])),
             ("stance", json!("prone")),
             ("stance", json!("crouch")),
             ("climb_normal", json!([0., 0., 0.])),

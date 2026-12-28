@@ -8,6 +8,8 @@ use native_engine::{
 use serde_json::{Value, json};
 use std::fs;
 
+mod allocation;
+
 fn ids() -> [PlayerId; 2] {
     [500, 101].map(|i| PlayerId::new(i).unwrap())
 }

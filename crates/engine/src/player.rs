@@ -927,6 +927,12 @@ impl Player {
                 return false;
             };
             let face = ladder.axes()[1];
+            let mut attached = self.clone();
+            attached.position = ladder.attach_position(self.climb_normal, self.position[1]);
+            attached.clamp_for_surface(world.terrain);
+            let at_anchor = [0, 2]
+                .into_iter()
+                .all(|axis| self.position[axis] == attached.position[axis]);
             let has_boost = self.pending_ladder_boost != [0.; 2];
             let vertical = self.velocity[1];
             // Both the ray and the impulse use the same normalized facing.
@@ -938,6 +944,12 @@ impl Player {
                 || (has_boost && x * nx + z * nz >= 0.)
                 || (self.climb_normal != face && self.climb_normal != face.map(|v| -v))
                 || (vertical != 0. && (vertical > ladder::BOOST_SPEED) != has_boost)
+                || !ladder.reachable_on_last_step(
+                    self.position,
+                    self.climb_normal,
+                    at_anchor,
+                    ladder::CLIMB_SPEED * FIXED_DT,
+                )
             {
                 return false;
             }

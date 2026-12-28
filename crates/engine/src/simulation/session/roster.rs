@@ -74,7 +74,7 @@ impl Roster {
                 life: Life::default(),
                 ack: None,
                 gestures: crate::gestures::HeldActions::from_definitions(
-                    scenario.rules.gestures().unwrap_or_default(),
+                    scenario.rules().gestures().unwrap_or_default(),
                 ),
             });
         }

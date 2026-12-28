@@ -111,7 +111,8 @@ impl RosterSave {
             return Err(InvalidData);
         }
         let cursor = primary.pending_id();
-        let issued = scenario.group_issued(self.guests.len(), cursor, tick)?;
+        let allocation = scenario.group_issued(self.guests.len(), cursor, tick)?;
+        let issued = |id| allocation.issued(id);
         if !game.loose.valid_delivery(tick, &issued) {
             return Err(InvalidData);
         }
@@ -120,7 +121,7 @@ impl RosterSave {
         let valid_receipts = |ack: Option<(u64, ItemId, bool)>, actor: &InventoryPlayer| {
             ack.is_none_or(|(t, id, ok)| (1..=tick).contains(&t) && id != 0 && (!ok || issued(id)))
                 && actor.last_binding().is_none_or(|a| {
-                    (1..=tick).contains(&a.0) && (a.3.is_some() || a.2.is_none_or(&issued))
+                    (1..=tick).contains(&a.0) && (a.3.is_some() || a.2.is_none_or(issued))
                 })
         };
         if !valid_receipts(game.loose.ack, &game.actor) {
@@ -144,7 +145,7 @@ impl RosterSave {
             let mut actor: InventoryPlayer = scenario.spawn()?.into();
             g.buttons.install(&mut actor, g.kit, tick, &g.life, false)?;
             let mut gestures = crate::gestures::HeldActions::from_definitions(
-                scenario.rules.gestures().unwrap_or_default(),
+                scenario.rules().gestures().unwrap_or_default(),
             );
             gestures.restore(g.gestures)?;
             if !valid_receipts(g.ack, &actor)
@@ -167,6 +168,19 @@ impl RosterSave {
                 gestures,
                 ack: g.ack,
             });
+        }
+        let items = primary
+            .items()
+            .iter()
+            .copied()
+            .chain(primary.ground_items())
+            .chain(
+                others
+                    .iter()
+                    .flat_map(|g| g.actor.state.items().iter().copied()),
+            );
+        if !allocation.fits(items) {
+            return Err(InvalidData);
         }
         let mut players = std::iter::once(&game.player).chain(others.iter().map(|g| &g.player));
         let map = game.map.as_ref();

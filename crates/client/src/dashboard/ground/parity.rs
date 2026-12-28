@@ -364,7 +364,7 @@ fn startup_places_nearby_before_the_first_movement_or_fall() {
     let sim = Simulator::new(1).unwrap();
     for forward in [0, 1000] {
         let (sc, mut p, mut host) = setup(7, Some(2), true);
-        let map = sc.geometry.unwrap().build().unwrap();
+        let map = sc.into_geometry().unwrap().build().unwrap();
         let world = DropWorld {
             boxes: &map.boxes,
             terrain: Some(&map.terrain),

@@ -225,7 +225,7 @@ fn local_interaction_round_trip() {
     let initial = loot(&d);
     let rules = std::fs::read(dir.join("normal/rules.json")).unwrap();
     let scenario = native_engine::inventory::actor::Scenario::load(&rules).unwrap();
-    let expected = scenario.rules.spawns().unwrap();
+    let expected = scenario.rules().spawns().unwrap();
     assert!(
         initial
             .iter()

@@ -288,7 +288,7 @@ impl SessionSave {
     ) -> Result<Session, Reject> {
         // Preserve the source across in-memory handoffs too. Deserialized
         // sessions have already been checked against the outer file header.
-        if self.rules_sha256.is_some() && self.rules_sha256 != scenario.rules.source_sha256() {
+        if self.rules_sha256.is_some() && self.rules_sha256 != scenario.rules().source_sha256() {
             return Err(Reject::InvalidData);
         }
         if !self.life.valid_at(self.world.tick) || self.ack.is_some_and(|p| p.0 > self.world.tick) {

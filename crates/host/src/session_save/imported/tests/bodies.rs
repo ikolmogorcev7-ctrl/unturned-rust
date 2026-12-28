@@ -219,17 +219,17 @@ fn enclosed_spawn_has_no_publication_even_on_retry() {
     let mut bodies = ItemSession::default();
     let mut rng = Rng::new(0);
     let shape = rules
-        .rules
+        .rules()
         .get(337)
         .unwrap()
         .ground
         .unwrap()
         .shape()
         .unwrap();
-    for &spawn in rules.rules.spawns().unwrap() {
+    for &spawn in rules.rules().spawns().unwrap() {
         bodies.place(&mut actor, spawn, shape, &mut rng).unwrap();
     }
-    let map = rules.geometry.unwrap().build().unwrap();
+    let map = rules.into_geometry().unwrap().build().unwrap();
     let world = DropWorld {
         boxes: &map.boxes,
         terrain: Some(&map.terrain),

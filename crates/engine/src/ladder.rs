@@ -156,6 +156,53 @@ impl LadderVolume {
         Some((hit.fraction * length) as f32)
     }
 
+    pub(crate) fn attach_position(&self, normal: [f32; 3], feet_y: f32) -> [f32; 3] {
+        [
+            self.anchor[0] + normal[0] * ATTACH_STANDOFF,
+            feet_y,
+            self.anchor[2] + normal[2] * ATTACH_STANDOFF,
+        ]
+    }
+
+    /// The previous horizontal ray must have reached this face before one
+    /// vertical step. Only a first attachment may also snap to the anchor.
+    /// This is a conservative bound, not a reconstruction of past input.
+    pub(crate) fn reachable_on_last_step(
+        &self,
+        foot: [f32; 3],
+        normal: [f32; 3],
+        at_anchor: bool,
+        travel: f32,
+    ) -> bool {
+        let axes = self.axes.map(|a| a.map(f64::from));
+        let half = self.half_extents.map(f64::from);
+        let side = if normal == self.axes[1] { 1. } else { -1. };
+        let mut origin: [f64; 3] =
+            std::array::from_fn(|i| f64::from(foot[i]) - f64::from(self.center[i]));
+        origin[1] += f64::from(ATTACH_RAY_HEIGHT);
+        // Positions are stored as f32. Allow rounding near the world edge.
+        let dy = f64::from(travel) + 0.001;
+        if at_anchor {
+            // The authored transform can lie outside its trigger. The
+            // horizontal snap never changes the ray height. Use the same
+            // local basis as raycast, even for slightly rounded axes.
+            let up = glam::DMat3::from_cols_array_2d(&axes).inverse().y_axis;
+            let radius = half[0] * up.x.abs() + half[2] * up.z.abs();
+            return (origin[1] - side * half[1] * up.y).abs() <= radius + dy;
+        }
+        // On consecutive ladder volumes the feet retain XZ. In local
+        // coordinates project all possible incoming rays onto each slab.
+        axes.iter().enumerate().all(|(i, &a)| {
+            let value = dot(origin, a);
+            let reach = f64::from(ATTACH_DISTANCE) * a[0].hypot(a[2]) + dy * a[1].abs() + 0.001;
+            if i == 1 {
+                (value - side * half[1]).abs() <= reach
+            } else {
+                value.abs() <= half[i] + reach
+            }
+        })
+    }
+
     fn raycast(&self, origin: [f64; 3], direction: [f64; 3], range: f64) -> Option<FaceHit> {
         let relative = std::array::from_fn(|i| origin[i] - f64::from(self.center[i]));
         let local_origin = self.axes.map(|axis| dot(relative, axis.map(f64::from)));
@@ -296,11 +343,8 @@ fn nearest_face(
         distance: hit.distance as f32,
         point: hit.point.map(|v| v as f32),
         normal,
-        attach_position: [
-            ladder.anchor[0] + normal[0] * ATTACH_STANDOFF,
-            (hit.point[1] - f64::from(ATTACH_RAY_HEIGHT)) as f32,
-            ladder.anchor[2] + normal[2] * ATTACH_STANDOFF,
-        ],
+        attach_position: ladder
+            .attach_position(normal, (hit.point[1] - f64::from(ATTACH_RAY_HEIGHT)) as f32),
     })
 }
 

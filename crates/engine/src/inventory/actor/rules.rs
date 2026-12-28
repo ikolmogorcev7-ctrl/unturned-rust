@@ -244,55 +244,38 @@ impl std::error::Error for RuleLoadError {
     }
 }
 
+/// One parsed profile. The source stamp covers every component, including
+/// the starting inventory, shortcuts, rules and geometry.
+///
+/// ```compile_fail,E0616
+/// use native_engine::inventory::actor::Scenario;
+/// fn relabel(a: &mut Scenario, b: Scenario) { a.rules = b.rules; }
+/// ```
+///
+/// ```compile_fail,E0616
+/// use native_engine::inventory::actor::Scenario;
+/// fn move_spawn(a: &mut Scenario) { a.geometry.as_mut().unwrap().spawn = [0.;3]; }
+/// ```
 pub struct Scenario {
-    pub geometry: Option<crate::simulation::geometry::MapData>,
-    pub rules: Rules,
+    geometry: Option<crate::simulation::geometry::MapData>,
+    rules: Rules,
     catalog: InventoryCatalog,
     items: Vec<Item>,
     shortcuts: [Option<ItemId>; 8],
 }
 impl Scenario {
-    /// The cursor cannot predate the initial allocation, even after
-    /// consuming all the items with the largest instance numbers.
-    pub(crate) fn group_issued(
-        &self,
-        guests: usize,
-        next: ItemId,
-        tick: u64,
-    ) -> Result<impl Fn(ItemId) -> bool, Reject> {
-        let nearby = self.catalog.nearby_page();
-        let personal = self
-            .items
-            .iter()
-            .filter(|i| !i.place.is_some_and(|p| p.page == nearby))
-            .count();
-        let issued = personal
-            .checked_mul(guests)
-            .and_then(|n| n.checked_add(self.rules.spawns().unwrap_or_default().len()))
-            .ok_or(Reject::Full)?;
-        if issued > crate::inventory::MAX_LOCAL_ITEMS.saturating_sub(self.items.len()) {
-            return Err(Reject::Full);
-        }
-        let highest = self.items.iter().map(|i| i.id).max().unwrap_or_default();
-        let floor = highest
-            .checked_add(1 + issued as ItemId)
-            .ok_or(Reject::Full)?;
-        if next < floor || (tick == 0 && next != floor) {
-            return Err(Reject::InvalidData);
-        }
-        // The initial kit may use sparse IDs. The shared allocator issues
-        // every subsequent number, including ones no longer in inventory.
-        let sparse = (highest as usize != self.items.len()).then(|| {
-            self.items
-                .iter()
-                .map(|item| item.id)
-                .collect::<std::collections::BTreeSet<_>>()
-        });
-        Ok(move |id| {
-            id != 0
-                && id < next
-                && (id > highest || sparse.as_ref().is_none_or(|ids| ids.contains(&id)))
-        })
+    pub fn rules(&self) -> &Rules {
+        &self.rules
+    }
+
+    pub fn geometry(&self) -> Option<&crate::simulation::geometry::MapData> {
+        self.geometry.as_ref()
+    }
+
+    /// Hand off the map without cloning it. No scenario remains that could
+    /// start a game with the original stamp and a different map.
+    pub fn into_geometry(self) -> Option<crate::simulation::geometry::MapData> {
+        self.geometry
     }
 
     /// Each map spawn creates a fresh instance, independently of the starting kit.
@@ -478,3 +461,5 @@ impl Scenario {
 
 #[cfg(test)]
 mod tests;
+
+mod issuance;

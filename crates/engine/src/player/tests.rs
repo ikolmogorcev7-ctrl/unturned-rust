@@ -989,6 +989,11 @@ fn connected_ladder_volumes_do_not_reattach_or_interrupt_vertical_motion() {
     let scene = StaticTriangleScene::new(vec![]).unwrap();
     let ladders = [test_ladder(2.0, 4.0, 0.0), test_ladder(6.0, 4.0, 0.2)];
     let mut player = Player::spawn_on_terrain([0.0, 0.0, 0.6], &terrain);
+    let world = crate::ground::DropWorld {
+        boxes: &[],
+        terrain: Some(&terrain),
+        triangles: Some(&scene),
+    };
     for tick in 0..150 {
         player.step_on_scene_with_ladders(
             PlayerInput::default(),
@@ -1001,6 +1006,7 @@ fn connected_ladder_volumes_do_not_reattach_or_interrupt_vertical_motion() {
             &scene,
             &ladders,
         );
+        assert!(player.valid_saved_pose(world, &ladders));
         close(
             player.position[1],
             (tick + 1) as f32 * ladder::CLIMB_SPEED * FIXED_DT,
@@ -1021,6 +1027,7 @@ fn connected_ladder_volumes_do_not_reattach_or_interrupt_vertical_motion() {
             &scene,
             &ladders,
         );
+        assert!(player.valid_saved_pose(world, &ladders));
     }
     close(player.position[1], 3.375);
     assert_eq!(player.climbing_ladder_index(), Some(0));

@@ -225,8 +225,8 @@ impl Session {
     }
     pub fn prepare(mut world: World, scenario: &Scenario) -> Result<PreparedSession, Reject> {
         let map = scenario
-            .geometry
-            .clone()
+            .geometry()
+            .cloned()
             .map(|m| m.build())
             .transpose()
             .map_err(|_| Reject::InvalidData)?;
@@ -250,7 +250,7 @@ impl Session {
             map,
             life: Life::default(),
             gestures: crate::gestures::HeldActions::from_definitions(
-                scenario.rules.gestures().unwrap_or_default(),
+                scenario.rules().gestures().unwrap_or_default(),
             ),
         }))
     }

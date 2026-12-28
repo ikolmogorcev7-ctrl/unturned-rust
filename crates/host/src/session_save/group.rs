@@ -36,7 +36,7 @@ impl Binding {
             .map_err(|why| invalid(&format!("invalid gameplay rules: {why}")))?;
         Ok(Self {
             digest: rules
-                .rules
+                .rules()
                 .source_sha256()
                 .ok_or_else(|| invalid("missing group rules source"))?,
             rules: Arc::new(rules),
