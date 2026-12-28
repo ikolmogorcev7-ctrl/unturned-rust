@@ -89,7 +89,12 @@ impl Active {
                     .region_request(i, cmd)
                     .ok_or_else(|| invalid("missing group seat"))?;
             }
-            Some(source.stream.prepare_players(&points[..commands.len()])?)
+            Some(
+                source
+                    .stream
+                    .prepare_players(&points[..commands.len()])
+                    .map_err(|error| crate::regions::at_tick(tick, error))?,
+            )
         } else {
             None
         };
@@ -104,6 +109,14 @@ impl Active {
             .as_ref()
             .map(|s| (s.index.clone(), s.stream.digest()));
         binding.publish(writer, path, &self.game, regions)
+    }
+
+    /// Accepted windows and all observed disk work for this live group.
+    /// Use after finish() for the final count of unconsumed proposals.
+    pub fn region_stats(&self) -> Option<(crate::regions::Stats, crate::regions::Work)> {
+        self.regions
+            .as_ref()
+            .map(|s| (s.stream.stats(), s.stream.work()))
     }
 
     pub fn finish(&mut self) -> io::Result<()> {

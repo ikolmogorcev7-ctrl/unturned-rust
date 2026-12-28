@@ -88,7 +88,9 @@ pub(super) fn run(
             peer.drain(group.game().tick(), inbox);
             *command = inbox.take(tick);
         }
-        group.step(sim, tick, &commands)?;
+        if let Err(error) = group.step(sim, tick, &commands) {
+            return Err(super::rejected(error, finish_regions(&mut group)).into());
+        }
         if let Some(path) = dest
             && step < args.ticks
             && step % args.checkpoint_interval == 0
@@ -113,6 +115,14 @@ pub(super) fn run(
     Ok(())
 }
 
+fn finish_regions(group: &mut Active) -> std::io::Result<()> {
+    let result = group.finish();
+    if let Some((stats, work)) = group.region_stats() {
+        super::log_region_io(stats, work);
+    }
+    result
+}
+
 fn finish(
     network: std::io::Result<()>,
     writer: &mut Writer,
@@ -120,7 +130,7 @@ fn finish(
     dest: Option<&Path>,
     group: &mut Active,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let regions = group.finish();
+    let regions = finish_regions(group);
     let publish = (|| {
         writer.finish()?;
         if let Some(path) = dest {

@@ -154,7 +154,10 @@ fn run(
         } else {
             Default::default()
         };
-        let scene = regions::scene(stream.as_mut(), &game, cmd)?;
+        let scene = match regions::scene(stream.as_mut(), &game, cmd) {
+            Ok(scene) => scene,
+            Err(error) => return Err(rejected(error, finish_regions(stream.as_mut())).into()),
+        };
         game.step(&sim, now + 1, cmd, &scene)
             .map_err(|e| format!("Tick {} rejected {e:?}", now + 1))?;
         if let Some(path) = &dest
@@ -173,11 +176,7 @@ fn run(
     // Only reached after a successful final tick. Shutdown errors must not
     // skip the independent save or turn a failed run into a success report.
     let network = finish_udp(endpoint, &game, &inbox);
-    let regions = stream.as_mut().map_or(Ok(()), |loader| {
-        let result = loader.finish();
-        eprintln!("Region IO {:?}", loader.stats());
-        result
-    });
+    let regions = finish_regions(stream.as_mut());
     let summary = game.snapshot();
     let publish = (|| {
         writer.finish()?;
@@ -191,6 +190,28 @@ fn run(
     report_shutdown(network, regions, publish)?;
     println!("{}", serde_json::to_string(&summary)?);
     Ok(())
+}
+
+fn finish_regions(stream: Option<&mut regions::Stream>) -> std::io::Result<()> {
+    stream.map_or(Ok(()), |loader| {
+        let result = loader.finish();
+        log_region_io(loader.stats(), loader.work());
+        result
+    })
+}
+
+// A rejected tick must not take the final publication path. Preserve the
+// primary error (including its kind) if the worker also failed to join.
+fn rejected(error: std::io::Error, shutdown: std::io::Result<()>) -> std::io::Error {
+    if let Err(other) = shutdown {
+        eprintln!("Region worker shutdown: {other}");
+    }
+    error
+}
+
+fn log_region_io(stats: regions::Stats, work: regions::Work) {
+    eprintln!("Region IO {stats:?}");
+    eprintln!("Region worker {work:?}");
 }
 
 fn report_shutdown(

@@ -9,6 +9,7 @@ use native_engine::{
 use std::fs;
 
 mod group;
+mod turn;
 
 fn write_map(dir: &Path) -> PathBuf {
     let mut regions = vec![];
