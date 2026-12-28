@@ -17,6 +17,7 @@ TICK = 48
 CARRIED = dict(id=1, kind=13, quality=93, fill_percent=80, water=0)
 GROUND = dict(id=2, kind=13, quality=47, fill_percent=62, water=0)
 INCOMPATIBLE = b"incompatible catalog extension"
+MISMATCH = b"session integrity, schema or rules mismatch"
 
 
 def profiles():
@@ -113,6 +114,8 @@ def preserved(before, after, created):
 
 def invoke(host, root, args, *, create=None, reject=None, equip_ticks=None):
     """Only the initial ordinary session receives a command on a local socket."""
+    if reject is not None:
+        check(reject and all(reject), "missing refusal diagnostic")
     before = files(root)
     with ExitStack() as stack:
         if equip_ticks is not None:
@@ -193,6 +196,19 @@ def standalone(host, rules, save=None):
         slot_state(read_slot(save), read_slot(rules), 1)
 
 
+def path_refusals(host, old, new, source, unused):
+    root = old.parent
+    # Identical parsed values, different exact bytes. Only the binding should fail.
+    foreign = root / "foreign.json"
+    foreign.write_bytes(read_slot(old) + b" ")
+    occupied = root / "occupied.slot"
+    occupied.write_bytes(b"unrelated file\n")
+    migrate(host, foreign, new, source, unused, (MISMATCH,))
+    migrate(host, old, new, source, occupied, (b"refusing to overwrite an unrelated file",))
+    migrate(host, old, new, source, source, (b"output conflicts with input",))
+    return ["foreign", "occupied", "same-path"]
+
+
 def refusals(host, old, new, source, destination):
     root = old.parent
     b = json.loads(read_slot(new))
@@ -200,7 +216,7 @@ def refusals(host, old, new, source, destination):
     rejected = []
     for label, rules, slot in (("old-with-B", new, source), ("new-with-A", old, destination)):
         args = ["--rules", rules, "--resume", slot, "--ticks", "1", "--save", unused]
-        invoke(host, root, args, reject=(b"session integrity, schema or rules mismatch",))
+        invoke(host, root, args, reject=(MISMATCH,))
         rejected.append(label)
 
     for label, data in incompatible_profiles(b).items():
@@ -209,15 +225,7 @@ def refusals(host, old, new, source, destination):
         migrate(host, old, variant, source, unused, (INCOMPATIBLE,))
         rejected.append(label)
 
-    # Identical parsed values, different exact bytes. Only the binding should fail.
-    foreign = root / "foreign.json"
-    foreign.write_bytes(read_slot(old) + b" ")
-    occupied = root / "occupied.slot"
-    occupied.write_bytes(b"unrelated file\n")
-    for label, rules, target in (("foreign", foreign, unused), ("occupied", old, occupied),
-                                 ("same-path", old, source)):
-        migrate(host, rules, new, source, target, ())
-        rejected.append(label)
+    rejected.extend(path_refusals(host, old, new, source, unused))
 
     # Even spawns=[] requires physical ground. Omit the field from both inputs
     # to isolate the migration guard from the normal profile validation.

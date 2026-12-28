@@ -81,9 +81,11 @@ def fixture(fault, argv):
         target = Path(args["--save"])
         original = Path(args["--migrate-from-rules"]).read_bytes()
         if image["rules"] != list(hashlib.sha256(original).digest()):
-            return refuse("wrong source binding")
+            return refuse("unrelated" if fault == "foreign" else "session integrity, schema or rules mismatch")
+        if target == source:
+            return refuse("unrelated" if fault == "same-path" else "output conflicts with input")
         if target.exists():
-            return refuse("destination already exists")
+            return refuse("unrelated" if fault == "occupied" else "refusing to overwrite an unrelated file")
         base = deepcopy(rules)
         added = base["catalog"].pop()
         if base != json.loads(original):
@@ -219,6 +221,24 @@ class CatalogMigration(unittest.TestCase):
                 with self.subTest(status=status), self.assertRaisesRegex(ValueError, "rejection"):
                     probe.invoke([sys.executable, "-B", "-S", "-c", script], Path(temp), [],
                                  reject=(probe.INCOMPATIBLE,))
+
+    def test_each_path_refusal_requires_its_own_diagnostic(self):
+        for fault in ("foreign", "occupied", "same-path"):
+            with self.subTest(fault=fault), tempfile.TemporaryDirectory() as temp:
+                root = Path(temp)
+                a, b = probe.profiles()
+                old = probe.write_rules(root, "a", a)
+                new = probe.write_rules(root, "b", b)
+                source = root / "old.slot"
+                source.write_bytes(slot(old.read_bytes(), state_at(48)))
+                with self.assertRaisesRegex(ValueError, "rejection: b'unrelated"):
+                    probe.path_refusals(command(fault), old, new, source, root / "refused.slot")
+
+    def test_empty_expected_reason_is_invalid(self):
+        with tempfile.TemporaryDirectory() as temp:
+            for reject in ((), (b"",)):
+                with self.subTest(reject=reject), self.assertRaisesRegex(ValueError, "missing refusal"):
+                    probe.invoke(command(), Path(temp), [], reject=reject)
 
     def test_deadline_stops_child(self):
         from unittest.mock import patch
