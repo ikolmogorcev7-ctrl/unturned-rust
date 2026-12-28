@@ -134,6 +134,15 @@ jobs:
         run: python -B -m unittest discover -v -s tools/local-launch -p "test_*.py"
       - name: QA tool regressions
         run: python -B -m unittest discover -v -s tools/qa -p "test_*.py"
+      - name: Check region workload and completed state across worker counts
+        shell: pwsh
+        run: |
+          cargo test --locked -p native-host --example session_profile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          cargo build --locked -p native-host --example session_profile
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $suffix = if ($IsWindows) { '.exe' } else { '' }
+          python -B tools/qa/profile_regions.py ("target/debug/examples/session_profile" + $suffix)
       - name: Check engine dependencies with default and all features
         shell: bash
         run: |

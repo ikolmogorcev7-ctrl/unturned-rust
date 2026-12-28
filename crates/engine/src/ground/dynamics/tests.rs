@@ -442,3 +442,59 @@ fn pending_items_follow_a_change_in_the_second_active_region() {
     assert!(d.get(2).unwrap().base.y < y);
     assert_eq!(events, [2, 2]);
 }
+
+#[test]
+fn active_bodies_outside_the_window_do_not_count_as_simulated_work() {
+    use crate::{
+        RegionCoordinate,
+        regions::{Centers, Window},
+    };
+    let scene = |x| {
+        Window::around(
+            Centers::from_keys([RegionCoordinate::checked([x, 0., 0.]).unwrap()]).unwrap(),
+            &crate::Obstacles::default(),
+            [],
+        )
+        .unwrap()
+    };
+    let mut d = Dynamics::standalone();
+    for i in 1..=1024 {
+        add(
+            &mut d,
+            i,
+            if i == 1024 { 257. } else { 127. },
+            Origin::Released,
+        );
+    }
+    let pool = Simulator::new(4).unwrap();
+    let mut previous = d.advanced_total();
+    assert_eq!(previous, 0);
+    for (x, moved) in [(129., 1024), (127., 1023), (1024., 0)] {
+        let before = d.get(1024).unwrap().base;
+        let mut published = 0;
+        assert_eq!(
+            d.step_in(
+                Some(&pool),
+                DropWorld::default(),
+                Vec3::X * x,
+                Some(&scene(x)),
+                |_| published += 1
+            ),
+            moved
+        );
+        assert_eq!((d.len(), d.awake(), d.waiting()), (1024, 1024, 0));
+        let current = d.advanced_total();
+        assert_eq!(
+            (current.wrapping_sub(previous), published),
+            (moved as u64, moved)
+        );
+        previous = current;
+        assert_eq!(d.get(1024).unwrap().base != before, moved == 1024);
+        assert_eq!(d.active_motion().filter(|(_, _, v)| v.y < 0.).count(), 1024);
+    }
+    d.step_in(None, DropWorld::default(), Vec3::ZERO, None, |_| {});
+    assert_eq!(d.advanced_total(), 1024 + 1023 + 1024);
+    d.retain(|_| false);
+    d.step_in(None, DropWorld::default(), Vec3::ZERO, None, |_| {});
+    assert_eq!(d.advanced_total(), 1024 + 1023 + 1024);
+}

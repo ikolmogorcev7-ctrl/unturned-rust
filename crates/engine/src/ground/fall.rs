@@ -311,6 +311,10 @@ impl Fall {
         self.center.y < 0. && self.center.y + self.extent_y(shape) < 0.
     }
 
+    pub(super) fn linear_motion(&self) -> (Vec3, Vec3) {
+        (self.center, self.velocity)
+    }
+
     pub(super) fn wake(&mut self) {
         self.quiet = 0;
     }

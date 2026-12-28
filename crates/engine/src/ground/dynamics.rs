@@ -42,6 +42,8 @@ mod spatial;
 pub struct Dynamics {
     #[cfg(test)]
     pub(crate) reconciliations: usize,
+    // Observed work is not part of gameplay or the serialized state.
+    advanced: u64,
     // Canonical ID order for picking and publication is independent of task order.
     published: BTreeMap<ItemId, Body>,
     index: spatial::Index,
@@ -100,6 +102,21 @@ impl Dynamics {
 
     pub fn awake(&self) -> usize {
         self.active.len()
+    }
+
+    /// Cumulative body updates since creation or restore, modulo 2^64.
+    /// Bodies retained outside the active window are excluded.
+    pub fn advanced_total(&self) -> u64 {
+        self.advanced
+    }
+
+    /// Physical centers and linear velocities of awake bodies, including
+    /// bodies temporarily outside the window. No storage is allocated.
+    pub fn active_motion(&self) -> impl ExactSizeIterator<Item = (ItemId, Vec3, Vec3)> + '_ {
+        self.active.iter().map(|m| {
+            let (center, velocity) = m.fall.linear_motion();
+            (m.id, center, velocity)
+        })
     }
 
     pub fn waiting(&self) -> usize {
@@ -341,6 +358,7 @@ impl Dynamics {
             }
         }
         self.sleeping.extend(self.active.drain(next..));
+        self.advanced = self.advanced.wrapping_add(advanced as u64);
         advanced
     }
 }
