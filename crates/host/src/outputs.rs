@@ -164,10 +164,14 @@ impl Slot {
             {
                 return Err(io::Error::other("save slot changed during play"));
             }
+            #[cfg(test)]
+            crate::save::interrupt::stop("locked");
             temp.persist(path).map_err(|e| e.error)?;
         } else {
             temp.persist_noclobber(path).map_err(|e| e.error)?;
         }
+        #[cfg(test)]
+        crate::save::interrupt::stop("published");
         self.0 = Some(next);
         Ok(())
     }

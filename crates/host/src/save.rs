@@ -12,6 +12,9 @@ use std::{
 };
 use tempfile::NamedTempFile;
 
+#[cfg(test)]
+pub(crate) mod interrupt;
+
 pub(crate) const MAX_SAVE: u64 = 64 << 20;
 const MAX_ENTRIES: usize = 262_144;
 const FORMAT: u32 = 2;
@@ -120,6 +123,8 @@ fn publish(
     let mut temp = NamedTempFile::new_in(parent)?;
     write(temp.as_file_mut())?;
     temp.as_file_mut().sync_all()?;
+    #[cfg(test)]
+    interrupt::stop("synced");
     slot.publish(path, temp)?;
     #[cfg(unix)]
     File::open(parent)?.sync_all()?;
@@ -140,10 +145,14 @@ pub(crate) fn save_json(slot: &mut Slot, path: &Path, archive: &impl Serialize) 
 }
 
 fn write_json(file: &mut File, archive: &impl Serialize) -> io::Result<()> {
-    let mut writer = io::BufWriter::new(file);
+    #[cfg(test)]
+    let mut writer = io::BufWriter::new(interrupt::sink(file));
+    #[cfg(not(test))]
+    let mut writer = io::BufWriter::new(&mut *file);
     serde_json::to_writer(&mut writer, archive)?;
     writer.flush()?;
-    if writer.get_ref().metadata()?.len() > MAX_SAVE {
+    drop(writer);
+    if file.metadata()?.len() > MAX_SAVE {
         return Err(invalid("world archive exceeds byte limit"));
     }
     Ok(())
