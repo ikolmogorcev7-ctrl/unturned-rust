@@ -4,6 +4,8 @@ use super::{Body, DropWorld, ItemId, Quat, Shape, Vec3, contact::Contact};
 use crate::FIXED_DT;
 use glam::Mat3;
 
+pub(super) mod recovery;
+
 const QUIET_TICKS: u8 = 18;
 const FRICTION: f32 = 0.6;
 // ProjectSettings/DynamicsManager.asset. Clamp spin before integrating,
@@ -249,15 +251,11 @@ impl Fall {
     /// A new free fall must have somewhere to land. Accept contact at
     /// the edge of the oriented shape, the existing narrow edge recovery,
     /// and independent box or mesh platforms beyond the height field.
-    /// A moving body may still reach another surface horizontally.
     pub(super) fn has_landing_surface(&self, shape: Shape, world: DropWorld<'_>) -> bool {
         let Some(terrain) = world.terrain else {
             return true;
         };
-        if self.velocity.x != 0.
-            || self.velocity.z != 0.
-            || self.velocity.y > 0.
-            || (self.quiet == 0 && self.outside_release(terrain.bounds()))
+        if self.outside_release(terrain.bounds())
             || terrain
                 .height_at(self.center.x, self.center.z)
                 .is_some_and(|h| self.center.y >= h)

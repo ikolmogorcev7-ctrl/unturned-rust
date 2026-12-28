@@ -185,6 +185,19 @@ impl<'a> BoxView<'a> {
     pub fn all(self) -> &'a [Aabb] {
         self.all
     }
+    /// Conservative even for a filtered view. A masked box can only
+    /// postpone recovery. Indexed maps need no per-tick scan of obstacles.
+    pub(crate) fn minimum_y(self) -> f32 {
+        if let Some(node) = self.index.and_then(|tree| tree.nodes.first()) {
+            node.bounds.min[1]
+        } else {
+            self.all
+                .iter()
+                .map(|b| b.min[1])
+                .fold(f32::INFINITY, f32::min)
+        }
+    }
+
     pub fn invalid(self) -> Option<usize> {
         self.index
             .map_or_else(|| self.all.iter().position(invalid), |tree| tree.invalid)

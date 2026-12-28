@@ -283,18 +283,29 @@ impl Dynamics {
     ) -> usize {
         let flat = self.flat && world.terrain.is_none();
         self.admit(focus, region);
+        let n = self.active.len();
+        if n == 0 {
+            return 0;
+        }
+        // Only a complete, non-streamed map has a known bottom.
+        let recovery = if region.is_none() {
+            world.recovery_floor()
+        } else {
+            None
+        };
         let available = |m: &Motion| {
             region.is_none_or(|w| w.supports_item(self.published[&m.id].center.to_array()))
         };
         let advance = |m: &mut Motion| {
             if available(m) {
-                m.advance(world, flat)
+                m.advance(world, flat);
+                if let Some(floor) = recovery
+                    && floor.return_if_lost(&mut m.fall, m.shape)
+                {
+                    m.asleep = false;
+                }
             }
         };
-        let n = self.active.len();
-        if n == 0 {
-            return 0;
-        }
         if let Some(sim) = simulator {
             sim.executor()
                 .for_each_indexed(&mut self.active, PARALLEL_MIN, 16, |_, m| advance(m));
@@ -354,10 +365,12 @@ impl Dynamics {
     /// Run once at startup, before a fresh session can be stepped. A
     /// queued item must be checked too, even if it starts falling later.
     pub(crate) fn invalid_spawn(&self, world: DropWorld<'_>, complete_map: bool) -> bool {
-        self.pending.iter().chain(&self.active).any(|m| {
+        // Active items can slide off a real support and fall towards a
+        // lower platform. Do not treat them as new authored spawns.
+        self.pending.iter().any(|m| {
             m.fall.enclosed(m.shape, world)
                 || (complete_map && !m.fall.has_landing_surface(m.shape, world))
-        })
+        }) || self.active.iter().any(|m| m.fall.enclosed(m.shape, world))
     }
 
     /// A complete imported map is available offline. Streaming windows

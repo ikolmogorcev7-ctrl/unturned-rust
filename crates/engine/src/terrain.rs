@@ -30,6 +30,7 @@ pub struct HeightField {
     dimensions: [usize; 2],
     heights: Vec<f32>,
     maximum: [f32; 2],
+    minimum_height: f32,
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -85,12 +86,15 @@ impl HeightField {
             }
             maximum[axis] = end as f32;
         }
-        if heights.iter().any(|height| {
-            !height.is_finite()
-                || *height < -POSITION_LIMITS[1]
-                || *height > POSITION_LIMITS[1] - PLAYER_HEIGHT
-        }) {
-            return Err(HeightFieldError("non-finite or out-of-world height"));
+        let mut minimum_height = f32::INFINITY;
+        for &height in &heights {
+            if !height.is_finite()
+                || height < -POSITION_LIMITS[1]
+                || height > POSITION_LIMITS[1] - PLAYER_HEIGHT
+            {
+                return Err(HeightFieldError("non-finite or out-of-world height"));
+            }
+            minimum_height = minimum_height.min(height);
         }
         Ok(Self {
             origin,
@@ -98,7 +102,12 @@ impl HeightField {
             dimensions,
             heights,
             maximum,
+            minimum_height,
         })
+    }
+
+    pub(crate) fn minimum_height(&self) -> f32 {
+        self.minimum_height
     }
 
     pub fn origin(&self) -> [f32; 2] {
