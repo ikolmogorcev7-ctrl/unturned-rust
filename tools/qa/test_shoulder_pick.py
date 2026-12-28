@@ -12,6 +12,7 @@ import unittest
 import shoulder_pick as probe
 
 
+CENTER_X = 0.832
 # Distinct first ticks and revisions ensure a probe cannot hard-code the first reply.
 CASES = {
     "right": (121, 5, {"right": True, "left": False, None: False}),
@@ -32,7 +33,7 @@ def archive(rules, state):
 def sample(side):
     sign = 1 if side == "right" else -1
     return dict(id=1, kind=13, quality=47, fill_percent=62, water=0,
-                base=[sign * 0.832, 0.18, -3.155], rotation=[0, 0, 0, 1])
+                base=[sign * CENTER_X, 0.18, -3.155], rotation=[0, 0, 0, 1])
 
 
 def frame(side, tick, ack=None):
@@ -160,6 +161,30 @@ class ShoulderPick(unittest.TestCase):
             self.assertEqual(data["catalog"][0]["ground"],
                              dict(half=[0.18]*3, center=[0]*3, pivot=[0]*3, height=0))
 
+    def test_displaced_center_despite_correct_replies(self):
+        # Wire and v3 agree with one another and the spawn anchor has not moved.
+        with self.assertRaisesRegex(ValueError, "right spawn: target outside"):
+            probe.exercise(host("displaced"))
+
+    def test_settled_center_against_world_space_reference(self):
+        # Reference: project the supplied settled point onto each world-space
+        # eye-to-endpoint segment. Mirror the whole setup, not the probe inputs.
+        for sign, near, far in ((1, "right", "left"), (-1, "left", "right")):
+            center = [sign * 0.8319767, 0.18029888, -3.1552365]
+            probe.check_target(center, near)
+            for view, expected in ((near, 0.027258952502), (far, 1.655680102467),
+                                   (None, 0.860118583305)):
+                self.assertAlmostEqual(probe.segment_distance(center, view), expected, delta=1e-10)
+
+    def test_segments_stop_at_eye_and_reach(self):
+        # Points on each extended line, exactly one metre outside either endpoint.
+        for view, behind, beyond in (
+                (None, [0, 2.25, 0.866025403784], [0, -0.75, -4.330127018922]),
+                ("right", [1.282624449573, 3.167078859408, 2.052178767339],
+                 [0.678791751132, -0.832921140592, -4.849660557964])):
+            for center in (behind, beyond):
+                self.assertAlmostEqual(probe.segment_distance(center, view), 1.0, delta=1e-10)
+
     def test_wire_controls_only(self):
         for side in ("left", "right", None):
             cmd = dict(ground=dict(id=1, revision=173, action="pick"), yaw=0, pitch=-3000,
@@ -277,6 +302,8 @@ class ShoulderPick(unittest.TestCase):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--fixture"]:
+        if sys.argv[2] == "displaced":
+            CENTER_X = 0.1  # both output channels, unchanged CASES
         fixture(sys.argv[2], sys.argv[3:])
     else:
         unittest.main()

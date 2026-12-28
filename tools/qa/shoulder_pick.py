@@ -15,6 +15,7 @@ from session_stress import WIRE_VERSION, profile
 
 START = 120
 END = START + 24
+HALF = 0.18
 SIDES = ("right", "left")
 ITEM = dict(id=1, kind=13, quality=47, fill_percent=62, water=0)
 
@@ -26,6 +27,7 @@ def spawn(side):
 
 def rules_for(side):
     data = profile(1)
+    check(data["catalog"][0]["ground"]["half"] == [HALF]*3, "unexpected size of pick target")
     data["catalog"][0]["ground"].update(center=[0]*3, pivot=[0]*3, height=0)
     data["spawns"][0].update(position=spawn(side), yaw=0)
     return canonical(data).encode()
@@ -44,6 +46,37 @@ def point(values):
     check(isinstance(values, list) and len(values) == 3 and
           all(type(v) in (float, int) and math.isfinite(v) for v in values), "invalid position")
     return values
+
+
+def segment_distance(center, view):
+    """Standing, clear space, no lean. Transform the point into the steady camera frame."""
+    side = {"right": 1, "left": -1, None: 0}[view]
+    x, y, z = center
+    y -= 2.0 - 0.395 if side else 1.75
+    yaw = math.radians(-5 * side)
+    lateral = x * math.cos(yaw) + z * math.sin(yaw)
+    forward = x * math.sin(yaw) - z * math.cos(yaw)
+    # Rotate down 30 degrees. The 2 m boom has local proportions (±4, 1, -6).
+    vertical = (math.sqrt(3) * y + forward) / 2
+    depth = (math.sqrt(3) * forward - y) / 2
+    if side:
+        scale = 2 / math.sqrt(53)
+        lateral -= side * 4 * scale
+        vertical -= scale
+        depth += 6 * scale
+    reach = 6 if side else 4
+    return math.hypot(lateral, vertical, max(0, -depth, depth - reach))
+
+
+def check_target(center, side):
+    # Inscribed and circumscribed spheres prove hit/miss for any final box rotation.
+    for view in (side, "left" if side == "right" else "right", None):
+        distance = segment_distance(center, view)
+        if view == side:
+            check(distance < HALF, f"target outside {side} pick segment: {distance:.9g} m")
+        else:
+            check(distance > math.sqrt(3) * HALF,
+                  f"target too close to {view or 'first-person'} pick segment: {distance:.9g} m")
 
 
 def receipt(actual, expected, source):
@@ -126,7 +159,7 @@ def prepare(host, root, side):
     anchor = point(body["fall"]["anchor"])
     check(math.dist(anchor, spawn(side)) < 1e-6, "wrong spawn anchor")
     center = point(body["fall"]["center"])
-    check(center[0] * anchor[0] > 0, "body settled on wrong side")
+    check_target(center, side)
     revision = number(frame["revision"])
     saved(state, revision, None, body)
     snapshot(frame, revision, None, center)
