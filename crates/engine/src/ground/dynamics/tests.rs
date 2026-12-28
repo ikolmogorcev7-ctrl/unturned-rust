@@ -300,3 +300,41 @@ fn an_item_taller_than_the_entire_room_is_kept_on_the_roof() {
     assert_eq!(d.awake(), 0);
     assert!(d.supported_on_map(world));
 }
+
+#[test]
+fn restored_sleep_uses_the_same_implicit_floor_as_simulation() {
+    let empty = DropWorld::default();
+    let mut flat = Dynamics::standalone();
+    let mut scene = Dynamics::default();
+    for sim in [&mut flat, &mut scene] {
+        add(sim, 4, 0., Origin::Released);
+    }
+    for _ in 0..600 {
+        flat.step(None, empty, Vec3::ZERO, |_| {});
+        scene.step(None, floor(), Vec3::ZERO, |_| {});
+    }
+    for sim in [&flat, &scene] {
+        assert_eq!((sim.awake(), sim.waiting(), sim.sleeping.len()), (0, 0, 1));
+        assert!(sim.get(4).unwrap().base.y.abs() < 0.01);
+    }
+    assert!(flat.supported_on_map(empty));
+    assert!(scene.supported_on_map(floor()));
+    let mut shelf = Dynamics::standalone();
+    let raised = [Aabb {
+        max: [512., 0.4, 512.],
+        ..FLOOR
+    }];
+    let room = DropWorld {
+        boxes: &raised,
+        ..empty
+    };
+    add(&mut shelf, 4, 0., Origin::Released);
+    for _ in 0..600 {
+        shelf.step(None, room, Vec3::ZERO, |_| {});
+    }
+    assert_eq!(shelf.sleeping.len(), 1);
+    assert!(shelf.supported_on_map(room));
+    assert!(!shelf.supported_on_map(empty));
+    // The same pose cannot be supported in a scene with no zero plane.
+    assert!(!scene.supported_on_map(empty));
+}

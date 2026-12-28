@@ -1,10 +1,7 @@
 #![forbid(unsafe_code)]
 mod group;
 use clap::Parser;
-use native_engine::{
-    Simulator, World,
-    inventory::actor::{MAX_RULES_BYTES, Scenario},
-};
+use native_engine::{Simulator, inventory::actor::MAX_RULES_BYTES, simulation::PlayerId};
 use native_host::{protocol::Inbox, save, udp::Udp};
 use native_host::{regions, session_save};
 use sha2::{Digest, Sha256};
@@ -24,8 +21,12 @@ struct Args {
     #[arg(long, requires = "listen")]
     peer: Option<SocketAddr>,
     /// Additional player on this machine. Repeat LISTEN=PEER up to seven times.
-    #[arg(long, requires="listen", value_parser=group::parse, conflicts_with_all=["checkpoint","save","save_world","load","resume","regions"])]
+    #[arg(long, requires="listen", value_parser=group::parse, conflicts_with_all=["save_world","load","regions"])]
     extra_seat: Vec<(SocketAddr, SocketAddr)>,
+    /// Stable nonzero ID per group seat, first --listen then each --extra-seat.
+    /// Required for a group save or resume. The checkpoint retains turn order.
+    #[arg(long, requires = "extra_seat")]
+    player_id: Vec<PlayerId>,
     #[arg(long)]
     load: Option<PathBuf>,
     /// Immutable region index, shared by a new session and its replays.
@@ -92,7 +93,7 @@ fn run(
     let data = save::read_bounded(&args.rules, MAX_RULES_BYTES as u64)?;
     let sim = Simulator::new(args.workers as usize)?;
     if !args.extra_seat.is_empty() {
-        return group::run(&args, &sim, &data);
+        return group::run(&args, &sim, &data, plan);
     }
     let (mut game, mut stream) = session_save::open(
         args.resume.as_deref().or(args.load.as_deref()),
@@ -170,6 +171,16 @@ fn run(
         }
         writer.finish()
     })();
+    report_shutdown(network, regions, publish)?;
+    println!("{}", serde_json::to_string(&summary)?);
+    Ok(())
+}
+
+fn report_shutdown(
+    network: std::io::Result<()>,
+    regions: std::io::Result<()>,
+    publish: std::io::Result<()>,
+) -> Result<(), Box<dyn std::error::Error>> {
     let failures = [("UDP", network), ("region IO", regions), ("save", publish)]
         .into_iter()
         .filter_map(|(name, result)| result.err().map(|error| format!("{name}: {error}")))
@@ -177,7 +188,6 @@ fn run(
     if !failures.is_empty() {
         return Err(failures.join(", ").into());
     }
-    println!("{}", serde_json::to_string(&summary)?);
     Ok(())
 }
 

@@ -509,3 +509,41 @@ fn view_motion_is_bounded_and_belongs_to_the_held_instance_before_publication() 
         assert_eq!(std::fs::read(&path).unwrap(), bytes);
     }
 }
+
+#[test]
+fn an_imported_slot_cannot_be_relabelled_with_a_different_rules_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut changed: serde_json::Value = serde_json::from_slice(&profile()).unwrap();
+    changed["catalog"][0]["equip_ticks"] = json!(31);
+    let mut different = profile();
+    different.push(b' ');
+    let session = setup();
+    let mut accepted = Vec::new();
+    let a = dir.path().join("a");
+    checkpoint(&a, &session, controls()).unwrap();
+    let initial = std::fs::read(&a).unwrap();
+    for (name, data) in [
+        ("spaces", different),
+        ("equip", serde_json::to_vec(&changed).unwrap()),
+    ] {
+        let other = || Binding::new([1; 32], [2; 32], data.clone());
+        assert!(other().open(&a).is_err());
+        let next = Scenario::load(&data).unwrap();
+        if offline(&session).freeze().restore_offline(&next).is_ok() {
+            accepted.push(("rebound", true));
+        }
+        let path = dir.path().join(name);
+        let mut writer = Writer::default();
+        let submit = other().submit(
+            &mut writer,
+            path.clone(),
+            offline(&session).freeze(),
+            controls(),
+        );
+        if submit.and_then(|()| writer.finish()).is_ok() || path.exists() {
+            accepted.push((name, other().open(&path).is_ok()));
+        }
+    }
+    assert_eq!(std::fs::read(&a).unwrap(), initial);
+    assert!(accepted.is_empty(), "wrong v4 profiles {accepted:?}");
+}

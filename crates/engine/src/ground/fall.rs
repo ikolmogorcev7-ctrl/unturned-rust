@@ -273,13 +273,22 @@ impl Fall {
     /// impossible position. Use the same oriented contacts as the solver.
     /// Allow a few contact skins for separation over the final substeps
     /// and f32 resolution at map edges. Friction can also carry load.
+    #[cfg(test)]
     pub(super) fn can_rest(&self, shape: Shape, world: DropWorld<'_>) -> bool {
-        if self.enclosed(shape, world) {
+        self.can_rest_with_floor(shape, world, false)
+    }
+    pub(super) fn can_rest_with_floor(
+        &self,
+        shape: Shape,
+        world: DropWorld<'_>,
+        flat: bool,
+    ) -> bool {
+        if self.enclosed(shape, world) || (flat && self.below_plane(shape)) {
             return false;
         }
         let frame = Mat3::from_quat(self.turn * shape.orientation);
         let half = shape.half + Vec3::splat(4. * super::contact::SKIN);
-        let mut contacts = world.contacts_with_floor(self.center, frame, half, false);
+        let mut contacts = world.contacts_with_floor(self.center, frame, half, flat);
         let points = contacts.all();
         // One vertical face cannot provide pressure by itself. Opposing
         // contacts can supply it in a narrow gap, with friction carrying

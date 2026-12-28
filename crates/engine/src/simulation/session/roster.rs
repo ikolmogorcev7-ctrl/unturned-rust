@@ -4,6 +4,9 @@
 use super::*;
 use std::collections::BTreeMap;
 
+mod archive;
+pub use archive::{PlayerId, RosterSave};
+
 pub const MAX_PLAYERS: usize = 8;
 pub(super) struct Batch {
     pub last: bool,
@@ -38,6 +41,8 @@ impl Guest {
 pub struct Roster {
     game: Session,
     others: Vec<Guest>,
+    identities: Option<Vec<PlayerId>>,
+    complete: bool,
 }
 impl Roster {
     pub fn new(world: World, scenario: &Scenario, count: usize) -> Result<Self, Reject> {
@@ -73,12 +78,20 @@ impl Roster {
                 ),
             });
         }
-        Ok(Self { game, others })
+        Ok(Self {
+            game,
+            others,
+            identities: None,
+            complete: true,
+        })
     }
     pub fn tick(&self) -> u64 {
         self.game.world.tick
     }
     pub fn snapshot(&self, seat: usize) -> Option<Snapshot> {
+        if !self.complete {
+            return None;
+        }
         if seat == 0 {
             return Some(self.game.snapshot());
         }
@@ -92,13 +105,35 @@ impl Roster {
         ))
     }
     pub fn step(&mut self, sim: &Simulator, tick: u64, commands: &[Command]) -> Result<(), Reject> {
-        if commands.len() != self.others.len() + 1 || commands.iter().any(|c| !c.valid()) {
+        if !self.complete
+            || self.game.world.checked_end_tick(1) != Ok(tick)
+            || commands.len() != self.others.len() + 1
+            || commands.iter().any(|c| !c.valid())
+        {
             return Err(Reject::InvalidData);
         }
         let scene = Scene::default();
         if self.others.is_empty() {
             return self.game.step(sim, tick, commands[0], &scene).map(drop);
         }
+        // A later seat can fail to respawn. Check the shared destination
+        // before any player changes state or lends out the ground.
+        if commands
+            .iter()
+            .zip(std::iter::once(&self.game.life).chain(self.others.iter().map(|g| &g.life)))
+            .any(|(c, life)| c.respawn && !life.alive())
+        {
+            let map = self.game.map.as_ref();
+            super::super::respawn_position(
+                self.game.spawn_point(),
+                DropWorld {
+                    boxes: &self.game.world.obstacles,
+                    terrain: map.map(|m| &m.terrain),
+                    triangles: map.map(|m| &m.triangles),
+                },
+            )?;
+        }
+        self.complete = false;
         let mut batch = Batch {
             last: false,
             first_feet: None,
@@ -116,12 +151,14 @@ impl Roster {
             other.exchange(&mut self.game);
             result?;
         }
+        self.complete = true;
         Ok(())
     }
 }
 
 #[cfg(test)]
 mod tests {
+    mod checkpoint;
     use super::*;
     use crate::{
         ground::{GroundAction, GroundRequest},

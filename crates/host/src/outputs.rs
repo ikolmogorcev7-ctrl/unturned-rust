@@ -99,8 +99,9 @@ pub fn report(path: &Path, text: &str) -> io::Result<()> {
 
 /// Remember the authorized file, not just its name. New destinations use
 /// atomic no-replace. A publisher may subsequently replace its own version.
-#[derive(Default)]
+#[derive(Clone, Default)]
 pub(crate) struct Slot(Option<Version>);
+#[derive(Clone)]
 struct Version {
     path: PathBuf,
     digest: [u8; 32],

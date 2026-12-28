@@ -170,7 +170,7 @@ pub(crate) fn save_checked(
 #[derive(Default)]
 pub struct Writer {
     slot: Slot,
-    worker: Option<JoinHandle<io::Result<Slot>>>,
+    worker: Option<JoinHandle<(Slot, io::Result<()>)>>,
 }
 impl Writer {
     pub fn from_plan(plan: crate::outputs::Plan) -> Self {
@@ -215,22 +215,28 @@ impl Writer {
             return Err(io::ErrorKind::WouldBlock.into());
         }
         self.finish()?;
-        let mut slot = std::mem::take(&mut self.slot);
+        // A failed spawn must not turn a planned replacement into a new file.
+        // Keep only the authorized token until we can join the actual worker.
+        let mut slot = self.slot.clone();
         self.worker = Some(
             thread::Builder::new()
                 .name("world-save".into())
                 .spawn(move || {
-                    job(&mut slot)?;
-                    Ok(slot)
+                    let result = job(&mut slot);
+                    (slot, result)
                 })?,
         );
         Ok(())
     }
     pub fn finish(&mut self) -> io::Result<()> {
         if let Some(worker) = self.worker.take() {
-            self.slot = worker
+            let (slot, result) = worker
                 .join()
-                .map_err(|_| io::Error::other("save worker failed"))??;
+                .map_err(|_| io::Error::other("save worker failed"))?;
+            // A write can even fail after publication (directory sync).
+            // Preserve the writer's own version without trusting a new read.
+            self.slot = slot;
+            result?;
         }
         Ok(())
     }
@@ -319,5 +325,64 @@ mod tests {
         assert_eq!(load(&p).unwrap(), w);
         assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1);
         assert!(read_bounded(&p, 2).is_err());
+    }
+}
+
+#[cfg(test)]
+mod retry {
+    use super::*;
+    use crate::outputs::Plan;
+
+    #[test]
+    fn retry_after_io_error_may_replace_only_the_previously_authorized_version() {
+        for intervening in [false, true] {
+            let d = tempfile::tempdir().unwrap();
+            let path = d.path().join("old");
+            let mut original = Writer::default();
+            let world = World::demo(42, 0);
+            original.submit(path.clone(), world.clone()).unwrap();
+            original.finish().unwrap();
+            let authorized = || {
+                let mut plan = Plan::default();
+                plan.check(Some(&path), Some(&path), &[]).unwrap();
+                Writer::from_plan(plan)
+            };
+            let mut first = authorized();
+            let target = path.clone();
+            first
+                .job(move |slot| {
+                    publish(slot, &target, |tmp| {
+                        tmp.write_all(b"first byte")?;
+                        Err(io::Error::other("simulated device error"))
+                    })
+                })
+                .unwrap();
+            assert!(
+                first
+                    .finish()
+                    .unwrap_err()
+                    .to_string()
+                    .contains("simulated device error")
+            );
+            if intervening {
+                let mut second = authorized();
+                let mut next = world.clone();
+                next.tick = 12;
+                second.submit(path.clone(), next).unwrap();
+                second.finish().unwrap();
+            }
+            let before = std::fs::read(&path).unwrap();
+            let mut last = world;
+            last.tick = 13;
+            first.submit(path.clone(), last).unwrap();
+            let result = first.finish();
+            if intervening {
+                assert!(result.unwrap_err().to_string().contains("slot changed"));
+                assert_eq!(std::fs::read(&path).unwrap(), before);
+            } else {
+                result.unwrap();
+                assert_ne!(std::fs::read(&path).unwrap(), before);
+            }
+        }
     }
 }

@@ -21,6 +21,14 @@ pub(crate) struct Kit {
     selection: Selection,
     binding: Option<crate::simulation::BindingAck>,
 }
+impl Kit {
+    /// A guest only borrows the shared allocator during its turn. Its
+    /// cached cursor can be behind after a different player crafted an item.
+    pub(crate) fn with_cursor(mut self, next: ItemId) -> Self {
+        self.next_id = next;
+        self
+    }
+}
 /// Elapsed 60 Hz ticks for an existing transition. Loading must not
 /// restart a completed draw or replay the gameplay action that owns it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

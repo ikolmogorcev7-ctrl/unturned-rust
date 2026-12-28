@@ -59,6 +59,7 @@ pub struct Rule {
 
 #[derive(Clone, Debug)]
 pub struct Rules {
+    source_sha256: Option<[u8; 32]>,
     pub(super) book: Arc<super::craft::Book>,
     loot_seed: Option<u64>,
     spawns: Option<Arc<[MapSpawn]>>,
@@ -68,6 +69,11 @@ pub struct Rules {
     gestures: Option<Arc<[crate::gestures::Definition]>>,
 }
 impl Rules {
+    /// Origin of the parsed numeric rules. Hand-built legacy definitions
+    /// have no source file and cannot identify a persistent profile.
+    pub fn source_sha256(&self) -> Option<[u8; 32]> {
+        self.source_sha256
+    }
     pub fn loot_seed(&self) -> Option<u64> {
         self.loot_seed
     }
@@ -139,6 +145,7 @@ impl Rules {
             }
         }
         Ok(Self {
+            source_sha256: None,
             book: Arc::default(),
             loot_seed: None,
             spawns: None,
@@ -245,6 +252,49 @@ pub struct Scenario {
     shortcuts: [Option<ItemId>; 8],
 }
 impl Scenario {
+    /// The cursor cannot predate the initial allocation, even after
+    /// consuming all the items with the largest instance numbers.
+    pub(crate) fn group_issued(
+        &self,
+        guests: usize,
+        next: ItemId,
+        tick: u64,
+    ) -> Result<impl Fn(ItemId) -> bool, Reject> {
+        let nearby = self.catalog.nearby_page();
+        let personal = self
+            .items
+            .iter()
+            .filter(|i| !i.place.is_some_and(|p| p.page == nearby))
+            .count();
+        let issued = personal
+            .checked_mul(guests)
+            .and_then(|n| n.checked_add(self.rules.spawns().unwrap_or_default().len()))
+            .ok_or(Reject::Full)?;
+        if issued > crate::inventory::MAX_LOCAL_ITEMS.saturating_sub(self.items.len()) {
+            return Err(Reject::Full);
+        }
+        let highest = self.items.iter().map(|i| i.id).max().unwrap_or_default();
+        let floor = highest
+            .checked_add(1 + issued as ItemId)
+            .ok_or(Reject::Full)?;
+        if next < floor || (tick == 0 && next != floor) {
+            return Err(Reject::InvalidData);
+        }
+        // The initial kit may use sparse IDs. The shared allocator issues
+        // every subsequent number, including ones no longer in inventory.
+        let sparse = (highest as usize != self.items.len()).then(|| {
+            self.items
+                .iter()
+                .map(|item| item.id)
+                .collect::<std::collections::BTreeSet<_>>()
+        });
+        Ok(move |id| {
+            id != 0
+                && id < next
+                && (id > highest || sparse.as_ref().is_none_or(|ids| ids.contains(&id)))
+        })
+    }
+
     /// Each map spawn creates a fresh instance, independently of the starting kit.
     pub fn initial_ground_bodies(&self) -> usize {
         if !self.rules.physical_ground() {
@@ -306,6 +356,8 @@ impl Scenario {
                 reason,
             })?;
         rules.book = Arc::new(super::craft::Book::checked(&rules, raw.recipes)?);
+        use sha2::{Digest, Sha256};
+        rules.source_sha256 = Some(Sha256::digest(bytes).into());
         rules.loot_seed = raw.loot_seed;
         if let Some(waters) = raw.waters {
             if let Some(i) = waters

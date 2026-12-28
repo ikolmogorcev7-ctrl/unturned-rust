@@ -19,6 +19,8 @@ pub const ATTACH_DISTANCE: f32 = 0.75;
 pub const ATTACH_STANDOFF: f32 = 0.5;
 pub const CLIMB_SPEED: f32 = 4.5 * 0.5;
 pub const EXIT_FORWARD_BOOST: f32 = 0.5;
+const BOOST_INPUT: f32 = 0.1;
+pub(crate) const BOOST_SPEED: f32 = BOOST_INPUT * CLIMB_SPEED;
 pub const MAX_LADDERS: usize = 10_000;
 /// Native pitch is positive upward, unlike SDK's 90-degree horizontal angle.
 pub const MIN_CLIMB_PITCH: f32 = -10.0 * std::f32::consts::PI / 180.0;
@@ -316,7 +318,7 @@ pub fn climb_velocity(forward: f32) -> [f32; 3] {
 /// Queue while climbing, consume once on returning to ordinary movement.
 /// SDK uses a fixed .5m/s forward impulse, not a displacement or a teleport.
 pub fn exit_boost(forward: f32, facing: [f32; 2]) -> [f32; 2] {
-    if !forward.is_finite() || forward <= 0.1 {
+    if !forward.is_finite() || forward <= BOOST_INPUT {
         return [0.0; 2];
     }
     normalized_facing(facing).map_or([0.0; 2], |direction| {

@@ -913,6 +913,38 @@ impl Player {
         Some(candidate)
     }
 
+    /// The ray hits exactly one of the two faces of the chosen ladder.
+    /// No fixed offset from its anchor is required during a transition
+    /// between adjacent ladders. A blocked climber may have zero vertical
+    /// velocity even though the upward input already queued an impulse.
+    pub(crate) fn valid_saved_pose(
+        &self,
+        world: crate::ground::DropWorld<'_>,
+        ladders: &[LadderVolume],
+    ) -> bool {
+        if let Some(i) = self.climbing_ladder {
+            let Some(ladder) = ladders.get(i) else {
+                return false;
+            };
+            let face = ladder.axes()[1];
+            let has_boost = self.pending_ladder_boost != [0.; 2];
+            let vertical = self.velocity[1];
+            // Both the ray and the impulse use the same normalized facing.
+            // Compare in raycast precision so a grazing valid hit stays
+            // negative. An impulse across or away from the face is impossible.
+            let [x, z] = self.pending_ladder_boost.map(f64::from);
+            let [nx, _, nz] = self.climb_normal.map(f64::from);
+            if !self.stance.can_enter_ladder()
+                || (has_boost && x * nx + z * nz >= 0.)
+                || (self.climb_normal != face && self.climb_normal != face.map(|v| -v))
+                || (vertical != 0. && (vertical > ladder::BOOST_SPEED) != has_boost)
+            {
+                return false;
+            }
+        }
+        self.valid_in_scene(world)
+    }
+
     /// Only complete maps can prove contact at the saved position. A
     /// grounded tick never keeps a vertical velocity or a wall impulse.
     /// On a ladder only the vertical, speed-limited drive is applied.

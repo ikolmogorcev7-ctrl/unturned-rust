@@ -1,4 +1,5 @@
 use super::*;
+use crate::session_save::tests::bad_climb;
 
 #[test]
 fn restored_capsule_must_fit_the_scene_before_publication() {
@@ -165,6 +166,18 @@ fn saved_ladder_impulse_must_belong_to_a_climb_and_fire_only_on_departure() {
         ],
     );
 
+    for (field, v) in bad_climb() {
+        let mut old = state.clone();
+        old["player"][field] = v;
+        assert!(
+            serde_json::from_value::<SessionSave>(old)
+                .unwrap()
+                .restore(&rules)
+                .is_ok(),
+            "old v3 {field}"
+        );
+    }
+    reject_player_edits(&binding, &state, bad_climb());
     // Descent, idle and a normal exit may legitimately leave distinct
     // velocities. Start each path on the same real ladder tick.
     for (cmd, vertical) in [
@@ -310,4 +323,67 @@ fn overhead_contact_can_stop_a_climb_without_detaching_the_player() {
     }
     assert!(game.snapshot().climbing);
     assert_eq!(game.snapshot().velocity, [0.; 3]);
+}
+
+#[test]
+fn climb_boost_faces_the_ladder_including_an_oblique_or_blocked_ascent() {
+    let sim = Simulator::new(1).unwrap();
+    // Hit the opposite faces at normal and oblique incidence. At the
+    // ceiling horizontal intent survives a blocked vertical step.
+    for (yaw, normal, ceiling) in [
+        (0, 1., false),
+        (18000, -1., false),
+        (2500, 1., false),
+        (15500, -1., false),
+        (0, 1., true),
+    ] {
+        let mut p: serde_json::Value = serde_json::from_slice(&profile()).unwrap();
+        p["spawns"] = json!([]);
+        let z = -0.65 * normal;
+        p["geometry"]["ladders"] = json!([{
+          "anchor":[0.,6.,z],"center":[0.,6.,z],"half_extents":[0.6,0.05,2.],
+          "axes":[[1.,0.,0.],[0.,0.,1.],[0.,1.,0.]]
+        }]);
+        if ceiling {
+            p["geometry"]["box_colliders"] = json!([[[-2., 6.12, -2.], [2., 7., 2.]]]);
+        }
+        let bytes = serde_json::to_vec(&p).unwrap();
+        let rules = Scenario::load(&bytes).unwrap();
+        let binding = Binding::new([1; 32], [2; 32], bytes);
+        for y in [100, 101, 1000] {
+            let mut g = Session::new(World::demo(42, 0), &rules).unwrap();
+            let cmd = Command {
+                yaw,
+                axes: [0, y],
+                ..Default::default()
+            };
+            for t in 1..=12 {
+                g.step(&sim, t, cmd, &Scene::default()).unwrap();
+            }
+            let state = serde_json::to_value(offline(&g).freeze()).unwrap();
+            let a = &state["player"];
+            assert!(g.snapshot().climbing, "{yaw} {y}");
+            assert_eq!(a["climb_normal"][2], normal);
+            let x = a["pending_ladder_boost"][0].as_f64().unwrap();
+            let z = a["pending_ladder_boost"][1].as_f64().unwrap();
+            if y > 100 {
+                assert!(z * normal < 0.);
+                if matches!(yaw, 2500 | 15500) {
+                    assert!(x.abs() > 0.1);
+                }
+            } else {
+                assert_eq!([x, z], [0.; 2]);
+            }
+            if ceiling && y == 1000 {
+                assert_eq!(a["velocity"][1], 0.);
+            }
+            let mut wrong = state.clone();
+            wrong["player"]["pending_ladder_boost"] = json!([0., 0.5 * normal]);
+            assert!(verify(&binding, state).is_ok(), "{yaw} {y} {ceiling}");
+            assert!(
+                verify(&binding, wrong).is_err(),
+                "reversed {yaw} {y} {ceiling}"
+            );
+        }
+    }
 }

@@ -127,6 +127,10 @@ impl Binding {
         view: View,
     ) -> io::Result<()> {
         writer.job(move |slot| {
+            let bound = state.rules_sha256();
+            if bound.is_some_and(|id| id != self.content.rules) {
+                return Err(invalid("scene rules mismatch before save"));
+            }
             save::validate(state.world())?;
             let session = Image {
                 schema: SCHEMA,
@@ -136,7 +140,12 @@ impl Binding {
             };
             let sha256 = save::digest(&session)?;
             save::save_checked(slot, &path, File { session, sha256 }, |staged| {
-                self.restore(serde_json::from_reader(staged)?).map(drop)
+                self.restore(serde_json::from_reader(staged)?)?;
+                // Bare deserialized states have no trustworthy origin.
+                // Keep payload validation independent of this last guard.
+                bound
+                    .map(drop)
+                    .ok_or_else(|| invalid("missing live scene rules"))
             })
         })
     }

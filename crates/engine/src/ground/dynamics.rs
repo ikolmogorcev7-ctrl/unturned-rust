@@ -284,7 +284,7 @@ impl Dynamics {
         region: Option<&crate::regions::Window>,
         mut publish: impl FnMut(&Body),
     ) -> usize {
-        let flat = self.flat && world.terrain.is_none();
+        let flat = self.uses_plane(world);
         self.admit(focus, region);
         let n = self.active.len();
         if n == 0 {
@@ -376,14 +376,18 @@ impl Dynamics {
         }) || self.active.iter().any(|m| m.fall.enclosed(m.shape, world))
     }
 
-    /// A complete imported map is available offline. Streaming windows
+    fn uses_plane(&self, world: DropWorld<'_>) -> bool {
+        self.flat && world.terrain.is_none()
+    }
+
+    /// A complete map or a standalone floor is available. Streaming windows
     /// and old host snapshots are not subject to this additional test.
     pub(crate) fn supported_on_map(&self, world: DropWorld<'_>) -> bool {
         !self.invalid_spawn(world, true)
-            && self
-                .sleeping
-                .iter()
-                .all(|m| m.fall.can_rest(m.shape, world))
+            && self.sleeping.iter().all(|m| {
+                m.fall
+                    .can_rest_with_floor(m.shape, world, self.uses_plane(world))
+            })
     }
 
     pub(crate) fn resume(

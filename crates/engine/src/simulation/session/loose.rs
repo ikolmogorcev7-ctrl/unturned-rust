@@ -134,6 +134,23 @@ impl Loose {
         self.changed_id = self.recent.advance();
         self.cursor = self.bodies.following(self.cursor).map_or(0, |b| b.id);
     }
+    /// The rotating sample must point at a live body. Changes may refer
+    /// to removed bodies, but never to numbers the allocator skipped.
+    pub(super) fn valid_delivery(&self, tick: u64, issued: &impl Fn(ItemId) -> bool) -> bool {
+        let sample = if self.bodies.is_empty() {
+            self.cursor == 0
+        } else {
+            self.bodies.get(self.cursor).is_some()
+        };
+        sample
+            && match self.changed_id {
+                None => self.recent.order.is_empty(),
+                Some(id) => {
+                    tick != 0 && issued(id) && self.recent.order.iter().copied().all(issued)
+                }
+            }
+    }
+
     pub fn snapshot(
         &self,
         actor: &Actor,

@@ -1,5 +1,6 @@
 //! Schema 3 captures a committed tick, independent of session age. The old
 //! bounded command journal is supported only as an import format by the CLI.
+pub mod group;
 pub mod imported;
 use crate::{
     checkpoint::Journal,
@@ -414,6 +415,20 @@ mod tests {
             );
             assert!(open(Some(&file), true, rules, &sim, None).is_err());
         }
+    }
+
+    pub(super) fn bad_climb() -> [(&'static str, serde_json::Value); 8] {
+        use serde_json::json;
+        [
+            ("stance", json!("prone")),
+            ("stance", json!("crouch")),
+            ("climb_normal", json!([0., 0., 0.])),
+            ("climb_normal", json!([1., 0., 0.])),
+            ("velocity", json!([0., -2.25, 0.])),
+            ("pending_ladder_boost", json!([0., 0.])),
+            ("pending_ladder_boost", json!([0., 0.5])),
+            ("pending_ladder_boost", json!([0.5, 0.])),
+        ]
     }
 
     pub(super) fn flask_profile() -> serde_json::Value {

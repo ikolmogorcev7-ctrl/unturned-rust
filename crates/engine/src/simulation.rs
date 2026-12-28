@@ -52,15 +52,22 @@ pub fn respawn_in(
     if life.alive() || !spawn.into_iter().all(f32::is_finite) {
         return Ok(false);
     }
+    *player = respawn_position(spawn, world)?;
+    *life = Life::default();
+    Ok(true)
+}
+
+fn respawn_position(
+    spawn: [f32; 3],
+    world: DropWorld<'_>,
+) -> Result<Player, crate::inventory::Reject> {
     let next = match world.terrain {
         Some(ground) => Player::spawn_on_terrain(spawn, ground),
         None => Player::spawn(spawn),
     };
     geometry::validate_spawn(&next, world.boxes, world.triangles)
         .map_err(|_| crate::inventory::Reject::InvalidData)?;
-    *player = next;
-    *life = Life::default();
-    Ok(true)
+    Ok(next)
 }
 
 impl Movement {
@@ -108,9 +115,18 @@ impl Movement {
         }
     }
 
-    /// A finite test floor is used only when there is no authored terrain.
+    /// Only the standalone demo uses these finite edges. A regional floor
+    /// spans the world and authored ground has its own bounds.
+    const FLOOR_EDGE: f32 = 31.;
     pub fn constrain_floor(player: &mut Player) {
-        Self::constrain_extent(player, 31.);
+        Self::constrain_extent(player, Self::FLOOR_EDGE);
+    }
+
+    fn on_demo_floor(player: &Player) -> bool {
+        player.position[1] >= 0.
+            && [0, 2]
+                .into_iter()
+                .all(|i| player.position[i].abs() <= Self::FLOOR_EDGE)
     }
 
     pub(super) fn constrain_extent(player: &mut Player, edge: f32) {
@@ -165,5 +181,5 @@ pub use session::{
     items::{
         BodyUpdate, GridCommand, GroundTick, ItemCommand, ItemEvents, ItemSession, ItemView, Pickup,
     },
-    roster::{MAX_PLAYERS, Roster},
+    roster::{MAX_PLAYERS, PlayerId, Roster, RosterSave},
 };

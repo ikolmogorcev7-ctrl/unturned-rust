@@ -4,6 +4,10 @@ use super::*;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SessionSave {
+    // Provenance is minted by the live actor. A serialized inner state
+    // must pass through the bound loader before it can be published again.
+    #[serde(skip)]
+    rules_sha256: Option<[u8; 32]>,
     world: World,
     player: Player,
     life: Life,
@@ -18,10 +22,36 @@ pub struct SessionSave {
 }
 // Retain the v3 field layout while the live clock belongs to the actor.
 #[derive(Serialize, Deserialize)]
-struct SavedButtons {
+pub(super) struct SavedButtons {
     #[serde(flatten)]
     input: Buttons,
     clock: crate::inventory::equipment::EquipClock,
+}
+impl SavedButtons {
+    pub(super) fn capture(actor: &InventoryPlayer) -> Self {
+        Self {
+            input: actor.buttons.clone(),
+            clock: actor.inventory.clock.clone(),
+        }
+    }
+
+    pub(super) fn install(
+        self,
+        actor: &mut InventoryPlayer,
+        kit: crate::inventory::actor::Kit,
+        tick: u64,
+        life: &Life,
+        legacy_clicks: bool,
+    ) -> Result<(), Reject> {
+        actor.inventory.clock = self.clock;
+        actor.inventory.restore(kit, tick, life)?;
+        actor.buttons = if legacy_clicks {
+            self.input.restore_v3(&actor.inventory, life)
+        } else {
+            self.input
+        };
+        Ok(())
+    }
 }
 /// Borrow the already-committed state of a single seat. Neither view
 /// resources nor a second simulation are needed to inspect it. Only an
@@ -133,15 +163,14 @@ impl<'a> CompletedSeat<'a> {
     }
 
     pub fn valid_controller(self, ladder_count: usize) -> bool {
-        self.actor.climbing == self.player.is_climbing()
-            && self
-                .gestures
-                .committed(self.player, self.life.alive() && !self.actor.hands_busy())
-            && self.player.valid_for_restore(ladder_count)
-            && self
-                .actor
-                .buttons
-                .valid_at(self.world.tick, self.life, self.actor)
+        valid_controller(
+            self.world.tick,
+            self.player,
+            self.life,
+            self.gestures,
+            self.actor,
+            ladder_count,
+        )
     }
 
     pub fn committed_input(self) -> CommittedInput {
@@ -171,15 +200,13 @@ impl<'a> CompletedSeat<'a> {
 
     pub fn freeze(self) -> SessionSave {
         SessionSave {
+            rules_sha256: self.actor.rules().source_sha256(),
             world: self.world.clone(),
             player: self.player.clone(),
             life: self.life.clone(),
             gestures: self.gestures.clone(),
             kit: self.actor.freeze(),
-            buttons: SavedButtons {
-                input: self.actor.buttons.clone(),
-                clock: self.actor.inventory.clock.clone(),
-            },
+            buttons: SavedButtons::capture(self.actor),
             physics: self.ground.map(|b| b.freeze()).unwrap_or_default(),
             cursor: self.delivery.map_or(0, |d| d.cursor),
             recent: self.delivery.map(|d| d.recent.freeze()).unwrap_or_default(),
@@ -189,7 +216,25 @@ impl<'a> CompletedSeat<'a> {
     }
 }
 
+pub(super) fn valid_controller(
+    tick: u64,
+    player: &Player,
+    life: &Life,
+    gestures: &crate::gestures::HeldActions,
+    actor: &InventoryPlayer,
+    ladder_count: usize,
+) -> bool {
+    actor.climbing == player.is_climbing()
+        && gestures.committed(player, life.alive() && !actor.hands_busy())
+        && player.valid_for_restore(ladder_count)
+        && actor.buttons.valid_at(tick, life, actor)
+}
+
 impl SessionSave {
+    pub fn rules_sha256(&self) -> Option<[u8; 32]> {
+        self.rules_sha256
+    }
+
     pub fn world(&self) -> &World {
         &self.world
     }
@@ -214,7 +259,9 @@ impl SessionSave {
                 terrain: Some(&map.terrain),
                 triangles: Some(&map.triangles),
             };
-            if !game.player.valid_in_scene(world) || !game.loose.bodies.supported_on_map(world) {
+            if !game.player.valid_saved_pose(world, &map.ladders)
+                || !game.loose.bodies.supported_on_map(world)
+            {
                 return Err(Reject::InvalidData);
             }
         }
@@ -234,24 +281,29 @@ impl SessionSave {
         self.rebuild(scenario, true)
     }
 
-    fn rebuild(self, scenario: &Scenario, legacy_clicks: bool) -> Result<Session, Reject> {
+    pub(super) fn rebuild(
+        self,
+        scenario: &Scenario,
+        legacy_clicks: bool,
+    ) -> Result<Session, Reject> {
+        // Preserve the source across in-memory handoffs too. Deserialized
+        // sessions have already been checked against the outer file header.
+        if self.rules_sha256.is_some() && self.rules_sha256 != scenario.rules.source_sha256() {
+            return Err(Reject::InvalidData);
+        }
         if !self.life.valid_at(self.world.tick) || self.ack.is_some_and(|p| p.0 > self.world.tick) {
             return Err(Reject::InvalidData);
         }
         // Both authored drops and initial Nearby records are superseded
         // by the saved inventory and physics. Do not scatter them again.
         let mut game = Session::prepare(self.world, scenario)?.0;
-        game.actor.inventory.clock = self.buttons.clock;
-        game.actor
-            .inventory
-            .restore(self.kit, game.world.tick, &self.life)?;
-        game.actor.buttons = if legacy_clicks {
-            self.buttons
-                .input
-                .restore_v3(&game.actor.inventory, &self.life)
-        } else {
-            self.buttons.input
-        };
+        self.buttons.install(
+            &mut game.actor,
+            self.kit,
+            game.world.tick,
+            &self.life,
+            legacy_clicks,
+        )?;
         game.gestures.restore(self.gestures)?;
         game.life = self.life;
         let spawn = game.player.position;
