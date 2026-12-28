@@ -18,18 +18,13 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-087"
+        "CONTENT-088"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-087.md",
-        "crates/client/src/dashboard/equipment.rs",
-        "crates/client/src/dashboard/equipment/resume.rs",
-        "crates/client/src/character_capture/world.rs",
-        "crates/client/src/pose_layer.rs",
-        "crates/client/src/pose_layer/resume.rs",
-        "crates/client/src/dashboard/tests/local.rs",
-        "crates/client/src/dashboard/tests/local/resume.rs"
+        "docs/agents/agent-2/CONTENT-088.md",
+        "tools/qa/engine_dependencies.py",
+        "tools/qa/test_engine_dependencies.py"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -198,13 +193,13 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-082"
+        "GPU-083"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-082.md",
-        "crates/client/tests/imported_save.rs",
-        "crates/client/tests/imported_save/checks.rs"
+        "docs/agents/agent-3/GPU-083.md",
+        "tools/qa/group_resume.py",
+        "tools/qa/test_group_resume.py"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
