@@ -14,6 +14,7 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod migration;
 mod motion;
 pub use motion::{BlendPhase, HeldPhase, MotionPhase, SprintPhase, Stride, SwayPhase};
 

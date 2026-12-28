@@ -30,6 +30,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             args.character_pose_clip.as_deref(),
             args.character_walk_clip.as_deref(),
             args.inventory_profile.as_deref(),
+            args.migrate_from_inventory.as_deref(),
             args.gesture_theme.as_deref(),
             args.audio_bank.as_deref(),
             args.item_audio.as_deref(),
@@ -150,6 +151,23 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         .then(|| dashboard.bind_slot(&gestures))
         .transpose()?;
     drop(dashboard.geometry.take());
+    if let Some(source) = args.migrate_from_inventory.as_deref() {
+        let old = dashboard::Dashboard::original_profile(&args, source)?;
+        let report = old.migrate_to(
+            binding.as_ref().ok_or("Missing destination profile")?,
+            args.load.as_deref().ok_or("Missing source slot")?,
+            args.save.as_deref().ok_or("Missing destination slot")?,
+            args.character_preview_sha256
+                .ok_or("Missing preview digest")?,
+            |seat, view| {
+                scene_slot::install(seat, view, args.loot_seed, &mut dashboard, preview.as_mut())
+                    .map(drop)
+                    .map_err(|why| std::io::Error::other(why.to_string()))
+            },
+        )?;
+        println!("{}", serde_json::to_string(&report)?);
+        return Ok(());
+    }
     let restored = binding
         .as_ref()
         .zip(args.load.as_deref())

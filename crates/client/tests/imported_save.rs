@@ -1,6 +1,8 @@
 //! Opt-in windowed check of a completed imported session. Never use a player save.
 #[path = "imported_save/checks.rs"]
 mod checks;
+#[path = "imported_save/extension.rs"]
+mod extension;
 
 use native_host::save::read_bounded;
 use serde_json::{Value, json};
@@ -43,7 +45,9 @@ struct Inputs {
 
 impl Inputs {
     fn new(root: &Path, scene: &Path, profile: &str) -> Self {
-        let inventory = root.join(profile).join("inventory.json");
+        Self::for_inventory(root, scene, root.join(profile).join("inventory.json"))
+    }
+    fn for_inventory(root: &Path, scene: &Path, inventory: PathBuf) -> Self {
         let preview = root.join("player/preview.json");
         let theme = root.join("ui/player.json");
         let inventory_hash = digest(&inventory);
@@ -98,23 +102,10 @@ impl Inputs {
         )
     }
 
-    fn command(&self, slot: &Path, camera: &str, frames: u64, resume: bool) -> Command {
+    fn base(&self, slot: &Path, camera: &str) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_native-client"));
         command
-            .args([
-                "--character-live",
-                "--player-view",
-                camera,
-                "--validation",
-                "--player-smoke",
-                "--loot-seed",
-                "42",
-                "--workers",
-                "1",
-                "--frames",
-            ])
-            .arg(frames.to_string())
-            .arg("--scene")
+            .args(["--character-live", "--player-view", camera, "--scene"])
             .arg(&self.scene)
             .arg("--save")
             .arg(slot);
@@ -125,6 +116,21 @@ impl Inputs {
                 .arg(format!("--{flag}-sha256"))
                 .arg(sha);
         }
+        command
+    }
+    fn command(&self, slot: &Path, camera: &str, frames: u64, resume: bool) -> Command {
+        let mut command = self.base(slot, camera);
+        command
+            .args([
+                "--validation",
+                "--player-smoke",
+                "--loot-seed",
+                "42",
+                "--workers",
+                "1",
+                "--frames",
+            ])
+            .arg(frames.to_string());
         if resume {
             command.arg("--load").arg(slot);
         } else {

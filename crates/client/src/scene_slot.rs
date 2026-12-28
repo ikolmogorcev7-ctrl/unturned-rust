@@ -27,9 +27,19 @@ pub(super) fn load(
     path: &Path,
     requested_seed: Option<u64>,
     dashboard: &mut Dashboard,
-    mut preview: Option<&mut crate::Preview>,
+    preview: Option<&mut crate::Preview>,
 ) -> Result<Loaded, Box<dyn Error>> {
     let (seat, view) = binding.open(path)?;
+    install(seat, view, requested_seed, dashboard, preview)
+}
+
+pub(super) fn install(
+    seat: native_engine::simulation::OfflineSeat,
+    view: View,
+    requested_seed: Option<u64>,
+    dashboard: &mut Dashboard,
+    mut preview: Option<&mut crate::Preview>,
+) -> Result<Loaded, Box<dyn Error>> {
     if requested_seed.is_some() && requested_seed != view.loot_seed {
         return Err("--loot-seed conflicts with the saved scene".into());
     }

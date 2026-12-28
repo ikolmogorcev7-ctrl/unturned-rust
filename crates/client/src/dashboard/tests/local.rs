@@ -2,6 +2,7 @@
 //! No private profile data or application window needed by regular CI.
 mod can;
 mod exchanges;
+mod extension;
 mod flask;
 mod resume;
 mod timed;

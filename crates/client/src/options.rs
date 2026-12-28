@@ -159,6 +159,11 @@ pub(super) struct Args {
     /// Play a configured gesture by ID, or use "replace" for the two-clip probe.
     #[arg(long, hide = true, requires_all = ["character_preview", "player_smoke"])]
     pub(super) gesture_smoke: Option<String>,
+    /// Copy an imported slot under an additive inventory profile. No game tick runs.
+    #[arg(long, value_name="OLD_INVENTORY",requires_all=[
+        "scene","inventory_profile","load","save","character_preview","character_live"
+    ],conflicts_with_all=["character_png","frames","player_smoke","capture","report","audio_bank","item_audio"])]
+    pub(super) migrate_from_inventory: Option<PathBuf>,
     /// Optional local inventory and command profile, bound to the menu theme.
     #[arg(long, requires_all=["inventory_profile_sha256","gesture_theme","player_view"])]
     pub(super) inventory_profile: Option<PathBuf>,

@@ -209,7 +209,7 @@ impl Ground {
         let data = read_input(
             &path.with_file_name("ground.json"),
             "ground",
-            4 * 1024 * 1024,
+            MAX_GROUND_BYTES,
             Some(parse_generation(checksum)?),
         )?;
         let map: Map = serde_json::from_slice(&data)?;
@@ -722,7 +722,9 @@ impl Panel {
     }
 }
 
+mod extension;
 mod phase;
+const MAX_GROUND_BYTES: usize = 4 * 1024 * 1024;
 
 #[cfg(test)]
 mod parity;
