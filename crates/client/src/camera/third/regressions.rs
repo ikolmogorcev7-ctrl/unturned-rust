@@ -3,6 +3,7 @@ use super::{
     Aabb, Follow, Frame, HeightField, KeyCode, PlayerStance, Start, StaticTriangleScene, Vec3, View,
 };
 
+mod aim;
 mod near_plane;
 
 const RATES: [usize; 3] = [30, 60, 144];
