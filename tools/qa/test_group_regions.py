@@ -206,6 +206,18 @@ class RegionalChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "no paired"):
             regions.compare(trace, replay)
 
+    def test_same_parsed_session_with_different_file_bytes_is_distinguished(self):
+        raw = archive(180, b"rules", b"index")
+        with tempfile.TemporaryDirectory() as temp:
+            a, b = Path(temp) / "direct", Path(temp) / "split"
+            a.write_bytes(raw)
+            b.write_bytes(raw)
+            self.assertEqual(regions.matching_slot_sha256(a, b), hashlib.sha256(raw).hexdigest())
+            b.write_bytes(raw + b" ")
+            self.assertEqual(json.loads(raw), json.loads(b.read_bytes()))
+            with self.assertRaisesRegex(ValueError, "slot bytes differ"):
+                regions.matching_slot_sha256(a, b)
+
     def test_scripted_loopback_handoff(self):
         host = [sys.executable, "-B", "-O", Path(__file__).resolve(), "--fixture"]
         result = regions.exercise(host)

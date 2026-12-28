@@ -6,7 +6,7 @@ use crate::save::{invalid, read_bounded};
 use crossbeam_channel::{Receiver, Sender, bounded};
 use native_engine::{
     Obstacles, RegionCoordinate as Key,
-    regions::{GUARD, Region, Window},
+    regions::{Centers, GUARD, Region, Window},
     simulation::{Scene, Session},
 };
 use serde::{Deserialize, Serialize};
@@ -91,36 +91,41 @@ impl Reader {
         }
         Ok(r)
     }
-    fn prepare(&mut self, center: Key) -> io::Result<(Window, Stats)> {
+    fn prepare(&mut self, centers: Centers) -> io::Result<(Window, Stats)> {
         let mut next = BTreeMap::new();
         let mut stats = self.stats;
-        for x in center.x.saturating_sub(GUARD)
-            ..=center
-                .x
-                .saturating_add(GUARD)
-                .min(native_engine::WORLD_SIZE - 1)
-        {
-            for y in center.y.saturating_sub(GUARD)
+        for &center in centers.keys() {
+            for x in center.x.saturating_sub(GUARD)
                 ..=center
-                    .y
+                    .x
                     .saturating_add(GUARD)
                     .min(native_engine::WORLD_SIZE - 1)
             {
-                let key = Key { x, y };
-                let Some(&hash) = self.index.get(&key) else {
-                    continue;
-                };
-                let region = if let Some(r) = self.live.get(&key) {
-                    stats.hits += 1;
-                    Arc::clone(r)
-                } else {
-                    stats.reads += 1;
-                    Arc::new(self.load(key, hash)?)
-                };
-                next.insert(key, region);
+                for y in center.y.saturating_sub(GUARD)
+                    ..=center
+                        .y
+                        .saturating_add(GUARD)
+                        .min(native_engine::WORLD_SIZE - 1)
+                {
+                    let key = Key { x, y };
+                    if next.contains_key(&key) {
+                        continue;
+                    }
+                    let Some(&hash) = self.index.get(&key) else {
+                        continue;
+                    };
+                    let region = if let Some(r) = self.live.get(&key) {
+                        stats.hits += 1;
+                        Arc::clone(r)
+                    } else {
+                        stats.reads += 1;
+                        Arc::new(self.load(key, hash)?)
+                    };
+                    next.insert(key, region);
+                }
             }
         }
-        let window = Window::new(center, &self.base, next.values().map(AsRef::as_ref))
+        let window = Window::around(centers, &self.base, next.values().map(AsRef::as_ref))
             .ok_or_else(|| invalid("bad region window"))?;
         stats.evictions += self.live.keys().filter(|k| !next.contains_key(k)).count() as u64;
         stats.resident = next.len();
@@ -132,11 +137,11 @@ impl Reader {
 type Reply = io::Result<(Window, Stats)>;
 pub struct Stream {
     digest: [u8; 32],
-    tx: Option<Sender<Key>>,
+    tx: Option<Sender<Centers>>,
     rx: Receiver<Reply>,
     worker: Option<JoinHandle<()>>,
     current: Option<Window>,
-    requested: Option<Key>,
+    requested: Option<Centers>,
     stats: Stats,
 }
 impl Stream {
@@ -169,7 +174,7 @@ impl Stream {
     pub fn stats(&self) -> Stats {
         self.stats
     }
-    fn request(&mut self, key: Key) -> io::Result<()> {
+    fn request(&mut self, key: Centers) -> io::Result<()> {
         self.tx
             .as_ref()
             .ok_or_else(|| invalid("stream stopped"))?
@@ -179,8 +184,31 @@ impl Stream {
         Ok(())
     }
     pub fn prepare(&mut self, pos: [f32; 3], velocity: [f32; 3]) -> io::Result<&Window> {
-        let center = Key::checked(pos).ok_or_else(|| invalid("region outside world"))?;
-        if self.current.as_ref().is_none_or(|w| w.center() != center) {
+        self.prepare_players(&[(pos, velocity)])
+    }
+
+    /// Build one ordered union. A late read or a failed lookahead cannot
+    /// replace an earlier valid generation for just some of the players.
+    pub fn prepare_players(&mut self, players: &[([f32; 3], [f32; 3])]) -> io::Result<&Window> {
+        let mut keys = [Key { x: 0, y: 0 }; native_engine::simulation::MAX_PLAYERS];
+        let mut ahead = keys;
+        if players.is_empty() || players.len() > keys.len() {
+            return Err(invalid("invalid region player count"));
+        }
+        for (i, &(pos, v)) in players.iter().enumerate() {
+            let here = Key::checked(pos).ok_or_else(|| invalid("region outside world"))?;
+            keys[i] = here;
+            ahead[i] = Key::checked(std::array::from_fn(|axis| pos[axis] + v[axis]))
+                .filter(|&next| next.distance(here) == 1)
+                .unwrap_or(here);
+        }
+        let union = |all: &[Key]| {
+            Centers::from_keys(all[..players.len()].iter().copied())
+                .ok_or_else(|| invalid("invalid region set"))
+        };
+        let center = union(&keys)?;
+        let ahead = union(&ahead)?;
+        if self.current.as_ref().is_none_or(|w| w.centers() != center) {
             if let Some(key) = self.requested.take() {
                 let reply = self
                     .rx
@@ -192,7 +220,7 @@ impl Stream {
                     self.stats = stats;
                 }
             }
-            if self.current.as_ref().is_none_or(|w| w.center() != center) {
+            if self.current.as_ref().is_none_or(|w| w.centers() != center) {
                 self.request(center)?;
                 let result = self
                     .rx
@@ -205,11 +233,7 @@ impl Stream {
             }
         }
         // A one-second lookahead is only a hint. Stale results are discarded.
-        if self.requested.is_none()
-            && let Some(ahead) = Key::checked(std::array::from_fn(|i| pos[i] + velocity[i]))
-            && ahead != center
-            && ahead.distance(center) == 1
-        {
+        if self.requested.is_none() && ahead != center {
             self.request(ahead)?;
         }
         self.current

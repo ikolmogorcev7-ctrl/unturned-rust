@@ -43,13 +43,53 @@ pub struct Roster {
     others: Vec<Guest>,
     identities: Option<Vec<PlayerId>>,
     complete: bool,
+    region: Option<crate::regions::Centers>,
 }
-impl Roster {
-    pub fn new(world: World, scenario: &Scenario, count: usize) -> Result<Self, Reject> {
-        if !(1..=MAX_PLAYERS).contains(&count) {
+impl Session {
+    fn ready_ground(&self, w: &crate::regions::Window) -> bool {
+        let map = self.map.as_ref();
+        self.loose.bodies.ready_in(
+            w,
+            DropWorld {
+                boxes: &w.query(crate::regions::Mask::ITEM),
+                terrain: map.map(|m| &m.terrain),
+                triangles: map.map(|m| &m.triangles),
+            },
+        )
+    }
+}
+
+/// Prepare the initial map before opening a group's collision windows.
+/// No Nearby item is placed until the correct ITEM masks are available.
+pub struct PreparedRoster<'a> {
+    session: PreparedSession,
+    scenario: &'a Scenario,
+    count: usize,
+    ids: Option<Vec<PlayerId>>,
+}
+impl PreparedRoster<'_> {
+    pub fn obstacles(&self) -> &crate::Obstacles {
+        self.session.obstacles()
+    }
+    pub fn spawn(&self) -> [f32; 3] {
+        self.session.spawn()
+    }
+    pub fn start(self, window: Option<&crate::regions::Window>) -> Result<Roster, Reject> {
+        let Self {
+            session,
+            scenario,
+            count,
+            ids,
+        } = self;
+        if window.is_some_and(|w| {
+            Some(w.centers()) != crate::regions::Centers::for_players([session.spawn()])
+        }) {
             return Err(Reject::InvalidData);
         }
-        let mut game = Session::new(world, scenario)?;
+        let mut game = session.start(window)?;
+        if window.is_some_and(|w| !game.ready_ground(w)) {
+            return Err(Reject::InvalidData);
+        }
         let mut others = Vec::with_capacity(count - 1);
         if count > 1 {
             if !game.loose.enabled {
@@ -78,12 +118,57 @@ impl Roster {
                 ),
             });
         }
-        Ok(Self {
+        Ok(Roster {
             game,
             others,
-            identities: None,
+            identities: ids,
             complete: true,
+            region: window.map(|w| w.centers()),
         })
+    }
+}
+impl Roster {
+    pub fn prepare<'a>(
+        world: World,
+        scenario: &'a Scenario,
+        count: usize,
+        ids: &[PlayerId],
+    ) -> Result<PreparedRoster<'a>, Reject> {
+        if !(1..=MAX_PLAYERS).contains(&count) {
+            return Err(Reject::InvalidData);
+        }
+        let ids = if !ids.is_empty() {
+            archive::check_ids(ids)?;
+            if ids.len() != count {
+                return Err(Reject::InvalidData);
+            }
+            Some(ids.to_vec())
+        } else {
+            None
+        };
+        let session = Session::prepare(world, scenario)?;
+        Ok(PreparedRoster {
+            session,
+            scenario,
+            count,
+            ids,
+        })
+    }
+    pub fn new(world: World, scenario: &Scenario, count: usize) -> Result<Self, Reject> {
+        Self::prepare(world, scenario, count, &[])?.start(None)
+    }
+    pub fn region_request(&self, seat: usize, cmd: Command) -> Option<([f32; 3], [f32; 3])> {
+        if !self.complete {
+            return None;
+        }
+        if seat == 0 {
+            return Some(self.game.region_request(cmd));
+        }
+        let g = self.others.get(seat - 1)?;
+        Some(self.game.region_request_for(&g.player, &g.life, cmd))
+    }
+    pub fn uses_regions(&self) -> bool {
+        self.region.is_some()
     }
     pub fn tick(&self) -> u64 {
         self.game.world.tick
@@ -105,16 +190,46 @@ impl Roster {
         ))
     }
     pub fn step(&mut self, sim: &Simulator, tick: u64, commands: &[Command]) -> Result<(), Reject> {
+        self.step_in(sim, tick, commands, None)
+    }
+
+    pub fn step_in(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        commands: &[Command],
+        window: Option<&crate::regions::Window>,
+    ) -> Result<(), Reject> {
         if !self.complete
+            || self.region.is_some() != window.is_some()
             || self.game.world.checked_end_tick(1) != Ok(tick)
             || commands.len() != self.others.len() + 1
             || commands.iter().any(|c| !c.valid())
         {
             return Err(Reject::InvalidData);
         }
-        let scene = Scene::default();
+        let scene = Scene {
+            regions: window,
+            ..Default::default()
+        };
+        if let Some(window) = window {
+            // Check the whole union before exchanging or advancing any seat.
+            let seats = commands.iter().enumerate().map(|(i, &cmd)| {
+                self.region_request(i, cmd)
+                    .expect("validated roster and command count")
+                    .0
+            });
+            if !window.matches(&self.game.world.obstacles)
+                || Some(window.centers()) != crate::regions::Centers::for_players(seats)
+                || (Some(window.centers()) != self.region && !self.game.ready_ground(window))
+            {
+                return Err(Reject::InvalidData);
+            }
+        }
         if self.others.is_empty() {
-            return self.game.step(sim, tick, commands[0], &scene).map(drop);
+            self.game.step(sim, tick, commands[0], &scene)?;
+            self.region = window.map(|w| w.centers());
+            return Ok(());
         }
         // A later seat can fail to respawn. Check the shared destination
         // before any player changes state or lends out the ground.
@@ -124,15 +239,19 @@ impl Roster {
             .any(|(c, life)| c.respawn && !life.alive())
         {
             let map = self.game.map.as_ref();
+            let movement = window.map(|w| w.query(crate::regions::Mask::PLAYER));
             super::super::respawn_position(
                 self.game.spawn_point(),
                 DropWorld {
-                    boxes: &self.game.world.obstacles,
+                    boxes: movement
+                        .as_ref()
+                        .map_or(&self.game.world.obstacles as &dyn crate::BoxSource, |q| q),
                     terrain: map.map(|m| &m.terrain),
                     triangles: map.map(|m| &m.triangles),
                 },
             )?;
         }
+        self.region = window.map(|w| w.centers());
         self.complete = false;
         let mut batch = Batch {
             last: false,

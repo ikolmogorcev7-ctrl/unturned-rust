@@ -8,6 +8,8 @@ use native_engine::{
 };
 use std::fs;
 
+mod group;
+
 fn write_map(dir: &Path) -> PathBuf {
     let mut regions = vec![];
     for x in 29..=36 {
@@ -288,4 +290,145 @@ fn initial_nearby_waits_for_item_support_before_first_snapshot_and_survives_relo
         // An AIM-only slab admits the player but occludes the drop below it.
         assert_eq!(taken.is_ok(), mask != Mask::AIM);
     }
+}
+
+#[test]
+fn one_generation_deduplicates_intersections_and_keeps_stable_region_order() {
+    let root = tempfile::tempdir().unwrap();
+    let path = write_map(root.path());
+    let mut stream = Stream::open(&path, Obstacles::default()).unwrap();
+    let a = ([-1., 0., 0.], [0.; 3]); // 31, guard 29..=33
+    let b = ([128., 0., 0.], [0.; 3]); // 33, guard 31..=35
+    let c = ([512., 0., 0.], [0.; 3]); // 36, guard 34..=38
+    let first = stream.prepare_players(&[b, a, b]).unwrap();
+    assert_eq!(
+        first.centers().keys(),
+        [Key { x: 31, y: 32 }, Key { x: 33, y: 32 }]
+    );
+    for i in 0..7 {
+        assert_eq!(
+            first.id(i),
+            Some(native_engine::regions::ColliderId::Regional(
+                Key {
+                    x: i as u8 + 29,
+                    y: 32
+                },
+                31
+            ))
+        );
+    }
+    assert!(first.id(7).is_none());
+    assert!(first.active(a.0) && first.active(b.0) && !first.active([0.; 3]));
+    assert_eq!((stream.stats().reads, stream.stats().resident), (7, 7));
+    stream.prepare_players(&[a, b]).unwrap();
+    assert_eq!((stream.stats().reads, stream.stats().hits), (7, 0));
+    let next = stream.prepare_players(&[a, c]).unwrap();
+    assert!(next.active(a.0) && next.active(c.0) && !next.active(b.0));
+    assert_eq!(
+        (
+            stream.stats().reads,
+            stream.stats().hits,
+            stream.stats().resident
+        ),
+        (8, 7, 8)
+    );
+    stream.prepare_players(&[b, b]).unwrap();
+    assert_eq!(
+        (
+            stream.stats().reads,
+            stream.stats().evictions,
+            stream.stats().resident
+        ),
+        (8, 3, 5)
+    );
+    assert!(stream.prepare_players(&[]).is_err());
+    assert!(stream.prepare_players(&[b; 9]).is_err());
+    assert!(
+        stream
+            .prepare_players(&[b, ([f32::NAN; 3], [0.; 3])])
+            .is_err()
+    );
+    assert!(stream.prepare_players(&[b]).unwrap().active(b.0));
+    stream.finish().unwrap();
+}
+
+#[test]
+fn a_bad_second_region_cannot_partially_replace_the_loaded_union() {
+    let d = tempfile::tempdir().unwrap();
+    let path = write_map(d.path());
+    let mut stream = Stream::open(&path, Obstacles::default()).unwrap();
+    let first = ([-2., 0., 0.], [0.; 3]);
+    let second = ([127., 0., 0.], [0.; 3]);
+    let edge = ([128., 0., 0.], [0.; 3]);
+    let invalid = d.path().join("35-32.json");
+    let bytes = fs::read(&invalid).unwrap();
+    fs::write(&invalid, b"corrupt").unwrap();
+    let loaded = stream
+        .prepare_players(&[first, (second.0, [2., 0., 0.])])
+        .unwrap()
+        .centers();
+    assert!(stream.prepare_players(&[first, edge]).is_err());
+    assert_eq!(
+        stream.prepare_players(&[second, first]).unwrap().centers(),
+        loaded
+    );
+    fs::write(&invalid, &bytes).unwrap();
+    assert!(
+        stream
+            .prepare_players(&[first, edge])
+            .unwrap()
+            .active(edge.0)
+    );
+    stream.finish().unwrap();
+}
+
+#[test]
+fn eight_disjoint_players_use_eight_bounded_guards_then_release_seven() {
+    let root = tempfile::tempdir().unwrap();
+    let mut regions = vec![];
+    let mut players = vec![];
+    let seats = native_engine::simulation::MAX_PLAYERS;
+    let per_player = (2 * GUARD as usize + 1).pow(2);
+    for seat in 0..seats {
+        let center = 4 + seat as u8 * 7;
+        let p = native_engine::region_origin([center.into(), 32]).unwrap();
+        players.push(([p[0] + 1., 0., p[2] + 1.], [0.; 3]));
+        for x in center - GUARD..=center + GUARD {
+            for y in 32 - GUARD..=32 + GUARD {
+                let key = Key { x, y };
+                let r = Region {
+                    schema: 1,
+                    key,
+                    colliders: vec![],
+                };
+                let bytes = serde_json::to_vec(&r).unwrap();
+                fs::write(root.path().join(format!("{x}-{y}.json")), &bytes).unwrap();
+                regions.push(Entry {
+                    key,
+                    sha256: Sha256::digest(&bytes).into(),
+                });
+            }
+        }
+    }
+    let path = root.path().join("index.json");
+    fs::write(
+        &path,
+        serde_json::to_vec(&Index { schema: 1, regions }).unwrap(),
+    )
+    .unwrap();
+    let mut stream = Stream::open(&path, Obstacles::default()).unwrap();
+    let w = stream.prepare_players(&players).unwrap();
+    assert!(players.iter().all(|(p, _)| w.active(*p)));
+    assert_eq!(stream.stats().resident, seats * per_player);
+    players.reverse();
+    stream.prepare_players(&players).unwrap();
+    assert_eq!(stream.stats().reads as usize, seats * per_player);
+    assert_eq!(stream.stats().hits, 0);
+    stream
+        .prepare_players(&[players[0]; native_engine::simulation::MAX_PLAYERS])
+        .unwrap();
+    assert_eq!(stream.stats().resident, per_player);
+    assert_eq!(stream.stats().evictions as usize, (seats - 1) * per_player);
+    assert_eq!(stream.stats().hits as usize, per_player);
+    stream.finish().unwrap();
 }

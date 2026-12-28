@@ -304,3 +304,264 @@ fn a_death_after_transfer_preserves_each_player_and_one_copy_of_the_item() {
         }
     }
 }
+
+#[test]
+fn a_missing_guest_region_or_an_occupied_respawn_leaves_the_entire_tick_untouched() {
+    use crate::{
+        RegionCoordinate as Key,
+        regions::{Centers, Collider, Mask, Region, Window},
+    };
+    let s = physical_scenario(0);
+    let sim = Simulator::new(2).unwrap();
+    let mut world = World::demo(7, 0);
+    world.obstacles.clear();
+    let ready = Roster::prepare(world, &s, MAX_PLAYERS, &ids(MAX_PLAYERS)).unwrap();
+    let home = Key::checked(ready.spawn()).unwrap();
+    let other = Key::checked([257., 0., 1.]).unwrap();
+    let here = Window::new(home, ready.obstacles(), []).unwrap();
+    let far = Window::new(other, ready.obstacles(), []).unwrap();
+    let both = Window::around(
+        Centers::from_keys([home, other]).unwrap(),
+        ready.obstacles(),
+        [],
+    )
+    .unwrap();
+    let obstacle = Region {
+        schema: 1,
+        key: home,
+        colliders: vec![Collider {
+            id: 1,
+            mask: Mask::PLAYER,
+            bounds: crate::Aabb {
+                min: [0., 0., 0.],
+                max: [1., 3., 1.],
+            },
+        }],
+    };
+    let blocked = Window::new(home, ready.obstacles(), [&obstacle]).unwrap();
+    let mut group = ready.start(Some(&here)).unwrap();
+    let last = MAX_PLAYERS - 1;
+    group.others.last_mut().unwrap().player = crate::Player::spawn([257., 0., 1.]);
+    let mut cmd = [Command::default(); MAX_PLAYERS];
+    cmd[0].axes = [1000, 0];
+    cmd[0].ground = Some(GroundRequest {
+        id: 1,
+        action: GroundAction::Drop,
+        revision: group.snapshot(0).unwrap().revision,
+    });
+    let before = bytes(&group);
+    for one in [None, Some(&here), Some(&far)] {
+        assert_eq!(group.step_in(&sim, 1, &cmd, one), Err(Reject::InvalidData));
+        assert_eq!(bytes(&group), before);
+    }
+    group.step_in(&sim, 1, &cmd, Some(&both)).unwrap();
+    assert!(group.game.actor.state.ground_item(1).is_some());
+    assert!(group.snapshot(last).unwrap().position[0] > 250.);
+    assert!(group.freeze().unwrap().restore(&s).is_err());
+    assert!(group.freeze().unwrap().restore_in(&s, Some(&here)).is_err());
+    assert!(group.freeze().unwrap().positions().all(|p| both.active(p)));
+    // The guest is the only player in the remote region. Resolve the
+    // stored player against PLAYER, not an ITEM volume of identical size.
+    for mask in [Mask::ITEM, Mask::PLAYER] {
+        let solid = Region {
+            schema: 1,
+            key: other,
+            colliders: vec![Collider {
+                id: 1,
+                mask,
+                bounds: crate::Aabb {
+                    min: [256.5, 0., 0.5],
+                    max: [257.5, 2., 1.5],
+                },
+            }],
+        };
+        let guarded =
+            Window::around(both.centers(), &group.game.world.obstacles, [&solid]).unwrap();
+        let recovered = group.freeze().unwrap().restore_in(&s, Some(&guarded));
+        assert_eq!(recovered.is_ok(), mask == Mask::ITEM);
+    }
+    group = group.freeze().unwrap().restore_in(&s, Some(&both)).unwrap();
+    group.others.last_mut().unwrap().life.damage(100, false);
+    cmd = [Command::default(); MAX_PLAYERS];
+    group.step_in(&sim, 2, &cmd, Some(&both)).unwrap();
+    cmd[last].respawn = true;
+    cmd[0].axes = [1000, 0];
+    assert_eq!(group.region_request(last, cmd[last]).unwrap().0, [0.; 3]);
+    let before = bytes(&group);
+    assert_eq!(
+        group.step_in(&sim, 3, &cmd, Some(&blocked)),
+        Err(Reject::InvalidData)
+    );
+    assert_eq!(before, bytes(&group));
+    group.step_in(&sim, 3, &cmd, Some(&here)).unwrap();
+    assert!(group.others.last().unwrap().life.alive());
+    assert_eq!(group.snapshot(last).unwrap().position, [0.; 3]);
+}
+
+#[test]
+fn the_verified_base_is_shared_by_the_window_and_all_restored_seats() {
+    use crate::{Obstacles, RegionCoordinate, regions::Window};
+    let boxes: Vec<_> = (0..10000)
+        .map(|i| {
+            let x = 20. + (i % 100) as f32;
+            let z = 20. + (i / 100) as f32;
+            [[x, 0., z], [x + 0.5, 1., z + 0.5]]
+        })
+        .collect();
+    let raw = json!({"schema":1,"hands":{"page":2,"size":[3,1]},"nearby":{"page":8,"size":[8,3]},
+        "catalog":[{"definition":{"id":13,"size":[1,1]},"usable":false,
+          "ground":{"half":[0.18,0.18,0.18],"center":[0.,0.18,0.],"pivot":[0.,0.,0.],"height":0.18}}],
+        "items":[],"shortcuts":[null,null,null,null,null,null,null,null],
+        "geometry":{"spawn":[1.,0.,1.],"terrain":{"origin":[0.,0.],"spacing":1.,"dimensions":[5,5],"heights":vec![0.;25]},
+        "box_colliders":boxes,"triangle_colliders":[],"ladders":[]}});
+    let scenario = Scenario::load(&serde_json::to_vec(&raw).unwrap()).unwrap();
+    let sim = Simulator::new(1).unwrap();
+    let mut measurements = vec![];
+    for seats in [2, 8] {
+        let prepared = Roster::prepare(World::demo(42, 0), &scenario, seats, &ids(seats)).unwrap();
+        let key = RegionCoordinate::checked(prepared.spawn()).unwrap();
+        let window = Window::new(key, prepared.obstacles(), []).unwrap();
+        let mut game = prepared.start(Some(&window)).unwrap();
+        assert_eq!(game.game.world.obstacles.len(), 10000);
+        let cmd = vec![Command::default(); seats];
+        Obstacles::take_full_checks();
+        game.step_in(&sim, 1, &cmd, Some(&window)).unwrap();
+        let fresh = Obstacles::take_full_checks();
+        let saved: RosterSave = serde_json::from_slice(&bytes(&game)).unwrap();
+        let window = Window::new(key, &saved.world().obstacles, []).unwrap();
+        let mut other = saved.restore_in(&scenario, Some(&window)).unwrap();
+        assert!(Obstacles::take_full_checks() > 0);
+        other.step_in(&sim, 2, &cmd, Some(&window)).unwrap();
+        let restored = Obstacles::take_full_checks();
+        measurements.push((seats, fresh, restored));
+        let bad = Window::new(key, &Obstacles::default(), []).unwrap();
+        assert_eq!(
+            other.step_in(&sim, 3, &cmd, Some(&bad)),
+            Err(Reject::InvalidData)
+        );
+        assert_eq!(other.tick(), 2);
+    }
+    assert_eq!(measurements, [(2, 0, 0), (8, 0, 0)]);
+}
+
+#[test]
+fn the_actual_stop_at_each_world_limit_is_a_valid_group_checkpoint() {
+    use crate::{
+        RegionCoordinate as Key,
+        regions::{Centers, Window},
+    };
+    let s = physical_scenario(0);
+    let sim = Simulator::new(1).unwrap();
+    let mut failures = vec![];
+    for (axis, positive) in [(0, [1000, 0]), (2, [0, -1000])] {
+        for sign in [-1, 1] {
+            let mut start = [0.; 3];
+            start[axis] = 4095.25 * sign as f32;
+            let home = Key::checked([0.; 3]).unwrap();
+            let edge = Key::checked(start).unwrap();
+            let ready = Roster::prepare(World::demo(42, 0), &s, 2, &ids(2)).unwrap();
+            let initial = Window::new(home, ready.obstacles(), []).unwrap();
+            let window = Window::around(
+                Centers::from_keys([home, edge]).unwrap(),
+                ready.obstacles(),
+                [],
+            )
+            .unwrap();
+            let mut group = ready.start(Some(&initial)).unwrap();
+            group.others[0].player = crate::Player::spawn(start);
+            let load = |g: &Roster| {
+                serde_json::from_slice::<RosterSave>(&bytes(g))
+                    .unwrap()
+                    .restore_in(&s, Some(&window))
+            };
+            let mut live = load(&group).unwrap();
+            let mut cmd = [Command::default(); 2];
+            cmd[1].axes = positive.map(|a| a * sign);
+            for t in 1..=8 {
+                live.step_in(&sim, t, &cmd, Some(&window)).unwrap();
+            }
+            let end = live.snapshot(1).unwrap().position[axis].abs();
+            assert!(end > 4095.49);
+            let Ok(mut copy) = load(&live) else {
+                failures.push((axis, sign, end));
+                continue;
+            };
+            let mut bad = serde_json::to_value(live.freeze().unwrap()).unwrap();
+            bad["guests"][0]["player"]["position"][axis] = json!(end.next_up() * (sign as f32));
+            assert!(
+                serde_json::from_value::<RosterSave>(bad)
+                    .unwrap()
+                    .restore_in(&s, Some(&window))
+                    .is_err()
+            );
+            cmd[1].axes = positive.map(|a| -a * sign);
+            for g in [&mut live, &mut copy] {
+                g.step_in(&sim, 9, &cmd, Some(&window)).unwrap();
+            }
+            assert!(copy.snapshot(1).unwrap().position[axis].abs() < end);
+            assert_eq!(bytes(&copy), bytes(&live));
+        }
+    }
+    assert!(failures.is_empty(), "unrestorable stops {failures:?}");
+}
+
+#[test]
+fn obsolete_extra_centers_cannot_activate_a_remote_drop() {
+    use crate::{
+        RegionCoordinate as Key,
+        regions::{Centers, Window},
+    };
+    let s = scenario_at(vec![[257., 0., 1.]]);
+    let prepare = || Roster::prepare(World::demo(42, 0), &s, 2, &ids(2)).unwrap();
+    let ready = prepare();
+    let home = Key::checked([0.; 3]).unwrap();
+    let extra = Key::checked([129., 0., 1.]).unwrap();
+    let exact = Window::new(home, ready.obstacles(), []).unwrap();
+    let stale = Window::around(
+        Centers::from_keys([home, extra]).unwrap(),
+        ready.obstacles(),
+        [],
+    )
+    .unwrap();
+    let accepted_start = prepare().start(Some(&stale)).is_ok();
+    let mut group = ready.start(Some(&exact)).unwrap();
+    let accepted_resume = group.freeze().unwrap().restore_in(&s, Some(&stale)).is_ok();
+    let before = bytes(&group);
+    let center = group
+        .snapshot(0)
+        .unwrap()
+        .ground
+        .unwrap()
+        .sample
+        .unwrap()
+        .base;
+    let sim = Simulator::new(1).unwrap();
+    let cmd = [Command::default(); 2];
+    let accepted_step = group.step_in(&sim, 1, &cmd, Some(&stale)).is_ok();
+    let dropped = group
+        .snapshot(0)
+        .unwrap()
+        .ground
+        .unwrap()
+        .sample
+        .unwrap()
+        .base[1]
+        < center[1];
+    assert_eq!(
+        [accepted_start, accepted_resume, accepted_step, dropped],
+        [false; 4]
+    );
+    assert_eq!(bytes(&group), before);
+    group.step_in(&sim, 1, &cmd, Some(&exact)).unwrap();
+    assert_eq!(
+        group
+            .snapshot(0)
+            .unwrap()
+            .ground
+            .unwrap()
+            .sample
+            .unwrap()
+            .base,
+        center
+    );
+}

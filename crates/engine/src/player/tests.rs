@@ -2661,3 +2661,26 @@ fn fatal_damage_cancels_active_climb_and_blocks_reentry() {
         }
     }
 }
+
+#[test]
+fn the_upper_world_stop_fits_the_actual_capsule_in_every_stance() {
+    let mut failures = vec![];
+    for stance in [
+        PlayerStance::Stand,
+        PlayerStance::Crouch,
+        PlayerStance::Prone,
+    ] {
+        let mut player = Player::spawn([0.; 3]);
+        player.stance = stance;
+        player.grounded = false;
+        player.position[1] = POSITION_LIMITS[1];
+        player.clamp_for_surface(None);
+        let empty = crate::ground::DropWorld::default();
+        if !player.valid_in_scene(empty) {
+            failures.push((stance, player.position[1]));
+        }
+        player.position[1] = player.position[1].next_up();
+        assert!(!player.valid_in_scene(empty));
+    }
+    assert!(failures.is_empty(), "invalid ceiling clamp {failures:?}");
+}

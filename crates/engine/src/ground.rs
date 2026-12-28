@@ -72,6 +72,12 @@ pub use fall::Fall;
 pub use interaction::{InteractionRay, RayTarget};
 
 impl Body {
+    /// Interaction and motion use the collider centre even if the sound
+    /// anchor and the model origin lie across the regional seam.
+    pub(crate) fn covered_by(&self, window: &crate::regions::Window) -> bool {
+        window.supports_item(self.center.to_array())
+    }
+
     pub fn nearby(self, eyes: Vec3, clear: impl FnOnce(Vec3, Vec3) -> bool) -> bool {
         eyes.distance_squared(self.pivot) <= REACH * REACH && clear(eyes, self.visual)
     }

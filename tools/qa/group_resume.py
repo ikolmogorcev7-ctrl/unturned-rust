@@ -374,11 +374,16 @@ def exercise(host):
             play(command, pairs, REVERSED, 2 * INTERVAL, 12, final, digest,
                  expected, resume=checkpoint)
         check(read_slot(checkpoint) == last, "read-only recovery changed the checkpoint")
+        # sha256 originally described the last periodic file. Keep its meaning
+        # for existing readers and name both files explicitly in new reports.
+        checkpoint_sha256 = hashlib.sha256(last).hexdigest()
+        recovered_sha256 = hashlib.sha256(read_slot(final)).hexdigest()
         return dict(players=ORDER, item=expected.item["id"], claim_tick=claim, winner=winner,
                     control_tick=control.receipts[FIRST][0], control_winner=control.owner,
                     drop_tick=expected.receipts[FIRST][0], pickup_tick=expected.receipts[GUEST][0],
                     owner=expected.owner, rejected=2, checkpoint=2 * INTERVAL,
-                    recovered=2 * INTERVAL + 12, sha256=hashlib.sha256(last).hexdigest())
+                    recovered=2 * INTERVAL + 12, sha256=checkpoint_sha256,
+                    checkpoint_sha256=checkpoint_sha256, recovered_sha256=recovered_sha256)
 
 
 if __name__ == "__main__":

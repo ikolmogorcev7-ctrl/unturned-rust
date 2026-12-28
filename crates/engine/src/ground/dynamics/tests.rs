@@ -338,3 +338,107 @@ fn restored_sleep_uses_the_same_implicit_floor_as_simulation() {
     // The same pose cannot be supported in a scene with no zero plane.
     assert!(!scene.supported_on_map(empty));
 }
+
+#[test]
+fn the_collider_center_decides_regional_admission_in_both_directions() {
+    use crate::{RegionCoordinate as Key, regions::Window};
+    let scene = |x| Window::new(Key { x, y: 32 }, &crate::Obstacles::default(), []).unwrap();
+    let near = scene(32);
+    let far = scene(33);
+    let mut observed = vec![];
+    for (x, offset) in [(256.05, -0.25), (255.95, 0.25)] {
+        let mut d = Dynamics::standalone();
+        let s = Shape {
+            center: Vec3::X * offset,
+            ..shape()
+        };
+        let anchor = Vec3::new(x, 4., 64.);
+        let first = d
+            .insert(1, s, s.spawn(1, anchor, 0., 0), Origin::Map)
+            .unwrap();
+        assert_ne!(
+            near.supports_item(first.anchor.to_array()),
+            near.supports_item(first.center.to_array())
+        );
+        let mut frames = vec![];
+        for window in [&near, &near, &far, &near] {
+            let previous = d.get(1).unwrap().center.y;
+            let moved = d.step_in(
+                None,
+                DropWorld::default(),
+                Vec3::new(127., 0., 64.),
+                Some(window),
+                |_| {},
+            );
+            let fell = d.get(1).unwrap().center.y < previous;
+            frames.push((d.waiting(), moved, fell));
+        }
+        observed.push(frames);
+    }
+    let yes = (0, 1, true);
+    let no = (1, 0, false);
+    assert_eq!(observed, [vec![yes; 4], vec![no, no, yes, (0, 0, false)]]);
+}
+
+#[test]
+fn pending_items_follow_a_change_in_the_second_active_region() {
+    use crate::{
+        RegionCoordinate as Key,
+        regions::{Centers, Window},
+    };
+    let mut d = Dynamics::standalone();
+    let first = [-1., 0., 0.];
+    let last = [1024., 0., 0.];
+    let scene = |point| {
+        Window::around(
+            Centers::from_keys([first, point].map(|p| Key::checked(p).unwrap())).unwrap(),
+            &crate::Obstacles::default(),
+            [],
+        )
+        .unwrap()
+    };
+    let old = scene([128., 0., 0.]);
+    let next = scene(last);
+    assert_eq!(old.center(), next.center());
+    // Nearest to seat zero remains dormant, the later entry moves into the active set.
+    add(&mut d, 1, 640., Origin::Map);
+    add(&mut d, 2, last[0], Origin::Map);
+    let mut events = vec![];
+    for _ in 0..2 {
+        d.step_in(
+            None,
+            DropWorld::default(),
+            Vec3::from_array(first),
+            Some(&old),
+            |b| events.push(b.id),
+        );
+    }
+    assert_eq!(d.waiting(), 2);
+    d.step_in(
+        None,
+        DropWorld::default(),
+        Vec3::from_array(first),
+        Some(&next),
+        |b| events.push(b.id),
+    );
+    assert_eq!(events, [2]);
+    assert_eq!(d.waiting(), 1);
+    let y = d.get(2).unwrap().base.y;
+    d.step_in(
+        None,
+        DropWorld::default(),
+        Vec3::from_array(first),
+        Some(&old),
+        |b| events.push(b.id),
+    );
+    assert_eq!(d.get(2).unwrap().base.y, y);
+    d.step_in(
+        None,
+        DropWorld::default(),
+        Vec3::from_array(first),
+        Some(&next),
+        |b| events.push(b.id),
+    );
+    assert!(d.get(2).unwrap().base.y < y);
+    assert_eq!(events, [2, 2]);
+}

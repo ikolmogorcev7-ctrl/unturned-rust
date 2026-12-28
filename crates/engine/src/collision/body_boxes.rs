@@ -48,9 +48,25 @@ impl FromIterator<Aabb> for Obstacles {
     }
 }
 
+#[cfg(test)]
+thread_local! {
+    static FULL_CHECKS:std::cell::Cell<usize>=const {std::cell::Cell::new(0)};
+}
+#[cfg(test)]
+impl Obstacles {
+    pub(crate) fn take_full_checks() -> usize {
+        FULL_CHECKS.with(|n| n.replace(0))
+    }
+}
+
 impl PartialEq for Obstacles {
     fn eq(&self, rhs: &Self) -> bool {
-        Arc::ptr_eq(&self.0, &rhs.0) || self.0.boxes == rhs.0.boxes
+        if Arc::ptr_eq(&self.0, &rhs.0) {
+            return true;
+        }
+        #[cfg(test)]
+        FULL_CHECKS.with(|n| n.set(n.get() + 1));
+        self.0.boxes == rhs.0.boxes
     }
 }
 

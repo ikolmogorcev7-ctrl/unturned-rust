@@ -2,7 +2,11 @@
 //! claims, independently of datagram arrival order or worker count.
 use super::{Args, Inbox, Instant, Simulator, SocketAddr, Udp};
 use native_engine::simulation::{Command, PlayerId, Roster, clock};
-use native_host::{outputs::Plan, save::Writer, session_save::group::Binding};
+use native_host::{
+    outputs::Plan,
+    save::Writer,
+    session_save::group::{Active, Binding},
+};
 use std::path::Path;
 
 type Address = (SocketAddr, SocketAddr);
@@ -57,56 +61,54 @@ pub(super) fn run(
     }
     let binding = Binding::new(rules)?;
     let mut group = match args.resume.as_deref() {
-        Some(path) => binding.open(path)?,
-        None => binding.start(&args.player_id, n)?,
+        Some(path) => binding.open_in(path, args.regions.as_deref())?,
+        None => binding.start_in(&args.player_id, n, args.regions.as_deref())?,
     };
-    let addresses = match group.player_ids() {
+    let addresses = match group.game().player_ids() {
         Some(order) => route(order, &args.player_id, &addresses)?,
         None => addresses,
     };
     let mut writer = Writer::from_plan(plan);
-    group.checked_end_tick(args.ticks)?;
+    group.game().checked_end_tick(args.ticks)?;
     let snapshots = |g: &Roster| {
         (0..n)
             .map(|i| g.snapshot(i).expect("configured seat"))
             .collect::<Vec<_>>()
     };
-    let mut udp = Udp::group(&addresses, &snapshots(&group))?;
+    let mut udp = Udp::group(&addresses, &snapshots(group.game()))?;
     let mut queues: Vec<Inbox> = (0..n).map(|_| Inbox::default()).collect();
     let mut commands = vec![Command::default(); n];
     let start = Instant::now();
     for step in 1..=args.ticks {
-        let tick = group.tick() + 1;
+        let tick = group.game().tick() + 1;
         std::thread::sleep(
             (start + clock::deadline(step)).saturating_duration_since(Instant::now()),
         );
         for ((peer, inbox), command) in udp.peers().iter().zip(&mut queues).zip(&mut commands) {
-            peer.drain(group.tick(), inbox);
+            peer.drain(group.game().tick(), inbox);
             *command = inbox.take(tick);
         }
-        group
-            .step(sim, tick, &commands)
-            .map_err(|e| format!("Tick {tick} rejected {e:?}"))?;
+        group.step(sim, tick, &commands)?;
         if let Some(path) = dest
             && step < args.ticks
             && step % args.checkpoint_interval == 0
             && !writer.busy()
         {
-            binding.submit(&mut writer, path.to_owned(), &group)?;
+            group.submit(&binding, &mut writer, path.to_owned())?;
         }
         if step < args.ticks {
             for (i, peer) in udp.peers().iter().enumerate() {
-                peer.publish(&group.snapshot(i).expect("configured seat"));
+                peer.publish(&group.game().snapshot(i).expect("configured seat"));
             }
         }
     }
-    let final_frames = snapshots(&group);
+    let final_frames = snapshots(group.game());
     let output = serde_json::to_string(&final_frames)?;
     let network = udp.finish_all(final_frames);
     for (i, (peer, q)) in udp.peers().iter().zip(&queues).enumerate() {
         peer.report(i, q);
     }
-    finish(network, &mut writer, &binding, dest, &group)?;
+    finish(network, &mut writer, &binding, dest, &mut group)?;
     println!("{output}");
     Ok(())
 }
@@ -116,16 +118,17 @@ fn finish(
     writer: &mut Writer,
     binding: &Binding,
     dest: Option<&Path>,
-    group: &Roster,
+    group: &mut Active,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    let regions = group.finish();
     let publish = (|| {
         writer.finish()?;
         if let Some(path) = dest {
-            binding.submit(writer, path.to_owned(), group)?;
+            group.submit(binding, writer, path.to_owned())?;
         }
         writer.finish()
     })();
-    super::report_shutdown(network, Ok(()), publish)
+    super::report_shutdown(network, regions, publish)
 }
 
 #[cfg(test)]
@@ -214,7 +217,7 @@ mod tests {
         let temp = tempfile::tempdir().unwrap();
         let sim = Simulator::new(1).unwrap();
         let binding = Binding::new(&rules()).unwrap();
-        let mut r = binding.start(&people(), 2).unwrap();
+        let mut r = binding.start_in(&people(), 2, None).unwrap();
         r.step(&sim, 1, &[Command::default(); 2]).unwrap();
         for collision in [false, true] {
             let path = temp.path().join(collision.to_string());
@@ -226,7 +229,7 @@ mod tests {
                 &mut Writer::default(),
                 &binding,
                 Some(&path),
-                &r,
+                &mut r,
             )
             .unwrap_err()
             .to_string();

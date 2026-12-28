@@ -1082,19 +1082,24 @@ impl Player {
     }
 
     fn clamp_for_surface(&mut self, terrain: Option<&HeightField>) {
+        // The capsule is checked in f64. Round the centre inward like
+        // the heightfield limits, including at the top of a prone body.
+        let width = f64::from(self.half_width());
+        let x = outward_below(f64::from(POSITION_LIMITS[0]) - width);
+        let z = outward_below(f64::from(POSITION_LIMITS[2]) - width);
         let mut minimum = [
-            -POSITION_LIMITS[0] + self.half_width(),
+            -x,
             if terrain.is_some() {
                 -POSITION_LIMITS[1]
             } else {
                 0.0
             },
-            -POSITION_LIMITS[2] + self.half_width(),
+            -z,
         ];
         let mut maximum = [
-            POSITION_LIMITS[0] - self.half_width(),
-            POSITION_LIMITS[1] - self.height(),
-            POSITION_LIMITS[2] - self.half_width(),
+            x,
+            outward_below(f64::from(POSITION_LIMITS[1]) - f64::from(self.height())),
+            z,
         ];
         if let Some(grid) = terrain {
             let (min, max) = grid.bounds();

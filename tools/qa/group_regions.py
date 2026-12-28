@@ -280,12 +280,18 @@ def compare(direct, replay):
     return len(direct.keys() & replay.keys())
 
 
+def matching_slot_sha256(first, second):
+    actual = qa.read_slot(first)
+    check(actual == qa.read_slot(second), "final group slot bytes differ")
+    return hashlib.sha256(actual).hexdigest()
+
+
 def exercise(host):
     with tempfile.TemporaryDirectory(prefix="group-regions-") as temp:
         root = Path(temp)
         inputs(root)
         used = set()
-        _, direct, reference = run(host, root, used, END)
+        whole, direct, reference = run(host, root, used, END)
         before, replay, start = run(host, root, used, BEFORE)
         points = [report_point(start)]
         # Branch from the earlier save twice. Neither probe needs to send a
@@ -294,14 +300,16 @@ def exercise(host):
             _, _, probe = run(host, root, used, tick, before)
             points.append(report_point(probe))
         air, middle, falling = run(host, root, used, AIR, before)
-        _, tail, restored = run(host, root, used, END, air)
+        split, tail, restored = run(host, root, used, END, air)
         points.extend((report_point(falling), report_point(restored)))
         replay.update(middle)
         replay.update(tail)
         compared = compare(direct, replay)
         check(reference == restored, "final group states differ")
+        digest = matching_slot_sha256(whole[1], split[1])
         reject(host, root, air[1])
-        return dict(players=ORDER, checkpoints=points, compared=compared, rejected=2)
+        return dict(players=ORDER, checkpoints=points, compared=compared,
+                    final_sha256=digest, rejected=2)
 
 
 if __name__ == "__main__":

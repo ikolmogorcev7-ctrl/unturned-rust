@@ -224,17 +224,23 @@ impl Session {
         Self::prepare(world, scenario)?.start(None)
     }
     pub fn prepare(mut world: World, scenario: &Scenario) -> Result<PreparedSession, Reject> {
-        let map = scenario
+        let mut map = scenario
             .geometry()
             .cloned()
             .map(|m| m.build())
             .transpose()
             .map_err(|_| Reject::InvalidData)?;
-        let player = if let Some(m) = &map {
-            if !world.obstacles.is_empty() && world.obstacles != m.boxes {
-                return Err(Reject::InvalidData);
+        let player = if let Some(m) = &mut map {
+            if world.obstacles.is_empty() && !m.boxes.is_empty() {
+                world.obstacles = m.boxes.clone();
+            } else {
+                if world.obstacles != m.boxes {
+                    return Err(Reject::InvalidData);
+                }
+                // A stream created during restore already shares the saved
+                // base. Retain its identity after this single full comparison.
+                m.boxes = world.obstacles.clone();
             }
-            world.obstacles = m.boxes.clone();
             Player::spawn_on_terrain(m.spawn, &m.terrain)
         } else {
             Player::spawn(Self::SPAWN)
@@ -313,7 +319,15 @@ impl Session {
     /// Authoritative position and prefetch velocity for this tick. An exclusive
     /// respawn replaces the dead body before physics or interaction queries.
     pub fn region_request(&self, command: Command) -> ([f32; 3], [f32; 3]) {
-        if command.respawn && !self.life.alive() && command.valid() {
+        self.region_request_for(&self.player, &self.life, command)
+    }
+    fn region_request_for(
+        &self,
+        player: &Player,
+        life: &Life,
+        command: Command,
+    ) -> ([f32; 3], [f32; 3]) {
+        if command.respawn && !life.alive() && command.valid() {
             (
                 self.map.as_ref().map_or(Self::SPAWN, |m| {
                     Player::spawn_on_terrain(m.spawn, &m.terrain).position
@@ -321,7 +335,7 @@ impl Session {
                 [0.; 3],
             )
         } else {
-            (self.player.position, self.player.velocity)
+            (player.position, player.velocity)
         }
     }
 
@@ -457,7 +471,7 @@ impl Session {
                         self.loose
                             .bodies
                             .get(intent.id)
-                            .is_some_and(|b| !w.supports_item(b.base.to_array()))
+                            .is_some_and(|b| !b.covered_by(w))
                     })
                 {
                     Some(Err(Reject::InvalidData))

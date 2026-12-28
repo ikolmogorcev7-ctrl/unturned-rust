@@ -100,14 +100,60 @@ impl Region {
     }
 }
 
+/// Canonical union of the regions containing the players at the start
+/// of a tick. The fixed storage is bounded by the roster, and includes
+/// no duplicates or endpoint-dependent ordering.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Centers {
+    keys: [RegionCoordinate; crate::simulation::MAX_PLAYERS],
+    len: u8,
+}
+impl Centers {
+    pub fn from_keys(keys: impl IntoIterator<Item = RegionCoordinate>) -> Option<Self> {
+        Self::collect(keys.into_iter().map(Some))
+    }
+    pub(crate) fn for_players(positions: impl IntoIterator<Item = [f32; 3]>) -> Option<Self> {
+        Self::collect(positions.into_iter().map(RegionCoordinate::checked))
+    }
+    fn collect(keys: impl Iterator<Item = Option<RegionCoordinate>>) -> Option<Self> {
+        let mut out = Self {
+            keys: [RegionCoordinate { x: 0, y: 0 }; crate::simulation::MAX_PLAYERS],
+            len: 0,
+        };
+        for (i, key) in keys.enumerate() {
+            let key = key?;
+            if i >= out.keys.len() || !key.valid() {
+                return None;
+            }
+            if let Err(at) = out.keys().binary_search(&key) {
+                out.keys.copy_within(at..out.len as usize, at + 1);
+                out.keys[at] = key;
+                out.len += 1;
+            }
+        }
+        (out.len > 0).then_some(out)
+    }
+    pub fn keys(&self) -> &[RegionCoordinate] {
+        &self.keys[..self.len as usize]
+    }
+    fn covers(self, key: RegionCoordinate, limit: u8) -> bool {
+        self.keys()
+            .iter()
+            .any(|&center| key.distance(center) <= limit)
+    }
+}
+
 /// One generation, built off-thread. The caller publishes it only at a tick
 /// boundary. Long colliders spanning cells are stored in the stationary base.
 pub struct Window {
-    pub(crate) center: RegionCoordinate,
+    centers: Centers,
     base: Obstacles,
     obstacles: Obstacles,
     masks: Vec<Mask>,
     ids: Vec<ColliderId>,
+    // Lowest ITEM support for each cell and its one-cell halo. Only
+    // consulted below all known static surfaces, never on a hot box scan.
+    item_bottom: std::collections::BTreeMap<RegionCoordinate, f32>,
 }
 impl Window {
     pub fn new<'a>(
@@ -115,18 +161,43 @@ impl Window {
         base: &Obstacles,
         regions: impl IntoIterator<Item = &'a Region>,
     ) -> Option<Self> {
-        if !center.valid() || base.len() > BASE_LIMIT || !base.view().within_world() {
+        Self::around(Centers::from_keys([center])?, base, regions)
+    }
+
+    pub fn around<'a>(
+        centers: Centers,
+        base: &Obstacles,
+        regions: impl IntoIterator<Item = &'a Region>,
+    ) -> Option<Self> {
+        if base.len() > BASE_LIMIT || !base.view().within_world() {
             return None;
         }
         let mut boxes = base.to_vec();
         let mut masks = vec![Mask::ALL; base.len()];
         let mut ids: Vec<_> = (0..base.len()).map(ColliderId::Base).collect();
         let mut last = None;
+        let mut item_bottom = std::collections::BTreeMap::new();
         for r in regions {
-            if r.key.distance(center) > GUARD || !r.valid() || last.is_some_and(|k| k >= r.key) {
+            if !centers.covers(r.key, GUARD) || !r.valid() || last.is_some_and(|k| k >= r.key) {
                 return None;
             }
             last = Some(r.key);
+            let low = r
+                .colliders
+                .iter()
+                .filter(|c| c.mask.intersects(Mask::ITEM))
+                .map(|c| c.bounds.min[1])
+                .fold(f32::INFINITY, f32::min);
+            if low.is_finite() {
+                for x in r.key.x.saturating_sub(1)..=(r.key.x + 1).min(crate::WORLD_SIZE - 1) {
+                    for y in r.key.y.saturating_sub(1)..=(r.key.y + 1).min(crate::WORLD_SIZE - 1) {
+                        let h = item_bottom
+                            .entry(RegionCoordinate { x, y })
+                            .or_insert(f32::INFINITY);
+                        *h = h.min(low);
+                    }
+                }
+            }
             for c in &r.colliders {
                 boxes.push(c.bounds.clone());
                 masks.push(c.mask);
@@ -136,18 +207,23 @@ impl Window {
         let obstacles: Obstacles = boxes.into();
         obstacles.view(); // build the index before publication
         Some(Self {
-            center,
+            centers,
             base: base.clone(),
             obstacles,
             masks,
             ids,
+            item_bottom,
         })
     }
     pub(crate) fn matches(&self, base: &Obstacles) -> bool {
         self.base == *base
     }
+    /// The center for a single player, or the smallest key for a union.
     pub fn center(&self) -> RegionCoordinate {
-        self.center
+        self.centers.keys()[0]
+    }
+    pub fn centers(&self) -> Centers {
+        self.centers
     }
     pub fn id(&self, ordinal: usize) -> Option<ColliderId> {
         self.ids.get(ordinal).copied()
@@ -158,10 +234,20 @@ impl Window {
     /// Loose objects may straddle a region seam within interaction range.
     /// Keep the outer guard row for contact queries across their own edges.
     pub(crate) fn supports_item(&self, position: [f32; 3]) -> bool {
-        RegionCoordinate::checked(position).is_some_and(|c| c.distance(self.center) < GUARD)
+        RegionCoordinate::checked(position).is_some_and(|c| self.centers.covers(c, GUARD - 1))
     }
+    pub(crate) fn lowest_item(&self, position: [f32; 3]) -> Option<f32> {
+        let key = RegionCoordinate::checked(position)?;
+        self.centers.covers(key, GUARD - 1).then(|| {
+            self.base
+                .view()
+                .minimum_y()
+                .min(self.item_bottom.get(&key).copied().unwrap_or(f32::INFINITY))
+        })
+    }
+
     pub fn active(&self, position: [f32; 3]) -> bool {
-        RegionCoordinate::checked(position) == Some(self.center)
+        RegionCoordinate::checked(position).is_some_and(|c| self.centers.covers(c, 0))
     }
 }
 pub struct Query<'a> {

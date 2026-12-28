@@ -49,7 +49,7 @@ pub struct Dynamics {
     active: Vec<Motion>,
     pending: VecDeque<Motion>,
     sleeping: Vec<Motion>,
-    pending_region: Option<crate::RegionCoordinate>,
+    pending_region: Option<crate::regions::Centers>,
     // Actual initial feet from the fixed map. Recomputed on restore, never
     // serialized or taken from a moving player.
     pub(crate) spawn: Option<Vec3>,
@@ -220,6 +220,16 @@ impl Dynamics {
         self.active.len() - first
     }
 
+    // Admission and worker dispatch must use the same pose. The audio
+    // anchor may be in the next cell when the collider has a local offset.
+    fn covered(
+        poses: &BTreeMap<ItemId, Body>,
+        id: ItemId,
+        region: Option<&crate::regions::Window>,
+    ) -> bool {
+        region.is_none_or(|w| poses[&id].covered_by(w))
+    }
+
     fn admit(&mut self, focus: Vec3, region: Option<&crate::regions::Window>) {
         if self.pending.is_empty() {
             return;
@@ -229,10 +239,9 @@ impl Dynamics {
         } else {
             MAP_BATCH
         };
-        let center = region.map(|w| w.center());
+        let center = region.map(|w| w.centers());
         let rank = self.prioritize || focus.distance_squared(self.focus) >= 64.;
-        let outside =
-            |m: &Motion| region.is_some_and(|w| !w.supports_item(m.fall.anchor.to_array()));
+        let outside = |m: &Motion| !Self::covered(&self.published, m.id, region);
         if rank {
             self.prioritize = false;
             self.focus = focus;
@@ -290,15 +299,8 @@ impl Dynamics {
         if n == 0 {
             return 0;
         }
-        // Only a complete, non-streamed map has a known bottom.
-        let recovery = if region.is_none() {
-            world.recovery_floor(self.spawn)
-        } else {
-            None
-        };
-        let available = |m: &Motion| {
-            region.is_none_or(|w| w.supports_item(self.published[&m.id].center.to_array()))
-        };
+        let recovery = world.recovery_floor(self.spawn, region);
+        let available = |m: &Motion| Self::covered(&self.published, m.id, region);
         let advance = |m: &mut Motion| {
             if available(m) {
                 m.advance(world, flat);
@@ -321,7 +323,7 @@ impl Dynamics {
         let mut advanced = 0;
         for i in 0..n {
             let m = &self.active[i];
-            if region.is_some_and(|w| !w.supports_item(self.published[&m.id].center.to_array())) {
+            if !Self::covered(&self.published, m.id, region) {
                 self.active.swap(i, next);
                 next += 1;
                 continue;
@@ -378,6 +380,26 @@ impl Dynamics {
 
     fn uses_plane(&self, world: DropWorld<'_>) -> bool {
         self.flat && world.terrain.is_none()
+    }
+
+    /// Recheck geometry once per change of a group's loaded regions.
+    /// No conclusions about support can be drawn from distant, unloaded cells.
+    pub(crate) fn ready_in(&self, window: &crate::regions::Window, world: DropWorld<'_>) -> bool {
+        let clear = |m: &Motion| !m.fall.enclosed(m.shape, world);
+        let covered = |m: &Motion| Self::covered(&self.published, m.id, Some(window));
+        // A solid enclosing the whole body is already conclusive in the
+        // guard row. Absence of support is not. Pending map entries have
+        // not yet been simulated and require an actual landing surface.
+        self.pending
+            .iter()
+            .all(|m| clear(m) && (!covered(m) || m.fall.has_landing_surface(m.shape, world)))
+            && self.active.iter().all(clear)
+            && self.sleeping.iter().all(|m| {
+                clear(m)
+                    && (!covered(m)
+                        || m.fall
+                            .can_rest_with_floor(m.shape, world, self.uses_plane(world)))
+            })
     }
 
     /// A complete map or a standalone floor is available. Streaming windows

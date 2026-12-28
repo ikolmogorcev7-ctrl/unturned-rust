@@ -21,7 +21,7 @@ struct Args {
     #[arg(long, requires = "listen")]
     peer: Option<SocketAddr>,
     /// Additional player on this machine. Repeat LISTEN=PEER up to seven times.
-    #[arg(long, requires="listen", value_parser=group::parse, conflicts_with_all=["save_world","load","regions"])]
+    #[arg(long, requires="listen", value_parser=group::parse, conflicts_with_all=["save_world","load"])]
     extra_seat: Vec<(SocketAddr, SocketAddr)>,
     /// Stable nonzero ID per group seat, first --listen then each --extra-seat.
     /// Required for a group save or resume. The checkpoint retains turn order.

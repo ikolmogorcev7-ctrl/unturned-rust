@@ -10,6 +10,10 @@ pub type PlayerId = std::num::NonZeroU64;
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct RosterSave {
+    // Live archives cannot shed the region requirement on an intermediate
+    // restore. The file decoder verifies the external manifest before restore.
+    #[serde(skip)]
+    regional: Option<bool>,
     first: PlayerId,
     game: SessionSave,
     guests: Vec<CarriedSeat>,
@@ -27,7 +31,7 @@ struct CarriedSeat {
     ack: Option<(u64, ItemId, bool)>,
 }
 
-fn check_ids(ids: &[PlayerId]) -> Result<(), Reject> {
+pub(super) fn check_ids(ids: &[PlayerId]) -> Result<(), Reject> {
     if !(2..=MAX_PLAYERS).contains(&ids.len())
         || ids.iter().enumerate().any(|(i, id)| ids[..i].contains(id))
     {
@@ -42,10 +46,7 @@ impl Roster {
         scenario: &Scenario,
         order: &[PlayerId],
     ) -> Result<Self, Reject> {
-        check_ids(order)?;
-        let mut group = Self::new(world, scenario, order.len())?;
-        group.identities = Some(order.to_vec());
-        Ok(group)
+        Self::prepare(world, scenario, order.len(), order)?.start(None)
     }
     pub fn checked_end_tick(&self, steps: u64) -> Result<u64, &'static str> {
         self.game.world.checked_end_tick(steps)
@@ -78,6 +79,7 @@ impl Roster {
             })
             .collect();
         Ok(RosterSave {
+            regional: Some(self.uses_regions()),
             first: ids[0],
             game: self.game.freeze(),
             guests,
@@ -91,7 +93,34 @@ impl RosterSave {
     }
 
     pub fn restore(self, scenario: &Scenario) -> Result<Roster, Reject> {
+        self.restore_in(scenario, None)
+    }
+
+    /// The caller loads the region union for these positions before
+    /// attempting to rebuild collision state. No geometry comes from peers.
+    pub fn positions(&self) -> impl Iterator<Item = [f32; 3]> + '_ {
+        std::iter::once(self.game.player_position())
+            .chain(self.guests.iter().map(|g| g.player.position))
+    }
+
+    pub fn restore_in(
+        self,
+        scenario: &Scenario,
+        window: Option<&crate::regions::Window>,
+    ) -> Result<Roster, Reject> {
         use Reject::InvalidData;
+        if self
+            .regional
+            .is_some_and(|active| active != window.is_some())
+        {
+            return Err(InvalidData);
+        }
+        if let Some(w) = window
+            && Some(w.centers()) != crate::regions::Centers::for_players(self.positions())
+        {
+            return Err(InvalidData);
+        }
+
         if self.guests.len() >= MAX_PLAYERS {
             return Err(InvalidData);
         }
@@ -184,16 +213,23 @@ impl RosterSave {
         }
         let mut players = std::iter::once(&game.player).chain(others.iter().map(|g| &g.player));
         let map = game.map.as_ref();
+        let movement = window.map(|w| w.query(crate::regions::Mask::PLAYER));
         let world = DropWorld {
-            boxes: &game.world.obstacles,
+            boxes: movement
+                .as_ref()
+                .map_or(&game.world.obstacles as &dyn crate::BoxSource, |q| q),
             terrain: map.map(|m| &m.terrain),
             triangles: map.map(|m| &m.triangles),
         };
         if players.any(|p| {
-            (world.terrain.is_none() && !crate::simulation::Movement::on_demo_floor(p))
+            (world.terrain.is_none()
+                && (p.position[1] < 0.
+                    || (window.is_none() && !crate::simulation::Movement::on_demo_floor(p))))
                 || !p.valid_saved_pose(world, map.map_or(&[], |m| m.ladders.as_slice()))
-        }) || !game.loose.bodies.supported_on_map(world)
-        {
+        }) || match window {
+            Some(w) => !w.matches(&game.world.obstacles) || !game.ready_ground(w),
+            None => !game.loose.bodies.supported_on_map(world),
+        } {
             return Err(InvalidData);
         }
         Ok(Roster {
@@ -201,6 +237,7 @@ impl RosterSave {
             others,
             identities: Some(ids),
             complete: true,
+            region: window.map(|w| w.centers()),
         })
     }
 }

@@ -231,6 +231,10 @@ pub(super) fn valid_controller(
 }
 
 impl SessionSave {
+    pub(super) fn player_position(&self) -> [f32; 3] {
+        self.player.position
+    }
+
     pub fn rules_sha256(&self) -> Option<[u8; 32]> {
         self.rules_sha256
     }

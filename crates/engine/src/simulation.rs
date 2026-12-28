@@ -181,5 +181,5 @@ pub use session::{
     items::{
         BodyUpdate, GridCommand, GroundTick, ItemCommand, ItemEvents, ItemSession, ItemView, Pickup,
     },
-    roster::{MAX_PLAYERS, PlayerId, Roster, RosterSave},
+    roster::{MAX_PLAYERS, PlayerId, PreparedRoster, Roster, RosterSave},
 };

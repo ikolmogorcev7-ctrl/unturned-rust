@@ -168,6 +168,12 @@ class ResumeChecks(unittest.TestCase):
         self.assertEqual((result["claim_tick"], result["drop_tick"], result["pickup_tick"]),
                          (27, 167, 281))
         self.assertEqual((result["checkpoint"], result["recovered"]), (320, 332))
+        rules = hashlib.sha256(json.dumps(qa.profile(1)).encode()).digest()
+        for field, tick in (("checkpoint", 320), ("recovered", 332)):
+            expected = hashlib.sha256(archive(state(tick, 101), rules)).hexdigest()
+            self.assertEqual(result[field + "_sha256"], expected)
+        self.assertEqual(result["sha256"], result["checkpoint_sha256"])
+        self.assertNotEqual(result["checkpoint_sha256"], result["recovered_sha256"])
         self.assertEqual(result["control_tick"], 27)
         self.assertEqual(result["control_winner"], 500)
 
