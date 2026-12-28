@@ -1,5 +1,7 @@
 //! One animation timeline shared by the body and its first-person view.
 //! No input, UI, capture, mesh or renderer dependencies.
+#[cfg(test)]
+mod resume;
 use crate::gesture_clock::{GestureClock, GestureTime};
 use crate::{
     animation_set::{HandBase, OverlayRole},
@@ -14,6 +16,34 @@ enum Playback {
     Holding,
 }
 
+/// A transition may already be in progress at local tick zero. Keep the
+/// elapsed part separate so later transitions use the ordinary local clock.
+#[derive(Clone, Copy)]
+struct ClipStart {
+    tick: u64,
+    age: u32,
+}
+
+impl ClipStart {
+    fn at(tick: u64) -> Self {
+        Self { tick, age: 0 }
+    }
+
+    // At local zero there is no previous interval to interpolate from.
+    fn fraction(self, ticks: u64, alpha: f32) -> f32 {
+        if ticks == 0 && self.age > 0 {
+            1.
+        } else {
+            alpha
+        }
+    }
+
+    fn elapsed(self, tick: u64) -> u64 {
+        tick.saturating_sub(self.tick)
+            .saturating_add(u64::from(self.age))
+    }
+}
+
 /// Equipment owns one upper-body overlay. Sprint clips are a reversible
 /// pair authored from the last draw pose. Release blends the arm branches
 /// back to the moving base while the rigid prop retains its socket rotation.
@@ -21,14 +51,22 @@ struct Equipment {
     draw_slot: usize,
     playback: Playback,
     slot: usize,
-    since: u64,
-    drawn: u64,
+    since: ClipStart,
+    drawn: ClipStart,
     sprint: Option<[usize; 2]>,
     running: bool,
     hook: usize,
-    release: Option<u64>,
+    release: Option<ClipStart>,
     last_stride: Option<(u64, [f32; 2])>,
 }
+impl Equipment {
+    fn start_use(&mut self, slot: usize, since: ClipStart) {
+        self.slot = slot;
+        self.since = since;
+        self.playback = Playback::Using;
+    }
+}
+
 use native_engine::inventory::equipment::RELEASE_TICKS;
 const BLEND_IN: f32 = 6.;
 
@@ -199,13 +237,17 @@ impl PoseLayer {
             let elapsed = if e.playback == Playback::Holding {
                 duration
             } else {
-                ticks.saturating_sub(e.since)
+                e.since.elapsed(ticks)
             };
             if e.running != wants
                 && (elapsed >= duration || [start, stop].contains(&e.slot))
                 && e.release.is_none()
             {
-                e.since = ticks.saturating_sub(duration.saturating_sub(elapsed));
+                // A reversal just after loading can point before local zero.
+                e.since = ClipStart {
+                    tick: ticks,
+                    age: duration.saturating_sub(elapsed) as u32,
+                };
                 e.playback = Playback::EquipOrSprint;
                 e.slot = if wants { start } else { stop };
                 e.running = wants;
@@ -267,8 +309,8 @@ impl PoseLayer {
             draw_slot: slot,
             playback: Playback::EquipOrSprint,
             slot,
-            since: ticks,
-            drawn: ticks,
+            since: ClipStart::at(ticks),
+            drawn: ClipStart::at(ticks),
             sprint,
             running: false,
             hook,
@@ -290,12 +332,10 @@ impl PoseLayer {
         let Some(e) = self.equipment.as_mut() else {
             return false;
         };
-        if e.release.is_some() || tick < e.since {
+        if e.release.is_some() || tick < e.since.tick {
             return false;
         }
-        e.slot = slot;
-        e.since = tick;
-        e.playback = Playback::Using;
+        e.start_use(slot, ClipStart::at(tick));
         true
     }
 
@@ -303,13 +343,15 @@ impl PoseLayer {
         let Some(e) = &mut self.equipment else {
             return false;
         };
-        let start = *e.release.get_or_insert(tick);
-        tick.saturating_sub(start) < RELEASE_TICKS
+        let start = e.release.get_or_insert(ClipStart::at(tick));
+        start.elapsed(tick) < RELEASE_TICKS
     }
 
     pub(super) fn arm_weight(&self, ticks: u64, alpha: f32) -> Option<(usize, f32)> {
         let e = self.equipment.as_ref()?;
-        let since = |start| (ticks.saturating_sub(start) as f32 - 1. + alpha).max(0.);
+        let since = |start: ClipStart| {
+            (start.elapsed(ticks) as f32 - 1. + start.fraction(ticks, alpha)).max(0.)
+        };
         let smooth = |v: f32| {
             let a = v.clamp(0., 1.);
             a * a * (3. - 2. * a)
@@ -344,7 +386,7 @@ impl PoseLayer {
             let (elapsed, alpha) = if e.playback == Playback::Holding {
                 (end, 1.)
             } else {
-                (ticks.saturating_sub(start), alpha)
+                (start.elapsed(ticks), start.fraction(ticks, alpha))
             };
             time = Some(GestureTime {
                 id,
@@ -378,7 +420,7 @@ mod tests {
     use OverlayRole::{Action, Gesture, Hands};
     use native_engine::{Player, PlayerInput};
 
-    fn layer() -> PoseLayer {
+    pub(super) fn layer() -> PoseLayer {
         PoseLayer::new(
             vec![
                 Gesture(None),
