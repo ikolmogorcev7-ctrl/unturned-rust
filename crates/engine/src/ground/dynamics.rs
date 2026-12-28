@@ -50,6 +50,9 @@ pub struct Dynamics {
     pending: VecDeque<Motion>,
     sleeping: Vec<Motion>,
     pending_region: Option<crate::RegionCoordinate>,
+    // Actual initial feet from the fixed map. Recomputed on restore, never
+    // serialized or taken from a moving player.
+    pub(crate) spawn: Option<Vec3>,
     pub(super) flat: bool,
     prioritize: bool,
     focus: Vec3,
@@ -289,7 +292,7 @@ impl Dynamics {
         }
         // Only a complete, non-streamed map has a known bottom.
         let recovery = if region.is_none() {
-            world.recovery_floor()
+            world.recovery_floor(self.spawn)
         } else {
             None
         };
@@ -300,7 +303,7 @@ impl Dynamics {
             if available(m) {
                 m.advance(world, flat);
                 if let Some(floor) = recovery
-                    && floor.return_if_lost(&mut m.fall, m.shape)
+                    && floor.return_if_lost(m.id, &mut m.fall, m.shape)
                 {
                     m.asleep = false;
                 }

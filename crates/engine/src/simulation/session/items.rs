@@ -248,6 +248,7 @@ impl ItemSession {
             |item, body, _| publish(item, body),
         )?;
         self.manual.clear();
+        self.physics.spawn = Some(feet);
         self.published = Some(actor.ground_revision());
         Ok(())
     }

@@ -116,6 +116,8 @@ enum Platform {
     Slope,
     Edge,
     Wall,
+    Pocket,
+    WideWall,
     Lower,
 }
 
@@ -123,6 +125,9 @@ fn platform(case: Platform) -> Vec<u8> {
     let mut p: serde_json::Value = serde_json::from_slice(&profile()).unwrap();
     p["spawns"][0]["position"] = json!([7., 4., -2.]);
     p["geometry"]["spawn"] = json!([2., 4., -2.]);
+    if case == Platform::WideWall {
+        p["geometry"]["spawn"][0] = json!(1.5);
+    }
     if case != Platform::Edge {
         p["geometry"]["triangle_colliders"] = json!([
             [[6., 5., -3.], [6., 5., -1.], [8., 3., -1.]],
@@ -132,13 +137,15 @@ fn platform(case: Platform) -> Vec<u8> {
     p["geometry"]["box_colliders"] = match case {
         Platform::Edge => json!([[[7.04, 3., -3.], [8., 4., -1.]]]),
         Platform::Wall => json!([[[3.25, 4., -4.], [4., 8., 0.]]]),
+        Platform::Pocket => json!([[[3.25, 4., -4.], [3.35, 8., 4.]]]),
+        Platform::WideWall => json!([[[2.15, 4., -4.], [3.35, 8., 4.]]]),
         Platform::Lower => json!([[[5., -9., -6.], [16., -8., 0.]]]),
         Platform::Slope => json!([]),
     };
     serde_json::to_vec(&p).unwrap()
 }
 
-fn restore_file(bytes: &[u8], rules: &Scenario, state: SessionSave) -> Session {
+fn open_seat(bytes: &[u8], state: SessionSave) -> native_engine::simulation::OfflineSeat {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("slot");
     let mut writer = Writer::default();
@@ -146,7 +153,11 @@ fn restore_file(bytes: &[u8], rules: &Scenario, state: SessionSave) -> Session {
     b().submit(&mut writer, path.clone(), state, controls())
         .unwrap();
     writer.finish().unwrap();
-    let (seat, _) = b().open(&path).unwrap();
+    b().open(&path).unwrap().0
+}
+
+fn restore_file(bytes: &[u8], rules: &Scenario, state: SessionSave) -> Session {
+    let seat = open_seat(bytes, state);
     CompletedSeat::offline(
         &seat.world,
         &seat.player,
@@ -201,6 +212,8 @@ fn sliding_off_a_real_platform_does_not_disable_future_saves() {
         Platform::Slope,
         Platform::Edge,
         Platform::Wall,
+        Platform::Pocket,
+        Platform::WideWall,
         Platform::Lower,
     ] {
         let bytes = platform(case);
@@ -210,8 +223,14 @@ fn sliding_off_a_real_platform_does_not_disable_future_saves() {
         let mut replay = None;
         let mut returned = None;
         let step = |g: &mut Session, s: &Simulator| {
-            g.step(s, g.world().tick + 1, Command::default(), &Scene::default())
-                .unwrap()
+            let tick = g.world().tick + 1;
+            let mut command = Command::default();
+            // The anchor must come from the map, including when a file
+            // was opened after the player moved away from the spawn.
+            if case == Platform::WideWall && tick <= 20 {
+                command.axes = [-1000, 0];
+            }
+            g.step(s, tick, command, &Scene::default()).unwrap()
         };
         for end in [0, 1, 24, 60, 180, 600, 3600, 4200] {
             while game.world().tick < end {
@@ -230,10 +249,40 @@ fn sliding_off_a_real_platform_does_not_disable_future_saves() {
                 }
                 if pos.x < 4. && returned.is_none() {
                     assert_ne!(case, Platform::Lower);
-                    if case == Platform::Wall {
+                    if matches!(case, Platform::Wall | Platform::Pocket) {
                         assert!(pos.x < 3.25);
                     }
+                    if case == Platform::WideWall {
+                        assert_eq!(ground.get(3).unwrap().anchor.to_array(), [1.5, 4., -2.]);
+                        assert!(game.snapshot().position[0] < 1.);
+                        assert!(pos.x < 2.15);
+                    }
                     let mut before = restore_file(&bytes, &rules, before.unwrap());
+                    if case == Platform::WideWall {
+                        // Drive the actual restored client-side physics
+                        // directly, without rebuilding a host session first.
+                        let mut seat = open_seat(&bytes, offline(&before).freeze());
+                        let ground = seat.ground.as_mut().unwrap();
+                        let map = seat.map.as_ref().unwrap();
+                        assert!(seat.player.position[0] < 1.);
+                        let world = native_engine::ground::DropWorld {
+                            boxes: &seat.world.obstacles,
+                            terrain: Some(&map.terrain),
+                            triangles: Some(&map.triangles),
+                        };
+                        assert_eq!(
+                            ground.step(
+                                Some(&parallel),
+                                world,
+                                seat.player.position.into(),
+                                |_| {}
+                            ),
+                            1
+                        );
+                        let item = ground.get(3).unwrap();
+                        assert_eq!(item.anchor.to_array(), [1.5, 4., -2.]);
+                        assert_eq!(item.base, pos);
+                    }
                     step(&mut before, &parallel);
                     same_state(&game, &before);
                     let after = restore_file(&bytes, &rules, offline(&game).freeze());

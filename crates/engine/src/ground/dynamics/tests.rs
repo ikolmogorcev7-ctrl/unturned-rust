@@ -217,3 +217,86 @@ fn dense_tied_hits_keep_the_reference_winner() {
     assert_eq!(id, ray.item(d.values(), None, |_, _| true));
     assert_eq!(id, Some(1));
 }
+
+#[test]
+fn one_batch_of_stranded_bodies_returns_in_the_same_order_with_all_worker_counts() {
+    let terrain = crate::terrain::HeightField::new([-4., -4.], 1., [9, 9], vec![4.; 81]).unwrap();
+    // At least 16 boxes exercise the indexed minimum. There is still a
+    // real lower platform by the Z axis, but this batch misses it.
+    let boxes: crate::Obstacles = (0..17)
+        .map(|i| Aabb {
+            min: [-2., -2. - i as f32, -3.],
+            max: [-1., -1. - i as f32, 3.],
+        })
+        .collect();
+    let world = DropWorld {
+        terrain: Some(&terrain),
+        boxes: &boxes,
+        triangles: None,
+    };
+    let count = 2 * PARALLEL_MIN;
+    let trace = |workers| {
+        let sim = Simulator::new(workers).unwrap();
+        let mut d = Dynamics::default();
+        for index in 0..count {
+            let id = 1 + index as u32;
+            let pos = Vec3::new(9., -21., (index % 5) as f32 - 2.);
+            d.insert(id, shape(), shape().spawn(id, pos, 0., 0), Origin::Released)
+                .unwrap();
+        }
+        let mut frames = Vec::new();
+        for tick in 1..=90 {
+            let mut ids = Vec::new();
+            let moved = d.step(Some(&sim), world, Vec3::ZERO, |body| ids.push(body.id));
+            if tick == 1 {
+                assert_eq!(moved, count);
+                assert_eq!(ids, (1..=count as u32).collect::<Vec<_>>());
+                assert!(d.values().all(|body| body.base.x < 4. && body.base.y > 3.9));
+            }
+            if [1, 2, 12, 30, 90].contains(&tick) {
+                frames.push((ids, serde_json::to_vec(&d.freeze()).unwrap()));
+            }
+        }
+        assert_eq!((d.len(), d.awake(), d.waiting()), (count, 0, 0));
+        frames
+    };
+    let one = trace(1);
+    for workers in [2, 4, 8] {
+        assert_eq!(trace(workers), one, "workers={workers}");
+    }
+}
+
+#[test]
+fn an_item_taller_than_the_entire_room_is_kept_on_the_roof() {
+    let terrain = crate::terrain::HeightField::new([-4., -4.], 1., [9, 9], vec![4.; 81]).unwrap();
+    let roof = [Aabb {
+        min: [-4., 6., -4.],
+        max: [4., 6.2, 4.],
+    }];
+    let world = DropWorld {
+        terrain: Some(&terrain),
+        boxes: &roof,
+        triangles: None,
+    };
+    let feet = Vec3::new(0., 4., 0.);
+    let player = crate::Player::spawn_on_terrain(feet.into(), &terrain);
+    assert!(player.valid_in_scene(world));
+    let mut d = Dynamics {
+        spawn: Some(feet),
+        ..Default::default()
+    };
+    let shape = Shape {
+        half: Vec3::splat(1.05),
+        center: Vec3::ZERO,
+        ..shape()
+    };
+    let fall = shape.spawn(1, Vec3::new(8., -6., 0.), 0., 0);
+    d.insert(1, shape, fall, Origin::Released).unwrap();
+    for tick in 1..=600 {
+        d.step(None, world, feet, |_| {});
+        assert_eq!(d.len(), 1);
+        assert!(d.get(1).unwrap().center.y > 7.23, "tick {tick}");
+    }
+    assert_eq!(d.awake(), 0);
+    assert!(d.supported_on_map(world));
+}

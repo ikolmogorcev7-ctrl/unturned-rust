@@ -254,6 +254,7 @@ impl SessionSave {
         };
         game.gestures.restore(self.gestures)?;
         game.life = self.life;
+        let spawn = game.player.position;
         game.player = self.player;
         if !game.valid_controller() {
             return Err(Reject::InvalidData);
@@ -263,6 +264,7 @@ impl SessionSave {
             &game.actor,
             game.map.as_ref().map(|m| &m.terrain),
         )?;
+        game.loose.bodies.physics.spawn = Some(spawn.into());
         game.loose.bodies.published = Some(game.actor.ground_revision());
         game.loose.cursor = self.cursor;
         game.loose.recent = loose::Changes::resume(self.recent)?;

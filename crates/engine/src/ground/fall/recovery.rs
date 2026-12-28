@@ -8,10 +8,11 @@ pub(in crate::ground) struct Floor<'a> {
     world: DropWorld<'a>,
     terrain: &'a HeightField,
     lowest: f32,
+    spawn: Option<Vec3>,
 }
 
 impl<'a> DropWorld<'a> {
-    pub(in crate::ground) fn recovery_floor(self) -> Option<Floor<'a>> {
+    pub(in crate::ground) fn recovery_floor(self, spawn: Option<Vec3>) -> Option<Floor<'a>> {
         let terrain = self.terrain?;
         let mut lowest = terrain.minimum_height().min(self.boxes.view().minimum_y());
         if let Some(bounds) = self.triangles.and_then(|scene| scene.bounds()) {
@@ -21,12 +22,18 @@ impl<'a> DropWorld<'a> {
             world: self,
             terrain,
             lowest,
+            spawn,
         })
     }
 }
 
 impl Floor<'_> {
-    pub(in crate::ground) fn return_if_lost(self, fall: &mut Fall, shape: Shape) -> bool {
+    pub(in crate::ground) fn return_if_lost(
+        self,
+        id: crate::inventory::ItemId,
+        fall: &mut Fall,
+        shape: Shape,
+    ) -> bool {
         if fall.center.y >= self.lowest || fall.center.y + fall.extent_y(shape) >= self.lowest {
             return false;
         }
@@ -37,24 +44,38 @@ impl Floor<'_> {
         // Move only towards the original point on the field. Try a short,
         // bounded set of insets to clear walls on the border. No player's
         // position or draw frequency participates in the choice.
-        for inset in [margin, margin + 0.5, margin + 1., margin + 2., margin + 4.] {
-            let point = self.surface(fall.anchor, extent, (lo, hi), inset);
+        let rim = [margin, margin + 0.5, margin + 1., margin + 2., margin + 4.]
+            .into_iter()
+            .map(|inset| self.surface(fall.anchor, extent, (lo, hi), inset));
+        // A wide wall can block the whole search strip, leaving only
+        // a pocket behind it. Try the authored start on the same terms.
+        for point in rim.chain(self.spawn) {
             let center = point + Vec3::Y * (extent.y + 0.01);
             let mut probe = *fall;
-            probe.center = center;
-            if !probe.enclosed(shape, self.world)
+            probe.restart_at(shape, point, center);
+            // The object can fit in a gap narrower than the player. A
+            // candidate also needs room for a standing player on this
+            // side and a clear, in-range pickup ray from that position.
+            let player = crate::Player::spawn_on_terrain(point.into(), self.terrain);
+            let eyes = crate::ground::InteractionRay::eyes(&player);
+            if player.valid_in_scene(self.world)
+                && probe
+                    .body(id, shape)
+                    .nearby(eyes, |a, b| self.world.visible(a, b))
+                && !probe.enclosed(shape, self.world)
                 && self
                     .world
-                    .contacts_with_floor(center, frame, shape.half, false)
+                    .contacts_with_floor(probe.center, frame, shape.half, false)
                     .all()
                     .is_empty()
             {
-                fall.restart_at(shape, point, center);
+                *fall = probe;
                 return true;
             }
         }
-        // A completely roofed rim has no clear footprint at ground
-        // level. Start above the local static column and let it settle.
+        // Even the spawn can be too small for a large item. Preserve
+        // the instance above the local column and let it settle. This
+        // last resort promises support, not a walkable path.
         let mut point = self.surface(fall.anchor, extent, (lo, hi), margin);
         let min = point - extent.with_y(0.);
         let max = (point + extent).with_y(crate::POSITION_LIMITS[1]);
