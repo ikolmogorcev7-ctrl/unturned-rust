@@ -59,6 +59,9 @@ struct SkinReport {
 /// triangle winding are already native. SkinOutput retains its engine scratch.
 #[derive(Debug)]
 pub(crate) struct CaptureMesh {
+    // Only the looping base pose follows the original world clock. Action
+    // overlays resume at an explicit age on the new window's local clock.
+    cycle_origin: u64,
     output: MeshOutput,
     normals: normals::Normals,
     triangles: Vec<u32>,
@@ -82,6 +85,10 @@ enum MeshOutput {
 }
 
 impl CaptureMesh {
+    pub(crate) fn resume_cycles(&mut self, world_tick: u64) {
+        self.cycle_origin = world_tick;
+    }
+
     pub(crate) fn positions(&self) -> Result<&[[f32; 3]]> {
         let output = match &self.output {
             MeshOutput::Fixed { output, .. } => output,
@@ -167,7 +174,14 @@ impl CaptureMesh {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Missing ground clip set".into());
         };
-        player.sample_layered(ticks, alpha, weights.as_ref(), None)
+        player.sample_layered(
+            self.cycle_origin
+                .checked_add(ticks)
+                .ok_or("Pose clock overflow")?,
+            alpha,
+            weights.as_ref(),
+            None,
+        )
     }
 
     pub(crate) fn install_overlays(
@@ -204,7 +218,15 @@ impl CaptureMesh {
         let MeshOutput::Ground(player) = &mut self.output else {
             return Err("Gestures require a ground preview".into());
         };
-        player.sample_weighted(ticks, alpha, weights.as_ref(), Some(gesture), blend)
+        player.sample_weighted(
+            self.cycle_origin
+                .checked_add(ticks)
+                .ok_or("Pose clock overflow")?,
+            alpha,
+            weights.as_ref(),
+            Some(gesture),
+            blend,
+        )
     }
 
     pub(crate) fn pose_policy(&self) -> &'static str {
@@ -757,6 +779,7 @@ fn select_mesh(
         }
     };
     Ok(CaptureMesh {
+        cycle_origin: 0,
         normals,
         generation: *cache.generation(),
         skin_ordinal,

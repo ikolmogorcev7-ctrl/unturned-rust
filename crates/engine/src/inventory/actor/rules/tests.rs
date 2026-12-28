@@ -298,6 +298,7 @@ fn bad_ground_shape_duplicate_and_late_error_are_atomic() {
         |_| Some((Vec3::ZERO, 0., true, 0)),
         |k| (k == 1931).then_some(shape),
         |a, _, _| a,
+        None,
         |_, _, _| panic!("premature publication"),
     );
     assert!(err.is_err());

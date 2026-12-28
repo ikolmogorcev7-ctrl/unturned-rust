@@ -68,6 +68,7 @@ impl App {
         let after_keys = self.look();
         self.step_player(tick)?;
         self.constrain_view();
+        self.remember_scene_tick()?;
         self.key_turn = if self.look() == after_keys && !self.args.player_smoke {
             [after_keys.yaw - before.yaw, after_keys.pitch - before.pitch]
         } else {

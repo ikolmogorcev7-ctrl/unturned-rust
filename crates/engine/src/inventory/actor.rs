@@ -12,6 +12,7 @@ use crate::{
 };
 
 mod archive;
+pub use archive::EquipmentAges;
 pub(crate) use archive::Kit;
 mod buttons;
 mod controls;

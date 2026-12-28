@@ -110,6 +110,14 @@ impl Viewmodel {
         })
     }
 
+    pub(crate) fn sway_phase(&self) -> native_host::session_save::imported::SwayPhase {
+        self.sway.phase()
+    }
+
+    pub(crate) fn resume_sway(&mut self, phase: &native_host::session_save::imported::SwayPhase) {
+        self.sway = sway::Sway::resume(phase);
+    }
+
     pub fn record_sway(
         &mut self,
         motion: &native_engine::player::MotionState,

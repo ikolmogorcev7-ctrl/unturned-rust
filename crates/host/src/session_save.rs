@@ -1,5 +1,6 @@
 //! Schema 3 captures a committed tick, independent of session age. The old
 //! bounded command journal is supported only as an import format by the CLI.
+pub mod imported;
 use crate::{
     checkpoint::Journal,
     regions::Stream,
@@ -26,15 +27,13 @@ struct Image {
 }
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct File {
-    session: Image,
+struct File<T = Image> {
+    session: T,
     sha256: String,
 }
 impl Image {
     fn digest(&self) -> io::Result<String> {
-        let mut sha = Sha256::new();
-        serde_json::to_writer(&mut sha, self)?;
-        Ok(format!("{:x}", sha.finalize()))
+        save::digest(self)
     }
 }
 
@@ -94,7 +93,7 @@ pub fn open(
             let File {
                 session: image,
                 sha256,
-            } = serde_json::from_slice(&bytes)?;
+            }: File = serde_json::from_slice(&bytes)?;
             save::validate(image.state.world())?;
             if image.schema != 3
                 || image.rules != <[u8; 32]>::from(Sha256::digest(rules))
@@ -417,7 +416,7 @@ mod tests {
         }
     }
 
-    fn flask_profile() -> serde_json::Value {
+    pub(super) fn flask_profile() -> serde_json::Value {
         use serde_json::json;
         let mut profile: serde_json::Value =
             serde_json::from_slice(include_bytes!("../tests/fixtures/rules.json")).unwrap();

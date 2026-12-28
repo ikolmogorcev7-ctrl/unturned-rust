@@ -1,11 +1,12 @@
 //! PlayerMovement.cs 930–941 and 1605, PlayerLook.cs 854–865,
 //! PlayerEquipment.cs 2902–2912 and 3086–3115. Five independent rolls per
 //! Vision notification. This stream never consumes audio or loot randomness.
+use crate::life::Vision;
 use crate::random::Rng;
-use native_engine::life::Vision;
 use std::hash::{BuildHasher, RandomState};
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Controls {
     pub right: f32,
     pub forward: f32,
@@ -27,6 +28,8 @@ impl Controls {
     }
 }
 
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct VisionInput {
     pub controls: Controls,
     revision: u64,
@@ -44,6 +47,17 @@ impl VisionInput {
             revision: 0,
             rng: Rng::new(seed),
         }
+    }
+
+    /// A resumed mapping belongs to the last notification of this life.
+    /// No reroll is performed on open, even during an active dose.
+    pub fn valid_for(&self, vision: Vision) -> bool {
+        let c = self.controls;
+        self.revision == vision.revision
+            && [c.right, c.forward, c.yaw, c.pitch]
+                .into_iter()
+                .all(|n| n.abs() == 1.)
+            && (vision.remaining != 0 || c == Controls::sample(|| false))
     }
 
     /// Expiry and another dose may both change the mapping in one tick.
@@ -81,6 +95,40 @@ mod tests {
             }
             assert_eq!(c.swap, mask & 16 != 0);
         }
+    }
+
+    #[test]
+    fn restored_controls_keep_the_next_five_rolls_and_reject_stale_mappings() {
+        let mut live = VisionInput::new(Some(81));
+        let active = Vision {
+            revision: 1,
+            remaining: 40,
+        };
+        live.update(active);
+        let mut resumed: VisionInput =
+            serde_json::from_slice(&serde_json::to_vec(&live).unwrap()).unwrap();
+        assert!(resumed.valid_for(active));
+        assert!(!resumed.valid_for(Vision::default()));
+        for (revision, remaining) in [(1, 39), (2, 0), (3, 32), (4, 25), (5, 0)] {
+            let v = Vision {
+                revision,
+                remaining,
+            };
+            assert_eq!(live.update(v), resumed.update(v));
+            assert_eq!(live, resumed);
+            assert!(resumed.valid_for(v));
+        }
+        let idle = Vision {
+            revision: 5,
+            remaining: 0,
+        };
+        resumed.controls.swap = true;
+        assert!(!resumed.valid_for(idle));
+        resumed.controls.right = 0.5;
+        assert!(!resumed.valid_for(Vision {
+            remaining: 1,
+            ..idle
+        }));
     }
 
     #[test]

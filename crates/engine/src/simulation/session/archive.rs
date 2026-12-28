@@ -39,6 +39,27 @@ pub struct CompletedSeat<'a> {
     delivery: Option<&'a loose::Loose>,
 }
 
+/// Only input latches can change between the clock step and a window
+/// closing. Preserve them without copying bodies, inventory or the map.
+pub struct CommittedInput {
+    tick: u64,
+    revision: u64,
+    gestures: crate::gestures::HeldActions,
+    buttons: Buttons,
+}
+
+/// Validated state moved to the local driver. No in-memory replica of
+/// Session or network delivery data is kept by the presentation layer.
+pub struct OfflineSeat {
+    pub map: Option<crate::simulation::geometry::Map>,
+    pub world: World,
+    pub player: Player,
+    pub life: Life,
+    pub gestures: crate::gestures::HeldActions,
+    pub actor: InventoryPlayer,
+    pub ground: Option<items::ItemSession>,
+}
+
 impl Session {
     pub fn completed(&self) -> CompletedSeat<'_> {
         CompletedSeat {
@@ -123,6 +144,31 @@ impl<'a> CompletedSeat<'a> {
                 .valid_at(self.world.tick, self.life, self.actor)
     }
 
+    pub fn committed_input(self) -> CommittedInput {
+        CommittedInput {
+            tick: self.world.tick,
+            revision: self.actor.state.gameplay_revision(),
+            gestures: self.gestures.clone(),
+            buttons: self.actor.buttons.clone(),
+        }
+    }
+
+    /// The window can close after dispatching *part* of the next batch
+    /// (look, focus loss or a gesture already queued). Only the previous
+    /// completed sample belongs to the saved tick.
+    pub fn freeze_offline(self, input: CommittedInput) -> Result<SessionSave, Reject> {
+        if self.delivery.is_some()
+            || input.tick != self.world.tick
+            || input.revision != self.actor.state.gameplay_revision()
+        {
+            return Err(Reject::InvalidData);
+        }
+        let mut state = self.freeze();
+        state.gestures = input.gestures;
+        state.buttons.input = input.buttons;
+        Ok(state)
+    }
+
     pub fn freeze(self) -> SessionSave {
         SessionSave {
             world: self.world.clone(),
@@ -147,7 +193,52 @@ impl SessionSave {
     pub fn world(&self) -> &World {
         &self.world
     }
+    /// Offline slots never carry an acknowledgement or a retransmission.
+    /// A physical hold cannot survive a closed window. Release it without
+    /// cancelling a click already accepted for this exact instance.
+    pub fn restore_offline(self, scenario: &Scenario) -> Result<OfflineSeat, Reject> {
+        if self.cursor != 0
+            || !self.recent.is_empty()
+            || self.changed_id.is_some()
+            || self.ack.is_some()
+        {
+            return Err(Reject::InvalidData);
+        }
+        let mut game = self.rebuild(scenario, false)?;
+        // A valid spawn says nothing about the player's saved location.
+        // Query the restored stance, including the complete rounded foot at
+        // heightfield edges. Airborne and climbing players need no contact.
+        if let Some(map) = &game.map {
+            let world = DropWorld {
+                boxes: &game.world.obstacles,
+                terrain: Some(&map.terrain),
+                triangles: Some(&map.triangles),
+            };
+            if !game
+                .player
+                .clear_of_solids(world.boxes, world.terrain, world.triangles)
+                || !game.loose.bodies.supported_on_map(world)
+            {
+                return Err(Reject::InvalidData);
+            }
+        }
+        game.actor.buttons.levels(false, false, None);
+        Ok(OfflineSeat {
+            map: game.map,
+            world: game.world,
+            player: game.player,
+            life: game.life,
+            gestures: game.gestures,
+            actor: game.actor,
+            ground: game.loose.enabled.then_some(game.loose.bodies),
+        })
+    }
+
     pub fn restore(self, scenario: &Scenario) -> Result<Session, Reject> {
+        self.rebuild(scenario, true)
+    }
+
+    fn rebuild(self, scenario: &Scenario, legacy_clicks: bool) -> Result<Session, Reject> {
         if !self.life.valid_at(self.world.tick) || self.ack.is_some_and(|p| p.0 > self.world.tick) {
             return Err(Reject::InvalidData);
         }
@@ -158,10 +249,13 @@ impl SessionSave {
         game.actor
             .inventory
             .restore(self.kit, game.world.tick, &self.life)?;
-        game.actor.buttons = self
-            .buttons
-            .input
-            .restore_v3(&game.actor.inventory, &self.life);
+        game.actor.buttons = if legacy_clicks {
+            self.buttons
+                .input
+                .restore_v3(&game.actor.inventory, &self.life)
+        } else {
+            self.buttons.input
+        };
         game.gestures.restore(self.gestures)?;
         game.life = self.life;
         game.player = self.player;

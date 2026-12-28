@@ -73,15 +73,15 @@ impl GroundTick<'_> {
         if let Some(out) = &mut updates {
             out.push(BodyUpdate::Reset);
         }
-        bodies.reconcile(
+        bodies.reconcile_in(
             &actor.state,
             feet,
             yaw,
+            world,
             |kind| match actor.rules().get(kind)?.ground {
                 Some(rule) => rule.shape().ok(),
                 None => legacy?.get(&kind).copied(),
             },
-            |a, b, r| world.settle(a, b, r),
             |item, body, audible| {
                 if let Some(out) = &mut updates {
                     out.push(BodyUpdate::Published {

@@ -46,6 +46,10 @@ impl Selection {
                 }
             }
     }
+    pub(super) fn release_start(&self) -> Option<u64> {
+        self.releasing
+    }
+
     pub(super) fn releasing(&self, revision: u64, id: ItemId) -> bool {
         self.releasing.is_some() && self.applied == Some((revision, Some(id)))
     }
@@ -106,6 +110,10 @@ impl EquipClock {
         self.ready_frame = duration.map_or(u64::MAX, |ticks| {
             life.input_frame().saturating_add(Life::equip_frames(ticks))
         });
+    }
+
+    pub(super) fn draw_start(&self) -> u64 {
+        self.drawn
     }
 
     pub fn ready(&self, life: &Life) -> bool {

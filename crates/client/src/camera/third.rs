@@ -70,6 +70,23 @@ impl Follow {
         }
     }
 
+    /// Keep the chosen shoulder even while in first person. Interpolation
+    /// and the held lean key are local to the lifetime of a window.
+    pub fn resume(third: bool, left_shoulder: bool) -> Self {
+        Self {
+            third,
+            ..Self::new(if left_shoulder {
+                Start::Left
+            } else {
+                Start::Right
+            })
+        }
+    }
+
+    pub fn left_shoulder(&self) -> bool {
+        self.selected < 0.
+    }
+
     /// The caller filters repeats, synthetic keys, and lost focus.
     pub fn press(&mut self, code: KeyCode) {
         match code {

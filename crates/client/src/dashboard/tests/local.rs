@@ -23,7 +23,7 @@ fn load_with_preview(profile: &str, seed: u64) -> (Dashboard, crate::Preview) {
     (dashboard, preview)
 }
 
-pub(crate) fn load_with_menu(profile: &str, seed: u64) -> (Dashboard, crate::Preview, Menu) {
+pub(crate) fn profile_args(profile: &str, seed: u64) -> Args {
     let dir = PathBuf::from(std::env::var_os("NATIVE_INTERACTION_PROFILE").unwrap());
     let mut argv = vec![
         "check".to_owned(),
@@ -53,7 +53,11 @@ pub(crate) fn load_with_menu(profile: &str, seed: u64) -> (Dashboard, crate::Pre
             sha,
         ]);
     }
-    let args = Args::try_parse_from(argv).unwrap();
+    Args::try_parse_from(argv).unwrap()
+}
+
+pub(crate) fn load_with_menu(profile: &str, seed: u64) -> (Dashboard, crate::Preview, Menu) {
+    let args = profile_args(profile, seed);
     let mut preview = crate::Preview::prepare(&args).unwrap();
     let mut menu = Menu::load(&args, preview.as_mut()).unwrap();
     let dashboard = Dashboard::load(&args, &mut menu, preview.as_mut()).unwrap();
@@ -482,7 +486,14 @@ fn local_consumable_ground_and_font() {
         let mut portrait = panel.portrait.take().unwrap();
         portrait.ground_models = panel.ground.as_mut().unwrap().models.take();
         combined.portrait = Some(portrait);
-        let map = ground::Ground::load(&path, &key, &mut combined, Some(42)).unwrap();
+        let map = ground::Ground::bind(
+            &path,
+            &key,
+            &mut combined,
+            Some(42),
+            ground::GroundLoad::Local,
+        )
+        .unwrap();
         assert_eq!(map.shapes.len(), definitions);
         assert_eq!(map.bodies.len(), 5);
         if name == "inventory" {

@@ -1,7 +1,7 @@
 //! One player, one input sample per tick. The driver supplies time and a validated
 //! scene. Commands contain intentions only, never resulting positions or item effects.
 mod archive;
-pub use archive::{CompletedSeat, SessionSave};
+pub use archive::{CommittedInput, CompletedSeat, OfflineSeat, SessionSave};
 pub(super) mod items;
 use items::{ItemCommand, ItemView};
 mod loose;
@@ -612,6 +612,7 @@ impl Session {
                         },
                         |kind| self.loose.rules.get(kind)?.ground?.shape().ok(),
                         |a, b, r| items.settle(a, b, r),
+                        Some(items),
                         |_, _, _| {},
                     )?;
                 }

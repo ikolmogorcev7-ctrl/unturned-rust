@@ -26,6 +26,7 @@ fn canister() -> Shape {
 fn rest(f: &mut Fall, shape: Shape, world: DropWorld<'_>) -> Body {
     for _ in 0..360 {
         if f.step(shape, world) {
+            assert!(f.can_rest(shape, world), "lost support {f:?}");
             let b = f.body(23, shape);
             assert!(f.step(shape, world));
             assert_eq!(f.body(23, shape).base, b.base);
@@ -337,4 +338,53 @@ fn separate_platform_outside_a_heightfield_still_supports_an_older_drop() {
     let at = rest(&mut f, shape, world);
     assert_eq!(at.anchor, anchor);
     assert!(at.base.x > 2.1 && at.base.y.abs() < 0.2);
+}
+
+#[test]
+fn resting_contact_distinguishes_a_wall_a_wedge_and_an_incline() {
+    let shape = Shape {
+        half: Vec3::splat(0.05),
+        center: Vec3::ZERO,
+        pivot: Vec3::ZERO,
+        orientation: Quat::IDENTITY,
+        ..canister()
+    };
+    let mut f = shape.spawn(1, Vec3::ZERO, 0., 0);
+    f.center = Vec3::ZERO;
+    f.turn = Quat::IDENTITY;
+    let left = Aabb {
+        min: [-2., -1., -1.],
+        max: [-0.05, 1., 1.],
+    };
+    let right = Aabb {
+        min: [0.05, -1., -1.],
+        max: [2., 1., 1.],
+    };
+    let mut boxes = vec![left];
+    assert!(!f.can_rest(
+        shape,
+        DropWorld {
+            boxes: &boxes,
+            ..Default::default()
+        }
+    ));
+    boxes.push(right);
+    assert!(f.can_rest(
+        shape,
+        DropWorld {
+            boxes: &boxes,
+            ..Default::default()
+        }
+    ));
+    let slope =
+        StaticTriangleScene::new(vec![[[-1., -0.1, -1.], [0., 0., 1.], [1., 0.1, -1.]]]).unwrap();
+    let world = DropWorld {
+        triangles: Some(&slope),
+        ..Default::default()
+    };
+    f.turn = Quat::from_rotation_z(0.1_f32.atan());
+    f.center = f.turn * Vec3::Y * 0.05;
+    assert!(f.can_rest(shape, world));
+    f.center.y += 0.1;
+    assert!(!f.can_rest(shape, world));
 }

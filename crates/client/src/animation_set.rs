@@ -190,6 +190,15 @@ impl Controller {
     pub fn sample(&self, alpha: f32) -> Option<[f32; MAX_CYCLES]> {
         self.blend.sample(alpha)
     }
+    pub(crate) fn phase(&self) -> native_host::session_save::imported::BlendPhase {
+        self.blend.phase(self.names.len())
+    }
+    pub(crate) fn resume_phase(
+        &mut self,
+        phase: &native_host::session_save::imported::BlendPhase,
+    ) -> Result<(), &'static str> {
+        self.blend.resume_phase(phase, self.names.len())
+    }
     pub fn first_person_track(&self) -> GroundBlend<MAX_CYCLES> {
         let mut track = GroundBlend::new(GroundMotion::IdleStand);
         track.retarget(self.initial_slot() as u8, 0);

@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::{
     fs::File,
-    io::{self, Read, Write},
+    io::{self, Read, Seek, Write},
     path::{Path, PathBuf},
     thread::{self, JoinHandle},
 };
@@ -76,7 +76,7 @@ impl LocalPlayer {
         Ok(())
     }
 }
-fn digest(world: &impl Serialize) -> io::Result<String> {
+pub(crate) fn digest(world: &impl Serialize) -> io::Result<String> {
     let mut sha = Sha256::new();
     serde_json::to_writer(&mut sha, world)?;
     Ok(format!("{:x}", sha.finalize()))
@@ -136,14 +136,32 @@ fn store(slot: &mut Slot, path: &Path, world: World) -> io::Result<()> {
     save_json(slot, path, &archive)
 }
 pub(crate) fn save_json(slot: &mut Slot, path: &Path, archive: &impl Serialize) -> io::Result<()> {
+    publish(slot, path, |file| write_json(file, archive))
+}
+
+fn write_json(file: &mut File, archive: &impl Serialize) -> io::Result<()> {
+    let mut writer = io::BufWriter::new(file);
+    serde_json::to_writer(&mut writer, archive)?;
+    writer.flush()?;
+    if writer.get_ref().metadata()?.len() > MAX_SAVE {
+        return Err(invalid("world archive exceeds byte limit"));
+    }
+    Ok(())
+}
+
+/// Verify the actual staged bytes with the same reader as a subsequent
+/// open. Release the snapshot before rebuilding any runtime indexes.
+pub(crate) fn save_checked(
+    slot: &mut Slot,
+    path: &Path,
+    archive: impl Serialize,
+    check: impl FnOnce(io::BufReader<&mut File>) -> io::Result<()>,
+) -> io::Result<()> {
     publish(slot, path, |file| {
-        let mut writer = io::BufWriter::new(file);
-        serde_json::to_writer(&mut writer, archive)?;
-        writer.flush()?;
-        if writer.get_ref().metadata()?.len() > MAX_SAVE {
-            return Err(invalid("world archive exceeds byte limit"));
-        }
-        Ok(())
+        write_json(file, &archive)?;
+        drop(archive);
+        file.rewind()?;
+        check(io::BufReader::new(file))
     })
 }
 

@@ -45,9 +45,10 @@ use run_report::{GpuInfo, RunOutcome, finish};
 mod renderer;
 pub mod resources;
 mod scene;
+mod scene_slot;
 mod stance_controls;
 mod viewmodel;
-mod vision;
+use native_engine::simulation::vision;
 
 use camera::{CameraHeight, CameraMotion, camera_overlaps_solids, eye_position};
 use character_capture::world::{Observer, Preview};
@@ -93,6 +94,7 @@ use winit::{
 struct App {
     args: Args,
     world: World,
+    committed_scene: Option<scene_slot::Boundary>,
     simulator: Simulator,
     renderer: Option<Renderer>,
     preview: Option<Preview>,

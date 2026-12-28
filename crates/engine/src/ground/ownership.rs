@@ -129,6 +129,7 @@ impl Dynamics {
             },
             shape,
             support,
+            None,
             publish,
         )
     }
@@ -138,6 +139,7 @@ impl Dynamics {
         source: impl Fn(ItemId) -> Option<(Vec3, f32, bool, u64)>,
         shape: impl Fn(DefinitionId) -> Option<Shape>,
         support: impl Fn(Vec3, Vec3, f32) -> Vec3,
+        scene: Option<DropWorld<'_>>,
         mut publish: impl FnMut(Item, Body, bool),
     ) -> Result<(), Reject> {
         #[cfg(test)]
@@ -166,7 +168,10 @@ impl Dynamics {
                 let base = *cache
                     .entry(key)
                     .or_insert_with(|| support(feet, offset, shape.half.max_element()));
-                let fall = shape.spawn(id, base, angle, generation);
+                let mut fall = shape.spawn(id, base, angle, generation);
+                if let Some(world) = scene {
+                    fall.clear_release(shape, feet, world);
+                }
                 let body = Self::prepare(id, shape, fall).map_err(|_| Reject::InvalidData)?;
                 pending.push((body, shape, fall, manual));
             }
@@ -208,10 +213,19 @@ impl DropWorld<'_> {
             ) >= d.length()
         })
     }
+    /// The usual hand height lies outside the capsule when crawling.
+    /// Never start a cast on the far side of the player's ceiling.
+    pub(super) fn release_start(self, feet: Vec3) -> Option<Vec3> {
+        let start = feet + Vec3::Y;
+        self.visible(feet + Vec3::Y * 0.4, start).then_some(start)
+    }
+
     /// The drop starts half a metre in front of the player. Clamp its path
     /// before a wall, then find its initial anchor. Contact is solved separately.
     pub fn settle(self, feet: Vec3, offset: Vec3, radius: f32) -> Vec3 {
-        let start = feet + Vec3::Y;
+        let Some(start) = self.release_start(feet) else {
+            return feet;
+        };
         let clearance = radius.clamp(0.1, 0.5);
         let mut above = start;
         if let Some(dir) = offset.try_normalize() {
@@ -248,15 +262,30 @@ impl DropWorld<'_> {
         // Keep the sphere of the original downward query. Remove its radius
         // and the collision query's 2 mm skin from the resting height.
         let depth = (above.y + 1024.).clamp(0.1, 2048.);
-        let travel = sphere_distance(
-            above,
-            -Vec3::Y,
-            depth,
-            self.boxes,
-            self.triangles,
-            self.terrain,
-            0.1,
-        );
+        let down = |origin, r| {
+            sphere_distance(
+                origin,
+                -Vec3::Y,
+                depth,
+                self.boxes,
+                self.triangles,
+                self.terrain,
+                r,
+            )
+        };
+        let mut travel = down(above, 0.1);
+        if travel == 0. {
+            // The horizontal ray cleared a low ledge by less than the
+            // radius of the downward sphere. Resolve the real top before
+            // falling back to the player's side. Never raise the origin
+            // through a ceiling or extend the previous horizontal sweep.
+            let narrow = down(above, RAY_RADIUS);
+            if narrow > 0. && narrow < depth {
+                return above - Vec3::Y * (narrow + (RAY_RADIUS + super::clearance::MARGIN) as f32);
+            }
+            above = start;
+            travel = down(above, 0.1);
+        }
         if travel <= 0. || travel >= depth {
             return if self.terrain.is_none() {
                 above.with_y(0.)
@@ -264,6 +293,6 @@ impl DropWorld<'_> {
                 above - Vec3::Y
             };
         }
-        above - Vec3::Y * (travel + 0.102)
+        above - Vec3::Y * (travel + (0.1 + super::clearance::MARGIN) as f32)
     }
 }

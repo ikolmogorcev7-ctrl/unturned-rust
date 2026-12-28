@@ -21,7 +21,101 @@ pub(crate) struct Kit {
     selection: Selection,
     binding: Option<crate::simulation::BindingAck>,
 }
+/// Elapsed 60 Hz ticks for an existing transition. Loading must not
+/// restart a completed draw or replay the gameplay action that owns it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct EquipmentAges {
+    pub draw: Option<u32>,
+    pub release: Option<u32>,
+    pub using: Option<u32>,
+}
+
 impl Actor {
+    fn use_start(&self, active: &Use) -> Result<u64, Reject> {
+        use Reject::InvalidData;
+        let item = self.view.state.item(active.id()).ok_or(InvalidData)?;
+        if item.kind != active.kind() || self.equipped_target() != Some(active.id()) {
+            return Err(InvalidData);
+        }
+        let action = self
+            .rules
+            .get(item.kind)
+            .and_then(|r| r.action)
+            .ok_or(InvalidData)?;
+        let ticks = match (action, active.completion()) {
+            (
+                ItemAction::Consume {
+                    effect,
+                    reward,
+                    ticks,
+                },
+                Completion::Consume(a, b),
+            ) if (effect, reward) == (*a, *b) => ticks,
+            (ItemAction::Flask { transfer, .. }, Completion::Transfer) => transfer,
+            (ItemAction::Flask { drink, .. }, Completion::Drink(effect))
+                if item.water == WaterKind::Empty =>
+            {
+                let value = self
+                    .view
+                    .state
+                    .definition(item.kind)
+                    .and_then(|d| d.flask)
+                    .ok_or(InvalidData)?
+                    .clean_water;
+                if ![WaterKind::Clean, WaterKind::Salty, WaterKind::Dirty]
+                    .into_iter()
+                    .any(|mut w| w.take_drink(value) == Some(*effect))
+                {
+                    return Err(InvalidData);
+                }
+                drink
+            }
+            _ => return Err(InvalidData),
+        };
+        let start = active
+            .finish_frame()
+            .checked_sub(Life::use_frames(ticks))
+            .ok_or(InvalidData)?;
+        Ok(start)
+    }
+
+    pub fn equipment_ages(&self, tick: u64, life: &Life) -> Result<EquipmentAges, Reject> {
+        let age = |start| {
+            tick.checked_sub(start)
+                .and_then(|n| u32::try_from(n).ok())
+                .ok_or(Reject::InvalidData)
+        };
+        let mut ages = EquipmentAges::default();
+        // The hand remains occupied during the entire holster interval,
+        // even when death clears the use and draw clocks in the same tick.
+        if let Some(start) = self.selection.release_start() {
+            ages.release = Some(age(start)?);
+        }
+        if let Some(id) = self.held().filter(|_| life.alive()) {
+            if let Some(action) = &self.using {
+                let start = life
+                    .input_tick(tick, self.use_start(action)?)
+                    .ok_or(Reject::InvalidData)?;
+                ages.using = Some(age(start)?);
+            } else if self.clock.draw_start() != 0 {
+                // A clip has an exact duration in ticks. Readiness is
+                // quantized independently on the Life input clock.
+                let elapsed = tick
+                    .checked_sub(self.clock.draw_start())
+                    .ok_or(Reject::InvalidData)?;
+                if self
+                    .state
+                    .item(id)
+                    .and_then(|i| self.rules.get(i.kind)?.equip_ticks)
+                    .is_some_and(|duration| elapsed < u64::from(duration))
+                {
+                    ages.draw = Some(elapsed as u32);
+                }
+            }
+        }
+        Ok(ages)
+    }
+
     pub(crate) fn freeze(&self) -> Kit {
         Kit {
             items: self.view.state.items.clone(),
@@ -115,49 +209,7 @@ impl Actor {
             return Err(InvalidData);
         }
         if let Some(active) = &kit.using {
-            let item = self.view.state.item(active.id()).ok_or(InvalidData)?;
-            if item.kind != active.kind() || self.equipped_target() != Some(active.id()) {
-                return Err(InvalidData);
-            }
-            let action = self
-                .rules
-                .get(item.kind)
-                .and_then(|r| r.action)
-                .ok_or(InvalidData)?;
-            let ticks = match (action, active.completion()) {
-                (
-                    ItemAction::Consume {
-                        effect,
-                        reward,
-                        ticks,
-                    },
-                    Completion::Consume(a, b),
-                ) if (effect, reward) == (*a, *b) => ticks,
-                (ItemAction::Flask { transfer, .. }, Completion::Transfer) => transfer,
-                (ItemAction::Flask { drink, .. }, Completion::Drink(effect))
-                    if item.water == WaterKind::Empty =>
-                {
-                    let value = self
-                        .view
-                        .state
-                        .definition(item.kind)
-                        .and_then(|d| d.flask)
-                        .ok_or(InvalidData)?
-                        .clean_water;
-                    if ![WaterKind::Clean, WaterKind::Salty, WaterKind::Dirty]
-                        .into_iter()
-                        .any(|mut w| w.take_drink(value) == Some(*effect))
-                    {
-                        return Err(InvalidData);
-                    }
-                    drink
-                }
-                _ => return Err(InvalidData),
-            };
-            let start = active
-                .finish_frame()
-                .checked_sub(Life::use_frames(ticks))
-                .ok_or(InvalidData)?;
+            let start = self.use_start(active)?;
             if active.finish_frame() <= life.input_frame()
                 || !self.clock.allowed_at(life, tick, start)
                 || kit.changing

@@ -2,6 +2,7 @@
 //! degrees. Only the first-person projection consumes these samples.
 use glam::{Quat, Vec2, Vec3, Vec4};
 use native_engine::{FIXED_DT, PlayerStance, player::MotionState};
+use native_host::session_save::imported::SwayPhase;
 use std::f32::consts::{PI, TAU};
 
 #[derive(Default)]
@@ -17,6 +18,31 @@ pub(super) struct Sway {
 }
 
 impl Sway {
+    pub(super) fn phase(&self) -> SwayPhase {
+        SwayPhase {
+            step: self.step,
+            roll: self.roll,
+            lateral_tilt: self.lateral_tilt,
+            previous: self.previous.to_array(),
+            current: self.current.to_array(),
+            velocity: self.velocity.to_array(),
+        }
+    }
+
+    pub(super) fn resume(phase: &SwayPhase) -> Self {
+        Self {
+            step: phase.step,
+            roll: phase.roll,
+            lateral_tilt: phase.lateral_tilt,
+            previous: Vec4::from_array(phase.previous),
+            current: Vec4::from_array(phase.current),
+            velocity: Vec4::from_array(phase.velocity),
+            // Render-frequency mouse deflection must never replay on load.
+            look: None,
+            turn: Vec3::ZERO,
+        }
+    }
+
     /// One update per physics tick. Keep the phase across gait changes.
     pub fn record(&mut self, motion: &MotionState, wish: [f32; 2], yaw: f32) {
         let mut target = Vec4::ZERO;
@@ -102,6 +128,45 @@ mod tests {
             requested_moving: true,
             sprinting,
             grounded: true,
+        }
+    }
+
+    #[test]
+    fn interrupted_gait_and_landing_recover_exact_springs_without_mouse_impulses() {
+        let mut live = Sway::default();
+        for t in 1..=12 {
+            let mut m = moving(PlayerStance::Stand, true);
+            m.grounded = t >= 9;
+            live.record(&m, [0.6, -0.8], 0.1);
+        }
+        let mut paused = moving(PlayerStance::Stand, false);
+        paused.requested_moving = false;
+        for _ in 0..4 {
+            live.record(&paused, [0.; 2], 0.1);
+        }
+        let phase = live.phase();
+        live.turn(0., 0., 0.02);
+        live.turn(0.1, 0.2, 0.02);
+        assert_ne!(live.turn, Vec3::ZERO);
+        assert_eq!(live.phase(), phase);
+        let mut loaded = Sway::resume(&phase);
+        assert!(loaded.look.is_none());
+        assert_eq!(loaded.turn, Vec3::ZERO);
+        live.turn = Vec3::ZERO;
+        assert_eq!(loaded.sample(0.5), live.sample(0.5));
+        for turn in 0..60 {
+            let m = if turn < 5 {
+                paused
+            } else {
+                moving(PlayerStance::Crouch, false)
+            };
+            for s in [&mut live, &mut loaded] {
+                s.record(&m, [1., 0.], 0.1);
+            }
+            assert_eq!(loaded.phase(), live.phase());
+            for a in [0., 0.5, 1.] {
+                assert_eq!(loaded.sample(a), live.sample(a));
+            }
         }
     }
 

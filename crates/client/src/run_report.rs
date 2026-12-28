@@ -223,6 +223,7 @@ pub(super) struct RunOutcome<'a> {
     pub(super) cpu: CpuProfile,
     pub(super) player: Option<PlayerReport>,
     pub(super) scene: Option<&'a SceneCache>,
+    pub(super) scene_save: Option<crate::scene_slot::Pending>,
     pub(super) character_world: Option<serde_json::Value>,
 }
 
@@ -243,6 +244,7 @@ pub(super) fn finish(
         cpu,
         player,
         scene,
+        scene_save,
         character_world,
     } = outcome;
     let presentation = frame_times_ms.finish();
@@ -324,7 +326,13 @@ pub(super) fn finish(
     }
     if let Some(path) = &args.save {
         let mut writer = native_host::save::Writer::from_plan(plan);
-        writer.submit_local(path.clone(), world, avatar)?;
+        if args.scene.is_some() {
+            let pending = scene_save.ok_or("Missing completed scene save")?;
+            drop((world, avatar));
+            pending.submit(&mut writer, path.clone())?;
+        } else {
+            writer.submit_local(path.clone(), world, avatar)?;
+        }
         writer.finish()?;
     }
     println!("{json}");

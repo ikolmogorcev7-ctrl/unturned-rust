@@ -95,7 +95,8 @@ impl GroundMotion {
 // 0.25 seconds at 60 Hz. A unit split into 2^24 parts keeps every weight
 // and every partial sum exactly representable in f32, even after interruptions.
 const FADE_TICKS: u8 = 15;
-const UNIT: u32 = 1 << 24;
+use native_host::session_save::imported::BlendPhase;
+const UNIT: u32 = BlendPhase::UNIT;
 
 /// One start distribution and the target of the current simulation interval.
 /// The caller owns clip phase, missing-clip policy and the audio clock.
@@ -121,6 +122,34 @@ impl<const N: usize> GroundBlend<N> {
             duration: FADE_TICKS,
             remaining_at_tick_start: 0,
         }
+    }
+
+    pub(crate) fn phase(&self, slots: usize) -> BlendPhase {
+        debug_assert!(slots <= N);
+        let mut start = [0; 32];
+        start[..N].copy_from_slice(&self.start);
+        BlendPhase {
+            start,
+            slots: slots as u8,
+            target: self.target,
+            duration: self.duration,
+            remaining: self.remaining_at_tick_start,
+        }
+    }
+
+    pub(crate) fn resume_phase(
+        &mut self,
+        phase: &BlendPhase,
+        slots: usize,
+    ) -> Result<(), &'static str> {
+        if slots > N || slots != usize::from(phase.slots) || !phase.valid() {
+            return Err("Saved motion does not match the character cycles");
+        }
+        self.start.copy_from_slice(&phase.start[..N]);
+        self.target = phase.target;
+        self.duration = phase.duration;
+        self.remaining_at_tick_start = phase.remaining;
+        Ok(())
     }
 
     /// Call once per simulation tick. Unavailable modes leave the interval intact.

@@ -75,6 +75,29 @@ impl Inputs {
         }
     }
 
+    fn binding(&self) -> native_host::session_save::imported::Binding {
+        // Use the identities pinned before either process starts.
+        let identity =
+            |field: &str| serde_json::from_value::<[u8; 32]>(self.content[field].clone()).unwrap();
+        let inventory = &self
+            .pinned
+            .iter()
+            .find(|(flag, _, _)| *flag == "inventory-profile")
+            .unwrap()
+            .1;
+        let rules = read_bounded(
+            &inventory.with_file_name("rules.json"),
+            native_engine::inventory::actor::MAX_RULES_BYTES as u64,
+        )
+        .unwrap();
+        assert_eq!(<[u8; 32]>::from(Sha256::digest(&rules)), identity("rules"));
+        native_host::session_save::imported::Binding::new(
+            identity("scene"),
+            identity("inventory"),
+            rules,
+        )
+    }
+
     fn command(&self, slot: &Path, camera: &str, frames: u64, resume: bool) -> Command {
         let mut command = Command::new(env!("CARGO_BIN_EXE_native-client"));
         command
@@ -190,7 +213,9 @@ fn imported_scene_resumes_without_duplicating_items() {
                 .unwrap_or_else(|reason| panic!("{profile}/{saved} tick {tick}: {reason}"))
             };
 
-            let whole = run(&dir.join("whole.json"), false, HALF * 2, HALF * 2);
+            let binding = inputs.binding();
+            let whole_path = dir.join("whole.json");
+            let whole = run(&whole_path, false, HALF * 2, HALF * 2);
             let first = run(&slot, false, HALF, HALF);
             let before = read_bounded(&slot, SAVE_LIMIT).unwrap();
             let (code, out, err) = launch(dir, foreign.command(&slot, saved, HALF, true));
@@ -199,6 +224,20 @@ fn imported_scene_resumes_without_duplicating_items() {
             // Request the opposite camera to prove the saved view wins on load.
             let resumed = run(&slot, true, HALF, HALF * 2);
             let items = checks::compare(&whole, &first, &resumed).expect("continuous vs split");
+            for file in [&whole_path, &slot] {
+                let (seat, view) = binding
+                    .open(file)
+                    .expect("ordinary reader must accept the final slot");
+                assert_eq!(seat.world.tick, HALF * 2);
+                assert_eq!(view.third_person, saved == "right");
+            }
+            let mut invalid: Value =
+                serde_json::from_slice(&read_bounded(&slot, SAVE_LIMIT).unwrap()).unwrap();
+            invalid["sha256"] = json!("0".repeat(64));
+            let broken = dir.join("bad-digest.json");
+            std::fs::write(&broken, serde_json::to_vec(&invalid).unwrap()).unwrap();
+            let err = binding.open(&broken).err().expect("bad digest accepted");
+            assert!(err.to_string().contains("checksum mismatch"), "{err}");
             println!(
                 "{profile}/{saved}: 24 vs 12+12, {items} instances, requested {requested} on resume, foreign profile rejected"
             );

@@ -351,6 +351,25 @@ impl Dynamics {
             focus: self.focus,
         }
     }
+    /// Run once at startup, before a fresh session can be stepped. A
+    /// queued item must be checked too, even if it starts falling later.
+    pub(crate) fn enclosed_spawn(&self, world: DropWorld<'_>) -> bool {
+        self.pending
+            .iter()
+            .chain(&self.active)
+            .any(|m| m.fall.enclosed(m.shape, world))
+    }
+
+    /// A complete imported map is available offline. Streaming windows
+    /// and old host snapshots are not subject to this additional test.
+    pub(crate) fn supported_on_map(&self, world: DropWorld<'_>) -> bool {
+        !self.enclosed_spawn(world)
+            && self
+                .sleeping
+                .iter()
+                .all(|m| m.fall.can_rest(m.shape, world))
+    }
+
     pub(crate) fn resume(
         mut data: MotionSave,
         actor: &crate::inventory::actor::Actor,

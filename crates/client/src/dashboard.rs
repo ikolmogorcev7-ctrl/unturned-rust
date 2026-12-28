@@ -809,6 +809,9 @@ struct InspectSample {
 pub(crate) struct Dashboard {
     pub(crate) loot_seed: Option<u64>,
     pub(crate) geometry: Option<native_engine::simulation::geometry::MapData>,
+    // Retain already verified bytes for the slot only until startup binds
+    // them to the map. Legacy profiles have no independent gameplay rules.
+    slot_rules: Option<([u8; 32], Vec<u8>)>,
     active: Option<Box<(Panel, Font)>>,
     restore: bool,
     owns_overlay: bool,
@@ -897,6 +900,7 @@ impl Dashboard {
             return Err("Shared presentation requires independent rules".into());
         }
         let mut geometry = None;
+        let mut slot_rules = None;
         let actor = if let Some(pin) = rules_key {
             let bytes = read_input(
                 &path.with_file_name("rules.json"),
@@ -928,6 +932,9 @@ impl Dashboard {
                 return Err("Gameplay and presentation profiles disagree".into());
             }
             geometry = scenario.geometry;
+            if args.load.is_some() || args.save.is_some() {
+                slot_rules = Some((digest, bytes));
+            }
             actor
         } else {
             Actor::new(state, legacy_rules(&catalog, &BTreeMap::new())?)
@@ -1078,7 +1085,14 @@ impl Dashboard {
             }
         }
         if let Some(key) = ground {
-            let mut world = ground::Ground::load(path, &key, &mut panel, loot_seed)?;
+            let mode = if args.load.is_some() {
+                ground::GroundLoad::Resume
+            } else if args.save.is_some() {
+                ground::GroundLoad::Save
+            } else {
+                ground::GroundLoad::Local
+            };
+            let mut world = ground::Ground::bind(path, &key, &mut panel, loot_seed, mode)?;
             if let Some(index) = pages {
                 for (&id, meta) in index.entries.iter() {
                     let hull = world.shapes.get(&id).ok_or("Missing page shape")?;
@@ -1108,6 +1122,7 @@ impl Dashboard {
         }
         Ok(Self {
             geometry,
+            slot_rules,
             loot_seed,
             active: Some(Box::new((panel, font))),
             ..Self::default()
@@ -1212,7 +1227,7 @@ impl Dashboard {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
-pub(crate) use tests::local::{held_test_preview, load_with_menu};
+pub(crate) use tests::local::{held_test_preview, load_with_menu, profile_args};
 
 #[cfg(test)]
 mod art_reference {

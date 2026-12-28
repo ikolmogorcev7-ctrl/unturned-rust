@@ -1,5 +1,4 @@
 //! Adapt fixed-tick selection changes to optional character presentation.
-#[cfg(test)]
 mod resume;
 use super::*;
 use native_engine::inventory::equipment::Change;
@@ -137,7 +136,13 @@ impl Dashboard {
         if change == Change::Apply {
             let pickup = std::mem::take(&mut panel.pickup_gesture) && !panel.hands_busy();
             if let Some(view) = preview {
-                panel.install_loadout(view, tick, was_changing)?;
+                // Applying the same instance cancels its release in the
+                // actor. Its original draw clock and ready frame survive.
+                let returning = was_changing && old.is_some() && old == panel.held();
+                if returning {
+                    view.cancel_release();
+                }
+                panel.install_loadout(view, tick, was_changing && !returning)?;
                 if pickup {
                     view.pickup_gesture(tick)?;
                 }

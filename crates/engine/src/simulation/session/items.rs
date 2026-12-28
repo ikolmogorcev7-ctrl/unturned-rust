@@ -220,14 +220,14 @@ impl ItemSession {
         shape: impl Fn(DefinitionId) -> Option<Shape>,
         mut publish: impl FnMut(Item, Body),
     ) -> Result<(), Reject> {
-        self.reconcile(
-            &actor.state,
-            feet,
-            0.,
-            shape,
-            |p, delta, r| world.settle(p, delta, r),
-            |item, body, _| publish(item, body),
-        )?;
+        // Authored bodies have a fixed pose. Nothing, including the first
+        // callback, can escape if any of their start points are invalid.
+        if self.physics.enclosed_spawn(world) {
+            return Err(Reject::Occupied);
+        }
+        self.reconcile_in(&actor.state, feet, 0., world, shape, |item, body, _| {
+            publish(item, body)
+        })?;
         self.published = Some(actor.ground_revision());
         Ok(())
     }
@@ -318,6 +318,34 @@ impl ItemSession {
         publish: impl FnMut(&Body),
     ) -> usize {
         self.physics.step(sim, world, focus, publish)
+    }
+
+    fn reconcile_in(
+        &mut self,
+        state: &Inventory,
+        feet: Vec3,
+        yaw: f32,
+        world: DropWorld<'_>,
+        shape: impl Fn(DefinitionId) -> Option<Shape>,
+        publish: impl FnMut(Item, Body, bool),
+    ) -> Result<(), Reject> {
+        self.physics.reconcile_sources(
+            state,
+            |id| {
+                Some((
+                    feet,
+                    yaw,
+                    self.manual.contains(&id),
+                    state.gameplay_revision(),
+                ))
+            },
+            shape,
+            |a, b, r| world.settle(a, b, r),
+            Some(world),
+            publish,
+        )?;
+        self.manual.clear();
+        Ok(())
     }
 
     /// The fixed step advances old bodies first. New releases use the final

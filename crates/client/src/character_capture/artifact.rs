@@ -67,11 +67,19 @@ fn output_path(root: &Path, requested: &Path) -> Result<PathBuf> {
     }
 }
 
+fn output_root() -> Result<PathBuf> {
+    Ok(std::env::var_os("UNTURNED_AGENT_OUTPUTS")
+        .ok_or("Run character capture through tools/dev.ps1 -Gpu")?
+        .into())
+}
+
+pub(crate) fn capture_destination(path: &Path) -> Result<PathBuf> {
+    output_path(&output_root()?, path)
+}
+
 impl StagedPng {
     pub fn new(path: &Path) -> Result<Self> {
-        let root = std::env::var_os("UNTURNED_AGENT_OUTPUTS")
-            .ok_or("Run character capture through tools/dev.ps1 -Gpu")?;
-        Self::stage(Path::new(&root), path)
+        Self::stage(&output_root()?, path)
     }
 
     fn stage(root: &Path, path: &Path) -> Result<Self> {

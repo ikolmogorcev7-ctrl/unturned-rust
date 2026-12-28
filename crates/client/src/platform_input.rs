@@ -289,10 +289,13 @@ impl App {
                         if key == self.args.interact_key.key() {
                             self.interaction.key_at(pressed, event_time);
                         }
-                        let fixed_pose = self.gestures.constrained();
-                        if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
-                            self.gestures.queue(held_actions::Command::Cancel);
-                        }
+                        stance_event(
+                            &mut self.gestures,
+                            &mut self.stance_controls,
+                            key,
+                            pressed,
+                            event_time,
+                        );
                         if pressed {
                             let aim = &mut self.interaction_aim;
                             if let Some(side) = self.args.lean_keys.side(key) {
@@ -310,21 +313,6 @@ impl App {
                                 self.fail(event_loop, error);
                                 return;
                             }
-                        }
-                        let stance_key = match key {
-                            KeyCode::KeyX => Some(StanceKey::Crouch),
-                            KeyCode::KeyZ => Some(StanceKey::Prone),
-                            KeyCode::KeyO => Some(StanceKey::Combined),
-                            _ => None,
-                        };
-                        if pressed && fixed_pose && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
-                            self.stance_controls.adopt(if key == KeyCode::KeyX {
-                                PlayerStance::Crouch
-                            } else {
-                                PlayerStance::Prone
-                            });
-                        } else if let Some(key) = stance_key {
-                            self.stance_controls.key_event(key, pressed, event_time);
                         }
                     }
                     if pressed && key == KeyCode::Escape && !event.repeat && !is_synthetic {
@@ -347,6 +335,33 @@ impl App {
             }
             _ => {}
         }
+    }
+}
+
+/// Dispatch can end with Escape before the next simulation step. Neither
+/// this queued gesture nor its provisional stance is a committed tick yet.
+pub(super) fn stance_event(
+    gestures: &mut held_actions::HeldActions,
+    controls: &mut crate::StanceControls,
+    key: KeyCode,
+    pressed: bool,
+    at: Duration,
+) {
+    let stance = match key {
+        KeyCode::KeyX => StanceKey::Crouch,
+        KeyCode::KeyZ => StanceKey::Prone,
+        KeyCode::KeyO => StanceKey::Combined,
+        _ => return,
+    };
+    if pressed && gestures.constrained() && matches!(key, KeyCode::KeyX | KeyCode::KeyZ) {
+        gestures.queue(held_actions::Command::Cancel);
+        controls.adopt(if key == KeyCode::KeyX {
+            PlayerStance::Crouch
+        } else {
+            PlayerStance::Prone
+        });
+    } else {
+        controls.key_event(stance, pressed, at);
     }
 }
 

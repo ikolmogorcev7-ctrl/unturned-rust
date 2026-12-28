@@ -7,6 +7,7 @@ mod contact_probe;
 mod gestures;
 #[cfg(test)]
 mod held_probe;
+mod motion;
 use gestures::PoseControls;
 mod inputs;
 use super::{
@@ -256,7 +257,6 @@ impl Preview {
         }
         Ok(())
     }
-    #[cfg(test)]
     pub(crate) fn resume_pose(
         &mut self,
         gesture: Option<usize>,
@@ -274,6 +274,12 @@ impl Preview {
                 .resume(gesture, draw_age, release_age, action)?;
         }
         Ok(())
+    }
+
+    pub(crate) fn cancel_release(&mut self) {
+        if let Some(control) = &mut self.controls {
+            control.layer.cancel_release();
+        }
     }
 
     pub(crate) fn release_held(&mut self, tick: u64) {
@@ -658,7 +664,6 @@ impl Preview {
         Ok(())
     }
 
-    #[cfg(test)]
     pub(crate) fn restore_follow(
         &mut self,
         camera: Follow,
@@ -857,13 +862,20 @@ impl Preview {
         if self.light.is_some() || self.outfit.is_some() {
             self.mesh.update_normals()?;
         }
+        self.sample_held_parts()?;
+        if let Some(o) = &mut self.outfit {
+            o.gear.step_particles(&self.mesh, ticks, alpha)?;
+        }
+        Ok(())
+    }
+
+    fn sample_held_parts(&mut self) -> Result<()> {
         if let Some(o) = &mut self.outfit {
             let phase = self.mesh.overlay_phase().and_then(|(slot, time)| {
                 let owner = self.controls.as_ref()?.layer.action_owner(slot)?;
                 Some((owner, time))
             });
             o.gear.sample_parts(phase)?;
-            o.gear.step_particles(&self.mesh, ticks, alpha)?;
         }
         Ok(())
     }

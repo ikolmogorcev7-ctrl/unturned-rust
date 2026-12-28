@@ -156,11 +156,12 @@ pub use tick::{PlayerTick, TickOutcome};
 mod actions;
 pub mod clock;
 pub mod geometry;
+pub mod vision;
 pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands, InventoryPlayer};
 mod session;
 pub use session::{
-    BindingAck, Command, CompletedSeat, Events, PreparedSession, Scene, Session, SessionSave,
-    Snapshot,
+    BindingAck, Command, CommittedInput, CompletedSeat, Events, OfflineSeat, PreparedSession,
+    Scene, Session, SessionSave, Snapshot,
     items::{
         BodyUpdate, GridCommand, GroundTick, ItemCommand, ItemEvents, ItemSession, ItemView, Pickup,
     },

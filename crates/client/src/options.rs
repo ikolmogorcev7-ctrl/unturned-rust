@@ -42,7 +42,7 @@ use super::*;
         .args(["character_world_cache", "character_preview"])
         .requires_all(["frame_limit_or_live", "world_camera"])
         .conflicts_with_all(["headless", "ticks", "audio_bank_test", "audio_self_test",
-            "capture", "capture_at_frame", "report", "load", "save"]),
+            "capture", "capture_at_frame", "report"]),
     group = clap::ArgGroup::new("character_input")
         .args(["character_cpu_cache", "character_capture_cache"])
         .requires("character_frame_nodes")
@@ -238,7 +238,7 @@ pub(super) struct Args {
     #[arg(long, conflicts_with_all = ["headless", "ticks", "load", "save"])]
     pub(super) audio_self_test: bool,
     /// Load a separately imported native scene cache; original Steam files are never opened here.
-    #[arg(long, conflicts_with_all = ["load", "save", "headless"])]
+    #[arg(long, conflicts_with = "headless")]
     pub(super) scene: Option<PathBuf>,
     /// Run deterministic CPU simulation without opening a window or loading Vulkan.
     #[arg(long)]
@@ -320,10 +320,10 @@ pub(super) struct Args {
     /// Write a machine-readable run report to this file.
     #[arg(long)]
     pub(super) report: Option<PathBuf>,
-    /// Load this prototype's world JSON (does not read original game saves).
+    /// Load this prototype’s world or resume a saved scene with its matching inventory profile.
     #[arg(long)]
     pub(super) load: Option<PathBuf>,
-    /// Save this prototype's world JSON on successful exit.
+    /// Save the last completed tick on successful exit. Only a loaded slot may be replaced.
     #[arg(long)]
     pub(super) save: Option<PathBuf>,
 }
@@ -332,6 +332,17 @@ impl Args {
     pub(super) fn check_frame_bounds(&self) -> Result<(), clap::Error> {
         use clap::CommandFactory;
 
+        if (self.load.is_some() || self.save.is_some())
+            && (self.scene.is_some()
+                || self.character_world_cache.is_some()
+                || self.character_preview.is_some())
+            && (self.scene.is_none() || self.inventory_profile.is_none())
+        {
+            return Err(Self::command().error(
+                clap::error::ErrorKind::ArgumentConflict,
+                "imported saves require --scene and --inventory-profile with independent gameplay rules",
+            ));
+        }
         // clap checks the prerequisites and lower bounds on the options themselves.
         if let Some(limit) = self.frames {
             for (name, index) in [

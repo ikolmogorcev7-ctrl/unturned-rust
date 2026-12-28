@@ -175,6 +175,7 @@ impl Player {
         };
         phase
             && self.climbing_ladder.is_none_or(|i| i < ladder_count)
+            && self.valid_ladder_phase(ladder_count)
             && bounded(self.position)
             && self
                 .stance_rise_cooldown
@@ -183,7 +184,6 @@ impl Player {
                 .velocity
                 .iter()
                 .chain(&self.blocked_drive)
-                .chain(&self.pending_ladder_boost)
                 .all(|v| v.is_finite() && v.abs() <= TERMINAL_SPEED)
             && self
                 .climb_normal
@@ -193,6 +193,19 @@ impl Player {
                 bounded(e.origin) && e.forward.iter().all(|v| v.is_finite() && v.abs() <= 1.001)
             })
     }
+    /// PlayerMovement.cs 1116–1125. Only a climbing tick can leave the
+    /// small forward impulse for the very next ordinary movement step.
+    fn valid_ladder_phase(&self, ladder_count: usize) -> bool {
+        let [x, z] = self.pending_ladder_boost;
+        let idle = [x, z] == [0.; 2];
+        if !self.is_climbing() {
+            return idle && (ladder_count != 0 || self.ladder_exit.is_none());
+        }
+        !self.grounded
+            && self.ladder_exit.is_none()
+            && (idle || (x.hypot(z) - ladder::EXIT_FORWARD_BOOST).abs() <= 2. * f32::EPSILON)
+    }
+
     fn rise_cooldown_ticks() -> u32 {
         (f64::from(RISE_COOLDOWN_SECONDS) / f64::from(FIXED_DT)).round() as u32
     }
@@ -900,7 +913,7 @@ impl Player {
         Some(candidate)
     }
 
-    fn clear_of_solids(
+    pub(crate) fn clear_of_solids(
         &self,
         obstacles: &(impl crate::BoxSource + ?Sized),
         terrain: Option<&HeightField>,

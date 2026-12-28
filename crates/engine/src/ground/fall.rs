@@ -183,6 +183,94 @@ impl Fall {
         }
     }
 
+    /// The support point can be clear while the item, lifted 0.75 m
+    /// above it and rotated about its pivot, would be behind a second
+    /// surface. Test the actual pose and the lift, even for a thin shelf.
+    fn release_fits(&self, shape: Shape, feet: Vec3, world: DropWorld<'_>) -> bool {
+        let start = self.anchor.with_y(feet.y + 1.);
+        if self.enclosed(shape, world)
+            || (self.center.distance_squared(start) > 1e-10 && !world.visible(start, self.center))
+        {
+            return false;
+        }
+        let frame = Mat3::from_quat(self.turn * shape.orientation);
+        let mut contacts = world.contacts_with_floor(self.center, frame, shape.half, false);
+        !contacts
+            .all()
+            .iter()
+            .any(|c| c.normal.y <= 0. && c.depth > super::contact::SKIN)
+    }
+
+    /// Ownership has already changed. Reuse the same ID and orientation,
+    /// reducing only the horizontal distance to the releasing player.
+    pub(super) fn clear_release(&mut self, shape: Shape, feet: Vec3, world: DropWorld<'_>) {
+        // A blocked lift in settle() gives the feet themselves as the
+        // anchor. Disallow the usual lift above that same obstruction.
+        if self.anchor == feet && world.release_start(feet).is_none() {
+            self.release_inside_capsule(shape, feet);
+            return;
+        }
+        if self.release_fits(shape, feet, world) {
+            return;
+        }
+        let delta = (self.anchor - feet).with_y(0.);
+        for factor in [0.5, 0.] {
+            self.anchor = world.settle(feet, delta * factor, shape.half.max_element());
+            self.center = self.anchor + Vec3::Y * 0.75 + self.turn * (shape.center - shape.pivot);
+            self.constrain_horizontal(shape, true);
+            if self.release_fits(shape, feet, world) {
+                return;
+            }
+        }
+        self.release_inside_capsule(shape, feet);
+    }
+
+    fn release_inside_capsule(&mut self, shape: Shape, feet: Vec3) {
+        // Leave the sound at the release point, on the player's side.
+        self.anchor = feet;
+        self.center = feet + Vec3::Y * 0.4;
+        self.constrain_horizontal(shape, true);
+    }
+
+    /// Triangle faces are two-sided in the contact solver. A floor on
+    /// the wrong side of a solid's bottom face can produce a positive
+    /// normal too. Only reject full containment by one solid box, using
+    /// the exact bounds of the oriented shape without contact padding.
+    pub(super) fn enclosed(&self, shape: Shape, world: DropWorld<'_>) -> bool {
+        let extent = Mat3::from_quat(self.turn * shape.orientation).abs() * shape.half;
+        let lo = self.center - extent;
+        let hi = self.center + extent;
+        let center = self.center.as_dvec3().to_array();
+        world.boxes.view().query(center, center).any(|(_, b)| {
+            lo.cmpge(Vec3::from_array(b.min)).all() && hi.cmple(Vec3::from_array(b.max)).all()
+        })
+    }
+
+    /// A sleeping body has no future simulation step to correct an
+    /// impossible position. Use the same oriented contacts as the solver.
+    /// Allow a few contact skins for separation over the final substeps
+    /// and f32 resolution at map edges. Friction can also carry load.
+    pub(super) fn can_rest(&self, shape: Shape, world: DropWorld<'_>) -> bool {
+        if self.enclosed(shape, world) {
+            return false;
+        }
+        let frame = Mat3::from_quat(self.turn * shape.orientation);
+        let half = shape.half + Vec3::splat(4. * super::contact::SKIN);
+        let mut contacts = world.contacts_with_floor(self.center, frame, half, false);
+        let points = contacts.all();
+        // One vertical face cannot provide pressure by itself. Opposing
+        // contacts can supply it in a narrow gap, with friction carrying
+        // weight. Use a small angular tolerance for transformed normals.
+        points.iter().any(|point| {
+            let n = point.normal;
+            n.y > 1e-5
+                || (n.y + FRICTION * (1. - n.y * n.y).max(0.).sqrt() > 0.
+                    && points
+                        .iter()
+                        .any(|other| n.x * other.normal.x + n.z * other.normal.z < -1e-5))
+        })
+    }
+
     fn extent_y(&self, shape: Shape) -> f32 {
         (Mat3::from_quat(self.turn * shape.orientation).abs() * shape.half).y
     }

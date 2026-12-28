@@ -1,6 +1,7 @@
 //! Independent deterministic streams for local systems. The seed belongs to
 //! the caller. Spawning loot must not change the order of sounds.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Rng {
     state: u64,
 }

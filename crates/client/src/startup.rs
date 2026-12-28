@@ -6,8 +6,14 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     args.check_frame_bounds()
         .unwrap_or_else(|error| error.exit());
     let mut plan = native_host::outputs::Plan::default();
-    // Exclusive character captures use artifact::stage and publish with
-    // no replacement after validating the cache and the simple PNG name.
+    // The simple PNG name is relative to the agent output root, not to
+    // the current directory. Reserve its final path before opening a device.
+    if args.save.is_some()
+        && let Some(name) = &args.character_png
+    {
+        let png = character_capture::capture_destination(name)?;
+        plan.check(Some(&png), None, &[])?;
+    }
     for path in [&args.report, &args.capture] {
         plan.check(path.as_deref(), None, &[])?;
     }
@@ -135,12 +141,37 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let geometry = imported_scene.as_ref().map(physics_data);
     if dashboard
         .geometry
-        .take()
-        .is_some_and(|expected| Some(&expected) != geometry.as_ref())
+        .as_ref()
+        .is_some_and(|expected| Some(expected) != geometry.as_ref())
     {
         return Err("Gameplay and imported map geometry disagree".into());
     }
-    let map = geometry.map(|g| g.build()).transpose()?;
+    let binding = (imported_scene.is_some() && (args.save.is_some() || args.load.is_some()))
+        .then(|| dashboard.bind_slot(&gestures))
+        .transpose()?;
+    drop(dashboard.geometry.take());
+    let restored = binding
+        .as_ref()
+        .zip(args.load.as_deref())
+        .map(|(binding, path)| {
+            scene_slot::load(
+                binding,
+                path,
+                args.loot_seed,
+                &mut dashboard,
+                preview.as_mut(),
+            )
+        })
+        .transpose()?;
+    let resuming = restored.is_some();
+    let mut restored_vision = None;
+    let mut interaction_aim =
+        camera::third::Follow::new(args.player_view.unwrap_or(camera::third::Start::First));
+    let mut map = if resuming {
+        None
+    } else {
+        geometry.map(|g| g.build()).transpose()?
+    };
     let mut local = native_host::save::LocalPlayer {
         player: Player::spawn([0., 0., 10.]),
         desired: PlayerStance::Stand,
@@ -155,7 +186,13 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             -0.12
         },
     };
-    let mut world = if let Some(physical) = &map {
+    let mut world = if let Some(loaded) = restored {
+        local = loaded.player;
+        map = Some(loaded.map);
+        restored_vision = Some(loaded.vision);
+        interaction_aim = loaded.aim;
+        loaded.world
+    } else if let Some(physical) = &map {
         let mut world = World::demo(42, 0);
         world.obstacles = physical.boxes.clone();
         world
@@ -222,7 +259,11 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     let event_loop = EventLoop::new()?;
     let (player, terrain, triangle_scene, ladders) = if let Some(map) = map {
         (
-            Player::spawn_on_terrain(map.spawn, &map.terrain),
+            if resuming {
+                local.player
+            } else {
+                Player::spawn_on_terrain(map.spawn, &map.terrain)
+            },
             Some(map.terrain),
             Some(map.triangles),
             map.ladders,
@@ -291,11 +332,10 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
     }
     let pitch = local.pitch;
     let mut app = App {
-        interaction_aim: camera::third::Follow::new(
-            args.player_view.unwrap_or(camera::third::Start::First),
-        ),
+        interaction_aim,
+        committed_scene: None,
         health_feedback: Default::default(),
-        vision: vision::VisionInput::new(dashboard.loot_seed),
+        vision: restored_vision.unwrap_or_else(|| vision::VisionInput::new(dashboard.loot_seed)),
         args,
         world,
         simulator,
@@ -370,6 +410,8 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         triangle_scene,
         ladders,
     };
+    // Closing before the first tick must still have a consistent origin.
+    app.remember_scene_tick()?;
     event_loop.run_app(&mut app)?;
     if let Some(error) = app.error.take() {
         return Err(error.into());
@@ -406,6 +448,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             app.switches.report();
     }
     let player_report = app.player_report();
+    let scene_save = app.take_scene_save(binding)?;
     finish(
         &app.args,
         app.world,
@@ -428,6 +471,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
             input_overflows: app.inputs.overflows,
             player: Some(player_report),
             scene: app.imported_scene.as_ref(),
+            scene_save,
             character_world,
         },
     )

@@ -118,6 +118,9 @@ impl HeldActions {
     pub fn active_slot(&self) -> Option<usize> {
         self.active.map(|(i, _)| i)
     }
+    pub fn has_holds(&self) -> bool {
+        self.rules.iter().any(Option::is_some)
+    }
     pub fn matches(&self, entries: &[Definition]) -> bool {
         self.rules
             .iter()

@@ -1,6 +1,5 @@
 //! One animation timeline shared by the body and its first-person view.
 //! No input, UI, capture, mesh or renderer dependencies.
-#[cfg(test)]
 mod resume;
 use crate::gesture_clock::{GestureClock, GestureTime};
 use crate::{
@@ -57,7 +56,7 @@ struct Equipment {
     running: bool,
     hook: usize,
     release: Option<ClipStart>,
-    last_stride: Option<(u64, [f32; 2])>,
+    last_stride: Option<(ClipStart, [f32; 2])>,
 }
 impl Equipment {
     fn start_use(&mut self, slot: usize, since: ClipStart) {
@@ -215,9 +214,9 @@ impl PoseLayer {
             if !motion.sprinting {
                 e.last_stride = None;
             } else if motion.requested_moving {
-                e.last_stride = Some((ticks, wish));
+                e.last_stride = Some((ClipStart::at(ticks), wish));
             } else if let Some((last, direction)) = e.last_stride
-                && ticks.saturating_sub(last) <= 3
+                && last.elapsed(ticks) <= 3
             {
                 motion.requested_moving = true;
                 wish = direction;
@@ -337,6 +336,12 @@ impl PoseLayer {
         }
         e.start_use(slot, ClipStart::at(tick));
         true
+    }
+
+    pub(super) fn cancel_release(&mut self) {
+        if let Some(e) = &mut self.equipment {
+            e.release = None;
+        }
     }
 
     pub(super) fn releasing(&mut self, tick: u64) -> bool {

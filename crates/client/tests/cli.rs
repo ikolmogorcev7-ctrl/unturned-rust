@@ -550,3 +550,57 @@ fn blocked_sandbox_spawn_is_checked_only_when_creating_the_avatar() {
     w.finish().unwrap();
     assert_eq!(successful_report(load(&moved))["ticks"], 1);
 }
+
+#[test]
+fn character_png_and_imported_save_share_the_same_output_plan() {
+    let dir = tempfile::tempdir().unwrap();
+    let outputs = dir.path().join("assets");
+    std::fs::create_dir(&outputs).unwrap();
+    let hash = "0".repeat(64);
+    let probe = |name: &str| {
+        let run = client()
+            .current_dir(dir.path())
+            .env("UNTURNED_AGENT_OUTPUTS", &outputs)
+            .args([
+                "--scene",
+                "missing-scene.json",
+                "--character-preview",
+                "missing-preview.json",
+                "--character-preview-sha256",
+                &hash,
+                "--gesture-theme",
+                "missing-theme.json",
+                "--gesture-theme-sha256",
+                &hash,
+                "--inventory-profile",
+                "missing-inventory.json",
+                "--inventory-profile-sha256",
+                &hash,
+                "--player-view",
+                "first",
+                "--frames",
+                "1",
+                "--character-png",
+                "slot.png",
+                "--save",
+            ])
+            .arg(outputs.join(name))
+            .output()
+            .unwrap();
+        assert_eq!(
+            run.status.code(),
+            Some(1),
+            "{}",
+            String::from_utf8_lossy(&run.stderr)
+        );
+        assert!(run.stdout.is_empty());
+        assert_eq!(std::fs::read_dir(&outputs).unwrap().count(), 0);
+        String::from_utf8(run.stderr).unwrap()
+    };
+    let conflict = probe("slot.png");
+    assert!(conflict.contains("conflicting outputs"), "{conflict}");
+    #[cfg(windows)]
+    assert!(probe("SLOT.PNG").contains("conflicting outputs"));
+    let distinct = probe("slot.json");
+    assert!(!distinct.contains("conflicting outputs"), "{distinct}");
+}

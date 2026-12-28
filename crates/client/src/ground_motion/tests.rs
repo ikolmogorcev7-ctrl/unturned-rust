@@ -371,3 +371,37 @@ fn interrupted_entry_and_exit_keep_all_outgoing_weights() {
     }
     assert_eq!(last, [0., 1., 0., 0., 0., 0., 0., 0., 0.]);
 }
+
+#[test]
+fn restored_ground_and_hand_blends_retarget_at_the_same_fraction() {
+    fn check<const N: usize>() {
+        let mut live = GroundBlend::<N>::new(IdleStand);
+        for (tick, target) in [1, 1, 1, 2, 2, 4, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1]
+            .into_iter()
+            .enumerate()
+        {
+            live.retarget(target, 7);
+            let phase = live.phase(7);
+            let mut loaded = GroundBlend::<N>::new(IdleStand);
+            loaded.resume_phase(&phase, 7).unwrap();
+            for a in [0., 0.25, 0.5, 1.] {
+                assert_eq!(live.sample(a), loaded.sample(a), "{tick}");
+            }
+            assert!(loaded.resume_phase(&phase, 6).is_err());
+            let mut bad = phase;
+            bad.start[0] = u32::MAX;
+            assert!(loaded.resume_phase(&bad, 7).is_err());
+            let mut bad = phase;
+            bad.target = 7;
+            assert!(loaded.resume_phase(&bad, 7).is_err());
+            let mut bad = phase;
+            bad.remaining = 8;
+            assert!(loaded.resume_phase(&bad, 7).is_err());
+            let mut bad = phase;
+            bad.start[8] = 100;
+            assert!(loaded.resume_phase(&bad, 7).is_err());
+        }
+    }
+    check::<7>();
+    check::<32>();
+}

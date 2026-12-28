@@ -151,6 +151,21 @@ fn require_colliders(
     Ok(())
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum GroundLoad {
+    Local,
+    Save,
+    Resume,
+}
+
+impl GroundLoad {
+    // In a bound scene an omitted table means empty, exactly as it does
+    // on the host. A legacy launch may still source it from ground.json.
+    fn entries<T>(self, records: Option<&[T]>) -> Option<&[T]> {
+        records.or_else(|| (self != Self::Local).then_some(&[][..]))
+    }
+}
+
 pub(super) struct Ground {
     pub models: Option<GroundModels>,
     scene: String,
@@ -184,11 +199,12 @@ impl Ground {
         Ok(())
     }
 
-    pub fn load(
+    pub(super) fn bind(
         path: &std::path::Path,
         checksum: &str,
         panel: &mut Panel,
         seed: Option<u64>,
+        mode: GroundLoad,
     ) -> Result<Self> {
         let data = read_input(
             &path.with_file_name("ground.json"),
@@ -264,9 +280,13 @@ impl Ground {
         let mut bodies = ItemSession::default();
         let mut slots = HashMap::new();
         let rules = panel.actor.rules().clone();
-        if rules.waters().is_some_and(|w| w != map.waters) {
+        if mode
+            .entries(rules.waters())
+            .is_some_and(|w| w != map.waters)
+        {
             return Err("Mismatched gameplay water volumes".into());
         }
+        let expected = mode.entries(rules.spawns());
         let mut matched = 0;
         for spawn in map.spawns {
             let Some(shape) = shapes.get(&spawn.kind) else {
@@ -291,13 +311,15 @@ impl Ground {
                 fill_percent: spawn.fill_percent,
                 world_quality: panel.catalog[&spawn.kind].world_quality,
             };
-            if rules
-                .spawns()
-                .is_some_and(|s| s.get(matched) != Some(&spawn))
-            {
+            if expected.is_some_and(|s| s.get(matched) != Some(&spawn)) {
                 return Err("Mismatched physical spawn".into());
             }
             matched += 1;
+            // Keep validating the source table. Its authored instances are
+            // superseded by the slot, including items already picked up.
+            if mode == GroundLoad::Resume {
+                continue;
+            }
             let body = bodies
                 .place(&mut panel.actor.inventory, spawn, *shape, &mut rng)
                 .map_err(|why| format!("Invalid map body: {why:?}"))?;
@@ -305,7 +327,7 @@ impl Ground {
             slots.insert(id, render.len());
             render.push(instance(panel.catalog[&spawn.kind].ground_id(), &body));
         }
-        if rules.spawns().is_some_and(|s| s.len() != matched) {
+        if expected.is_some_and(|s| s.len() != matched) {
             return Err("Missing physical spawns".into());
         }
         let mut window = GroundWindow::default();
@@ -432,6 +454,47 @@ impl Dashboard {
         Ok(())
     }
 
+    pub(crate) fn bind_slot(
+        &mut self,
+        gestures: &native_engine::gestures::HeldActions,
+    ) -> Result<native_host::session_save::imported::Binding> {
+        if self.gesture_rules().is_none() && gestures.has_holds() {
+            return Err("Scene save requires matching gesture rules for held actions".into());
+        }
+        let (profile, rules) = self
+            .slot_rules
+            .take()
+            .ok_or("Scene save requires independent gameplay rules")?;
+        let ground = self
+            .ground()
+            .ok_or("Scene save requires a physical ground profile")?;
+        if self.geometry.is_none() {
+            return Err("Scene save requires a physical map in gameplay rules".into());
+        }
+        Ok(native_host::session_save::imported::Binding::new(
+            parse_generation(&ground.scene)?,
+            profile,
+            rules,
+        ))
+    }
+
+    /// Startup only. Transfer the validated actor and all physical bodies
+    /// together. A rebuild produces no pickup, drop or equipment event.
+    pub(crate) fn resume_items(
+        &mut self,
+        actor: native_engine::simulation::InventoryPlayer,
+        bodies: Option<ItemSession>,
+        seed: Option<u64>,
+    ) -> Result<()> {
+        let (panel, _) = self
+            .active
+            .as_deref_mut()
+            .ok_or("Missing saved inventory")?;
+        panel.install_items(actor, bodies.ok_or("Missing saved ground")?)?;
+        self.loot_seed = seed;
+        Ok(())
+    }
+
     pub fn take_models(&mut self) -> Option<GroundModels> {
         self.active.as_deref_mut()?.0.ground.as_mut()?.models.take()
     }
@@ -528,6 +591,27 @@ impl Dashboard {
 }
 
 impl Panel {
+    fn install_items(
+        &mut self,
+        actor: native_engine::simulation::InventoryPlayer,
+        bodies: ItemSession,
+    ) -> Result<()> {
+        let g = self.ground.as_mut().ok_or("Missing physical ground")?;
+        if g.bodies.initialized() || !bodies.initialized() {
+            return Err("Inconsistent scene startup".into());
+        }
+        g.bodies = bodies;
+        self.actor = actor;
+        g.rebuild_from_bodies(&self.actor.state, &self.catalog)?;
+        #[cfg(test)]
+        {
+            g.ground_revision = Some(self.actor.ground_revision());
+        }
+        self.layout.rebuild(&self.actor.state);
+        self.dirty = true;
+        Ok(())
+    }
+
     fn initialize_ground(
         &mut self,
         player: &native_engine::Player,
@@ -646,6 +730,17 @@ mod parity;
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_a_local_launch_inherits_missing_gameplay_tables() {
+        for mode in [GroundLoad::Save, GroundLoad::Resume] {
+            assert_eq!(mode.entries::<u8>(None), Some(&[][..]));
+            assert_eq!(mode.entries(Some(&[1, 2])), Some(&[1, 2][..]));
+        }
+        assert_eq!(GroundLoad::Local.entries::<u8>(None), None);
+        assert!(!native_engine::gestures::HeldActions::default().has_holds());
+        assert!(!native_engine::gestures::HeldActions::new(vec![None]).has_holds());
+    }
     #[test]
     fn local_ground_page_is_pinned_and_must_not_shadow_the_primary_page() {
         let panel = crate::dashboard::tests::panel();

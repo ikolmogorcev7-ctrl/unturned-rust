@@ -2,6 +2,46 @@
 use super::*;
 
 impl Preview {
+    /// Sample the actual skin and equipped mesh on both tracks at one base
+    /// cycle phase. Includes their joint transforms, not just clip numbers.
+    pub(crate) fn held_vertices(&mut self, tick: u64) -> [Vec<[f32; 3]>; 2] {
+        [false, true].map(|first| {
+            let hands = if first {
+                self.first_track.as_ref()
+            } else {
+                None
+            };
+            self.ground
+                .as_ref()
+                .unwrap()
+                .sample(&mut self.mesh, self.controls.as_ref(), hands, tick, 1.)
+                .unwrap();
+            self.sample_held_parts().unwrap();
+            let mut out = self.mesh.positions().unwrap().to_vec();
+            let gear = &self.outfit.as_ref().unwrap().gear;
+            assert!(gear.held_ready());
+            let start = out.len() + gear.hand_offset();
+            self.outfit
+                .as_ref()
+                .unwrap()
+                .gear
+                .sample(&self.mesh, first, &mut out)
+                .unwrap();
+            assert!(out[start..].iter().any(|v| *v != [0.; 3]));
+            out
+        })
+    }
+
+    pub(crate) fn arm_weight_at(&self, tick: u64) -> f32 {
+        self.controls
+            .as_ref()
+            .unwrap()
+            .layer
+            .arm_weight(tick, 1.)
+            .unwrap()
+            .1
+    }
+
     pub(crate) fn check_held_frame(&self, held: Option<(u32, u16)>) -> bool {
         let gear = &self.outfit.as_ref().unwrap().gear;
         assert_eq!(gear.active.held, held);

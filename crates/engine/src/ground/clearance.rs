@@ -5,7 +5,7 @@ use crate::{
     terrain::HeightField,
 };
 use glam::{DVec3, Vec3};
-const MARGIN: f64 = 0.002;
+pub(super) const MARGIN: f64 = 0.002;
 const MAX_CELLS: usize = 4096;
 
 pub fn sphere_distance(
