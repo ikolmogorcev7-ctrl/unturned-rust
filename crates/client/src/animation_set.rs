@@ -9,7 +9,7 @@ use std::path::Path;
 
 // Legacy inputs are limited to 68 KiB each. At most 32 base
 // contributions can remain active during interrupted crossfades.
-pub(crate) const MAX_CYCLES: usize = 32;
+pub(crate) const MAX_CYCLES: usize = native_host::session_save::imported::BlendPhase::CAPACITY;
 // Gestures, action bodies and optional first-person variants share this budget.
 // 78 unique consumable actions plus the previous 32 overlay slots.
 pub(crate) const MAX_OVERLAYS: usize = 112;

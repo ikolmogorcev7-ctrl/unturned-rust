@@ -218,16 +218,36 @@ impl ItemSession {
         feet: Vec3,
         world: DropWorld<'_>,
         shape: impl Fn(DefinitionId) -> Option<Shape>,
+        publish: impl FnMut(Item, Body),
+    ) -> Result<(), Reject> {
+        self.initialize_in(actor, feet, world, true, shape, publish)
+    }
+
+    /// A partially loaded region cannot disprove the existence of a
+    /// distant platform. Its local solids must still be respected.
+    pub(super) fn initialize_in(
+        &mut self,
+        actor: &Actor,
+        feet: Vec3,
+        world: DropWorld<'_>,
+        complete_map: bool,
+        shape: impl Fn(DefinitionId) -> Option<Shape>,
         mut publish: impl FnMut(Item, Body),
     ) -> Result<(), Reject> {
         // Authored bodies have a fixed pose. Nothing, including the first
         // callback, can escape if any of their start points are invalid.
-        if self.physics.enclosed_spawn(world) {
+        if self.physics.invalid_spawn(world, complete_map) {
             return Err(Reject::Occupied);
         }
-        self.reconcile_in(&actor.state, feet, 0., world, shape, |item, body, _| {
-            publish(item, body)
-        })?;
+        self.physics.reconcile_sources(
+            &actor.state,
+            |_| Some((feet, 0., false, actor.state.gameplay_revision())),
+            shape,
+            |a, b, r| world.initial_support(a, b, r),
+            Some(world),
+            |item, body, _| publish(item, body),
+        )?;
+        self.manual.clear();
         self.published = Some(actor.ground_revision());
         Ok(())
     }

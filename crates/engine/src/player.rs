@@ -913,6 +913,29 @@ impl Player {
         Some(candidate)
     }
 
+    /// Only complete maps can prove contact at the saved position. A
+    /// grounded tick never keeps a vertical velocity or a wall impulse.
+    /// On a ladder only the vertical, speed-limited drive is applied.
+    pub(crate) fn valid_in_scene(&self, world: crate::ground::DropWorld<'_>) -> bool {
+        if self.grounded
+            && (self.velocity[1] != 0.
+                || self.blocked_drive != [0.; 2]
+                || self.ladder_exit.is_some()
+                || !self.supported(world.boxes, world.terrain, world.triangles))
+        {
+            return false;
+        }
+        if self.is_climbing()
+            && (self.blocked_drive != [0.; 2]
+                || self.velocity[0] != 0.
+                || self.velocity[2] != 0.
+                || self.velocity[1].abs() > ladder::CLIMB_SPEED)
+        {
+            return false;
+        }
+        self.clear_of_solids(world.boxes, world.terrain, world.triangles)
+    }
+
     pub(crate) fn clear_of_solids(
         &self,
         obstacles: &(impl crate::BoxSource + ?Sized),

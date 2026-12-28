@@ -214,11 +214,7 @@ impl SessionSave {
                 terrain: Some(&map.terrain),
                 triangles: Some(&map.triangles),
             };
-            if !game
-                .player
-                .clear_of_solids(world.boxes, world.terrain, world.triangles)
-                || !game.loose.bodies.supported_on_map(world)
-            {
+            if !game.player.valid_in_scene(world) || !game.loose.bodies.supported_on_map(world) {
                 return Err(Reject::InvalidData);
             }
         }

@@ -126,7 +126,7 @@ impl<const N: usize> GroundBlend<N> {
 
     pub(crate) fn phase(&self, slots: usize) -> BlendPhase {
         debug_assert!(slots <= N);
-        let mut start = [0; 32];
+        let mut start = [0; BlendPhase::CAPACITY];
         start[..N].copy_from_slice(&self.start);
         BlendPhase {
             start,

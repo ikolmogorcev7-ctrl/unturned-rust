@@ -100,6 +100,7 @@ impl Loose {
         actor: &mut Actor,
         feet: Vec3,
         world: DropWorld<'_>,
+        complete_map: bool,
     ) -> Result<(), Reject> {
         let rules = &self.rules;
         let mut rng = crate::random::Rng::new(rules.loot_seed().unwrap_or_default());
@@ -112,10 +113,11 @@ impl Loose {
             self.bodies.place(actor, entry, shape, &mut rng)?;
         }
         if self.enabled {
-            self.bodies.initialize(
+            self.bodies.initialize_in(
                 actor,
                 feet,
                 world,
+                complete_map,
                 |id| actor.rules().get(id)?.ground?.shape().ok(),
                 |_, _| {},
             )?;

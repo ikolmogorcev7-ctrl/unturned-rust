@@ -213,6 +213,7 @@ impl PreparedSession {
             &mut game.actor.inventory,
             game.player.position.into(),
             initial,
+            region.is_none(),
         )?;
         Ok(game)
     }

@@ -1,6 +1,6 @@
 //! Rebase the equipped overlay once. No inventory or input state lives here.
 use super::*;
-use native_host::session_save::imported::{HeldPhase, SprintPhase, Stride};
+use native_host::session_save::imported::{HeldPhase, SprintPhase};
 
 impl PoseLayer {
     pub(crate) fn held_phase(&self, ticks: u64, id: u32) -> Option<HeldPhase> {
@@ -19,7 +19,7 @@ impl PoseLayer {
         });
         let stride = e.last_stride.and_then(|(start, direction)| {
             let age = start.elapsed(ticks);
-            (age < 3).then_some(Stride {
+            (age < u64::from(Stride::HOLD_TICKS)).then_some(Stride {
                 age: age as u8,
                 direction,
             })

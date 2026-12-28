@@ -17,7 +17,7 @@ pub struct MotionPhase {
 #[serde(deny_unknown_fields)]
 pub struct BlendPhase {
     pub slots: u8,
-    pub start: [u32; 32],
+    pub start: [u32; BlendPhase::CAPACITY],
     pub target: u8,
     pub duration: u8,
     pub remaining: u8,
@@ -58,6 +58,11 @@ pub struct Stride {
     pub direction: [f32; 2],
 }
 
+impl Stride {
+    /// Repeat only the visual stride for this many ticks after movement.
+    pub const HOLD_TICKS: u8 = 3;
+}
+
 impl HeldPhase {
     fn valid(&self, tick: u64, held: Option<u32>) -> bool {
         held == Some(self.id)
@@ -70,12 +75,17 @@ impl HeldPhase {
                 // sqrt(2) on one axis. Keep the unrounded vector for sway.
                 let [x, z] = s.direction;
                 let norm2 = x * x + z * z;
-                s.age < 3 && u64::from(s.age) <= tick && norm2 > 0. && norm2 <= 2.00001
+                s.age < Stride::HOLD_TICKS
+                    && u64::from(s.age) <= tick
+                    && norm2 > 0.
+                    && norm2 <= 2.00001
             })
     }
 }
 
 impl BlendPhase {
+    /// Fixed length of the v4 array. A wider set needs an explicit migration.
+    pub const CAPACITY: usize = 32;
     pub const UNIT: u32 = 1 << 24;
 
     pub fn valid(&self) -> bool {

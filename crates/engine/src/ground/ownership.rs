@@ -226,6 +226,17 @@ impl DropWorld<'_> {
         let Some(start) = self.release_start(feet) else {
             return feet;
         };
+        self.support_from(start, offset, radius)
+    }
+
+    /// Initial Nearby entries are already loose. An ITEM-only support
+    /// inside the standing capsule is allowed to hold them. There is no
+    /// hand travelling up from the body as there would be on a drop.
+    pub(crate) fn initial_support(self, feet: Vec3, offset: Vec3, radius: f32) -> Vec3 {
+        self.support_from(feet + Vec3::Y, offset, radius)
+    }
+
+    fn support_from(self, start: Vec3, offset: Vec3, radius: f32) -> Vec3 {
         let clearance = radius.clamp(0.1, 0.5);
         let mut above = start;
         if let Some(dir) = offset.try_normalize() {

@@ -85,7 +85,7 @@ impl DropWorld<'_> {
         let lo = center - extent;
         let hi = center + extent;
         let inverse = frame.transpose();
-        let mut face = |vertices: [[f32; 3]; 3]| {
+        let face = |vertices: [[f32; 3]; 3]| {
             let v = vertices.map(Vec3::from_array);
             let min = v[0].min(v[1]).min(v[2]);
             let max = v[0].max(v[1]).max(v[2]);
@@ -99,6 +99,25 @@ impl DropWorld<'_> {
                 &mut contacts,
             );
         };
+        self.visit_faces(lo, hi, flat, face);
+        contacts
+    }
+
+    /// Check the exact vertical path of a newly placed box. The centre
+    /// being off the field does not rule out a mesh or a supported edge.
+    pub(super) fn supports_fall(self, center: Vec3, frame: Mat3, half: Vec3) -> bool {
+        let extent = frame.abs() * half + Vec3::splat(SKIN * 2.);
+        let lo = (center - extent).with_y(-crate::POSITION_LIMITS[1]);
+        let mut supported = false;
+        self.visit_faces(lo, center + extent, false, |face| {
+            if !supported {
+                supported = landing::below(face, center, frame, half);
+            }
+        });
+        supported
+    }
+
+    fn visit_faces(self, lo: Vec3, hi: Vec3, flat: bool, mut face: impl FnMut([[f32; 3]; 3])) {
         // The same implicit y=0 plane used by Movement in a standalone world.
         if flat && lo.y <= 0. && hi.y >= 0. {
             let a = [lo.x - 1., 0., lo.z - 1.];
@@ -155,9 +174,10 @@ impl DropWorld<'_> {
                 }
             }
         }
-        contacts
     }
 }
+
+mod landing;
 
 fn intersect(v: [Vec3; 3], half: Vec3, frame: Mat3, out: &mut Contacts) {
     let edges = [v[1] - v[0], v[2] - v[1], v[0] - v[2]];

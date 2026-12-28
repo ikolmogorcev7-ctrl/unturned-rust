@@ -18,6 +18,7 @@ fn restored_capsule_must_fit_the_scene_before_publication() {
         let mut data = saved.clone();
         data["player"]["position"] = json!(position);
         data["player"]["stance"] = json!(stance);
+        data["player"]["grounded"] = json!(position[1] != 7.);
         let session = Image {
             schema: SCHEMA,
             content: binding.content,
@@ -30,6 +31,7 @@ fn restored_capsule_must_fit_the_scene_before_publication() {
     let stand = PlayerStance::Stand;
     assert!(check([0., 4., 0.], stand));
     assert!(check([0., 7., 0.], stand));
+    assert!(check([2., 8., 2.], stand));
     assert!(check([-2., 4., 2.], PlayerStance::Prone));
     let map = rules.geometry.as_ref().unwrap().clone().build().unwrap();
     let edge = native_engine::Player::spawn_on_terrain([4., 4., 0.], &map.terrain);
@@ -152,6 +154,46 @@ fn saved_ladder_impulse_must_belong_to_a_climb_and_fire_only_on_departure() {
         bad["player"][field] = v;
         assert!(verify(&binding, bad).is_err(), "{field}");
     }
+    reject_player_edits(
+        &binding,
+        &state,
+        [
+            ("velocity", json!([60., 0., 0.])),
+            ("velocity", json!([0., 60., 0.])),
+            ("velocity", json!([0., 0., -0.01])),
+            ("blocked_drive", json!([1., 0.])),
+        ],
+    );
+
+    // Descent, idle and a normal exit may legitimately leave distinct
+    // velocities. Start each path on the same real ladder tick.
+    for (cmd, vertical) in [
+        (
+            Command {
+                axes: [0, -1000],
+                ..Default::default()
+            },
+            Some(-native_engine::ladder::CLIMB_SPEED),
+        ),
+        (Command::default(), Some(0.)),
+        (
+            Command {
+                yaw: 18000,
+                ..Default::default()
+            },
+            None,
+        ),
+    ] {
+        let mut game = offline(&live).freeze().restore(&rules).unwrap();
+        game.step(&sim, 13, cmd, &Scene::default()).unwrap();
+        let probe = offline(&game);
+        assert_eq!(probe.player().is_climbing(), vertical.is_some());
+        if let Some(y) = vertical {
+            assert_eq!(probe.player().velocity, [0., y, 0.]);
+        }
+        let image = serde_json::to_value(probe.freeze()).unwrap();
+        assert!(verify(&binding, image).is_ok());
+    }
     let seat = verify(&binding, state).unwrap();
     let mut reader = CompletedSeat::offline(
         &seat.world,
@@ -173,4 +215,99 @@ fn saved_ladder_impulse_must_belong_to_a_climb_and_fire_only_on_departure() {
         assert!(verify(&binding, after).is_ok(), "tick {tick}");
     }
     assert!(!live.snapshot().climbing);
+}
+
+#[test]
+fn grounded_state_requires_actual_support_and_no_climb_or_vertical_impulse() {
+    let mut profile: serde_json::Value = serde_json::from_slice(&profile()).unwrap();
+    profile["geometry"]["triangle_colliders"] = json!([[[1., 5., 1.], [2., 5., 3.], [3., 5., 1.]]]);
+    profile["geometry"]["ladders"] = json!([{
+        "anchor":[0.,6.,-0.65],"center":[0.,6.,-0.65],"half_extents":[0.6,0.05,2.],
+        "axes":[[1.,0.,0.],[0.,0.,1.],[0.,1.,0.]]
+    }]);
+    let bytes = serde_json::to_vec(&profile).unwrap();
+    let rules = Scenario::load(&bytes).unwrap();
+    let game = Session::new(World::demo(42, 0), &rules).unwrap();
+    let binding = || Binding::new([1; 32], [2; 32], bytes.clone());
+    let saved = serde_json::to_value(offline(&game).freeze()).unwrap();
+    assert_eq!(saved["player"]["grounded"], true);
+    let mut supported = saved.clone();
+    supported["player"]["position"] = json!([2., 5., 2.]);
+    assert!(verify(&binding(), supported).is_ok());
+
+    reject_player_edits(
+        &binding(),
+        &saved,
+        [
+            ("velocity", json!([0., 60., 0.])),
+            ("position", json!([0., 7., 0.])),
+            ("blocked_drive", json!([1., 0.])),
+            (
+                "ladder_exit",
+                json!({"origin":[0.,4.,0.],"forward":[0.,-1.]}),
+            ),
+        ],
+    );
+}
+
+fn reject_player_edits<const N: usize>(
+    binding: &Binding,
+    saved: &serde_json::Value,
+    edits: [(&str, serde_json::Value); N],
+) {
+    let dir = tempfile::tempdir().unwrap();
+    for (i, (field, v)) in edits.into_iter().enumerate() {
+        let mut bad = saved.clone();
+        bad["player"][field] = v;
+        let path = dir.path().join(i.to_string());
+        assert!(verify(binding, bad.clone()).is_err(), "{field}");
+        let mut writer = Writer::default();
+        Binding {
+            content: binding.content,
+            rules: binding.rules.clone(),
+        }
+        .submit(
+            &mut writer,
+            path.clone(),
+            serde_json::from_value(bad).unwrap(),
+            controls(),
+        )
+        .unwrap();
+        assert!(writer.finish().is_err(), "{field}");
+        assert!(!path.exists());
+    }
+}
+
+#[test]
+fn overhead_contact_can_stop_a_climb_without_detaching_the_player() {
+    let mut p: serde_json::Value = serde_json::from_slice(&profile()).unwrap();
+    p["geometry"]["ladders"] = json!([{
+        "anchor":[0.,6.,-0.65],"center":[0.,6.,-0.65],"half_extents":[0.6,0.05,2.],
+        "axes":[[1.,0.,0.],[0.,0.,1.],[0.,1.,0.]]
+    }]);
+    let ceiling = 4. + native_engine::Player::spawn([0.; 3]).height() + 0.13;
+    p["geometry"]["box_colliders"] = json!([[[-1., ceiling, -1.], [1., ceiling + 0.1, 1.]]]);
+    let bytes = serde_json::to_vec(&p).unwrap();
+    let rules = Scenario::load(&bytes).unwrap();
+    let b = Binding::new([1; 32], [2; 32], bytes);
+    let mut game = Session::new(World::demo(42, 0), &rules).unwrap();
+    let sim = Simulator::new(1).unwrap();
+    for tick in 1..=12 {
+        game.step(
+            &sim,
+            tick,
+            Command {
+                axes: [0, 1000],
+                ..Default::default()
+            },
+            &Scene::default(),
+        )
+        .unwrap();
+        assert!(
+            verify(&b, serde_json::to_value(offline(&game).freeze()).unwrap()).is_ok(),
+            "tick {tick}"
+        );
+    }
+    assert!(game.snapshot().climbing);
+    assert_eq!(game.snapshot().velocity, [0.; 3]);
 }

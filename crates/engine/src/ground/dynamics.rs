@@ -353,17 +353,17 @@ impl Dynamics {
     }
     /// Run once at startup, before a fresh session can be stepped. A
     /// queued item must be checked too, even if it starts falling later.
-    pub(crate) fn enclosed_spawn(&self, world: DropWorld<'_>) -> bool {
-        self.pending
-            .iter()
-            .chain(&self.active)
-            .any(|m| m.fall.enclosed(m.shape, world))
+    pub(crate) fn invalid_spawn(&self, world: DropWorld<'_>, complete_map: bool) -> bool {
+        self.pending.iter().chain(&self.active).any(|m| {
+            m.fall.enclosed(m.shape, world)
+                || (complete_map && !m.fall.has_landing_surface(m.shape, world))
+        })
     }
 
     /// A complete imported map is available offline. Streaming windows
     /// and old host snapshots are not subject to this additional test.
     pub(crate) fn supported_on_map(&self, world: DropWorld<'_>) -> bool {
-        !self.enclosed_spawn(world)
+        !self.invalid_spawn(world, true)
             && self
                 .sleeping
                 .iter()

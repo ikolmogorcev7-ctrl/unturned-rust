@@ -246,6 +246,31 @@ impl Fall {
         })
     }
 
+    /// A new free fall must have somewhere to land. Accept contact at
+    /// the edge of the oriented shape, the existing narrow edge recovery,
+    /// and independent box or mesh platforms beyond the height field.
+    /// A moving body may still reach another surface horizontally.
+    pub(super) fn has_landing_surface(&self, shape: Shape, world: DropWorld<'_>) -> bool {
+        let Some(terrain) = world.terrain else {
+            return true;
+        };
+        if self.velocity.x != 0.
+            || self.velocity.z != 0.
+            || self.velocity.y > 0.
+            || (self.quiet == 0 && self.outside_release(terrain.bounds()))
+            || terrain
+                .height_at(self.center.x, self.center.z)
+                .is_some_and(|h| self.center.y >= h)
+        {
+            return true;
+        }
+        world.supports_fall(
+            self.center,
+            Mat3::from_quat(self.turn * shape.orientation),
+            shape.half,
+        )
+    }
+
     /// A sleeping body has no future simulation step to correct an
     /// impossible position. Use the same oriented contacts as the solver.
     /// Allow a few contact skins for separation over the final substeps

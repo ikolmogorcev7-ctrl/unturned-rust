@@ -7,6 +7,7 @@ use crate::{
     held_actions::{Change, HeldActions},
 };
 use native_engine::player::MotionState;
+use native_host::session_save::imported::Stride;
 
 #[derive(PartialEq)]
 enum Playback {
@@ -216,7 +217,7 @@ impl PoseLayer {
             } else if motion.requested_moving {
                 e.last_stride = Some((ClipStart::at(ticks), wish));
             } else if let Some((last, direction)) = e.last_stride
-                && last.elapsed(ticks) <= 3
+                && last.elapsed(ticks) <= u64::from(Stride::HOLD_TICKS)
             {
                 motion.requested_moving = true;
                 wish = direction;
