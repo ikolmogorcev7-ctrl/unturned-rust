@@ -135,15 +135,46 @@ fn through_input(tick: u64, command: Command) -> Input {
     input
 }
 
+fn state_matches(state: &Value, snapshot: &Snapshot) -> bool {
+    state.get("tick") == Some(&json!(snapshot.tick))
+        && state.get("revision") == Some(&json!(snapshot.revision))
+        && state.get("held") == Some(&json!(snapshot.held))
+        && state.get("using") == Some(&json!(snapshot.using))
+        && state.get("vitals") == Some(&json!(snapshot.vitals))
+        && state.pointer("/vitals/immunity").and_then(Value::as_u64)
+            == Some(u64::from(snapshot.vitals.immunity))
+}
+
 fn check_state(snapshot: &Snapshot) {
     let mut bytes = [0; DATAGRAM];
     let len = State::encode(snapshot, &mut bytes).unwrap();
     let data: Value = serde_json::from_slice(&bytes[..len]).unwrap();
     assert_eq!(data["version"], VERSION);
     let state = &data["snapshot"];
-    let expected = json!(snapshot);
-    for field in ["tick", "revision", "held", "using", "vitals"] {
-        assert_eq!(state.get(field), expected.get(field), "{field}");
+    assert!(state_matches(state, snapshot), "{state} vs {snapshot:?}");
+
+    // On completion "using" is null, and without a spare so is "held".
+    // Both keys must remain present even when their values are null.
+    if snapshot.tick == 29 || snapshot.tick == FINISH {
+        for (parent, key) in [
+            ("", "tick"),
+            ("", "revision"),
+            ("", "held"),
+            ("", "using"),
+            ("", "vitals"),
+            ("/vitals", "immunity"),
+        ] {
+            let mut changed = state.clone();
+            let object = changed
+                .pointer_mut(parent)
+                .unwrap()
+                .as_object_mut()
+                .unwrap();
+            let value = object.remove(key).unwrap();
+            assert!(!state_matches(&changed, snapshot), "missing {key}");
+            changed.pointer_mut(parent).unwrap()["renamed"] = value;
+            assert!(!state_matches(&changed, snapshot), "renamed {key}");
+        }
     }
 }
 
