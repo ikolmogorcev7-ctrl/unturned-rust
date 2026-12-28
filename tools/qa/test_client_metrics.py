@@ -37,6 +37,18 @@ def ledger():
     )
 
 
+def cpu_rows(n):
+    # First 30 ticks at 2 ms, then n at 1 ms. The full p99 reaches the
+    # warmup when its nearest-rank index is greater than n.
+    ticks = n + 30
+    full = summary(ticks, (n + 60) / ticks)
+    full.update(p50_ms=1, p95_ms=1, p99_ms=2 if (99 * ticks + 99) // 100 > n else 1,
+                max_ms=2)
+    post = summary(n, 1)
+    post.update(p95_ms=1, p99_ms=1, max_ms=1)
+    return dict(simulation_tick=full, simulation_tick_after_warmup=post)
+
+
 def report(n=1000):
     before = ledger()
     after = deepcopy(before)
@@ -49,8 +61,7 @@ def report(n=1000):
         cleanup_device_losses=0, input_overflows=0, capture=None,
         gpu_timing_requested=True, gpu_timing_active=True,
         gpu_timestamp_scope="render_commands_excluding_acquire_present_and_capture",
-        cpu=dict(simulation_tick=summary(n + 30, 9.5),
-                 simulation_tick_after_warmup=summary(n, 1.5)),
+        cpu=cpu_rows(n),
         presentation=summary(n, 4), gpu_render=summary(n, 2.5),
         p99_frame_ms=6, p99_gpu_ms=4.5, average_gpu_ms=2.5, scene_load_ms=123.25,
         process_memory=dict(working_set_bytes=4500, peak_working_set_bytes=5100,
@@ -70,7 +81,7 @@ class WindowReport(unittest.TestCase):
         original = deepcopy(data)
         self.assertEqual(client_metrics.extract(data), {
             "samples": {"ticks": 1000, "frames": 1000, "gpu": 1000},
-            "metrics": {"tick_mean_ms": 1.5, "tick_p99_ms": 3.5,
+            "metrics": {"tick_mean_ms": 1, "tick_p99_ms": 1,
                         "gpu_mean_ms": 2.5, "gpu_p99_ms": 4.5,
                         "frame_p99_ms": 6, "load_ms": 123.25,
                         "peak_working_set_bytes": 5100, "device_local_peak_bytes": 340},
@@ -114,7 +125,7 @@ class WindowReport(unittest.TestCase):
                                ("dropped", False), ("approximate_percentiles", True),
                                ("approximate_percentiles", 0), ("mean_ms", 100),
                                ("p50_ms", 0), ("p95_ms", 0.1), ("p99_ms", 0.5),
-                               ("max_ms", 1), ("max_ms", float("inf"))):
+                               ("max_ms", 0.9), ("max_ms", float("inf"))):
                 with self.subTest(row=name, field=key, value=value):
                     data = report(65_536)
                     row = data["cpu"] if name == "simulation_tick_after_warmup" else data
@@ -138,6 +149,7 @@ class WindowReport(unittest.TestCase):
     def test_mean_respects_exact_ranks_and_allows_rare_slow_frames(self):
         def series(n, mean, maximum):
             data = report(n)
+            data["cpu"]["simulation_tick"] = {"count": n + 30}
             data["cpu"]["simulation_tick_after_warmup"].update(
                 p50_ms=1, p95_ms=1, p99_ms=1, max_ms=maximum, mean_ms=mean)
             return data
@@ -171,16 +183,58 @@ class WindowReport(unittest.TestCase):
     def test_counters_independent_of_full_cpu_timings_and_private_commit(self):
         data = report(65_536)
         full = data["cpu"]["simulation_tick"]
-        full.update(mean_ms=0.1, p50_ms=1, p95_ms=1, p99_ms=1, max_ms=1)
+        self.assertEqual(full["count"], 65_566)
+        self.assertTrue(full["approximate_percentiles"])
         data["process_memory"].update(private_commit_bytes=None, peak_private_commit_bytes=None)
         result = client_metrics.extract(data)
-        self.assertEqual(result["metrics"]["tick_mean_ms"], 1.5)
+        self.assertEqual(result["metrics"]["tick_mean_ms"], 1)
         self.assertEqual(result["metrics"]["peak_working_set_bytes"], 5100)
         full["mean_ms"] = True
         self.invalid(data, "cpu.simulation_tick.mean_ms")
         data = report()
         data["process_memory"]["peak_private_commit_bytes"] = False
         self.invalid(data, "process_memory.peak_private_commit_bytes")
+
+    def test_cpu_measurements_use_the_same_elapsed_values(self):
+        data = report()
+        full = data["cpu"]["simulation_tick"]
+        after = data["cpu"]["simulation_tick_after_warmup"]
+        self.assertEqual((full["mean_ms"], full["max_ms"], full["p99_ms"]), (1060 / 1030, 2, 2))
+        self.assertEqual((after["mean_ms"], after["max_ms"]), (1, 1))
+        # The whole prefix must fit within 30 * max_ms. Each row on its
+        # own has plausible ranks, including the original bad test pair.
+        for total in (999, 1061):
+            full["mean_ms"] = total / 1030
+            self.invalid(data, "cpu.simulation_tick.mean_ms")
+        full["mean_ms"] = 1060 / 1030
+        after["max_ms"] = 3
+        self.invalid(data, "cpu.simulation_tick_after_warmup.max_ms")
+        data["cpu"] = dict(simulation_tick=summary(1030, 9.5),
+                           simulation_tick_after_warmup=summary(1000, 1.5))
+        self.invalid(data, "cpu.simulation_tick.mean_ms")
+
+    def test_cpu_totals_allow_roundoff_at_both_limits(self):
+        for n in (1000, 65_536):
+            data = report(n)
+            full = data["cpu"]["simulation_tick"]
+            full["mean_ms"] *= 1 + 1e-14
+            client_metrics.extract(data)
+            # Zero-duration warmup. The same maximum occurs after warmup.
+            full.update(mean_ms=n / (n + 30) * (1 - 1e-14), max_ms=1, p99_ms=1)
+            client_metrics.extract(data)
+            full["mean_ms"] *= 1 - 1e-6
+            self.invalid(data, "cpu.simulation_tick.mean_ms")
+
+    def test_counter_only_full_row_or_complete_timings(self):
+        data = report()
+        data["cpu"]["simulation_tick"] = {"count": 1030}
+        self.assertEqual(client_metrics.extract(data)["samples"]["ticks"], 1000)
+        data["cpu"]["simulation_tick"]["count"] -= 1
+        self.invalid(data, "cpu.simulation_tick.count")
+        for missing in ("max_ms", "mean_ms"):
+            data = report()
+            del data["cpu"]["simulation_tick"][missing]
+            self.invalid(data, "cpu.simulation_tick." + missing)
 
     def test_incomplete_legacy_reports(self):
         for field in ("scene_load_ms", "cpu.simulation_tick_after_warmup",

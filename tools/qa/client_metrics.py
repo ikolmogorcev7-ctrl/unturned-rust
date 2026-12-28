@@ -90,6 +90,8 @@ def check_mean(row, name, count):
 def summary(value, name, count, *, full=False):
     row = record(value, name)
     uint(row.get("count"), f"{name}.count", count, count)
+    if full and row.keys() == {"count"}:
+        return
     uint(row.get("dropped"), f"{name}.dropped", high=0)
     approx = flag(row.get("approximate_percentiles"), f"{name}.approximate_percentiles")
     require(not approx or (full and count > EXACT), f"{name}.approximate_percentiles",
@@ -111,6 +113,26 @@ def summary(value, name, count, *, full=False):
         require(mean <= last * (1 + count * sys.float_info.epsilon),
                 f"{name}.mean_ms", "mean exceeds maximum")
     return mean, row["p99_ms"]
+
+
+def cpu_timings(cpu, ticks, count):
+    full = cpu.get("simulation_tick")
+    after = cpu.get("simulation_tick_after_warmup")
+    timings = summary(full, "cpu.simulation_tick", ticks, full=True)
+    measured = summary(after, "cpu.simulation_tick_after_warmup", count)
+    if timings is not None:
+        # The same elapsed value contributes to both accumulators after
+        # warmup. Normalize by the full maximum before multiplying by counts.
+        maximum = full["max_ms"]
+        require(after["max_ms"] <= maximum, "cpu.simulation_tick_after_warmup.max_ms",
+                "exceeds cpu.simulation_tick.max_ms")
+        total = ticks * (full["mean_ms"] / maximum)
+        tail = count * (after["mean_ms"] / maximum)
+        tolerance = (ticks * total + count * tail) * sys.float_info.epsilon
+        require(-tolerance <= total - tail <= WARMUP + tolerance,
+                "cpu.simulation_tick.mean_ms",
+                "difference from cpu.simulation_tick_after_warmup is impossible for warmup")
+    return measured
 
 
 def usage(value, path, released):
@@ -225,9 +247,7 @@ def extract(report):
     for field in ("measured_frames", "gpu_measured_frames"):
         uint(report.get(field), field, count, count)
     cpu = record(report.get("cpu"), "cpu")
-    summary(cpu.get("simulation_tick"), "cpu.simulation_tick", ticks, full=True)
-    tick_mean, tick_p99 = summary(cpu.get("simulation_tick_after_warmup"),
-                                  "cpu.simulation_tick_after_warmup", count)
+    tick_mean, tick_p99 = cpu_timings(cpu, ticks, count)
     gpu_mean, gpu_p99 = summary(report.get("gpu_render"), "gpu_render", count)
     _, frame_p99 = summary(report.get("presentation"), "presentation", count)
     for field, expected in (("p99_frame_ms", frame_p99), ("average_gpu_ms", gpu_mean),
