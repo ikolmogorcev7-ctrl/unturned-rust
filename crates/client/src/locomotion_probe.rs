@@ -29,7 +29,7 @@ impl StanceProbe {
 pub(super) fn axis(tick: u64, moving: bool, leg: Option<std::num::NonZeroU64>) -> f32 {
     if !moving {
         0.
-    } else if leg.is_some_and(|span| !(tick / span.get()).is_multiple_of(2)) {
+    } else if leg.is_some_and(|span| !(tick / span).is_multiple_of(2)) {
         -1.
     } else {
         1.
