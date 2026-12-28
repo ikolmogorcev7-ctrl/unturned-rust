@@ -213,6 +213,22 @@ class WindowReport(unittest.TestCase):
                            simulation_tick_after_warmup=summary(1000, 1.5))
         self.invalid(data, "cpu.simulation_tick.mean_ms")
 
+    def test_warmup_must_contain_the_peak_if_absent_afterwards(self):
+        for n in (1000, 65_536):
+            with self.subTest(n=n):
+                data = report(n)
+                full = data["cpu"]["simulation_tick"]
+                full["mean_ms"] = (n + 1) / (n + 30)
+                self.invalid(data, "cpu.simulation_tick.mean_ms")
+
+                # A single 2 ms tick and 29 zero ticks during warmup.
+                full.update(p99_ms=1, mean_ms=(n + 2) / (n + 30))
+                client_metrics.extract(data)
+                full["mean_ms"] *= 1 - 1e-14
+                client_metrics.extract(data)
+                full["mean_ms"] *= 1 - 1e-6
+                self.invalid(data, "cpu.simulation_tick.mean_ms")
+
     def test_cpu_totals_allow_roundoff_at_both_limits(self):
         for n in (1000, 65_536):
             data = report(n)

@@ -129,7 +129,9 @@ def cpu_timings(cpu, ticks, count):
         total = ticks * (full["mean_ms"] / maximum)
         tail = count * (after["mean_ms"] / maximum)
         tolerance = (ticks * total + count * tail) * sys.float_info.epsilon
-        require(-tolerance <= total - tail <= WARMUP + tolerance,
+        # A peak absent from the tail must occur in the warmup at least once.
+        minimum = 1 if after["max_ms"] < maximum else 0
+        require(minimum - tolerance <= total - tail <= WARMUP + tolerance,
                 "cpu.simulation_tick.mean_ms",
                 "difference from cpu.simulation_tick_after_warmup is impossible for warmup")
     return measured
