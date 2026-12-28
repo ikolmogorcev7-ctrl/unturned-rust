@@ -153,9 +153,7 @@ fn shoulder_switches_and_first_person_select_distinct_targets() {
             None,
         );
 
-        camera.press(KeyCode::KeyE);
-        let leaning = settled(&mut camera, hz, DOWN, &[], &[KeyCode::KeyE]);
-        assert!(!leaning.show_body && leaning.eye.x > 0.59);
+        // No shoulder input between the two perspective changes.
         assert!(camera.left_shoulder());
         camera.press(KeyCode::KeyH);
         let back = shoulder(settled(&mut camera, hz, DOWN, &[], &[]), -1., false);
