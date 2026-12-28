@@ -286,6 +286,10 @@ pub(super) struct Args {
     /// Script normal walking instead of holding sprint in a character preview.
     #[arg(long, hide = true, requires_all = ["player_smoke", "character_preview"])]
     pub(super) smoke_walk: bool,
+    /// Walk back and forth along the view axis with no jump.
+    #[arg(long, hide = true, requires_all = ["smoke_walk", "smoke_move_ticks", "scene"],
+        conflicts_with_all = ["stance_smoke", "realtime_player_smoke", "catalog_smoke", "switch_smoke"])]
+    pub(super) smoke_shuttle_ticks: Option<std::num::NonZeroU64>,
     /// Internal probe: lower at tick 30, attempt standing at 120..150 and after traversal.
     #[arg(long, hide = true, requires = "player_smoke")]
     pub(super) stance_smoke: Option<StanceProbe>,

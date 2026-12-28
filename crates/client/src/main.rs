@@ -134,6 +134,7 @@ struct App {
     dashboard: dashboard::Dashboard,
     player_ticks: u64,
     horizontal_distance: f32,
+    travel: locomotion_probe::Travel,
     maximum_foot_height: f32,
     jumps_started: u64,
     climb_ticks: u64,

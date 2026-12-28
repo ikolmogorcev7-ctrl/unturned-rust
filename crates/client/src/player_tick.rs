@@ -60,9 +60,18 @@ impl App {
             let mut input = TurnInput::from_axes(
                 self.yaw,
                 self.pitch,
-                [0., if scripted_moving { 1. } else { 0. }],
+                [
+                    0.,
+                    locomotion_probe::axis(
+                        self.player_ticks,
+                        scripted_moving,
+                        self.args.smoke_shuttle_ticks,
+                    ),
+                ],
                 !self.args.smoke_walk,
-                self.args.stance_smoke.is_none() && self.player_ticks == 30,
+                self.args.stance_smoke.is_none()
+                    && self.args.smoke_shuttle_ticks.is_none()
+                    && self.player_ticks == 30,
             );
             // The sandbox traversal probe follows a fixed world-space route.
             if scripted_moving && self.imported_scene.is_none() {
@@ -167,9 +176,19 @@ impl App {
                 .maximum_horizontal_stall_ticks
                 .max(self.horizontal_stall_run);
         }
-        self.horizontal_distance += ((player.position[0] - previous[0]).powi(2)
+        let distance = ((player.position[0] - previous[0]).powi(2)
             + (player.position[2] - previous[2]).powi(2))
         .sqrt();
+        self.horizontal_distance += distance;
+        if self.args.player_smoke {
+            self.travel.record(
+                tick,
+                input,
+                controls.ladder.view_forward,
+                distance,
+                outcome.jumped,
+            );
+        }
         self.maximum_foot_height = self.maximum_foot_height.max(player.position[1]);
         let climbing = player.is_climbing();
         self.dashboard.present_bodies()?;

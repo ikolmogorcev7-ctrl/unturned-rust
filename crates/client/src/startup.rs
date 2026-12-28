@@ -403,6 +403,7 @@ pub(super) fn run() -> Result<(), Box<dyn Error>> {
         dashboard,
         player_ticks: 0,
         horizontal_distance: 0.,
+        travel: Default::default(),
         maximum_foot_height: 0.,
         jumps_started: 0,
         climb_ticks: 0,

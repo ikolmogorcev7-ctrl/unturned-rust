@@ -14,6 +14,8 @@ pub(super) struct PlayerReport {
     grounded: bool,
     camera_position: [f32; 3],
     horizontal_distance: f32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    scripted_travel: Option<super::locomotion_probe::Travel>,
     maximum_foot_height: f32,
     jumps_started: u64,
     ticks: u64,
@@ -54,6 +56,7 @@ impl App {
             grounded: self.player.grounded,
             camera_position: self.eye().to_array(),
             horizontal_distance: self.horizontal_distance,
+            scripted_travel: self.args.player_smoke.then_some(self.travel),
             maximum_foot_height: self.maximum_foot_height,
             jumps_started: self.jumps_started,
             ticks: self.player_ticks,

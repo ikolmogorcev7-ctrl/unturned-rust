@@ -6,6 +6,8 @@ param(
     [int]$Jobs = 2,
     [switch]$Gpu,
     [switch]$EnvironmentProbe,
+    [string[]]$PerformanceArgs,
+    [string]$PythonPath = 'python',
     [string]$VulkanLayerPath,
     [string]$VulkanIcdPath,
     [Parameter(Position = 0, ValueFromRemainingArguments = $true)]
@@ -66,6 +68,16 @@ if ($detected.Count -ne 1) {
 $agentId = $detected[0]
 if ($Agent -ne 'Auto' -and $Agent.ToUpperInvariant().Replace('AGENT', '') -ne $agentId) {
     throw "Requested $Agent, but $checkout belongs to Agent$agentId. No Cargo command was started."
+}
+
+
+if ($PerformanceArgs) {
+    if ($agentId -ne '1' -or $EnvironmentProbe -or $CargoArgs) {
+        throw 'Performance runs require Agent 1 and cannot be combined with Cargo or an environment probe.'
+    }
+    if ($PerformanceArgs[0] -eq 'pair' -and -not $Gpu) {
+        throw 'Pass -Gpu for paired measurements so another graphics workload cannot run concurrently.'
+    }
 }
 
 if ($VulkanLayerPath) {
@@ -154,7 +166,11 @@ try {
     }
     Push-Location -LiteralPath $checkout
     try {
-        & cargo @command
+        if ($PerformanceArgs) {
+            & $PythonPath -B tools/qa/measure.py @PerformanceArgs
+        } else {
+            & cargo @command
+        }
         $cargoExitCode = $LASTEXITCODE
     } finally {
         Pop-Location
