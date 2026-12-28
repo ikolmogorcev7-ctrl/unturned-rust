@@ -797,6 +797,7 @@ mod aim;
 mod buttons;
 mod carried;
 mod completed;
+mod consumables;
 mod controls;
 
 /// Stop at the simulation boundary, before any preview, sound or Nearby pass.
