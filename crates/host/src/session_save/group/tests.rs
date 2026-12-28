@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::fs;
 
 mod allocation;
+mod loss;
 
 fn ids() -> [PlayerId; 2] {
     [500, 101].map(|i| PlayerId::new(i).unwrap())

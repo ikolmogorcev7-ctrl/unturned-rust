@@ -8,7 +8,7 @@ use native_engine::{
 };
 use winit::keyboard::KeyCode::{Digit3, Tab};
 
-fn gameplay(view: CompletedSeat<'_>) -> serde_json::Value {
+pub(super) fn gameplay(view: CompletedSeat<'_>) -> serde_json::Value {
     let mut snapshot = serde_json::to_value(view.freeze()).unwrap();
     // Only the sending host has acknowledgements and a retransmission queue.
     for field in ["cursor", "recent", "changed_id", "ack"] {

@@ -9,7 +9,9 @@ pub(crate) struct GroupIssuance<'a> {
     // Transfers preserve it. New IDs must be producible by gameplay.
     initial: BTreeMap<ItemId, DefinitionId>,
     first_created: ItemId,
+    pristine: bool,
     products: BTreeSet<DefinitionId>,
+    can_combine: bool,
     next: ItemId,
     count: usize,
     remaining: usize,
@@ -59,16 +61,19 @@ impl Rules {
     }
 }
 
+mod loss;
+use loss::OutputCount;
+
 impl GroupIssuance<'_> {
     pub(crate) fn issued(&self, id: ItemId) -> bool {
         id != 0 && id < self.next && (id >= self.first_created || self.initial.contains_key(&id))
     }
 
-    fn accepts(&self, item: Item) -> bool {
+    fn account(&mut self, item: Item) -> bool {
         if item.id >= self.first_created {
             item.id < self.next && self.products.contains(&item.kind)
         } else {
-            self.initial.get(&item.id) == Some(&item.kind)
+            self.initial.remove(&item.id) == Some(item.kind)
         }
     }
 
@@ -77,16 +82,32 @@ impl GroupIssuance<'_> {
     /// A returned container has no action. Thus for N items and R possible
     /// container returns, next_id + 2*N + R cannot increase. Subtract the
     /// first cursor before doing arithmetic to allow sparse IDs near u32::MAX.
-    pub(crate) fn fits(self, items: impl Iterator<Item = Item>) -> bool {
+    pub(crate) fn fits(mut self, items: impl Iterator<Item = Item>) -> bool {
         let mut remaining = self.remaining;
+        let issued = (self.next - self.first_created) as usize;
+        let mut present = 0;
+        let mut last_present = false;
+        let mut outputs = BTreeMap::<DefinitionId, OutputCount>::new();
         for (i, item) in items.enumerate() {
             let cost = 2 + usize::from(self.rules.returned_item(item.kind).is_some());
-            if i >= self.count || remaining < cost || !self.accepts(item) {
+            if i >= self.count || remaining < cost || !self.account(item) {
                 return false;
             }
             remaining -= cost;
+            if item.id >= self.first_created {
+                present += 1;
+                last_present |= item.id == self.next - 1;
+                outputs.entry(item.kind).or_default().present += 1;
+            }
         }
-        true
+        // Only a missing initial item can have supplied the first new ID.
+        if self.initial.is_empty() {
+            return issued == 0;
+        }
+        if self.pristine || present > issued {
+            return false;
+        }
+        self.valid_losses(issued, present, last_present, outputs)
     }
 }
 
@@ -146,20 +167,22 @@ impl Scenario {
         let remaining = (2 * count + returns)
             .checked_sub((next - floor) as usize)
             .ok_or(Reject::InvalidData)?;
-        let products = if next > floor {
+        let (products, can_combine) = if next > floor {
             let (products, can_combine) = self.rules.issuable_products(initial.values().copied());
             if !can_combine && (next - floor) as usize > returns {
                 return Err(Reject::InvalidData);
             }
-            products
+            (products, can_combine)
         } else {
-            BTreeSet::new()
+            (BTreeSet::new(), false)
         };
         Ok(GroupIssuance {
             rules: &self.rules,
             initial,
             first_created: floor,
+            pristine: tick == 0,
             products,
+            can_combine,
             next,
             count,
             remaining,

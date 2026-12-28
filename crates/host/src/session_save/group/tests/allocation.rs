@@ -245,6 +245,7 @@ fn crafting_cannot_issue_an_unrelated_usable_definition() {
     fs::write(&b_path, &more).unwrap();
     let extended = Binding::new(&more).unwrap();
     let mut invalid = vec![];
+    let mut material_loss = vec![];
     let sim = Simulator::new(1).unwrap();
     // While held, a non-usable substitute can already fail the hand check.
     // Once stowed, neither candidate is excluded by a selection constraint.
@@ -278,6 +279,20 @@ fn crafting_cannot_issue_an_unrelated_usable_definition() {
                 kit["in_hand"],
                 if tick == 1 { json!(7) } else { Value::Null }
             );
+            // The one issued result pays for exactly two units. Neither
+            // player's spare inputs can vanish, even after adding a type.
+            for removed in [1, 2] {
+                let mut missing = session.clone();
+                let items = missing["state"]["game"]["kit"]["items"]
+                    .as_array_mut()
+                    .unwrap();
+                assert_eq!(items[0]["id"], 1);
+                items.drain(..removed);
+                let (read, write) = probe_image(binding, missing);
+                if read.is_ok() || write {
+                    material_loss.push((after, tick, removed, read.is_ok(), write));
+                }
+            }
             for kind in [10, 12] {
                 let mut edited = session.clone();
                 edited["state"]["guests"][1]["kit"]["items"][0]["kind"] = json!(kind);
@@ -288,6 +303,10 @@ fn crafting_cannot_issue_an_unrelated_usable_definition() {
             }
         }
     }
+    assert!(
+        material_loss.is_empty(),
+        "excess material gone (extension, tick, removed, read, write) {material_loss:?}"
+    );
     assert!(
         invalid.is_empty(),
         "substitution accepted (after, tick, kind, read, write) {invalid:?}"
@@ -348,6 +367,12 @@ fn two_spent_items_issue_only_the_returned_type_on_the_shared_ground() {
 
 #[test]
 fn successive_recipes_and_a_container_survive_real_group_restarts() {
+    for returns in [true, false] {
+        check_chain(returns);
+    }
+}
+
+fn check_chain(returns: bool) {
     let mut p: Value = serde_json::from_slice(&rules()).unwrap();
     let ground = p["catalog"][0]["ground"].clone();
     p["catalog"] = json!([
@@ -357,6 +382,12 @@ fn successive_recipes_and_a_container_survive_real_group_restarts() {
         "action":{"consume":{"ticks":24,"effect":{"virus":7},"reward":{"item":13}}}},
         {"definition":{"id":13,"size":[1,1]},"usable":false,"ground":ground}
     ]);
+    if !returns {
+        p["catalog"][2]["action"]["consume"]
+            .as_object_mut()
+            .unwrap()
+            .remove("reward");
+    }
     p["items"] = (0..4)
         .map(|x| {
             json!({
@@ -405,10 +436,21 @@ fn successive_recipes_and_a_container_survive_real_group_restarts() {
             let expected: &[(u64, u64)] = match tick {
                 1 => &[(9, 11), (10, 11)],
                 2 | 29 => &[(11, 12)],
-                _ => &[(12, 13)],
+                _ if returns => &[(12, 13)],
+                _ => &[],
             };
             assert_eq!(observed, expected, "at {tick}");
             assert_eq!(kit["using"].is_object(), tick == 29);
+            if tick == 72 && returns {
+                let mut missing = image["session"].clone();
+                missing["state"]["guests"][0]["kit"]["items"] = json!([]);
+                let (opened, published) = probe_image(&b, missing);
+                assert!(
+                    opened.is_err() && !published,
+                    "last container absent: read={}, write={published}",
+                    opened.is_ok()
+                );
+            }
             group = b.open(&path).unwrap();
         }
         assert_eq!(

@@ -153,19 +153,9 @@ fn host_command(tick: u64, id: ItemId) -> Command {
     }
 }
 
-// Same delivery-only exclusions as completed::gameplay.
-fn gameplay(seat: CompletedSeat<'_>) -> serde_json::Value {
-    let mut state = serde_json::to_value(seat.freeze()).unwrap();
-    let fields = state.as_object_mut().unwrap();
-    for field in ["cursor", "recent", "changed_id", "ack"] {
-        fields.remove(field).unwrap();
-    }
-    state
-}
-
 fn compare_saves(local: CompletedSeat<'_>, host: CompletedSeat<'_>, tick: u64) {
-    let mut left = gameplay(local);
-    let mut right = gameplay(host);
+    let mut left = super::completed::gameplay(local);
+    let mut right = super::completed::gameplay(host);
     if tick == 16 {
         // Both mouse edges have arrived locally. The host still has the
         // one-tick pulse. Check each level explicitly and compare the rest.
