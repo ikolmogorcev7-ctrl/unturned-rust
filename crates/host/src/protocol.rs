@@ -15,13 +15,20 @@ pub struct Input {
 }
 
 impl Input {
+    // Diagnostic v1/v2 packets encode levels or pulses only. Physical
+    // action edges belong to a separately negotiated input mode.
+    fn valid(&self) -> bool {
+        matches!(self.version, 1 | VERSION)
+            && self.tick != 0
+            && self.command.valid()
+            && self.command.presses.is_none()
+    }
     pub fn decode(bytes: &[u8]) -> Option<Self> {
         if bytes.len() > DATAGRAM {
             return None;
         }
         let input: Self = serde_json::from_slice(bytes).ok()?;
-        (matches!(input.version, 1 | VERSION) && input.tick != 0 && input.command.valid())
-            .then_some(input)
+        input.valid().then_some(input)
     }
 }
 
@@ -65,10 +72,7 @@ impl Inbox {
             self.1.late += 1;
             return false;
         }
-        if input.tick - now > WINDOW as u64
-            || !matches!(input.version, 1 | VERSION)
-            || !input.command.valid()
-        {
+        if input.tick - now > WINDOW as u64 || !input.valid() {
             self.1.rejected += 1;
             return false;
         }
@@ -138,6 +142,42 @@ mod tests {
         assert!(!q.take(5).jump);
         assert!(!q.push(u64::MAX, p));
     }
+    #[test]
+    fn diagnostic_packets_cannot_silently_opt_in_to_new_button_semantics() {
+        for version in [1, VERSION] {
+            let input = Input {
+                version,
+                tick: 1,
+                command: Command {
+                    presses: Some(native_engine::simulation::Presses {
+                        primary: true,
+                        hand: Some(1),
+                        ..Default::default()
+                    }),
+                    ..Default::default()
+                },
+            };
+            assert!(input.command.valid());
+            assert!(Input::decode(&serde_json::to_vec(&input).unwrap()).is_none());
+            let mut queue = Inbox::default();
+            assert!(!queue.push(0, input));
+            assert_eq!(queue.1.rejected, 1);
+            let old = Input {
+                version,
+                tick: 1,
+                command: Command {
+                    primary: true,
+                    ..Default::default()
+                },
+            };
+            let bytes = serde_json::to_vec(&old).unwrap();
+            assert!(!String::from_utf8_lossy(&bytes).contains("presses"));
+            assert!(queue.push(0, Input::decode(&bytes).unwrap()));
+            assert_eq!(queue.take(1), old.command);
+            assert_eq!(queue.take(2), Command::default());
+        }
+    }
+
     #[test]
     fn only_a_single_non_privileged_inventory_intent_can_be_sent() {
         let wire = |edit: &str| {

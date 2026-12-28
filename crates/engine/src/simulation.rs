@@ -177,9 +177,9 @@ pub use actions::{ActionEvents, ActionStart, GestureEvent, GestureEvents, Hands,
 mod session;
 pub use session::{
     BindingAck, Command, CommittedInput, CompletedSeat, Events, OfflineSeat, PreparedSession,
-    Scene, Session, SessionSave, Snapshot,
+    Presses, Scene, Session, SessionSave, Snapshot,
     items::{
         BodyUpdate, GridCommand, GroundTick, ItemCommand, ItemEvents, ItemSession, ItemView, Pickup,
     },
-    roster::{MAX_PLAYERS, PlayerId, PreparedRoster, Roster, RosterSave},
+    roster::{MAX_PLAYERS, MissingInput, PlayerId, PreparedRoster, Roster, RosterSave},
 };

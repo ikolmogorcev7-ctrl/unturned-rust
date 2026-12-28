@@ -163,6 +163,13 @@ fn compare_saves(local: CompletedSeat<'_>, host: CompletedSeat<'_>, tick: u64) {
         assert_eq!(held(&mut left), Some(json!(false)));
         assert_eq!(held(&mut right), Some(json!(true)));
     }
+    if (16..20).contains(&tick) {
+        // The level-only diagnostic command cannot record a Stop between
+        // samples. Check this one additional difference through frame 4.
+        assert_eq!(left["buttons"].get("stops"), Some(&json!([true, false])));
+        assert!(right["buttons"].get("stops").is_none());
+        right["buttons"]["stops"] = json!([true, false]);
+    }
     assert_eq!(left, right, "completed state at tick {tick}");
 }
 
@@ -233,6 +240,7 @@ fn exercise(id: ItemId, kind: DefinitionId, immunity: u8, replacement: Option<It
     let mut vision = crate::vision::VisionInput::new(Some(7));
     let mut panel = granted_panel(&rules, &player);
     let mut host = granted_host(&rules);
+    let mut exact = granted_host(&rules);
     assert_eq!(panel.state, host.actor().state);
     let initial = panel.state.clone();
     let chosen = initial.item(id).unwrap();
@@ -283,6 +291,22 @@ fn exercise(id: ItemId, kind: DefinitionId, immunity: u8, replacement: Option<It
         let remote = host
             .step(&simulator, tick, host_command(tick, id), &Scene::default())
             .unwrap();
+        let command = Command {
+            primary: false,
+            presses: Some(native_engine::simulation::Presses {
+                hand: exact.actor().held(),
+                primary: tick == 16,
+                primary_released: tick == 16,
+                ..Default::default()
+            }),
+            ..host_command(tick, id)
+        };
+        let result = exact
+            .step(&simulator, tick, command, &Scene::default())
+            .unwrap();
+        assert_eq!(result.equipment, remote.equipment);
+        assert_eq!(result.started, remote.started);
+        assert_eq!(result.outcome, remote.outcome);
         assert_eq!(local.equipment, remote.equipment, "equipment {tick}");
         assert_eq!(local.action.started, remote.started, "start {tick}");
         assert_eq!(local.action.outcome, remote.outcome, "outcome {tick}");
@@ -300,6 +324,11 @@ fn exercise(id: ItemId, kind: DefinitionId, immunity: u8, replacement: Option<It
         }
 
         let seat = panel.completed(&world, &player, &life, &gestures).unwrap();
+        assert_eq!(
+            super::completed::gameplay(seat),
+            super::completed::gameplay(exact.completed()),
+            "both button edges at tick {tick}"
+        );
         compare_saves(seat, host.completed(), tick);
         for side in [seat, host.completed()] {
             check_state(side, tick, &initial, chosen, immunity, replacement);
@@ -309,6 +338,7 @@ fn exercise(id: ItemId, kind: DefinitionId, immunity: u8, replacement: Option<It
         assert_eq!(host.snapshot().vitals, life.vitals(), "vitals {tick}");
         if tick == 29 || tick == FINISH {
             let saved = serde_json::to_vec(&seat.freeze()).unwrap();
+            assert_eq!(saved, serde_json::to_vec(&exact.freeze()).unwrap());
             assert_eq!(
                 saved,
                 serde_json::to_vec(&host.freeze()).unwrap(),

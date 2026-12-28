@@ -135,6 +135,14 @@ fn check_completed(present: bool) {
             }
             _ => {}
         }
+        if !cmd.respawn {
+            cmd.presses = Some(native_engine::simulation::Presses {
+                hand: host.actor().held(),
+                primary: tick == 55,
+                primary_released: tick == 56,
+                ..Default::default()
+            });
+        }
         let actions = panel.turn_actions(&life, cmd.respawn);
         panel.commit_item_input(tick, actions.active(), &player, sight);
         if matches!(tick, 1 | 8) {
@@ -517,9 +525,15 @@ fn committed_buttons_include_expired_vision_before_release_and_reload() {
         p.present_bodies().unwrap();
         let started = step.hands.unwrap().action.started;
         if let Some(reader) = resumed.as_mut() {
-            let event = reader
-                .step(&sim, tick, Command::default(), &Scene::default())
-                .unwrap();
+            let input = Command {
+                presses: Some(native_engine::simulation::Presses {
+                    hand: reader.actor().held(),
+                    primary_released: tick == 64,
+                    ..Default::default()
+                }),
+                ..Command::default()
+            };
+            let event = reader.step(&sim, tick, input, &Scene::default()).unwrap();
             assert_eq!(
                 gameplay(p.completed(&world, &player, &life, &gestures).unwrap()),
                 gameplay(reader.completed()),

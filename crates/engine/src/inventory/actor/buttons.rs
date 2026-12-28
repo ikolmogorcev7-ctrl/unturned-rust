@@ -16,13 +16,33 @@ pub struct Buttons {
     secondary_pending: Option<ItemId>,
     primary_latched: bool,
     secondary_latched: bool,
+    // At an equipment frame, Start is processed before Stop, for each
+    // button. A release must survive both a new press and a save/load.
+    #[serde(default, skip_serializing_if = "Self::no_stops")]
+    stops: [bool; 2],
     // Down edges belong to this tick only. Unlike a pending action they
     // are not yet accepted and never cross a save boundary.
     #[serde(skip)]
     pressed: [Option<ItemId>; 2],
+    // Only the level/pulse command for this step uses the historical
+    // hold sampling rule. Never carry the input format into a checkpoint.
+    #[serde(skip)]
+    levels_only: bool,
 }
 
 impl Buttons {
+    fn no_stops(stops: &[bool; 2]) -> bool {
+        *stops == [false; 2]
+    }
+    pub(crate) fn release(&mut self, primary: bool, secondary: bool) {
+        self.stops[0] |= primary;
+        self.stops[1] |= secondary;
+    }
+    fn finish_stops(&mut self) {
+        self.primary_latched &= !self.stops[0];
+        self.secondary_latched &= !self.stops[1];
+        self.stops = [false; 2];
+    }
     /// Early v3 writers sampled before consumption and kept clicks across
     /// holstering. Discard only inputs whose old target has gone away.
     /// All remaining IDs must pass the normal readiness check in valid_at.
@@ -56,6 +76,8 @@ impl Buttons {
                         .is_some_and(|duration| actor.clock.matches_draw(tick, life, duration)))
         });
         draw_matches
+            && (!self.primary_latched || self.held || self.stops[0])
+            && (!self.secondary_latched || self.secondary_held || self.stops[1])
             && actor.clock.valid_at(tick, life, super::rules::MAX_TICKS)
             && [self.pending, self.secondary_pending]
                 .into_iter()
@@ -72,6 +94,7 @@ impl Buttons {
         }
     }
     pub(super) fn on_equip(&mut self) {
+        self.stops = [false; 2];
         self.pressed = [None; 2];
         self.pending = None;
         self.secondary_pending = None;
@@ -83,6 +106,7 @@ impl Buttons {
         self.pressed = [None; 2];
         if self.held != self.secondary_held {
             std::mem::swap(&mut self.held, &mut self.secondary_held);
+            self.stops = [false; 2];
             self.primary_latched = false;
             self.secondary_latched = false;
             self.pending = None;
@@ -94,16 +118,40 @@ impl Buttons {
     /// Opening a cursor gates further gameplay input. It cannot revoke
     /// a press that arrived in gameplay before the cursor opened.
     pub fn release_latches(&mut self) {
-        self.primary_latched = false;
-        self.secondary_latched = false;
+        self.release(self.held, self.secondary_held);
     }
 
     pub fn sample(&mut self, target: Option<ItemId>, life: &Life) {
         self.capture(self.held, self.secondary_held, target, life);
     }
-    /// Sample after slot changes, then again if the equipment clock just
-    /// became ready. A fresh press already attempted on this frame cannot
-    /// reserve another attempt. A continuing hold may do so.
+    /// The v1/v2 diagnostic driver and its recorded commands historically
+    /// reserved a retry on each native step. Keep that behavior scoped to
+    /// these inputs, including when a run crosses a replay boundary.
+    pub(crate) fn diagnostic_levels(
+        &mut self,
+        primary: bool,
+        secondary: bool,
+        hand: Option<ItemId>,
+    ) {
+        self.finish_stops();
+        self.levels_only = true;
+        self.levels(primary, secondary, hand);
+    }
+
+    /// Short presses survive release until the next sample. A live hold
+    /// is sampled at the 80 ms boundary only. It cannot reserve a retry
+    /// before the player lets go or opens a menu between these samples.
+    pub(crate) fn begin_tick(&mut self, target: Option<ItemId>, life: &Life, enabled: bool) {
+        self.sample_tick(
+            target,
+            life,
+            enabled && (self.levels_only || life.equipment_due()),
+            [false; 2],
+        );
+    }
+
+    /// A fresh press can also arrive right as the draw becomes ready.
+    /// An edge already attempted on this frame cannot reserve a retry.
     pub(crate) fn sample_tick(
         &mut self,
         target: Option<ItemId>,
@@ -136,8 +184,8 @@ impl Buttons {
         }
     }
 
-    /// Update both physical levels together. Releases rearm the button, but
-    /// must not erase a short, already accepted click on the same instance.
+    /// Keep a queued click and the release separate. The legacy command
+    /// had no stop flags and rearmed immediately on a low level.
     pub(crate) fn levels(&mut self, primary: bool, secondary: bool, hand: Option<ItemId>) {
         if hand.is_some() {
             if primary && !self.held {
@@ -147,10 +195,14 @@ impl Buttons {
                 self.pressed[1] = hand;
             }
         }
+        if self.levels_only {
+            self.primary_latched &= primary;
+            self.secondary_latched &= secondary;
+        } else {
+            self.release(self.held && !primary, self.secondary_held && !secondary);
+        }
         self.held = primary;
         self.secondary_held = secondary;
-        self.primary_latched &= primary;
-        self.secondary_latched &= secondary;
     }
 
     /// Keep a sub-tick click on the item actually in the hand, even while
@@ -181,6 +233,20 @@ impl Buttons {
     pub fn cancel(&mut self) {
         *self = Self::default();
     }
+    pub(crate) fn held_levels(&self) -> [bool; 2] {
+        [self.held, self.secondary_held]
+    }
+    /// The new window has a new physical input device state. Keep only
+    /// actions already queued on a ready instance. Resuming a server
+    /// checkpoint instead continues the same equipment sample.
+    pub(crate) fn reopen_window(&mut self) {
+        *self = Self {
+            pending: self.pending,
+            secondary_pending: self.secondary_pending,
+            ..Self::default()
+        };
+    }
+
     pub fn idle(&self) -> bool {
         !self.held
             && !self.secondary_held
@@ -242,14 +308,22 @@ impl Buttons {
                     _ => {}
                 }
             }
+            // The first sample with a now-ready item is a fresh press,
+            // even if the physical key went down during the draw. A hold
+            // that already missed on a ready item must wait for next time.
+            let just_ready = !actor.equip_complete && actor.clock.ready(life);
             self.sample_tick(
                 actor.ready_target(life),
                 life,
-                input_enabled,
+                input_enabled && (self.levels_only || just_ready),
                 [primary, secondary],
             );
+            // Commit Stop last. Otherwise a blocked press received on this
+            // exact tick could slip through the draw-readiness sample above.
+            self.finish_stops();
         }
         self.pressed = [None; 2];
+        self.levels_only = false;
         let outcome = actor.advance(life);
         Events {
             started: idle && actor.using.is_some(),

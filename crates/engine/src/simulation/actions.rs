@@ -60,12 +60,8 @@ impl Hands<'_> {
     /// Resolve held buttons after inventory commands and before the life
     /// clock advances. Opening a menu only gates new input.
     pub(super) fn begin_tick(&mut self, life: &Life) {
-        self.buttons.sample_tick(
-            self.actor.ready_target(life),
-            life,
-            self.input_enabled,
-            [false; 2],
-        );
+        self.buttons
+            .begin_tick(self.actor.ready_target(life), life, self.input_enabled);
     }
 
     pub fn step(

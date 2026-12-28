@@ -127,6 +127,15 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
                 p.actor.buttons.cancel();
             }
         }
+        // The old diagnostic pulse does not distinguish an early release
+        // from a held retry. Use physical edges for the menu boundary.
+        if case == HoldThenOpen {
+            cmd.presses = Some(native_engine::simulation::Presses {
+                hand: p.actor.held(),
+                secondary: gameplay_press,
+                ..Default::default()
+            });
+        }
         p.commit_item_input(tick, life.alive(), &player, world);
         let remote = host.step(&sim, tick, cmd, &scene).unwrap();
         let input = PlayerTick {
@@ -171,9 +180,9 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         }
     }
     let expected = match case {
-        BeforeReady | Holster | PressInMenu | CancelAtReady | MissThenOpen => None,
+        BeforeReady | Holster | PressInMenu | CancelAtReady | MissThenOpen | HoldThenOpen => None,
         Miss => (!short).then_some(39),
-        Reselect | OpenAfterReselect | HoldThenOpen => Some(44),
+        Reselect | OpenAfterReselect => Some(44),
         _ => Some(34),
     };
     assert_eq!(
@@ -182,7 +191,7 @@ fn exercise(case: Case, button: Button, mouse_first: bool, short: bool) {
         "{case:?} {button:?}"
     );
     assert!(p.using.is_none());
-    if case == MissThenOpen || case == Miss && short {
+    if matches!(case, MissThenOpen | HoldThenOpen) || case == Miss && short {
         assert_eq!(p.state.item(1).unwrap().water, WaterKind::Empty);
     }
     if expected.is_some() {
@@ -499,4 +508,5 @@ fn respawn_disarms_automatic_ladders_until_next_look_on_either_side() {
     );
 }
 
+mod edges;
 mod personal;

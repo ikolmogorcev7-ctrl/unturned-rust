@@ -331,6 +331,12 @@ impl Life {
         u64::from(ticks) * u64::from(NATIVE_STEP) / u64::from(INPUT_STEP) + 1
     }
 
+    /// Whether this live player's next 60 Hz step will sample equipment.
+    /// Input reads readiness before advancing the equipment clock.
+    pub(crate) fn equipment_due(&self) -> bool {
+        self.alive() && self.phase >= INPUT_STEP - NATIVE_STEP
+    }
+
     /// True on the native step where Life and then equipment are simulated.
     pub fn equipment_frame(&self) -> bool {
         self.frame > 0 && self.phase < NATIVE_STEP && self.alive()

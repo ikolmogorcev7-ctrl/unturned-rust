@@ -5,7 +5,10 @@ use super::*;
 use std::collections::BTreeMap;
 
 mod archive;
+mod continuity;
 pub use archive::{PlayerId, RosterSave};
+pub use continuity::MissingInput;
+use continuity::SeatView;
 
 pub const MAX_PLAYERS: usize = 8;
 pub(super) struct Batch {
@@ -42,6 +45,7 @@ pub struct Roster {
     game: Session,
     others: Vec<Guest>,
     identities: Option<Vec<PlayerId>>,
+    views: Option<Vec<SeatView>>,
     complete: bool,
     region: Option<crate::regions::Centers>,
 }
@@ -122,6 +126,7 @@ impl PreparedRoster<'_> {
             game,
             others,
             identities: ids,
+            views: None,
             complete: true,
             region: window.map(|w| w.centers()),
         })
@@ -208,6 +213,8 @@ impl Roster {
         {
             return Err(Reject::InvalidData);
         }
+        let inputs = self.resolve_respawns(commands);
+        let commands = inputs.as_ref();
         let scene = Scene {
             regions: window,
             ..Default::default()
@@ -227,7 +234,8 @@ impl Roster {
             }
         }
         if self.others.is_empty() {
-            self.game.step(sim, tick, commands[0], &scene)?;
+            let done = self.game.step(sim, tick, commands[0], &scene)?;
+            self.commit_views(commands, &[done.look]);
             self.region = window.map(|w| w.centers());
             return Ok(());
         }
@@ -259,8 +267,11 @@ impl Roster {
             changed: false,
             drops: BTreeMap::new(),
         };
-        self.game
-            .turn(sim, tick, commands[0], &scene, Driver::Group(&mut batch))?;
+        let mut angles = [[0.; 2]; MAX_PLAYERS];
+        angles[0] = self
+            .game
+            .turn(sim, tick, commands[0], &scene, Driver::Group(&mut batch))?
+            .look;
         for (i, (other, &cmd)) in self.others.iter_mut().zip(&commands[1..]).enumerate() {
             batch.last = i + 2 == commands.len();
             other.exchange(&mut self.game);
@@ -268,8 +279,9 @@ impl Roster {
                 .game
                 .turn(sim, tick, cmd, &scene, Driver::Group(&mut batch));
             other.exchange(&mut self.game);
-            result?;
+            angles[i + 1] = result?.look;
         }
+        self.commit_views(commands, &angles[..commands.len()]);
         self.complete = true;
         Ok(())
     }

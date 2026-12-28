@@ -269,7 +269,7 @@ impl SessionSave {
                 return Err(Reject::InvalidData);
             }
         }
-        game.actor.buttons.levels(false, false, None);
+        game.actor.buttons.reopen_window();
         Ok(OfflineSeat {
             map: game.map,
             world: game.world,

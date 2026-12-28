@@ -9,6 +9,7 @@ use serde_json::{Value, json};
 use std::fs;
 
 mod allocation;
+mod buttons;
 mod loss;
 
 fn ids() -> [PlayerId; 2] {

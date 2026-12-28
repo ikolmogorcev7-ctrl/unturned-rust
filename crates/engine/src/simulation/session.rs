@@ -1,7 +1,9 @@
 //! One player, one input sample per tick. The driver supplies time and a validated
 //! scene. Commands contain intentions only, never resulting positions or item effects.
 mod archive;
+mod buttons;
 pub use archive::{CommittedInput, CompletedSeat, OfflineSeat, SessionSave};
+pub use buttons::Presses;
 pub(super) mod items;
 use items::{ItemCommand, ItemView};
 mod loose;
@@ -50,6 +52,10 @@ pub struct Command {
     pub respawn: bool,
     pub primary: bool,
     pub secondary: bool,
+    /// When present, primary/secondary are final physical levels. New
+    /// down edges (including a press and release between ticks) are separate.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub presses: Option<Presses>,
     pub slot: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inventory: Option<Edit>,
@@ -79,6 +85,9 @@ impl Command {
                 && self.control.is_none()
                 && self.slot.is_none()))
             && (self.third_person || self.shoulder.is_none())
+            && self
+                .presses
+                .is_none_or(|v| v.valid(self.primary, self.secondary))
             && self.axes.into_iter().all(|v| v.unsigned_abs() <= 1000)
             && self.yaw.unsigned_abs() <= 18000
             && self.pitch.unsigned_abs() <= 9000
@@ -161,6 +170,9 @@ pub struct Events {
     /// leaves movement and other valid intentions for this tick intact.
     pub inventory: Option<Result<crate::inventory::actor::MoveResult, Reject>>,
     pub pickup: Option<items::Pickup>,
+    /// Camera heading after a possible manual ladder alignment, and pitch
+    /// after both posture limits, in radians. A respawn has no look input.
+    pub look: [f32; 2],
     pub jumped: bool,
     pub fractured: bool,
     pub started: bool,
@@ -435,7 +447,9 @@ impl Session {
             return Err(Reject::InvalidData);
         }
         let from_eyes = matches!(driver, Driver::JournalV1 | Driver::JournalV2);
-        if from_eyes && (command.shoulder.is_some() || command.lean.is_some()) {
+        if from_eyes
+            && (command.shoulder.is_some() || command.lean.is_some() || command.presses.is_some())
+        {
             return Err(Reject::InvalidData);
         }
         let (input, batch) = match driver {
@@ -495,6 +509,18 @@ impl Session {
             command.has_inventory_request(),
             Some(&self.actor),
         );
+        // Mouse edges belong to the hand before the queued inventory
+        // changes, irrespective of the order of the number and mouse keys.
+        if actions.active()
+            && let Some(edges) = command.presses
+        {
+            edges.apply(
+                &mut self.actor,
+                &self.life,
+                command.primary,
+                command.secondary,
+            );
+        }
         // Command::valid excludes a simultaneous edit, ground action or slot.
         // A dead player still receives an explicit binding rejection.
         if let Some((revision, action)) = command.control {
@@ -560,11 +586,15 @@ impl Session {
                 // that intention so unrelated controls still execute on this tick.
                 self.gestures.queue(intent);
             }
-            self.actor
-                .buttons
-                .levels(command.primary, command.secondary, self.actor.held());
+            if command.presses.is_none() {
+                self.actor.buttons.diagnostic_levels(
+                    command.primary,
+                    command.secondary,
+                    self.actor.held(),
+                );
+            }
         }
-        let attached = if let (Some(index), Some(terrain), Some(triangles)) =
+        let entry_yaw = if let (Some(index), Some(terrain), Some(triangles)) =
             (command.ladder_target, scene.terrain, scene.triangles)
         {
             let reach = super::reach::Reach {
@@ -574,18 +604,20 @@ impl Session {
                 ladders: scene.ladders,
                 boxes: world.boxes,
             };
-            actions.can_interact()
-                && controls
-                    .enter_ladder(
-                        &mut self.player,
-                        index.into(),
-                        &reach,
-                        self.loose.enabled.then_some(&self.loose.bodies),
-                    )
-                    .is_some()
+            if actions.can_interact() {
+                controls.enter_ladder(
+                    &mut self.player,
+                    index.into(),
+                    &reach,
+                    self.loose.enabled.then_some(&self.loose.bodies),
+                )
+            } else {
+                None
+            }
         } else {
-            false
+            None
         };
+        let attached = entry_yaw.is_some();
         let yaw = input.yaw;
         let ground = (self.loose.enabled && batch.is_none()).then_some(items::GroundTick {
             bodies: &mut self.loose.bodies,
@@ -619,7 +651,13 @@ impl Session {
         let equipment = hands.equipment;
         let use_events = hands.action;
         let gesture = done.gestures.gesture;
+        let [lo, hi] = TurnInput::pitch_limits(
+            self.player.stance(),
+            self.player.is_climbing(),
+            self.gestures.level_view(),
+        );
         let events = Events {
+            look: [entry_yaw.unwrap_or(input.yaw), input.pitch.clamp(lo, hi)],
             pickup,
             binding,
             inventory,

@@ -17,6 +17,10 @@ pub struct RosterSave {
     first: PlayerId,
     game: SessionSave,
     guests: Vec<CarriedSeat>,
+    // Optional for groups using explicit mouse edges. Historical v5
+    // sessions store neither camera angles nor connection information.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    views: Option<Vec<SeatView>>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -83,6 +87,7 @@ impl Roster {
             first: ids[0],
             game: self.game.freeze(),
             guests,
+            views: self.views.clone(),
         })
     }
 }
@@ -128,6 +133,13 @@ impl RosterSave {
             .chain(self.guests.iter().map(|g| g.id))
             .collect::<Vec<_>>();
         check_ids(&ids)?;
+        if self
+            .views
+            .as_ref()
+            .is_some_and(|views| self.world().tick == 0 || views.len() != ids.len())
+        {
+            return Err(InvalidData);
+        }
         let game = self.game.rebuild(scenario, false)?;
         let tick = game.world.tick;
         let primary = &game.actor.state;
@@ -198,6 +210,17 @@ impl RosterSave {
                 ack: g.ack,
             });
         }
+        if let Some(views) = &self.views {
+            let seats = std::iter::once((&game.player, &game.gestures))
+                .chain(others.iter().map(|g| (&g.player, &g.gestures)));
+            if views
+                .iter()
+                .zip(seats)
+                .any(|(v, (player, gestures))| !v.valid_at(player, gestures))
+            {
+                return Err(InvalidData);
+            }
+        }
         let items = primary
             .items()
             .iter()
@@ -236,6 +259,7 @@ impl RosterSave {
             game,
             others,
             identities: Some(ids),
+            views: self.views,
             complete: true,
             region: window.map(|w| w.centers()),
         })
