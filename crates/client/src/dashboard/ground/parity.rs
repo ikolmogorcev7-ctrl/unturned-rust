@@ -819,6 +819,7 @@ mod carried;
 mod completed;
 mod consumables;
 mod controls;
+mod projection;
 
 /// Stop at the simulation boundary, before any preview, sound or Nearby pass.
 /// A subsequent frame may never be drawn (minimized window or failed preview).
