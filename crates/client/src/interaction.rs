@@ -336,7 +336,7 @@ impl App {
         let sample = self.interaction.sample_due(now);
         let sight = self.interaction.sample_sight(sample, inventory, || {
             let look = self.look();
-            TurnInput::looking(look.yaw, look.pitch).sight(
+            TurnInput::looking(look.yaw.radians(), look.pitch).sight(
                 &self.player,
                 &self.life,
                 self.interaction_aim.shoulder(),
@@ -439,7 +439,7 @@ impl App {
             return false;
         };
         self.interaction.cancel();
-        self.yaw = yaw;
+        self.yaw = yaw.into();
         self.camera_motion = CameraMotion::new(self.player.position);
         true
     }

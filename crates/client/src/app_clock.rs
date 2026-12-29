@@ -53,13 +53,16 @@ impl App {
         // dispatch_inputs has already committed the mouse. Only smooth
         // the additional change caused by holding a keyboard arrow.
         let before = self.look();
+        let mut key_yaw = 0.;
         if !self.menu.is_open() && !self.dashboard.open() {
             let direction = |a, b| {
                 f32::from(i8::from(self.keys.contains(&a)) - i8::from(self.keys.contains(&b)))
             };
-            self.yaw += direction(KeyCode::ArrowRight, KeyCode::ArrowLeft)
+            key_yaw = direction(KeyCode::ArrowRight, KeyCode::ArrowLeft)
                 * native_engine::FIXED_DT
                 * self.vision.controls.yaw;
+            // Keep the actual increment for interpolation across a wrap.
+            self.yaw = self.yaw.shifted(f64::from(key_yaw));
             self.pitch += direction(KeyCode::ArrowUp, KeyCode::ArrowDown)
                 * native_engine::FIXED_DT
                 * self.vision.controls.pitch;
@@ -70,7 +73,7 @@ impl App {
         self.constrain_view();
         self.remember_scene_tick()?;
         self.key_turn = if self.look() == after_keys && !self.args.player_smoke {
-            [after_keys.yaw - before.yaw, after_keys.pitch - before.pitch]
+            [key_yaw, after_keys.pitch - before.pitch]
         } else {
             // A ladder or stance correction takes effect immediately.
             [0.; 2]

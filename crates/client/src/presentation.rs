@@ -87,7 +87,7 @@ impl App {
                 camera::third::Frame {
                     feet,
                     eye,
-                    yaw: look.yaw,
+                    yaw: look.yaw.radians(),
                     pitch: look.pitch,
                     stance: self.player.stance(),
                     dt: camera_dt,
@@ -169,7 +169,7 @@ impl App {
             }
             self.cpu.prepare.stop(prepare);
             draw = Samples::start(profile);
-            let result = preview.draw(r, &self.geometry, feet, look.yaw, self.frames)?;
+            let result = preview.draw(r, &self.geometry, feet, look.yaw.radians(), self.frames)?;
             if result.presented && self.args.switch_smoke {
                 self.switches.submitted(preview, r, self.frames);
             }

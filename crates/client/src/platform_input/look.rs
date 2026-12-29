@@ -7,27 +7,63 @@ use native_engine::simulation::TurnInput;
 
 const SENSITIVITY: f32 = 0.002;
 
+/// Keep fractions in the local input timeline. Choose the same revolution
+/// before narrowing for rendering or a command. Both signed f32 endpoints
+/// are legal, including when restoring a saved direction.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Heading(f64);
+
+impl Heading {
+    fn bounded(angle: f64) -> Self {
+        if angle.abs() > f64::from(std::f32::consts::PI) {
+            let (s, c) = angle.sin_cos();
+            Self(s.atan2(c))
+        } else {
+            Self(angle)
+        }
+    }
+
+    pub(crate) fn radians(self) -> f32 {
+        self.0 as f32
+    }
+
+    pub(crate) fn shifted(self, delta: f64) -> Self {
+        let angle = self.0 + delta;
+        if angle.is_finite() {
+            Self::bounded(angle)
+        } else {
+            self
+        }
+    }
+}
+impl From<f32> for Heading {
+    fn from(angle: f32) -> Self {
+        Self::bounded(f64::from(angle))
+    }
+}
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Look {
-    pub yaw: f32,
+    pub yaw: Heading,
     pub pitch: f32,
 }
 
 impl Look {
     pub fn forward(self) -> Vec3 {
-        TurnInput::looking(self.yaw, self.pitch).direction
+        TurnInput::looking(self.yaw.radians(), self.pitch).direction
     }
 
     fn sample_keys(self, turn: [f32; 2], alpha: f64) -> Self {
         let remaining = 1. - alpha.clamp(0., 1.) as f32;
         Self {
-            yaw: self.yaw - remaining * turn[0],
+            yaw: self.yaw.shifted(-f64::from(remaining * turn[0])),
             pitch: self.pitch - remaining * turn[1],
         }
     }
 
     fn turn(&mut self, delta: (f64, f64), control: &MouseLook) {
-        self.yaw += delta.0 as f32 * SENSITIVITY * control.yaw;
+        self.yaw = self
+            .yaw
+            .shifted(delta.0 * f64::from(SENSITIVITY) * f64::from(control.yaw));
         self.pitch = (self.pitch - delta.1 as f32 * SENSITIVITY * control.pitch)
             .clamp(control.min, control.max);
     }

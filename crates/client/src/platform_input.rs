@@ -15,6 +15,7 @@ use std::{
 const CAPACITY: usize = 1024;
 mod cursor;
 mod look;
+pub(super) use look::Heading;
 
 #[derive(PartialEq, Debug)]
 enum MouseAction {

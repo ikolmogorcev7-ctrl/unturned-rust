@@ -162,8 +162,6 @@ impl Trace {
     fn buttons(self, tick: u64, action: u8, panel: bool) -> Value {
         let other = BOTH ^ action;
         let latch = other & PRIMARY; // Only an empty primary attempt latches.
-        let prior = if panel { 0 } else { other };
-        let old_latch = prior & PRIMARY;
         let queued = if self == MissingStart && !panel {
             0
         } else {
@@ -177,14 +175,12 @@ impl Trace {
             (Recapture | MissingStart | Release, 36..=38) => (0, queued, action, 0),
             (Tap, 35..=38) => (0, action, action, 0),
             (Expiry, 62) | (Remap, 33) => (other, other, 0, 0),
-            (Expiry, 63) if panel => (action, action, 0, 0),
+            (Expiry, 63) if panel => (action, action, other, latch),
             (Expiry, 63) | (Remap, 34) => (other, 0, 0, latch),
-            (Expiry, 64) | (Remap, 35) => (action, action, prior, old_latch),
-            (Expiry, 65..=67) | (Remap, 36..=38) => (0, action, prior | action, old_latch),
+            (Expiry, 64) | (Remap, 35) => (action, action, other, latch),
+            (Expiry, 65..=67) | (Remap, 36..=38) => (0, action, BOTH, latch),
             (Pending, 35) => (action, action, 0, 0),
-            (Pending, 36) if panel => (other, other, 0, 0),
             (Pending, 36) => (other, BOTH, action, 0),
-            (Pending, 37..=38) if panel => (0, other, other, 0),
             (Pending, 37..=38) => (0, BOTH, BOTH, 0),
             _ => (0, 0, 0, 0),
         };
@@ -206,9 +202,6 @@ impl Trace {
         match self {
             UpInBag | NoGrab | Resize | Unheld => false,
             MissingStart => panel,
-            // On this base swap_held drops the old pending press. SDK
-            // CaptureAttackInputs retains it, as does the explicit command.
-            Pending => !panel,
             _ => true,
         }
     }
@@ -462,11 +455,11 @@ fn forced_remap_between_polls_needs_a_hold() {
 }
 
 #[test]
-fn forced_remap_drops_pending_drink_on_panel_but_host_keeps_it() {
+fn forced_remap_preserves_the_pending_drink_on_panel_and_host() {
     compare(Pending, Button::Primary);
 }
 
 #[test]
-fn forced_remap_drops_pending_fill_on_panel_but_host_keeps_it() {
+fn forced_remap_preserves_the_pending_fill_on_panel_and_host() {
     compare(Pending, Button::Secondary);
 }

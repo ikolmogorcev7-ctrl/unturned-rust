@@ -147,7 +147,7 @@ impl App {
             let mut mark = Boundary::capture(
                 self.completed_scene()?,
                 self.stance_controls.desired(),
-                [self.yaw, self.pitch],
+                [self.yaw.radians(), self.pitch],
                 self.interaction_aim
                     .follow()
                     .ok_or("Scene save requires a player camera")?,

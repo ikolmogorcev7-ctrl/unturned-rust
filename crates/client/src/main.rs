@@ -145,7 +145,7 @@ struct App {
     last_scripted_frame: Option<u64>,
     last_title: Instant,
     fps_counter: FpsCounter,
-    yaw: f32,
+    yaw: platform_input::Heading,
     pitch: f32,
     key_turn: [f32; 2],
     last_frame: Instant,

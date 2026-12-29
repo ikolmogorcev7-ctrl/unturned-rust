@@ -102,15 +102,12 @@ impl Buttons {
         self.secondary_latched = false;
     }
 
+    /// A remap changes logical levels. It cannot revoke an accepted
+    /// start or rearm a latched action before the next equipment poll.
+    /// The new hold is bound to the current item just like a fresh edge.
     pub fn swap_held(&mut self, target: Option<ItemId>, life: &Life) {
-        self.pressed = [None; 2];
         if self.held != self.secondary_held {
-            std::mem::swap(&mut self.held, &mut self.secondary_held);
-            self.stops = [false; 2];
-            self.primary_latched = false;
-            self.secondary_latched = false;
-            self.pending = None;
-            self.secondary_pending = None;
+            self.levels(self.secondary_held, self.held, target);
             self.sample(target, life);
         }
     }
@@ -391,15 +388,21 @@ mod tests {
         assert_eq!(p.pending, Some(2));
         p.swap_held(target, &life);
         assert_eq!((p.held, p.secondary_held), (false, true));
-        assert_eq!((p.pending, p.secondary_pending), (None, Some(2)));
+        assert_eq!((p.pending, p.secondary_pending), (target, target));
+        assert_eq!(p.stops, [true, false]);
         p.swap_held(target, &life);
-        assert_eq!((p.pending, p.secondary_pending), (Some(2), None));
+        assert_eq!((p.pending, p.secondary_pending), (target, target));
+        assert_eq!(p.stops, [true, true]);
+        // A release alone preserves the short presses. Switching items
+        // then clears them, and a remap with no hold adds no new edge.
         p.input(false, target, &life);
-        p.pending = None;
-        p.swap_held(target, &life);
+        assert_eq!((p.pending, p.secondary_pending), (target, target));
+        p.on_equip();
+        p.swap_held(Some(3), &life);
         assert!(
             !p.held && !p.secondary_held && p.pending.is_none() && p.secondary_pending.is_none()
         );
+        assert_eq!(p.stops, [false; 2]);
         p.held = true;
         p.secondary_held = true;
         p.primary_latched = true;

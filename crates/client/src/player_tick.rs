@@ -59,7 +59,7 @@ impl App {
                     )
                 });
             let mut input = TurnInput::from_axes(
-                self.yaw,
+                self.yaw.radians(),
                 self.pitch,
                 [
                     0.,
@@ -83,7 +83,7 @@ impl App {
             KeyboardSample {
                 keys: &self.keys,
                 controls: self.vision.controls,
-                yaw: self.yaw,
+                yaw: self.yaw.radians(),
                 pitch: self.pitch,
                 blocked: self.menu.is_open() || self.dashboard.open(),
             }
@@ -300,7 +300,7 @@ impl App {
                 &motion,
                 self.player_ticks + 1,
                 input.wish_direction,
-                self.yaw,
+                self.yaw.radians(),
             )?;
         }
         let sound_sample = MotionSoundSample::local(
