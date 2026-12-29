@@ -1,3 +1,5 @@
+mod bindings;
+mod rewards;
 use super::{Connection, Ground, Header, Image, Link, Pull, Stamp, invalid, parts::Assembly};
 use crate::{
     network::{Change, Reply},
@@ -28,6 +30,7 @@ pub enum Progress {
 
 pub struct Mirror {
     scenario: Arc<Scenario>,
+    accepted_flags: std::collections::BTreeSet<(u16, i16)>,
     link: Link,
     first_tick: u64,
     requests: u64,
@@ -50,8 +53,10 @@ impl Mirror {
     /// baseline is lost, leave and join again with a fresh connection.
     pub fn new(c: &mut Connection, scenario: Arc<Scenario>) -> io::Result<Self> {
         let link = c.claim_mirror(scenario.rules().source_sha256())?;
+        let accepted_flags = rewards::catalog(&scenario);
         Ok(Self {
             scenario,
+            accepted_flags,
             link,
             requests: 0,
             first_tick: c.host_tick().expect("confirmed link"),
@@ -172,7 +177,10 @@ impl Mirror {
         let prior = before.state.gameplay_revision();
         let revision = after.state.gameplay_revision();
         if revision < prior
-            || (revision == prior && after.state.items() != before.state.items())
+            || (revision == prior
+                && (after.state.items() != before.state.items()
+                    || !bindings::consistent(old, next)))
+            || !self.valid_rewards(old, next, changed, revision - prior)
             || (old.ack != next.ack && next.ack.is_none_or(|(t, _, _)| t <= old.tick))
             || (before.last_binding() != after.last_binding()
                 && after.last_binding().is_none_or(|a| a.0 <= old.tick))

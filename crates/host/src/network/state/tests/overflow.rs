@@ -1,7 +1,7 @@
 use super::*;
 use native_engine::inventory::{Action, actor::Edit};
 
-fn physical(mut p: Value) -> Vec<u8> {
+pub(super) fn physical(mut p: Value) -> Vec<u8> {
     for def in p["catalog"].as_array_mut().unwrap() {
         def["ground"] =
             json!({"half":[0.18,0.18,0.18],"center":[0.,0.18,0.],"height":0.18,"pivot":[0,0,0]});

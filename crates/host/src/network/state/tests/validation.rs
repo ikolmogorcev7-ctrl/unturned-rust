@@ -1,6 +1,7 @@
 use super::*;
 
 mod continuity;
+mod panel;
 mod peers;
 
 fn make(source: Header, data: Value) -> Vec<Vec<u8>> {
@@ -144,6 +145,8 @@ fn accepts_copy(a: &mut Peer, parts: &[Vec<u8>], change: impl FnOnce(&mut Value)
                 s.actor().state.items().to_vec(),
                 s.ack,
                 s.actor().last_binding(),
+                s.actor().quick().iter().collect::<Vec<_>>(),
+                serde_json::to_value(&s.actor().flags).unwrap(),
             )
         })
     };

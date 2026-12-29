@@ -1,6 +1,6 @@
 use super::*;
 
-fn bind(r: &Room, item: Option<ItemId>) -> Command {
+pub(super) fn bind(r: &Room, item: Option<ItemId>) -> Command {
     use native_engine::inventory::actor::Control;
     Command {
         control: Some((
