@@ -511,3 +511,4 @@ fn respawn_disarms_automatic_ladders_until_next_look_on_either_side() {
 mod edges;
 mod handoff;
 mod personal;
+mod resume;
