@@ -18,13 +18,13 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-093"
+        "CONTENT-094"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-093.md",
+        "docs/agents/agent-2/CONTENT-094.md",
         "crates/client/src/dashboard/ground/parity/buttons.rs",
-        "crates/client/src/dashboard/ground/parity/buttons/handoff.rs"
+        "crates/client/src/dashboard/ground/parity/buttons/resume.rs"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -193,13 +193,13 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-088"
+        "GPU-089"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-088.md",
-        "crates/host/tests/delivery.rs",
-        "crates/host/tests/support/transit.rs"
+        "docs/agents/agent-3/GPU-089.md",
+        "crates/engine/src/simulation/input.rs",
+        "crates/engine/src/simulation/input/angles.rs"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
