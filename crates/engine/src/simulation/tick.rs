@@ -234,6 +234,7 @@ impl Session {
                     .regions
                     .map(|w| w.query(crate::regions::Mask::ITEM));
                 drops.finish(
+                    step.tick,
                     hands.actor,
                     player.position.into(),
                     step.simulator,

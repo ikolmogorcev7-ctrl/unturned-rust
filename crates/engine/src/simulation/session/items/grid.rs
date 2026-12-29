@@ -84,25 +84,24 @@ impl GridCommand {
                     return response;
                 }
                 let take = match self {
-                    Self::Activate { .. } => true,
-                    Self::Apply(edit, _) | Self::Drag(edit) => {
-                        matches!(edit.action, Action::Transfer(_, page) if page == actor.state.hands().page)
+                    Self::Activate { .. } => Some(PickupTarget::Nearby),
+                    Self::Drag(Edit {
+                        action: Action::Move(_, to),
+                        ..
+                    }) if to.page != actor.state.nearby().page => Some(PickupTarget::Cell(to)),
+                    Self::Apply(edit, _) | Self::Drag(edit) if matches!(edit.action, Action::Transfer(_, page) if page == actor.state.hands().page) => {
+                        Some(PickupTarget::Nearby)
                     }
+                    _ => None,
                 };
-                if take {
-                    response.edit = g.interact(
-                        actor,
-                        GroundRequest {
-                            revision,
-                            id,
-                            action: GroundAction::Nearby,
-                        },
-                        view,
-                    );
+                if let Some(target) = take {
+                    response.edit = match g.get(id) {
+                        Some(body) => g.interact(actor, body.take(revision, target), view),
+                        None => Some(Err(Reject::UnknownItem)),
+                    };
                     return response;
                 }
-                // A precise destination is still a local drag. Validate the
-                // same physical source before touching the destination grid.
+                // Remaining local edits still require physical reach.
                 if let Err(why) = g.check_reach(id, GroundAction::Nearby, view) {
                     response.edit = Some(Err(why));
                     return response;

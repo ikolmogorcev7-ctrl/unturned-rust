@@ -59,6 +59,10 @@ fn setup_at(
             "terrain":{"origin":[90.,90.],"spacing":1.,"dimensions":[21,21],"heights":vec![4.;441]},
             "box_colliders":[],"triangle_colliders":[],"ladders":[]});
     }
+    from_ground_profile(profile)
+}
+
+fn from_ground_profile(profile: serde_json::Value) -> (Scenario, Panel, Session) {
     let scenario = Scenario::load_detailed(&serde_json::to_vec(&profile).unwrap()).unwrap();
     let host = Session::new(empty_world(), &scenario).unwrap();
     let mut panel = Panel::with_actor(
@@ -819,6 +823,7 @@ mod carried;
 mod completed;
 mod consumables;
 mod controls;
+mod placement;
 mod projection;
 
 /// Stop at the simulation boundary, before any preview, sound or Nearby pass.

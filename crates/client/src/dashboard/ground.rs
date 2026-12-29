@@ -3,7 +3,9 @@
 use super::*;
 use crate::renderer::{GroundItem, GroundModels, GroundShape};
 use glam::Vec3;
-use native_engine::ground::{Body, DropWorld, GroundAction, GroundRequest, LooseSpawn, Shape};
+use native_engine::ground::{Body, DropWorld, LooseSpawn, PickupTarget, Shape};
+#[cfg(test)]
+use native_engine::ground::{GroundAction, GroundRequest};
 use native_engine::simulation::{
     BodyUpdate, GroundTick, ItemSession, PlayerTick, Session, TickOutcome,
 };
@@ -651,11 +653,10 @@ impl Panel {
             return;
         }
         let rev = self.actor.state.revision();
-        let req = GroundRequest {
-            revision: self.actor.state.gameplay_revision(),
-            id: item.id,
-            action: GroundAction::Pick,
+        let Some(body) = self.ground.as_ref().and_then(|g| g.bodies.get(item.id)) else {
+            return;
         };
+        let req = body.take(self.actor.state.gameplay_revision(), PickupTarget::Aim);
         let event = self.item_command(ItemCommand::Ground(req, Some(view)));
         self.present_edit(rev, event);
     }

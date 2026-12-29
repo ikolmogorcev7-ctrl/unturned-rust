@@ -124,6 +124,7 @@ impl Command {
             && self.slot.is_none_or(|n| n < 10)
             && self.ground.is_none_or(|g| {
                 g.id != 0
+                    && g.action.valid(self.presses.is_some())
                     && self.inventory.is_none()
                     && self.control.is_none()
                     && self.slot.is_none()
@@ -156,9 +157,7 @@ impl Command {
         self.inventory.is_some()
             || self.control.is_some()
             || self.slot.is_some()
-            || self
-                .ground
-                .is_some_and(|request| request.action != crate::ground::GroundAction::Pick)
+            || self.ground.is_some_and(|request| !request.action.aimed())
     }
 }
 
@@ -507,10 +506,8 @@ impl Session {
         let sight = scene.geometry(&self.world, aim_query.as_ref());
         // Build the camera only on a targeted request. Neither a keyboard
         // move nor a Nearby projection needs a sphere sweep for the boom.
-        let targeted = command.ladder_target.is_some()
-            || command
-                .ground
-                .is_some_and(|r| r.action == crate::ground::GroundAction::Pick);
+        let targeted =
+            command.ladder_target.is_some() || command.ground.is_some_and(|r| r.action.aimed());
         let lens = scene
             .regions
             .filter(|_| targeted && !from_eyes)
@@ -571,8 +568,7 @@ impl Session {
                 inventory = if !self.loose.recent.accepts(intent.id) {
                     // Apply backpressure before ownership changes, never after.
                     Some(Err(Reject::Full))
-                } else if (intent.action == crate::ground::GroundAction::Pick
-                    && !actions.can_interact())
+                } else if (intent.action.aimed() && !actions.can_interact())
                     || scene.regions.is_some_and(|w| {
                         self.loose
                             .bodies
@@ -586,7 +582,7 @@ impl Session {
                         self.loose.enabled.then_some(&mut self.loose.bodies),
                         ItemCommand::Ground(
                             intent,
-                            Some(if intent.action == crate::ground::GroundAction::Pick {
+                            Some(if intent.action.aimed() {
                                 ItemView::aimed(&self.player, controls, scene.ladders, sight)
                             } else {
                                 ItemView::nearby(&self.player, sight)
@@ -743,7 +739,7 @@ impl Session {
                         },
                         |kind| self.loose.rules.get(kind)?.ground?.shape().ok(),
                         |a, b, r| items.settle(a, b, r),
-                        Some(items),
+                        Some(crate::ground::ReleaseScene { tick, world: items }),
                         |_, _, _| {},
                     )?;
                 }

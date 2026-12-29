@@ -64,11 +64,59 @@ impl LooseSpawn {
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum GroundAction {
+    /// Older replays identify an item without a release tick.
     Pick,
     Nearby,
     Drop,
+    /// The stable inventory ID can leave the ground and return before
+    /// the request arrives. Keep the release the user actually saw.
+    Take {
+        appeared: u64,
+        target: PickupTarget,
+    },
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case", deny_unknown_fields)]
+pub enum PickupTarget {
+    Aim,
+    Nearby,
+    Cell(crate::inventory::Place),
+}
+
+impl GroundAction {
+    pub(crate) fn aimed(self) -> bool {
+        matches!(
+            self,
+            Self::Pick
+                | Self::Take {
+                    target: PickupTarget::Aim,
+                    ..
+                }
+        )
+    }
+    pub(crate) fn valid(self, explicit: bool) -> bool {
+        match self {
+            Self::Take {
+                target: PickupTarget::Cell(to),
+                ..
+            } => {
+                explicit
+                    && to.turn < 4
+                    && (to.page < 2 || crate::inventory::PERSONAL_PAGES.contains(&to.page))
+            }
+            Self::Take { .. } => explicit,
+            _ => true,
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct ReleaseScene<'a> {
+    pub tick: u64,
+    pub world: DropWorld<'a>,
 }
 #[derive(Clone, Copy, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
@@ -76,6 +124,19 @@ pub struct GroundRequest {
     pub revision: u64,
     pub id: ItemId,
     pub action: GroundAction,
+}
+
+impl Body {
+    pub fn take(&self, revision: u64, target: PickupTarget) -> GroundRequest {
+        GroundRequest {
+            revision,
+            id: self.id,
+            action: GroundAction::Take {
+                appeared: self.appeared,
+                target,
+            },
+        }
+    }
 }
 
 pub struct Release<'a> {
@@ -139,7 +200,7 @@ impl Dynamics {
         source: impl Fn(ItemId) -> Option<(Vec3, f32, bool, u64)>,
         shape: impl Fn(DefinitionId) -> Option<Shape>,
         support: impl Fn(Vec3, Vec3, f32) -> Vec3,
-        scene: Option<DropWorld<'_>>,
+        scene: Option<ReleaseScene<'_>>,
         mut publish: impl FnMut(Item, Body, bool),
     ) -> Result<(), Reject> {
         #[cfg(test)]
@@ -169,10 +230,13 @@ impl Dynamics {
                     .entry(key)
                     .or_insert_with(|| support(feet, offset, shape.half.max_element()));
                 let mut fall = shape.spawn(id, base, angle, generation);
-                if let Some(world) = scene {
-                    fall.clear_release(shape, feet, world);
+                if let Some(site) = scene {
+                    fall.clear_release(shape, feet, site.world);
                 }
-                let body = Self::prepare(id, shape, fall).map_err(|_| Reject::InvalidData)?;
+                let mut body = Self::prepare(id, shape, fall).map_err(|_| Reject::InvalidData)?;
+                if let Some(site) = scene {
+                    body.appeared = site.tick;
+                }
                 pending.push((body, shape, fall, manual));
             }
         }

@@ -76,7 +76,12 @@ impl Command {
     /// edges, even when both sets are empty. Respawn is a dedicated
     /// request that cannot be combined with any other control.
     pub fn valid_explicit(self) -> bool {
-        (self.respawn || self.presses.is_some()) && self.valid()
+        use crate::ground::GroundAction;
+        (self.respawn || self.presses.is_some())
+            && self.valid()
+            && self
+                .ground
+                .is_none_or(|g| matches!(g.action, GroundAction::Drop | GroundAction::Take { .. }))
     }
 }
 

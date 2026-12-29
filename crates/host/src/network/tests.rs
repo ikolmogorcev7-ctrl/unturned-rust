@@ -113,6 +113,14 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
+                version: 3, // Previous requests did not identify a release.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
                 camera: 1, // Cannot preserve the view on a commanded idle turn.
                 ..normal
             },
@@ -138,6 +146,14 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
             a,
             Contract {
                 state: 3, // No per-connection count for changes of controls.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
+                state: 4, // No appearance tick on a loose item.
                 ..normal
             },
             Refusal::Format,

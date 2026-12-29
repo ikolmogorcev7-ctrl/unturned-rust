@@ -20,6 +20,10 @@ pub struct Shape {
 #[derive(Clone, Copy, Debug)]
 pub struct Body {
     pub id: ItemId,
+    /// Tick of this particular release in the current world. Map items
+    /// and existing bodies on opening a save start at zero. A new
+    /// connection never accepts gestures from the previous world.
+    pub(crate) appeared: u64,
     pub base: Vec3,
     /// Immutable spawn anchor used by world audio, independent of the moving mesh.
     pub anchor: Vec3,
@@ -39,6 +43,7 @@ impl Shape {
     pub(crate) fn placed(self, id: ItemId, base: Vec3, turn: Quat) -> Body {
         Body {
             id,
+            appeared: 0,
             base,
             anchor: base,
             rotation: turn,
@@ -65,7 +70,8 @@ mod clearance;
 mod interaction;
 mod ownership;
 pub use clearance::sphere_distance;
-pub use ownership::{GroundAction, GroundRequest, LooseSpawn, Release};
+pub(crate) use ownership::ReleaseScene;
+pub use ownership::{GroundAction, GroundRequest, LooseSpawn, PickupTarget, Release};
 mod ray;
 pub use contact::DropWorld;
 pub use fall::Fall;

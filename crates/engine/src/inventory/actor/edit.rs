@@ -105,6 +105,33 @@ impl Actor {
         }
     }
 
+    /// A physical transfer with a checked release and reach. Explicit
+    /// placement never auto-selects an item, even in a weapon slot.
+    pub(crate) fn take_ground(
+        &mut self,
+        id: ItemId,
+        to: Option<crate::inventory::Place>,
+    ) -> Option<Result<MoveResult, Reject>> {
+        let action = to.map_or(Action::Pickup(id), |place| Action::Move(id, place));
+        if self.blocked_by_use(action) {
+            return None;
+        }
+        let draw = to.is_none() && !self.view.climbing && !self.hands_busy();
+        Some(self.view.state.take_ground(id, to).map(|()| {
+            self.ground_revision = self.view.state.revision();
+            self.quick.reconcile(&self.view.state);
+            if draw {
+                self.draw_acquired(id);
+            }
+            MoveResult {
+                id,
+                picked_up: true,
+                draw_requested: false,
+                sent_to_ground: false,
+            }
+        }))
+    }
+
     /// The caller can only request changes to carried or worn instances.
     /// Ground transfers require a separate authoritative visibility check.
     pub fn edit_carried(&mut self, edit: Edit) -> Option<Result<MoveResult, Reject>> {

@@ -306,6 +306,7 @@ fn a_tap_uses_the_rendered_hand_even_if_multiple_new_images_have_arrived() {
 mod actions;
 mod edges;
 mod focus;
+mod ground;
 mod life;
 mod live;
 mod timing;

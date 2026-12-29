@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use std::{io, num::NonZeroU64};
 
-pub const VERSION: u16 = 3;
+pub const VERSION: u16 = 4;
 
 pub(super) fn fresh_number() -> io::Result<NonZeroU64> {
     let mut bytes = [0u8; 8];
@@ -40,7 +40,7 @@ impl Contract {
             tick_hz: native_engine::FIXED_HZ,
             camera: 2,
             buttons: 1,
-            state: 4,
+            state: 5,
             rules,
             regions,
         }

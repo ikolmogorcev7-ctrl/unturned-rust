@@ -20,6 +20,7 @@ mod loading;
 mod motion;
 mod overflow;
 mod participant;
+mod placement;
 mod prediction;
 mod regions;
 mod validation;
@@ -148,6 +149,17 @@ fn unpack(parts: &[Vec<u8>]) -> Value {
 }
 
 fn pick(r: &Room, seat: usize, id: u32, action: GroundAction) -> Command {
+    // Infrastructure tests may inspect the room. Window tests only
+    // use VisibleItem::take on the frame available to the player.
+    let action = if action == GroundAction::Nearby {
+        let seen = r.active().game().observation(ids()[seat]).unwrap();
+        GroundAction::Take {
+            appeared: seen.ground.get(&id).map_or(0, |x| x.appeared),
+            target: native_engine::ground::PickupTarget::Nearby,
+        }
+    } else {
+        action
+    };
     let revision = r.active().game().snapshot(seat).unwrap().revision;
     Command {
         ground: Some(GroundRequest {

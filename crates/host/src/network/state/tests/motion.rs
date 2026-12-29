@@ -32,6 +32,8 @@ fn mixed_pose_delta_applies_once_and_invalid_rows_preserve_the_base() {
     let before = a.m.ground().clone();
     assert_eq!(before.len(), 63);
     assert!(!before.contains_key(&3));
+    // Two turns allow the fifth item to be picked up and released.
+    r.step(&sim).unwrap();
     r.step(&sim).unwrap();
     let parts = a.parts(&mut r);
     let h = Header::parse(&parts[0]).unwrap().0;
@@ -49,7 +51,7 @@ fn mixed_pose_delta_applies_once_and_invalid_rows_preserve_the_base() {
         match id {
             3 => {}
             4 => entry.anchor[0] += 0.125,
-            5 => entry.pose.quality -= 1,
+            5 => entry.appeared = 2,
             _ => entry.pose.base[1] += 0.25,
         }
     }
@@ -94,7 +96,7 @@ fn mixed_pose_delta_applies_once_and_invalid_rows_preserve_the_base() {
     let Progress::Installed(app) = deliver(&mut a, h, &valid).unwrap() else {
         panic!("missing delta");
     };
-    assert_eq!(app.tick, 1);
+    assert_eq!(app.tick, 2);
     assert_eq!(app.changed, expected.keys().copied().collect::<Vec<_>>());
     assert_eq!(app.removed, [2]);
     assert_eq!(a.m.ground(), &expected);

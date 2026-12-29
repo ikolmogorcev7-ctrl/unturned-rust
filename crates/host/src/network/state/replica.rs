@@ -1,5 +1,6 @@
 mod bindings;
 mod rewards;
+mod transfers;
 use super::{Connection, Ground, Header, Image, Link, Pull, Stamp, invalid, parts::Assembly};
 use crate::{
     network::{Change, Reply},
@@ -236,20 +237,14 @@ impl Mirror {
         } else {
             (before.state.items(), after.state.items())
         };
-        let carried: std::collections::BTreeMap<_, _> =
-            previous.iter().map(|i| (i.id, i.kind)).collect();
-        let visible = changed.iter().map(|item| (item.pose.id, item.pose.kind));
-        let own = current.iter().map(|i| (i.id, i.kind));
-        for (id, kind) in visible.chain(own) {
-            let former = carried
-                .get(&id)
-                .copied()
-                .or_else(|| self.ground.get(&id).map(|item| item.pose.kind));
-            if former.is_some_and(|previous| previous != kind) {
-                return Err(invalid("item kind changed for an existing instance"));
-            }
-        }
-        Ok(())
+        transfers::check(
+            &self.ground,
+            previous,
+            current,
+            changed,
+            old.tick,
+            next.tick,
+        )
     }
 
     /// The one carried edit must remove a dose. A container, if any,

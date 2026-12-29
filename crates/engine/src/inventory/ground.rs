@@ -185,9 +185,65 @@ impl Inventory {
         Ok(true)
     }
 
-    // Both automatic pickup actions choose a destination before removing
-    // the source. A valid world ray need not have an open Nearby view.
+    // PlayerInventory.cs 405–461 and Items.cs 323. A stored page may
+    // already contain more entries. This is a check on new arrivals.
+    fn accepts_entry(&self, page: Page) -> bool {
+        const LIMIT: usize = 200;
+        self.items.len() < LIMIT
+            || self
+                .items
+                .iter()
+                .filter(|item| item.place.is_some_and(|p| p.page == page))
+                .nth(LIMIT - 1)
+                .is_none()
+    }
+
+    // Shared by local drag feedback, the exact move and server placement.
+    pub(super) fn pickup_cell(&self, item: Item, mut to: Place) -> Result<Place, Reject> {
+        if to.turn > 3 {
+            return Err(Reject::OutOfBounds);
+        }
+        if self.weapon_pages && to.page < 2 {
+            to.turn = 0;
+        } else if !self.personal(to.page) {
+            return Err(Reject::InactivePage);
+        }
+        if !self.accepts_entry(to.page) {
+            return Err(Reject::Full);
+        }
+        self.check(Some(item.id), self.definitions[&item.kind], to)?;
+        Ok(to)
+    }
+
+    /// The new command distinguishes an exact cell from automatic placement.
+    /// Both can select an instance outside a projected Nearby grid.
+    pub(super) fn take_ground(&mut self, id: ItemId, to: Option<Place>) -> Result<(), Reject> {
+        let next = self.next_revision(self.revision())?;
+        let index = if self.distant.contains_key(&id) {
+            None
+        } else {
+            Some(self.index(id)?)
+        };
+        self.receive_ground(id, index, |inv, item| match to {
+            Some(place) => inv.pickup_cell(item, place).map(Some),
+            None => inv.auto_place_in(item.kind, |page| inv.accepts_entry(page)),
+        })?;
+        self.revision = next;
+        Ok(())
+    }
+
+    // Unaddressed requests in recorded commands retain the original
+    // automatic search, including old profiles with very large grids.
     pub(super) fn pickup(&mut self, id: ItemId, index: Option<usize>) -> Result<(), Reject> {
+        self.receive_ground(id, index, |inv, item| inv.auto_place(item.kind))
+    }
+
+    fn receive_ground(
+        &mut self,
+        id: ItemId,
+        index: Option<usize>,
+        choose: impl FnOnce(&Self, Item) -> Result<Option<Place>, Reject>,
+    ) -> Result<(), Reject> {
         let mut item = match index {
             Some(i) => self.items[i],
             None => *self.distant.get(&id).ok_or(Reject::UnknownItem)?,
@@ -195,7 +251,7 @@ impl Inventory {
         if !self.is_ground(&item) {
             return Err(Reject::InvalidData);
         }
-        item.place = self.auto_place(item.kind)?;
+        item.place = choose(self, item)?;
         if let Some(i) = index {
             // Entry into a personal page is ordered by pickup, even if a
             // proximity query projected this item into the list earlier.

@@ -13,12 +13,34 @@ use crate::{RegionCoordinate, gestures::HeldActions};
 pub struct VisibleItem {
     pub pose: Sample,
     pub anchor: [f32; 3],
+    #[serde(default, skip_serializing_if = "initial_drop")]
+    pub appeared: u64,
+}
+fn initial_drop(tick: &u64) -> bool {
+    *tick == 0
 }
 impl VisibleItem {
+    /// Capture this value at pointer down, even if a newer image arrives.
+    pub fn take(
+        &self,
+        revision: u64,
+        target: crate::ground::PickupTarget,
+    ) -> crate::ground::GroundRequest {
+        crate::ground::GroundRequest {
+            revision,
+            id: self.pose.id,
+            action: crate::ground::GroundAction::Take {
+                appeared: self.appeared,
+                target,
+            },
+        }
+    }
+
     fn from_body(item: crate::inventory::Item, b: &crate::ground::Body) -> Self {
         Self {
             pose: Sample::from_body(item, b),
             anchor: b.anchor.to_array(),
+            appeared: b.appeared,
         }
     }
     pub fn body(
@@ -45,6 +67,7 @@ impl VisibleItem {
         }
         let mut body = shape.placed(s.id, base, turn);
         body.anchor = anchor;
+        body.appeared = self.appeared;
         // The collider can extend above the highest playable surface. Allow
         // the player lift, the 0.75 m release, an offset pivot and a rotated
         // extent, as well as a tick straddling the lower world boundary.
@@ -339,6 +362,7 @@ impl LocalSeat {
         }
         for (&id, s) in ground {
             if id != s.pose.id
+                || s.appeared > self.tick
                 || cell(s.body(self.actor.rules())?.published_center())?.distance(here) > 1
             {
                 return Err(Reject::InvalidData);

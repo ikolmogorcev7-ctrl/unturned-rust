@@ -311,11 +311,19 @@ impl Inventory {
     }
 
     pub fn can_move(&self, id: ItemId, to: Place) -> Result<(), Reject> {
+        self.move_destination(id, to).map(|_| ())
+    }
+
+    fn move_destination(&self, id: ItemId, to: Place) -> Result<Place, Reject> {
         let item = self.item(id).ok_or(Reject::UnknownItem)?;
         if item.place.is_none() {
             return Err(Reject::InvalidData);
         }
-        self.check(Some(id), self.definitions[&item.kind], to)
+        if self.is_ground(&item) && (self.personal(to.page) || self.weapon_pages && to.page < 2) {
+            return self.pickup_cell(item, to);
+        }
+        self.check(Some(id), self.definitions[&item.kind], to)?;
+        Ok(to)
     }
 
     fn checked_size(grid: Grid, def: Definition, p: Place) -> Result<Size, Reject> {
@@ -396,7 +404,11 @@ impl Inventory {
         Err(Reject::Full)
     }
 
-    fn carried_space(&self, kind: DefinitionId, exclude: Option<Page>) -> Result<Place, Reject> {
+    fn carried_space(
+        &self,
+        kind: DefinitionId,
+        allow: impl Fn(Page) -> bool,
+    ) -> Result<Place, Reject> {
         let mut pages = [None; MAX_PAGES];
         for (i, (_, grid)) in self.worn().enumerate() {
             pages[i] = Some(grid.page);
@@ -404,7 +416,7 @@ impl Inventory {
         pages.sort_unstable();
         std::iter::once(self.hands.page)
             .chain(pages.into_iter().flatten())
-            .filter(|&p| Some(p) != exclude)
+            .filter(|&p| allow(p))
             .find_map(|p| self.space(kind, p).ok())
             .ok_or(Reject::Full)
     }
@@ -433,11 +445,11 @@ impl Inventory {
                 draft.items[i].place = Some(if self.ground_overflow {
                     draft.space(item.kind, self.nearby.page)?
                 } else {
-                    draft.carried_space(item.kind, None)?
+                    draft.carried_space(item.kind, |_| true)?
                 });
             }
         }
-        let to = draft.carried_space(garment.kind, None).or_else(|err| {
+        let to = draft.carried_space(garment.kind, |_| true).or_else(|err| {
             if self.ground_overflow {
                 draft.space(garment.kind, self.nearby.page)
             } else {
@@ -451,6 +463,14 @@ impl Inventory {
     }
 
     fn auto_place(&self, kind: DefinitionId) -> Result<Option<Place>, Reject> {
+        self.auto_place_in(kind, |_| true)
+    }
+
+    fn auto_place_in(
+        &self,
+        kind: DefinitionId,
+        allow: impl Fn(Page) -> bool,
+    ) -> Result<Option<Place>, Reject> {
         let def = self.definition(kind).ok_or(Reject::UnknownDefinition)?;
         if def.slot != Slot::None {
             for page in [1, 0] {
@@ -462,7 +482,7 @@ impl Inventory {
         if def.storage.is_some_and(|g| self.grid(g.page).is_none()) {
             Ok(None)
         } else {
-            self.carried_space(kind, None).map(Some)
+            self.carried_space(kind, allow).map(Some)
         }
     }
 
@@ -615,7 +635,7 @@ impl Inventory {
         let next = self.next_revision(expected)?;
         let id = match action {
             Action::Move(id, to) => {
-                self.can_move(id, to)?;
+                let to = self.move_destination(id, to)?;
                 let idx = self.index(id)?;
                 if self.items[idx].place == Some(to) {
                     return Ok(id);

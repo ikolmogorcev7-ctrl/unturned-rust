@@ -4,7 +4,8 @@
 use super::{Actor, Control, DropWorld, Edit, InventoryPlayer, ItemId, Reject, Vec3};
 use crate::{
     ground::{
-        Body, Dynamics, GroundAction, GroundRequest, InteractionRay, MapSpawn, Release, Shape,
+        Body, Dynamics, GroundAction, GroundRequest, InteractionRay, MapSpawn, PickupTarget,
+        Release, Shape,
     },
     inventory::{
         Action, DefinitionId, Grant, Inventory, Item,
@@ -240,7 +241,7 @@ impl ItemSession {
             |_| Some((feet, 0., false, actor.state.gameplay_revision())),
             shape,
             |a, b, r| world.initial_support(a, b, r),
-            Some(world),
+            Some(crate::ground::ReleaseScene { tick: 0, world }),
             |item, body, _| publish(item, body),
         )?;
         self.manual.clear();
@@ -265,7 +266,7 @@ impl ItemSession {
         request: GroundRequest,
         view: Option<ItemView<'_>>,
     ) -> Option<Result<MoveResult, Reject>> {
-        if actor.using.is_some() && request.action == GroundAction::Pick {
+        if actor.using.is_some() && request.action.aimed() {
             return Some(Err(Reject::InvalidData));
         }
         if request.revision != actor.state.gameplay_revision() {
@@ -290,6 +291,13 @@ impl ItemSession {
                 if let Err(why) = self.check_reach(id, other, view) {
                     return Some(Err(why));
                 }
+                if let GroundAction::Take { target, .. } = other {
+                    let to = match target {
+                        PickupTarget::Cell(place) => Some(place),
+                        PickupTarget::Aim | PickupTarget::Nearby => None,
+                    };
+                    return actor.take_ground(id, to);
+                }
                 Action::Pickup(id)
             }
         };
@@ -308,11 +316,22 @@ impl ItemSession {
         let Some(ItemView { player, aim, sight }) = view else {
             return Err(Reject::InvalidData);
         };
+        if let GroundAction::Take { appeared, .. } = action
+            && appeared != body.appeared
+        {
+            return Err(Reject::Stale);
+        }
         let allowed = match action {
-            GroundAction::Nearby => {
-                body.nearby(InteractionRay::eyes(player), |a, b| sight.visible(a, b))
-            }
-            GroundAction::Pick => {
+            GroundAction::Nearby
+            | GroundAction::Take {
+                target: PickupTarget::Nearby | PickupTarget::Cell(_),
+                ..
+            } => body.nearby(InteractionRay::eyes(player), |a, b| sight.visible(a, b)),
+            GroundAction::Pick
+            | GroundAction::Take {
+                target: PickupTarget::Aim,
+                ..
+            } => {
                 let (ray, ladders) = aim.ok_or(Reject::InvalidData)?;
                 matches!(
                     ray.target(player, ladders, sight, self.candidates(ray.eye)),
@@ -342,7 +361,7 @@ impl ItemSession {
         state: &Inventory,
         feet: Vec3,
         yaw: f32,
-        world: DropWorld<'_>,
+        site: crate::ground::ReleaseScene<'_>,
         shape: impl Fn(DefinitionId) -> Option<Shape>,
         publish: impl FnMut(Item, Body, bool),
     ) -> Result<(), Reject> {
@@ -357,8 +376,8 @@ impl ItemSession {
                 ))
             },
             shape,
-            |a, b, r| world.settle(a, b, r),
-            Some(world),
+            |a, b, r| site.world.settle(a, b, r),
+            Some(site),
             publish,
         )?;
         self.manual.clear();

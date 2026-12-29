@@ -373,7 +373,7 @@ mod tests {
             legacy: None,
             updates: None,
         }
-        .finish(&game.actor, feet, &sim, sight, None)
+        .finish(1, &game.actor, feet, &sim, sight, None)
         .unwrap();
         assert_eq!(game.loose.bodies.reconciliations, passes + 1);
         let dropped = *game.loose.bodies.get(id).unwrap();
@@ -389,7 +389,7 @@ mod tests {
             legacy: None,
             updates: Some(&mut updates),
         }
-        .finish(&game.actor, Vec3::X, &sim, sight, None)
+        .finish(2, &game.actor, Vec3::X, &sim, sight, None)
         .unwrap();
         assert_eq!(game.loose.bodies.reconciliations, passes + 1);
         assert!(!updates.is_empty());
@@ -399,6 +399,8 @@ mod tests {
                 .all(|u| matches!(u, crate::simulation::BodyUpdate::Moved { .. }))
         );
         assert_eq!(game.loose.bodies.get(id).unwrap().anchor, dropped.anchor);
+        assert_eq!(dropped.appeared, 1);
+        assert_eq!(game.loose.bodies.get(id).unwrap().appeared, 1);
     }
 
     #[test]

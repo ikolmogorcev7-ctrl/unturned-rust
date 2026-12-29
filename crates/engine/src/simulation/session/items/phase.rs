@@ -37,6 +37,7 @@ pub struct GroundTick<'a> {
 impl GroundTick<'_> {
     pub(in crate::simulation) fn finish(
         self,
+        tick: u64,
         actor: &Actor,
         feet: Vec3,
         simulator: &Simulator,
@@ -77,7 +78,7 @@ impl GroundTick<'_> {
             &actor.state,
             feet,
             yaw,
-            world,
+            crate::ground::ReleaseScene { tick, world },
             |kind| match actor.rules().get(kind)?.ground {
                 Some(rule) => rule.shape().ok(),
                 None => legacy?.get(&kind).copied(),

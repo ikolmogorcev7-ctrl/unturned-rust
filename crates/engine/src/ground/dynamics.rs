@@ -346,8 +346,9 @@ impl Dynamics {
                 continue;
             }
             advanced += 1;
-            let body = m.fall.body(m.id, m.shape);
+            let mut body = m.fall.body(m.id, m.shape);
             if let Some(previous) = self.published.get_mut(&m.id) {
+                body.appeared = previous.appeared;
                 self.index.update(previous, &body);
                 *previous = body;
                 publish(previous);

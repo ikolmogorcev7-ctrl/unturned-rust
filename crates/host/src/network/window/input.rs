@@ -135,6 +135,16 @@ impl Inputs {
         if self.updated.is_some_and(|t| t > now) || cmd.keep_pose || !cmd.valid_explicit() {
             return Err(invalid("invalid window input"));
         }
+        // The user may still see a valid older frame. Check that the
+        // request names that appearance, never one from a later callback.
+        if let Some(request) = cmd.ground
+            && let native_engine::ground::GroundAction::Take { target, .. } = request.action
+            && shown.ground().get(&request.id).is_none_or(|body| {
+                body.take(shown.local().actor().state.gameplay_revision(), target) != request
+            })
+        {
+            return Err(invalid("pickup does not match the displayed item"));
+        }
         self.release_stale(now);
         let hand = shown.local().actor().held();
         if cmd.respawn {
