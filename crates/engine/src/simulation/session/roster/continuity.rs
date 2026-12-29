@@ -104,21 +104,30 @@ impl Roster {
     /// Its otherwise empty controls are not a request to face a ladder,
     /// stand up or release the current hold. Validate the original batch
     /// first and keep legacy-only groups on their recorded semantics.
-    pub(super) fn resolve_respawns<'a>(
+    pub(super) fn resolve_controls<'a>(
         &self,
         input: &'a [Command],
     ) -> std::borrow::Cow<'a, [Command]> {
         let mut output = std::borrow::Cow::Borrowed(input);
-        if self.views.is_some() {
-            for (i, c) in input.iter().enumerate() {
-                if c.respawn && self.seat_alive(i) == Some(true) {
-                    output.to_mut()[i] = self
-                        .missing_input(i, MissingInput::Gap)
-                        .expect("preflight checked seats");
-                }
+        for (i, c) in input.iter().enumerate() {
+            if c.keep_pose {
+                output.to_mut()[i] = self.paused_seat(i, *c).expect("preflight checked seats");
+            } else if c.respawn && self.views.is_some() && self.seat_alive(i) == Some(true) {
+                output.to_mut()[i] = self
+                    .missing_input(i, MissingInput::Gap)
+                    .expect("preflight checked seats");
             }
         }
         output
+    }
+
+    // Resolve only the persistent controls from the last committed
+    // turn. Do not recover lean or a held button from a network gap.
+    fn paused_seat(&self, seat: usize, cmd: Command) -> Option<Command> {
+        let mut stopped = self.missing_input(seat, MissingInput::Disconnected)?;
+        stopped.gesture = cmd.gesture;
+        stopped.presses = cmd.presses;
+        Some(stopped)
     }
 
     fn seat_alive(&self, seat: usize) -> Option<bool> {
@@ -140,6 +149,9 @@ impl Roster {
         if let Some(cmd) = received {
             if !cmd.valid_explicit() {
                 return None;
+            }
+            if cmd.keep_pose {
+                return self.paused_seat(seat, cmd);
             }
             if !cmd.respawn || !alive {
                 return Some(cmd);

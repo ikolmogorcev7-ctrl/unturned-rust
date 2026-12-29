@@ -14,6 +14,7 @@ mod prediction;
 pub use client::{Change, Connection};
 pub use prediction::{Correction, Prediction};
 mod local;
+pub mod window;
 pub use local::{LocalHost, LocalPlayer, Route, Traffic};
 
 use crate::{

@@ -50,6 +50,10 @@ pub struct Command {
     pub jump: bool,
     #[serde(skip_serializing_if = "is_false")]
     pub respawn: bool,
+    /// Explicit idle input for a connected seat. The roster resolves
+    /// the actual stance and view on the turn that accepts this sample.
+    #[serde(skip_serializing_if = "is_false")]
+    pub keep_pose: bool,
     pub primary: bool,
     pub secondary: bool,
     /// When present, primary/secondary are final physical levels. New
@@ -71,7 +75,33 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 impl Command {
+    /// Release physical levels while retaining the last actual view
+    /// and stance. Only explicit cancellation also forgets pending
+    /// clicks and stops a held gesture. A lost packet is neither.
+    pub fn pause_input(cancel: bool) -> Self {
+        Self {
+            keep_pose: true,
+            presses: Some(Presses {
+                cancel,
+                ..Default::default()
+            }),
+            gesture: cancel.then_some(crate::gestures::Command::Cancel),
+            ..Default::default()
+        }
+    }
+
+    /// A single-player replay has no per-seat camera history. Admission
+    /// and replay must agree before the journal accepts another run.
+    pub fn valid_single(self) -> bool {
+        !self.keep_pose && self.valid()
+    }
+
     pub fn valid(self) -> bool {
+        if self.keep_pose {
+            return self
+                .presses
+                .is_some_and(|p| self == Self::pause_input(p.cancel));
+        }
         if self.respawn {
             return self
                 == Self {
@@ -441,7 +471,7 @@ impl Session {
             scene
         };
         if self.world.checked_end_tick(1) != Ok(tick)
-            || !command.valid()
+            || !command.valid_single()
             || !scene.ready_for(&self.world, self.region_request(command).0)
         {
             return Err(Reject::InvalidData);

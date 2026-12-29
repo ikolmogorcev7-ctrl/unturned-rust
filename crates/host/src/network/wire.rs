@@ -38,7 +38,7 @@ impl Contract {
         Self {
             version: VERSION,
             tick_hz: native_engine::FIXED_HZ,
-            camera: 1,
+            camera: 2,
             buttons: 1,
             state: 4,
             rules,

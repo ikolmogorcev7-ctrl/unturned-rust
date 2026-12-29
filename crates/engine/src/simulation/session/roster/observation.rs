@@ -117,6 +117,16 @@ pub struct LocalSeat {
 }
 
 impl LocalSeat {
+    /// Two observations can both be alive despite a death and respawn
+    /// between them. The elapsed input clock must agree within one life.
+    pub fn continues_live_input(&self, before: &Self) -> bool {
+        self.id == before.id
+            && self.tick >= before.tick
+            && self.life.alive()
+            && before.life.alive()
+            && self.life.frames_ago(self.tick - before.tick) == Some(before.life.input_frame())
+    }
+
     /// Compare doses since the previous complete view of this seat. The
     /// life clock can reset during a single connection. A frozen clock on
     /// a dead player does not by itself prove a respawn.
@@ -127,8 +137,7 @@ impl LocalSeat {
         let gap = self.tick - old.tick;
         let before = old.life.vision();
         let now = self.life.vision();
-        let reset = self.life.alive()
-            && (!old.life.alive() || self.life.frames_ago(gap) != Some(old.life.input_frame()));
+        let reset = self.life.alive() && !self.continues_live_input(old);
         if gap == 1 && reset {
             return !old.life.alive() && activations == 0 && now == Default::default();
         }

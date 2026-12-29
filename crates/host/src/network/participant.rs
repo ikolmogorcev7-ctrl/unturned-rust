@@ -102,6 +102,9 @@ impl Participant {
             ready: false,
         })
     }
+    pub(super) fn started(&self) -> bool {
+        self.last_dispatch.is_some() || self.closed() || self.link().is_some()
+    }
     pub fn link(&self) -> Option<Link> {
         self.connection.link()
     }

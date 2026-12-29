@@ -114,7 +114,7 @@ impl Journal {
         Ok(())
     }
     pub fn record(&mut self, command: Command) -> io::Result<()> {
-        if !command.valid()
+        if !command.valid_single()
             || !valid_cost(&self.initial, self.map_items, self.ticks.saturating_add(1))
         {
             return Err(invalid("session replay limit or command"));
@@ -185,7 +185,7 @@ impl Journal {
             || journal
                 .runs
                 .iter()
-                .any(|r| r.count == 0 || !r.command.valid())
+                .any(|r| r.count == 0 || !r.command.valid_single())
             || journal.runs.iter().map(|r| u64::from(r.count)).sum::<u64>() != journal.ticks
             || journal.rules != format!("{:x}", Sha256::digest(rules))
             || sha256 != journal.digest()?
@@ -336,6 +336,60 @@ mod tests {
             }),
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn roster_pauses_are_rejected_before_extending_a_single_seat_journal() {
+        let sim = Simulator::new(1).unwrap();
+        let rules = level_view_rules();
+        let dir = tempfile::tempdir().unwrap();
+        let old = dir.path().join("v1");
+        std::fs::write(&old, include_bytes!("../tests/fixtures/level-before.json")).unwrap();
+        let mut bad = Vec::new();
+        for resumed in [false, true] {
+            for cancel in [false, true] {
+                let (mut journal, mut live) = if resumed {
+                    Journal::restore(&old, &rules, &sim).unwrap()
+                } else {
+                    let mut world = World::demo(42, 0);
+                    world.obstacles.clear();
+                    let live = Session::new(world, &Scenario::load(&rules).unwrap()).unwrap();
+                    (Journal::new(live.world(), &rules).unwrap(), live)
+                };
+                let cmd = Command::default();
+                let t = live.world().tick + 1;
+                journal.record(cmd).unwrap();
+                live.step(&sim, t, cmd, &Scene::default()).unwrap();
+                let previous = journal.digest().unwrap();
+                let pause = Command::pause_input(cancel);
+                assert!(pause.valid_explicit());
+                let accepted = journal.record(pause).is_ok();
+                if !accepted {
+                    assert_eq!(journal.digest().unwrap(), previous);
+                    assert!(live.step(&sim, t + 1, pause, &Scene::default()).is_err());
+                    assert_eq!(live.world().tick, t);
+                    journal.record(cmd).unwrap();
+                    live.step(&sim, t + 1, cmd, &Scene::default()).unwrap();
+                }
+                let path = dir.path().join(format!("{resumed}-{cancel}"));
+                let mut writer = Writer::default();
+                journal.submit(path.clone(), &mut writer).unwrap();
+                writer.finish().unwrap();
+                let result = Journal::restore(&path, &rules, &sim);
+                if accepted {
+                    bad.push((resumed, cancel, result.is_ok()));
+                } else {
+                    let (restored, game) = result.unwrap();
+                    assert_eq!(restored.ticks, t + 1);
+                    assert_eq!(game.snapshot(), live.snapshot());
+                    assert!(restored.runs.last().unwrap().count >= 2);
+                }
+            }
+        }
+        assert!(
+            bad.is_empty(),
+            "standalone journal admitted a roster command {bad:?}"
+        );
     }
 
     #[test]

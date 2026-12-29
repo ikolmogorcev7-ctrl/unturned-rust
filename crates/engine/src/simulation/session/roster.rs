@@ -215,7 +215,7 @@ impl Roster {
         {
             return Err(Reject::InvalidData);
         }
-        let inputs = self.resolve_respawns(commands);
+        let inputs = self.resolve_controls(commands);
         let commands = inputs.as_ref();
         let scene = Scene {
             regions: window,

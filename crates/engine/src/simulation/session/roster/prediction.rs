@@ -13,6 +13,7 @@ use crate::{
 /// A movement sample has no item, button or gesture field to replay.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct MotionInput {
+    keep_pose: bool,
     axes: [i16; 2],
     yaw: i16,
     pitch: i16,
@@ -29,6 +30,7 @@ impl MotionInput {
             return Err(Reject::InvalidData);
         }
         Ok((!c.respawn).then_some(Self {
+            keep_pose: c.keep_pose,
             axes: c.axes,
             yaw: c.yaw,
             pitch: c.pitch,
@@ -137,13 +139,19 @@ impl PredictedMotion {
         {
             return Err(Reject::InvalidData);
         }
-        let cmd = sample.map_or_else(
-            || Command {
+        let cmd = match sample {
+            Some(input) if !input.keep_pose => input.command(),
+            rest => Command {
                 stance: self.player.stance(),
+                // A received pause releases lean. An actual gap retains it.
+                lean: if rest.is_some() {
+                    None
+                } else {
+                    self.view.command().lean
+                },
                 ..self.view.command()
             },
-            MotionInput::command,
-        );
+        };
         let turn = cmd.input(&self.player, &self.gestures);
         let movement = region.map(|w| w.query(Mask::PLAYER));
         let geometry = DropWorld {

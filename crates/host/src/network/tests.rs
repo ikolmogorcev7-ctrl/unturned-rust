@@ -113,7 +113,7 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
-                camera: 0,
+                camera: 1, // Cannot preserve the view on a commanded idle turn.
                 ..normal
             },
             Refusal::Format,
