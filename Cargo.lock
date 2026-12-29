@@ -1235,6 +1235,7 @@ dependencies = [
  "clap",
  "crossbeam-channel",
  "fs2",
+ "getrandom",
  "native-engine",
  "native-metrics",
  "same-file",

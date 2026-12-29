@@ -1,6 +1,7 @@
 #![forbid(unsafe_code)]
 pub mod checkpoint;
 pub mod exchange;
+pub mod network;
 pub mod outputs;
 pub mod protocol;
 pub mod regions;

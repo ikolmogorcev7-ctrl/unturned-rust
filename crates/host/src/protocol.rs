@@ -51,8 +51,55 @@ impl<'a> State<'a> {
     }
 }
 
+/// Shared storage only. The diagnostic and negotiated protocols validate
+/// their own formats before inserting a command for an absolute tick.
 #[derive(Default)]
-pub struct Inbox([Option<Input>; WINDOW], pub Reception);
+pub(crate) struct Schedule([Option<(u64, Command)>; WINDOW]);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Admission {
+    Stored,
+    Repeat,
+    Occupied,
+    Late,
+    Early,
+}
+
+impl Schedule {
+    pub(crate) fn push(&mut self, now: u64, tick: u64, command: Command) -> Admission {
+        if tick <= now {
+            return Admission::Late;
+        }
+        if tick - now > WINDOW as u64 {
+            return Admission::Early;
+        }
+        let slot = &mut self.0[tick as usize % WINDOW];
+        if let Some((old, first)) = slot
+            && *old > now
+        {
+            return if *old == tick && *first == command {
+                Admission::Repeat
+            } else {
+                Admission::Occupied
+            };
+        }
+        *slot = Some((tick, command));
+        Admission::Stored
+    }
+    pub(crate) fn at(&self, tick: u64) -> Option<Command> {
+        self.0[tick as usize % WINDOW]
+            .filter(|(t, _)| *t == tick)
+            .map(|(_, cmd)| cmd)
+    }
+    pub(crate) fn take(&mut self, tick: u64) -> Option<Command> {
+        let cmd = self.at(tick)?;
+        self.0[tick as usize % WINDOW] = None;
+        Some(cmd)
+    }
+}
+
+#[derive(Default)]
+pub struct Inbox(Schedule, pub Reception);
 #[derive(Default, Serialize, Debug)]
 pub struct Reception {
     pub accepted: u64,
@@ -68,35 +115,30 @@ pub struct Reception {
 impl Inbox {
     /// First accepted command wins. A sender cannot overwrite a pending tick.
     pub fn push(&mut self, now: u64, input: Input) -> bool {
-        if input.tick <= now {
-            self.1.late += 1;
-            return false;
-        }
-        if input.tick - now > WINDOW as u64 || !input.valid() {
+        if input.tick > now && !input.valid() {
             self.1.rejected += 1;
             return false;
         }
-        let slot = &mut self.0[input.tick as usize % WINDOW];
-        if slot.is_some_and(|old| old.tick > now) {
-            self.1.duplicate += 1;
-            return false;
+        match self.0.push(now, input.tick, input.command) {
+            Admission::Stored => {
+                self.1.accepted += 1;
+                self.1.last_accepted = Some(input.tick);
+                return true;
+            }
+            Admission::Late => self.1.late += 1,
+            Admission::Early => self.1.rejected += 1,
+            Admission::Occupied | Admission::Repeat => self.1.duplicate += 1,
         }
-        self.1.accepted += 1;
-        self.1.last_accepted = Some(input.tick);
-        *slot = Some(input);
-        true
+        false
     }
     pub fn take(&mut self, tick: u64) -> Command {
         self.receive(tick).unwrap_or_default()
     }
     /// Absence is distinct from an explicitly sent neutral input.
     pub fn receive(&mut self, tick: u64) -> Option<Command> {
-        let slot = &mut self.0[tick as usize % WINDOW];
-        if slot.is_some_and(|p| p.tick == tick)
-            && let Some(input) = slot.take()
-        {
+        if let Some(command) = self.0.take(tick) {
             self.1.consecutive = 0;
-            return Some(input.command);
+            return Some(command);
         }
         if self.1.consecutive == 0 {
             self.1.gaps += 1;

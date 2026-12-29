@@ -77,6 +77,16 @@ impl Active {
         &self.game
     }
 
+    pub(crate) fn region_digest(&self) -> Option<[u8; 32]> {
+        self.regions.as_ref().map(|source| source.stream.digest())
+    }
+
+    pub(crate) fn end_input(&mut self, id: PlayerId) -> io::Result<()> {
+        self.game
+            .end_input(id)
+            .map_err(|_| invalid("unknown or uncommitted group seat"))
+    }
+
     pub fn step(&mut self, sim: &Simulator, tick: u64, commands: &[Command]) -> io::Result<()> {
         let window = if let Some(source) = &mut self.regions {
             let mut points = [([0.; 3], [0.; 3]); MAX_PLAYERS];

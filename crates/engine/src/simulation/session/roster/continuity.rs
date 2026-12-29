@@ -48,6 +48,15 @@ impl SeatView {
     }
 }
 
+impl Command {
+    /// Every turn with negotiated button semantics carries explicit
+    /// edges, even when both sets are empty. Respawn is a dedicated
+    /// request that cannot be combined with any other control.
+    pub fn valid_explicit(self) -> bool {
+        (self.respawn || self.presses.is_some()) && self.valid()
+    }
+}
+
 impl Roster {
     pub(super) fn commit_views(&mut self, commands: &[Command], angles: &[[f32; 2]]) {
         // A purely diagnostic session retains the exact former v5 image.
@@ -86,13 +95,7 @@ impl Roster {
         let mut output = std::borrow::Cow::Borrowed(input);
         if self.views.is_some() {
             for (i, c) in input.iter().enumerate() {
-                if c.respawn
-                    && (if i == 0 {
-                        self.game.life.alive()
-                    } else {
-                        self.others[i - 1].life.alive()
-                    })
-                {
+                if c.respawn && self.seat_alive(i) == Some(true) {
                     output.to_mut()[i] = self
                         .missing_input(i, MissingInput::Gap)
                         .expect("preflight checked seats");
@@ -100,6 +103,60 @@ impl Roster {
             }
         }
         output
+    }
+
+    fn seat_alive(&self, seat: usize) -> Option<bool> {
+        if seat == 0 {
+            Some(self.game.life.alive())
+        } else {
+            Some(self.others.get(seat - 1)?.life.alive())
+        }
+    }
+
+    /// The first connected turn can follow a checkpoint written without
+    /// any explicit view samples. Repeating respawn for an already live
+    /// seat has the same effect as a gap even on that first turn.
+    pub fn connected_input(&self, seat: usize, received: Option<Command>) -> Option<Command> {
+        if !self.complete {
+            return None;
+        }
+        let alive = self.seat_alive(seat)?;
+        if let Some(cmd) = received {
+            if !cmd.valid_explicit() {
+                return None;
+            }
+            if !cmd.respawn || !alive {
+                return Some(cmd);
+            }
+        }
+        self.missing_input(seat, MissingInput::Gap)
+    }
+
+    /// Separate transport lifetimes without simulating an extra tick.
+    /// The new occupant of this *same* identified seat can submit a fresh
+    /// command on the next turn. Do not disturb a committed item operation,
+    /// the saved camera, posture or any other seat.
+    pub fn end_input(&mut self, player: super::PlayerId) -> Result<(), crate::inventory::Reject> {
+        use crate::inventory::Reject::InvalidData;
+        if !self.complete {
+            return Err(InvalidData);
+        }
+        let seat = self
+            .player_ids()
+            .and_then(|ids| ids.iter().position(|&id| id == player))
+            .ok_or(InvalidData)?;
+        let (actor, gesture) = if seat == 0 {
+            (&mut self.game.actor, &mut self.game.gestures)
+        } else {
+            let guest = &mut self.others[seat - 1];
+            (&mut guest.actor, &mut guest.gestures)
+        };
+        actor.buttons.cancel();
+        gesture.cancel();
+        if let Some(views) = &mut self.views {
+            views[seat].lean = None;
+        }
+        Ok(())
     }
 
     /// Build a stopped command for the next turn. No movement, slot,

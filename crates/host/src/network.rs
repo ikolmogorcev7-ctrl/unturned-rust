@@ -1,0 +1,254 @@
+//! Negotiated local play. Ownership is the operator's fixed mapping from
+//! connected loopback endpoints to stable IDs. The packet never chooses
+//! which seat the transport delivers to. Diagnostic v1/v2 stay separate.
+#[cfg(test)]
+mod tests;
+mod wire;
+pub use wire::{Contract, Link, Receipt, Refusal, Reply, Request, VERSION};
+mod client;
+pub use client::{Change, Connection};
+mod local;
+pub use local::{LocalHost, Route, Traffic};
+
+use crate::{
+    protocol::{Admission, Schedule, WINDOW},
+    session_save::group::Active,
+};
+use native_engine::{
+    Simulator,
+    simulation::{Command, MAX_PLAYERS, MissingInput, PlayerId},
+};
+use std::{io, num::NonZeroU64};
+
+struct Seat {
+    player: PlayerId,
+    /// Candidates own no input and do not reserve a seat. Keep the
+    /// newest WINDOW attempts for at most a timeout, without refreshing
+    /// their deadlines on duplicates. First matching confirmation wins.
+    offers: std::collections::VecDeque<(Link, u64)>,
+    joined: Option<Link>,
+    /// Host clock, deliberately independent of the order of future ticks.
+    last_progress: u64,
+    queue: Schedule,
+}
+
+impl Seat {
+    fn new(player: PlayerId) -> Self {
+        Self {
+            player,
+            offers: std::collections::VecDeque::new(),
+            joined: None,
+            last_progress: 0,
+            queue: Schedule::default(),
+        }
+    }
+    fn close(&mut self, active: &mut Active) -> io::Result<()> {
+        if self.joined.is_some() {
+            active.end_input(self.player)?;
+        }
+        *self = Self::new(self.player);
+        Ok(())
+    }
+    fn command(&mut self, now: u64, tick: u64, command: Command) -> Receipt {
+        if !command.valid_explicit() {
+            return Receipt::Invalid;
+        }
+        match self.queue.push(now, tick, command) {
+            Admission::Stored => {
+                self.last_progress = now;
+                Receipt::Accepted
+            }
+            Admission::Repeat => Receipt::Duplicate,
+            Admission::Occupied => Receipt::Conflict,
+            Admission::Early => Receipt::Early,
+            Admission::Late => Receipt::Late,
+        }
+    }
+}
+
+/// One group and its transport lifetimes. Saving the group never saves
+/// endpoint addresses, future messages, connection numbers or deadlines.
+pub struct Room {
+    active: Active,
+    contract: Contract,
+    boot: NonZeroU64,
+    generation: u64,
+    timeout: NonZeroU64,
+    seats: Vec<Seat>,
+}
+
+impl Room {
+    /// Start a fresh transport epoch, including when restoring a v5 file.
+    /// No old device is connected. Keep accepted item operations running.
+    pub fn new(mut active: Active, timeout: NonZeroU64) -> io::Result<Self> {
+        let boot = wire::fresh_number()?;
+        let game = active.game();
+        let contract = Contract::new(
+            game.rules_sha256()
+                .ok_or_else(|| io::Error::other("missing rules identity"))?,
+            active.region_digest(),
+        );
+        let seats = game
+            .player_ids()
+            .ok_or_else(|| io::Error::other("local play requires identified seats"))?
+            .iter()
+            .copied()
+            .map(Seat::new)
+            .collect::<Vec<_>>();
+        for seat in &seats {
+            active.end_input(seat.player)?;
+        }
+        Ok(Self {
+            active,
+            contract,
+            boot,
+            generation: 0,
+            timeout,
+            seats,
+        })
+    }
+    pub fn active(&self) -> &Active {
+        &self.active
+    }
+    pub fn finish(&mut self) -> io::Result<()> {
+        self.active.finish()
+    }
+    pub fn link(&self, player: PlayerId) -> Option<Link> {
+        self.seats.iter().find(|s| s.player == player)?.joined
+    }
+
+    /// The caller obtains route from the configured socket, never from a
+    /// request. An accepted command is queued, not a promise of gameplay success.
+    pub fn receive(&mut self, route: PlayerId, request: Request) -> io::Result<Reply> {
+        let now = self.active.game().tick();
+        let seat = self
+            .seats
+            .iter_mut()
+            .find(|s| s.player == route)
+            .ok_or_else(|| io::Error::other("unknown local route"))?;
+        Ok(match request {
+            Request::Join {
+                player,
+                attempt,
+                contract,
+            } => {
+                let refuse = |reason| Reply::Refused {
+                    player,
+                    attempt,
+                    reason,
+                };
+                if player != route {
+                    return Ok(refuse(Refusal::Player));
+                }
+                if let Some(reason) = self.contract.mismatch(contract) {
+                    return Ok(refuse(reason));
+                }
+                let link = if let Some(link) = seat.joined {
+                    if link.attempt != attempt {
+                        return Ok(refuse(Refusal::Busy));
+                    }
+                    link
+                } else if let Some((link, _)) =
+                    seat.offers.iter().find(|(link, _)| link.attempt == attempt)
+                {
+                    *link
+                } else {
+                    let generation = self
+                        .generation
+                        .checked_add(1)
+                        .and_then(NonZeroU64::new)
+                        .ok_or_else(|| io::Error::other("connection numbers exhausted"))?;
+                    self.generation = generation.get();
+                    let link = Link {
+                        player,
+                        attempt,
+                        boot: self.boot,
+                        generation,
+                    };
+                    if seat.offers.len() == WINDOW {
+                        seat.offers.pop_front();
+                    }
+                    seat.offers.push_back((link, now));
+                    link
+                };
+                Reply::Offer {
+                    link,
+                    contract: self.contract,
+                }
+            }
+            Request::Confirm { link } => {
+                if seat.offers.iter().any(|(pending, _)| *pending == link) {
+                    seat.offers.clear();
+                    seat.joined = Some(link);
+                    seat.last_progress = now;
+                }
+                if seat.joined == Some(link) {
+                    Reply::Joined {
+                        link,
+                        tick: now,
+                        window: WINDOW as u8,
+                    }
+                } else {
+                    Reply::Closed { link }
+                }
+            }
+            Request::Play {
+                link,
+                tick,
+                command,
+            } => {
+                if seat.joined != Some(link) {
+                    return Ok(Reply::Closed { link });
+                }
+                Reply::Received {
+                    link,
+                    tick,
+                    host_tick: now,
+                    result: seat.command(now, tick, command),
+                }
+            }
+            Request::Leave { link } => {
+                if seat.joined == Some(link) {
+                    seat.close(&mut self.active)?;
+                } else {
+                    seat.offers.retain(|(pending, _)| *pending != link);
+                }
+                Reply::Closed { link }
+            }
+        })
+    }
+
+    /// Remove inputs only after the whole turn commits. In particular a
+    /// failed region read can be retried without losing any seat's input.
+    pub fn step(&mut self, sim: &Simulator) -> io::Result<()> {
+        let game = self.active.game();
+        let tick = game.checked_end_tick(1).map_err(io::Error::other)?;
+        let mut batch = [Command::default(); MAX_PLAYERS];
+        for (i, s) in self.seats.iter().enumerate() {
+            batch[i] = if s.joined.is_some() {
+                game.connected_input(i, s.queue.at(tick))
+            } else {
+                game.missing_input(i, MissingInput::Disconnected)
+            }
+            .ok_or_else(|| io::Error::other("incomplete group before network step"))?;
+        }
+        self.active.step(sim, tick, &batch[..self.seats.len()])?;
+        for s in &mut self.seats {
+            s.queue.take(tick);
+            // The final tick is playable. Expire input after that tick
+            // commits and before accepting another turn.
+            if s.joined.is_some() && tick - s.last_progress >= self.timeout.get() {
+                s.close(&mut self.active)?;
+            } else {
+                while s
+                    .offers
+                    .front()
+                    .is_some_and(|(_, at)| tick - at >= self.timeout.get())
+                {
+                    s.offers.pop_front();
+                }
+            }
+        }
+        Ok(())
+    }
+}

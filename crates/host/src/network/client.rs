@@ -1,0 +1,156 @@
+//! One attempt at opening a local seat. Retry the *same* handshake on
+//! packet loss. A new attempt uses a new Connection, even at the same port.
+use super::{Contract, Link, Receipt, Refusal, Reply, Request, wire::fresh_number};
+use native_engine::simulation::{Command, PlayerId};
+use std::{io, num::NonZeroU64};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Phase {
+    Joining,
+    Confirming(Link),
+    Joined(Link),
+    Leaving(Link),
+    Closed,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Change {
+    Offered,
+    Clock { tick: u64 },
+    Joined { tick: u64, window: u8 },
+    Refused(Refusal),
+    Receipt { tick: u64, result: Receipt },
+    Closed,
+    Ignored,
+}
+
+pub struct Connection {
+    player: PlayerId,
+    attempt: NonZeroU64,
+    contract: Contract,
+    phase: Phase,
+    host_tick: Option<u64>,
+}
+
+impl Connection {
+    pub fn new(player: PlayerId, contract: Contract) -> io::Result<Self> {
+        Ok(Self {
+            player,
+            attempt: fresh_number()?,
+            contract,
+            phase: Phase::Joining,
+            host_tick: None,
+        })
+    }
+
+    /// The caller sets its own retry interval. No changes to the game
+    /// clock and no extra input are implied by a handshake retry.
+    pub fn handshake(&self) -> Option<Request> {
+        Some(match self.phase {
+            Phase::Joining => Request::Join {
+                player: self.player,
+                attempt: self.attempt,
+                contract: self.contract,
+            },
+            Phase::Confirming(link) => Request::Confirm { link },
+            Phase::Leaving(link) => Request::Leave { link },
+            Phase::Joined(_) | Phase::Closed => return None,
+        })
+    }
+
+    pub fn link(&self) -> Option<Link> {
+        if let Phase::Joined(link) = self.phase {
+            Some(link)
+        } else {
+            None
+        }
+    }
+
+    /// Highest host tick reported for the current link. This is a lower
+    /// bound on the server clock. It never advances on an input tick alone.
+    pub fn host_tick(&self) -> Option<u64> {
+        self.link().and(self.host_tick)
+    }
+
+    pub fn play(&self, tick: u64, command: Command) -> Option<Request> {
+        if tick == 0 || !command.valid_explicit() {
+            return None;
+        }
+        Some(Request::Play {
+            link: self.link()?,
+            tick,
+            command,
+        })
+    }
+
+    pub fn leave(&mut self) -> Option<Request> {
+        self.phase = match self.phase {
+            Phase::Joining | Phase::Closed => Phase::Closed,
+            Phase::Confirming(link) | Phase::Joined(link) | Phase::Leaving(link) => {
+                Phase::Leaving(link)
+            }
+        };
+        self.handshake()
+    }
+
+    pub fn receive(&mut self, reply: Reply) -> Change {
+        match (self.phase, reply) {
+            (Phase::Joining, Reply::Offer { link, contract })
+                if link.player == self.player
+                    && link.attempt == self.attempt
+                    && contract == self.contract =>
+            {
+                self.phase = Phase::Confirming(link);
+                Change::Offered
+            }
+            (
+                Phase::Joining,
+                Reply::Refused {
+                    player,
+                    attempt,
+                    reason,
+                },
+            ) if player == self.player && attempt == self.attempt => {
+                if reason != Refusal::Busy {
+                    self.phase = Phase::Closed;
+                }
+                Change::Refused(reason)
+            }
+            (Phase::Confirming(expected), Reply::Joined { link, tick, window })
+                if expected == link && usize::from(window) == crate::protocol::WINDOW =>
+            {
+                self.phase = Phase::Joined(link);
+                self.host_tick = Some(tick);
+                Change::Joined { tick, window }
+            }
+            (Phase::Joined(expected), Reply::Joined { link, tick, window })
+                if expected == link
+                    && usize::from(window) == crate::protocol::WINDOW
+                    && Some(tick) > self.host_tick =>
+            {
+                self.host_tick = Some(tick);
+                Change::Clock { tick }
+            }
+            (
+                Phase::Joined(expected),
+                Reply::Received {
+                    link,
+                    tick,
+                    host_tick,
+                    result,
+                },
+            ) if expected == link => {
+                self.host_tick = self.host_tick.max(Some(host_tick));
+                Change::Receipt { tick, result }
+            }
+            (
+                Phase::Joined(expected) | Phase::Confirming(expected) | Phase::Leaving(expected),
+                Reply::Closed { link },
+            ) if expected == link => {
+                self.phase = Phase::Closed;
+                Change::Closed
+            }
+            _ => Change::Ignored,
+        }
+    }
+}
