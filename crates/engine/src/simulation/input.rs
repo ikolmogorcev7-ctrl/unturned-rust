@@ -1,5 +1,6 @@
 //! One conversion from local axes and look angles to world-space input.
 //! Device bindings and wire units have already been decoded by the caller.
+mod angles;
 use super::{ItemSession, reach::Reach};
 use crate::{
     Player, PlayerInput,
