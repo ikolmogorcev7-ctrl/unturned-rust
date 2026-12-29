@@ -40,7 +40,7 @@ impl Contract {
             tick_hz: native_engine::FIXED_HZ,
             camera: 1,
             buttons: 1,
-            state: 1,
+            state: 2,
             rules,
             regions,
         }
@@ -130,6 +130,7 @@ pub enum Reply {
         link: Link,
         tick: u64,
         window: u8,
+        profile_motion: bool,
     },
     Received {
         link: Link,

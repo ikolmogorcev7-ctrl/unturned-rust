@@ -117,6 +117,9 @@ pub struct LocalSeat {
 }
 
 impl LocalSeat {
+    pub(super) fn orientation(&self) -> SeatView {
+        self.view
+    }
     pub fn actor(&self) -> &InventoryPlayer {
         &self.actor
     }

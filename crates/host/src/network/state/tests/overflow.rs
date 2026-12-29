@@ -82,16 +82,20 @@ fn both_spilled_items_are_delivered_together_after_a_lost_part_for_remove_and_we
     }
 }
 
-#[test]
-fn an_empty_container_appears_even_without_a_ground_command() {
-    let source = physical(json!({
+pub(super) fn meal() -> Vec<u8> {
+    physical(json!({
         "schema":1,"hands":{"page":2,"size":[1,1]},"nearby":{"page":8,"size":[8,16]},
         "catalog":[{"definition":{"id":42,"size":[1,1]},"usable":true,"equip_ticks":6,
             "action":{"consume":{"ticks":12,"effect":{"food":3},"reward":{"item":45}}}},
             {"definition":{"id":45,"size":[1,1]},"usable":false}],
         "items":[{"id":1,"kind":42,"place":{"page":2,"cell":[0,0]}}],
         "shortcuts":[1,null,null,null,null,null,null,null]
-    }));
+    }))
+}
+
+#[test]
+fn an_empty_container_appears_even_without_a_ground_command() {
+    let source = meal();
     let sim = Simulator::new(1).unwrap();
     let mut r = room(&source, 60);
     let mut a = Peer::join(&mut r, &source, 0);

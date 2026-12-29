@@ -18,6 +18,7 @@ use std::sync::Arc;
 
 mod loading;
 mod overflow;
+mod prediction;
 mod regions;
 mod validation;
 

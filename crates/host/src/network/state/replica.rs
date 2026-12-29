@@ -38,6 +38,12 @@ pub struct Mirror {
 }
 
 impl Mirror {
+    pub(in crate::network) fn belongs_to(&self, link: Link) -> bool {
+        self.link == link
+    }
+    pub(in crate::network) fn scenario(&self) -> &Scenario {
+        &self.scenario
+    }
     /// Start empty even if this seat had another connection in the same
     /// host tick. The first accepted image must contain a complete set.
     /// Attach once. Keep this mirror across display changes. If its

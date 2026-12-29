@@ -31,9 +31,18 @@ pub struct Connection {
     phase: Phase,
     host_tick: Option<u64>,
     mirror_claimed: bool,
+    profile_motion: bool,
 }
 
 impl Connection {
+    /// Observation remains available when this host has an additional
+    /// saved obstacle set that was not part of the shared profile.
+    pub fn supports_prediction(&self) -> bool {
+        self.link().is_some() && self.profile_motion
+    }
+    pub(super) fn region_digest(&self) -> Option<[u8; 32]> {
+        self.contract.regions
+    }
     pub(super) fn claim_mirror(&mut self, source: Option<[u8; 32]>) -> io::Result<Link> {
         let link = self
             .link()
@@ -63,6 +72,7 @@ impl Connection {
             phase: Phase::Joining,
             host_tick: None,
             mirror_claimed: false,
+            profile_motion: false,
         })
     }
 
@@ -145,17 +155,32 @@ impl Connection {
                 self.observe_tick(tick);
                 Change::Clock { tick }
             }
-            (Phase::Confirming(expected), Reply::Joined { link, tick, window })
-                if expected == link && usize::from(window) == crate::protocol::WINDOW =>
-            {
+            (
+                Phase::Confirming(expected),
+                Reply::Joined {
+                    link,
+                    tick,
+                    window,
+                    profile_motion,
+                },
+            ) if expected == link && usize::from(window) == crate::protocol::WINDOW => {
+                self.profile_motion = profile_motion;
                 self.phase = Phase::Joined(link);
                 self.host_tick = Some(tick);
                 Change::Joined { tick, window }
             }
-            (Phase::Joined(expected), Reply::Joined { link, tick, window })
-                if expected == link
-                    && usize::from(window) == crate::protocol::WINDOW
-                    && Some(tick) > self.host_tick =>
+            (
+                Phase::Joined(expected),
+                Reply::Joined {
+                    link,
+                    tick,
+                    window,
+                    profile_motion,
+                },
+            ) if expected == link
+                && usize::from(window) == crate::protocol::WINDOW
+                && self.profile_motion == profile_motion
+                && Some(tick) > self.host_tick =>
             {
                 self.host_tick = Some(tick);
                 Change::Clock { tick }

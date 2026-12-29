@@ -40,6 +40,9 @@ pub enum Outcome {
 }
 
 impl Use {
+    pub(crate) fn reached(life: &Life, finish_frame: u64) -> bool {
+        life.equipment_frame() && life.input_frame() >= finish_frame
+    }
     pub fn new(item: Item, frame: u64, ticks: u32, completion: Completion) -> Self {
         Self {
             id: item.id,
@@ -104,7 +107,7 @@ impl Use {
             *slot = None;
             return Outcome::Cancelled;
         }
-        if !life.equipment_frame() || life.input_frame() < active.finish_frame {
+        if !Self::reached(life, active.finish_frame) {
             return Outcome::Waiting;
         }
         let action = slot.take().expect("checked above");

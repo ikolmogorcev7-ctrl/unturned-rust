@@ -6,8 +6,20 @@ use native_host::network::{Mirror, Progress};
 use serde_json::json;
 use std::sync::Arc;
 
+#[path = "views/correction.rs"]
+mod correction;
+
 #[test]
 fn staggered_state_streams_install_only_completed_turns_on_two_and_eight_seats() {
+    exercise(false);
+}
+
+#[test]
+fn prediction_corrects_a_lost_jump_once_with_live_fragment_loss_on_two_and_eight_seats() {
+    exercise(true);
+}
+
+fn exercise(lose_jump: bool) {
     let mut profile: serde_json::Value = serde_json::from_slice(&flask_source()).unwrap();
     profile["spawns"] =
         json!([{"kind":337,"position":[1.,0.,1.],"yaw":0.,"quality":76,"fill_percent":40}]);
@@ -35,6 +47,11 @@ fn staggered_state_streams_install_only_completed_turns_on_two_and_eight_seats()
                 let m = Mirror::new(&mut c, scenario.clone()).unwrap();
                 (c, m)
             })
+            .collect::<Vec<_>>();
+        let mut forecasts = peers
+            .iter()
+            .enumerate()
+            .map(|(i, (c, m))| lose_jump.then(|| correction::Track::new(c, m, i == 0 && n == 8)))
             .collect::<Vec<_>>();
         let mut network = Transit::<Vec<u8>>::new(2048);
         let mut history = Vec::new();
@@ -142,18 +159,26 @@ fn staggered_state_streams_install_only_completed_turns_on_two_and_eight_seats()
             // the first complete view there is no position to display.
             let host = r.active().game().tick();
             assert_eq!(host, now.min(END));
-            for (_, m) in &peers {
+            for (i, (c, m)) in peers.iter().enumerate() {
                 if let Some(view) = m.local() {
                     max_display_age = max_display_age.max(host - view.tick);
+                    if let Some(track) = &mut forecasts[i] {
+                        track.advance(c, m, host, &history[host as usize][i].0);
+                    }
                 }
             }
-            // Isolate state losses from input losses. All input here is
-            // on time. The adjacent case independently reorders commands.
+            // The first pass isolates state losses. The second also loses
+            // one input that the local player had already predicted.
             if now < END {
                 for (i, (c, _)) in peers.iter().enumerate() {
                     let mut cmd = command(i, now + 1);
                     cmd.presses.as_mut().unwrap().hand =
                         r.active().game().snapshot(i).unwrap().held;
+                    if let Some(track) = &mut forecasts[i]
+                        && !track.send(c, now + 1, &mut cmd)
+                    {
+                        continue;
+                    }
                     let play = encode(c.play(now + 1, cmd).unwrap());
                     let mut out = [0; DATAGRAM];
                     let len = r.datagram(ids[i], &play, &mut out).unwrap().unwrap();
@@ -169,6 +194,17 @@ fn staggered_state_streams_install_only_completed_turns_on_two_and_eight_seats()
             }
         }
         assert_eq!(network.pending(), 0);
+        if lose_jump {
+            let fixes = forecasts
+                .into_iter()
+                .flatten()
+                .map(|f| f.finish(END))
+                .collect::<Vec<_>>();
+            assert_eq!(fixes.len(), n);
+            println!(
+                "{n} seats, lost jump on 45, first corrected tick and displacement in metres {fixes:?}"
+            );
+        }
         // A drained network can still leave the final image pending on
         // the host. Lose its first acknowledgement, resend it, then ask
         // for the next turn to prove END is the accepted baseline.

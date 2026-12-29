@@ -88,6 +88,45 @@ impl PlayerTick<'_> {
     }
 }
 
+/// Shared motion phase. No controller, audio, inventory edits or tick of
+/// the shared world is reachable while resimulating a local movement.
+pub(super) struct MotionTurn<'a> {
+    pub world: DropWorld<'a>,
+    pub regional: bool,
+    pub desired: PlayerStance,
+    pub input: PlayerInput,
+    pub ladder: LadderInput,
+    pub attached: bool,
+    pub ladders: &'a [crate::ladder::LadderVolume],
+}
+impl MotionTurn<'_> {
+    pub fn run(
+        self,
+        player: &mut Player,
+        life: &mut Life,
+        gestures: &mut HeldActions,
+        busy: bool,
+    ) -> (ActionStart, PlayerInput, MovementEvents) {
+        let world = self.world;
+        let actions = ActionStart::begin(gestures, player, life.alive(), busy, self.desired);
+        let environment = Environment::from_height(player.position[1], 0.);
+        let movement = Movement::begin(life, player, self.input, environment);
+        if !self.attached || !life.alive() {
+            movement.advance(player, world, self.ladder, self.ladders);
+        }
+        if world.terrain.is_none() {
+            if self.regional {
+                Movement::constrain_extent(player, crate::POSITION_LIMITS[0]);
+            } else {
+                Movement::constrain_floor(player)
+            }
+        }
+        let input = movement.input;
+        let movement = movement.finish(life, player);
+        (actions, input, movement)
+    }
+}
+
 pub struct TickOutcome {
     pub movement: MovementEvents,
     pub input: PlayerInput,
@@ -168,27 +207,17 @@ impl Session {
         }
         let busy = hands.as_ref().is_some_and(|h| h.actor.hands_busy());
         let using = hands.as_ref().is_some_and(|h| h.actor.using.is_some());
-        let actions = ActionStart::begin(gestures, player, life.alive(), busy, step.desired);
+        let (actions, input, movement) = MotionTurn {
+            world,
+            regional: step.scene.regions.is_some(),
+            desired: step.desired,
+            input: step.input,
+            ladder: step.ladder,
+            attached: step.attached,
+            ladders: if using { &[] } else { step.scene.ladders },
+        }
+        .run(player, life, gestures, busy);
         let requested = actions.requested;
-        let environment = Environment::from_height(player.position[1], 0.);
-        let movement = Movement::begin(life, player, step.input, environment);
-        if !step.attached || !life.alive() {
-            movement.advance(
-                player,
-                world,
-                step.ladder,
-                if using { &[] } else { step.scene.ladders },
-            );
-        }
-        if world.terrain.is_none() {
-            if step.scene.regions.is_some() {
-                Movement::constrain_extent(player, crate::POSITION_LIMITS[0]);
-            } else {
-                Movement::constrain_floor(player)
-            }
-        }
-        let input = movement.input;
-        let movement = movement.finish(life, player);
         let before_dose = life.vision();
         let (hands, gestures) = if let Some(hands) = &mut hands {
             let frame = actions.commit(

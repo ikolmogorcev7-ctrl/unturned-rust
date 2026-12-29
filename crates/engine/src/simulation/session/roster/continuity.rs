@@ -23,6 +23,16 @@ pub(super) struct SeatView {
 }
 
 impl SeatView {
+    pub(super) fn set(&mut self, cmd: &Command, look: [f32; 2]) {
+        let [yaw, pitch] = look.map(SeatView::wire);
+        *self = SeatView {
+            yaw,
+            pitch,
+            third_person: cmd.third_person,
+            shoulder: cmd.shoulder,
+            lean: cmd.lean,
+        };
+    }
     pub(super) fn command(self) -> Command {
         Command {
             yaw: self.yaw,
@@ -86,14 +96,7 @@ impl Roster {
                 view.lean = None;
                 continue;
             }
-            let [yaw, pitch] = look.map(SeatView::wire);
-            *view = SeatView {
-                yaw,
-                pitch,
-                third_person: cmd.third_person,
-                shoulder: cmd.shoulder,
-                lean: cmd.lean,
-            };
+            view.set(cmd, *look);
         }
     }
 
