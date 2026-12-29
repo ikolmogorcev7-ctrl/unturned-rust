@@ -1,9 +1,11 @@
 //! Negotiated local play. Ownership is the operator's fixed mapping from
 //! connected loopback endpoints to stable IDs. The packet never chooses
 //! which seat the transport delivers to. Diagnostic v1/v2 stay separate.
+mod state;
 #[cfg(test)]
 mod tests;
 mod wire;
+pub use state::{Applied, Mirror, Progress};
 pub use wire::{Contract, Link, Receipt, Refusal, Reply, Request, VERSION};
 mod client;
 pub use client::{Change, Connection};
@@ -30,6 +32,10 @@ struct Seat {
     /// Host clock, deliberately independent of the order of future ticks.
     last_progress: u64,
     queue: Schedule,
+    publisher: state::Publisher,
+    /// Only during the initial download. Neither an established
+    /// gameplay command stream nor a held button can be kept alive by pulls.
+    loading: Option<u64>,
 }
 
 impl Seat {
@@ -40,6 +46,8 @@ impl Seat {
             joined: None,
             last_progress: 0,
             queue: Schedule::default(),
+            publisher: state::Publisher::default(),
+            loading: Some(0),
         }
     }
     fn close(&mut self, active: &mut Active) -> io::Result<()> {
@@ -55,6 +63,7 @@ impl Seat {
         }
         match self.queue.push(now, tick, command) {
             Admission::Stored => {
+                self.loading = None;
                 self.last_progress = now;
                 Receipt::Accepted
             }
@@ -81,6 +90,14 @@ impl Room {
     /// Start a fresh transport epoch, including when restoring a v5 file.
     /// No old device is connected. Keep accepted item operations running.
     pub fn new(mut active: Active, timeout: NonZeroU64) -> io::Result<Self> {
+        // An arrival is observed between completed turns. With one tick
+        // every productive peer would expire immediately after that turn.
+        if timeout.get() < 2 {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "local timeout needs at least two ticks",
+            ));
+        }
         let boot = wire::fresh_number()?;
         let game = active.game();
         let contract = Contract::new(

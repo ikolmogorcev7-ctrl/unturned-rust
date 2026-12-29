@@ -22,6 +22,20 @@ pub(crate) struct Kit {
     binding: Option<crate::simulation::BindingAck>,
 }
 impl Kit {
+    /// A snapshot for one player omits region projection activity and
+    /// the group's next instance number. Reject a checkpoint in its place.
+    pub(crate) fn is_carried(&self) -> bool {
+        self.projection == 0
+            && self.distant.is_empty()
+            && self
+                .items
+                .iter()
+                .map(|i| i.id)
+                .max()
+                .unwrap_or(0)
+                .checked_add(1)
+                == Some(self.next_id)
+    }
     /// A guest only borrows the shared allocator during its turn. Its
     /// cached cursor can be behind after a different player crafted an item.
     pub(crate) fn with_cursor(mut self, next: ItemId) -> Self {
@@ -125,12 +139,46 @@ impl Actor {
     }
 
     pub(crate) fn freeze(&self) -> Kit {
+        let state = &self.view.state;
+        self.kit(
+            state.items.clone(),
+            state.distant.values().copied().collect(),
+            state.next_id,
+            state.revision,
+            state.projection_changes,
+        )
+    }
+
+    /// The local UI needs the carried items and their gameplay revision.
+    /// No map item, projected cell, or global allocator travels with them.
+    /// The read-only replica has its own minimal cursor, never used to
+    /// assign authoritative instance IDs.
+    pub(crate) fn carried(&self) -> Kit {
+        let state = &self.view.state;
+        let items: Vec<_> = state
+            .items
+            .iter()
+            .filter(|item| !state.is_ground(item))
+            .copied()
+            .collect();
+        let cursor = items.iter().map(|i| i.id).max().unwrap_or(0) + 1;
+        self.kit(items, Vec::new(), cursor, state.gameplay_revision(), 0)
+    }
+
+    fn kit(
+        &self,
+        items: Vec<Item>,
+        distant: Vec<Item>,
+        next_id: ItemId,
+        revision: u64,
+        projection: u64,
+    ) -> Kit {
         Kit {
-            items: self.view.state.items.clone(),
-            distant: self.view.state.distant.values().copied().collect(),
-            revision: self.view.state.revision,
-            projection: self.view.state.projection_changes,
-            next_id: self.view.state.next_id,
+            items,
+            distant,
+            revision,
+            projection,
+            next_id,
             flags: self.view.flags.clone(),
             quick: self.quick.clone(),
             climbing: self.view.climbing,

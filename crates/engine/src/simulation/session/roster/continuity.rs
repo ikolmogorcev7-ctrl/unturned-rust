@@ -23,7 +23,7 @@ pub(super) struct SeatView {
 }
 
 impl SeatView {
-    fn command(self) -> Command {
+    pub(super) fn command(self) -> Command {
         Command {
             yaw: self.yaw,
             pitch: self.pitch,

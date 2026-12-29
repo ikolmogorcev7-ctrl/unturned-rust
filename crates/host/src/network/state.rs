@@ -1,0 +1,199 @@
+//! State travels only on a confirmed local route. Keep one immutable
+//! response plus one acknowledged ground subset per link. The client
+//! controls how many missing datagrams to ask for in one frame.
+mod parts;
+mod replica;
+#[cfg(test)]
+mod tests;
+pub use replica::{Applied, Mirror, Progress};
+
+use super::{Connection, Link, Reply, Request, Room};
+use crate::protocol::DATAGRAM;
+use native_engine::{
+    inventory::ItemId,
+    simulation::{Observation, Personal, PlayerId, Roster, VisibleItem},
+};
+use parts::{CHUNK, Header, MAX_BYTES, Pull};
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use std::{collections::BTreeMap, io};
+
+type Ground = BTreeMap<ItemId, VisibleItem>;
+fn invalid(message: &'static str) -> io::Error {
+    io::Error::new(io::ErrorKind::InvalidData, message)
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Stamp {
+    sequence: u64,
+    digest: [u8; 32],
+}
+impl Stamp {
+    fn of(sequence: u64, data: &[u8]) -> Self {
+        Self {
+            sequence,
+            digest: Sha256::digest(data).into(),
+        }
+    }
+}
+
+/// A complete private state plus the difference between two *visible*
+/// sets. A location change is sent even if gameplay revision did not move.
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Image {
+    base: Option<Stamp>,
+    personal: Personal,
+    changed: Vec<VisibleItem>,
+    removed: Vec<ItemId>,
+}
+struct Pending {
+    stamp: Stamp,
+    tick: u64,
+    bytes: Vec<u8>,
+    ground: Ground,
+}
+
+#[derive(Default)]
+pub(super) struct Publisher {
+    stamp: Option<Stamp>,
+    tick: Option<u64>,
+    ground: Ground,
+    next: Option<Pending>,
+}
+
+impl Publisher {
+    fn prepare(&mut self, game: &Roster, player: PlayerId) -> io::Result<()> {
+        let Observation { personal, ground } = game
+            .observation(player)
+            .map_err(|_| invalid("could not project completed seat"))?;
+        let tick = personal.tick;
+        let sequence = self
+            .stamp
+            .map_or(0, |s| s.sequence)
+            .checked_add(1)
+            .ok_or_else(|| invalid("state sequence exhausted"))?;
+        let image = Image {
+            base: self.stamp,
+            personal,
+            changed: ground
+                .iter()
+                .filter_map(|(id, s)| (self.ground.get(id) != Some(s)).then_some(*s))
+                .collect(),
+            removed: self
+                .ground
+                .keys()
+                .filter(|id| !ground.contains_key(id))
+                .copied()
+                .collect(),
+        };
+        let bytes = serde_json::to_vec(&image)?;
+        if bytes.len() > MAX_BYTES {
+            return Err(invalid("local state exceeds delivery limit"));
+        }
+        let stamp = Stamp::of(sequence, &bytes);
+        self.next = Some(Pending {
+            stamp,
+            tick,
+            bytes,
+            ground,
+        });
+        Ok(())
+    }
+
+    fn serve(&mut self, game: &Roster, pull: Pull, out: &mut [u8; DATAGRAM]) -> io::Result<usize> {
+        if self
+            .next
+            .as_ref()
+            .is_some_and(|p| Some(p.stamp) == pull.installed)
+        {
+            let done = self.next.take().expect("checked above");
+            self.stamp = Some(done.stamp);
+            self.ground = done.ground;
+            self.tick = Some(done.tick);
+        }
+        let link = pull.link;
+        // A delayed pull never replaces the acknowledged baseline.
+        if self.stamp != pull.installed || self.tick == Some(game.tick()) {
+            return Reply::Current {
+                link,
+                tick: game.tick(),
+            }
+            .encode(out);
+        }
+        if self.next.is_none() {
+            self.prepare(game, link.player)?;
+        }
+        let pending = self.next.as_ref().expect("prepared above");
+        let count = pending.bytes.len().div_ceil(CHUNK);
+        let part = if usize::from(pull.part) < count {
+            pull.part
+        } else {
+            0
+        };
+        Header {
+            link,
+            stamp: pending.stamp,
+            host_tick: game.tick(),
+            size: pending.bytes.len() as u32,
+            part,
+        }
+        .write(&pending.bytes, out)
+    }
+}
+
+impl Room {
+    /// Shared by the UDP driver and by deterministic delivery tests.
+    /// The caller supplies the seat bound to the socket, never a packet ID.
+    /// Before the first completed image or accepted input, a new pull
+    /// extends the download deadline. No pull steps the simulation or
+    /// substitutes for live input.
+    pub fn datagram(
+        &mut self,
+        route: PlayerId,
+        bytes: &[u8],
+        out: &mut [u8; DATAGRAM],
+    ) -> io::Result<Option<usize>> {
+        let n = if bytes.first() == Some(&b'?') {
+            let Some(pull) = Pull::decode(bytes) else {
+                return Ok(None);
+            };
+            let seat = self
+                .seats
+                .iter_mut()
+                .find(|s| s.player == route)
+                .ok_or_else(|| invalid("unknown state route"))?;
+            if seat.joined != Some(pull.link) {
+                Reply::Closed { link: pull.link }.encode(out)?
+            } else {
+                let game = self.active.game();
+                let n = seat.publisher.serve(game, pull, out)?;
+                if let Some(last) = seat.loading {
+                    if seat.publisher.stamp.is_some() {
+                        // The first complete installation proves progress once.
+                        seat.last_progress = game.tick();
+                        seat.loading = None;
+                    } else if pull.installed.is_none()
+                        && pull.request.get() > last
+                        && seat
+                            .publisher
+                            .next
+                            .as_ref()
+                            .is_some_and(|p| usize::from(pull.part) * CHUNK < p.bytes.len())
+                    {
+                        seat.last_progress = game.tick();
+                        seat.loading = Some(pull.request.get());
+                    }
+                }
+                n
+            }
+        } else {
+            let Some(request) = Request::decode(bytes) else {
+                return Ok(None);
+            };
+            self.receive(route, request)?.encode(out)?
+        };
+        Ok(Some(n))
+    }
+}

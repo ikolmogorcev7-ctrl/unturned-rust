@@ -1,6 +1,6 @@
 //! Connected loopback UDP only. Each socket is assigned to one stable
 //! player. Limit work per route so an active sender cannot starve the next.
-use super::{Reply, Request, Room};
+use super::Room;
 use crate::protocol::{DATAGRAM, WINDOW};
 use native_engine::{Simulator, simulation::PlayerId};
 use std::{
@@ -118,12 +118,12 @@ impl LocalHost {
                     Err(e) => return Err(e),
                 };
                 stats.received += 1;
-                let Some(request) = Request::decode(&self.buffer[..size]) else {
+                let mut out = [0u8; DATAGRAM];
+                let Some(n) = self.room.datagram(*id, &self.buffer[..size], &mut out)? else {
                     stats.malformed += 1;
                     continue;
                 };
-                let response = self.room.receive(*id, request)?;
-                if send(socket, response)? {
+                if send(socket, &out[..n])? {
                     stats.replies += 1;
                 } else {
                     stats.lost += 1;
@@ -133,11 +133,9 @@ impl LocalHost {
         Ok(stats)
     }
 }
-fn send(socket: &UdpSocket, response: Reply) -> io::Result<bool> {
-    let mut out = [0u8; DATAGRAM];
-    let length = response.encode(&mut out)?;
-    match socket.send(&out[..length]) {
-        Ok(n) => Ok(n == length),
+fn send(socket: &UdpSocket, data: &[u8]) -> io::Result<bool> {
+    match socket.send(data) {
+        Ok(n) => Ok(n == data.len()),
         Err(e) if transient(&e) => Ok(false),
         Err(e) => Err(e),
     }

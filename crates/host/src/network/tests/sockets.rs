@@ -214,3 +214,115 @@ fn fixed_routes_must_cover_the_whole_group_with_distinct_local_endpoints() {
         );
     }
 }
+
+fn read_frame(
+    host: &mut LocalHost,
+    peer: &UdpSocket,
+    c: &mut Connection,
+    m: &mut Mirror,
+) -> Applied {
+    let mut skipped = false;
+    let mut attempts = 0;
+    for _ in 0..10 {
+        let batch: Vec<_> = m.missing().take(6).collect();
+        for part in batch {
+            let mut raw = [0; DATAGRAM];
+            let n = m.pull(c, part, &mut raw).unwrap();
+            assert_eq!(send_bytes(host, peer, &raw[..n]).replies, 1);
+            let len = peer.recv(&mut raw).unwrap();
+            assert_eq!(raw[0], b'+');
+            attempts += 1;
+            if !skipped && part == 1 {
+                skipped = true;
+                continue;
+            }
+            let state = m.receive(c, &raw[..len]).unwrap();
+            assert_eq!(m.receive(c, &raw[..len]).unwrap(), Progress::Unchanged);
+            if let Progress::Installed(app) = state {
+                assert!(skipped && attempts > 2);
+                return app;
+            }
+        }
+    }
+    panic!("missing local view")
+}
+
+#[test]
+fn separate_udp_clients_recover_a_missing_part_and_observe_the_same_private_turns_as_the_host() {
+    use native_engine::inventory::actor::Scenario;
+    use std::sync::Arc;
+    let sim = Simulator::new(1).unwrap();
+    let (peers, routes) = pair();
+    let mut host = LocalHost::bind(start(50), &routes).unwrap();
+    let mut clients = ids().map(|id| Connection::new(id, contract()).unwrap());
+    for ((socket, c), id) in peers.iter().zip(&mut clients).zip(ids()) {
+        socket.connect(host.local_addr(id).unwrap()).unwrap();
+        socket
+            .set_read_timeout(Some(Duration::from_secs(3)))
+            .unwrap();
+        for _ in 0..2 {
+            let reply = exchange(&mut host, socket, c.handshake().unwrap());
+            c.receive(reply);
+        }
+        assert_eq!(c.link(), host.room().link(id));
+    }
+    let scene = Arc::new(Scenario::load(&rules()).unwrap());
+    let mut mirrors = clients
+        .each_mut()
+        .map(|c| Mirror::new(c, scene.clone()).unwrap());
+    for t in 0..=35 {
+        if t != 0 {
+            for (i, c) in clients.iter_mut().enumerate() {
+                let mut cmd = input(host.room(), i);
+                cmd.yaw = if i == 0 { 9000 } else { -9000 };
+                cmd.slot = (t == 1).then_some(3);
+                if t == 30 && i == 0 {
+                    let edges = cmd.presses.as_mut().unwrap();
+                    edges.primary = true;
+                    edges.primary_released = true;
+                }
+                let reply = exchange(&mut host, &peers[i], c.play(t, cmd).unwrap());
+                // Both copies of the receipt can be lost. The installed
+                // gameplay outcome must stand on its own.
+                if t == 30 && i == 0 {
+                    let _ = exchange(&mut host, &peers[i], c.play(t, cmd).unwrap());
+                } else {
+                    assert_eq!(
+                        c.receive(reply),
+                        Change::Receipt {
+                            tick: t,
+                            result: Receipt::Accepted
+                        }
+                    );
+                }
+            }
+            host.step(&sim).unwrap();
+        }
+        if !matches!(t, 0 | 1 | 30 | 33 | 34 | 35) {
+            continue;
+        }
+        for (i, m) in mirrors.iter_mut().enumerate() {
+            let change = read_frame(&mut host, &peers[i], &mut clients[i], m);
+            assert_eq!(change.tick, t);
+            assert_eq!(change.full, t == 0);
+            let here = m.local().unwrap();
+            assert_eq!(here.id, ids()[i]);
+            assert_eq!(here.peers[0].id, ids()[1 - i]);
+            let items = here.actor().state.items();
+            assert_eq!(items.len(), 1);
+            assert_eq!(items[0].id, i as u32 + 2);
+            let expected = host.room().active().game().snapshot(i).unwrap();
+            assert_eq!(here.tick, t);
+            assert_eq!(here.player.position, expected.position);
+            assert_eq!(here.actor().held(), expected.held);
+            assert_eq!(here.actor().state.gameplay_revision(), expected.revision);
+            let started = i == 0 && t >= 34;
+            assert_eq!(expected.using, started.then_some(2));
+            assert_eq!(
+                items[0].water == native_engine::life::WaterKind::Empty,
+                started
+            );
+        }
+    }
+    host.finish().unwrap();
+}

@@ -40,7 +40,7 @@ impl Contract {
             tick_hz: native_engine::FIXED_HZ,
             camera: 1,
             buttons: 1,
-            state: 0,
+            state: 1,
             rules,
             regions,
         }
@@ -136,6 +136,10 @@ pub enum Reply {
         tick: u64,
         host_tick: u64,
         result: Receipt,
+    },
+    Current {
+        link: Link,
+        tick: u64,
     },
     Closed {
         link: Link,

@@ -36,7 +36,7 @@ impl Shape {
         self.placed(id, base, Quat::from_rotation_y(yaw))
     }
 
-    fn placed(self, id: ItemId, base: Vec3, turn: Quat) -> Body {
+    pub(crate) fn placed(self, id: ItemId, base: Vec3, turn: Quat) -> Body {
         Body {
             id,
             base,

@@ -457,6 +457,16 @@ impl Scenario {
         self.bind(state, self.shortcuts)
     }
 
+    /// Instantiate the rule set without ever allocating the map's
+    /// initial instances when installing a player's private snapshot.
+    pub(crate) fn for_observation(&self) -> Result<Actor, Reject> {
+        self.bind(
+            self.catalog.instantiate(Vec::new())?.with_growing_nearby(),
+            [None; 8],
+        )
+        .map_err(|e| e.reason())
+    }
+
     /// The initial carried layout is a template. Never replicate the map
     /// or share an instance identifier between seats, even after a drop.
     pub(crate) fn spawn_guest(

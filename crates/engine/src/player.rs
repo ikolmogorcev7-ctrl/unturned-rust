@@ -159,14 +159,20 @@ pub struct Player {
 }
 
 impl Player {
+    pub(crate) fn valid_position(position: [f32; 3]) -> bool {
+        position
+            .into_iter()
+            .zip(POSITION_LIMITS)
+            .all(|(value, limit)| value.is_finite() && value.abs() <= limit)
+    }
+    pub(crate) fn valid_speed(component: f32) -> bool {
+        component.is_finite() && component.abs() <= TERMINAL_SPEED
+    }
+
     /// Reject impossible serialized controller phases before any integration.
     /// The two jump fields are set and cleared together by the movement code.
     pub fn valid_for_restore(&self, ladder_count: usize) -> bool {
-        let bounded = |v: [f32; 3]| {
-            v.into_iter()
-                .zip(POSITION_LIMITS)
-                .all(|(x, max)| x.is_finite() && x.abs() <= max)
-        };
+        let bounded = Self::valid_position;
         let phase = match (self.source_jump_remaining, self.jump_takeoff_y) {
             (None, None) => true,
             (Some(dt), Some(y)) => {
@@ -190,7 +196,8 @@ impl Player {
                 .velocity
                 .iter()
                 .chain(&self.blocked_drive)
-                .all(|v| v.is_finite() && v.abs() <= TERMINAL_SPEED)
+                .copied()
+                .all(Self::valid_speed)
             && self
                 .climb_normal
                 .iter()

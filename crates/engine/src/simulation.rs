@@ -181,5 +181,6 @@ pub use session::{
     items::{
         BodyUpdate, GridCommand, GroundTick, ItemCommand, ItemEvents, ItemSession, ItemView, Pickup,
     },
+    roster::observation::{Avatar, LocalSeat, Observation, Personal, VisibleItem},
     roster::{MAX_PLAYERS, MissingInput, PlayerId, PreparedRoster, Roster, RosterSave},
 };

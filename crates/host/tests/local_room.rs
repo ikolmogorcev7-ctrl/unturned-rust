@@ -42,15 +42,7 @@ fn encode(r: Request) -> Vec<u8> {
 
 #[test]
 fn reordered_datagrams_equal_direct_play_on_two_and_eight_seats() {
-    let source = serde_json::to_vec(&serde_json::json!({
-        "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
-        "catalog":[{"definition":{"id":337,"size":[2,2],"flask":{"clean_water":35}},
-            "usable":true,"equip_ticks":28,"action":{"flask":{"drink":138,"transfer":78}},
-            "ground":{"half":[0.05,0.05,0.05],"center":[0,0,0],"height":0.18,"pivot":[0,0,0]}}],
-        "items":[{"id":2,"kind":337,"water":2,"place":{"page":2,"cell":[0,0]}}],
-        "shortcuts":[null,2,null,null,null,null,null,null]
-    }))
-    .unwrap();
+    let source = flask_source();
     let b = Binding::new(&source).unwrap();
     let sim = Simulator::new(2).unwrap();
     const END: u64 = 180;
@@ -175,4 +167,19 @@ fn reordered_datagrams_equal_direct_play_on_two_and_eight_seats() {
         assert_eq!(pressed, n);
         assert_eq!((copies, late), (n * 59, n * 59));
     }
+}
+
+#[path = "local_room/views.rs"]
+mod views;
+
+fn flask_source() -> Vec<u8> {
+    serde_json::to_vec(&serde_json::json!({
+        "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
+        "catalog":[{"definition":{"id":337,"size":[2,2],"flask":{"clean_water":35}},
+            "usable":true,"equip_ticks":28,"action":{"flask":{"drink":138,"transfer":78}},
+            "ground":{"half":[0.05,0.05,0.05],"center":[0,0,0],"height":0.18,"pivot":[0,0,0]}}],
+        "items":[{"id":2,"kind":337,"water":2,"place":{"page":2,"cell":[0,0]}}],
+        "shortcuts":[null,2,null,null,null,null,null,null]
+    }))
+    .unwrap()
 }

@@ -13,7 +13,8 @@ pub struct GroundSnapshot {
     pub change: Option<(ItemId, Option<Sample>)>,
     pub last_request: Option<(u64, ItemId, bool)>,
 }
-#[derive(Clone, Debug, Serialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Serialize, serde::Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
 pub struct Sample {
     pub id: ItemId,
     pub kind: u16,
@@ -22,6 +23,20 @@ pub struct Sample {
     pub water: crate::life::WaterKind,
     pub base: [f32; 3],
     pub rotation: [f32; 4],
+}
+impl Sample {
+    pub(super) fn from_body(item: crate::inventory::Item, b: &crate::ground::Body) -> Self {
+        debug_assert_eq!(item.id, b.id);
+        Self {
+            id: item.id,
+            kind: item.kind,
+            quality: item.quality,
+            fill_percent: item.fill_percent,
+            water: item.water,
+            base: b.base.to_array(),
+            rotation: b.rotation.to_array(),
+        }
+    }
 }
 /// One outstanding position per ID, with a bound independent of elapsed
 /// session time. A new state for the same ID replaces its pending repeats.
@@ -164,15 +179,7 @@ impl Loose {
         let sample = |id| {
             self.bodies.get(id).and_then(|b| {
                 let item = actor.state.ground_item(b.id)?;
-                Some(Sample {
-                    id: item.id,
-                    kind: item.kind,
-                    quality: item.quality,
-                    fill_percent: item.fill_percent,
-                    water: item.water,
-                    base: b.base.to_array(),
-                    rotation: b.rotation.to_array(),
-                })
+                Some(Sample::from_body(item, b))
             })
         };
         // Repeat a nearby pose on an otherwise idle change channel.

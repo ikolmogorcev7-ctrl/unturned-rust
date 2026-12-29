@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 
 mod archive;
 mod continuity;
+pub(in crate::simulation) mod observation;
 pub use archive::{PlayerId, RosterSave};
 pub use continuity::MissingInput;
 use continuity::SeatView;

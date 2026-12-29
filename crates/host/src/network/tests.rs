@@ -12,10 +12,10 @@ mod handoff;
 mod sockets;
 mod streaming;
 
-fn ids() -> [PlayerId; 2] {
+pub(super) fn ids() -> [PlayerId; 2] {
     [500, 101].map(|n| PlayerId::new(n).unwrap())
 }
-fn rules() -> Vec<u8> {
+pub(super) fn rules() -> Vec<u8> {
     serde_json::to_vec(&json!({
         "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
         "catalog":[{"definition":{"id":337,"size":[2,2],"flask":{"clean_water":35}},
@@ -33,13 +33,13 @@ fn start(n: u64) -> Room {
     let b = Binding::new(&rules()).unwrap();
     Room::new(b.start_in(&ids(), 2, None).unwrap(), n.try_into().unwrap()).unwrap()
 }
-fn neutral() -> Command {
+pub(super) fn neutral() -> Command {
     Command {
         presses: Some(Presses::default()),
         ..Command::default()
     }
 }
-fn input(room: &Room, i: usize) -> Command {
+pub(super) fn input(room: &Room, i: usize) -> Command {
     let mut request = neutral();
     request.presses.as_mut().unwrap().hand = room.active().game().snapshot(i).unwrap().held;
     request
@@ -72,7 +72,7 @@ fn join(room: &mut Room, id: PlayerId) -> Connection {
     assert_eq!(c.link(), room.link(id));
     c
 }
-fn push(room: &mut Room, c: &Connection, tick: u64, command: Command) -> Receipt {
+pub(super) fn push(room: &mut Room, c: &Connection, tick: u64, command: Command) -> Receipt {
     let link = c.link().unwrap();
     let Reply::Received {
         link: ack,
@@ -89,7 +89,7 @@ fn push(room: &mut Room, c: &Connection, tick: u64, command: Command) -> Receipt
     );
     result
 }
-fn frozen(room: &Room) -> Vec<u8> {
+pub(super) fn frozen(room: &Room) -> Vec<u8> {
     serde_json::to_vec(&room.active().game().freeze().unwrap()).unwrap()
 }
 
@@ -294,4 +294,30 @@ fn timeouts_use_host_arrival_time_even_for_reordered_ticks_and_duplicate_replies
         }
         assert_eq!(room.active().game().snapshot(1).unwrap().position[0], 0.);
     }
+}
+
+#[test]
+fn the_shortest_live_timeout_allows_continuous_commands_and_one_final_turn() {
+    let binding = Binding::new(&rules()).unwrap();
+    let active = binding.start_in(&ids(), 2, None).unwrap();
+    assert!(
+        matches!(Room::new(active,NonZeroU64::MIN),Err(e) if e.kind()==io::ErrorKind::InvalidInput)
+    );
+    let mut r = start(2);
+    let peers = ids().map(|id| join(&mut r, id));
+    let sim = Simulator::new(1).unwrap();
+    for tick in 1..=16 {
+        for c in &peers {
+            assert_eq!(push(&mut r, c, tick, neutral()), Receipt::Accepted);
+        }
+        r.step(&sim).unwrap();
+        for c in &peers {
+            assert_eq!(r.link(c.link().unwrap().player), c.link());
+        }
+    }
+    assert_eq!(push(&mut r, &peers[1], 17, neutral()), Receipt::Accepted);
+    r.step(&sim).unwrap();
+    assert_eq!(r.active().game().tick(), 17);
+    assert_eq!(r.link(ids()[0]), None);
+    assert_eq!(r.link(ids()[1]), peers[1].link());
 }

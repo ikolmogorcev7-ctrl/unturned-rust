@@ -1,5 +1,6 @@
 use super::*;
 mod gaps;
+mod observation;
 use crate::inventory::actor::Control;
 use serde_json::Value;
 

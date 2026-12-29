@@ -30,9 +30,31 @@ pub struct Connection {
     contract: Contract,
     phase: Phase,
     host_tick: Option<u64>,
+    mirror_claimed: bool,
 }
 
 impl Connection {
+    pub(super) fn claim_mirror(&mut self, source: Option<[u8; 32]>) -> io::Result<Link> {
+        let link = self
+            .link()
+            .ok_or_else(|| io::Error::other("state before joining"))?;
+        if self.mirror_claimed {
+            return Err(io::Error::other(
+                "state already attached, rejoin to replace it",
+            ));
+        }
+        if source != Some(self.contract.rules) {
+            return Err(io::Error::other("wrong client rules for state"));
+        }
+        self.mirror_claimed = true;
+        Ok(link)
+    }
+    pub(super) fn owns(&self, link: Link) -> bool {
+        matches!(self.phase, Phase::Joined(live)|Phase::Leaving(live) if live==link)
+    }
+    pub(super) fn observe_tick(&mut self, tick: u64) {
+        self.host_tick = self.host_tick.max(Some(tick));
+    }
     pub fn new(player: PlayerId, contract: Contract) -> io::Result<Self> {
         Ok(Self {
             player,
@@ -40,6 +62,7 @@ impl Connection {
             contract,
             phase: Phase::Joining,
             host_tick: None,
+            mirror_claimed: false,
         })
     }
 
@@ -116,6 +139,12 @@ impl Connection {
                 }
                 Change::Refused(reason)
             }
+            (Phase::Joined(expected), Reply::Current { link, tick })
+                if expected == link && Some(tick) > self.host_tick =>
+            {
+                self.observe_tick(tick);
+                Change::Clock { tick }
+            }
             (Phase::Confirming(expected), Reply::Joined { link, tick, window })
                 if expected == link && usize::from(window) == crate::protocol::WINDOW =>
             {
@@ -140,7 +169,7 @@ impl Connection {
                     result,
                 },
             ) if expected == link => {
-                self.host_tick = self.host_tick.max(Some(host_tick));
+                self.observe_tick(host_tick);
                 Change::Receipt { tick, result }
             }
             (
