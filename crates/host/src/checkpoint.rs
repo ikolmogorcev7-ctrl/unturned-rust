@@ -564,6 +564,98 @@ mod tests {
     }
 
     #[test]
+    fn named_hand_actions_are_valid_only_after_the_original_journal_prefix() {
+        use native_engine::inventory::actor::Control::{Activate, CancelDraw, Draw, Holster};
+        let sim = Simulator::new(1).unwrap();
+        let source = include_bytes!("../tests/fixtures/rules.json");
+        let mut world = World::demo(42, 0);
+        world.obstacles.clear();
+        let dir = tempfile::tempdir().unwrap();
+        let read_back = |journal: Journal, file: String| {
+            let path = dir.path().join(file);
+            let mut writer = Writer::default();
+            journal.submit(path.clone(), &mut writer).unwrap();
+            writer.finish().unwrap();
+            Journal::restore(&path, source, &sim)
+        };
+        let request = |action| Command {
+            control: Some((0, action)),
+            ..Default::default()
+        };
+        for schema in 1..=3 {
+            let make = || {
+                let mut initial = Journal::new(&world, source).unwrap();
+                initial.schema = schema;
+                initial
+            };
+            for control in [Draw(1), CancelDraw(1), Holster(1)] {
+                let mut j = make();
+                j.record(request(control)).unwrap();
+                let Err(error) = read_back(j, format!("bad-{schema}-{control:?}")) else {
+                    panic!("new action in pre-v4 prefix");
+                };
+                assert!(
+                    error.to_string().contains("invalid replay at tick 1"),
+                    "{error}"
+                );
+            }
+            let mut j = make();
+            j.record(Command {
+                store_only: true,
+                inventory: Some(native_engine::inventory::actor::Edit {
+                    revision: 0,
+                    action: native_engine::inventory::Action::Move(
+                        1,
+                        native_engine::inventory::Place {
+                            page: 1,
+                            cell: [0, 0],
+                            turn: 0,
+                        },
+                    ),
+                }),
+                ..Default::default()
+            })
+            .unwrap();
+            let Err(error) = read_back(j, format!("bad-store-{schema}")) else {
+                panic!("new storage request in pre-v4 prefix");
+            };
+            assert!(
+                error.to_string().contains("invalid replay at tick 1"),
+                "{error}"
+            );
+
+            let mut initial = make();
+            initial.record(request(Activate(1))).unwrap();
+            let (mut current, game) = read_back(initial, format!("old-{schema}")).unwrap();
+            assert_eq!(game.actor().equipped_target(), Some(1));
+            assert_eq!(game.actor().holster_target(), None);
+            for wrong in [Draw(0), CancelDraw(0), Holster(0)] {
+                assert!(current.record(request(wrong)).is_err());
+                assert_eq!((current.ticks, current.runs.len()), (1, 1));
+            }
+            current.record(request(CancelDraw(1))).unwrap();
+            let (mut current, game) = read_back(current, format!("cancel-{schema}")).unwrap();
+            assert_eq!(current.order_ticks, Some(1));
+            assert_eq!(
+                (game.actor().selected(), game.actor().held()),
+                (None, Some(1))
+            );
+            for _ in 3..=14 {
+                current.record(Command::default()).unwrap();
+            }
+            current.record(request(Draw(1))).unwrap();
+            for _ in 16..=31 {
+                current.record(Command::default()).unwrap();
+            }
+            // The very same explicit Equip request cannot toggle the item off.
+            current.record(request(Draw(1))).unwrap();
+            let (current, game) = read_back(current, format!("new-{schema}")).unwrap();
+            assert_eq!((current.ticks, current.order_ticks), (32, Some(1)));
+            assert_eq!(game.actor().holster_target(), Some(1));
+        }
+    }
+
+    #[test]
     fn pitch_and_camera_cutoffs_are_independent_inside_a_repeated_run() {
         let sim = Simulator::new(1).unwrap();
         let rules = level_view_rules();

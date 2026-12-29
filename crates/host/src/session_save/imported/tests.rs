@@ -551,3 +551,97 @@ fn an_imported_slot_cannot_be_relabelled_with_a_different_rules_file() {
     assert_eq!(std::fs::read(&a).unwrap(), initial);
     assert!(accepted.is_empty(), "wrong v4 profiles {accepted:?}");
 }
+
+// A motion cache can carry a footstep alongside a new draw. A sprint
+// overlay requires Holding, not a draw or active use, even on the same ID.
+#[test]
+fn the_saved_hand_cannot_sprint_over_a_draw_or_an_active_use() {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("transition");
+    let sim = Simulator::new(1).unwrap();
+    let mut game = setup();
+    let pose = BlendPhase {
+        start: [0; 32],
+        slots: 9,
+        target: 1,
+        duration: 15,
+        remaining: 0,
+    };
+    let mut wrong = vec![];
+    for t in 1..=188 {
+        game.step(
+            &sim,
+            t,
+            Command {
+                slot: (t == 1).then_some(3),
+                primary: t == 30,
+                ..Default::default()
+            },
+            &Scene::default(),
+        )
+        .unwrap();
+        if !matches!(t, 1 | 12 | 28 | 29 | 34 | 35 | 91 | 186) {
+            continue;
+        }
+        let actor = game.completed();
+        let age = actor.actor().equipment_ages(t, actor.life()).unwrap();
+        let holding = matches!(t, 29 | 186);
+        assert_eq!(holding, age.draw.is_none() && age.using.is_none());
+        let Some(id) = game.actor().held() else {
+            panic!("missing instance at {t}")
+        };
+        let view = View {
+            motion: Some(MotionPhase {
+                preview: None,
+                body: pose,
+                hands: None,
+                sway: None,
+                held: Some(HeldPhase {
+                    id,
+                    sprint: None,
+                    stride: Some(Stride {
+                        age: 0,
+                        direction: [0., -1.],
+                    }),
+                }),
+            }),
+            ..controls()
+        };
+        checkpoint(&path, &game, view.clone()).unwrap();
+        let pristine = std::fs::read(&path).unwrap();
+        for running in [true, false] {
+            let mut changed = view.clone();
+            changed
+                .motion
+                .as_mut()
+                .unwrap()
+                .held
+                .as_mut()
+                .unwrap()
+                .sprint = Some(SprintPhase {
+                running,
+                duration: 18,
+                age: 0,
+            });
+            let session = Image {
+                schema: SCHEMA,
+                content: binding().content,
+                view: changed.clone(),
+                state: offline(&game).freeze(),
+            };
+            let sha256 = save::digest(&session).unwrap();
+            let read = binding().restore(File { session, sha256 }).is_ok();
+            let written = checkpoint(&path, &game, changed.clone()).is_ok();
+            if (read, written) != (holding, holding) {
+                wrong.push((t, running, read, written));
+                continue;
+            }
+            if holding {
+                assert_eq!(binding().open(&path).unwrap().1, changed);
+            } else {
+                assert!(std::fs::read(&path).unwrap() == pristine);
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}

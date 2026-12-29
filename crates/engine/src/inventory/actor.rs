@@ -20,6 +20,7 @@ mod craft;
 pub use craft::{Offer, Operation, Recipe};
 mod edit;
 pub use controls::{Control, Interaction, Response};
+pub(crate) use edit::AfterPlacement;
 pub use edit::Edit;
 mod rules;
 pub use buttons::{Buttons, Events as UseEvents};

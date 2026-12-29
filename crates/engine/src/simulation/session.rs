@@ -16,7 +16,7 @@ use crate::{
     ground::{DropWorld, WaterVolume},
     inventory::{
         ItemId, Reject,
-        actor::{Actor, Buttons, Control, Edit, Scenario},
+        actor::{Actor, AfterPlacement, Buttons, Control, Edit, Scenario},
         equipment::Change,
         use_action::Outcome,
     },
@@ -63,6 +63,10 @@ pub struct Command {
     pub slot: Option<u8>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub inventory: Option<Edit>,
+    /// Dragging to an empty weapon slot can submit the placement
+    /// without a follow-up equip if the pictured hand was not ready.
+    #[serde(skip_serializing_if = "is_false")]
+    pub store_only: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub ground: Option<crate::ground::GroundRequest>,
     /// Alternative to a drag or quickslot. Must match the carried revision.
@@ -75,6 +79,39 @@ fn is_false(value: &bool) -> bool {
     !*value
 }
 impl Command {
+    /// Game input is sampled on the pictured hand and checked again
+    /// on the host's actual turn. Preserve any simultaneous movement,
+    /// click or personal drag. A remembered address can also send an
+    /// activation. Do not suppress unrelated interactions such as Wear.
+    pub fn filter_equipment_input(&mut self, actor: &Actor) {
+        self.filter_selection(actor);
+        // Only the issuing screen can omit the follow-up equip. At
+        // execution the transfer itself can first remove the old hand.
+        if self.moves_to_weapon_slot() && !actor.can_request_equip() {
+            self.store_only = true;
+        }
+    }
+
+    fn filter_selection(&mut self, actor: &Actor) {
+        use crate::inventory::actor::Interaction;
+        if actor.can_request_equip() {
+            return;
+        }
+        self.slot = None;
+        if let Some((_, Control::Activate(id))) = self.control
+            && matches!(
+                actor.interaction(id),
+                Some(Interaction::Equip | Interaction::Stow)
+            )
+        {
+            self.control = None;
+        }
+    }
+
+    fn moves_to_weapon_slot(&self) -> bool {
+        matches!(self.inventory, Some(Edit{action:crate::inventory::Action::Move(_,place),..}) if place.page < 2)
+    }
+
     /// Release physical levels while retaining the last actual view
     /// and stance. Only explicit cancellation also forgets pending
     /// clicks and stops a held gesture. A lost packet is neither.
@@ -130,6 +167,7 @@ impl Command {
                     && self.slot.is_none()
             })
             && self.inventory.is_none_or(Edit::valid)
+            && (!self.store_only || self.moves_to_weapon_slot() && self.slot.is_none())
             && self.control.is_none_or(|(_, choice)| {
                 self.inventory.is_none() && self.slot.is_none() && choice.valid()
             })
@@ -464,7 +502,15 @@ impl Session {
         scene: &Scene<'_>,
         driver: Driver<'_>,
     ) -> Result<Events, Reject> {
-        if matches!(command.control, Some((_, Control::Holster(_)))) {
+        if command.store_only
+            || matches!(
+                command.control,
+                Some((
+                    _,
+                    Control::Holster(_) | Control::Draw(_) | Control::CancelDraw(_)
+                ))
+            )
+        {
             return Err(Reject::InvalidData);
         }
         self.actor.inventory.view.state.journal_before_v4 = true;
@@ -577,10 +623,18 @@ impl Session {
                 command.secondary,
             );
         }
+        let after_placement = if command.store_only {
+            AfterPlacement::StoreOnly
+        } else if batch.is_some() {
+            AfterPlacement::CheckHand
+        } else {
+            // A standalone session also replays existing command journals.
+            AfterPlacement::Recorded
+        };
         // Command::valid excludes a simultaneous edit, ground action or slot.
         // A dead player still receives an explicit binding rejection.
         if let Some((revision, action)) = command.control {
-            let events = self.actor.item_command(
+            let events = self.actor.item_command_with(
                 self.loose.enabled.then_some(&mut self.loose.bodies),
                 ItemCommand::Control {
                     tick,
@@ -588,6 +642,7 @@ impl Session {
                     revision,
                     action,
                 },
+                after_placement,
             );
             inventory = events.response.edit;
             binding = events.binding;
@@ -626,9 +681,10 @@ impl Session {
             if let Some(edit) = command.inventory {
                 inventory = self
                     .actor
-                    .item_command(
+                    .item_command_with(
                         self.loose.enabled.then_some(&mut self.loose.bodies),
                         ItemCommand::Carried(edit, command.slot.map(usize::from)),
+                        after_placement,
                     )
                     .response
                     .edit;

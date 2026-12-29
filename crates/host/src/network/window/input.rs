@@ -4,7 +4,7 @@
 //! direction and item revision, never a borrow of a later image.
 use super::SeatImage;
 use native_engine::{
-    inventory::{ItemId, actor::Control},
+    inventory::ItemId,
     simulation::{Command, Presses},
 };
 use std::{collections::VecDeque, io};
@@ -140,9 +140,10 @@ impl Inputs {
         let actor = shown.local().actor();
         let revision = actor.state.gameplay_revision();
         if cmd.inventory.is_some_and(|e| e.revision != revision)
-            || cmd.control.is_some_and(|(r, _)| r != revision)
+            || cmd
+                .control
+                .is_some_and(|(r, request)| r != revision || !actor.matches_hand(request))
             || cmd.ground.is_some_and(|r| r.revision != revision)
-            || matches!(cmd.control, Some((_, Control::Holster(id))) if actor.holster_target() != Some(id))
         {
             return Err(invalid("input does not match the displayed inventory"));
         }
@@ -155,8 +156,11 @@ impl Inputs {
         {
             return Err(invalid("pickup does not match the displayed item"));
         }
+        // Filter before queuing. Waiting for the next command date
+        // must not make an early digit valid. Preserve movement and edges.
+        cmd.filter_equipment_input(actor);
         self.release_stale(now);
-        let hand = shown.local().actor().held();
+        let hand = actor.held();
         if cmd.respawn {
             self.edges.clear();
             self.edges.push_back(cmd);

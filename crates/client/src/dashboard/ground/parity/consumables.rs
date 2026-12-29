@@ -126,7 +126,8 @@ fn click(panel: &mut Panel, rect: Rect, button: MouseButton) {
     panel.mouse(button, false);
 }
 
-fn equip_from_card(panel: &mut Panel, id: ItemId) {
+pub(super) fn equip_from_card(panel: &mut Panel, id: ItemId) {
+    let before = panel.actor.selected();
     assert!(panel.open_key(KeyCode::KeyG));
     panel
         .motion
@@ -141,7 +142,7 @@ fn equip_from_card(panel: &mut Panel, id: ItemId) {
     assert_eq!(panel.actions(target)[0], Some(details::CardAction::Equip));
     let equip = panel.selection_card(target, origin).buttons[0];
     click(panel, equip, MouseButton::Left);
-    assert_eq!(panel.actor.selected(), None);
+    assert_eq!(panel.actor.selected(), before);
 }
 
 fn host_command(tick: u64, id: ItemId) -> Command {
@@ -258,6 +259,7 @@ fn exercise(id: ItemId, kind: DefinitionId, immunity: u8, replacement: Option<It
 
     for tick in 1..=72 {
         if tick == 1 {
+            assert_eq!(panel.actor.selected(), None);
             equip_from_card(&mut panel, id);
         }
         if tick == 16 {

@@ -9,7 +9,7 @@ use crate::{
     },
     inventory::{
         Action, DefinitionId, Grant, Inventory, Item,
-        actor::{MoveResult, Response},
+        actor::{AfterPlacement, MoveResult, Response},
     },
 };
 use std::collections::BTreeSet;
@@ -121,6 +121,15 @@ impl InventoryPlayer {
         ground: Option<&mut ItemSession>,
         cmd: ItemCommand<'_>,
     ) -> ItemEvents {
+        self.item_command_with(ground, cmd, AfterPlacement::CheckHand)
+    }
+
+    pub(super) fn item_command_with(
+        &mut self,
+        ground: Option<&mut ItemSession>,
+        cmd: ItemCommand<'_>,
+        after: AfterPlacement,
+    ) -> ItemEvents {
         let actor = &mut self.inventory;
         let mut events = ItemEvents::default();
         let mut slot = None;
@@ -134,7 +143,7 @@ impl InventoryPlayer {
                 };
             }
             ItemCommand::Carried(edit, key) => {
-                response.edit = actor.edit_carried(edit);
+                response.edit = actor.edit_carried_with(edit, after);
                 slot = key;
             }
             ItemCommand::Control {
@@ -144,7 +153,7 @@ impl InventoryPlayer {
                 action,
             } => {
                 if alive {
-                    response = actor.control_at(revision, action);
+                    response = actor.control_at_with(revision, action, after);
                 }
                 if let Control::Bind { index, item } = action {
                     let result = response.binding.unwrap_or(Err(Reject::InvalidData));

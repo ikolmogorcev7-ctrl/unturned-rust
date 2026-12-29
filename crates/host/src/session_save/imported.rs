@@ -98,6 +98,23 @@ impl Binding {
             .restore_offline(&rules)
             .map_err(|why| invalid(&format!("invalid saved scene state: {why:?}")))?;
         let view = session.view;
+        // The hand layer can restore a sprint transition only on a
+        // holding pose. A new draw may reuse the same item ID. Stride
+        // and the independent release clock remain valid in that case.
+        if view
+            .motion
+            .and_then(|m| m.held)
+            .and_then(|h| h.sprint)
+            .is_some()
+        {
+            let ages = seat
+                .actor
+                .equipment_ages(seat.world.tick, &seat.life)
+                .map_err(|why| invalid(&format!("invalid saved hand clock: {why:?}")))?;
+            if ages.draw.is_some() || ages.using.is_some() {
+                return Err(invalid("saved sprint overlaps draw or use"));
+            }
+        }
         let [lo, hi] = TurnInput::pitch_limits(
             seat.player.stance(),
             seat.player.is_climbing(),

@@ -151,7 +151,7 @@ impl Roster {
             return None;
         }
         let alive = self.seat_alive(seat)?;
-        if let Some(cmd) = received {
+        if let Some(mut cmd) = received {
             if !cmd.valid_explicit() {
                 return None;
             }
@@ -159,6 +159,16 @@ impl Roster {
                 return self.paused_seat(seat, cmd);
             }
             if !cmd.respawn || !alive {
+                // Execution can land in the middle of a different draw
+                // than the one the player saw. Keep any unrelated movement or action.
+                if cmd.slot.is_some() || cmd.control.is_some() {
+                    let actor = if seat == 0 {
+                        &self.game.actor
+                    } else {
+                        &self.others.get(seat - 1)?.actor
+                    };
+                    cmd.filter_selection(actor);
+                }
                 return Some(cmd);
             }
         }

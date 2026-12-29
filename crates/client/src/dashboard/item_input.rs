@@ -10,7 +10,7 @@ use native_engine::{
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum Digit {
     Assigned(usize),
-    Empty(usize),
+    Inactive(usize),
 }
 
 impl Digit {
@@ -19,7 +19,7 @@ impl Digit {
     fn selection(self) -> Option<usize> {
         match self {
             Self::Assigned(key) => Some(key),
-            Self::Empty(_) => None,
+            Self::Inactive(_) => None,
         }
     }
 }
@@ -184,7 +184,7 @@ impl Panel {
             PendingItem::Slot(Digit::Assigned(slot)) => {
                 self.dirty |= self.item_command(ItemCommand::Slot(slot)).slot_changed;
             }
-            PendingItem::Slot(Digit::Empty(_)) => {}
+            PendingItem::Slot(Digit::Inactive(_)) => {}
             PendingItem::HandsHeader => {
                 let event = self.item_command(ItemCommand::HandsHeader);
                 self.dirty |= event.response.stow == Some(Ok(()));

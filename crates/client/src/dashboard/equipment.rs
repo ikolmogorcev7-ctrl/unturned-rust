@@ -142,7 +142,12 @@ impl Dashboard {
                 if returning {
                     view.cancel_release();
                 }
-                panel.install_loadout(view, tick, was_changing && !returning)?;
+                // Moving the hand to another weapon slot dequips the old
+                // cell before the new draw. Its ID and artwork can be
+                // identical to the last frame still held by the preview.
+                // A change elsewhere in the bag keeps the old clock.
+                let restart = old != panel.held() || (was_changing && !returning);
+                panel.install_loadout(view, tick, restart)?;
                 if pickup {
                     view.pickup_gesture(tick)?;
                 }

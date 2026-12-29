@@ -126,8 +126,21 @@ impl Handoff {
                 assert!(panel.mode == Mode::Closed && panel.select_key(Digit3));
             }
             _ if tick == self.switch => {
+                let switch = |panel: &mut Panel| {
+                    if tick == 28 {
+                        // This existing trace injects a resolved slot change
+                        // before the first hand is ready. Keep exercising the
+                        // forced transition and both click orders. An actual
+                        // digit at 28 or 29 is tested separately in digits.
+                        use crate::dashboard::{PendingItem, item_input::Digit};
+                        assert!(!panel.can_request_equip());
+                        panel.queue_item(PendingItem::Slot(Digit::Assigned(3)));
+                    } else {
+                        assert!(panel.select_key(Digit4));
+                    }
+                };
                 if !self.mouse_first {
-                    assert!(panel.select_key(Digit4));
+                    switch(panel);
                 }
                 if matches!(self.input, Input::HoldUntil(_)) {
                     panel.button(self.button, true, life);
@@ -135,7 +148,7 @@ impl Handoff {
                     tap(panel);
                 }
                 if self.mouse_first {
-                    assert!(panel.select_key(Digit4));
+                    switch(panel);
                 }
             }
             _ if self.input == Input::HoldUntil(tick) => panel.button(self.button, false, life),
@@ -403,3 +416,5 @@ fn old_hand_and_new_presses_on_either_side_of_readiness() {
         }
     }
 }
+
+mod digits;

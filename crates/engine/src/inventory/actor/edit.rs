@@ -25,6 +25,54 @@ impl Edit {
     }
 }
 
+/// Only the choice of hand depends on the draw clock. The placement
+/// itself, its revision, and the request to close the panel do not.
+#[derive(Clone, Copy)]
+pub(crate) enum AfterPlacement {
+    /// Ordinary game input. Test the hand after replacing the old occupant.
+    CheckHand,
+    /// A drag into a free weapon slot never sent an equip request.
+    StoreOnly,
+    /// An existing standalone command stream includes its draw implicitly.
+    Recorded,
+}
+
+impl AfterPlacement {
+    // A direct drag to an empty slot calls equip on the visible hand.
+    // Ctrl + RMB and swaps ask the host to try after placement.
+    fn local_drag(actor: &Actor, action: Action) -> Self {
+        if matches!(action,Action::Move(_,to) if to.page<2) && !actor.can_request_equip() {
+            Self::StoreOnly
+        } else {
+            Self::CheckHand
+        }
+    }
+
+    // ReceiveSwapItem dequips the previous occupant before testing
+    // ServerEquip, even if the displaced kind is usable from a bag.
+    pub(super) fn draw(self, actor: &mut Actor, id: ItemId, displaced: bool) {
+        // ReceiveDragItem 703–711 dequips the source cell even if the
+        // destination permits the same ID. A new accepted draw must reset
+        // its clock and pending buttons at the equipment step. A selection
+        // change without a move retains the ordinary holster timing.
+        if actor.in_hand == Some(id) && !matches!(self, Self::Recorded) {
+            if actor.quick.selected == Some(id) {
+                actor.quick.selected = None;
+            }
+            if matches!(self, Self::CheckHand) && actor.can_select() {
+                actor.in_hand = None;
+            }
+        }
+        if match self {
+            Self::Recorded => true,
+            Self::CheckHand => displaced || actor.can_request_equip(),
+            Self::StoreOnly => false,
+        } {
+            actor.request_draw(id);
+        }
+    }
+}
+
 impl Actor {
     pub fn bindable(&self, id: ItemId) -> bool {
         self.view.state.item(id).is_some_and(|item| {
@@ -42,6 +90,21 @@ impl Actor {
         revision: u64,
         action: Action,
         can_draw: bool,
+    ) -> Option<Result<MoveResult, Reject>> {
+        self.drag_with(
+            revision,
+            action,
+            can_draw,
+            AfterPlacement::local_drag(self, action),
+        )
+    }
+
+    fn drag_with(
+        &mut self,
+        revision: u64,
+        action: Action,
+        can_draw: bool,
+        after: AfterPlacement,
     ) -> Option<Result<MoveResult, Reject>> {
         let start = match action {
             Action::Move(id, to) => self
@@ -86,7 +149,13 @@ impl Actor {
             && revision != self.view.state.revision()
         {
             moved.draw_requested = true;
-            self.request_draw(id);
+            let displaced = match action {
+                Action::Swap { moving, other, .. } => self
+                    .in_hand
+                    .is_some_and(|hand| hand == moving || hand == other),
+                _ => false,
+            };
+            after.draw(self, id, displaced);
         }
         Some(result)
     }
@@ -135,12 +204,20 @@ impl Actor {
     /// The caller can only request changes to carried or worn instances.
     /// Ground transfers require a separate authoritative visibility check.
     pub fn edit_carried(&mut self, edit: Edit) -> Option<Result<MoveResult, Reject>> {
+        self.edit_carried_with(edit, AfterPlacement::local_drag(self, edit.action))
+    }
+
+    pub(crate) fn edit_carried_with(
+        &mut self,
+        edit: Edit,
+        after: AfterPlacement,
+    ) -> Option<Result<MoveResult, Reject>> {
         if self.view.state.gameplay_revision() != edit.revision {
             return Some(Err(Reject::Stale));
         }
         if !edit.valid() || !self.is_carried_edit(edit.action) {
             return Some(Err(Reject::InvalidData));
         }
-        self.drag(self.view.state.revision(), edit.action, false)
+        self.drag_with(self.view.state.revision(), edit.action, false, after)
     }
 }

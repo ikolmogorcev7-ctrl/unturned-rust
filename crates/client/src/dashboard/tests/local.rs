@@ -4,6 +4,7 @@ mod can;
 mod exchanges;
 mod extension;
 mod flask;
+mod moved;
 mod resume;
 mod timed;
 use super::*;

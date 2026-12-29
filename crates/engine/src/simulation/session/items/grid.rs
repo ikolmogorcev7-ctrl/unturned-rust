@@ -129,6 +129,16 @@ impl GridCommand {
             }
         }
         response.edit = match self {
+            Self::Activate { id, .. }
+                if !actor.can_request_equip()
+                    && actor.interaction(id)
+                        == Some(crate::inventory::actor::Interaction::Equip) =>
+            {
+                // checkEquip closes the issuing inventory even if equip
+                // refuses the draw. Do not select or remember a later switch.
+                response.draw_requested = true;
+                return response;
+            }
             Self::Activate { id, .. } => return actor.activate(id),
             Self::Drag(edit) if actor.is_carried_edit(edit.action) => {
                 actor.edit_carried(Edit { revision, ..edit })

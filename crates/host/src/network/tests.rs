@@ -129,6 +129,14 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
+                buttons: 1, // Unconditional hand toggles and no draw-time check.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
                 buttons: 0,
                 ..normal
             },

@@ -116,6 +116,12 @@ impl EquipClock {
         self.drawn
     }
 
+    /// Legacy panels without a clip have no completion time. They can
+    /// replace a selection without ever allowing a ready use or holster.
+    pub(super) fn has_duration(&self) -> bool {
+        self.ready_frame != u64::MAX
+    }
+
     pub fn ready(&self, life: &Life) -> bool {
         life.alive() && life.input_frame() >= self.ready_frame
     }

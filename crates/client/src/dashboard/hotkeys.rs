@@ -73,6 +73,10 @@ impl Panel {
     }
 
     pub(super) fn press_digit(&mut self, slot: usize) {
+        if !self.can_request_equip() {
+            self.queue_item(PendingItem::Slot(Digit::Inactive(slot)));
+            return;
+        }
         if self.quick().iter().nth(slot).flatten().is_some() {
             self.queue_item(PendingItem::Slot(Digit::Assigned(slot)));
             return;
@@ -82,8 +86,6 @@ impl Panel {
             // under the original top-left cell is the one evaluated at
             // key-down, even if its kind differs from the old HUD icon.
             if let Some(item) = address.occupant(&self.actor)
-                && self.can_select()
-                && (self.held().is_none() || self.holster_target().is_some())
                 && matches!(
                     self.interaction(item.id),
                     Some(Interaction::Equip | Interaction::Stow)
@@ -96,7 +98,7 @@ impl Panel {
         } else {
             // A bare digit still occupies the item input for this tick.
             // It cannot turn into a delayed holster when a draw finishes.
-            self.queue_item(PendingItem::Slot(Digit::Empty(slot)));
+            self.queue_item(PendingItem::Slot(Digit::Inactive(slot)));
         }
     }
 }

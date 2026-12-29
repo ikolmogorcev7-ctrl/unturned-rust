@@ -19,11 +19,23 @@ pub(super) fn gameplay(view: CompletedSeat<'_>) -> serde_json::Value {
 
 #[test]
 fn completed_seat_precedes_presentation_and_resumes_the_same_next_turn() {
-    check_completed(true);
-    check_completed(false);
+    for present in [true, false] {
+        for input in [Switch::Resolved, Switch::Digit, Switch::Portrait] {
+            check_completed(present, input);
+        }
+    }
 }
 
-fn check_completed(present: bool) {
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+enum Switch {
+    // Preserve the original scripted slot change and both transitions
+    // through the direct command API, independently of physical input.
+    Resolved,
+    Digit,
+    Portrait,
+}
+
+fn check_completed(present: bool, switch: Switch) {
     let sim = Simulator::new(1).unwrap();
     let (rules, mut panel, mut host) = setup(7, Some(2), false);
     let mut world = empty_world();
@@ -86,16 +98,36 @@ fn check_completed(present: bool) {
                 ));
             }
             10 | 24 => {
-                // A direct pickup already draws the flask. Stow it, then draw
-                // again after the release so the two hand transitions are real.
+                // Pickup starts the draw at 8. At 10 a physical digit is
+                // premature. Only the portrait and the old resolved command
+                // can interrupt it, leaving the hand empty at 24.
                 if tick == 10 {
-                    assert_eq!(panel.actor.selected(), Some(1));
+                    assert_eq!(panel.actor.equipped_target(), Some(1));
+                    assert!(!panel.actor.equip_complete);
                     panel.key(Tab, None, false);
                 } else {
-                    assert_eq!(panel.actor.held(), None);
+                    assert_eq!(panel.actor.held(), (switch == Switch::Digit).then_some(1));
                 }
-                assert!(panel.select_key(Digit3));
-                cmd.slot = Some(2);
+                match (tick, switch) {
+                    (10, Switch::Resolved) => {
+                        use crate::dashboard::{PendingItem, item_input::Digit};
+                        panel.queue_item(PendingItem::Slot(Digit::Assigned(2)));
+                        cmd.slot = Some(2);
+                    }
+                    (10, Switch::Portrait) => {
+                        let request = Control::CancelDraw(1);
+                        panel.queue_control(request);
+                        cmd.control = Some((host.snapshot().revision, request));
+                    }
+                    (_, Switch::Digit) => {
+                        assert!(!panel.can_request_equip());
+                        assert!(panel.select_key(Digit3));
+                    }
+                    _ => {
+                        assert!(panel.select_key(Digit3));
+                        cmd.slot = Some(2);
+                    }
+                }
             }
             55 | 56 => {
                 assert_eq!(panel.actor.held(), Some(1));
@@ -183,6 +215,19 @@ fn check_completed(present: bool) {
             starts.push(tick);
         }
         assert_eq!(local.action.started, event.started);
+        if (10..=24).contains(&tick) {
+            let retained = switch == Switch::Digit;
+            assert_eq!(
+                panel.selected(),
+                (retained || tick == 24).then_some(1),
+                "{switch:?} at {tick}"
+            );
+            assert_eq!(
+                panel.held(),
+                (retained || tick < 22 || tick == 24).then_some(1),
+                "{switch:?} at {tick}"
+            );
+        }
         assert_eq!(next.started, event.started);
         let state = panel.completed(&world, &player, &life, &gestures).unwrap();
         assert!(state.valid_controller(0), "controller at {tick}");
