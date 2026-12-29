@@ -8,11 +8,13 @@ mod wire;
 pub use state::{Applied, Mirror, Progress};
 pub use wire::{Contract, Link, Receipt, Refusal, Reply, Request, VERSION};
 mod client;
+mod participant;
+pub use participant::{Delivery, Dispatch, Participant};
 mod prediction;
 pub use client::{Change, Connection};
 pub use prediction::{Correction, Prediction};
 mod local;
-pub use local::{LocalHost, Route, Traffic};
+pub use local::{LocalHost, LocalPlayer, Route, Traffic};
 
 use crate::{
     protocol::{Admission, Schedule, WINDOW},
@@ -207,6 +209,17 @@ impl Room {
                         tick: now,
                         window: WINDOW as u8,
                         profile_motion: self.active.game().motion_uses_profile_geometry(),
+                    }
+                } else {
+                    Reply::Closed { link }
+                }
+            }
+            Request::Probe { link, sample } => {
+                if seat.joined == Some(link) {
+                    Reply::Time {
+                        link,
+                        sample,
+                        tick: now,
                     }
                 } else {
                     Reply::Closed { link }

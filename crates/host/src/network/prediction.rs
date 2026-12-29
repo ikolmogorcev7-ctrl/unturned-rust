@@ -12,6 +12,13 @@ use std::{collections::BTreeMap, io, path::Path};
 /// host cannot make the next render perform unbounded resimulation.
 const HORIZON: u64 = 128;
 
+/// During initial loading, reserve half of the replay budget for the
+/// next delta. A complete but old image is a download base, not yet
+/// a starting position for a new player's input.
+pub(super) fn ready_for_input(clock: u64, anchor: u64) -> bool {
+    clock.saturating_sub(anchor) <= HORIZON / 2
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Correction {
     /// Tick of the authoritative state, unrelated to the reply send time.

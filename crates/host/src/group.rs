@@ -9,6 +9,8 @@ use native_host::{
 };
 use std::path::Path;
 
+mod live;
+
 type Address = (SocketAddr, SocketAddr);
 
 /// Return endpoints in saved turn order. Never silently give a newly
@@ -75,6 +77,16 @@ pub(super) fn run(
             .map(|i| g.snapshot(i).expect("configured seat"))
             .collect::<Vec<_>>()
     };
+    if let Some(timeout) = args.local_room {
+        let mut group = live::run(args, sim, group, &addresses, timeout, |g, step| {
+            autosave(g, step, args, &binding, &mut writer)
+        })
+        .map_err(|error| crate::finish_previous(error, &mut writer))?;
+        let output = serde_json::to_string(&snapshots(group.game()))?;
+        finish(Ok(()), &mut writer, &binding, dest, &mut group)?;
+        println!("{output}");
+        return Ok(());
+    }
     let mut udp = Udp::group(&addresses, &snapshots(group.game()))?;
     let mut queues: Vec<Inbox> = (0..n).map(|_| Inbox::default()).collect();
     let mut commands = vec![Command::default(); n];
@@ -89,15 +101,10 @@ pub(super) fn run(
             *command = inbox.take(tick);
         }
         if let Err(error) = group.step(sim, tick, &commands) {
-            return Err(super::rejected(error, finish_regions(&mut group)).into());
+            let failure = super::rejected(error, finish_regions(&mut group));
+            return Err(crate::finish_previous(failure, &mut writer).into());
         }
-        if let Some(path) = dest
-            && step < args.ticks
-            && step % args.checkpoint_interval == 0
-            && !writer.busy()
-        {
-            group.submit(&binding, &mut writer, path.to_owned())?;
-        }
+        autosave(&group, step, args, &binding, &mut writer)?;
         if step < args.ticks {
             for (i, peer) in udp.peers().iter().enumerate() {
                 peer.publish(&group.game().snapshot(i).expect("configured seat"));
@@ -112,6 +119,23 @@ pub(super) fn run(
     }
     finish(network, &mut writer, &binding, dest, &mut group)?;
     println!("{output}");
+    Ok(())
+}
+
+fn autosave(
+    group: &Active,
+    step: u64,
+    args: &Args,
+    binding: &Binding,
+    writer: &mut Writer,
+) -> std::io::Result<()> {
+    if let Some(path) = args.checkpoint.as_deref().or(args.save.as_deref())
+        && step < args.ticks
+        && step.is_multiple_of(args.checkpoint_interval)
+        && !writer.busy()
+    {
+        group.submit(binding, writer, path.to_owned())?;
+    }
     Ok(())
 }
 

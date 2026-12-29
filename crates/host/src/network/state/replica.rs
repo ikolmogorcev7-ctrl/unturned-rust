@@ -149,7 +149,7 @@ impl Mirror {
             Ok(true) => {}
         }
         let bytes = self.assembly.take().expect("complete").finish()?;
-        let image: Image = serde_json::from_slice(&bytes)?;
+        let image = Image::decode(&bytes, &self.ground)?;
         if image.personal.tick > header.host_tick {
             return Err(invalid("state from a future tick"));
         }

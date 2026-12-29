@@ -1,6 +1,7 @@
 //! State travels only on a confirmed local route. Keep one immutable
 //! response plus one acknowledged ground subset per link. The client
 //! controls how many missing datagrams to ask for in one frame.
+mod motion;
 mod parts;
 mod replica;
 #[cfg(test)]
@@ -88,7 +89,7 @@ impl Publisher {
                 .copied()
                 .collect(),
         };
-        let bytes = serde_json::to_vec(&image)?;
+        let bytes = image.encode(&self.ground)?;
         if bytes.len() > MAX_BYTES {
             return Err(invalid("local state exceeds delivery limit"));
         }
@@ -146,14 +147,27 @@ impl Publisher {
 impl Room {
     /// Shared by the UDP driver and by deterministic delivery tests.
     /// The caller supplies the seat bound to the socket, never a packet ID.
-    /// Before the first completed image or accepted input, a new pull
-    /// extends the download deadline. No pull steps the simulation or
-    /// substitutes for live input.
+    /// Until the first recent image or accepted input, a fresh request
+    /// for part of the current transfer extends the download deadline.
+    /// No pull steps the simulation or substitutes for live input.
     pub fn datagram(
         &mut self,
         route: PlayerId,
         bytes: &[u8],
         out: &mut [u8; DATAGRAM],
+    ) -> io::Result<Option<usize>> {
+        self.datagram_before_step(route, bytes, out, false)
+    }
+
+    /// During a burst of missed deadlines even a just-received probe can
+    /// be answered with a tick that will be in the past by the next poll.
+    /// Report progress without treating it as a new scheduling origin.
+    pub(super) fn datagram_before_step(
+        &mut self,
+        route: PlayerId,
+        bytes: &[u8],
+        out: &mut [u8; DATAGRAM],
+        catching_up: bool,
     ) -> io::Result<Option<usize>> {
         let n = if bytes.first() == Some(&b'?') {
             let Some(pull) = Pull::decode(bytes) else {
@@ -170,11 +184,16 @@ impl Room {
                 let game = self.active.game();
                 let n = seat.publisher.serve(game, pull, out)?;
                 if let Some(last) = seat.loading {
-                    if seat.publisher.stamp.is_some() {
-                        // The first complete installation proves progress once.
+                    if seat
+                        .publisher
+                        .tick
+                        .is_some_and(|t| super::prediction::ready_for_input(game.tick(), t))
+                    {
+                        // A recent baseline only proves progress once. With
+                        // an older one, more valid parts can still be needed.
                         seat.last_progress = game.tick();
                         seat.loading = None;
-                    } else if pull.installed.is_none()
+                    } else if pull.installed == seat.publisher.stamp
                         && pull.request.get() > last
                         && seat
                             .publisher
@@ -192,7 +211,11 @@ impl Room {
             let Some(request) = Request::decode(bytes) else {
                 return Ok(None);
             };
-            self.receive(route, request)?.encode(out)?
+            let reply = match self.receive(route, request)? {
+                Reply::Time { link, tick, .. } if catching_up => Reply::Current { link, tick },
+                other => other,
+            };
+            reply.encode(out)?
         };
         Ok(Some(n))
     }

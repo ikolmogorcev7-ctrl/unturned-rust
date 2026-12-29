@@ -17,6 +17,7 @@ enum Phase {
 pub enum Change {
     Offered,
     Clock { tick: u64 },
+    Time { sample: u64, tick: u64 },
     Joined { tick: u64, window: u8 },
     Refused(Refusal),
     Receipt { tick: u64, result: Receipt },
@@ -126,6 +127,10 @@ impl Connection {
         self.handshake()
     }
 
+    pub(super) fn expire(&mut self) {
+        self.phase = Phase::Closed;
+    }
+
     pub fn receive(&mut self, reply: Reply) -> Change {
         match (self.phase, reply) {
             (Phase::Joining, Reply::Offer { link, contract })
@@ -148,6 +153,10 @@ impl Connection {
                     self.phase = Phase::Closed;
                 }
                 Change::Refused(reason)
+            }
+            (Phase::Joined(expected), Reply::Time { link, sample, tick }) if expected == link => {
+                self.observe_tick(tick);
+                Change::Time { sample, tick }
             }
             (Phase::Joined(expected), Reply::Current { link, tick })
                 if expected == link && Some(tick) > self.host_tick =>

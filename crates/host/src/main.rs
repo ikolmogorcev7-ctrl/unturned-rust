@@ -15,7 +15,7 @@ struct Args {
     /// Copy an exact v3/v5 snapshot to a new slot under a larger catalog.
     #[arg(long,requires_all=["resume","save"],conflicts_with_all=[
         "ticks","workers","listen","peer","extra_seat","player_id","load","save_world",
-        "checkpoint","checkpoint_interval"
+        "checkpoint","checkpoint_interval","local_room"
     ])]
     migrate_from_rules: Option<PathBuf>,
     #[arg(long,default_value_t=600,value_parser=clap::value_parser!(u64).range(1..=5_184_000))]
@@ -33,6 +33,10 @@ struct Args {
     /// Required for a group save or resume. The checkpoint retains turn order.
     #[arg(long, requires = "extra_seat")]
     player_id: Vec<PlayerId>,
+    /// Negotiate local group connections. Close an inactive seat after this many
+    /// ticks. Requires IDs and distinct loopback endpoints for all group seats.
+    #[arg(long, requires_all=["extra_seat","player_id"],value_parser=clap::value_parser!(u64).range(2..))]
+    local_room: Option<u64>,
     #[arg(long)]
     load: Option<PathBuf>,
     /// Immutable region index, shared by a new session and its replays.
@@ -156,10 +160,18 @@ fn run(
         };
         let scene = match regions::scene(stream.as_mut(), &game, cmd) {
             Ok(scene) => scene,
-            Err(error) => return Err(rejected(error, finish_regions(stream.as_mut())).into()),
+            Err(error) => {
+                let failure = rejected(error, finish_regions(stream.as_mut()));
+                return Err(finish_previous(failure, &mut writer).into());
+            }
         };
-        game.step(&sim, now + 1, cmd, &scene)
-            .map_err(|e| format!("Tick {} rejected {e:?}", now + 1))?;
+        if let Err(e) = game.step(&sim, now + 1, cmd, &scene) {
+            let failure = rejected(
+                std::io::Error::other(format!("Tick {} rejected {e:?}", now + 1)),
+                finish_regions(stream.as_mut()),
+            );
+            return Err(finish_previous(failure, &mut writer).into());
+        }
         if let Some(path) = &dest
             && step < args.ticks
             && step % args.checkpoint_interval == 0
@@ -209,6 +221,15 @@ fn rejected(error: std::io::Error, shutdown: std::io::Result<()>) -> std::io::Er
     error
 }
 
+// Do not queue a final checkpoint for a failed step. Observe an older
+// checkpoint even if the primary error comes from simulation or streaming.
+fn finish_previous(error: std::io::Error, writer: &mut save::Writer) -> std::io::Error {
+    if let Err(previous) = writer.finish() {
+        eprintln!("Previous checkpoint failed: {previous}");
+    }
+    error
+}
+
 fn log_region_io(stats: regions::Stats, work: regions::Work) {
     eprintln!("Region IO {stats:?}");
     eprintln!("Region worker {work:?}");
@@ -233,6 +254,49 @@ fn report_shutdown(
 mod tests {
     use super::*;
     use std::{fs, io};
+
+    #[test]
+    fn local_room_requires_a_group_with_ids_and_a_usable_timeout() {
+        let base = [
+            "host",
+            "--rules",
+            "r",
+            "--listen",
+            "127.0.0.1:0",
+            "--peer",
+            "127.0.0.1:5001",
+        ];
+        let seat = ["--extra-seat", "127.0.0.1:0=127.0.0.1:5002"];
+        let ids = ["--player-id", "500", "--player-id", "101"];
+        let parse = |extra: &[&str], players: &[&str], opt: &[&str]| {
+            Args::try_parse_from(base.iter().chain(extra).chain(players).chain(opt))
+        };
+        for n in ["0", "1"] {
+            assert!(parse(&seat, &ids, &["--local-room", n]).is_err());
+        }
+        let opt = ["--local-room", "2"];
+        assert!(parse(&[], &[], &opt).is_err());
+        assert!(parse(&seat, &[], &opt).is_err());
+        assert_eq!(parse(&seat, &ids, &opt).unwrap().local_room, Some(2));
+        assert_eq!(parse(&seat, &ids, &[]).unwrap().local_room, None);
+        assert!(
+            parse(
+                &seat,
+                &ids,
+                &[
+                    "--local-room",
+                    "60",
+                    "--migrate-from-rules",
+                    "s",
+                    "--resume",
+                    "a",
+                    "--save",
+                    "b"
+                ]
+            )
+            .is_err()
+        );
+    }
 
     #[test]
     fn udp_shutdown_does_not_skip_the_final_save_or_hide_a_slot_collision() {

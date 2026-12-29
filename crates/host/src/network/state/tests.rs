@@ -17,7 +17,9 @@ use serde_json::{Value, json};
 use std::sync::Arc;
 
 mod loading;
+mod motion;
 mod overflow;
+mod participant;
 mod prediction;
 mod regions;
 mod validation;

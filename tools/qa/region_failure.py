@@ -24,9 +24,10 @@ def fixture(root):
     return path
 
 
-def launch(host, root, group, slot, start, end, fault=None):
+def launch(host, root, group, slot, start, end, fault=None, interval=600):
     command = [host, "--rules", root / "rules.json", "--regions", root / "index.json",
-               "--ticks", str(end - start), "--workers", "1", "--checkpoint", slot]
+               "--ticks", str(end - start), "--workers", "1", "--checkpoint", slot,
+               "--checkpoint-interval", str(interval)]
     if start:
         command += ["--resume", slot]
     with qa.seats(set()) as pairs:
@@ -87,8 +88,41 @@ def exercise(host, group, missing):
                 "last_good": 34, "rejected": 35, "retry": 35}
 
 
+def overlapping_checkpoint(host, group, occupied):
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        cell = fixture(root)
+        slot = root / "save.json"
+        other = b"occupied by a different file"
+
+        def interrupt():
+            cell.rename(root / "hidden")
+            if occupied:
+                with slot.open("xb") as stream:
+                    stream.write(other)
+
+        status, out, err = launch(host, root, group, slot, 0, 35, interrupt, interval=30)
+        check(status == 1 and not out, f"unexpected status {status}, stdout {out!r}")
+        for required in ("Tick 35", "NotFound", "35-32.json", "failures: 1"):
+            check(required in err, f"missing {required!r} in {err}")
+        if occupied:
+            check(slot.read_bytes() == other, "overwrote the concurrent file")
+        else:
+            image = json.loads(slot.read_bytes())["session"]["state"]
+            game = image["game"] if group else image
+            check(game["world"]["tick"] == 30, "last complete checkpoint was lost")
+        check(("Previous checkpoint failed:" in err) == occupied,
+              f"incorrect checkpoint diagnostic in {err}")
+        return {"players": 2 if group else 1, "checkpoint": "occupied" if occupied else 30,
+                "rejected": 35, "diagnostics": 2 if occupied else 1}
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("host", type=Path)
-    exe = parser.parse_args().host.resolve(strict=True)
-    print(json.dumps([exercise(exe, g, m) for g in (False, True) for m in (False, True)]))
+    parser.add_argument("--overlap", action="store_true",
+                        help="fail a step after the interval writer has started")
+    args = parser.parse_args()
+    exe = args.host.resolve(strict=True)
+    case = overlapping_checkpoint if args.overlap else exercise
+    print(json.dumps([case(exe, g, m) for g in (False, True) for m in (False, True)]))

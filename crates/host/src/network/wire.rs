@@ -40,7 +40,7 @@ impl Contract {
             tick_hz: native_engine::FIXED_HZ,
             camera: 1,
             buttons: 1,
-            state: 2,
+            state: 3,
             rules,
             regions,
         }
@@ -82,6 +82,12 @@ pub enum Request {
     },
     Confirm {
         link: Link,
+    },
+    /// One clock reading after the client's polling loop stalls. No
+    /// command or timeout update, even on the first arrival.
+    Probe {
+        link: Link,
+        sample: u64,
     },
     Play {
         link: Link,
@@ -140,6 +146,11 @@ pub enum Reply {
     },
     Current {
         link: Link,
+        tick: u64,
+    },
+    Time {
+        link: Link,
+        sample: u64,
         tick: u64,
     },
     Closed {
