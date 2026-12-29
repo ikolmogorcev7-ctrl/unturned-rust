@@ -40,8 +40,21 @@ impl SeatView {
     ) -> bool {
         // A stored view is the result after the turn, not an unrestricted
         // request. Re-applying the current limits must preserve its pitch.
-        let command = self.command();
-        command.valid() && Self::wire(command.input(player, gestures).pitch) == self.pitch
+        Self::valid_aim(
+            self.command(),
+            player.stance(),
+            player.is_climbing(),
+            gestures.level_view(),
+        )
+    }
+    pub(super) fn valid_aim(
+        command: Command,
+        stance: crate::PlayerStance,
+        climbing: bool,
+        level: bool,
+    ) -> bool {
+        let limits = crate::simulation::TurnInput::pitch_limits(stance, climbing, level);
+        command.valid() && Self::wire(command.decode(limits).pitch) == command.pitch
     }
     fn wire(rad: f32) -> i16 {
         (rad.to_degrees() * 100.).round() as i16

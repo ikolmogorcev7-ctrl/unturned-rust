@@ -32,7 +32,7 @@ impl VisibleItem {
         let base = Vec3::from_array(s.base);
         let turn = glam::Quat::from_array(s.rotation);
         let anchor = Vec3::from_array(self.anchor);
-        if s.id == 0
+        if !possible_instance(s.id)
             || s.quality > 100
             || s.fill_percent > 100
             || (s.water != crate::life::WaterKind::Empty && def.definition.flask.is_none())
@@ -127,6 +127,12 @@ impl LocalSeat {
     }
 }
 
+// Every allocated instance has a strictly larger successor cursor.
+// The private view cannot know the host's cursor or previous owners.
+fn possible_instance(id: ItemId) -> bool {
+    (1..ItemId::MAX).contains(&id)
+}
+
 fn cell(position: [f32; 3]) -> Result<RegionCoordinate, Reject> {
     RegionCoordinate::checked(position).ok_or(Reject::InvalidData)
 }
@@ -139,16 +145,41 @@ impl Avatar {
             lean: self.lean,
             ..Command::default()
         };
-        c.valid()
+        if self.climbing
+            && (self.held_kind.is_some()
+                || !Player::valid_climb(self.stance, self.velocity)
+                || scenario.geometry().is_none_or(|m| m.ladders.is_empty()))
+        {
+            return false;
+        }
+        let level = if let Some(slot) = self.gesture {
+            use crate::player::MotionMode;
+            let Some(hold) = scenario
+                .rules()
+                .gestures()
+                .and_then(|g| g.get(slot))
+                .and_then(|g| g.hold)
+            else {
+                return false;
+            };
+            let mode = if self.climbing {
+                MotionMode::Climb
+            } else {
+                MotionMode::Ground
+            };
+            // The public pose carries no private sprint intent. Require a
+            // hold that is possible for at least one such intent.
+            if !self.alive || self.held_kind.is_some() || !hold.permits(mode, self.stance, false) {
+                return false;
+            }
+            hold.level_view
+        } else {
+            false
+        };
+        SeatView::valid_aim(c, self.stance, self.climbing, level)
             && Player::valid_position(self.feet)
             && self.velocity.into_iter().all(Player::valid_speed)
             && cell(self.feet).is_ok_and(|at| here.distance(at) <= 1)
-            && self.gesture.is_none_or(|i| {
-                scenario
-                    .rules()
-                    .gestures()
-                    .is_some_and(|g| g.get(i).is_some())
-            })
             && self
                 .held_kind
                 .is_none_or(|k| scenario.rules().get(k).is_some_and(|r| r.usable))
@@ -175,7 +206,6 @@ impl Personal {
         let here = cell(player.position)?;
         if !kit.is_carried()
             || !life.valid_at(tick)
-            || ack.is_some_and(|(t, key, _)| t == 0 || t > tick || key == 0)
             || peers.len() >= MAX_PLAYERS
             || peers.iter().enumerate().any(|(i, p)| {
                 p.id == id || peers[..i].iter().any(|q| q.id == p.id) || !p.valid(here, scenario)
@@ -189,7 +219,9 @@ impl Personal {
             HeldActions::from_definitions(scenario.rules().gestures().unwrap_or_default());
         verified.restore(gestures)?;
         let ladders = scenario.geometry().map_or(0, |m| m.ladders.len());
-        if !valid_controller(tick, &player, &life, &verified, &actor, ladders)
+        if !player.valid_climb_motion()
+            || !super::archive::valid_receipts(tick, ack, &actor, possible_instance)
+            || !valid_controller(tick, &player, &life, &verified, &actor, ladders)
             || actor.state.ground_items().next().is_some()
             || !view.valid_at(&player, &verified)
         {

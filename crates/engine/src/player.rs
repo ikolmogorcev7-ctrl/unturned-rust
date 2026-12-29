@@ -169,6 +169,19 @@ impl Player {
         component.is_finite() && component.abs() <= TERMINAL_SPEED
     }
 
+    /// A ladder drives only a standing player along the vertical axis.
+    /// Contact with a ceiling or the ground can zero the attempted drive.
+    pub(crate) fn valid_climb(stance: PlayerStance, [x, y, z]: [f32; 3]) -> bool {
+        stance.can_enter_ladder() && x == 0. && z == 0. && y.abs() <= ladder::CLIMB_SPEED
+    }
+
+    /// Shared by live observations and map-bound restorations. The
+    /// historical unbound v3 reader has its own weaker phase contract.
+    pub(crate) fn valid_climb_motion(&self) -> bool {
+        !self.is_climbing()
+            || (self.blocked_drive == [0.; 2] && Self::valid_climb(self.stance, self.velocity))
+    }
+
     /// Reject impossible serialized controller phases before any integration.
     /// The two jump fields are set and cleared together by the movement code.
     pub fn valid_for_restore(&self, ladder_count: usize) -> bool {
@@ -953,8 +966,7 @@ impl Player {
             // negative. An impulse across or away from the face is impossible.
             let [x, z] = self.pending_ladder_boost.map(f64::from);
             let [nx, _, nz] = self.climb_normal.map(f64::from);
-            if !self.stance.can_enter_ladder()
-                || (has_boost && x * nx + z * nz >= 0.)
+            if (has_boost && x * nx + z * nz >= 0.)
                 || (self.climb_normal != face && self.climb_normal != face.map(|v| -v))
                 || (vertical != 0. && (vertical > ladder::BOOST_SPEED) != has_boost)
                 || !ladder.reachable_on_last_step(
@@ -982,12 +994,7 @@ impl Player {
         {
             return false;
         }
-        if self.is_climbing()
-            && (self.blocked_drive != [0.; 2]
-                || self.velocity[0] != 0.
-                || self.velocity[2] != 0.
-                || self.velocity[1].abs() > ladder::CLIMB_SPEED)
-        {
+        if !self.valid_climb_motion() {
             return false;
         }
         self.clear_of_solids(world.boxes, world.terrain, world.triangles)

@@ -1,5 +1,8 @@
 use super::*;
 
+mod continuity;
+mod peers;
+
 fn make(source: Header, data: Value) -> Vec<Vec<u8>> {
     let raw = serde_json::to_vec(&data).unwrap();
     let meta = Header {
@@ -49,6 +52,7 @@ fn malformed_full_and_incremental_updates_leave_the_last_complete_view_untouched
             ("/changed/0/pose/quality", json!(101)),
             ("/changed/0/pose/rotation", json!([0., 0., 0., 0.])),
             ("/changed/1/pose/id", json!(1)),
+            ("/changed/1/pose/id", json!(ItemId::MAX)),
             ("/removed", json!([5])),
             ("/removed", json!([1])),
             (
@@ -125,4 +129,37 @@ fn a_mirror_requires_the_confirmed_route_and_the_agreed_source() {
     );
     drop(m);
     assert!(Mirror::new(&mut c, good).is_err());
+}
+
+fn accepts_copy(a: &mut Peer, parts: &[Vec<u8>], change: impl FnOnce(&mut Value)) -> bool {
+    let mut image = unpack(parts);
+    change(&mut image);
+    let displayed = |peer: &Peer| {
+        peer.m.local().map(|s| {
+            (
+                s.tick,
+                s.player.position,
+                s.peers.clone(),
+                s.actor().state.gameplay_revision(),
+                s.actor().state.items().to_vec(),
+                s.ack,
+                s.actor().last_binding(),
+            )
+        })
+    };
+    let before = displayed(a);
+    let ground = a.m.ground().clone();
+    let h = Header::parse(&parts[0]).unwrap().0;
+    let packets = make(h, image);
+    let (last, first) = packets.split_last().unwrap();
+    for p in first {
+        assert_eq!(a.receive(p), Progress::Unchanged);
+    }
+    if a.m.receive(&mut a.c, last).is_ok() {
+        return true;
+    }
+    assert_eq!(before, displayed(a));
+    assert_eq!(a.m.ground(), &ground);
+    assert_eq!(a.m.missing().collect::<Vec<_>>(), [0]);
+    false
 }

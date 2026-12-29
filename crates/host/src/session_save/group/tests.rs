@@ -11,6 +11,7 @@ use std::fs;
 mod allocation;
 mod buttons;
 mod loss;
+mod observations;
 
 fn ids() -> [PlayerId; 2] {
     [500, 101].map(|i| PlayerId::new(i).unwrap())

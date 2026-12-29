@@ -152,6 +152,51 @@ impl Mirror {
         Ok(Progress::Installed(applied))
     }
 
+    /// Only compare adjacent *installed* images of this connection. The
+    /// owner and personal fields may change. The kind of an already known
+    /// instance and the result of a completed input cannot change in place.
+    fn check_continuity(
+        &self,
+        old: &LocalSeat,
+        next: &LocalSeat,
+        changed: &[super::VisibleItem],
+    ) -> io::Result<()> {
+        let before = old.actor();
+        let after = next.actor();
+        let prior = before.state.gameplay_revision();
+        let revision = after.state.gameplay_revision();
+        if revision < prior
+            || (revision == prior && after.state.items() != before.state.items())
+            || (old.ack != next.ack && next.ack.is_none_or(|(t, _, _)| t <= old.tick))
+            || (before.last_binding() != after.last_binding()
+                && after.last_binding().is_none_or(|a| a.0 <= old.tick))
+        {
+            return Err(invalid("inconsistent personal revision or receipt"));
+        }
+        // For unchanged carried items, their kinds were checked above
+        // and check_ground excludes overlap. Do not build an index on
+        // every movement update. Only a new revision can transfer IDs.
+        let (previous, current) = if revision == prior {
+            (&[][..], &[][..])
+        } else {
+            (before.state.items(), after.state.items())
+        };
+        let carried: std::collections::BTreeMap<_, _> =
+            previous.iter().map(|i| (i.id, i.kind)).collect();
+        let visible = changed.iter().map(|item| (item.pose.id, item.pose.kind));
+        let own = current.iter().map(|i| (i.id, i.kind));
+        for (id, kind) in visible.chain(own) {
+            let former = carried
+                .get(&id)
+                .copied()
+                .or_else(|| self.ground.get(&id).map(|item| item.pose.kind));
+            if former.is_some_and(|previous| previous != kind) {
+                return Err(invalid("item kind changed for an existing instance"));
+            }
+        }
+        Ok(())
+    }
+
     fn install(&mut self, stamp: Stamp, image: Image) -> io::Result<Applied> {
         let Image {
             base,
@@ -176,6 +221,9 @@ impl Mirror {
         let next = personal
             .install(&self.scenario)
             .map_err(|_| invalid("invalid personal state"))?;
+        if let Some(old) = &self.local {
+            self.check_continuity(old, &next, &changed)?;
+        }
         // Never edit the displayed subset until its replacement is complete.
         // Idle scenes need no copy. The private pose can still change cells.
         let mut replacement = None;

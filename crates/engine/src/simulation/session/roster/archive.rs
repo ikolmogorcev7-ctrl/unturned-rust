@@ -4,6 +4,27 @@ use super::super::archive::{SavedButtons, valid_controller};
 use super::*;
 use std::collections::BTreeSet;
 
+/// Command::valid permits one of these requests per turn. Both
+/// successes and refusals occupy that turn. Only successful requests
+/// imply allocation, and even then the item may have changed owner.
+/// The archive knows the group allocator. A personal observation knows
+/// only which instance numbers could ever have been allocated.
+pub(super) fn valid_receipts(
+    tick: u64,
+    ack: Option<(u64, ItemId, bool)>,
+    actor: &InventoryPlayer,
+    issued: impl Fn(ItemId) -> bool,
+) -> bool {
+    ack.is_none_or(|(t, id, ok)| (1..=tick).contains(&t) && id != 0 && (!ok || issued(id)))
+        && actor.last_binding().is_none_or(
+            |crate::simulation::BindingAck(turn, _, id, rejection)| {
+                (1..=tick).contains(&turn)
+                    && ack.is_none_or(|(t, _, _)| t != turn)
+                    && (rejection.is_some() || id.is_none_or(issued))
+            },
+        )
+}
+
 /// Stable identity assigned by the operator. This is not a network credential.
 pub type PlayerId = std::num::NonZeroU64;
 
@@ -157,15 +178,7 @@ impl RosterSave {
         if !game.loose.valid_delivery(tick, &issued) {
             return Err(InvalidData);
         }
-        // A rejected request may legitimately name an unknown target. Only
-        // a successful receipt is evidence that the ID was ever allocated.
-        let valid_receipts = |ack: Option<(u64, ItemId, bool)>, actor: &InventoryPlayer| {
-            ack.is_none_or(|(t, id, ok)| (1..=tick).contains(&t) && id != 0 && (!ok || issued(id)))
-                && actor.last_binding().is_none_or(|a| {
-                    (1..=tick).contains(&a.0) && (a.3.is_some() || a.2.is_none_or(issued))
-                })
-        };
-        if !valid_receipts(game.loose.ack, &game.actor) {
+        if !valid_receipts(tick, game.loose.ack, &game.actor, issued) {
             return Err(InvalidData);
         }
         let mut instances = primary
@@ -189,7 +202,7 @@ impl RosterSave {
                 scenario.rules().gestures().unwrap_or_default(),
             );
             gestures.restore(g.gestures)?;
-            if !valid_receipts(g.ack, &actor)
+            if !valid_receipts(tick, g.ack, &actor, issued)
                 || !valid_controller(tick, &g.player, &g.life, &gestures, &actor, ladders)
                 || actor.state.pending_id() != cursor
                 || actor.state.ground_items().next().is_some()

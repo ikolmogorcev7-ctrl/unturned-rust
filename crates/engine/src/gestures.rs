@@ -52,6 +52,16 @@ pub enum Command {
     Cancel,
 }
 
+impl Hold {
+    pub(crate) fn permits(self, mode: MotionMode, stance: PlayerStance, sprinting: bool) -> bool {
+        mode != MotionMode::Other
+            && stance != PlayerStance::Prone
+            && HeldActions::required(self).is_none_or(|required| {
+                mode == MotionMode::Ground && stance == required && !sprinting
+            })
+    }
+}
+
 /// PlayerLifeUI.cs:316–338. The face ring remains available independently.
 pub fn gestures_allowed(stance: PlayerStance, hands_busy: bool) -> bool {
     !hands_busy && stance != PlayerStance::Prone
@@ -217,13 +227,11 @@ impl HeldActions {
     }
 
     fn can_hold(&self, slot: usize, Posture(mode, stance, sprinting): Posture) -> bool {
-        self.rules.get(slot).copied().flatten().is_some_and(|h| {
-            mode != MotionMode::Other
-                && stance != PlayerStance::Prone
-                && Self::required(h).is_none_or(|required| {
-                    mode == MotionMode::Ground && stance == required && !sprinting
-                })
-        })
+        self.rules
+            .get(slot)
+            .copied()
+            .flatten()
+            .is_some_and(|h| h.permits(mode, stance, sprinting))
     }
 
     pub fn resolve(&mut self, state: &MotionState) -> Option<Change> {
