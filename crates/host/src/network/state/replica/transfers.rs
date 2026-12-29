@@ -60,6 +60,9 @@ impl Seen {
     }
 }
 
+// When precisely one previously carried ID vanished from both sets,
+// report the actual instance. A replacement can precede the consumed
+// item in the old list, and a new container can enter the new list.
 pub(super) fn check(
     ground: &Ground,
     previous: &[Item],
@@ -67,18 +70,22 @@ pub(super) fn check(
     changed: &[VisibleItem],
     from: u64,
     to: u64,
-) -> io::Result<()> {
-    let carried: BTreeMap<ItemId, _> = previous.iter().map(|item| (item.id, item)).collect();
+) -> io::Result<Option<Item>> {
+    let mut carried: BTreeMap<ItemId, _> = previous.iter().map(|item| (item.id, item)).collect();
     let loose = changed.iter().map(|v| (v.pose.id, Seen::loose(v)));
     let own = current.iter().map(|i| (i.id, Seen::carried(i)));
     for (id, new) in loose.chain(own) {
         let old = carried
-            .get(&id)
-            .map(|i| Seen::carried(i))
+            .remove(&id)
+            .map(Seen::carried)
             .or_else(|| ground.get(&id).map(Seen::loose));
         if old.is_some_and(|prior| !new.follows(&prior, from, to)) {
             return Err(invalid("inconsistent item transfer or release"));
         }
     }
-    Ok(())
+    Ok(if carried.len() == 1 {
+        carried.into_values().next().copied()
+    } else {
+        None
+    })
 }

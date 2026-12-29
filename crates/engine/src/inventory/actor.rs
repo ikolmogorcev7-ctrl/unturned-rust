@@ -493,11 +493,11 @@ impl Actor {
                     self.ground_revision = self.state.revision();
                 }
                 self.quick.selected = spent.replacement;
-                if let Some(next) = spent.replacement {
-                    self.quick.replace_consumed(spent.item.id, next)
-                }
+                self.quick
+                    .follow_consumption(spent.item.id, spent.replacement, &self.view.state);
+            } else {
+                self.quick.reconcile(&self.view.state);
             }
-            self.quick.reconcile(&self.view.state);
         }
         outcome
     }
@@ -535,10 +535,22 @@ impl QuickSlots {
             }
         }
     }
-    fn replace_consumed(&mut self, spent: ItemId, replacement: ItemId) {
-        if let Some(index) = self.items.iter().position(|v| *v == Some(spent)) {
-            self.assign(index, replacement);
+    /// The key at the vacated cell selects the replacement. Its old
+    /// cell no longer selects it, even if the spent copy had no key.
+    pub fn follow_consumption(
+        &mut self,
+        spent: ItemId,
+        replacement: Option<ItemId>,
+        state: &Inventory,
+    ) {
+        if let Some(next) = replacement {
+            if let Some(index) = self.items.iter().position(|v| *v == Some(spent)) {
+                self.assign(index, next);
+            } else if !state.journal_before_v4 {
+                self.unbind(next);
+            }
         }
+        self.reconcile(state);
     }
     pub fn clear(&mut self, index: usize) {
         if let Some(slot) = self.items.get_mut(index) {

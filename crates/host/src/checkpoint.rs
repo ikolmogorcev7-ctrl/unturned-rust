@@ -16,9 +16,10 @@ use std::{
 };
 
 // This is the replay envelope ("journal"), separate from the direct
-// session and imported-slot envelopes. Two independent historical cutoffs
-// preserve the original pitch and ray even across concatenated runs.
-const SCHEMA: u32 = 3;
+// session and imported-slot envelopes. Independent historical cutoffs
+// preserve the original pitch, ray, item order and shortcut handling
+// across repeated runs.
+const SCHEMA: u32 = 4;
 const MAX_TICKS: u64 = 216_000;
 const MAX_RUNS: usize = 65_536;
 const MAX_BODY_STEPS: u64 = 64 << 20;
@@ -39,6 +40,8 @@ pub struct Journal {
     legacy_ticks: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     eyes_ticks: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    order_ticks: Option<u64>,
     rules: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     regions: Option<[u8; 32]>,
@@ -71,6 +74,7 @@ impl Journal {
             schema: SCHEMA,
             legacy_ticks: None,
             eyes_ticks: None,
+            order_ticks: None,
             rules: format!("{:x}", Sha256::digest(rules)),
             regions: None,
             map_items: scenario.initial_ground_bodies(),
@@ -166,19 +170,23 @@ impl Journal {
             sha256,
         } = serde_json::from_slice(&bytes)?;
         validate(&journal.initial)?;
-        let supported = match journal.schema {
-            1 => journal.legacy_ticks.is_none() && journal.eyes_ticks.is_none(),
-            2 => {
-                journal.eyes_ticks.is_none()
-                    && journal.legacy_ticks.is_none_or(|n| n <= journal.ticks)
+        // Older formats could carry the cutoffs of their predecessors.
+        // Each imported prefix must fit inside the next one.
+        let mut end = journal.ticks;
+        let mut supported = (1..=SCHEMA).contains(&journal.schema);
+        for (since, prefix) in [
+            (4, journal.order_ticks),
+            (3, journal.eyes_ticks),
+            (2, journal.legacy_ticks),
+        ] {
+            if journal.schema < since {
+                supported &= prefix.is_none();
+            } else {
+                let count = prefix.unwrap_or_default();
+                supported &= count <= end;
+                end = count;
             }
-            SCHEMA => {
-                journal.eyes_ticks.is_none_or(|n| n <= journal.ticks)
-                    && journal.legacy_ticks.unwrap_or_default()
-                        <= journal.eyes_ticks.unwrap_or_default()
-            }
-            _ => false,
-        };
+        }
         if !supported
             || !valid_cost(&journal.initial, 0, journal.ticks)
             || journal.runs.len() > MAX_RUNS
@@ -201,17 +209,21 @@ impl Journal {
         if stream.as_ref().map(Stream::digest) != journal.regions {
             return Err(invalid("region manifest mismatch"));
         }
-        // Authenticate before adding either cutoff. A run can cross
-        // both boundaries when a player keeps sending the same command.
+        // Authenticate before migration. One repeated input may cross
+        // all three relative boundaries, including an ongoing use.
         if journal.schema == 1 {
             journal.legacy_ticks = Some(journal.ticks);
         }
-        if journal.schema < SCHEMA {
+        if journal.schema < 3 {
             journal.eyes_ticks = Some(journal.ticks);
-            journal.schema = SCHEMA;
         }
+        if journal.schema < 4 {
+            journal.order_ticks = Some(journal.ticks);
+        }
+        journal.schema = SCHEMA;
         let legacy = journal.legacy_ticks.unwrap_or_default();
         let eyes = journal.eyes_ticks.unwrap_or_default();
+        let order = journal.order_ticks.unwrap_or_default();
         for run in &journal.runs {
             for _ in 0..run.count {
                 let scene = regions::scene(stream.as_mut(), &session, run.command)?;
@@ -220,6 +232,8 @@ impl Journal {
                     session.replay_journal_v1(sim, tick + 1, run.command, &scene)
                 } else if tick - journal.initial.tick < eyes {
                     session.replay_journal_v2(sim, tick + 1, run.command, &scene)
+                } else if tick - journal.initial.tick < order {
+                    session.replay_journal_v3(sim, tick + 1, run.command, &scene)
                 } else {
                     session.step(sim, tick + 1, run.command, &scene)
                 };
@@ -496,6 +510,60 @@ mod tests {
     }
 
     #[test]
+    fn an_empty_slot_does_not_imply_a_holster_request_in_a_continued_journal() {
+        let sim = Simulator::new(1).unwrap();
+        let source = include_bytes!("../tests/fixtures/rules.json");
+        let mut world = World::demo(42, 0);
+        world.obstacles.clear();
+        let mut j = Journal::new(&world, source).unwrap();
+        j.schema = 3;
+        let empty = Command {
+            slot: Some(3),
+            ..Command::default()
+        };
+        for tick in 1..=20 {
+            j.record(match tick {
+                1 => Command {
+                    slot: Some(2),
+                    ..Command::default()
+                },
+                20 => empty,
+                _ => Command::default(),
+            })
+            .unwrap();
+        }
+        let dir = tempfile::tempdir().unwrap();
+        let reopen = |journal: Journal, name: &str| {
+            let path = dir.path().join(name);
+            let mut writer = Writer::default();
+            journal.submit(path.clone(), &mut writer).unwrap();
+            writer.finish().unwrap();
+            Journal::restore(&path, source, &sim).unwrap()
+        };
+        let (mut j, mut game) = reopen(j, "old");
+        assert_eq!(j.order_ticks, Some(20));
+        assert_eq!(game.actor().selected(), Some(1));
+        assert_eq!(game.actor().held(), Some(1));
+        let chunks = j.runs.len();
+        j.record(empty).unwrap();
+        assert_eq!(j.runs.len(), chunks);
+        game.step(&sim, 21, empty, &Scene::default()).unwrap();
+        assert_eq!(game.actor().selected(), Some(1));
+        let holster = Command {
+            control: Some((0, native_engine::inventory::actor::Control::Holster(1))),
+            ..Command::default()
+        };
+        j.record(holster).unwrap();
+        game.step(&sim, 22, holster, &Scene::default()).unwrap();
+        assert_eq!(game.actor().selected(), None);
+        assert_eq!(game.actor().held(), Some(1));
+        let (j, resumed) = reopen(j, "extended");
+        assert_eq!(j.order_ticks, Some(20));
+        assert_eq!(game.snapshot(), resumed.snapshot());
+        assert_eq!(resumed.actor().selected(), None);
+    }
+
+    #[test]
     fn pitch_and_camera_cutoffs_are_independent_inside_a_repeated_run() {
         let sim = Simulator::new(1).unwrap();
         let rules = level_view_rules();
@@ -515,6 +583,7 @@ mod tests {
         // repeated neutral command through both relative boundaries.
         j.schema = 2;
         j.eyes_ticks = None;
+        j.order_ticks = None;
         let cmd = j.runs.last().unwrap().command;
         let count = j.runs.len();
         j.record(cmd).unwrap();
@@ -522,12 +591,22 @@ mod tests {
             .unwrap();
         let (mut j, restored) = write(j, "v2").unwrap();
         assert_eq!((j.legacy_ticks, j.eyes_ticks), (Some(180), Some(181)));
+        assert_eq!(j.order_ticks, Some(181));
         assert_eq!(live.snapshot(), restored.snapshot());
-        for tick in 182..=184 {
+        j.schema = 3;
+        j.order_ticks = None;
+        j.record(cmd).unwrap();
+        live.replay_journal_v3(&sim, 182, cmd, &Scene::default())
+            .unwrap();
+        let (mut j, restored) = write(j, "source-v3").unwrap();
+        assert_eq!(j.order_ticks, Some(182));
+        assert_eq!(live.snapshot(), restored.snapshot());
+        for tick in 183..=184 {
             j.record(cmd).unwrap();
             live.step(&sim, tick, cmd, &Scene::default()).unwrap();
         }
-        let (j, restored) = write(j, "v3").unwrap();
+        let (j, restored) = write(j, "v4").unwrap();
+        assert_eq!(j.order_ticks, Some(182));
         assert_eq!(j.runs.len(), count);
         assert_eq!((j.legacy_ticks, j.eyes_ticks), (Some(180), Some(181)));
         assert_eq!(live.snapshot(), restored.snapshot());
@@ -541,11 +620,21 @@ mod tests {
         .into_iter()
         .enumerate()
         {
-            let (mut bad, _) = Journal::restore(&d.path().join("v3"), &rules, &sim).unwrap();
+            let (mut bad, _) = Journal::restore(&d.path().join("v4"), &rules, &sim).unwrap();
             bad.schema = schema;
+            bad.order_ticks = None;
             bad.legacy_ticks = legacy;
             bad.eyes_ticks = eyes;
             assert!(write(bad, &format!("bad-{i}")).is_err());
+        }
+        for (i, (schema, order)) in [(4, None), (4, Some(180)), (4, Some(185)), (3, Some(182))]
+            .into_iter()
+            .enumerate()
+        {
+            let (mut bad, _) = Journal::restore(&d.path().join("v4"), &rules, &sim).unwrap();
+            bad.schema = schema;
+            bad.order_ticks = order;
+            assert!(write(bad, &format!("bad-order-{i}")).is_err());
         }
     }
 

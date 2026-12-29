@@ -38,6 +38,7 @@ impl Mirror {
         next: &LocalSeat,
         changed: &[VisibleItem],
         edits: u64,
+        missing: Option<native_engine::inventory::Item>,
     ) -> bool {
         let before = old.actor();
         let after = next.actor();
@@ -87,8 +88,8 @@ impl Mirror {
         }
 
         // The entire edit budget is a single consumption. A flag does not
-        // also return a container. All other IDs preserve their order, even
-        // when an identical copy moves to the vacated cell.
+        // also return a container. The spare follows the vacated address,
+        // so the first difference in list order need not be the spent ID.
         let previous = before.state.items();
         let current = after.state.items();
         if previous.len() != current.len() + 1
@@ -96,21 +97,15 @@ impl Mirror {
         {
             return false;
         }
-        let position = previous
-            .iter()
-            .zip(current)
-            .position(|(a, b)| a.id != b.id)
-            .unwrap_or(current.len());
-        let item = previous[position];
+        let Some(item) = missing else {
+            return false;
+        };
         let Some((duration, pair)) = self.scenario.rules().get(item.kind).and_then(reward) else {
             return false;
         };
-        if changed
-            .binary_search_by_key(&item.id, |body| body.pose.id)
-            .is_ok()
-            || !after
-                .flags
-                .can_follow_by_set(&before.flags, limit, |id, val| pair == (id, val))
+        if !after
+            .flags
+            .can_follow_by_set(&before.flags, limit, |id, val| pair == (id, val))
         {
             return false;
         }
@@ -123,12 +118,6 @@ impl Mirror {
         if !underway && frames <= Life::use_frames(duration) {
             return false;
         }
-        if turns == 1 && !next.life.equipment_frame() {
-            return false;
-        }
-        // Reuse the inventory placement rule on a private copy. No life
-        // effect, hand action, item allocation or sound is executed again.
-        let mut state = before.state.clone();
-        state.consume(item.id, item.kind).is_ok() && state.items() == current
+        turns > 1 || next.life.equipment_frame()
     }
 }

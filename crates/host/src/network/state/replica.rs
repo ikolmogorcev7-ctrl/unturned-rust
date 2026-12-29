@@ -1,4 +1,5 @@
 mod bindings;
+mod consumption;
 mod rewards;
 mod transfers;
 use super::{Connection, Ground, Header, Image, Link, Pull, Stamp, invalid, parts::Assembly};
@@ -7,7 +8,7 @@ use crate::{
     protocol::DATAGRAM,
 };
 use native_engine::{
-    inventory::{ItemId, MAX_LOCAL_ITEMS, actor::Scenario},
+    inventory::{Item, ItemId, MAX_LOCAL_ITEMS, actor::Scenario},
     simulation::LocalSeat,
 };
 use std::{io, sync::Arc};
@@ -213,6 +214,7 @@ impl Mirror {
         old: &LocalSeat,
         next: &LocalSeat,
         changed: &[super::VisibleItem],
+        extra: u64,
     ) -> io::Result<()> {
         let before = old.actor();
         let after = next.actor();
@@ -222,12 +224,20 @@ impl Mirror {
             || (revision == prior
                 && (after.state.items() != before.state.items()
                     || !bindings::consistent(old, next)))
-            || !self.valid_rewards(old, next, changed, revision - prior)
             || (old.ack != next.ack && next.ack.is_none_or(|(t, _, _)| t <= old.tick))
             || (before.last_binding() != after.last_binding()
                 && after.last_binding().is_none_or(|a| a.0 <= old.tick))
         {
             return Err(invalid("inconsistent personal revision or receipt"));
+        }
+        // Use::blocks prevents releasing the active instance on the
+        // very next turn. Its appearance date identifies that turn even
+        // if the state arrives later. A subsequent drop remains legal.
+        if let Some(active) = &before.using
+            && let Ok(i) = changed.binary_search_by_key(&active.id(), |v| v.pose.id)
+            && changed[i].appeared == old.tick + 1
+        {
+            return Err(invalid("released item was still in use"));
         }
         // For unchanged carried items, their kinds were checked above
         // and check_ground excludes overlap. Do not build an index on
@@ -237,48 +247,53 @@ impl Mirror {
         } else {
             (before.state.items(), after.state.items())
         };
-        transfers::check(
+        let missing = transfers::check(
             &self.ground,
             previous,
             current,
             changed,
             old.tick,
             next.tick,
-        )
+        )?;
+        let edits = revision - prior;
+        if !self.valid_rewards(old, next, changed, edits, missing) {
+            return Err(invalid("inconsistent consumption reward"));
+        }
+        if extra > edits
+            || !next.accepts_vision_since(old, extra)
+            || (edits == 1 && extra == 1 && !self.spent_vision_item(old, next, missing))
+        {
+            return Err(invalid("impossible vision change"));
+        }
+        if edits == 1
+            && let Some(spent) = missing
+            && !self.valid_consumption(
+                old,
+                next,
+                spent,
+                changed,
+                extra != 0 || before.flags.revision() != after.flags.revision(),
+            )
+        {
+            return Err(invalid("inconsistent replacement after use"));
+        }
+        Ok(())
     }
 
     /// The one carried edit must remove a dose. A container, if any,
-    /// is appended under a new ID. A successful drop cannot be that use.
-    fn spent_vision_item(
-        &self,
-        old: &LocalSeat,
-        next: &LocalSeat,
-        changed: &[super::VisibleItem],
-    ) -> bool {
+    /// is allocated under a new ID. A successful drop cannot be that use.
+    fn spent_vision_item(&self, old: &LocalSeat, next: &LocalSeat, missing: Option<Item>) -> bool {
         use native_engine::inventory::actor::ItemAction;
         if old.ack != next.ack && next.ack.is_some_and(|a| a.2) {
             return false;
         }
-        let prior = old.actor().state.items();
-        let current = next.actor().state.items();
-        let offset = prior
-            .iter()
-            .zip(current)
-            .take_while(|(a, b)| a.id == b.id)
-            .count();
-        let Some(spent) = prior.get(offset) else {
+        let Some(spent) = missing else {
             return false;
         };
-        let Some(ItemAction::Consume { effect, .. }) =
-            self.scenario.rules().get(spent.kind).and_then(|r| r.action)
-        else {
-            return false;
-        };
-        effect.vision > 0
-            && next.actor().state.item(spent.id).is_none()
-            && changed
-                .binary_search_by_key(&spent.id, |body| body.pose.id)
-                .is_err()
+        matches!(
+            self.scenario.rules().get(spent.kind).and_then(|r| r.action),
+            Some(ItemAction::Consume {effect, ..}) if effect.vision > 0
+        )
     }
 
     fn install(&mut self, stamp: Stamp, image: Image) -> io::Result<Applied> {
@@ -315,18 +330,7 @@ impl Mirror {
             let extra = doses
                 .checked_sub(self.doses)
                 .ok_or_else(|| invalid("decreasing dose count"))?;
-            let edits = next
-                .actor()
-                .state
-                .gameplay_revision()
-                .saturating_sub(old.actor().state.gameplay_revision());
-            if extra > edits
-                || !next.accepts_vision_since(old, extra)
-                || (edits == 1 && extra == 1 && !self.spent_vision_item(old, &next, &changed))
-            {
-                return Err(invalid("impossible vision change"));
-            }
-            self.check_continuity(old, &next, &changed)?;
+            self.check_continuity(old, &next, &changed, extra)?;
         }
         // Never edit the displayed subset until its replacement is complete.
         // Idle scenes need no copy. The private pose can still change cells.

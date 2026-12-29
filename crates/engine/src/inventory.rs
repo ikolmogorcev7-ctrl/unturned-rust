@@ -185,6 +185,9 @@ pub struct Inventory {
     nearby: Grid,
     // Strict scenarios can only spill inventory into a recoverable ground system.
     ground_overflow: bool,
+    // Required only while executing an authenticated pre-v4 journal turn.
+    // Never serialized with a current inventory or copied into a checkpoint.
+    pub(crate) journal_before_v4: bool,
     item_limit: usize,
     weapon_pages: bool,
     definitions: Arc<BTreeMap<DefinitionId, Definition>>,
@@ -207,6 +210,19 @@ impl Inventory {
     pub fn personal(&self, page: u8) -> bool {
         PERSONAL_PAGES.contains(&page) && page != self.nearby.page
     }
+    // PlayerInventory.cs 405–461 and Items.cs 323. A stored page may
+    // already contain more entries. This is a check on new arrivals.
+    fn accepts_entry(&self, page: Page) -> bool {
+        const LIMIT: usize = 200;
+        self.items.len() < LIMIT
+            || self
+                .items
+                .iter()
+                .filter(|item| item.place.is_some_and(|p| p.page == page))
+                .nth(LIMIT - 1)
+                .is_none()
+    }
+
     pub fn personal_pages(&self) -> impl Iterator<Item = u8> + '_ {
         PERSONAL_PAGES.filter(|&p| self.personal(p))
     }

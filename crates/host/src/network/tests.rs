@@ -161,6 +161,14 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
+                state: 5, // A replacement retained its old index and sometimes its key.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
                 state: normal.state + 1,
                 ..normal
             },

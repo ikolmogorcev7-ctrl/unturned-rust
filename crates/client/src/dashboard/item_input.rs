@@ -8,11 +8,28 @@ use native_engine::{
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Digit {
+    Assigned(usize),
+    Empty(usize),
+}
+
+impl Digit {
+    // All sampled digits participate in the same-tick conflict rule.
+    // Only a digit with an assignment can resolve after a personal drag.
+    fn selection(self) -> Option<usize> {
+        match self {
+            Self::Assigned(key) => Some(key),
+            Self::Empty(_) => None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(super) enum PendingItem {
-    Grid(GridCommand, Option<usize>),
+    Grid(GridCommand, Option<Digit>),
     Control(u64, Control),
     Recipe(u64, Recipe, bool),
-    Slot(usize),
+    Slot(Digit),
     HandsHeader,
     Grant(u64, DefinitionId, u16),
 }
@@ -158,12 +175,16 @@ impl Panel {
             PendingItem::Recipe(revision, recipe, all) => {
                 self.commit_recipe(tick, revision, recipe, all)
             }
-            PendingItem::Grid(cmd, slot) => {
-                self.commit_grid(cmd, Some(ItemView::nearby(player, world)), slot, may_close)
-            }
-            PendingItem::Slot(slot) => {
+            PendingItem::Grid(cmd, slot) => self.commit_grid(
+                cmd,
+                Some(ItemView::nearby(player, world)),
+                slot.and_then(Digit::selection),
+                may_close,
+            ),
+            PendingItem::Slot(Digit::Assigned(slot)) => {
                 self.dirty |= self.item_command(ItemCommand::Slot(slot)).slot_changed;
             }
+            PendingItem::Slot(Digit::Empty(_)) => {}
             PendingItem::HandsHeader => {
                 let event = self.item_command(ItemCommand::HandsHeader);
                 self.dirty |= event.response.stow == Some(Ok(()));

@@ -2,6 +2,8 @@ use super::*;
 use crate::save::Writer;
 use native_engine::inventory::actor::Control;
 
+mod replacement;
+
 fn pickups() -> Vec<u8> {
     let mut profile: Value = serde_json::from_slice(&long_item(3)).unwrap();
     let item = &mut profile["catalog"][1];
@@ -231,4 +233,70 @@ fn restored_ground_starts_a_new_release_history_and_rejects_the_old_link() {
         assert_eq!(s.actor().state.item(1).unwrap().place, Some(RIGHT));
         loaded.finish().unwrap();
     }
+}
+
+#[test]
+fn an_unassigned_digit_stows_only_a_ready_item_on_either_seat() {
+    let source = overflow::meal();
+    let sim = Simulator::new(1).unwrap();
+    let mut wrong = vec![];
+    for seat in 0..2 {
+        for wrong_hand in [false, true] {
+            for busy in [true, false] {
+                let mut r = room(&source, 60);
+                let mut p = Peer::join(&mut r, &source, seat);
+                p.sync(&mut r);
+                let first =
+                    p.m.local()
+                        .unwrap()
+                        .actor()
+                        .quick()
+                        .iter()
+                        .nth(2)
+                        .unwrap()
+                        .unwrap();
+                for tick in 1..=28 {
+                    let mut cmd = neutral();
+                    if tick == 1 {
+                        cmd.slot = Some(2);
+                    }
+                    if tick == 2 || tick == 16 {
+                        let id = if wrong_hand { first + 1 } else { first };
+                        cmd.control = Some((0, Control::Holster(id)));
+                    }
+                    let b = cmd.presses.as_mut().unwrap();
+                    b.hand = p.m.local().unwrap().actor().held();
+                    if tick == 11 && busy {
+                        b.primary = true;
+                        b.primary_released = true;
+                    }
+                    p.play(&mut r, cmd);
+                    r.step(&sim).unwrap();
+                    p.sync(&mut r);
+                    let local = p.m.local().unwrap();
+                    let a = local.actor();
+                    if tick == 2 {
+                        assert_eq!(a.ready_target(&local.life), None);
+                        assert_eq!(a.selected(), Some(first));
+                    }
+                    if tick == 15 {
+                        assert_eq!(a.ready_target(&local.life), Some(first));
+                        assert_eq!(a.using.is_some(), busy);
+                    }
+                    if tick >= 16 {
+                        let expect = (busy || wrong_hand).then_some(first);
+                        if a.selected() != expect
+                            || a.held() != (busy || wrong_hand || tick < 28).then_some(first)
+                        {
+                            wrong.push((seat, wrong_hand, busy, tick));
+                            break;
+                        }
+                        assert_eq!(a.using.is_some(), busy);
+                    }
+                }
+                r.finish().unwrap();
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }

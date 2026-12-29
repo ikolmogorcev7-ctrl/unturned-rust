@@ -149,3 +149,101 @@ fn invalid_rotation_and_a_reserved_ground_page_cannot_become_weapons() {
     assert!(inv.take_ground(1, Some(at(1, 0, 0, 1))).is_err());
     assert_eq!(inv, old);
 }
+
+#[test]
+fn the_replacement_move_obeys_the_destination_count_after_the_spent_item_is_removed() {
+    for old_count in [200, 201] {
+        let mut inv = crowded(false);
+        for id in 200..=old_count {
+            let item = inv.spawn_ground(inv.revision(), 1, 50, 24).unwrap();
+            assert_eq!(item, id);
+            // Old recordings could populate the 201st slot.
+            inv.apply(inv.revision(), Action::Pickup(id)).unwrap();
+        }
+        let rev = inv.gameplay_revision();
+        let spare = inv.item(2).unwrap();
+        let vacated = inv.item(1).unwrap().place;
+        let (_, next) = inv.consume(1, 1).unwrap();
+        assert_eq!(inv.gameplay_revision(), rev + 1);
+        assert!(inv.item(1).is_none());
+        if old_count == 200 {
+            assert_eq!(next, Some(2));
+            assert_eq!(inv.items().last().unwrap().id, 2);
+            assert_eq!(inv.item(2).unwrap().place, vacated);
+        } else {
+            assert_eq!(next, None);
+            assert_eq!(inv.items()[0], spare);
+            assert!(inv.items().iter().all(|i| i.place != vacated));
+        }
+    }
+}
+
+#[test]
+fn later_manual_selection_does_not_restore_the_spares_original_list_position() {
+    let source = Inventory::new(
+        grid(2, [4, 1]),
+        grid(8, [1, 1]),
+        [def(1, [1, 1])],
+        [1, 3, 2, 4]
+            .into_iter()
+            .enumerate()
+            .map(|(i, id)| Item {
+                id,
+                kind: 1,
+                quality: 50 + id as u8,
+                water: Default::default(),
+                fill_percent: 70 + id as u8,
+                place: Some(at(2, i as u32, 0, i as u8)),
+            })
+            .collect(),
+    )
+    .unwrap();
+    // Model each page with its own list. ReceiveDragItem appends the
+    // removed spare even if it stays on that page.
+    for first in [1, 2, 3, 4] {
+        for second in [1, 2, 3, 4] {
+            if second == first {
+                continue;
+            }
+            let mut inv = source.clone();
+            let mut page = source.items().to_vec();
+            for id in [first, second] {
+                let spent = page.remove(page.iter().position(|v| v.id == id).unwrap());
+                let mut next = page.remove(0);
+                next.place = spent.place;
+                page.push(next);
+                assert_eq!(inv.consume(id, 1).unwrap(), (spent, Some(next.id)));
+                assert_eq!(inv.items(), page);
+            }
+        }
+    }
+}
+
+#[test]
+fn the_occupied_address_alone_keeps_its_key_in_all_73_valid_assignments() {
+    use crate::inventory::actor::QuickSlots;
+    let mut inventory = crowded(false);
+    let (spent, spare) = inventory.consume(1, 1).unwrap();
+    assert_eq!(spare, Some(2));
+    let mut checked = 0;
+    for first in (0..8).map(Some).chain([None]) {
+        for second in (0..8).map(Some).chain([None]) {
+            if first.is_some() && first == second {
+                continue;
+            }
+            let mut keys = QuickSlots::default();
+            if let Some(i) = first {
+                keys.assign(i, 1);
+            }
+            if let Some(i) = second {
+                keys.assign(i, 2);
+            }
+            keys.follow_consumption(spent.id, spare, &inventory);
+            let actual: Vec<_> = keys.iter().skip(2).collect();
+            let expected: Vec<_> = (0..8).map(|i| (Some(i) == first).then_some(2)).collect();
+            assert_eq!(actual, expected, "spent {first:?}, spare {second:?}");
+            checked += 1;
+        }
+    }
+    assert_eq!(checked, 73);
+}

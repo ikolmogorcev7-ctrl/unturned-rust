@@ -462,6 +462,7 @@ impl Canvas<'_> {
                 self.panel(b.thumb, active);
             }
         }
+        let visible_keys = p.visible_keys();
         for item in p.state.items() {
             if let Some(place) = item.place
                 && let Some(r) = p.layout.item(*item, &p.catalog)
@@ -477,7 +478,7 @@ impl Canvas<'_> {
                         hovered: hot == Some(item.id),
                     },
                 );
-                if let Some(hotkey) = p.quick().key(item.id) {
+                if let Some(hotkey) = visible_keys.key(item.id) {
                     self.shaded(
                         rect(r.x + r.width - 23. * s, r.y + 2. * s, 20. * s, 14. * s),
                         hotkey,
@@ -585,7 +586,7 @@ impl Dashboard {
                 && p.message.is_none()
                 && p.vitals.is_none()
                 && p.held().is_none()
-                && p.quick().bindings().next().is_none())
+                && p.visible_keys().bindings().next().is_none())
         {
             if self.owns_overlay {
                 menu.invalidate();

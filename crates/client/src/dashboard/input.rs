@@ -159,7 +159,7 @@ impl Panel {
                 None => return false,
             },
         };
-        self.queue_item(PendingItem::Slot(slot));
+        self.press_digit(slot);
         true
     }
 

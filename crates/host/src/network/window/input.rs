@@ -4,7 +4,7 @@
 //! direction and item revision, never a borrow of a later image.
 use super::SeatImage;
 use native_engine::{
-    inventory::ItemId,
+    inventory::{ItemId, actor::Control},
     simulation::{Command, Presses},
 };
 use std::{collections::VecDeque, io};
@@ -137,11 +137,21 @@ impl Inputs {
         }
         // The user may still see a valid older frame. Check that the
         // request names that appearance, never one from a later callback.
+        let actor = shown.local().actor();
+        let revision = actor.state.gameplay_revision();
+        if cmd.inventory.is_some_and(|e| e.revision != revision)
+            || cmd.control.is_some_and(|(r, _)| r != revision)
+            || cmd.ground.is_some_and(|r| r.revision != revision)
+            || matches!(cmd.control, Some((_, Control::Holster(id))) if actor.holster_target() != Some(id))
+        {
+            return Err(invalid("input does not match the displayed inventory"));
+        }
         if let Some(request) = cmd.ground
             && let native_engine::ground::GroundAction::Take { target, .. } = request.action
-            && shown.ground().get(&request.id).is_none_or(|body| {
-                body.take(shown.local().actor().state.gameplay_revision(), target) != request
-            })
+            && shown
+                .ground()
+                .get(&request.id)
+                .is_none_or(|body| body.take(revision, target) != request)
         {
             return Err(invalid("pickup does not match the displayed item"));
         }

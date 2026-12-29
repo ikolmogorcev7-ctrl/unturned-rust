@@ -23,6 +23,9 @@ pub enum Control {
     },
     /// Clear the selection from the portrait, including during equip.
     Stow,
+    /// An empty digit or the hands header targets the ready held
+    /// instance. Delayed input must never put away its successor.
+    Holster(ItemId),
     Bind {
         index: u8,
         item: Option<ItemId>,
@@ -33,7 +36,7 @@ impl Control {
     pub fn valid(self) -> bool {
         !matches!(
             self,
-            Self::Bind { index: 8.., .. } | Self::Craft { product: 0, .. }
+            Self::Bind { index: 8.., .. } | Self::Craft { product: 0, .. } | Self::Holster(0)
         )
     }
 }
@@ -109,19 +112,17 @@ impl Actor {
         true
     }
 
-    /// Hands header and item action require a fully equipped item. By
-    /// contrast the portrait's Stow command cancels a pending selection.
+    /// The portrait can cancel an unfinished selection. Empty digits,
+    /// the item action and the hands header require a fully equipped hand.
+    pub fn holster_target(&self) -> Option<ItemId> {
+        self.equipped_target()
+            .filter(|_| self.can_select() && self.view.equip_complete && !self.view.changing)
+    }
+
     pub fn request_stow(&mut self) -> Result<(), Reject> {
-        if self.can_select()
-            && self.equipped_target().is_some()
-            && self.view.equip_complete
-            && !self.view.changing
-        {
-            self.quick.selected = None;
-            Ok(())
-        } else {
-            Err(Reject::InvalidData)
-        }
+        self.holster_target().ok_or(Reject::InvalidData)?;
+        self.quick.selected = None;
+        Ok(())
     }
 
     pub fn activate(&mut self, id: ItemId) -> Response {
@@ -171,6 +172,17 @@ impl Actor {
             Control::Craft { product, all } => {
                 return Response {
                     edit: Some(self.craft(product, all)),
+                    ..Response::default()
+                };
+            }
+            Control::Holster(id) => {
+                let stow = if self.held() == Some(id) {
+                    self.request_stow()
+                } else {
+                    Err(Reject::InvalidData)
+                };
+                return Response {
+                    stow: Some(stow),
                     ..Response::default()
                 };
             }

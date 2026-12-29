@@ -98,6 +98,7 @@ impl InventoryCatalog {
             hands: self.hands,
             nearby: self.nearby,
             ground_overflow: true,
+            journal_before_v4: false,
             item_limit: MAX_ITEMS,
             weapon_pages: self.weapon_pages,
             definitions: Arc::clone(&self.definitions),

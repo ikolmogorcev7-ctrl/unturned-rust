@@ -430,7 +430,7 @@ impl Session {
         command: Command,
         scene: &Scene<'_>,
     ) -> Result<Events, Reject> {
-        self.turn(sim, tick, command, scene, Driver::JournalV1)
+        self.replay_old_turn(sim, tick, command, scene, Driver::JournalV1)
     }
     /// Schema 2 applied the current pitch limits but cast from the eyes
     /// in both perspectives. Only the authenticated old prefix uses it.
@@ -441,7 +441,36 @@ impl Session {
         command: Command,
         scene: &Scene<'_>,
     ) -> Result<Events, Reject> {
-        self.turn(sim, tick, command, scene, Driver::JournalV2)
+        self.replay_old_turn(sim, tick, command, scene, Driver::JournalV2)
+    }
+
+    /// Schema 3 used the live camera but kept a replacement in its
+    /// previous list position, including a shortcut on the old cell.
+    pub fn replay_journal_v3(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        command: Command,
+        scene: &Scene<'_>,
+    ) -> Result<Events, Reject> {
+        self.replay_old_turn(sim, tick, command, scene, Driver::Single)
+    }
+
+    fn replay_old_turn(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        command: Command,
+        scene: &Scene<'_>,
+        driver: Driver<'_>,
+    ) -> Result<Events, Reject> {
+        if matches!(command.control, Some((_, Control::Holster(_)))) {
+            return Err(Reject::InvalidData);
+        }
+        self.actor.inventory.view.state.journal_before_v4 = true;
+        let result = self.turn(sim, tick, command, scene, driver);
+        self.actor.inventory.view.state.journal_before_v4 = false;
+        result
     }
 
     fn turn(

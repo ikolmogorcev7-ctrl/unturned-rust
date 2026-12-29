@@ -7,6 +7,8 @@ use native_engine::{
 };
 use winit::keyboard::KeyCode::*;
 
+mod addresses;
+
 #[test]
 fn window_keys_match_host_motion_and_do_not_leak_a_jump_through_a_menu() {
     let sim = Simulator::new(1).unwrap();
@@ -225,4 +227,78 @@ fn queued_card_action_wins_over_ladder_release_even_on_rejection() {
             compare(&p, &host);
         }
     }
+}
+
+// PlayerEquipment.hotkey treats empty weapon and personal keys alike.
+// The first press is sampled before the draw is ready, the second after.
+#[test]
+fn an_empty_digit_holsters_the_ready_flask_on_panel_and_host() {
+    let sim = Simulator::new(1).unwrap();
+    let sight = DropWorld::default();
+    let mut wrong = vec![];
+    for key in [
+        Digit1, Digit2, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9, Digit0,
+    ] {
+        let (_, mut p, mut host) = setup(7, Some(2), false);
+        let mut player = Player::spawn([0.; 3]);
+        let mut life = Life::default();
+        let mut gestures = Default::default();
+        let mut world = empty_world();
+        p.initialize_ground(&player, sight).unwrap();
+        for tick in 1..=42 {
+            let mut cmd = Command::default();
+            match tick {
+                1 => {
+                    p.set_mode(Mode::Inventory);
+                    p.context = Some((1, [0., 0.]));
+                    p.key(Digit3, None, false);
+                    p.key(Tab, None, false);
+                    cmd.control = Some((
+                        0,
+                        Control::Bind {
+                            index: 0,
+                            item: Some(1),
+                        },
+                    ));
+                }
+                2 => {
+                    assert!(p.select_key(Digit3));
+                    cmd.slot = Some(2);
+                }
+                29 | 30 => {
+                    assert!(p.select_key(key));
+                    // A raw slot number on an empty address has no effect.
+                    // The window issues a separate request only when ready.
+                    if tick == 30 {
+                        cmd.control = Some((0, Control::Holster(1)));
+                    }
+                }
+                _ => {}
+            }
+            p.commit_item_input(tick, life.alive(), &player, sight);
+            host.step(&sim, tick, cmd, &Scene::default()).unwrap();
+            move_local(
+                &mut p,
+                &mut player,
+                &mut life,
+                &mut gestures,
+                (&sim, &mut world, sight),
+                tick,
+                cmd,
+            );
+            compare(&p, &host);
+            if tick == 29 {
+                assert_eq!(p.actor.selected(), Some(1));
+                assert_eq!(host.actor().ready_target(&life), Some(1));
+            }
+            if tick >= 30
+                && (p.actor.selected().is_some() || p.actor.held() != (tick < 42).then_some(1))
+            {
+                wrong.push((key, tick));
+                break;
+            }
+        }
+        assert_eq!(p.quick().key(1), Some("3"));
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
 }

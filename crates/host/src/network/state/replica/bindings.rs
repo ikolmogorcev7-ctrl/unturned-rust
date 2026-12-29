@@ -1,10 +1,11 @@
-//! Check consecutive carried layouts while the inventory itself is stable.
+//! Check shortcuts across ordinary bindings and automatic replacement.
 //! Selection, including stowing a drawn item, does not reassign any key.
 use native_engine::{
     inventory::{ItemId, actor::QuickSlots},
     simulation::{BindingAck, LocalSeat},
 };
 
+/// Applies to a carried inventory with the same gameplay revision.
 pub(super) fn consistent(old: &LocalSeat, next: &LocalSeat) -> bool {
     let before = old.actor();
     let after = next.actor();
@@ -24,6 +25,35 @@ pub(super) fn consistent(old: &LocalSeat, next: &LocalSeat) -> bool {
     }
     let last = error.is_none().then_some((index, id));
     minimum(before.quick(), after.quick(), last).is_some_and(|cost| cost <= free)
+}
+
+/// The replacement is computed from the old layout. Apply a simultaneous
+/// binding before moving it, as the host does during the equipment step.
+pub(super) fn after_use(
+    old: &LocalSeat,
+    next: &LocalSeat,
+    spent: ItemId,
+    spare: Option<ItemId>,
+) -> bool {
+    let before = old.actor();
+    let after = next.actor();
+    let mut keys = before.quick().clone();
+    if before.last_binding() != after.last_binding() {
+        // Only the last receipt is visible. A gap can hide more bindings,
+        // either before or after the change of inventory.
+        if next.tick - old.tick > 1 {
+            return true;
+        }
+        if let Some(BindingAck(_, index, id, None)) = after.last_binding() {
+            match id {
+                Some(id) if before.bindable(id) => keys.assign(index.into(), id),
+                Some(_) => return false,
+                None => keys.clear(index.into()),
+            }
+        }
+    }
+    keys.follow_consumption(spent, spare, &after.state);
+    keys.iter().eq(after.quick().iter())
 }
 
 /// Count *other* assignments before the final receipt. Moving one ID to

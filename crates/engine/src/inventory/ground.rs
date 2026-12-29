@@ -185,19 +185,6 @@ impl Inventory {
         Ok(true)
     }
 
-    // PlayerInventory.cs 405–461 and Items.cs 323. A stored page may
-    // already contain more entries. This is a check on new arrivals.
-    fn accepts_entry(&self, page: Page) -> bool {
-        const LIMIT: usize = 200;
-        self.items.len() < LIMIT
-            || self
-                .items
-                .iter()
-                .filter(|item| item.place.is_some_and(|p| p.page == page))
-                .nth(LIMIT - 1)
-                .is_none()
-    }
-
     // Shared by local drag feedback, the exact move and server placement.
     pub(super) fn pickup_cell(&self, item: Item, mut to: Place) -> Result<Place, Reject> {
         if to.turn > 3 {

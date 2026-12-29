@@ -5,6 +5,7 @@ mod craft;
 mod details;
 mod equipment;
 mod ground;
+mod hotkeys;
 mod input;
 mod item_input;
 use item_input::{PendingItem, QueuedItem};
@@ -357,6 +358,7 @@ struct Panel {
     sounds: sounds::Pending,
     pickup_gesture: bool,
     pending_item: Option<QueuedItem>,
+    addresses: hotkeys::Addresses,
     catalog: Catalog,
     mode: Mode,
     motion: motion::Motion,
@@ -402,6 +404,7 @@ impl Panel {
     }
     fn with_actor(actor: Actor, catalog: Catalog) -> Self {
         Self {
+            addresses: hotkeys::Addresses::new(&actor),
             actor: actor.into(),
             animated: Default::default(),
             catalog,
@@ -485,6 +488,7 @@ impl Panel {
         self.scrolling = None;
         self.pointer.clear();
         if mode == Mode::Inventory && self.mode != Mode::Inventory {
+            self.addresses.refresh(&self.actor, None);
             self.layout.rebuild(&self.actor.state);
         }
         self.mode = mode;
@@ -595,8 +599,14 @@ impl Panel {
     }
 
     fn item_command(&mut self, cmd: ItemCommand<'_>) -> ItemEvents {
-        self.actor
-            .item_command(self.ground.as_mut().map(|g| &mut g.bodies), cmd)
+        let event = self
+            .actor
+            .item_command(self.ground.as_mut().map(|g| &mut g.bodies), cmd);
+        if let Some(native_engine::simulation::BindingAck(_, index, _, None)) = event.binding {
+            self.addresses
+                .refresh(&self.actor, Some(usize::from(index)));
+        }
+        event
     }
     fn cancel_obsolete_drag(&mut self) {
         // Another pointer gesture can start after queuing the command.
@@ -1084,6 +1094,7 @@ impl Dashboard {
                 }
             }
         }
+        panel.addresses = hotkeys::Addresses::new(&panel.actor);
         if let Some(key) = ground {
             let mode = if args.load.is_some() {
                 ground::GroundLoad::Resume

@@ -604,6 +604,7 @@ impl Panel {
         }
         g.bodies = bodies;
         self.actor = actor;
+        self.addresses = hotkeys::Addresses::new(&self.actor);
         g.rebuild_from_bodies(&self.actor.state, &self.catalog)?;
         #[cfg(test)]
         {

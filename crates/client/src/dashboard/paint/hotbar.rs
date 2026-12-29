@@ -17,8 +17,9 @@ fn row(size: [f32; 2], scale: f32, dimensions: impl Iterator<Item = Size>) -> ([
 }
 impl Canvas<'_> {
     pub(super) fn hotbar(&mut self, p: &Panel) {
+        let keys = p.visible_keys();
         let bindings = || {
-            p.quick().bindings().filter_map(|(key, id)| {
+            keys.bindings().filter_map(|(key, id)| {
                 let i = p.state.item(id)?;
                 Some((key, i, &p.catalog[&i.kind]))
             })

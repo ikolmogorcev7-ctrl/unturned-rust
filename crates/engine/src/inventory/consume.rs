@@ -56,27 +56,36 @@ impl Inventory {
                 self.items.push(new_item);
             }
         }
-        let nearby = self.nearby.page;
-        let replacement = self
-            .items
-            .iter_mut()
-            .filter(|other| {
-                other.kind == kind
-                    && other.place.is_some_and(|p| {
-                        super::PERSONAL_PAGES.contains(&p.page) && p.page != nearby
-                    })
-            })
-            .min_by_key(|other| other.place.map(|p| p.page))
-            .map(|other| {
-                other.place = item.place;
-                other.id
-            });
+        let replacement = self.move_replacement(item);
         self.revision = next;
         Ok(Consumption {
             item,
             replacement,
             reward,
         })
+    }
+
+    // PlayerEquipment.use calls ReceiveDragItem after removing the
+    // consumed item. The moved copy becomes the last entry on that page.
+    fn move_replacement(&mut self, spent: Item) -> Option<ItemId> {
+        let to = spent.place?;
+        if !self.journal_before_v4 && !self.accepts_entry(to.page) {
+            return None;
+        }
+        let (index, _) = self
+            .items
+            .iter()
+            .enumerate()
+            .filter(|(_, other)| {
+                other.kind == spent.kind && other.place.is_some_and(|p| self.personal(p.page))
+            })
+            .min_by_key(|(_, other)| other.place.map(|p| p.page))?;
+        let id = self.items[index].id;
+        self.items[index].place = Some(to);
+        if !self.journal_before_v4 {
+            self.items[index..].rotate_left(1);
+        }
+        Some(id)
     }
 
     // Items.tryAddItem limits the record count before trying either

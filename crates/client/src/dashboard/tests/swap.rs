@@ -136,3 +136,57 @@ fn between_occupied_slots_the_current_slot_wins_before_exchange() {
     assert_eq!(p.selected(), Some(2));
     assert_eq!(p.mode, Mode::Closed);
 }
+
+#[test]
+fn an_empty_digit_must_not_undo_the_draw_of_a_weapon_dragged_in_the_same_tick() {
+    let mut wrong = vec![];
+    for key_first in [true, false] {
+        for (page, id, key) in [(0, 1, Digit1), (1, 2, Digit2)] {
+            let mut p = weapon_panel();
+            assert!(p.state.weapon(page).is_none());
+            if key_first {
+                assert!(p.select_key(key));
+            }
+            p.commit_drag(Edit {
+                revision: p.state.revision(),
+                action: Action::Move(
+                    id,
+                    native_engine::inventory::Place {
+                        page,
+                        cell: [0, 0],
+                        turn: 0,
+                    },
+                ),
+            });
+            if !key_first {
+                assert!(p.select_key(key));
+            }
+            p.test_tick();
+            assert_eq!(p.state.weapon(page).unwrap().id, id);
+            assert_eq!(p.state.gameplay_revision(), 1);
+            assert!(p.message.is_none());
+            assert!(p.mode == Mode::Closed);
+            if p.selected() != Some(id) {
+                wrong.push((page, key_first));
+            }
+            p.test_tick();
+            assert_eq!(p.state.gameplay_revision(), 1);
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_new_assignment_cannot_revive_a_digit_pressed_when_it_was_empty() {
+    let mut p = panel_with(|items| items[1].details.usable = true);
+    p.set_mode(Mode::Closed);
+    assert_eq!(p.quick().key(2), None);
+    assert!(p.select_key(Digit3));
+    // The assignment is delivered while the key still awaits its turn.
+    assert!(p.actor.inventory.bind_slot(0, Some(2)));
+    p.test_tick();
+    assert_eq!(p.selected(), None);
+    assert!(p.select_key(Digit3));
+    p.test_tick();
+    assert_eq!(p.selected(), Some(2));
+}

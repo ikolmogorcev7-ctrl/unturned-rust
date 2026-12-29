@@ -205,7 +205,7 @@ impl Panel {
     // PlayerDashboardInventoryUI.cs:643–666. Hotkey_Unset in the English
     // locale omits 0 even though the last quick slot accepts it.
     pub(super) fn hotkey_hint(&self, id: ItemId) -> Option<&'static str> {
-        self.quick()
+        self.visible_keys()
             .key(id)
             .or_else(|| self.bindable(id).then_some("[3-9]"))
     }

@@ -296,3 +296,95 @@ fn steady_holds_expire_before_new_ui_or_connection_work_but_taps_do_not() {
     assert_eq!(clicks, (0..32).collect::<Vec<_>>());
     p.finish();
 }
+
+#[test]
+fn a_holster_names_a_ready_instance_in_the_presented_frame_and_at_execution() {
+    use native_engine::inventory::actor::Control;
+    let request = |shown: &SeatImage, id| Command {
+        control: Some((
+            shown.local().actor().state.gameplay_revision(),
+            Control::Holster(id),
+        )),
+        ..neutral()
+    };
+    let mut unexpected = vec![];
+    for seat in 0..2 {
+        let (mut p, a, b) = switched(seat);
+        let id_a = a.local().actor().holster_target().unwrap();
+        let id_b = b.local().actor().holster_target().unwrap();
+        assert_ne!(id_a, id_b);
+        assert_eq!(
+            a.local().actor().state.gameplay_revision(),
+            b.local().actor().state.gameplay_revision()
+        );
+        if p.shared.submit(&a, request(&b, id_b), 115).is_ok() {
+            for now in 115..135 {
+                p.step(now);
+            }
+            assert_eq!(p.image().local().actor().selected(), None);
+            unexpected.push((seat, "other hand"));
+        } else {
+            // The request originally issued on A is preserved verbatim.
+            // B is already selected on the host when it arrives.
+            p.shared.submit(&a, request(&a, id_a), 115).unwrap();
+            for now in 115..135 {
+                p.step(now);
+            }
+            assert_eq!(p.image().local().actor().holster_target(), Some(id_b));
+            p.shared.submit(&b, request(&b, id_b), 135).unwrap();
+            for now in 135..160 {
+                p.step(now);
+            }
+            assert_eq!(p.image().local().actor().held(), None);
+            let sent: Vec<_> = p
+                .sent
+                .iter()
+                .filter_map(|(t, c)| c.control.map(|(_, action)| (*t, action)))
+                .collect();
+            assert_eq!(
+                sent,
+                [(120, Control::Holster(id_a)), (140, Control::Holster(id_b))]
+            );
+        }
+        p.finish();
+
+        let mut p = Play::new(&flasks(), seat, 60);
+        for now in 0..35 {
+            if now == 15 {
+                p.submit(
+                    now,
+                    Command {
+                        slot: Some(3),
+                        ..neutral()
+                    },
+                );
+            }
+            p.step(now);
+        }
+        let drawing = p.image();
+        assert_eq!(drawing.local().actor().held(), Some(id_a));
+        assert_eq!(drawing.local().actor().holster_target(), None);
+        for now in 35..55 {
+            p.step(now);
+        }
+        assert_eq!(p.image().local().actor().holster_target(), Some(id_a));
+        if p.shared
+            .submit(&drawing, request(&drawing, id_a), 55)
+            .is_ok()
+        {
+            for now in 55..75 {
+                p.step(now);
+            }
+            assert_eq!(p.image().local().actor().selected(), None);
+            unexpected.push((seat, "not ready on screen"));
+        } else {
+            for now in 55..75 {
+                p.step(now);
+            }
+            assert_eq!(p.image().local().actor().holster_target(), Some(id_a));
+            assert!(p.sent.iter().all(|(_, c)| c.control.is_none()));
+        }
+        p.finish();
+    }
+    assert!(unexpected.is_empty(), "{unexpected:?}");
+}
