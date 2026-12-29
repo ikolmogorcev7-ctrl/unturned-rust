@@ -28,6 +28,37 @@ pub enum Progress {
     Installed(Applied),
 }
 
+/// One atomic, immutable view for this connection. The input driver can
+/// update the next state without taking the render thread's lock. A frozen
+/// snapshot keeps its own items and cannot refer to a newer carried layout.
+#[derive(Clone)]
+pub struct SeatImage {
+    seat: Arc<LocalSeat>,
+    ground: Arc<Ground>,
+    doses: u64,
+    link: Link,
+}
+
+impl SeatImage {
+    pub fn local(&self) -> &LocalSeat {
+        &self.seat
+    }
+    pub fn ground(&self) -> &Ground {
+        &self.ground
+    }
+    pub fn link(&self) -> Link {
+        self.link
+    }
+    pub fn vision(
+        &self,
+        sequence: &native_engine::simulation::vision::VisionSequence,
+    ) -> native_engine::simulation::vision::VisionInput {
+        sequence
+            .at(self.doses, self.seat.life.vision())
+            .expect("validated active vision count")
+    }
+}
+
 pub struct Mirror {
     scenario: Arc<Scenario>,
     accepted_flags: std::collections::BTreeSet<(u16, i16)>,
@@ -36,8 +67,9 @@ pub struct Mirror {
     requests: u64,
     assembly: Option<Assembly>,
     installed: Option<Stamp>,
-    local: Option<LocalSeat>,
-    ground: Ground,
+    local: Option<Arc<LocalSeat>>,
+    ground: Arc<Ground>,
+    doses: u64,
 }
 
 impl Mirror {
@@ -63,11 +95,20 @@ impl Mirror {
             assembly: None,
             installed: None,
             local: None,
-            ground: Ground::default(),
+            ground: Arc::default(),
+            doses: 0,
         })
     }
     pub fn local(&self) -> Option<&LocalSeat> {
-        self.local.as_ref()
+        self.local.as_deref()
+    }
+    pub fn snapshot(&self) -> Option<SeatImage> {
+        Some(SeatImage {
+            seat: Arc::clone(self.local.as_ref()?),
+            ground: Arc::clone(&self.ground),
+            doses: self.doses,
+            link: self.link,
+        })
     }
     pub fn ground(&self) -> &Ground {
         &self.ground
@@ -211,10 +252,45 @@ impl Mirror {
         Ok(())
     }
 
+    /// The one carried edit must remove a dose. A container, if any,
+    /// is appended under a new ID. A successful drop cannot be that use.
+    fn spent_vision_item(
+        &self,
+        old: &LocalSeat,
+        next: &LocalSeat,
+        changed: &[super::VisibleItem],
+    ) -> bool {
+        use native_engine::inventory::actor::ItemAction;
+        if old.ack != next.ack && next.ack.is_some_and(|a| a.2) {
+            return false;
+        }
+        let prior = old.actor().state.items();
+        let current = next.actor().state.items();
+        let offset = prior
+            .iter()
+            .zip(current)
+            .take_while(|(a, b)| a.id == b.id)
+            .count();
+        let Some(spent) = prior.get(offset) else {
+            return false;
+        };
+        let Some(ItemAction::Consume { effect, .. }) =
+            self.scenario.rules().get(spent.kind).and_then(|r| r.action)
+        else {
+            return false;
+        };
+        effect.vision > 0
+            && next.actor().state.item(spent.id).is_none()
+            && changed
+                .binary_search_by_key(&spent.id, |body| body.pose.id)
+                .is_err()
+    }
+
     fn install(&mut self, stamp: Stamp, image: Image) -> io::Result<Applied> {
         let Image {
             base,
             personal,
+            doses,
             changed,
             removed,
         } = image;
@@ -235,7 +311,26 @@ impl Mirror {
         let next = personal
             .install(&self.scenario)
             .map_err(|_| invalid("invalid personal state"))?;
+        let doses = doses.map_or(0, std::num::NonZeroU64::get);
+        let vision = next.life.vision();
+        if doses > next.tick.saturating_add(1) || (doses == 0 && vision.remaining != 0) {
+            return Err(invalid("invalid number of vision activations"));
+        }
         if let Some(old) = &self.local {
+            let extra = doses
+                .checked_sub(self.doses)
+                .ok_or_else(|| invalid("decreasing dose count"))?;
+            let edits = next
+                .actor()
+                .state
+                .gameplay_revision()
+                .saturating_sub(old.actor().state.gameplay_revision());
+            if extra > edits
+                || !next.accepts_vision_since(old, extra)
+                || (edits == 1 && extra == 1 && !self.spent_vision_item(old, &next, &changed))
+            {
+                return Err(invalid("impossible vision change"));
+            }
             self.check_continuity(old, &next, &changed)?;
         }
         // Never edit the displayed subset until its replacement is complete.
@@ -243,7 +338,7 @@ impl Mirror {
         let mut replacement = None;
         let mut updated = Vec::with_capacity(changed.len());
         if !changed.is_empty() || !removed.is_empty() {
-            let mut candidate = self.ground.clone();
+            let mut candidate = (*self.ground).clone();
             for id in &removed {
                 if candidate.remove(id).is_none() {
                     return Err(invalid("unknown removal in state"));
@@ -263,9 +358,10 @@ impl Mirror {
             .map_err(|_| invalid("invalid visible items"))?;
         let tick = next.tick;
         if let Some(ground) = replacement {
-            self.ground = ground;
+            self.ground = Arc::new(ground);
         }
-        self.local = Some(next);
+        self.doses = doses;
+        self.local = Some(Arc::new(next));
         self.installed = Some(stamp);
         Ok(Applied {
             tick,

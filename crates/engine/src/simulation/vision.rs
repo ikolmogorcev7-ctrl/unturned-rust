@@ -36,6 +36,37 @@ pub struct VisionInput {
     rng: Rng,
 }
 
+/// One independent mapping sequence for a local connection. The host
+/// counts doses, while the seed and physical input stay in the window.
+/// The most recent controls do not depend on which images were displayed.
+pub struct VisionSequence {
+    initial: Rng,
+}
+
+impl VisionSequence {
+    pub fn new(seed: Option<u64>) -> Self {
+        Self {
+            initial: VisionInput::new(seed).rng,
+        }
+    }
+
+    /// The five index(4) draws never reject. Seek directly to the last
+    /// active mapping, even if a large transfer skipped several doses.
+    /// Expiry and a return to a fresh life do not advance this sequence.
+    pub fn at(&self, doses: u64, vision: Vision) -> Option<VisionInput> {
+        let active = vision.remaining != 0;
+        let skipped = doses.checked_sub(u64::from(active))?;
+        let mut rng = self.initial.clone();
+        rng.advance(skipped.wrapping_mul(5));
+        let controls = Controls::sample(|| active && rng.index(4) == 0);
+        Some(VisionInput {
+            controls,
+            revision: vision.revision,
+            rng,
+        })
+    }
+}
+
 impl VisionInput {
     pub fn new(seed: Option<u64>) -> Self {
         let seed = seed.map_or_else(
@@ -84,6 +115,70 @@ impl VisionInput {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn skip_expiry_repeated_revision_and_a_new_life_without_resampling() {
+        for seed in [0, 2, 71, u64::MAX] {
+            let stream = VisionSequence::new(Some(seed));
+            let mut reference = VisionInput::new(Some(seed));
+            let mut doses = 0;
+            assert!(
+                stream
+                    .at(
+                        0,
+                        Vision {
+                            remaining: 1,
+                            revision: 1
+                        }
+                    )
+                    .is_none()
+            );
+            for (revision, remaining, is_dose) in [
+                (0, 0, false),
+                (1, 3, true),
+                (1, 2, false),
+                (2, 0, false),
+                (3, 7, true),
+                (4, 7, true),
+                (0, 0, false),
+                (1, 4, true),
+                (2, 0, false),
+                (3, 1, true),
+            ] {
+                let v = Vision {
+                    revision,
+                    remaining,
+                };
+                reference.update(v);
+                doses += u64::from(is_dose);
+                for _ in 0..2 {
+                    let arrived = stream.at(doses, v).unwrap();
+                    assert!(arrived.valid_for(v));
+                    assert_eq!(arrived, reference);
+                }
+            }
+            // The controls and the future stream match after skipping many
+            // deliveries. A delayed image cannot require a linear replay.
+            for revision in 4..=1027 {
+                reference.update(Vision {
+                    remaining: 2,
+                    revision,
+                });
+            }
+            assert_eq!(
+                stream
+                    .at(
+                        doses + 1024,
+                        Vision {
+                            remaining: 2,
+                            revision: 1027
+                        }
+                    )
+                    .unwrap(),
+                reference
+            );
+        }
+    }
+
     #[test]
     fn all_five_decisions_are_independent() {
         for mask in 0..32_u8 {

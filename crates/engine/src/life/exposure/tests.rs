@@ -298,3 +298,35 @@ fn local_effect_clocks() {
     assert_eq!(vision_cases(rows(&clocks["vision"]), items), 1440);
     assert_eq!(combined_cases(rows(&clocks["combined"]), items), 122);
 }
+
+#[test]
+fn skipped_vision_frames_match_single_steps_even_for_a_resumed_overdue_timer() {
+    for age in [0, 1, 11, 12, 13, 35, 100] {
+        for amount in [0, 1, 2, 12, u8::MAX] {
+            let at = 100;
+            let source = Timers {
+                vision: Vision {
+                    remaining: amount,
+                    revision: u64::MAX,
+                },
+                last_view: at - age,
+                ..Timers::default()
+            };
+            let mut reference = source.clone();
+            for frame in at..=at + 3400 {
+                if frame != at {
+                    reference.advance_vision(frame);
+                }
+                let mut skipped = source.clone();
+                skipped.elapsed_vision(at, frame);
+                assert_eq!(
+                    skipped, reference,
+                    "amount {amount}, age {age}, frame {frame}"
+                );
+            }
+            let mut long = source;
+            long.elapsed_vision(at, u64::MAX);
+            assert_eq!(long, reference);
+        }
+    }
+}

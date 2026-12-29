@@ -117,6 +117,71 @@ pub struct LocalSeat {
 }
 
 impl LocalSeat {
+    /// Compare doses since the previous complete view of this seat. The
+    /// life clock can reset during a single connection. A frozen clock on
+    /// a dead player does not by itself prove a respawn.
+    pub fn accepts_vision_since(&self, old: &Self, activations: u64) -> bool {
+        if old.id != self.id || old.tick >= self.tick {
+            return false;
+        }
+        let gap = self.tick - old.tick;
+        let before = old.life.vision();
+        let now = self.life.vision();
+        let reset = self.life.alive()
+            && (!old.life.alive() || self.life.frames_ago(gap) != Some(old.life.input_frame()));
+        if gap == 1 && reset {
+            return !old.life.alive() && activations == 0 && now == Default::default();
+        }
+        let same_life = self.life.alive() && !reset;
+        let samples = self
+            .life
+            .input_frame()
+            .saturating_sub(old.life.input_frame());
+        if same_life && activations > samples {
+            return false;
+        }
+        // A use can only start on an equipment sample. Completion takes
+        // at least one further sample, so a dose at the only boundary
+        // must come from the already active item. Over multiple turns
+        // its absence alone is not proof: cancellation may precede a move.
+        if same_life && (gap == 1 || (samples == 1 && activations == 1)) {
+            use crate::inventory::use_action::Completion;
+            let mut amount = 0;
+            if let Some(active) = old.actor().using.as_ref()
+                && let Completion::Consume(effect, _) = active.completion()
+                && effect.vision != 0
+                && self.actor().state.item(active.id()).is_none()
+            {
+                if samples != 1 || self.life.input_frame() < active.finish_frame() {
+                    return false;
+                }
+                amount = effect.vision;
+            }
+            return activations == u64::from(amount != 0)
+                && self.life.matches_vision_after(&old.life, amount);
+        }
+        // Each activation can expire once. On a new life no active dose
+        // or notification count carries over from the previous one.
+        let prior = if reset { Default::default() } else { before };
+        let ceiling = u128::from(prior.revision)
+            + 2 * u128::from(activations)
+            + u128::from(prior.remaining != 0);
+        if same_life && activations == 0 {
+            return self.life.matches_vision_after(&old.life, 0);
+        }
+        let count = now.revision.wrapping_sub(prior.revision);
+        if u128::from(now.revision) + u128::from(now.remaining != 0) > ceiling
+            || (same_life && count < activations)
+            || (gap == 1 && activations != 0)
+            || activations > gap
+        {
+            return false;
+        }
+        activations > 0
+            || (now.remaining <= prior.remaining
+                && (now.remaining == 0 || now.revision == prior.revision))
+    }
+
     pub(super) fn orientation(&self) -> SeatView {
         self.view
     }
@@ -337,6 +402,14 @@ impl Roster {
             }
         }
     }
+    /// The connection needs to observe each completed dose, even while
+    /// an older image is in flight. No inventory or ground is copied here.
+    pub fn seat_vision(&self, player: PlayerId) -> Option<crate::life::Vision> {
+        let seat = self.player_ids()?.iter().position(|&id| id == player)?;
+        self.complete
+            .then(|| self.observation_seat(seat, player).life.vision())
+    }
+
     /// In roster order for players and by ID for items. This projection
     /// does not advance physics, inventory revision or the delivery cursor.
     pub fn observation(&self, id: PlayerId) -> Result<Observation, Reject> {

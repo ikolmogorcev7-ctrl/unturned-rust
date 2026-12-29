@@ -6,7 +6,7 @@ mod parts;
 mod replica;
 #[cfg(test)]
 mod tests;
-pub use replica::{Applied, Mirror, Progress};
+pub use replica::{Applied, Mirror, Progress, SeatImage};
 
 use super::{Connection, Link, Reply, Request, Room};
 use crate::protocol::DATAGRAM;
@@ -46,6 +46,8 @@ impl Stamp {
 struct Image {
     base: Option<Stamp>,
     personal: Personal,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    doses: Option<std::num::NonZeroU64>,
     changed: Vec<VisibleItem>,
     removed: Vec<ItemId>,
 }
@@ -62,9 +64,25 @@ pub(super) struct Publisher {
     tick: Option<u64>,
     ground: Ground,
     next: Option<Pending>,
+    vision: Option<native_engine::life::Vision>,
+    doses: u64,
+}
+
+fn new_dose(before: Option<native_engine::life::Vision>, now: native_engine::life::Vision) -> bool {
+    now.remaining != 0 && before.is_none_or(|v| v.remaining == 0 || v.revision != now.revision)
 }
 
 impl Publisher {
+    /// A dose is an active notification. Expiry is a notification too,
+    /// but consumes no randomness. At most one consumable completes in a
+    /// turn. The counter belongs to this connection, across any respawns.
+    pub(super) fn observe(&mut self, vision: native_engine::life::Vision) {
+        if new_dose(self.vision, vision) {
+            self.doses = self.doses.saturating_add(1);
+        }
+        self.vision = Some(vision);
+    }
+
     fn prepare(&mut self, game: &Roster, player: PlayerId) -> io::Result<()> {
         let Observation { personal, ground } = game
             .observation(player)
@@ -78,6 +96,7 @@ impl Publisher {
         let image = Image {
             base: self.stamp,
             personal,
+            doses: std::num::NonZeroU64::new(self.doses),
             changed: ground
                 .iter()
                 .filter_map(|(id, s)| (self.ground.get(id) != Some(s)).then_some(*s))

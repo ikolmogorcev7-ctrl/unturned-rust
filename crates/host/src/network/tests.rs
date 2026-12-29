@@ -137,6 +137,14 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
+                state: 3, // No per-connection count for changes of controls.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
                 state: normal.state + 1,
                 ..normal
             },

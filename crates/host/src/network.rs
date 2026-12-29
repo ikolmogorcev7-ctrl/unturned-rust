@@ -5,7 +5,7 @@ mod state;
 #[cfg(test)]
 mod tests;
 mod wire;
-pub use state::{Applied, Mirror, Progress};
+pub use state::{Applied, Mirror, Progress, SeatImage};
 pub use wire::{Contract, Link, Receipt, Refusal, Reply, Request, VERSION};
 mod client;
 mod participant;
@@ -199,6 +199,12 @@ impl Room {
             }
             Request::Confirm { link } => {
                 if seat.offers.iter().any(|(pending, _)| *pending == link) {
+                    let vision = self
+                        .active
+                        .game()
+                        .seat_vision(route)
+                        .ok_or_else(|| io::Error::other("missing owner for local input"))?;
+                    seat.publisher.observe(vision);
                     seat.offers.clear();
                     seat.joined = Some(link);
                     seat.last_progress = now;
@@ -268,6 +274,15 @@ impl Room {
         self.active.step(sim, tick, &batch[..self.seats.len()])?;
         for s in &mut self.seats {
             s.queue.take(tick);
+            if s.joined.is_some() {
+                // No update during a failed attempt or a duplicate Confirm.
+                s.publisher.observe(
+                    self.active
+                        .game()
+                        .seat_vision(s.player)
+                        .expect("committed roster retains each assigned seat"),
+                );
+            }
             // The final tick is playable. Expire input after that tick
             // commits and before accepting another turn.
             if s.joined.is_some() && tick - s.last_progress >= self.timeout.get() {

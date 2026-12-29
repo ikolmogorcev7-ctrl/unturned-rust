@@ -58,7 +58,45 @@ pub(super) struct Timers {
     last_freeze: u64,
 }
 
+const VISION_PERIOD: u64 = 13;
+
 impl Timers {
+    fn dose_vision(&mut self, frame: u64, amount: u8) {
+        if amount != 0 {
+            self.last_view = frame;
+            self.vision.remaining = self.vision.remaining.max(amount);
+            self.vision.revision = self.vision.revision.wrapping_add(1);
+        }
+    }
+
+    fn advance_vision(&mut self, frame: u64) {
+        if self.vision.remaining > 0 && due(frame, &mut self.last_view, VISION_PERIOD - 1) {
+            self.vision.remaining -= 1;
+            if self.vision.remaining == 0 {
+                self.vision.revision = self.vision.revision.wrapping_add(1);
+            }
+        }
+    }
+
+    // A resumed life can already be overdue. The first update still
+    // consumes at most one unit, just as in advance_vision. The timer
+    // stops at the last actual decrement, not the last received frame.
+    fn elapsed_vision(&mut self, previous: u64, through: u64) {
+        if self.vision.remaining == 0 || through <= previous {
+            return;
+        }
+        let first = (previous + 1).max(self.last_view.saturating_add(VISION_PERIOD));
+        if first > through {
+            return;
+        }
+        let steps = (1 + (through - first) / VISION_PERIOD).min(u64::from(self.vision.remaining));
+        self.last_view = first + (steps - 1) * VISION_PERIOD;
+        self.vision.remaining -= steps as u8;
+        if self.vision.remaining == 0 {
+            self.vision.revision = self.vision.revision.wrapping_add(1);
+        }
+    }
+
     pub(super) fn valid_at(&self, frame: u64) -> bool {
         self.last_warm.is_none_or(|t| t <= frame)
             && self.last_cover.is_none_or(|t| t <= frame)
@@ -123,15 +161,20 @@ impl Life {
         self.timers.vision
     }
 
+    /// One uninterrupted life, no intervening doses. A known dose at
+    /// the very end follows the countdown and consumes no random draws here.
+    pub(crate) fn matches_vision_after(&self, before: &Self, amount: u8) -> bool {
+        let mut timers = before.timers.clone();
+        timers.elapsed_vision(before.frame, self.frame);
+        timers.dose_vision(self.frame, amount);
+        self.timers.vision == timers.vision && self.timers.last_view == timers.last_view
+    }
+
     // Owner-side effects occur before the server-side use request. A dose
     // of zero does not reset last_view or trigger an input remap.
     pub(super) fn dose(&mut self, vision: u8, warmth: u32) {
         let t = &mut self.timers;
-        if vision != 0 {
-            t.last_view = self.frame;
-            t.vision.remaining = t.vision.remaining.max(vision);
-            t.vision.revision = t.vision.revision.wrapping_add(1);
-        }
+        t.dose_vision(self.frame, vision);
         // SDK converts the unsigned definition to a signed 16-bit delta.
         let delta = i32::from(warmth as i16);
         if delta > 0 {
@@ -143,12 +186,7 @@ impl Life {
 
     pub(super) fn advance_exposure(&mut self, env: Environment) {
         let t = &mut self.timers;
-        if t.vision.remaining > 0 && due(self.frame, &mut t.last_view, 12) {
-            t.vision.remaining -= 1;
-            if t.vision.remaining == 0 {
-                t.vision.revision = t.vision.revision.wrapping_add(1);
-            }
-        }
+        t.advance_vision(self.frame);
         let (temperature, hit) = t.temperature(self.frame, env);
         self.stats.temperature = temperature;
         if let Some(hit) = hit {

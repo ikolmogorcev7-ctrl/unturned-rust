@@ -132,13 +132,18 @@ fn a_mirror_requires_the_confirmed_route_and_the_agreed_source() {
     assert!(Mirror::new(&mut c, good).is_err());
 }
 
-fn accepts_copy(a: &mut Peer, parts: &[Vec<u8>], change: impl FnOnce(&mut Value)) -> bool {
+pub(super) fn accepts_copy(
+    a: &mut Peer,
+    parts: &[Vec<u8>],
+    change: impl FnOnce(&mut Value),
+) -> bool {
     let mut image = unpack(parts);
     change(&mut image);
     let displayed = |peer: &Peer| {
         peer.m.local().map(|s| {
             (
                 s.tick,
+                s.life.vision(),
                 s.player.position,
                 s.peers.clone(),
                 s.actor().state.gameplay_revision(),

@@ -23,6 +23,7 @@ mod participant;
 mod prediction;
 mod regions;
 mod validation;
+mod vision;
 
 fn scene(count: usize) -> Vec<u8> {
     let mut profile: Value = serde_json::from_slice(&rules()).unwrap();

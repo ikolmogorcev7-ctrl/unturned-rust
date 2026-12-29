@@ -40,7 +40,7 @@ impl Contract {
             tick_hz: native_engine::FIXED_HZ,
             camera: 1,
             buttons: 1,
-            state: 3,
+            state: 4,
             rules,
             regions,
         }

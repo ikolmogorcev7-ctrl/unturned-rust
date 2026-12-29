@@ -11,8 +11,16 @@ impl Rng {
         Self { state: seed }
     }
 
+    /// Advance by raw draws, not by arbitrary bounded samples: rejection
+    /// in index() can use more than one draw for a non-power-of-two bound.
+    pub(crate) fn advance(&mut self, draws: u64) {
+        self.state = self
+            .state
+            .wrapping_add(draws.wrapping_mul(0x9e37_79b9_7f4a_7c15));
+    }
+
     pub fn next_u64(&mut self) -> u64 {
-        self.state = self.state.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        self.advance(1);
         let mut value = self.state;
         value = (value ^ (value >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
         value = (value ^ (value >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
