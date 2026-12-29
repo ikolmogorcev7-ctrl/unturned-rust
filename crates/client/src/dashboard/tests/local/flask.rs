@@ -34,12 +34,27 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
         terrain: Some(&field),
         triangles: Some(&triangles),
     };
-    for (profile, with_cursor, interrupt) in [
-        ("inventory/inventory.json", false, false),
-        ("normal/inventory.json", false, false),
-        ("inventory/inventory.json", true, false),
-        ("inventory/inventory.json", false, true),
+    #[derive(PartialEq, Eq, Clone, Copy, Debug)]
+    enum Cursor {
+        Closed,
+        PressThenOpen,
+        OpenThenRetry,
+    }
+    for (profile, cursor, interrupt) in [
+        ("inventory/inventory.json", Cursor::Closed, false),
+        ("normal/inventory.json", Cursor::Closed, false),
+        ("inventory/inventory.json", Cursor::OpenThenRetry, false),
+        ("inventory/inventory.json", Cursor::PressThenOpen, false),
+        ("inventory/inventory.json", Cursor::Closed, true),
     ] {
+        let with_cursor = cursor != Cursor::Closed;
+        // Transfer takes 17 equipment frames. Give the primary button a
+        // new press after completion. Drinking takes another 29 frames.
+        let (fill, ready, drink, done) = if cursor == Cursor::OpenThenRetry {
+            (10, 27, 28, 57)
+        } else {
+            (9, 26, 27, 56)
+        };
         let (mut d, mut preview) = load_with_preview(profile, 42);
         d.verify_map(Some(&bytes)).unwrap();
         let p = &mut d.active.as_deref_mut().unwrap().0;
@@ -98,7 +113,12 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
         let mut previous = 0;
         let mut drinking = false;
         let mut opened = false;
+        let mut retried = false;
         for tick in 1..=310 {
+            // The imported ray is fixed, so run the same hands phases as
+            // Session::advance_player while supplying that ray directly.
+            let mut hands = d.hands().unwrap();
+            hands.begin_tick(&life);
             life.begin_tick(Default::default(), Default::default());
             life.finish_tick(false, false, None);
             let f = life.input_frame();
@@ -107,9 +127,9 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
             } else {
                 shallow.unwrap()
             };
-            d.advance_use(&mut life, tick, false, Some(aim), Some(&mut preview))
+            let events = hands.step(&mut life, tick, false, Some(aim));
+            d.present_inventory(tick, events, Some(&mut preview))
                 .unwrap();
-            d.sync_equipment(&mut preview, tick, &life).unwrap();
             preview.sample_pose(tick, 0.5).unwrap();
             let p = &d.active.as_deref().unwrap().0;
             let item = p.state.item(id).unwrap();
@@ -117,22 +137,22 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
             assert_eq!(p.held(), Some(id));
             assert_eq!(
                 item.water,
-                if (9..27).contains(&f) {
+                if (fill..drink).contains(&f) {
                     WaterKind::Salty
                 } else {
                     WaterKind::Empty
                 },
-                "frame {f}"
+                "{profile} {cursor:?} frame {f}"
             );
             assert_eq!(p.message.as_ref().unwrap().text, refill::label(item.water));
-            if f >= 9 {
+            if f >= fill {
                 assert_eq!(item.quality, 100);
             }
             let v = life.vitals();
             assert_eq!(
                 (v.water, v.immunity),
-                if f < 56 { (99, 100) } else { (100, 74) },
-                "frame {f}"
+                if f < done { (99, 100) } else { (100, 74) },
+                "{profile} {cursor:?} frame {f}"
             );
             let sounds = p
                 .sounds
@@ -140,25 +160,42 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
                 .iter()
                 .filter(|e| e.cue == Cue::Use { fixed_pitch: false })
                 .count();
-            assert_eq!(sounds, usize::from(f >= 27));
+            assert_eq!(sounds, usize::from(f >= drink));
             assert_eq!(
                 d.using_item(),
-                (9..26).contains(&f) || (27..56).contains(&f),
-                "frame {f}"
+                (fill..ready).contains(&f) || (drink..done).contains(&f),
+                "{profile} {cursor:?} frame {f}"
             );
-            if previous != f && d.using_item() && (f == 9 || f == 27) {
+            if previous != f && d.using_item() && (f == fill || f == drink) {
                 starts.push(f);
             }
             previous = f;
             if with_cursor && !opened && f == 8 {
-                // Secondary has already sampled a retry after missing.
+                // The old hold just missed. Only a distinct press before
+                // opening the cursor may be pending for frame 9.
+                if cursor == Cursor::PressThenOpen {
+                    d.secondary_button(false, &life);
+                    d.secondary_button(true, &life);
+                    d.secondary_button(false, &life);
+                }
                 assert!(d.active.as_deref_mut().unwrap().0.open_key(KeyG));
                 d.release_latches();
                 opened = true;
             }
-            if f == 26 && !drinking {
+            if cursor == Cursor::OpenThenRetry && f == 9 && !retried {
+                assert!(d.open());
+                assert!(starts.is_empty());
                 d.secondary_button(false, &life);
-                if with_cursor {
+                d.active.as_deref_mut().unwrap().0.key(KeyG, None, false);
+                assert!(!d.open());
+                d.resume_buttons(&life);
+                d.secondary_button(true, &life);
+                d.secondary_button(false, &life);
+                retried = true;
+            }
+            if f == ready && !drinking {
+                d.secondary_button(false, &life);
+                if cursor == Cursor::PressThenOpen {
                     d.active.as_deref_mut().unwrap().0.key(KeyG, None, false);
                     assert!(!d.open());
                     d.resume_buttons(&life);
@@ -170,7 +207,7 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
                 }
                 drinking = true;
             }
-            if f == 27 {
+            if f == drink {
                 d.primary_button(false, &life);
                 if interrupt {
                     interrupt_drink(&mut d, &mut preview, &mut life, tick, hold);
@@ -178,7 +215,8 @@ fn local_flask_tutorial_rays_fill_silent_drink_once_and_keep_equipped() {
                 }
             }
         }
-        assert_eq!(starts, [9, 27]);
+        assert_eq!(retried, cursor == Cursor::OpenThenRetry);
+        assert_eq!(starts, [fill, drink]);
     }
 }
 

@@ -58,8 +58,10 @@ pub struct Hands<'a> {
 }
 impl Hands<'_> {
     /// Resolve held buttons after inventory commands and before the life
-    /// clock advances. Opening a menu only gates new input.
-    pub(super) fn begin_tick(&mut self, life: &Life) {
+    /// clock advances. Opening a menu only gates new input. A caller of
+    /// the standalone hands adapter pairs this with one step after the
+    /// life clock advances. Session::advance_player handles both itself.
+    pub fn begin_tick(&mut self, life: &Life) {
         self.buttons
             .begin_tick(self.actor.ready_target(life), life, self.input_enabled);
     }

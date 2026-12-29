@@ -301,8 +301,9 @@ impl Dashboard {
             .is_some_and(|(p, _)| p.using.is_some())
     }
 
-    /// Legacy sub-step used by isolated clip probes. The client and the
-    /// standalone session both execute Actor::step before any view updates.
+    /// Legacy sub-step for isolated clip probes. It omits the pre-clock
+    /// sample and cannot test retries from holding a button. Use the paired
+    /// Hands phases or Session::advance_player to cover that behavior.
     #[cfg(test)]
     pub fn advance_use(
         &mut self,
