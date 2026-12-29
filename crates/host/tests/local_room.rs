@@ -169,6 +169,8 @@ fn reordered_datagrams_equal_direct_play_on_two_and_eight_seats() {
     }
 }
 
+#[path = "local_room/hand.rs"]
+mod hand;
 #[path = "local_room/process.rs"]
 mod process;
 #[path = "local_room/views.rs"]
