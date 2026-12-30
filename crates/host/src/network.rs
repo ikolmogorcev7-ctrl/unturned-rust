@@ -266,19 +266,21 @@ impl Room {
         let game = self.active.game();
         let tick = game.checked_end_tick(1).map_err(io::Error::other)?;
         let mut batch = [Command::default(); MAX_PLAYERS];
-        for (i, s) in self.seats.iter().enumerate() {
+        for (i, s) in self.seats.iter_mut().enumerate() {
             batch[i] = if s.joined.is_some() {
                 game.connected_input(i, s.queue.at(tick))
             } else {
                 game.missing_input(i, MissingInput::Disconnected)
             }
             .ok_or_else(|| io::Error::other("incomplete group before network step"))?;
+            s.publisher.before_turn(game, s.player, tick, &batch[i]);
         }
         self.active.step(sim, tick, &batch[..self.seats.len()])?;
         for s in &mut self.seats {
             s.queue.take(tick);
             if s.joined.is_some() {
                 // No update during a failed attempt or a duplicate Confirm.
+                s.publisher.after_turn(self.active.game(), s.player, tick);
                 s.publisher.observe(
                     self.active
                         .game()

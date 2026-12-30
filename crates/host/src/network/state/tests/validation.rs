@@ -1,5 +1,6 @@
 use super::*;
 
+mod addresses;
 mod continuity;
 mod panel;
 mod peers;

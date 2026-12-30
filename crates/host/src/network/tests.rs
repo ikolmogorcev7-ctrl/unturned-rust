@@ -177,6 +177,14 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
+                state: 6, // Only the most recent binding receipt.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
                 state: normal.state + 1,
                 ..normal
             },

@@ -181,7 +181,10 @@ pub use session::{
     items::{
         BodyUpdate, GridCommand, GroundTick, ItemCommand, ItemEvents, ItemSession, ItemView, Pickup,
     },
-    roster::observation::{Avatar, LocalSeat, Observation, Personal, VisibleItem},
+    roster::observation::{
+        Avatar, LocalSeat, Observation, Personal, VisibleItem,
+        possible_instance as possible_observed_item,
+    },
     roster::prediction::{MotionInput, PredictedMotion},
     roster::{MAX_PLAYERS, MissingInput, PlayerId, PreparedRoster, Roster, RosterSave},
 };

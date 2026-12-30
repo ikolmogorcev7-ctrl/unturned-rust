@@ -11,6 +11,8 @@ use crate::{
     quests::QuestFlags,
 };
 
+mod addresses;
+pub use addresses::{ShortcutAddresses, ShortcutCell};
 mod archive;
 pub use archive::EquipmentAges;
 pub(crate) use archive::Kit;

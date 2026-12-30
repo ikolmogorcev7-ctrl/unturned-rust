@@ -4,6 +4,7 @@
 mod motion;
 mod parts;
 mod replica;
+mod shortcuts;
 #[cfg(test)]
 mod tests;
 pub use replica::{
@@ -50,6 +51,8 @@ struct Image {
     personal: Personal,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     doses: Option<std::num::NonZeroU64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    shortcuts: Option<Box<shortcuts::Changes>>,
     changed: Vec<VisibleItem>,
     removed: Vec<ItemId>,
 }
@@ -68,6 +71,8 @@ pub(super) struct Publisher {
     next: Option<Pending>,
     vision: Option<native_engine::life::Vision>,
     doses: u64,
+    shortcuts: Option<Box<shortcuts::History>>,
+    proposal: Option<Box<shortcuts::Changes>>,
 }
 
 fn new_dose(before: Option<native_engine::life::Vision>, now: native_engine::life::Vision) -> bool {
@@ -75,6 +80,34 @@ fn new_dose(before: Option<native_engine::life::Vision>, now: native_engine::lif
 }
 
 impl Publisher {
+    pub(super) fn before_turn(
+        &mut self,
+        game: &Roster,
+        player: PlayerId,
+        tick: u64,
+        command: &native_engine::simulation::Command,
+    ) {
+        use native_engine::inventory::actor::Control;
+        self.proposal = match (&self.shortcuts, command.control) {
+            (Some(history), Some((_, Control::Bind { index, item }))) => game
+                .seat_inventory(player)
+                .and_then(|actor| history.binding(actor, tick, index, item)),
+            _ => None,
+        };
+    }
+
+    pub(super) fn after_turn(&mut self, game: &Roster, player: PlayerId, tick: u64) {
+        if let Some(changes) = self.proposal.take()
+            && let Some(history) = self.shortcuts.as_deref_mut()
+            && game
+                .seat_inventory(player)
+                .and_then(|actor| actor.last_binding())
+                .is_some_and(|ack| ack.0 == tick && ack.3.is_none())
+        {
+            history.extend(changes);
+        }
+    }
+
     /// A dose is an active notification. Expiry is a notification too,
     /// but consumes no randomness. At most one consumable completes in a
     /// turn. The counter belongs to this connection, across any respawns.
@@ -99,6 +132,11 @@ impl Publisher {
             base: self.stamp,
             personal,
             doses: std::num::NonZeroU64::new(self.doses),
+            // Installations acknowledge whole images. A retransmission
+            // keeps the original bytes, even while new binds arrive.
+            shortcuts: self
+                .tick
+                .and_then(|tick| self.shortcuts.as_ref()?.since(tick)),
             changed: ground
                 .iter()
                 .filter_map(|(id, s)| (self.ground.get(id) != Some(s)).then_some(*s))
@@ -115,6 +153,12 @@ impl Publisher {
             return Err(invalid("local state exceeds delivery limit"));
         }
         let stamp = Stamp::of(sequence, &bytes);
+        // This frozen picture can be displayed with or without a local
+        // inventory opening. Only a later acknowledged picture can replace it.
+        self.shortcuts.get_or_insert_with(Default::default).observe(
+            game.seat_inventory(player)
+                .ok_or_else(|| invalid("missing seat inventory"))?,
+        );
         self.next = Some(Pending {
             stamp,
             tick,

@@ -3,7 +3,7 @@
 use super::{ItemId, SeatImage};
 use native_engine::{
     ground::VisibleBodies,
-    inventory::{NearbyGrid, Reject},
+    inventory::{NearbyGrid, Reject, actor::ShortcutAddresses},
     simulation::InventoryPlayer,
 };
 use std::collections::BTreeSet;
@@ -19,6 +19,21 @@ pub struct PanelState {
     /// Drop any uncommitted pointer state even if the counters happen
     /// to match those of the previous life or the previous connection.
     pub reset: bool,
+    shortcuts: std::sync::Arc<super::History>,
+    previous_tick: u64,
+}
+
+impl PanelState {
+    /// Apply only writes newer than the previous *display*. A local Tab
+    /// can remove an obsolete address without sending an edit to the
+    /// host. Re-reading the same image must not resurrect that address.
+    pub fn update_shortcuts(&self, addresses: &mut ShortcutAddresses) {
+        if self.reset {
+            *addresses = ShortcutAddresses::new(&self.actor);
+        } else {
+            self.shortcuts.display(addresses, self.previous_tick);
+        }
+    }
 }
 
 impl PanelHistory {
@@ -62,8 +77,14 @@ impl SeatImage {
         if reset {
             history.grid = fresh;
         }
+        let previous_tick = history.image().map_or(0, |old| old.seat.tick);
         history.previous = Some(self.clone());
-        Ok(PanelState { actor, reset })
+        Ok(PanelState {
+            actor,
+            reset,
+            shortcuts: self.shortcuts.clone(),
+            previous_tick,
+        })
     }
 }
 

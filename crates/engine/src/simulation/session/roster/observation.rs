@@ -281,9 +281,10 @@ impl LocalSeat {
     }
 }
 
-// Every allocated instance has a strictly larger successor cursor.
-// The private view cannot know the host's cursor or previous owners.
-fn possible_instance(id: ItemId) -> bool {
+/// Every allocated instance has a strictly larger successor cursor.
+/// The private view cannot know the host's cursor or previous owners.
+/// Check successful assignments and actual instances, never rejected requests.
+pub fn possible_instance(id: ItemId) -> bool {
     (1..ItemId::MAX).contains(&id)
 }
 
@@ -489,6 +490,14 @@ impl Roster {
             }
         }
     }
+    /// Borrow the committed actor for a binding observation. Neither a
+    /// scene-wide copy nor a speculative command is needed to read a cell.
+    pub fn seat_inventory(&self, player: PlayerId) -> Option<&crate::inventory::actor::Actor> {
+        let seat = self.player_ids()?.iter().position(|&id| id == player)?;
+        self.complete
+            .then(|| &self.observation_seat(seat, player).actor.inventory)
+    }
+
     /// The connection needs to observe each completed dose, even while
     /// an older image is in flight. No inventory or ground is copied here.
     pub fn seat_vision(&self, player: PlayerId) -> Option<crate::life::Vision> {

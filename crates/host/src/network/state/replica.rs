@@ -1,3 +1,5 @@
+mod addresses;
+use super::shortcuts::{Changes, History};
 mod bindings;
 mod consumption;
 mod panel;
@@ -59,6 +61,7 @@ pub struct SeatImage {
     seat: Arc<LocalSeat>,
     ground: Arc<Ground>,
     delta: Option<Arc<GroundDelta>>,
+    shortcuts: Arc<History>,
     doses: u64,
     link: Link,
 }
@@ -108,6 +111,7 @@ impl SeatImage {
 pub struct Mirror {
     scenario: Arc<Scenario>,
     accepted_flags: std::collections::BTreeSet<(u16, i16)>,
+    storage: addresses::Storage,
     link: Link,
     first_tick: u64,
     requests: u64,
@@ -116,6 +120,7 @@ pub struct Mirror {
     local: Option<Arc<LocalSeat>>,
     ground: Arc<Ground>,
     delta: Option<Arc<GroundDelta>>,
+    shortcuts: Arc<History>,
     doses: u64,
 }
 
@@ -134,6 +139,7 @@ impl Mirror {
         let link = c.claim_mirror(scenario.rules().source_sha256())?;
         let accepted_flags = rewards::catalog(&scenario);
         Ok(Self {
+            storage: addresses::Storage::from_rules(&scenario),
             scenario,
             accepted_flags,
             link,
@@ -144,6 +150,7 @@ impl Mirror {
             local: None,
             ground: Arc::default(),
             delta: None,
+            shortcuts: Arc::default(),
             doses: 0,
         })
     }
@@ -155,6 +162,7 @@ impl Mirror {
             seat: Arc::clone(self.local.as_ref()?),
             ground: Arc::clone(&self.ground),
             delta: self.delta.clone(),
+            shortcuts: Arc::clone(&self.shortcuts),
             doses: self.doses,
             link: self.link,
         })
@@ -262,7 +270,7 @@ impl Mirror {
         next: &LocalSeat,
         changed: &[super::VisibleItem],
         extra: u64,
-    ) -> io::Result<()> {
+    ) -> io::Result<Option<Item>> {
         let before = old.actor();
         let after = next.actor();
         let prior = before.state.gameplay_revision();
@@ -324,7 +332,7 @@ impl Mirror {
         {
             return Err(invalid("inconsistent replacement after use"));
         }
-        Ok(())
+        Ok(missing)
     }
 
     /// The one carried edit must remove a dose. A container, if any,
@@ -348,6 +356,7 @@ impl Mirror {
             base,
             personal,
             doses,
+            shortcuts,
             changed,
             removed,
         } = image;
@@ -373,11 +382,23 @@ impl Mirror {
         if doses > next.tick.saturating_add(1) || (doses == 0 && vision.remaining != 0) {
             return Err(invalid("invalid number of vision activations"));
         }
-        if let Some(old) = &self.local {
+        let missing = if let Some(old) = &self.local {
             let extra = doses
                 .checked_sub(self.doses)
                 .ok_or_else(|| invalid("decreasing dose count"))?;
-            self.check_continuity(old, &next, &changed, extra)?;
+            self.check_continuity(old, &next, &changed, extra)?
+        } else {
+            None
+        };
+        if !addresses::consistent(
+            self.local.as_deref(),
+            &next,
+            &self.shortcuts,
+            &self.storage,
+            shortcuts.as_deref(),
+            missing,
+        ) {
+            return Err(invalid("inconsistent shortcut updates"));
         }
         // Never edit the displayed subset until its replacement is complete.
         // Idle scenes need no copy. The private pose can still change cells.
@@ -410,6 +431,17 @@ impl Mirror {
                 removed: removed.clone(),
             }));
             self.ground = Arc::new(ground);
+        }
+        if shortcuts.is_some()
+            || self.local.as_ref().is_none_or(|old| {
+                old.actor().state.gameplay_revision() != next.actor().state.gameplay_revision()
+            })
+        {
+            let history = Arc::make_mut(&mut self.shortcuts);
+            if let Some(changes) = shortcuts {
+                history.extend(changes);
+            }
+            history.observe(next.actor());
         }
         self.doses = doses;
         self.local = Some(Arc::new(next));
