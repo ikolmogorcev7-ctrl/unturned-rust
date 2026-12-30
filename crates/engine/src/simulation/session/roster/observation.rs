@@ -20,6 +20,25 @@ fn initial_drop(tick: &u64) -> bool {
     *tick == 0
 }
 impl VisibleItem {
+    /// A physical item outside the open grid has no chosen cell. The
+    /// panel allocates that cell separately, only if it is in reach.
+    pub fn item(&self, nearby: crate::inventory::Page) -> crate::inventory::Item {
+        use crate::inventory::{Item, Place};
+        let entry = &self.pose;
+        Item {
+            id: entry.id,
+            kind: entry.kind,
+            quality: entry.quality,
+            water: entry.water,
+            fill_percent: entry.fill_percent,
+            place: Some(Place {
+                page: nearby,
+                cell: [0, 0],
+                turn: 0,
+            }),
+        }
+    }
+
     /// Capture this value at pointer down, even if a newer image arrives.
     pub fn take(
         &self,
@@ -217,6 +236,41 @@ impl LocalSeat {
     pub(super) fn orientation(&self) -> SeatView {
         self.view
     }
+    /// Derive the panel from the installed character and a spatially
+    /// selected subset of the same image. Never run a second item turn.
+    pub fn projected(
+        &self,
+        history: &mut crate::inventory::NearbyGrid,
+        ground: &BTreeMap<ItemId, VisibleItem>,
+        seen: &std::collections::BTreeSet<ItemId>,
+    ) -> Result<InventoryPlayer, Reject> {
+        let mut visible = BTreeMap::new();
+        let page = self.actor.state.nearby().page;
+        if seen.len() > crate::inventory::MAX_LOCAL_ITEMS
+            || self
+                .actor
+                .state
+                .items()
+                .iter()
+                .any(|i| seen.contains(&i.id))
+        {
+            return Err(Reject::InvalidData);
+        }
+        for &id in seen {
+            let item = ground.get(&id).ok_or(Reject::UnknownItem)?;
+            if id != item.pose.id || item.appeared > self.tick {
+                return Err(Reject::InvalidData);
+            }
+            item.body(self.actor.rules())?;
+            visible.insert(id, (item.item(page), item.appeared));
+        }
+        let mut actor = self.actor.inventory.for_display();
+        history.arrange(&mut actor.view.state, visible)?;
+        let mut projected = InventoryPlayer::from(actor);
+        projected.buttons = self.actor.buttons.clone();
+        Ok(projected)
+    }
+
     pub fn actor(&self) -> &InventoryPlayer {
         &self.actor
     }

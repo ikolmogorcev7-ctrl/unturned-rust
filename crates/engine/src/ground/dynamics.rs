@@ -38,6 +38,7 @@ impl Motion {
 }
 
 mod spatial;
+pub use spatial::VisibleBodies;
 #[derive(Default)]
 pub struct Dynamics {
     #[cfg(test)]

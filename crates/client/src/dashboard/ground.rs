@@ -692,17 +692,7 @@ impl Panel {
         if self.mode != Mode::Inventory {
             g.eyes = None;
         } else if g.eyes != Some(eyes) {
-            let mut seen = BTreeSet::new();
-            let mut rays = HashMap::new();
-            for body in g.bodies.candidates(eyes) {
-                if body.nearby(eyes, |from, to| {
-                    *rays
-                        .entry(to.to_array().map(f32::to_bits))
-                        .or_insert_with(|| clear(from, to))
-                }) {
-                    seen.insert(body.id);
-                }
-            }
+            let seen = g.bodies.nearby(eyes, clear);
             let changed = self
                 .actor
                 .inventory

@@ -65,6 +65,7 @@ pub struct Actor {
     pub(crate) clock: EquipClock,
 }
 /// Borrowed by presentation. Only validated engine operations can mutate it.
+#[derive(Clone)]
 pub struct ActorView {
     pub state: Inventory,
     pub flags: QuestFlags,
@@ -88,6 +89,21 @@ pub struct MoveResult {
 }
 
 impl Actor {
+    /// Only used on the already validated, carried-only copy of a seat.
+    /// The published state has no pending ground physics or distant items.
+    pub(crate) fn for_display(&self) -> Self {
+        Self {
+            ground_revision: self.ground_revision,
+            binding: self.binding,
+            rules: self.rules.clone(),
+            view: self.view.clone(),
+            quick: self.quick.clone(),
+            in_hand: self.in_hand,
+            selection: self.selection.clone(),
+            clock: self.clock.clone(),
+        }
+    }
+
     pub fn into_state(self) -> Inventory {
         self.view.state
     }

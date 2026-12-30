@@ -65,7 +65,7 @@ pub use water::{Aim, WaterVolume};
 mod dynamics;
 mod fall;
 pub(crate) use dynamics::MotionSave;
-pub use dynamics::{Dynamics, InsertError, Origin};
+pub use dynamics::{Dynamics, InsertError, Origin, VisibleBodies};
 mod clearance;
 mod interaction;
 mod ownership;
@@ -164,6 +164,101 @@ mod tests {
         assert!(b.nearby(Vec3::ZERO, |_, to| to == b.visual));
         assert!(!b.nearby(Vec3::ZERO, |_, _| false));
         assert!(!b.nearby(-Vec3::X * 0.001, |_, _| true));
+    }
+
+    #[test]
+    fn observation_buckets_follow_both_offsets_without_duplicating_a_hit() {
+        let mut published = VisibleBodies::default();
+        for edge in [-128., -16., 0., 16., 128.] {
+            for sign in [-1., 1.] {
+                // The centre and pivot can be across two 16 m cell edges.
+                let origin = Vec3::new(edge + sign * 10., 1., 0.);
+                let mut s = shape();
+                s.pivot = -sign * Vec3::X * 12.;
+                s.center = sign * Vec3::X * 16.;
+                let b = s.at(5, origin, 0.);
+                let prior = published.get(5).map(|p| p.pivot);
+                published.put(b);
+                published.put(b);
+                assert_eq!(published.values().len(), 1);
+                for eye in [b.center, b.pivot, b.base] {
+                    let selected: Vec<_> = published
+                        .candidates(eye)
+                        .map(|p| (p.id, p.center, p.pivot))
+                        .collect();
+                    assert_eq!(selected, [(5, b.center, b.pivot)]);
+                }
+                if let Some(old) = prior {
+                    let eye = old + Vec3::Z;
+                    let nearby = published.nearby(eye, |_, _| true);
+                    assert_eq!(nearby.contains(&5), b.nearby(eye, |_, _| true));
+                }
+                let near = b.pivot + 4. * Vec3::Y;
+                assert_eq!(
+                    published.nearby(near, |a, z| {
+                        assert_eq!((a, z), (near, b.visual));
+                        true
+                    }),
+                    [5].into()
+                );
+                assert!(
+                    published
+                        .nearby(b.center, |_, _| panic!("distant pivot"))
+                        .is_empty()
+                );
+                let ray = InteractionRay {
+                    eye: b.center + Vec3::Z * 2.,
+                    direction: -Vec3::Z,
+                    third_person: false,
+                };
+                assert_eq!(
+                    ray.item(published.candidates(ray.eye), None, |_, _| true),
+                    Some(5)
+                );
+            }
+        }
+        let last = *published.get(5).unwrap();
+        published.remove(5);
+        published.remove(5);
+        assert!(published.get(5).is_none());
+        for eye in [last.center, last.pivot] {
+            assert_eq!(published.candidates(eye).count(), 0);
+        }
+    }
+
+    #[test]
+    fn an_observed_body_and_a_local_body_use_the_same_solid_wall_and_four_metres() {
+        let mut published = VisibleBodies::default();
+        let eye = Vec3::Y;
+        let ray = InteractionRay {
+            eye,
+            direction: -Vec3::Z,
+            third_person: false,
+        };
+        let wall = [crate::Aabb {
+            min: [-1., 0., -1.1],
+            max: [1., 2., -1.],
+        }];
+        for distance in [2., 4.01, 4., 3.99, 2.] {
+            let b = shape().at(42, eye - distance * Vec3::Z, 0.);
+            published.put(b);
+            for blocked in [true, false] {
+                let world = if blocked {
+                    DropWorld {
+                        boxes: &wall,
+                        ..Default::default()
+                    }
+                } else {
+                    DropWorld::default()
+                };
+                let ids = published.nearby(eye, |p, q| world.visible(p, q));
+                assert_eq!(ids.contains(&42), b.nearby(eye, |p, q| world.visible(p, q)));
+                assert_eq!(ids.contains(&42), distance <= 4. && !blocked);
+                // The front face of the box is closer than its pivot.
+                let target = ray.item(published.candidates(eye), None, |p, q| world.visible(p, q));
+                assert_eq!(target, (!blocked).then_some(42));
+            }
+        }
     }
 
     #[test]

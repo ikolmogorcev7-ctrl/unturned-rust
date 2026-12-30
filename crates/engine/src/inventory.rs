@@ -737,5 +737,6 @@ mod consume;
 pub use consume::Consumption;
 mod ground;
 use ground::GroundSlots;
+pub use ground::NearbyGrid;
 #[cfg(test)]
 mod tests;

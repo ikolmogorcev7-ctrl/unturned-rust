@@ -131,6 +131,25 @@ fn an_enter_key_cannot_clear_a_live_jump_or_queue_movement_while_dead() {
         assert_eq!(after.axes, [0, 0]);
         assert!(restored.local().life.alive());
         assert_eq!(restored.link(), living.link());
+        // A slow window can skip the death entirely while still
+        // operating the same connection. Reset its pointer state once.
+        for show_death in [true, false] {
+            let mut view = crate::network::PanelFeed::default();
+            let show = |view: &mut crate::network::PanelFeed, img: &SeatImage| {
+                view.present(img, None, |_, _| panic!("closed inventory"))
+                    .unwrap()
+            };
+            assert!(show(&mut view, &living).reset);
+            assert!(!show(&mut view, &living).reset);
+            if show_death {
+                assert!(show(&mut view, &dead).reset);
+                assert!(!show(&mut view, &dead).reset);
+            }
+            assert!(show(&mut view, &restored).reset);
+            assert!(!show(&mut view, &restored).reset);
+            assert!(view.present(&living, None, |_, _| false).is_err());
+            assert_eq!(view.image().unwrap().local().tick, restored.local().tick);
+        }
         assert_eq!(restored.local().player.position, [0.; 3]);
         assert_eq!(p.sent.iter().filter(|(_, c)| c.respawn).count(), 1);
         assert!(p.sent.iter().all(|(_, c)| !c.jump && c.axes == [0, 0]));

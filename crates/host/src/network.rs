@@ -5,7 +5,9 @@ mod state;
 #[cfg(test)]
 mod tests;
 mod wire;
-pub use state::{Applied, Mirror, Progress, SeatImage};
+pub use state::{
+    Applied, GroundChanges, Mirror, PanelFeed, PanelHistory, PanelState, Progress, SeatImage,
+};
 pub use wire::{Contract, Link, Receipt, Refusal, Reply, Request, VERSION};
 mod client;
 mod participant;

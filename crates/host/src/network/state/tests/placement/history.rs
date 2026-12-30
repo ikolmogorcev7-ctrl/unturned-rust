@@ -14,7 +14,7 @@ fn pickups() -> Vec<u8> {
     serde_json::to_vec(&profile).unwrap()
 }
 
-fn restore(r: &Room, source: &[u8]) -> Room {
+pub(super) fn restore(r: &Room, source: &[u8]) -> Room {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("placement.json");
     let binding = Binding::new(source).unwrap();
@@ -299,4 +299,84 @@ fn an_unassigned_digit_stows_only_a_ready_item_on_either_seat() {
         }
     }
     assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn the_rendered_ground_can_skip_private_changes_but_not_an_intermediate_release() {
+    use crate::network::GroundChanges;
+    let sim = Simulator::new(1).unwrap();
+    let source = long_item(1);
+    let unchanged = Some(GroundChanges {
+        changed: &[],
+        removed: &[],
+    });
+    for seat in 0..2 {
+        let mut r = room(&source, 60);
+        let mut a = Peer::join(&mut r, &source, seat);
+        let mut b = Peer::join(&mut r, &source, 1 - seat);
+        a.sync(&mut r);
+        b.sync(&mut r);
+        let old = a.m.snapshot().unwrap();
+        assert_eq!(old.ground_changes_since(&old.clone()), unchanged);
+        assert!(old.ground_changes_since(&b.m.snapshot().unwrap()).is_none());
+        let target = request(&a, 1, PickupTarget::Cell(RIGHT));
+        a.play(&mut r, target);
+        r.step(&sim).unwrap();
+        let take = a.sync(&mut r);
+        assert_eq!(take.removed, [1]);
+        let held = a.m.snapshot().unwrap();
+        let gone = Some(GroundChanges {
+            changed: &[],
+            removed: &[1],
+        });
+        assert_eq!(held.ground_changes_since(&old), gone);
+        for _ in 2..=3 {
+            r.step(&sim).unwrap();
+            let applied = a.sync(&mut r);
+            assert!(applied.changed.is_empty() && applied.removed.is_empty());
+            let later = a.m.snapshot().unwrap();
+            assert_eq!(later.ground_changes_since(&old), gone);
+            assert_eq!(later.ground_changes_since(&held), unchanged);
+            assert_eq!(held.ground_changes_since(&later), None);
+        }
+        let release = drop_item(&a, 1);
+        a.play(&mut r, release);
+        r.step(&sim).unwrap();
+        let put = a.sync(&mut r);
+        assert_eq!(put.changed, [1]);
+        let back = a.m.snapshot().unwrap();
+        assert_eq!(back.ground_changes_since(&old), None);
+        assert_eq!(
+            back.ground_changes_since(&held),
+            Some(GroundChanges {
+                changed: &[1],
+                removed: &[]
+            })
+        );
+        assert_eq!(old.ground()[&1].appeared, 0);
+        assert!(held.ground().is_empty());
+        assert_eq!(back.ground()[&1].appeared, 4);
+        // B saw neither the pickup nor the release. Its acknowledged
+        // ground still describes 0, so its own delta describes 0 to 4.
+        let was = b.m.snapshot().unwrap();
+        assert_eq!(b.sync(&mut r).changed, [1]);
+        let visible = b.m.snapshot().unwrap();
+        assert_eq!(
+            visible.ground_changes_since(&was),
+            Some(GroundChanges {
+                changed: &[1],
+                removed: &[]
+            })
+        );
+        assert_eq!(visible.ground(), back.ground());
+        let mut reopened = restore(&r, &source);
+        let mut next = Peer::join(&mut reopened, &source, seat);
+        next.sync(&mut reopened);
+        let loaded = next.m.snapshot().unwrap();
+        assert_eq!(loaded.ground_changes_since(&back), None);
+        assert_eq!(loaded.ground()[&1].appeared, 0);
+        assert_eq!(back.ground()[&1].appeared, 4);
+        r.finish().unwrap();
+        reopened.finish().unwrap();
+    }
 }

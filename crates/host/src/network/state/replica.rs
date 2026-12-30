@@ -1,5 +1,6 @@
 mod bindings;
 mod consumption;
+mod panel;
 mod rewards;
 mod transfers;
 use super::{Connection, Ground, Header, Image, Link, Pull, Stamp, invalid, parts::Assembly};
@@ -11,7 +12,27 @@ use native_engine::{
     inventory::{Item, ItemId, MAX_LOCAL_ITEMS, actor::Scenario},
     simulation::LocalSeat,
 };
-use std::{io, sync::Arc};
+pub use panel::{PanelFeed, PanelHistory, PanelState};
+use std::{
+    io,
+    sync::{Arc, Weak},
+};
+
+/// IDs relative to the actual ground image which the caller rendered.
+/// Movement is a position update, never proof of a new pickup or a cue.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct GroundChanges<'a> {
+    pub changed: &'a [ItemId],
+    pub removed: &'a [ItemId],
+}
+
+// Keep the identity of the base, not the old map or an unbounded
+// sequence of the snapshots which preceded it.
+struct GroundDelta {
+    base: Weak<Ground>,
+    changed: Vec<ItemId>,
+    removed: Vec<ItemId>,
+}
 
 /// Membership and pose notifications are not sound or inventory commands.
 #[derive(Debug, PartialEq, Eq)]
@@ -37,6 +58,7 @@ pub enum Progress {
 pub struct SeatImage {
     seat: Arc<LocalSeat>,
     ground: Arc<Ground>,
+    delta: Option<Arc<GroundDelta>>,
     doses: u64,
     link: Link,
 }
@@ -48,6 +70,28 @@ impl SeatImage {
     pub fn ground(&self) -> &Ground {
         &self.ground
     }
+    /// None requires rebuilding from ground(). A skipped personal
+    /// update is harmless. Skipping two distinct replacements is not.
+    pub fn ground_changes_since(&self, before: &Self) -> Option<GroundChanges<'_>> {
+        if self.link != before.link || self.seat.tick < before.seat.tick {
+            return None;
+        }
+        if Arc::ptr_eq(&self.ground, &before.ground) {
+            return Some(GroundChanges {
+                changed: &[],
+                removed: &[],
+            });
+        }
+        let delta = self.delta.as_ref()?;
+        delta
+            .base
+            .ptr_eq(&Arc::downgrade(&before.ground))
+            .then_some(GroundChanges {
+                changed: &delta.changed,
+                removed: &delta.removed,
+            })
+    }
+
     pub fn link(&self) -> Link {
         self.link
     }
@@ -71,6 +115,7 @@ pub struct Mirror {
     installed: Option<Stamp>,
     local: Option<Arc<LocalSeat>>,
     ground: Arc<Ground>,
+    delta: Option<Arc<GroundDelta>>,
     doses: u64,
 }
 
@@ -98,6 +143,7 @@ impl Mirror {
             installed: None,
             local: None,
             ground: Arc::default(),
+            delta: None,
             doses: 0,
         })
     }
@@ -108,6 +154,7 @@ impl Mirror {
         Some(SeatImage {
             seat: Arc::clone(self.local.as_ref()?),
             ground: Arc::clone(&self.ground),
+            delta: self.delta.clone(),
             doses: self.doses,
             link: self.link,
         })
@@ -357,6 +404,11 @@ impl Mirror {
             .map_err(|_| invalid("invalid visible items"))?;
         let tick = next.tick;
         if let Some(ground) = replacement {
+            self.delta = Some(Arc::new(GroundDelta {
+                base: Arc::downgrade(&self.ground),
+                changed: updated.clone(),
+                removed: removed.clone(),
+            }));
             self.ground = Arc::new(ground);
         }
         self.doses = doses;

@@ -6,7 +6,9 @@ mod parts;
 mod replica;
 #[cfg(test)]
 mod tests;
-pub use replica::{Applied, Mirror, Progress, SeatImage};
+pub use replica::{
+    Applied, GroundChanges, Mirror, PanelFeed, PanelHistory, PanelState, Progress, SeatImage,
+};
 
 use super::{Connection, Link, Reply, Request, Room};
 use crate::protocol::DATAGRAM;

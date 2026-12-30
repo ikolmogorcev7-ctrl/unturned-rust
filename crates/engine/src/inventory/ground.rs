@@ -5,7 +5,15 @@
 use super::*;
 use std::collections::BTreeSet;
 
+mod observed;
+pub use observed::NearbyGrid;
+
 impl Inventory {
+    fn fits_nearby(&self, item: &Item) -> bool {
+        let [w, h] = self.definitions[&item.kind].size;
+        w.min(h) <= self.nearby.size[0]
+    }
+
     pub(crate) fn pending_id(&self) -> ItemId {
         self.next_id
     }
@@ -148,10 +156,7 @@ impl Inventory {
             .filter_map(|id| self.distant.get(id).copied())
             // Width is fixed even for a scrolling grid. Keep oversize bodies
             // in the world for direct pickup without blocking their neighbors.
-            .filter(|item| {
-                let [w, h] = self.definitions[&item.kind].size;
-                w.min(h) <= self.nearby.size[0]
-            })
+            .filter(|item| self.fits_nearby(item))
             .collect();
         if leaving.is_empty() && arriving.is_empty() {
             return Ok(false);
@@ -159,19 +164,18 @@ impl Inventory {
         let next = self.next_revision(self.revision)?;
         // Resolve every destination before moving any instance. A bounded
         // profile can still run out of cells.
-        if !arriving.is_empty() {
-            let kept = self.items.iter().filter(|item| !leaving.contains(&item.id));
-            let mut slots = GroundSlots::new(self, kept);
-            for item in &mut arriving {
-                item.place = Some(slots.take(self.definitions[&item.kind])?);
-            }
-        }
+        let kept = self
+            .items
+            .iter()
+            .filter(|item| self.is_ground(item) && !leaving.contains(&item.id));
+        let rebuilt = !arriving.is_empty() && self.place_arrivals(kept, &mut arriving)?;
+        let nearby = self.nearby.page;
         self.items.retain(|item| {
             if leaving.contains(&item.id) {
                 self.distant.insert(item.id, *item);
                 false
             } else {
-                true
+                !rebuilt || item.place.is_none_or(|p| p.page != nearby)
             }
         });
         for item in arriving {
@@ -183,6 +187,41 @@ impl Inventory {
         // since projection_changes never exceeds revision.
         self.projection_changes += 1;
         Ok(true)
+    }
+
+    /// On success the batch contains arrivals only, unless a fragmented
+    /// scrolling page required a full replacement. Never move a carried
+    /// item, change the world or bump any counter while computing cells.
+    fn place_arrivals<'a>(
+        &self,
+        kept: impl Iterator<Item = &'a Item> + Clone,
+        arriving: &mut Vec<Item>,
+    ) -> Result<bool, Reject> {
+        let mut slots = GroundSlots::new(self, []);
+        for item in kept.clone() {
+            slots.restore_cell(
+                self.definitions[&item.kind],
+                item.place.ok_or(Reject::InvalidData)?,
+            )?;
+        }
+        let fill = |mut slots: GroundSlots, batch: &mut [Item]| -> Result<(), Reject> {
+            for item in batch {
+                item.place = Some(slots.take(self.definitions[&item.kind])?);
+            }
+            Ok(())
+        };
+        match fill(slots, arriving) {
+            Ok(()) => Ok(false),
+            Err(Reject::Full) if self.nearby.size[1] == MAX_LOCAL_ROWS => {
+                // Even if all remaining gaps are shorter than the next
+                // item, starting empty allows MAX_SIDE rows per instance.
+                arriving.extend(kept.copied());
+                arriving.sort_unstable_by_key(|item| item.id);
+                fill(GroundSlots::new(self, []), arriving)?;
+                Ok(true)
+            }
+            Err(error) => Err(error),
+        }
     }
 
     // Shared by local drag feedback, the exact move and server placement.
