@@ -1,6 +1,8 @@
 //! Inventory clicks mirror GlazierButton_uGUI and StandaloneInputModule.
 //! A logical drag outlives a physical click. Each button remembers the
-//! receiving widget, never a borrowed item or a pixel in a moving grid.
+//! receiving widget and the action that the player saw on mouse down.
+mod intent;
+
 use super::*;
 use winit::event::MouseButton::{self, Left, Right};
 
@@ -33,6 +35,7 @@ impl Widget {
 #[derive(Clone, Copy)]
 struct Press {
     widget: Widget,
+    intent: intent::Intent,
     start: [f32; 2],
     revision: u64,
     dragging: Option<ItemId>,
@@ -231,24 +234,24 @@ impl Panel {
                 }
                 self.pointer.pending[index] = Some(Press {
                     widget,
+                    intent: self.intent(widget),
                     start: screen,
                     revision,
                     dragging,
                 });
             }
         } else if let Some(press) = pending
-            && press.revision == revision
-            && press.dragging == dragging
             && Some(press.widget) == self.widget(screen)
+            && self.current_press(press, button == Right)
         {
             self.item_hint = None;
             self.notice = None;
-            self.click(press.widget, button, screen);
+            self.click(press, button, screen);
         }
     }
 
-    fn click(&mut self, widget: Widget, button: MouseButton, screen: [f32; 2]) {
-        match (widget, button) {
+    fn click(&mut self, press: Press, button: MouseButton, screen: [f32; 2]) {
+        match (press.widget, button) {
             (Widget::Dismiss(_), _) => self.context = None,
             (Widget::Action(id, _), Left) => {
                 if let Some((_, origin)) = self.context {
@@ -260,7 +263,7 @@ impl Panel {
             (Widget::Craft(craft::Button::Preference(id)), Right) => {
                 self.cycle_preference(id, true)
             }
-            (Widget::Portrait, Left) => self.inspect_click(),
+            (Widget::Portrait, Left) => self.inspect_click(press.intent.pick()),
             (Widget::Item(id, _), _) => self.item_click(id, button, screen),
             (Widget::Grid(page), Left) if self.drag.is_some() => self.finish_drag(page),
             (Widget::Header(page), Left) => self.header_click(page),
@@ -331,6 +334,7 @@ impl Panel {
             self.sounds.queue(item.kind, Cue::Inventory);
             self.drag = Some(Drag {
                 id,
+                origin: place,
                 revision,
                 turn: place.turn,
                 grab,

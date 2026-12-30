@@ -3,6 +3,7 @@ mod busy;
 mod climb;
 mod craft;
 pub(crate) mod local;
+pub(super) mod peer;
 mod pointer;
 mod swap;
 use super::*;
@@ -77,6 +78,11 @@ fn vanished_item_cannot_receive_a_late_rotation_drop_or_card_click() {
     let pos = [465., 175.];
     p.drag = Some(Drag {
         id: gone,
+        origin: Place {
+            page: 2,
+            cell: [0, 0],
+            turn: 0,
+        },
         revision: p.state.revision(),
         turn: 0,
         grab: [0.; 2],

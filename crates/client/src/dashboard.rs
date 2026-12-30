@@ -270,6 +270,8 @@ enum Mode {
 #[derive(Clone, Copy, Debug)]
 struct Drag {
     id: ItemId,
+    // The cursor can rotate independently of the cell where this started.
+    origin: Place,
     revision: u64,
     turn: u8,
     // Grab point in cell units, independent of resolution.
@@ -609,12 +611,13 @@ impl Panel {
         event
     }
     fn cancel_obsolete_drag(&mut self) {
+        self.reconcile_pointer();
         // Another pointer gesture can start after queuing the command.
         // Never allow a later release to act on an obsolete projection.
-        if self
-            .drag
-            .is_some_and(|d| d.revision != self.state.revision())
-        {
+        if self.drag.is_some_and(|d| {
+            d.revision != self.state.revision()
+                || self.state.item(d.id).and_then(|i| i.place) != Some(d.origin)
+        }) {
             self.pointer.clear();
             self.stop_drag();
         }

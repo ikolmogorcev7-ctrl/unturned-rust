@@ -120,6 +120,7 @@ impl Dashboard {
         old: Option<ItemId>,
         change: Change,
     ) -> Result<(), Box<dyn std::error::Error>> {
+        panel.reconcile_pointer();
         if let Some(view) = preview.as_deref_mut() {
             view.prefetch_held(panel.templates());
         }

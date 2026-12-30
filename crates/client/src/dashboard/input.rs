@@ -175,7 +175,7 @@ impl Panel {
         true
     }
 
-    pub(super) fn inspect_click(&mut self) {
+    pub(super) fn inspect_click(&mut self, hit: Option<portrait::Pick>) {
         let Some(c) = self.inventory_cursor() else {
             return;
         };
@@ -186,11 +186,15 @@ impl Panel {
             if drag.revision == self.state.revision() {
                 self.check_action(drag.id);
             }
-        } else if let Some(action) = self.portrait.as_ref().and_then(|model| model.pick(self, c)) {
+        } else if let Some(action) = hit {
             match action {
                 portrait::Pick::Remove(id) => self.apply(self.state.revision(), Action::Remove(id)),
                 portrait::Pick::Dequip => {
-                    self.queue_control(native_engine::inventory::actor::Control::Stow);
+                    if let Some(id) = self.cancel_target() {
+                        self.queue_control(native_engine::inventory::actor::Control::CancelDraw(
+                            id,
+                        ));
+                    }
                 }
             }
         }

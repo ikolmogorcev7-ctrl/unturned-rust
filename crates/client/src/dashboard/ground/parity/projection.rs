@@ -218,7 +218,7 @@ fn refresh(p: &mut Panel, visible: &BTreeSet<ItemId>) {
 
 #[test]
 fn unchanged_nearby_preserves_the_drag_and_exact_destination() {
-    for update in [refresh, replace_by_revision_alone] {
+    for update in [refresh, rebuild] {
         for target in [CHOSEN, AUTO] {
             for down in [false, true] {
                 let mut p = start();
@@ -292,10 +292,9 @@ fn rebuilding_in_place_cancels_the_drag_then_accepts_the_shifted_cell() {
     }
 }
 
-// Model the insufficient version-only guard when installing fresh data
-// and checking only the revision. The offline fixture still owns both bodies,
-// but only the observer's visible subset has cells. No network adapter here.
-fn replace_by_revision_alone(p: &mut Panel, seen: &BTreeSet<ItemId>) {
+// A separately rebuilt view can have the same revision even when its
+// cells have moved. Both bodies are still present in this offline scene.
+fn rebuild(p: &mut Panel, seen: &BTreeSet<ItemId>) {
     let mut next = base();
     refresh(&mut next, seen);
     p.actor = next.actor;
@@ -303,52 +302,58 @@ fn replace_by_revision_alone(p: &mut Panel, seen: &BTreeSet<ItemId>) {
     p.layout.refresh_open(&p.actor.state);
     p.cancel_obsolete_drag();
     assert_eq!(revisions(p), (3, 2));
-    assert_eq!(p.drag.map(|d| (d.id, d.revision)), Some((2, 3)));
-    cues(p, 1, 0);
 }
 
-#[test]
-fn counterexample_replacing_the_base_reuses_the_revision_and_accepts_a_shifted_drag() {
-    let seen = remaining(1);
+fn check_replacement(taken: ItemId) {
+    let seen = remaining(taken);
+    let mut stale = Vec::new();
     for target in [CHOSEN, AUTO] {
         for down in [false, true] {
             let mut p = start();
+            let mut cancelled = false;
             release(&mut p, target, down, |p| {
-                replace_by_revision_alone(p, &seen);
-                assert!(p.state.item(1).is_none());
-                assert_eq!(p.state.item(2).unwrap().place, Some(FIRST));
+                rebuild(p, &seen);
+                cancelled = p.drag.is_none();
+                assert!(p.state.item(taken).is_none());
+                assert_eq!(p.state.item(3 - taken).unwrap().place, Some(FIRST));
             });
-            picked(&mut p, target, 2);
-            assert_eq!(revisions(&p), (4, 3));
-        }
-    }
-}
-
-#[test]
-fn counterexample_replacing_the_base_keeps_a_drag_for_a_missing_cell() {
-    let seen = remaining(2);
-    for target in [CHOSEN, AUTO] {
-        for down in [false, true] {
-            let mut p = start();
-            release(&mut p, target, down, |p| {
-                replace_by_revision_alone(p, &seen);
-                assert!(p.state.item(2).is_none());
-                assert_eq!(p.state.item(1).unwrap().place, Some(FIRST));
-            });
-            if target == CHOSEN {
-                commit(&mut p, 2, false);
-                assert_eq!(p.drag.map(|d| (d.id, d.revision)), Some((2, 3)));
-                cues(&p, 1, 0);
-            } else {
-                commit(&mut p, 2, true);
-                assert!(p.drag.is_none());
-                assert_eq!(p.notice, Some(reason(Reject::UnknownItem)));
-                cues(&p, 2, 0);
+            if !cancelled || p.pending_item.is_some() {
+                stale.push((target, down, cancelled, p.pending_item.is_some()));
+                continue;
             }
+            commit(&mut p, 2, false);
+            assert!(p.drag.is_none());
+            assert!(p.notice.is_none());
             assert!(!p.pickup_gesture);
             assert_eq!(revisions(&p), (3, 2));
             assert_eq!(p.state.items().len(), 1);
-            assert_eq!(p.state.item(1).unwrap().place, Some(FIRST));
+            assert_eq!(p.state.item(3 - taken).unwrap().place, Some(FIRST));
+            // No world sound or removal from the physical scene.
+            cues(&p, 2, 0);
+            assert!(p.ground.as_ref().unwrap().bodies.get(2).is_some());
+            p.mouse(Left, false);
+            assert!(p.pending_item.is_none());
+            if taken == 1 {
+                p.sounds.events.clear();
+                grab(&mut p, FIRST);
+                release(&mut p, target, true, |_| {});
+                picked(&mut p, target, 4);
+                assert_eq!(revisions(&p), (4, 3));
+            }
         }
     }
+    assert!(
+        stale.is_empty(),
+        "drag survived or sent a stale command {stale:?}"
+    );
+}
+
+#[test]
+fn a_rebuilt_grid_with_the_same_revision_keeps_only_the_original_drag_address() {
+    check_replacement(1);
+}
+
+#[test]
+fn a_rebuilt_grid_with_the_same_revision_drops_a_missing_drag_without_a_pickup() {
+    check_replacement(2);
 }

@@ -1,6 +1,8 @@
 //! Only the received hand or the installed actor is synthetic. All clicks go
 //! through Panel::mouse and the regular, once-per-tick item queue.
 use super::*;
+
+mod received;
 use crate::dashboard::{details::CardAction, pointer::Control};
 use native_engine::{Player, life::Life};
 
@@ -167,7 +169,11 @@ fn run(target: Target, before: Hand, after: Hand, fresh: bool) -> (Panel, bool) 
     assert_eq!(p.state, unchanged);
     assert_eq!(
         p.sounds.events.len(),
-        if target == Target::Drag { 2 } else { 0 }
+        if target == Target::Drag {
+            1 + usize::from(p.drag.is_none())
+        } else {
+            0
+        }
     );
     assert!(
         p.sounds
@@ -227,27 +233,80 @@ fn a_blank_portrait_does_not_issue_a_command_when_the_hand_changes() {
     }
 }
 
-// These counterexamples describe the current revision-only guard. Installation
-// should instead discard the obsolete press, dispatch nothing and keep the
-// received selection. Fresh presses above must still execute the new action.
+// Reject the interrupted click even if the widget ID, pointer, inventory
+// and item count are unchanged. A new click on that widget still works.
+fn interrupted(target: Target, before: Hand, after: Hand) {
+    let (p, used) = run(target, before, after, false);
+    assert!(!used, "{target:?} {before:?} -> {after:?}");
+    assert_eq!(hand(&p), after);
+    assert_eq!(p.mode, Mode::Inventory);
+    assert_eq!(p.drag.map(|d| d.id), (target == Target::Drag).then_some(A));
+    assert_eq!(p.context, (target == Target::Card).then_some((A, BOTTLE)));
+    if target == Target::Card {
+        assert_eq!(p.control_sprite(Control::Action(A, 0), false), 0);
+    }
+}
+
 #[test]
-fn counterexample_same_card_button_reverses_equip_and_dequip_on_release() {
+fn the_same_card_button_cannot_reverse_equip_and_dequip_on_release() {
     for (from, to) in TOGGLES.into_iter().chain(SWITCHES) {
-        check_current_action(Target::Card, from, to, false);
+        interrupted(Target::Card, from, to);
     }
 }
 
 #[test]
-fn counterexample_hands_header_targets_the_new_hand_even_during_reselection() {
+fn the_hands_header_cannot_cancel_another_selection_on_release() {
     for (from, to) in SWITCHES {
-        check_current_action(Target::Hands, from, to, false);
+        interrupted(Target::Hands, from, to);
     }
 }
 
 #[test]
-fn counterexample_portrait_drag_of_a_uses_the_selection_at_release() {
+fn a_portrait_press_with_a_drag_keeps_its_original_intent() {
     for (from, to) in SWITCHES.into_iter().chain(TOGGLES) {
-        check_current_action(Target::Drag, from, to, false);
+        interrupted(Target::Drag, from, to);
+    }
+}
+
+#[test]
+fn a_return_to_the_same_action_cannot_revive_a_cancelled_press() {
+    for target in [Target::Card, Target::Hands, Target::Drag] {
+        let mut p = inventory(READY_A);
+        let [x, y] = target.prepare(&mut p);
+        down(&mut p, x, y);
+        install(&mut p, READY_B);
+        install(&mut p, READY_A);
+        p.mouse(Left, false);
+        assert!(!tick(&mut p, 4));
+        assert_eq!(hand(&p), READY_A);
+        // Same cursor, no need to reopen or grab the item again.
+        down(&mut p, x, y);
+        p.mouse(Left, false);
+        assert!(tick(&mut p, 5));
+        assert_eq!(p.selected(), None);
+        p.mouse(Left, false);
+        assert!(!tick(&mut p, 6));
+    }
+}
+
+#[test]
+fn a_right_click_can_open_the_card_but_a_stale_control_click_cannot_equip() {
+    for control in [false, true] {
+        let mut p = inventory(READY_A);
+        p.cursor = Some(BOTTLE);
+        p.control = control;
+        p.mouse(Right, true);
+        install(&mut p, READY_B);
+        p.mouse(Right, false);
+        assert!(!tick(&mut p, 2));
+        assert_eq!(p.context, (!control).then_some((A, BOTTLE)));
+        assert_eq!(hand(&p), READY_B);
+        if control {
+            p.mouse(Right, true);
+            p.mouse(Right, false);
+            assert!(tick(&mut p, 3));
+            assert_eq!(p.selected(), Some(A));
+        }
     }
 }
 
@@ -327,19 +386,14 @@ fn local_completion_removes_the_card_and_allows_the_next_click_on_b() {
 }
 
 #[test]
-fn counterexample_installing_the_actor_alone_blocks_the_next_click_on_b() {
+fn installing_an_actor_after_consumption_lets_the_next_item_open_immediately() {
     let mut p = card_during_use();
     let mut next = consuming();
     finish(&mut next);
     p.actor = next.actor;
     p.layout.refresh_open(&p.actor.state);
     p.cancel_obsolete_drag();
-    release_after_removal(&mut p);
-    // Installation should clear the obsolete context as local completion does.
-    assert_eq!(p.context, Some((A, BOTTLE)));
-    p.key(Escape, None, false);
     assert!(p.context.is_none());
-    open_card(&mut p, B, BOX);
-    assert!(!tick(&mut p, 6));
+    release_after_removal(&mut p);
     assert_eq!(p.context, Some((B, BOX)));
 }
