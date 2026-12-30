@@ -9,6 +9,45 @@ mod observed;
 pub use observed::NearbyGrid;
 
 impl Inventory {
+    pub(super) fn release_cell(
+        &self,
+        cell: Result<Place, Reject>,
+    ) -> Result<Option<Place>, Reject> {
+        match cell {
+            Ok(place) => Ok(Some(place)),
+            Err(Reject::Full)
+                if self.turn_rules == TurnRules::World && self.nearby.size[1] == MAX_LOCAL_ROWS =>
+            {
+                Ok(None)
+            }
+            Err(reason) => Err(reason),
+        }
+    }
+
+    pub(super) fn release_unlisted(&mut self, mut item: Item) {
+        item.place = Some(Place {
+            page: self.nearby.page,
+            cell: [0, 0],
+            turn: 0,
+        });
+        let previous = self.distant.insert(item.id, item);
+        debug_assert!(previous.is_none());
+    }
+
+    /// True if the instance moved out of the list. A future projection
+    /// can repack fragmented rows or keep an oversized item off screen.
+    pub(super) fn release_item(&mut self, idx: usize) -> Result<bool, Reject> {
+        let cell = self.space(self.items[idx].kind, self.nearby.page);
+        if let Some(place) = self.release_cell(cell)? {
+            self.items[idx].place = Some(place);
+            Ok(false)
+        } else {
+            let item = self.items.remove(idx);
+            self.release_unlisted(item);
+            Ok(true)
+        }
+    }
+
     fn fits_nearby(&self, item: &Item) -> bool {
         let [w, h] = self.definitions[&item.kind].size;
         w.min(h) <= self.nearby.size[0]

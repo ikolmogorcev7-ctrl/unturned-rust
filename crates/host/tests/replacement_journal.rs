@@ -78,7 +78,8 @@ fn save(j: Journal, path: &std::path::Path) {
 fn assert_ticks(path: &std::path::Path, original: Option<u64>) {
     let data: serde_json::Value = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
     let journal = &data["journal"];
-    assert_eq!(journal["schema"], 4);
+    assert_eq!(journal["schema"], 5);
+    assert_eq!(journal["release_ticks"].as_u64(), original);
     assert_eq!(journal["order_ticks"].as_u64(), original);
     if original == Some(28) {
         let mut end = 0;

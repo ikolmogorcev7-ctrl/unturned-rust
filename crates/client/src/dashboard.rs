@@ -755,13 +755,11 @@ impl Panel {
             } else {
                 self.layout.placement(cursor, size, d.grab, d.turn)?
             };
-        let action = if placement.page == self.state.nearby().page {
-            // The ground section requests a drop, never an exchange.
-            Ok(Action::Transfer(d.id, placement.page))
-        } else {
-            self.state.drag_action(d.id, placement)
-        };
-        Some((placement, action))
+        // An area click has no destination cell to preview.
+        if placement.page == self.state.nearby().page {
+            return None;
+        }
+        Some((placement, self.state.drag_action(d.id, placement)))
     }
     // Glazier_uGUI.UpdateTooltip measures real time on the same target.
     // Recheck hit testing only on input or layout changes. The single deadline

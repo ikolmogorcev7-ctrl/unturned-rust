@@ -69,7 +69,7 @@ impl Inventory {
     // consumed item. The moved copy becomes the last entry on that page.
     fn move_replacement(&mut self, spent: Item) -> Option<ItemId> {
         let to = spent.place?;
-        if !self.journal_before_v4 && !self.accepts_entry(to.page) {
+        if self.turn_rules != super::TurnRules::ThroughV3 && !self.accepts_entry(to.page) {
             return None;
         }
         let (index, _) = self
@@ -82,7 +82,7 @@ impl Inventory {
             .min_by_key(|(_, other)| other.place.map(|p| p.page))?;
         let id = self.items[index].id;
         self.items[index].place = Some(to);
-        if !self.journal_before_v4 {
+        if self.turn_rules != super::TurnRules::ThroughV3 {
             self.items[index..].rotate_left(1);
         }
         Some(id)

@@ -2,6 +2,8 @@
 //! space for the next arrival in one piece.
 use super::*;
 
+mod release;
+
 fn inventory(grow: bool) -> Inventory {
     let base = Inventory::new(
         grid(2, [16, 16]),

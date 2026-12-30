@@ -331,6 +331,7 @@ fn only_personal_destinations_on_the_negotiated_path_can_be_named() {
 
 mod display;
 mod history;
+mod physical;
 mod release;
 
 mod contents;

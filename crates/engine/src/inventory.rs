@@ -179,15 +179,24 @@ pub struct Grant {
     pub dropped: u16,
 }
 
+/// Only an item command backed by a physical world can release an
+/// instance outside the list. Replaying a journal keeps the original
+/// rules for its historical prefix. Never written into an inventory save.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum TurnRules {
+    Grid,
+    World,
+    JournalV4,
+    ThroughV3,
+}
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Inventory {
     hands: Grid,
     nearby: Grid,
     // Strict scenarios can only spill inventory into a recoverable ground system.
     ground_overflow: bool,
-    // Required only while executing an authenticated pre-v4 journal turn.
-    // Never serialized with a current inventory or copied into a checkpoint.
-    pub(crate) journal_before_v4: bool,
+    pub(crate) turn_rules: TurnRules,
     item_limit: usize,
     weapon_pages: bool,
     definitions: Arc<BTreeMap<DefinitionId, Definition>>,
@@ -446,35 +455,47 @@ impl Inventory {
         page: Page,
     ) -> Result<(), Reject> {
         let mut draft = self.clone();
-        let idx = draft.index(old)?;
+        let mut idx = draft.index(old)?;
         let mut garment = draft.items.remove(idx);
         if let Some(id) = new {
             let at = draft.index(id)?;
             draft.items[at].place = None;
         }
-        for i in 0..draft.items.len() {
+        let mut i = 0;
+        while i < draft.items.len() {
             let item = draft.items[i];
             if let Some(p) = item.place
                 && p.page == page
                 && draft.can_move(item.id, p).is_err()
             {
-                draft.items[i].place = Some(if self.ground_overflow {
-                    draft.space(item.kind, self.nearby.page)?
+                if self.ground_overflow {
+                    if draft.release_item(i)? {
+                        // This item left the local list. The next one now
+                        // occupies its old index. Preserve all personal order.
+                        idx -= usize::from(i < idx);
+                        continue;
+                    }
                 } else {
-                    draft.carried_space(item.kind, |_| true)?
-                });
+                    draft.items[i].place = Some(draft.carried_space(item.kind, |_| true)?);
+                }
             }
+            i += 1;
         }
-        let to = draft.carried_space(garment.kind, |_| true).or_else(|err| {
-            if self.ground_overflow {
-                draft.space(garment.kind, self.nearby.page)
-            } else {
-                Err(err)
+        let to = match draft.carried_space(garment.kind, |_| true) {
+            Ok(place) => Some(place),
+            Err(Reject::Full) if self.ground_overflow => {
+                draft.release_cell(draft.space(garment.kind, self.nearby.page))?
             }
-        })?;
-        garment.place = Some(to);
-        draft.items.insert(idx, garment);
+            Err(err) => return Err(err),
+        };
+        if let Some(place) = to {
+            garment.place = Some(place);
+            draft.items.insert(idx, garment);
+        } else {
+            draft.release_unlisted(garment);
+        }
         self.items = draft.items;
+        self.distant = draft.distant;
         Ok(())
     }
 
@@ -564,6 +585,7 @@ impl Inventory {
         };
         let mut dropped = 0;
         let mut ground = None;
+        let mut grid_full = false;
         let result = (first_id..end).try_for_each(|id| {
             // Once one copy fails to fit, subsequent identical copies can
             // skip the personal grids. They can only go to the overflow page.
@@ -587,17 +609,30 @@ impl Inventory {
             if !drop_overflow {
                 return Err(Reject::Full);
             }
-            let place = ground
-                .get_or_insert_with(|| GroundSlots::new(self, &self.items))
-                .take(self.definitions[&kind])?;
-            self.items.push(Item {
+            let place = if grid_full {
+                None
+            } else {
+                let cell = ground
+                    .get_or_insert_with(|| GroundSlots::new(self, &self.items))
+                    .take(self.definitions[&kind]);
+                self.release_cell(cell)?
+            };
+            let item = Item {
                 id,
                 kind,
-                place: Some(place),
+                place,
                 quality: pristine(),
                 water,
                 fill_percent: pristine(),
-            });
+            };
+            if place.is_some() {
+                self.items.push(item);
+            } else {
+                // All remaining copies have the same size, with IDs and
+                // capacity already checked. No fallible work remains.
+                grid_full = true;
+                self.release_unlisted(item);
+            }
             dropped += 1;
             Ok(())
         });
@@ -688,6 +723,8 @@ impl Inventory {
                 }
                 if page == self.hands.page && from.page == self.nearby.page {
                     self.pickup(id, Some(idx))?;
+                } else if page == self.nearby.page {
+                    self.release_item(idx)?;
                 } else {
                     self.items[idx].place = Some(self.space(item.kind, page)?);
                 }

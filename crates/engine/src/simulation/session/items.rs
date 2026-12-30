@@ -130,7 +130,14 @@ impl InventoryPlayer {
         cmd: ItemCommand<'_>,
         after: AfterPlacement,
     ) -> ItemEvents {
+        use crate::inventory::TurnRules;
         let actor = &mut self.inventory;
+        // A legacy panel can have separate collider data without any
+        // shapes in its item rules. Only a real world can recover a drop.
+        let previous = actor.state.turn_rules;
+        if previous == TurnRules::Grid && ground.is_some() {
+            actor.view.state.turn_rules = TurnRules::World;
+        }
         let mut events = ItemEvents::default();
         let mut slot = None;
         let mut gesture = !actor.climbing;
@@ -184,6 +191,7 @@ impl InventoryPlayer {
                 response = intent.execute(actor, ground.as_deref(), view);
             }
         }
+        actor.view.state.turn_rules = previous;
         // The shortcut resolves against the resulting layout, even if the
         // move failed. A successful move may have removed its binding.
         events.slot_changed = slot.is_some_and(|key| actor.choose_slot(key));

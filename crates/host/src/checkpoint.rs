@@ -17,9 +17,9 @@ use std::{
 
 // This is the replay envelope ("journal"), separate from the direct
 // session and imported-slot envelopes. Independent historical cutoffs
-// preserve the original pitch, ray, item order and shortcut handling
+// preserve pitch, ray, item order, shortcuts and ground placement
 // across repeated runs.
-const SCHEMA: u32 = 4;
+const SCHEMA: u32 = 5;
 const MAX_TICKS: u64 = 216_000;
 const MAX_RUNS: usize = 65_536;
 const MAX_BODY_STEPS: u64 = 64 << 20;
@@ -42,6 +42,8 @@ pub struct Journal {
     eyes_ticks: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     order_ticks: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    release_ticks: Option<u64>,
     rules: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     regions: Option<[u8; 32]>,
@@ -75,6 +77,7 @@ impl Journal {
             legacy_ticks: None,
             eyes_ticks: None,
             order_ticks: None,
+            release_ticks: None,
             rules: format!("{:x}", Sha256::digest(rules)),
             regions: None,
             map_items: scenario.initial_ground_bodies(),
@@ -175,6 +178,7 @@ impl Journal {
         let mut end = journal.ticks;
         let mut supported = (1..=SCHEMA).contains(&journal.schema);
         for (since, prefix) in [
+            (5, journal.release_ticks),
             (4, journal.order_ticks),
             (3, journal.eyes_ticks),
             (2, journal.legacy_ticks),
@@ -210,7 +214,7 @@ impl Journal {
             return Err(invalid("region manifest mismatch"));
         }
         // Authenticate before migration. One repeated input may cross
-        // all three relative boundaries, including an ongoing use.
+        // all historical cutoffs, including an ongoing use.
         if journal.schema == 1 {
             journal.legacy_ticks = Some(journal.ticks);
         }
@@ -220,10 +224,14 @@ impl Journal {
         if journal.schema < 4 {
             journal.order_ticks = Some(journal.ticks);
         }
+        if journal.schema < 5 {
+            journal.release_ticks = Some(journal.ticks);
+        }
         journal.schema = SCHEMA;
         let legacy = journal.legacy_ticks.unwrap_or_default();
         let eyes = journal.eyes_ticks.unwrap_or_default();
         let order = journal.order_ticks.unwrap_or_default();
+        let release = journal.release_ticks.unwrap_or_default();
         for run in &journal.runs {
             for _ in 0..run.count {
                 let scene = regions::scene(stream.as_mut(), &session, run.command)?;
@@ -234,6 +242,8 @@ impl Journal {
                     session.replay_journal_v2(sim, tick + 1, run.command, &scene)
                 } else if tick - journal.initial.tick < order {
                     session.replay_journal_v3(sim, tick + 1, run.command, &scene)
+                } else if tick - journal.initial.tick < release {
+                    session.replay_journal_v4(sim, tick + 1, run.command, &scene)
                 } else {
                     session.step(sim, tick + 1, run.command, &scene)
                 };
@@ -251,6 +261,7 @@ impl Journal {
 
 #[cfg(test)]
 mod tests {
+    mod release;
     use super::*;
     use native_engine::simulation::Scene;
     #[test]
@@ -676,6 +687,7 @@ mod tests {
         j.schema = 2;
         j.eyes_ticks = None;
         j.order_ticks = None;
+        j.release_ticks = None;
         let cmd = j.runs.last().unwrap().command;
         let count = j.runs.len();
         j.record(cmd).unwrap();
@@ -687,17 +699,25 @@ mod tests {
         assert_eq!(live.snapshot(), restored.snapshot());
         j.schema = 3;
         j.order_ticks = None;
+        j.release_ticks = None;
         j.record(cmd).unwrap();
         live.replay_journal_v3(&sim, 182, cmd, &Scene::default())
             .unwrap();
         let (mut j, restored) = write(j, "source-v3").unwrap();
         assert_eq!(j.order_ticks, Some(182));
         assert_eq!(live.snapshot(), restored.snapshot());
-        for tick in 183..=184 {
-            j.record(cmd).unwrap();
-            live.step(&sim, tick, cmd, &Scene::default()).unwrap();
-        }
-        let (j, restored) = write(j, "v4").unwrap();
+        j.schema = 4;
+        j.release_ticks = None;
+        j.record(cmd).unwrap();
+        live.replay_journal_v4(&sim, 183, cmd, &Scene::default())
+            .unwrap();
+        let (mut j, restored) = write(j, "source-v4").unwrap();
+        assert_eq!(live.snapshot(), restored.snapshot());
+        assert_eq!(j.release_ticks, Some(183));
+        j.record(cmd).unwrap();
+        live.step(&sim, 184, cmd, &Scene::default()).unwrap();
+        let (j, restored) = write(j, "v5").unwrap();
+        assert_eq!(j.release_ticks, Some(183));
         assert_eq!(j.order_ticks, Some(182));
         assert_eq!(j.runs.len(), count);
         assert_eq!((j.legacy_ticks, j.eyes_ticks), (Some(180), Some(181)));
@@ -712,8 +732,9 @@ mod tests {
         .into_iter()
         .enumerate()
         {
-            let (mut bad, _) = Journal::restore(&d.path().join("v4"), &rules, &sim).unwrap();
+            let (mut bad, _) = Journal::restore(&d.path().join("v5"), &rules, &sim).unwrap();
             bad.schema = schema;
+            bad.release_ticks = None;
             bad.order_ticks = None;
             bad.legacy_ticks = legacy;
             bad.eyes_ticks = eyes;
@@ -723,10 +744,20 @@ mod tests {
             .into_iter()
             .enumerate()
         {
-            let (mut bad, _) = Journal::restore(&d.path().join("v4"), &rules, &sim).unwrap();
+            let (mut bad, _) = Journal::restore(&d.path().join("v5"), &rules, &sim).unwrap();
             bad.schema = schema;
+            bad.release_ticks = None;
             bad.order_ticks = order;
             assert!(write(bad, &format!("bad-order-{i}")).is_err());
+        }
+        for (i, (schema, cutoff)) in [(5, None), (5, Some(181)), (5, Some(185)), (4, Some(183))]
+            .into_iter()
+            .enumerate()
+        {
+            let (mut bad, _) = Journal::restore(&d.path().join("v5"), &rules, &sim).unwrap();
+            bad.schema = schema;
+            bad.release_ticks = cutoff;
+            assert!(write(bad, &format!("bad-release-{i}")).is_err());
         }
     }
 

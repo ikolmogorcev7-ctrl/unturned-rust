@@ -270,11 +270,14 @@ impl Actor {
             && (matches!(action, Action::Pickup(_))
                 || matches!(action,Action::Transfer(_,page) if page==self.view.state.hands().page));
         let draw = auto && !self.view.climbing && can_draw && !self.hands_busy();
-        // Garments can spill other items. Compare only the local grid for
-        // these edits. A pickup of a ground garment is detected separately.
-        let visible = |state: &Inventory| state.items.iter().filter(|i| state.is_ground(i)).count();
-        let old_count =
-            matches!(action, Action::Wear(_) | Action::Remove(_)).then(|| visible(&self.state));
+        // Garments can spill items even when no new cell can be shown.
+        // Count unlisted instances in constant time. Taking a ground
+        // garment is detected separately, even at the same total count.
+        let ground_count = |state: &Inventory| {
+            state.distant.len() + state.items.iter().filter(|i| state.is_ground(i)).count()
+        };
+        let old_count = matches!(action, Action::Wear(_) | Action::Remove(_))
+            .then(|| ground_count(&self.state));
         let result = self.view.state.apply(revision, action);
         if result.is_ok()
             && let Action::Swap { moving, other, .. } = action
@@ -286,9 +289,8 @@ impl Actor {
         }
 
         Some(result.map(|id| {
-            let place = self.view.state.item(id).and_then(|i| i.place);
-            let dropped = place.is_some_and(|p| p.page == self.view.state.nearby().page);
-            if from_ground != dropped || old_count.is_some_and(|n| n != visible(&self.state)) {
+            let dropped = self.view.state.ground_item(id).is_some();
+            if from_ground != dropped || old_count.is_some_and(|n| n != ground_count(&self.state)) {
                 self.ground_revision = self.state.revision();
             }
             let picked_up = from_ground && !dropped;
@@ -563,7 +565,7 @@ impl QuickSlots {
         if let Some(next) = replacement {
             if let Some(index) = self.items.iter().position(|v| *v == Some(spent)) {
                 self.assign(index, next);
-            } else if !state.journal_before_v4 {
+            } else if state.turn_rules != super::TurnRules::ThroughV3 {
                 self.unbind(next);
             }
         }

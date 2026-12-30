@@ -262,7 +262,7 @@ impl Panel {
             }
             (Widget::Portrait, Left) => self.inspect_click(),
             (Widget::Item(id, _), _) => self.item_click(id, button, screen),
-            (Widget::Grid(_), Left) if self.drag.is_some() => self.finish_drag(),
+            (Widget::Grid(page), Left) if self.drag.is_some() => self.finish_drag(page),
             (Widget::Header(page), Left) => self.header_click(page),
             (Widget::Background(_), _) => {
                 // PlayerDashboardInventoryUI.cs:1407-1433. Only a completed

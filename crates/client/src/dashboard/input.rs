@@ -87,22 +87,34 @@ impl Panel {
             self.dirty = true;
         }
     }
-    pub(super) fn finish_drag(&mut self) {
+    pub(super) fn finish_drag(&mut self, page: u8) {
         let Some(d) = self.drag else { return };
         if d.revision != self.state.revision() {
             self.stop_drag();
             return;
         }
-        // A rotated footprint may be wider or taller than this grid.
-        // Leave the item on the cursor so another turn or grid is possible.
-        let Some((to, plan)) = self.target() else {
-            return;
-        };
         let Some(item) = self.actor.state.item(d.id) else {
             return;
         };
         let Some(from) = item.place else { return };
         let nearby = self.state.nearby().page;
+        // PlayerDashboardInventoryUI.onPlacedItem (1215–1224) ends an
+        // area drag even if the item is wider than the list. Only a
+        // transfer from a personal page asks for a physical drop.
+        if page == nearby {
+            self.stop_drag();
+            if from.page != nearby {
+                self.commit_drag(Edit {
+                    revision: d.revision,
+                    action: Action::Transfer(d.id, nearby),
+                });
+            }
+            return;
+        }
+        // Keep the item on the cursor if it cannot fit a personal grid.
+        let Some((to, plan)) = self.target() else {
+            return;
+        };
         let Some(rule) = self.actor.rules().get(item.kind) else {
             return;
         };

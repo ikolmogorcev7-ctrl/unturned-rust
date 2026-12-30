@@ -663,11 +663,17 @@ fn the_standalone_weapon_journal_retains_the_original_draw_request() {
                 };
                 j.record(c).unwrap();
             }
-            let path = dir.path().join(format!("old-{occupied}-{drag}"));
+            let path = dir.path().join(format!("new-{occupied}-{drag}"));
             let mut writer = Writer::default();
             j.submit(path.clone(), &mut writer).unwrap();
             writer.finish().unwrap();
-            let sha = format!("{:x}", Sha256::digest(std::fs::read(&path).unwrap()));
+            let original: &[u8] = match (occupied, drag) {
+                (false, false) => include_bytes!("../../../../tests/fixtures/weapon-v4-00.json"),
+                (false, true) => include_bytes!("../../../../tests/fixtures/weapon-v4-01.json"),
+                (true, false) => include_bytes!("../../../../tests/fixtures/weapon-v4-10.json"),
+                (true, true) => include_bytes!("../../../../tests/fixtures/weapon-v4-11.json"),
+            };
+            let sha = format!("{:x}", Sha256::digest(original));
             // Exact serialized v4 output captured before the gameplay gate.
             let expected = match (occupied, drag) {
                 (false, false) => {
@@ -678,7 +684,46 @@ fn the_standalone_weapon_journal_retains_the_original_draw_request() {
                 (true, true) => "962fa14a13cd08ab0d11042d57a4a074df8cb02a28003e037faa73b25ce49d8e",
             };
             assert_eq!(sha, expected);
-            let (_, restored) = Journal::restore(&path, &rules, &sim).unwrap();
+            let old = dir.path().join(format!("old-{occupied}-{drag}"));
+            std::fs::write(&old, original).unwrap();
+            let (converted, restored) = Journal::restore(&old, &rules, &sim).unwrap();
+            let (_, current) = Journal::restore(&path, &rules, &sim).unwrap();
+            assert_eq!(restored.snapshot(), current.snapshot());
+            assert_eq!(
+                serde_json::to_vec(&restored.freeze()).unwrap(),
+                serde_json::to_vec(&current.freeze()).unwrap()
+            );
+            let migrated = dir.path().join(format!("continued-{occupied}-{drag}"));
+            let mut writer = Writer::default();
+            converted.submit(migrated.clone(), &mut writer).unwrap();
+            writer.finish().unwrap();
+            let header = |file: &std::path::Path| {
+                serde_json::from_slice::<serde_json::Value>(&std::fs::read(file).unwrap()).unwrap()
+                    ["journal"]
+                    .clone()
+            };
+            for file in [&path, &migrated] {
+                let bytes = std::fs::read(file).unwrap();
+                eprintln!(
+                    "weapon occupied={occupied} drag={drag} migrated={} {} {:x}",
+                    file == &migrated,
+                    bytes.len(),
+                    Sha256::digest(&bytes)
+                );
+            }
+            let archived = header(&old);
+            let fresh = header(&path);
+            let opened = header(&migrated);
+            assert_eq!(archived["schema"], 4);
+            assert_eq!(fresh["schema"], 5);
+            assert_eq!(opened["schema"], 5);
+            assert!(fresh.get("release_ticks").is_none());
+            assert_eq!(opened["release_ticks"], 64);
+            assert_eq!(archived["runs"], fresh["runs"]);
+            assert_eq!(opened["runs"], fresh["runs"]);
+            let (_, again) = Journal::restore(&migrated, &rules, &sim).unwrap();
+            assert_eq!(restored.snapshot(), again.snapshot());
+            assert_eq!(std::fs::read(old).unwrap(), original);
             let a = restored.actor();
             assert_eq!(a.state.weapon(1).unwrap().id, 2);
             assert_eq!((a.selected(), a.held()), (Some(2), Some(2)));

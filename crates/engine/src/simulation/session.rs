@@ -15,7 +15,7 @@ use crate::{
     Player, PlayerStance, Simulator, World,
     ground::{DropWorld, WaterVolume},
     inventory::{
-        ItemId, Reject,
+        ItemId, Reject, TurnRules,
         actor::{Actor, AfterPlacement, Buttons, Control, Edit, Scenario},
         equipment::Change,
         use_action::Outcome,
@@ -513,9 +513,40 @@ impl Session {
         {
             return Err(Reject::InvalidData);
         }
-        self.actor.inventory.view.state.journal_before_v4 = true;
+        self.journal_turn(sim, tick, command, scene, driver, TurnRules::ThroughV3)
+    }
+
+    /// Schema 4 already supported the current equipment commands, but
+    /// required a free Nearby cell even when dropping a physical body.
+    pub fn replay_journal_v4(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        command: Command,
+        scene: &Scene<'_>,
+    ) -> Result<Events, Reject> {
+        self.journal_turn(
+            sim,
+            tick,
+            command,
+            scene,
+            Driver::Single,
+            TurnRules::JournalV4,
+        )
+    }
+
+    fn journal_turn(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        command: Command,
+        scene: &Scene<'_>,
+        driver: Driver<'_>,
+        rules: TurnRules,
+    ) -> Result<Events, Reject> {
+        self.actor.inventory.view.state.turn_rules = rules;
         let result = self.turn(sim, tick, command, scene, driver);
-        self.actor.inventory.view.state.journal_before_v4 = false;
+        self.actor.inventory.view.state.turn_rules = TurnRules::Grid;
         result
     }
 

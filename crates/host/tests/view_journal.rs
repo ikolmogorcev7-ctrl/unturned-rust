@@ -72,7 +72,8 @@ fn same_request_across_a_legacy_camera_boundary() {
         let value: serde_json::Value =
             serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
         let hdr = &value["journal"];
-        assert_eq!(hdr["schema"], 4);
+        assert_eq!(hdr["schema"], 5);
+        assert_eq!(hdr["release_ticks"], 1);
         assert_eq!(hdr["order_ticks"], 1);
         assert_eq!(hdr["eyes_ticks"], 1);
         assert_eq!(hdr["runs"].as_array().unwrap().len(), 1);

@@ -8,7 +8,7 @@ pub(super) fn physical(mut p: Value) -> Vec<u8> {
     }
     serde_json::to_vec(&p).unwrap()
 }
-fn garment(swap: bool) -> Vec<u8> {
+pub(super) fn garment(swap: bool) -> Vec<u8> {
     let mut profile = json!({
         "schema":1,"hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,16]},
         "catalog":[{"definition":{"id":42,"size":[1,1]},"usable":true,"equip_ticks":6,
