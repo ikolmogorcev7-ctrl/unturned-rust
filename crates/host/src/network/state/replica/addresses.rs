@@ -224,7 +224,7 @@ fn refreshed(actor: &Actor, history: &History, changes: &Changes, last: u64) -> 
             Some((_, cell)) => std::slice::from_ref(cell),
             None => w.keep.as_slice(),
         });
-        let len = cells.map_or_else(|| previous.len(), |c| c.len());
+        let len = cells.map_or(previous.len(), |c| c.len());
         let contains = |cell: &ShortcutCell| {
             cells.map_or_else(
                 || previous.contains(cell),
