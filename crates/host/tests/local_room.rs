@@ -175,6 +175,8 @@ mod aim;
 mod events;
 #[path = "local_room/hand.rs"]
 mod hand;
+#[path = "local_room/predicted.rs"]
+mod predicted;
 #[path = "local_room/process.rs"]
 mod process;
 #[path = "local_room/views.rs"]
