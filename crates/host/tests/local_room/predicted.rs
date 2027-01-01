@@ -278,7 +278,15 @@ fn show(
             assert!(hit.is_none());
         } else {
             // At two and four steps the sphere bound is inconclusive.
+            // Project the box onto X using the first row of its rotation.
+            // Yaw is zero, so the entire segment stays at the eye's X.
             assert!(matches!(steps, 2 | 4));
+            let [x, y, z, w] = body.rotation.to_array();
+            let half_x = HALF
+                * ((1. - 2. * (y * y + z * z)).abs()
+                    + (2. * (x * y - z * w)).abs()
+                    + (2. * (x * z + y * w)).abs());
+            assert!(delta.x.abs() > half_x);
             assert!(hit.is_none());
         }
         if steps == 3 && body.id == 3 {
@@ -322,9 +330,10 @@ fn choose(pair: &mut Pair, feed: &mut PanelFeed) -> (SeatImage, GroundRequest) {
     let bodies = feed.bodies();
     for b in bodies.values() {
         println!(
-            "id {} pivot {:?} anchor {:?} appeared {}",
+            "id {} pivot {:?} rotation {:?} anchor {:?} appeared {}",
             b.id,
             b.pivot,
+            b.rotation,
             b.anchor,
             image.ground()[&b.id].appeared
         );
