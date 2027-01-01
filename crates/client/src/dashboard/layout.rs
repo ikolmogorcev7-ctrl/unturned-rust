@@ -18,6 +18,16 @@ pub(super) struct Section {
     pub header: Rect,
     pub body: Rect,
     column: usize,
+    unscrolled_y: [f32; 2],
+}
+
+impl Section {
+    // Repeatedly adjusting the previous Y positions can move a grab on
+    // an exact cell boundary into the other row after fractional scrolling.
+    fn apply_scroll(&mut self, offset: f32) {
+        self.header.y = self.unscrolled_y[0] - offset;
+        self.body.y = self.unscrolled_y[1] - offset;
+    }
 }
 
 /// GlazierScrollView_uGUI:403-456. The handle occupies a fraction of
@@ -38,6 +48,20 @@ pub(super) struct Layout {
     pub limit: [f32; 2],
     pub split: bool,
 }
+impl Scrollbar {
+    /// GlazierScrollView_uGUI:403-450. Only the handle and the padded
+    /// six-unit rail have raycastable images.
+    pub fn rail(&self, scale: f32) -> Rect {
+        let r = self.track;
+        rect(
+            r.x + 7. * scale,
+            r.y + 10. * scale,
+            6. * scale,
+            r.height - 20. * scale,
+        )
+    }
+}
+
 impl Layout {
     pub fn new(size: [u32; 2], scale: f32, inv: &Inventory) -> Self {
         let [w, h] = size.map(|x| x.max(1) as f32);
@@ -47,7 +71,10 @@ impl Layout {
             .fold(inv.hands().size[0].max(inv.nearby().size[0]), u32::max);
         let grid = widest as f32 * 50.;
         let scale = scale.min(w / (490. + grid)).min(h / 540.);
-        let split = w >= 1350. && w / scale >= 490. + 2. * grid;
+        // Unlike the original nested horizontal view, these grids show
+        // every column at once. Allow both vertical bars and their gaps
+        // even before a pickup or a new garment makes a bar necessary.
+        let split = w >= 1350. && w >= (470. + 2. * (grid + 30.)) * scale;
         let mut layout = Self {
             scale,
             size: [w, h],
@@ -59,7 +86,9 @@ impl Layout {
         layout
     }
     pub fn visible(&self, r: Rect) -> bool {
-        r.y >= self.top() - 0.1 && r.y + r.height <= self.bottom() + 0.1
+        // Keep the original rectangle for UVs, rotation and the grab
+        // offset. Only the scissor and cursor constrain the visible pixels.
+        r.y < self.bottom() && r.y + r.height > self.top()
     }
     // GlazierScrollView_uGUI has a transparent raycast target on its content.
     // The projected square can overlap the left column. Empty space below
@@ -76,7 +105,7 @@ impl Layout {
     pub(super) fn scroll_track(&self, c: [f32; 2]) -> Option<Scrollbar> {
         (0..self.limit.len())
             .filter_map(|column| self.scrollbar(column))
-            .find(|bar| bar.track.contains(c))
+            .find(|bar| bar.thumb.contains(c) || bar.rail(self.scale).contains(c))
     }
     // PlayerDashboardInventoryUI:2576, 2716. The backdrop and each
     // scroll view own separate outside-click handlers.
@@ -160,6 +189,7 @@ impl Layout {
                 header,
                 body,
                 column,
+                unscrolled_y: [header.y, body.y],
             });
             // Original grids allocate an additional 30 px below the cells.
             cursor[column] = body.y + h + 40. * s;
@@ -184,7 +214,9 @@ impl Layout {
             .unwrap_or(0);
         nearby.size[1] = nearby.size[1].min(used.saturating_add(3).max(previous));
         push(nearby, None, usize::from(self.split));
-        self.limit = cursor.map(|y| (y - self.bottom() - 30. * s).max(0.));
+        // PlayerDashboardInventoryUI:1909-1910 removes only the final
+        // ten-unit section gap. Keep the 30 units allocated by SleekItems.
+        self.limit = cursor.map(|y| (y - self.bottom() - 10. * s).max(0.));
         for n in 0..2 {
             self.scroll[n] = self.scroll[n].min(self.limit[n]);
         }
@@ -192,13 +224,30 @@ impl Layout {
             if self.limit[sec.column] > 0. {
                 sec.header.width -= 30. * s;
             }
-            sec.header.y -= self.scroll[sec.column];
-            sec.body.y -= self.scroll[sec.column];
+            sec.apply_scroll(self.scroll[sec.column]);
         }
     }
-    pub fn wheel(&mut self, x: f32, lines: f32) {
-        let col = usize::from(self.split && x >= (self.size[0] + 410. * self.scale) * 0.5);
-        self.scroll_to(col, self.scroll[col] - lines * self.cell);
+    /// Content, handle and rail own their wheel events. Neighbouring
+    /// columns, tabs and transparent gaps do not inherit unused movement.
+    pub(super) fn wheel(&mut self, cursor: [f32; 2], pixels: f32) -> bool {
+        let [x, y] = cursor;
+        if !(self.top()..self.bottom()).contains(&y) {
+            return false;
+        }
+        let column = self
+            .sections
+            .iter()
+            .find(|sec| {
+                self.limit[sec.column] > 0.
+                    && (sec.header.x..sec.header.x + sec.header.width).contains(&x)
+            })
+            .map(|sec| sec.column)
+            .or_else(|| self.scroll_track(cursor).map(|bar| bar.column));
+        let Some(column) = column else {
+            return false;
+        };
+        self.scroll_to(column, self.scroll[column] - pixels);
+        true
     }
     pub fn scrollbar(&self, column: usize) -> Option<Scrollbar> {
         let limit = *self.limit.get(column)?;
@@ -241,11 +290,9 @@ impl Layout {
         }
     }
     fn scroll_to(&mut self, col: usize, value: f32) {
-        let old = self.scroll[col];
         self.scroll[col] = value.clamp(0., self.limit[col]);
         for sec in self.sections.iter_mut().filter(|s| s.column == col) {
-            sec.body.y += old - self.scroll[col];
-            sec.header.y += old - self.scroll[col];
+            sec.apply_scroll(self.scroll[col]);
         }
     }
     pub fn area(&self, p: Place, span: Size) -> Option<Rect> {
@@ -294,12 +341,13 @@ impl Layout {
             let over = ((cursor[a] - origin) / self.cell).floor();
             cell[a] = (over - grab[a].trunc()).clamp(0., last as f32) as u32;
         }
-        let place = Place {
+        // The entire grid cell handles a drop, including the margin around
+        // its button. The pointer already passed both the body and the mask.
+        Some(Place {
             page: s.grid.page,
             cell,
             turn,
-        };
-        self.visible(self.area(place, span)?).then_some(place)
+        })
     }
     pub fn message(&self) -> Rect {
         let s = self.scale;

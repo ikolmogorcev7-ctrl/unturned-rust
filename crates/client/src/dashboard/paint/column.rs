@@ -105,13 +105,21 @@ impl Canvas<'_> {
         portrait
     }
 
-    pub(super) fn condition(&mut self, p: &Panel, value: Option<u8>, b: Rect, header: bool) {
+    pub(super) fn condition(
+        &mut self,
+        p: &Panel,
+        value: Option<u8>,
+        b: Rect,
+        item_size: Option<Size>,
+    ) {
         let (Some(model), Some(value)) = (&p.portrait, value) else {
             return;
         };
         let color = quality(value);
         let s = self.s;
-        let small = !header && b.width.min(b.height) <= 50. * s;
+        // SleekItem chooses the label size before any fitting into a weapon slot.
+        let header = item_size.is_none();
+        let small = item_size.is_some_and(|size| size.contains(&1));
         let edge = if small { 10. } else { 20. } * s;
         let margin = if header || small { 5. } else { 10. } * s;
         self.image(
@@ -127,10 +135,13 @@ impl Canvas<'_> {
         let bounds = if header {
             rect(b.x + b.width - 106. * s, b.y + 5. * s, 96. * s, 16. * s)
         } else {
+            // The amount label is lower-left aligned. SleekItem gives
+            // larger items an additional five units on each side.
+            let padding = if small { 0. } else { 5. * s };
             rect(
-                b.x + 4. * s,
-                b.y + b.height - 17. * s,
-                b.width - 8. * s,
+                b.x + padding,
+                b.y + b.height - padding - 15. * s,
+                b.width - 2. * padding,
                 15. * s,
             )
         };

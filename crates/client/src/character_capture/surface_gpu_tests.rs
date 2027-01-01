@@ -11,6 +11,7 @@ mod reference;
 mod selection;
 mod steam;
 mod switching;
+mod viewport;
 
 use crate::renderer::{
     CharacterHandle, CharacterMeshInput, CharacterPlan, CharacterSurfaceInput, Renderer,

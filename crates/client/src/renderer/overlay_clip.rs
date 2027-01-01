@@ -1,9 +1,9 @@
-//! Two scroll views on one inventory card. Keep these ranges with the exact
-//! overlay list that produced them. Rebuild both on layout or owner changes.
+//! The sliding inventory and the card use independent scroll masks. Keep
+//! their ranges with the exact list that produced them.
 use std::ops::Range;
 
-// Description and actions. Each can add one clipped batch and one gap.
-const VIEWS: usize = 2;
+// Inventory, description and actions. Each adds at most one range and gap.
+const VIEWS: usize = 3;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Error {

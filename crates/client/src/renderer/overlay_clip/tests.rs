@@ -156,7 +156,8 @@ fn reject_invalid_bounds_before_recording_even_when_hidden() {
         clips.prepare(6, [100; 2], None).unwrap_err(),
         Error::PacketRange
     );
-    assert_eq!(clips.push(7..9, rect, 0.), Err(Error::TooManyViews));
+    clips.push(7..9, rect, 0.).unwrap();
+    assert_eq!(clips.push(9..10, rect, 0.), Err(Error::TooManyViews));
     assert_eq!(
         clips.prepare(8, [1, u32::MAX], None).unwrap_err(),
         Error::Extent
@@ -473,5 +474,58 @@ fn partial_actions_keep_original_nine_slice_coordinates() {
         }
         assert!(!contains(mask, x as u32, top as u32 - 1));
         assert!(!contains(mask, x as u32, top as u32 + h));
+    }
+}
+
+#[test]
+fn scrolling_columns_slide_without_moving_the_card_or_clipping_the_portrait_and_cursor() {
+    for (dy, expected) in [
+        (0., scissor(0, 100, 1280, 595)),
+        (-37.5, scissor(0, 62, 1280, 595)),
+        (111., scissor(0, 211, 1280, 509)),
+        (-695., Clip::Skip),
+    ] {
+        let mut clips = Clips::default();
+        clips.push(11..35, [0., 100., 1280., 595.], dy).unwrap();
+        clips.push(51..65, [300., 40., 200., 82.], 0.).unwrap();
+        clips.push(68..70, [540., 20., 183., 216.], 0.).unwrap();
+        let plan = clips.prepare(73, [1280, 720], Some(3..11)).unwrap();
+        assert_eq!(
+            plan.batches(),
+            &[
+                Batch {
+                    packets: 0..11,
+                    clip: Clip::Full
+                },
+                Batch {
+                    packets: 11..35,
+                    clip: expected
+                },
+                Batch {
+                    packets: 35..51,
+                    clip: Clip::Full
+                },
+                Batch {
+                    packets: 51..65,
+                    clip: scissor(300, 40, 200, 82)
+                },
+                Batch {
+                    packets: 65..68,
+                    clip: Clip::Full
+                },
+                Batch {
+                    packets: 68..70,
+                    clip: scissor(540, 20, 183, 216)
+                },
+                Batch {
+                    packets: 70..73,
+                    clip: Clip::Full
+                },
+            ]
+        );
+        assert_eq!(
+            clips.prepare(73, [1280, 720], Some(4..12)).unwrap_err(),
+            Error::PortraitOverlap
+        );
     }
 }

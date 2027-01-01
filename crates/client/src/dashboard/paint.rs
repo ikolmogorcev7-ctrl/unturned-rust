@@ -330,10 +330,22 @@ impl Canvas<'_> {
         let mut tint = if hot { entry.rarity().ink() } else { WHITE };
         tint[3] = opacity;
         self.panel_tinted(b, hot, tint);
-        self.icon(b, entry, turn, opacity);
-        self.condition(p, entry.quality(item), b, false);
+        // The image fills the footprint. SleekItem insets only the button.
+        let footprint = inset(b, -self.s);
+        self.icon(footprint, entry, turn, opacity);
+        self.condition(
+            p,
+            entry.quality(item),
+            footprint,
+            Some(entry.definition.size),
+        );
     }
-    fn dashboard(&mut self, p: &Panel, face: usize) -> Option<PortraitRun> {
+    fn dashboard(
+        &mut self,
+        p: &Panel,
+        face: usize,
+        clips: &mut Clips,
+    ) -> Result<Option<PortraitRun>, ClipError> {
         let mut portrait = None;
         let s = self.s;
         let [w, h] = self.size;
@@ -353,7 +365,7 @@ impl Canvas<'_> {
             }
             let start = self.list.len();
             if i == 0 {
-                portrait = self.inventory(p, face);
+                portrait = self.inventory(p, face, clips)?;
             } else if i == 1 && p.actor.has_recipes() {
                 self.recipes(p);
             } else {
@@ -379,9 +391,14 @@ impl Canvas<'_> {
                 crate::gesture_menu::paint::translate_y(&mut self.list[start..], dy);
             }
         }
-        portrait
+        Ok(portrait)
     }
-    fn inventory(&mut self, p: &Panel, face: usize) -> Option<PortraitRun> {
+    fn inventory(
+        &mut self,
+        p: &Panel,
+        face: usize,
+        clips: &mut Clips,
+    ) -> Result<Option<PortraitRun>, ClipError> {
         let s = self.s;
         let [w, h] = self.size;
         self.fill(
@@ -390,6 +407,7 @@ impl Canvas<'_> {
             9.,
         );
         let portrait = self.character_column(p, face);
+        let start = self.list.len();
         let hot = p.hover();
         let visible = |r: Rect| p.layout.visible(r);
         let cell = p.layout.cell;
@@ -398,7 +416,10 @@ impl Canvas<'_> {
             if visible(r) {
                 self.panel(
                     r,
-                    sec.owner.is_some() && p.inventory_cursor().is_some_and(|c| r.contains(c)),
+                    sec.owner.is_some()
+                        && p.inventory_cursor().is_some_and(|c| {
+                            (p.layout.top()..p.layout.bottom()).contains(&c[1]) && r.contains(c)
+                        }),
                 );
                 if let Some(id) = sec.owner {
                     let Some(item) = p.state.item(id) else {
@@ -413,7 +434,7 @@ impl Canvas<'_> {
                         0,
                         1.,
                     );
-                    self.condition(p, e.quality(item), r, true);
+                    self.condition(p, e.quality(item), r, None);
                 } else {
                     self.title(
                         r,
@@ -440,7 +461,7 @@ impl Canvas<'_> {
                         ),
                         s,
                     );
-                    if visible(b) {
+                    if visible(inset(b, -s)) {
                         if let Some(model) = self.art {
                             self.image(inset(b, -s), model.region("grid_sprite"), foreground());
                         } else {
@@ -452,11 +473,7 @@ impl Canvas<'_> {
         }
         for col in 0..p.layout.limit.len() {
             if let Some(b) = p.layout.scrollbar(col) {
-                self.fill(
-                    center(b.track, 6. * s, b.track.height - b.track.width),
-                    [0., 0., 0., 0.72],
-                    2.,
-                );
+                self.fill(b.rail(s), [0., 0., 0., 0.72], 2.);
                 let active = p.scrolling.is_some_and(|(index, _)| index == col)
                     || p.inventory_cursor().is_some_and(|c| b.thumb.contains(c));
                 self.panel(b.thumb, active);
@@ -466,7 +483,7 @@ impl Canvas<'_> {
         for item in p.state.items() {
             if let Some(place) = item.place
                 && let Some(r) = p.layout.item(*item, &p.catalog)
-                && visible(r)
+                && visible(inset(r, -s))
             {
                 // Keep the committed footprint and rotation until the move succeeds.
                 self.card(
@@ -480,16 +497,20 @@ impl Canvas<'_> {
                 );
                 if let Some(hotkey) = visible_keys.key(item.id) {
                     self.shaded(
-                        rect(r.x + r.width - 23. * s, r.y + 2. * s, 20. * s, 14. * s),
+                        rect(r.x + 4. * s, r.y + 4. * s, r.width - 8. * s, 14. * s),
                         hotkey,
                         GOLD,
-                        1.,
+                        if p.catalog[&item.kind].definition.size.contains(&1) {
+                            10. / 12.
+                        } else {
+                            1.
+                        },
                         1.,
                     );
                 }
             }
         }
-        if let Some(d) = p.drag
+        let preview = if let Some(d) = p.drag
             && let Some(c) = p.inventory_cursor()
             && let Some(item) = p.state.item(d.id)
         {
@@ -503,16 +524,20 @@ impl Canvas<'_> {
                 self.fill(b, color, 6.);
             }
             let [a, b] = span.map(|n| n as f32 * cell);
-            self.card(
-                p,
-                item,
-                inset(
-                    rect(c[0] - d.grab[0] * cell, c[1] - d.grab[1] * cell, a, b),
-                    s,
-                ),
-                d.turn,
-                CardLayer::Preview,
-            );
+            let bounds = rect(c[0] - d.grab[0] * cell, c[1] - d.grab[1] * cell, a, b);
+            Some((item, bounds, d.turn))
+        } else {
+            None
+        };
+        // Both columns have the same vertical extent. Apply the same page
+        // offset as the draw calls, keeping the cursor and tooltip free.
+        clips.push(
+            start..self.list.len(),
+            [0., p.layout.top(), w, p.layout.bottom() - p.layout.top()],
+            p.motion.offset(0, h),
+        )?;
+        if let Some((item, bounds, turn)) = preview {
+            self.card(p, item, inset(bounds, s), turn, CardLayer::Preview);
         } else if p.context.is_none()
             && let Some(c) = p.inventory_cursor()
         {
@@ -526,7 +551,7 @@ impl Canvas<'_> {
                 self.item_name(c, entry);
             }
         }
-        portrait
+        Ok(portrait)
     }
 }
 impl Panel {
@@ -630,16 +655,16 @@ impl Dashboard {
                 );
             }
         }
+        let mut clips = Clips::default();
         let portrait = if dashboard {
-            canvas.dashboard(p, face)
+            canvas.dashboard(p, face, &mut clips)?
         } else {
             if open || p.chat.until.is_some() {
                 canvas.chat(p);
             }
             None
         };
-        let mut clips = Clips::default();
-        // The modal and both masks are stationary even while the page slides.
+        // The modal and its own masks stay still while the page slides.
         if dashboard
             && let Some((id, pos)) = p.context
             && p.state.item(id).is_some()

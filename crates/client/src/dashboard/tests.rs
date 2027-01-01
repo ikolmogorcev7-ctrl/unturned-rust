@@ -289,10 +289,13 @@ fn columns_and_clipped_routing_match_the_visible_slots() {
     assert_eq!(p.layout.sections[1].body.y, 410.);
     p.layout = Layout::new([1024, 600], 1., &p.state);
     assert!(!p.layout.split);
-    p.layout.wheel(501., -2.);
-    click(&mut p, 465., 92.);
+    assert!(p.layout.wheel([501., 175.], -100.));
+    click(&mut p, 465., 79.);
     assert!(p.drag.is_none());
-    p.layout.wheel(501., -99.);
+    click(&mut p, 465., 92.);
+    assert_eq!(p.drag.unwrap().id, 1);
+    p.stop_drag();
+    assert!(p.layout.wheel([501., 175.], -4950.));
     let nearby = p.layout.sections[2].body;
     assert!(p.layout.visible(nearby));
 }
@@ -853,7 +856,7 @@ fn nearby_scroll_reaches_last_grant_and_pickup_preserves_identity() {
         p.motion
             .advance(Instant::now() + Duration::from_secs(1), true);
         let x = p.layout.sections.last().unwrap().body.x + 1.;
-        p.layout.wheel(x, -1000.);
+        assert!(p.layout.wheel([x, 175.], -1000. * p.layout.cell));
         let last = p.state.item(503).unwrap();
         let r = p.layout.item(last, &p.catalog).unwrap();
         assert!(p.layout.visible(r));
@@ -923,9 +926,24 @@ fn scroll_thumb_only_appears_for_overflow_and_tracks_drag_wheel_and_release() {
         p.cursor = Some([x, bar.track.y]);
         p.move_slider();
         assert_eq!(p.layout.scroll[col], p.layout.limit[col]);
-        p.layout.wheel(x, 1.);
+        assert!(p.layout.wheel(
+            [
+                bar.track.x + 0.5 * bar.track.width,
+                bar.track.y + 0.5 * bar.track.height
+            ],
+            p.layout.cell
+        ));
         assert!((p.layout.scroll[col] - (p.layout.limit[col] - p.layout.cell)).abs() < 0.01);
+        // At the bottom the handle no longer covers the upper corner.
         down(&mut p, x, bar.track.y + 1.);
+        assert!(p.scrolling.is_none());
+        assert_eq!(p.layout.scroll[col], p.layout.limit[col] - p.layout.cell);
+        p.mouse(Left, false);
+        down(
+            &mut p,
+            bar.track.x + bar.track.width * 0.5,
+            bar.track.y + 11.,
+        );
         assert_eq!(p.layout.scroll[col], 0.);
         p.select(1);
         assert!(p.scrolling.is_none());

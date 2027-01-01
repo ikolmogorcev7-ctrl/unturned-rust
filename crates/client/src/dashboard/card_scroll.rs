@@ -231,18 +231,20 @@ impl Panel {
     }
 
     pub(super) fn wheel(&mut self, delta: MouseScrollDelta) {
-        let lines = match delta {
-            MouseScrollDelta::LineDelta(_, y) => y,
-            MouseScrollDelta::PixelDelta(v) => v.y as f32 / self.layout.cell,
+        // Keep physical deltas in pixels. Converting to cells and back
+        // moves an integer scroll across a row boundary for some offsets.
+        let scale = self.layout.scale;
+        let (amount, pixels) = match delta {
+            MouseScrollDelta::LineDelta(_, y) => (STEP * y, STEP * y * scale),
+            MouseScrollDelta::PixelDelta(v) => {
+                let y = v.y as f32;
+                (y / scale, y)
+            }
         };
-        if !lines.is_finite() || lines == 0. {
+        if !pixels.is_finite() || pixels == 0. || !amount.is_finite() {
             return;
         }
         if self.context.is_some() {
-            let amount = match delta {
-                MouseScrollDelta::LineDelta(..) => STEP * lines,
-                MouseScrollDelta::PixelDelta(v) => v.y as f32 / self.layout.scale,
-            };
             let total = self.card_scroll.pending_wheel + amount;
             if total.is_finite() {
                 self.card_scroll.pending_wheel = total;
@@ -254,12 +256,13 @@ impl Panel {
         if let Some(cursor) = self.craft_cursor() {
             let layout = self.craft_layout();
             if layout.rows.contains(cursor) {
-                self.craft.scroll(-lines.signum() as isize, layout.count);
+                self.craft.scroll(-pixels.signum() as isize, layout.count);
                 self.dirty = true;
             }
-        } else if let Some(cursor) = self.inventory_cursor() {
+        } else if let Some(cursor) = self.inventory_cursor()
+            && self.layout.wheel(cursor, pixels)
+        {
             self.scrolling = None;
-            self.layout.wheel(cursor[0], lines);
             self.dirty = true;
         }
     }
@@ -363,7 +366,11 @@ mod tests {
             assert!(p.context.is_some());
             p.context = None;
             wheel(&mut p, [470., 31.], -1.);
-            near(p.layout.scroll[0], 50. * scale);
+            // The description was over a tab. Only the list accepts this wheel.
+            assert_eq!(p.layout.scroll, [0., 0.]);
+            wheel(&mut p, [470., 191.], -1.);
+            near(p.layout.scroll[0], 40. * scale);
+            near(p.layout.scroll[1], 0.);
         }
     }
 
