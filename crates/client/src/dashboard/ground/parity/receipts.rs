@@ -5,6 +5,8 @@ use crate::dashboard::tests::peer::{Pair, neutral};
 use native_engine::inventory::equipment::Change;
 use native_host::network::{Effect, Notice, PanelFeed, PanelState, SeatImage, Transfer};
 
+mod late;
+
 fn cell(page: u8, x: u32, y: u32) -> Place {
     Place {
         page,
