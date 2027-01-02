@@ -1,4 +1,5 @@
 use super::*;
+mod ladder;
 
 pub(super) fn tap(primary: bool) -> Command {
     Command {
