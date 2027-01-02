@@ -18,13 +18,13 @@
       "branch_pattern": "^codex/agent-2-content(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*CONTENT-[0-9]{3}\\s*$",
       "active_tasks": [
-        "CONTENT-099"
+        "CONTENT-100"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-2/STATUS.md",
-        "docs/agents/agent-2/CONTENT-099.md",
-        "crates/client/src/dashboard/ground/parity.rs",
-        "crates/client/src/dashboard/ground/parity/receipts.rs"
+        "docs/agents/agent-2/CONTENT-100.md",
+        "crates/client/src/dashboard/ground/parity/receipts.rs",
+        "crates/client/src/dashboard/ground/parity/receipts/late.rs"
       ],
       "denied_paths": [
         "crates/assets/src/cache.rs",
@@ -193,13 +193,13 @@
       "branch_pattern": "^codex/agent-3-renderer(?:/.*)?$",
       "task_pattern": "(?im)^Task:\\s*GPU-[0-9]{3}\\s*$",
       "active_tasks": [
-        "GPU-094"
+        "GPU-095"
       ],
       "allowed_prefixes": [
         "docs/agents/agent-3/STATUS.md",
-        "docs/agents/agent-3/GPU-094.md",
-        "crates/host/src/network/window/tests/actions.rs",
-        "crates/host/src/network/window/tests/actions/ladder.rs"
+        "docs/agents/agent-3/GPU-095.md",
+        "crates/host/src/network/window/tests/actions/ladder.rs",
+        "crates/host/src/network/window/tests/actions/ladder/angles.rs"
       ],
       "denied_paths": [
         "crates/client/src/renderer/skin_probe.wgsl",
