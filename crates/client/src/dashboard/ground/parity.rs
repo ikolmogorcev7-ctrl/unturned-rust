@@ -825,6 +825,7 @@ mod consumables;
 mod controls;
 mod placement;
 mod projection;
+mod receipts;
 mod release;
 
 /// Stop at the simulation boundary, before any preview, sound or Nearby pass.
