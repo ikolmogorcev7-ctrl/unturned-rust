@@ -166,36 +166,34 @@ impl LocalSeat {
             && self.tick >= before.tick
             && self.life.alive()
             && before.life.alive()
-            && self.life.frames_ago(self.tick - before.tick) == Some(before.life.input_frame())
+            && self
+                .life
+                .continues_clock(&before.life, self.tick - before.tick)
     }
 
-    /// Compare doses since the previous complete view of this seat. The
-    /// life clock can reset during a single connection. A frozen clock on
-    /// a dead player does not by itself prove a respawn.
-    pub fn accepts_vision_since(&self, old: &Self, activations: u64) -> bool {
+    /// Compare doses within one uninterrupted life on this connection.
+    pub fn accepts_vision_since(
+        &self,
+        old: &Self,
+        activations: u64,
+        single: Option<(u8, u32)>,
+    ) -> bool {
         if old.id != self.id || old.tick >= self.tick {
             return false;
         }
         let gap = self.tick - old.tick;
-        let before = old.life.vision();
-        let now = self.life.vision();
-        let reset = self.life.alive() && !self.continues_live_input(old);
-        if gap == 1 && reset {
-            return !old.life.alive() && activations == 0 && now == Default::default();
-        }
-        let same_life = self.life.alive() && !reset;
         let samples = self
             .life
             .input_frame()
             .saturating_sub(old.life.input_frame());
-        if same_life && activations > samples {
+        if activations > samples {
             return false;
         }
         // A use can only start on an equipment sample. Completion takes
         // at least one further sample, so a dose at the only boundary
         // must come from the already active item. Over multiple turns
         // its absence alone is not proof: cancellation may precede a move.
-        if same_life && (gap == 1 || (samples == 1 && activations == 1)) {
+        if gap == 1 || (samples == 1 && activations == 1) {
             use crate::inventory::use_action::Completion;
             let mut amount = 0;
             if let Some(active) = old.actor().using.as_ref()
@@ -211,26 +209,31 @@ impl LocalSeat {
             return activations == u64::from(amount != 0)
                 && self.life.matches_vision_after(&old.life, amount);
         }
-        // Each activation can expire once. On a new life no active dose
-        // or notification count carries over from the previous one.
-        let prior = if reset { Default::default() } else { before };
-        let ceiling = u128::from(prior.revision)
-            + 2 * u128::from(activations)
-            + u128::from(prior.remaining != 0);
-        if same_life && activations == 0 {
+        if activations == 0 {
             return self.life.matches_vision_after(&old.life, 0);
         }
-        let count = now.revision.wrapping_sub(prior.revision);
-        if u128::from(now.revision) + u128::from(now.remaining != 0) > ceiling
-            || (same_life && count < activations)
-            || (gap == 1 && activations != 0)
-            || activations > gap
-        {
-            return false;
+        if let Some((amount, ticks)) = single {
+            // The one removed item may already be in use. Otherwise it
+            // cannot be started before the first new equipment sample.
+            let earliest = old
+                .actor()
+                .using
+                .as_ref()
+                .filter(|action| self.actor().state.item(action.id()).is_none())
+                .map_or_else(
+                    || old.life.input_frame() + 1 + Life::use_frames(ticks),
+                    |action| action.finish_frame(),
+                );
+            return activations == 1 && self.life.matches_one_dose(&old.life, amount, earliest);
         }
-        activations > 0
-            || (now.remaining <= prior.remaining
-                && (now.remaining == 0 || now.revision == prior.revision))
+        // Each activation can expire once, including a previous active dose.
+        let prior = old.life.vision();
+        let now = self.life.vision();
+        let ceiling = 2 * u128::from(activations) + u128::from(prior.remaining != 0);
+        let count = now.revision.wrapping_sub(prior.revision);
+        count >= activations
+            && u128::from(count) + u128::from(now.remaining != 0) <= ceiling
+            && self.life.vision_after_dose(old.life.input_frame() + 1)
     }
 
     pub(super) fn orientation(&self) -> SeatView {

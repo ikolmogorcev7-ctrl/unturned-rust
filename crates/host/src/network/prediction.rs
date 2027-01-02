@@ -116,6 +116,7 @@ impl Prediction {
             link,
             tick,
             command,
+            ..
         } = request
         else {
             return Err(invalid("expected player input"));

@@ -15,6 +15,45 @@ fn ticks(l: &mut Life, n: usize, sprint: bool, submerged: bool) {
         l.finish_tick(input.sprint, false, None);
     }
 }
+#[test]
+fn the_input_clock_counts_only_the_steps_between_checkpoints() {
+    // A loaded game has a known phase, but its old spawn turn need not
+    // be available on this connection. Cover every position in a frame.
+    for phase in 0..INPUT_STEP {
+        let start = Life {
+            phase,
+            ..Life::default()
+        };
+        assert!(start.valid_at(5));
+        let mut current = start.clone();
+        for elapsed in 1..=25 {
+            ticks(&mut current, 1, false, false);
+            assert!(current.continues_clock(&start, elapsed));
+            assert!(!current.continues_clock(&start, elapsed + 1));
+            assert!(!start.continues_clock(&current, elapsed));
+            let mut off = current.clone();
+            off.phase = (off.phase + 1) % INPUT_STEP;
+            assert!(!off.continues_clock(&start, elapsed));
+
+            let mut frozen = current.clone();
+            frozen.damage(100, false);
+            let death = frozen.clone();
+            ticks(&mut frozen, 7, false, false);
+            assert_eq!(frozen, death);
+            assert!(frozen.continues_clock(&start, elapsed));
+            assert!(frozen.continues_clock(&start, elapsed + 7));
+            assert!(!frozen.continues_clock(&start, elapsed - 1));
+            assert!(frozen.continues_clock(&death, 7));
+            assert!(!current.continues_clock(&death, 7));
+            if phase == 0 {
+                assert!(current.valid_since_spawn(elapsed));
+                assert!(frozen.valid_since_spawn(elapsed + 7));
+                assert!(!frozen.valid_since_spawn(elapsed - 1));
+            }
+        }
+    }
+}
+
 fn until(l: &mut Life, frame: u64) {
     while l.frame < frame {
         ticks(l, 1, false, false);
@@ -294,4 +333,59 @@ fn altitude_delays_oxygen_and_neutral_air_preserves_the_previous_flag() {
         assert_eq!(l.stats.oxygen, oxygen);
     }
     assert_eq!(Environment::from_height(35., 36.), Environment::default());
+}
+
+#[test]
+fn older_doses_need_time_to_complete_before_a_new_life() {
+    let fresh = Life::default();
+    let mut previous = Life::default();
+    for phase in 0..INPUT_STEP {
+        previous.phase = phase;
+        for ticks in 0..=50_u64 {
+            let previous_samples = (u64::from(phase) + 5 * ticks) / 24;
+            for doses in [previous_samples, previous_samples + 1] {
+                assert_eq!(
+                    fresh.vision_since_spawn(Some(&previous), ticks, doses, None),
+                    doses == previous_samples,
+                );
+            }
+        }
+    }
+    previous.damage(100, false);
+    for ticks in 0..=222_u64 {
+        let possible = (5 * ticks / 24).saturating_sub(1);
+        assert!(fresh.vision_since_spawn(Some(&previous), ticks, possible, None));
+        assert!(!fresh.vision_since_spawn(Some(&previous), ticks, possible + 1, None));
+    }
+    assert!(fresh.vision_since_spawn(Some(&previous), 222, 1, None));
+    assert!(fresh.vision_since_spawn(None, 0, 1, None));
+    assert!(!fresh.vision_since_spawn(None, 0, 2, None));
+}
+
+#[test]
+fn one_known_dose_matches_the_countdown_across_a_skipped_interval() {
+    // Include a restored timer due on the first new sample. Compare the
+    // constant-time check with actual one-frame updates at every position.
+    for old_amount in [0, 1, 3, 7, 255] {
+        for age in [0, 6, 12, 13, 26] {
+            let mut old = Life::default();
+            old.dose(old_amount, 0);
+            old.frame = age;
+            for amount in [1, 2, 7, 255] {
+                for delay in 1..=28 {
+                    let mut current = old.clone();
+                    for t in 1..=56 {
+                        current.frame += 1;
+                        current.advance_exposure(Environment::default());
+                        if t == delay {
+                            current.dose(amount, 0);
+                        }
+                        if t >= delay {
+                            assert!(current.matches_one_dose(&old, amount, age + 1));
+                        }
+                    }
+                }
+            }
+        }
+    }
 }

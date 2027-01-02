@@ -10,6 +10,7 @@ use input::Inputs;
 use native_engine::simulation::{Command, PredictedMotion, clock};
 use std::{
     io,
+    num::NonZeroU64,
     sync::{Arc, Mutex, MutexGuard},
     thread::{self, JoinHandle},
     time::Instant,
@@ -114,6 +115,7 @@ impl Shared {
                 // player. An old Enter can never erase a new jump.
                 let alive = frame.image.local().life.alive();
                 if shown.local().tick < self.input_since
+                    || shown.respawned_at() != frame.image.respawned_at()
                     || alive != shown.local().life.alive()
                     || cmd.respawn == alive
                 {
@@ -128,20 +130,13 @@ impl Shared {
         }
     }
 
-    fn new_life(&self, next: &native_engine::simulation::LocalSeat) -> bool {
-        if let Status::Playing(old) = &self.status {
-            let before = old.image.local();
-            if before.tick == next.tick {
-                return false;
-            }
-            if next.life.alive() {
-                !next.continues_live_input(before)
-            } else {
-                before.life.alive()
-            }
-        } else {
-            false
-        }
+    fn new_life(
+        &self,
+        next: &native_engine::simulation::LocalSeat,
+        at: Option<NonZeroU64>,
+    ) -> bool {
+        matches!(&self.status,Status::Playing(old) if
+            old.image.respawned_at()!=at || old.image.local().life.alive()!=next.life.alive())
     }
 
     fn next(
@@ -149,6 +144,7 @@ impl Shared {
         planned: u64,
         now: u64,
         seat: &native_engine::simulation::LocalSeat,
+        respawned_at: Option<NonZeroU64>,
     ) -> Command {
         // Even a ready worker can be preempted after choosing dates.
         // Preserve the unsent queue if the minimum two-turn lead can
@@ -158,7 +154,7 @@ impl Shared {
         }
         // Poll receives the new seat before the new picture is published.
         // Do not hand old input to that very first command either.
-        if self.new_life(seat) {
+        if self.new_life(seat, respawned_at) {
             self.input = Inputs::default();
         }
         self.input.next(now)
@@ -166,7 +162,7 @@ impl Shared {
 
     fn publish(&mut self, status: Status) -> Status {
         if let Status::Playing(frame) = &status
-            && self.new_life(frame.image.local())
+            && self.new_life(frame.image.local(), frame.image.respawned_at())
         {
             self.input_since = frame.image.local().tick;
             self.input = Inputs::default();
@@ -342,7 +338,12 @@ fn run(shared: &Bridge, local: &mut LocalPlayer, start: Instant) -> io::Result<R
         if leaving.is_some_and(|t| now - t >= LEAVE_TICKS) {
             break End::LeaveUnconfirmed;
         }
-        local.dispatch(now, |_, seat| lock(shared).next(now, elapsed(start), seat))?;
+        // The life marker and the input seat both come from the image
+        // installed by this poll, even before publication to the window.
+        let at = local.participant().mirror().and_then(|m| m.respawned_at());
+        local.dispatch(now, |_, seat| {
+            lock(shared).next(now, elapsed(start), seat, at)
+        })?;
         if local.participant().timed_out() {
             break End::TimedOut;
         }

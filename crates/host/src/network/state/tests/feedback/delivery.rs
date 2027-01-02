@@ -222,6 +222,7 @@ fn the_next_life_may_begin_and_end_between_two_dead_pictures() {
             }
             if matches!(tick, 4415 | 8831 | 8832) {
                 let delayed = show(&mut slow, &p);
+                assert!(delayed.reset);
                 assert_eq!(
                     (
                         delayed.notices().len(),

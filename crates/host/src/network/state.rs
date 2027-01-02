@@ -52,6 +52,8 @@ struct Image {
     base: Option<Stamp>,
     personal: Personal,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    respawned_at: Option<std::num::NonZeroU64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     doses: Option<std::num::NonZeroU64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shortcuts: Option<Box<shortcuts::Changes>>,
@@ -78,6 +80,8 @@ pub(super) struct Publisher {
     shortcuts: Option<Box<shortcuts::History>>,
     proposal: Option<Box<shortcuts::Changes>>,
     effects: feedback::Log,
+    // A lifetime within this link. Deliberately absent from v5 saves.
+    pub(super) respawned_at: Option<std::num::NonZeroU64>,
 }
 
 fn new_dose(before: Option<native_engine::life::Vision>, now: native_engine::life::Vision) -> bool {
@@ -92,6 +96,9 @@ impl Publisher {
         cmd: &native_engine::simulation::Command,
         turn: &native_engine::simulation::Events,
     ) {
+        if turn.respawned {
+            self.respawned_at = std::num::NonZeroU64::new(game.tick());
+        }
         // A newly opening seat starts in the present. The first frozen
         // image may be unacknowledged, but newer actions already belong to it.
         if (self.tick.is_some() || self.next.is_some())
@@ -152,6 +159,7 @@ impl Publisher {
         let image = Image {
             base: self.stamp,
             personal,
+            respawned_at: self.respawned_at,
             doses: std::num::NonZeroU64::new(self.doses),
             // Installations acknowledge whole images. A retransmission
             // keeps the original bytes, even while new binds arrive.

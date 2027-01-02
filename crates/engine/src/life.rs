@@ -262,8 +262,7 @@ impl Life {
         let last = &self.last;
         let s = &self.stats;
         self.phase < INPUT_STEP
-            && u128::from(self.frame) * u128::from(INPUT_STEP) + u128::from(self.phase)
-                <= u128::from(tick) * u128::from(NATIVE_STEP)
+            && self.input_units() <= u128::from(tick) * u128::from(NATIVE_STEP)
             && [
                 s.health,
                 s.food,
@@ -294,6 +293,47 @@ impl Life {
             && self.timers.valid_at(self.frame)
     }
 
+    fn input_units(&self) -> u128 {
+        u128::from(self.frame) * u128::from(INPUT_STEP) + u128::from(self.phase)
+    }
+
+    // begin_tick advances the clock even on the turn that kills the
+    // player. A later image can skip any number of frozen turns.
+    fn advanced_from(&self, origin: u128, ticks: u64) -> bool {
+        let step = u128::from(NATIVE_STEP);
+        let limit = u128::from(ticks) * step;
+        let Some(delta) = self.input_units().checked_sub(origin) else {
+            return false;
+        };
+        if self.alive() {
+            delta == limit
+        } else {
+            (step..=limit).contains(&delta) && delta.is_multiple_of(step)
+        }
+    }
+
+    /// Without a respawn, a currently live player was alive for the
+    /// entire connection. Their clock at join can include a saved phase.
+    /// A dead player could already have been dead at join.
+    pub fn clock_covers_connection(&self, ticks: u64) -> bool {
+        !self.alive() || self.input_units() >= u128::from(NATIVE_STEP) * u128::from(ticks)
+    }
+
+    /// A known spawn gives an exact origin, including its first step.
+    pub fn valid_since_spawn(&self, ticks: u64) -> bool {
+        self.valid_at(ticks) && self.advanced_from(0, ticks)
+    }
+
+    /// Check two observations from one life. A checkpoint may predate
+    /// this connection, so count only steps between the two pictures.
+    pub fn continues_clock(&self, before: &Self, ticks: u64) -> bool {
+        if before.alive() {
+            self.advanced_from(before.input_units(), ticks)
+        } else {
+            self == before
+        }
+    }
+
     /// Number of completed input periods. Use relative deadlines so that the
     /// uneven spacing of input boundaries on the 60 Hz grid cannot add a step.
     pub fn input_frame(&self) -> u64 {
@@ -303,7 +343,7 @@ impl Life {
     /// The equip clock resets on death. Only ticks in this life may
     /// contribute to the draw deadline in a checkpoint.
     pub(crate) fn frames_ago(&self, elapsed_ticks: u64) -> Option<u64> {
-        let phase = u128::from(self.frame) * u128::from(INPUT_STEP) + u128::from(self.phase);
+        let phase = self.input_units();
         let at_draw = phase.checked_sub(u128::from(elapsed_ticks) * u128::from(NATIVE_STEP))?;
         u64::try_from(at_draw / u128::from(INPUT_STEP)).ok()
     }

@@ -232,6 +232,7 @@ pub struct Snapshot {
 pub struct BindingAck(pub u64, pub u8, pub Option<ItemId>, pub Option<Reject>);
 #[derive(Debug)]
 pub struct Events {
+    pub respawned: bool,
     pub binding: Option<BindingAck>,
     /// An unavailable or busy item ignores the request. A rejected edit
     /// leaves movement and other valid intentions for this tick intact.
@@ -814,6 +815,7 @@ impl Session {
             self.gestures.level_view(),
         );
         let events = Events {
+            respawned,
             look: [entry_yaw.unwrap_or(input.yaw), input.pitch.clamp(lo, hi)],
             pickup,
             ground_request,

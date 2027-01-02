@@ -17,6 +17,7 @@ use native_engine::{
 pub use panel::{PanelFeed, PanelHistory, PanelState};
 use std::{
     io,
+    num::NonZeroU64,
     sync::{Arc, Weak},
 };
 
@@ -64,10 +65,16 @@ pub struct SeatImage {
     shortcuts: Arc<History>,
     effects: Arc<super::feedback::Log>,
     doses: u64,
+    respawned_at: Option<NonZeroU64>,
     link: Link,
 }
 
 impl SeatImage {
+    /// Only meaningful within the same connection. No active link
+    /// is carried across a group restore.
+    pub fn respawned_at(&self) -> Option<NonZeroU64> {
+        self.respawned_at
+    }
     pub fn local(&self) -> &LocalSeat {
         &self.seat
     }
@@ -114,6 +121,7 @@ pub struct Mirror {
     accepted_flags: std::collections::BTreeSet<(u16, i16)>,
     storage: addresses::Storage,
     link: Link,
+    joined_at: u64,
     first_tick: u64,
     requests: u64,
     assembly: Option<Assembly>,
@@ -124,6 +132,7 @@ pub struct Mirror {
     shortcuts: Arc<History>,
     effects: Arc<super::feedback::Log>,
     doses: u64,
+    respawned_at: Option<NonZeroU64>,
 }
 
 impl Mirror {
@@ -146,6 +155,7 @@ impl Mirror {
             accepted_flags,
             link,
             requests: 0,
+            joined_at: c.joined_at.expect("confirmed link"),
             first_tick: c.host_tick().expect("confirmed link"),
             assembly: None,
             installed: None,
@@ -155,7 +165,11 @@ impl Mirror {
             shortcuts: Arc::default(),
             effects: Arc::default(),
             doses: 0,
+            respawned_at: None,
         })
+    }
+    pub(in crate::network) fn respawned_at(&self) -> Option<NonZeroU64> {
+        self.respawned_at
     }
     pub fn local(&self) -> Option<&LocalSeat> {
         self.local.as_deref()
@@ -168,6 +182,7 @@ impl Mirror {
             shortcuts: Arc::clone(&self.shortcuts),
             effects: Arc::clone(&self.effects),
             doses: self.doses,
+            respawned_at: self.respawned_at,
             link: self.link,
         })
     }
@@ -261,6 +276,7 @@ impl Mirror {
             return Err(invalid("state from a future tick"));
         }
         let applied = self.install(header.stamp, image)?;
+        c.respawned_at = self.respawned_at;
         c.observe_tick(header.host_tick);
         Ok(Progress::Installed(applied))
     }
@@ -274,6 +290,7 @@ impl Mirror {
         next: &LocalSeat,
         changed: &[super::VisibleItem],
         extra: u64,
+        spawn: Option<NonZeroU64>,
     ) -> io::Result<Option<Item>> {
         let before = old.actor();
         let after = next.actor();
@@ -318,11 +335,28 @@ impl Mirror {
         if !self.valid_rewards(old, next, changed, edits, missing) {
             return Err(invalid("inconsistent consumption reward"));
         }
-        if extra > edits
-            || !next.accepts_vision_since(old, extra)
-            || (edits == 1 && extra == 1 && !self.spent_vision_item(old, next, missing))
-        {
+        if extra > edits {
             return Err(invalid("impossible vision change"));
+        }
+        let single = if edits == 1 && extra == 1 {
+            Some(
+                self.spent_vision_item(old, next, missing)
+                    .ok_or_else(|| invalid("missing consumed vision item"))?,
+            )
+        } else {
+            None
+        };
+        let valid = match spawn {
+            Some(at) => next.life.vision_since_spawn(
+                Some(&old.life),
+                at.get() - old.tick - 1,
+                extra,
+                single,
+            ),
+            None => next.accepts_vision_since(old, extra, single),
+        };
+        if !valid {
+            return Err(invalid("inconsistent vision timer"));
         }
         if edits == 1
             && let Some(spent) = missing
@@ -341,24 +375,50 @@ impl Mirror {
 
     /// The one carried edit must remove a dose. A container, if any,
     /// is allocated under a new ID. A successful drop cannot be that use.
-    fn spent_vision_item(&self, old: &LocalSeat, next: &LocalSeat, missing: Option<Item>) -> bool {
+    fn spent_vision_item(
+        &self,
+        old: &LocalSeat,
+        next: &LocalSeat,
+        missing: Option<Item>,
+    ) -> Option<(u8, u32)> {
         use native_engine::inventory::actor::ItemAction;
         if old.ack != next.ack && next.ack.is_some_and(|a| a.2) {
+            return None;
+        }
+        match self.scenario.rules().get(missing?.kind)?.action? {
+            ItemAction::Consume { effect, ticks, .. } if effect.vision > 0 => {
+                Some((effect.vision, ticks))
+            }
+            _ => None,
+        }
+    }
+
+    fn accepts_life(&self, next: &LocalSeat, at: Option<NonZeroU64>) -> bool {
+        if at.is_some_and(|t| {
+            t.get() <= self.joined_at
+                || t.get() > next.tick
+                || !next.life.valid_since_spawn(next.tick - t.get() + 1)
+        }) {
             return false;
         }
-        let Some(spent) = missing else {
-            return false;
+        let Some(old) = self.local() else {
+            return at.is_some()
+                || next
+                    .life
+                    .clock_covers_connection(next.tick - self.joined_at);
         };
-        matches!(
-            self.scenario.rules().get(spent.kind).and_then(|r| r.action),
-            Some(ItemAction::Consume {effect, ..}) if effect.vision > 0
-        )
+        if self.respawned_at != at {
+            // A live seat needs at least one separate turn to die.
+            return at.is_some_and(|t| t.get() > old.tick + u64::from(old.life.alive()));
+        }
+        next.life.continues_clock(&old.life, next.tick - old.tick)
     }
 
     fn install(&mut self, stamp: Stamp, image: Image) -> io::Result<Applied> {
         let Image {
             base,
             personal,
+            respawned_at,
             doses,
             shortcuts,
             effects,
@@ -382,6 +442,9 @@ impl Mirror {
         let next = personal
             .install(&self.scenario)
             .map_err(|_| invalid("invalid personal state"))?;
+        if !self.accepts_life(&next, respawned_at) {
+            return Err(invalid("inconsistent respawn turn"));
+        }
         let doses = doses.map_or(0, std::num::NonZeroU64::get);
         let vision = next.life.vision();
         if doses > next.tick.saturating_add(1) || (doses == 0 && vision.remaining != 0) {
@@ -391,8 +454,18 @@ impl Mirror {
             let extra = doses
                 .checked_sub(self.doses)
                 .ok_or_else(|| invalid("decreasing dose count"))?;
-            self.check_continuity(old, &next, &changed, extra)?
+            let spawn = respawned_at.filter(|&t| Some(t) != self.respawned_at);
+            self.check_continuity(old, &next, &changed, extra, spawn)?
         } else {
+            let valid = match respawned_at {
+                Some(at) => next
+                    .life
+                    .vision_since_spawn(None, at.get() - 1, doses, None),
+                None => next.life.accepts_initial_vision(doses),
+            };
+            if !valid {
+                return Err(invalid("invalid vision at first image"));
+            }
             None
         };
         if !addresses::consistent(
@@ -440,6 +513,7 @@ impl Mirror {
             Arc::make_mut(&mut self.effects).install(add);
         }
         let tick = next.tick;
+        self.respawned_at = respawned_at;
         if let Some(ground) = replacement {
             self.delta = Some(Arc::new(GroundDelta {
                 base: Arc::downgrade(&self.ground),

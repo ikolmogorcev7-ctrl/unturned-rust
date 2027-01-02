@@ -31,7 +31,11 @@ pub struct Connection {
     contract: Contract,
     phase: Phase,
     host_tick: Option<u64>,
+    pub(super) joined_at: Option<u64>,
     mirror_claimed: bool,
+    // Move only after a complete image was installed. Receiving a part
+    // or a command receipt cannot make Enter target a different life.
+    pub(super) respawned_at: Option<NonZeroU64>,
     profile_motion: bool,
 }
 
@@ -72,7 +76,9 @@ impl Connection {
             contract,
             phase: Phase::Joining,
             host_tick: None,
+            joined_at: None,
             mirror_claimed: false,
+            respawned_at: None,
             profile_motion: false,
         })
     }
@@ -113,6 +119,11 @@ impl Connection {
         Some(Request::Play {
             link: self.link()?,
             tick,
+            respawned_at: if command.respawn {
+                self.respawned_at
+            } else {
+                None
+            },
             command,
         })
     }
@@ -175,6 +186,7 @@ impl Connection {
             ) if expected == link && usize::from(window) == crate::protocol::WINDOW => {
                 self.profile_motion = profile_motion;
                 self.phase = Phase::Joined(link);
+                self.joined_at = Some(tick);
                 self.host_tick = Some(tick);
                 Change::Joined { tick, window }
             }

@@ -214,4 +214,62 @@ fn an_in_flight_image_keeps_the_old_mapping_when_the_next_dose_completes() {
     assert!(!old.vision(&seq).controls.swap);
 }
 
+#[test]
+fn the_first_picture_before_any_respawn_must_account_for_connection_doses() {
+    let source = medicine(1);
+    let sim = Simulator::new(1).unwrap();
+    // An early join, then an active dose, its expiry, and a distinct
+    // use ending on the exact sample of that expiry. No earlier Pull.
+    for (end, renew, count, last, remaining, excess) in [
+        (0, false, 0, 0, 0, 1),
+        (2, false, 0, 0, 0, 1),
+        (4, false, 0, 0, 0, 1),
+        (29, false, 1, 6, 1, 8),
+        (92, false, 1, 19, 0, 8),
+        (92, true, 2, 19, 1, 21),
+    ] {
+        let mut r = room(&source, 240);
+        let mut peers = [0, 1].map(|seat| Peer::join(&mut r, &source, seat));
+        for tick in 1..=end {
+            for (seat, a) in peers.iter().enumerate() {
+                let mut cmd = input(&r, seat);
+                if tick == 1 {
+                    cmd.slot = Some(2);
+                }
+                if tick == 11 || (renew && tick == 76) {
+                    let p = cmd.presses.as_mut().unwrap();
+                    assert!(p.hand.is_some());
+                    p.primary = true;
+                    p.primary_released = true;
+                }
+                a.play(&mut r, cmd);
+            }
+            r.step(&sim).unwrap();
+        }
+        for a in &mut peers {
+            assert!(a.m.local().is_none());
+            let parts = a.parts(&mut r);
+            let image = unpack(&parts);
+            assert!(image.get("respawned_at").is_none());
+            assert_eq!(image["doses"].as_u64().unwrap_or(0), count);
+            let t = &image["personal"]["life"]["timers"];
+            assert_eq!(t["last_view"], last);
+            assert_eq!(t["vision"]["remaining"], remaining);
+            assert!(
+                !validation::accepts_copy(a, &parts, |data| data["doses"] = json!(excess)),
+                "accepted {excess} activations for seat {:?} at {end}",
+                a.id,
+            );
+            assert!(a.m.local().is_none());
+            assert_eq!(a.sync(&mut r).tick, end);
+        }
+        r.step(&sim).unwrap();
+        for a in &mut peers {
+            assert_eq!(a.sync(&mut r).tick, end + 1);
+        }
+        r.finish().unwrap();
+    }
+}
+
 mod continuity;
+mod death;

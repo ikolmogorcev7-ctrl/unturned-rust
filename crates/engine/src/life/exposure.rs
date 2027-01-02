@@ -161,13 +161,142 @@ impl Life {
         self.timers.vision
     }
 
+    /// Maximum number of connection doses before the last respawn.
+    /// Resetting the input clock can only discard a partial sample.
+    fn older_doses(before: Option<&Self>, ticks: u64) -> u64 {
+        let samples = |phase: u8| {
+            let time = u128::from(ticks) * u128::from(super::NATIVE_STEP) + u128::from(phase);
+            (time / u128::from(super::INPUT_STEP)) as u64
+        };
+        match before {
+            Some(life) if life.alive() => samples(life.phase),
+            // After a death the next life must start another use first.
+            Some(_) => samples(0).saturating_sub(1),
+            // No installed baseline. Confirm can already count one active
+            // dose. Count from world start in case Joined was lost.
+            None => 1 + samples(0),
+        }
+    }
+
+    /// First image, with no known respawn on this connection. The
+    /// host can count one already active effect at Confirm, then at
+    /// most one completion per input sample. Even an overdue saved
+    /// effect needs a whole period since its last update to expire.
+    pub fn accepts_initial_vision(&self, activations: u64) -> bool {
+        if activations == 0 {
+            return self.vision().remaining == 0;
+        }
+        let period = if self.vision().remaining == 0 {
+            VISION_PERIOD
+        } else {
+            0
+        };
+        self.timers
+            .last_view
+            .checked_sub(period)
+            .is_some_and(|last| activations - 1 <= last)
+    }
+
+    /// The caller has seen a new respawn marker. Exclude its own turn
+    /// from prior_ticks. Without a baseline count from world start.
+    /// Only an unambiguous single edit supplies
+    /// the item strength and duration in ticks.
+    pub fn vision_since_spawn(
+        &self,
+        before: Option<&Self>,
+        prior_ticks: u64,
+        activations: u64,
+        single: Option<(u8, u32)>,
+    ) -> bool {
+        let required = activations.saturating_sub(Self::older_doses(before, prior_ticks));
+        let v = self.vision();
+        if v.revision == 0 {
+            return required == 0 && v.remaining == 0 && self.timers.last_view == 0;
+        }
+        // Each dose emits a notification and may expire once. One expiry
+        // is mandatory if the effect already ended. A use can first finish
+        // on sample two. The last expiry takes at least one full period.
+        let events = u128::from(v.revision) + u128::from(v.remaining != 0);
+        let last = self.timers.last_view;
+        let cooldown = if v.remaining == 0 { VISION_PERIOD } else { 0 };
+        let available = last.saturating_sub(1 + cooldown).min(activations);
+        if required > available
+            || events < 1 + u128::from(required.max(1))
+            || events > 2 * u128::from(available)
+            || !self.vision_after_dose(2)
+        {
+            return false;
+        }
+        // A later click is possible. Only bound how many reductions
+        // fit between the first possible completion and the saved timer.
+        single.is_none_or(|(strength, ticks)| {
+            strength.checked_sub(v.remaining).is_some_and(|steps| {
+                last >= 1 + Self::use_frames(ticks) + u64::from(steps) * VISION_PERIOD
+            })
+        })
+    }
+
+    fn may_have_skipped_exposure(&self) -> bool {
+        !self.alive() && self.frame != 0 && self.phase < super::NATIVE_STEP
+    }
+
+    /// The dose rewrites the timer, even if a stronger one is still active.
+    /// Do not impose this age bound on an arbitrary restored checkpoint.
+    pub(crate) fn vision_after_dose(&self, earliest: u64) -> bool {
+        let last = self.timers.last_view;
+        if last < earliest || last > self.frame {
+            return false;
+        }
+        if self.vision().remaining == 0 {
+            return last - earliest >= VISION_PERIOD;
+        }
+        let age = self.frame - last;
+        age < VISION_PERIOD || (age == VISION_PERIOD && self.may_have_skipped_exposure())
+    }
+
+    /// A single identified item was used at an unknown input frame.
+    /// The observed timer need not equal its strength: a weaker dose
+    /// resets the countdown while preserving a stronger previous effect.
+    pub(crate) fn matches_one_dose(&self, before: &Self, amount: u8, earliest: u64) -> bool {
+        if !self.vision_after_dose(earliest) {
+            return false;
+        }
+        let last = self.timers.last_view;
+        // Test the latest compatible use. If the old effect was stronger,
+        // shifting the renewal forward by a whole period also reduces that
+        // old amount by one. This leaves the same timer and revision until
+        // the old amount reaches max(amount, remaining).
+        let reductions = amount.saturating_sub(self.vision().remaining);
+        let Some(at) = last.checked_sub(u64::from(reductions) * VISION_PERIOD) else {
+            return false;
+        };
+        if at < earliest {
+            return false;
+        }
+        let mut timers = before.timers.clone();
+        timers.elapsed_vision(before.frame, at);
+        timers.dose_vision(at, amount);
+        timers.elapsed_vision(at, last);
+        self.timers.vision == timers.vision && self.timers.last_view == timers.last_view
+    }
+
     /// One uninterrupted life, no intervening doses. A known dose at
     /// the very end follows the countdown and consumes no random draws here.
     pub(crate) fn matches_vision_after(&self, before: &Self, amount: u8) -> bool {
-        let mut timers = before.timers.clone();
-        timers.elapsed_vision(before.frame, self.frame);
-        timers.dose_vision(self.frame, amount);
-        self.timers.vision == timers.vision && self.timers.last_view == timers.last_view
+        let matches = |through| {
+            let mut timers = before.timers.clone();
+            timers.elapsed_vision(before.frame, through);
+            timers.dose_vision(through, amount);
+            self.timers.vision == timers.vision && self.timers.last_view == timers.last_view
+        };
+        // Infection can end the final input frame before advance_exposure.
+        // Fall damage comes later. Between input frames the last countdown
+        // has already finished, and a new dose also proves it finished.
+        matches(self.frame)
+            || (amount == 0
+                && self.frame > before.frame
+                && self.may_have_skipped_exposure()
+                && matches(self.frame - 1))
     }
 
     // Owner-side effects occur before the server-side use request. A dose

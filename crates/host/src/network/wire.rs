@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use sha2::{Digest, Sha256};
 use std::{io, num::NonZeroU64};
 
-pub const VERSION: u16 = 4;
+pub const VERSION: u16 = 5;
 
 pub(super) fn fresh_number() -> io::Result<NonZeroU64> {
     let mut bytes = [0u8; 8];
@@ -40,7 +40,7 @@ impl Contract {
             tick_hz: native_engine::FIXED_HZ,
             camera: 2,
             buttons: 2,
-            state: 8,
+            state: 9,
             rules,
             regions,
         }
@@ -92,6 +92,10 @@ pub enum Request {
     Play {
         link: Link,
         tick: u64,
+        /// Only for Enter. No respawn yet on this link is also a
+        /// specific lifetime, distinct from every later respawn.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        respawned_at: Option<NonZeroU64>,
         command: Command,
     },
     Leave {

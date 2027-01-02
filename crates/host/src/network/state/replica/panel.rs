@@ -97,11 +97,7 @@ impl SeatImage {
         let reset = history.image().is_none_or(|old| {
             let next = self.local();
             let before = old.local();
-            if next.life.alive() {
-                !next.continues_live_input(before)
-            } else {
-                before.life.alive()
-            }
+            old.respawned_at() != self.respawned_at() || next.life.alive() != before.life.alive()
         });
         let mut fresh = NearbyGrid::default();
         let grid = if reset { &mut fresh } else { &mut history.grid };

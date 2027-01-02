@@ -54,7 +54,7 @@ impl<'a> State<'a> {
 /// Shared storage only. The diagnostic and negotiated protocols validate
 /// their own formats before inserting a command for an absolute tick.
 #[derive(Default)]
-pub(crate) struct Schedule([Option<(u64, Command)>; WINDOW]);
+pub(crate) struct Schedule<T = Command>([Option<(u64, T)>; WINDOW]);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Admission {
@@ -65,8 +65,8 @@ pub(crate) enum Admission {
     Early,
 }
 
-impl Schedule {
-    pub(crate) fn push(&mut self, now: u64, tick: u64, command: Command) -> Admission {
+impl<T: Copy + PartialEq> Schedule<T> {
+    pub(crate) fn push(&mut self, now: u64, tick: u64, command: T) -> Admission {
         if tick <= now {
             return Admission::Late;
         }
@@ -86,12 +86,12 @@ impl Schedule {
         *slot = Some((tick, command));
         Admission::Stored
     }
-    pub(crate) fn at(&self, tick: u64) -> Option<Command> {
+    pub(crate) fn at(&self, tick: u64) -> Option<T> {
         self.0[tick as usize % WINDOW]
             .filter(|(t, _)| *t == tick)
             .map(|(_, cmd)| cmd)
     }
-    pub(crate) fn take(&mut self, tick: u64) -> Option<Command> {
+    pub(crate) fn take(&mut self, tick: u64) -> Option<T> {
         let cmd = self.at(tick)?;
         self.0[tick as usize % WINDOW] = None;
         Some(cmd)

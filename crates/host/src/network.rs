@@ -39,7 +39,7 @@ struct Seat {
     joined: Option<Link>,
     /// Host clock, deliberately independent of the order of future ticks.
     last_progress: u64,
-    queue: Schedule,
+    queue: Schedule<(Command, Option<NonZeroU64>)>,
     publisher: state::Publisher,
     /// Only during the initial download. Neither an established
     /// gameplay command stream nor a held button can be kept alive by pulls.
@@ -65,11 +65,19 @@ impl Seat {
         *self = Self::new(self.player);
         Ok(())
     }
-    fn command(&mut self, now: u64, tick: u64, command: Command) -> Receipt {
-        if !command.valid_explicit() {
+    fn command(
+        &mut self,
+        now: u64,
+        tick: u64,
+        command: Command,
+        respawned_at: Option<NonZeroU64>,
+    ) -> Receipt {
+        if !command.valid_explicit()
+            || respawned_at.is_some_and(|t| !command.respawn || t.get() > now)
+        {
             return Receipt::Invalid;
         }
-        match self.queue.push(now, tick, command) {
+        match self.queue.push(now, tick, (command, respawned_at)) {
             Admission::Stored => {
                 self.loading = None;
                 self.last_progress = now;
@@ -238,6 +246,7 @@ impl Room {
             Request::Play {
                 link,
                 tick,
+                respawned_at,
                 command,
             } => {
                 if seat.joined != Some(link) {
@@ -247,7 +256,7 @@ impl Room {
                     link,
                     tick,
                     host_tick: now,
-                    result: seat.command(now, tick, command),
+                    result: seat.command(now, tick, command, respawned_at),
                 }
             }
             Request::Leave { link } => {
@@ -269,7 +278,13 @@ impl Room {
         let mut batch = [Command::default(); MAX_PLAYERS];
         for (i, s) in self.seats.iter_mut().enumerate() {
             batch[i] = if s.joined.is_some() {
-                game.connected_input(i, s.queue.at(tick))
+                // A normal receipt only reserves a turn. In the meantime
+                // the same player may already have respawned and died
+                // again. Consume that earlier Enter as a gap.
+                let current = s.queue.at(tick).and_then(|(cmd, at)| {
+                    (!cmd.respawn || at == s.publisher.respawned_at).then_some(cmd)
+                });
+                game.connected_input(i, current)
             } else {
                 game.missing_input(i, MissingInput::Disconnected)
             }

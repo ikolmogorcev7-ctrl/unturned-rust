@@ -53,12 +53,16 @@ impl Play {
         self.poll_at(now, now);
     }
     fn poll_at(&mut self, after_receive: u64, taking_input: u64) {
+        self.poll_filtered(after_receive, taking_input, true);
+    }
+    fn poll_filtered(&mut self, after_receive: u64, taking_input: u64, request_state: bool) {
         let now = self.shared.input.plan_at(after_receive);
         let mut packets = Vec::new();
+        let at = self.peer.mirror().and_then(|m| m.respawned_at());
         self.peer
             .dispatch(
                 now,
-                |_, view| self.shared.next(now, taking_input, view),
+                |_, view| self.shared.next(now, taking_input, view, at),
                 |b| {
                     packets.push(b.to_vec());
                     Ok(())
@@ -66,7 +70,13 @@ impl Play {
             )
             .unwrap();
         for packet in packets {
-            if let Some(Request::Play { tick, command, .. }) = Request::decode(&packet) {
+            let request = Request::decode(&packet);
+            // Drop entire pulls before the host starts a frozen transfer.
+            // Keep the command clock and acknowledgements running.
+            if !request_state && request.is_none() {
+                continue;
+            }
+            if let Some(Request::Play { tick, command, .. }) = request {
                 assert!(command.valid_explicit());
                 self.sent.push((tick, command));
                 if Some(tick) == self.skip {

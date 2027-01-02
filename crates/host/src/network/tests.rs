@@ -33,6 +33,16 @@ fn start(n: u64) -> Room {
     let b = Binding::new(&rules()).unwrap();
     Room::new(b.start_in(&ids(), 2, None).unwrap(), n.try_into().unwrap()).unwrap()
 }
+// Both falls start in the same stance with the same deterministic input.
+// The frozen life clocks at the two landings can therefore match exactly.
+pub(super) fn high_spawn() -> Vec<u8> {
+    let mut profile: serde_json::Value = serde_json::from_slice(&rules()).unwrap();
+    profile["geometry"] = json!({"spawn":[0.,200.,0.],
+       "terrain":{"origin":[-32.,-32.],"spacing":1.,"dimensions":[65,65],"heights":vec![0.;65*65]},
+       "box_colliders":[],"triangle_colliders":[],"ladders":[]});
+    serde_json::to_vec(&profile).unwrap()
+}
+
 pub(super) fn neutral() -> Command {
     Command {
         presses: Some(Presses::default()),
@@ -177,6 +187,22 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
+                version: 4, // No lifetime on a queued Enter.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
+                state: 8, // Cannot distinguish two deaths across a skipped life.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
                 state: 7, // Layout and last request do not describe pickup history.
                 ..normal
             },
@@ -241,6 +267,7 @@ fn retries_are_idempotent_and_never_admit_gameplay_before_confirmation() {
         ..neutral()
     };
     let play = Request::Play {
+        respawned_at: None,
         link,
         tick: 1,
         command: first,
@@ -272,6 +299,7 @@ fn retries_are_idempotent_and_never_admit_gameplay_before_confirmation() {
                 &mut room,
                 id,
                 Request::Play {
+                    respawned_at: None,
                     link,
                     tick: 4,
                     command
@@ -335,6 +363,7 @@ fn timeouts_use_host_arrival_time_even_for_reordered_ticks_and_duplicate_replies
             Request::Confirm { link: initial },
             Request::Leave { link: initial },
             Request::Play {
+                respawned_at: None,
                 link: initial,
                 tick: 6,
                 command: later,
