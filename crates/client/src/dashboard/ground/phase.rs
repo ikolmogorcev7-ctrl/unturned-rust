@@ -128,9 +128,13 @@ impl Panel {
                 updates: Some(&mut g.updates),
             };
             let hands = self.actor.hands(&g.waters, self.mode == Mode::Closed);
+            let tick = input.tick;
             let done =
                 Session::advance_player(input, player, life, gestures, Some(hands), Some(ground))
                     .map_err(|why| format!("Item step: {why:?}"))?;
+            if matches!(g.updates.first(), Some(BodyUpdate::Reset)) {
+                g.releases_from.get_or_insert(tick);
+            }
             if !g.updates.is_empty() {
                 g.eyes = None;
             }

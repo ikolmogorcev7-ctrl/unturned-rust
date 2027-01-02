@@ -655,3 +655,268 @@ fn moving_the_handle_back_and_forth_keeps_headers_and_cells_at_their_absolute_of
         assert_eq!(p.state.revision(), 0);
     }
 }
+
+#[test]
+fn resizing_a_single_column_round_trip_preserves_the_grab_row_at_a_seam() {
+    for (width, times) in [(888, 1), (888, 3), (849, 3), (818, 3), (870, 3), (889, 3)] {
+        for (y, row) in [(100., 0), (99.99999, 1), (100.00001, 0)] {
+            let mut p = inventory([1280, 720], 1., at(2, [0, 0]));
+            scroll(&mut p, [465., 100.], 100.);
+            for _ in 0..times {
+                p.resize([width, 720], 1.);
+                assert!(!p.layout.split);
+                p.resize([1280, 720], 1.);
+            }
+            click(&mut p, 465., y);
+            let grab = p.drag.unwrap().grab;
+            let goal = at(2, [2, row]);
+            p.cursor = Some([565., 125.]);
+            let choice = p.target();
+            click(&mut p, 565., 125.);
+            assert_eq!(
+                p.state.item(MILK).unwrap().place,
+                Some(goal),
+                "width {width}, y {y}, grab {grab:?}, scroll {:?}",
+                p.layout.scroll
+            );
+            assert_eq!(choice, Some((goal, Ok(Action::Move(MILK, goal)))));
+            assert_eq!(p.layout.scroll[0], 100.);
+            placed_once(&mut p, 462);
+        }
+    }
+}
+
+fn from_slot(size: [u32; 2], scale: f32, page: u8, id: DefinitionId, footprint: Size) -> Panel {
+    let slot = if id == 363 { "primary" } else { "secondary" };
+    let profile:Profile=serde_json::from_value(serde_json::json!({
+        "schema":1,"font_sha256":"test",
+        "hands":{"page":2,"size":[5,3]},"nearby":{"page":8,"size":[8,3]},
+        "catalog":[{"name":"Weapon","icon":"metal","definition":{"id":id,"size":footprint,"slot":slot}}],
+        "items":[{"id":1,"kind":id,"place":{"page":page,"cell":[0,0]}}]
+    })).unwrap();
+    let (state, catalog) = profile.build().unwrap();
+    let mut p = Panel::new(state, catalog);
+    p.layout = Layout::new(size, scale, &p.state);
+    p.set_mode(Mode::Inventory);
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(1), true);
+    assert_eq!(p.layout.scale, scale);
+    p
+}
+
+// Zweihander.dat (1503) is a secondary with a 1 x 4 footprint.
+// Use its dimensions without requiring the weapon or its art at runtime.
+#[test]
+fn a_scaled_weapon_slot_keeps_the_grab_relative_to_the_full_item() {
+    let mut failures = Vec::new();
+    for scale in [1., 1.25, 1.5] {
+        for (page, center) in [(0, 145.), (1, 355.)] {
+            for turn in [1, 3] {
+                for y in 551..699 {
+                    let mut p = from_slot(
+                        [(1920. * scale) as u32, (720. * scale) as u32],
+                        scale,
+                        page,
+                        1503,
+                        [1, 4],
+                    );
+                    click_before_tick(&mut p, center * scale, y as f32 * scale);
+                    let grab = p.drag.unwrap().grab;
+                    for _ in 0..turn {
+                        p.key(KeyR, None, false);
+                    }
+                    click(&mut p, 565. * scale, 175. * scale);
+                    // The click in column two lands at X=0 for a grab in
+                    // the right half, and X=1 in the left half, after
+                    // clamping to five columns. Turn three reverses this.
+                    let x = u32::from(if turn == 1 { y > 625 } else { y < 625 });
+                    let want = Place {
+                        page: 2,
+                        cell: [x, 0],
+                        turn,
+                    };
+                    let got = p.state.item(1).unwrap().place.unwrap();
+                    assert!(p.drag.is_none());
+                    assert_eq!(p.state.gameplay_revision(), 1);
+                    assert_eq!(p.sounds.events.len(), usize::from(turn) + 2);
+                    assert!(
+                        p.sounds
+                            .events
+                            .iter()
+                            .all(|e| e.kind == 1503 && e.cue == Cue::Inventory)
+                    );
+                    let normalized = (y as f32 - 550.) * 4. / 150.;
+                    if grab[0] != 0.5 || (grab[1] - normalized).abs() > 1e-6 || got != want {
+                        failures.push((scale, page, turn, y, grab, got.cell[0], x));
+                    }
+                }
+            }
+        }
+    }
+    let wrong: Vec<_> = failures.iter().filter(|v| v.5 != v.6).collect();
+    for turn in [1, 3] {
+        let rows: Vec<_> = wrong
+            .iter()
+            .filter(|v| v.0 == 1. && v.1 == 1 && v.2 == turn)
+            .map(|v| v.3)
+            .collect();
+        eprintln!(
+            "turn {turn} changed rows {} {:?}..{:?}",
+            rows.len(),
+            rows.first(),
+            rows.last()
+        );
+    }
+    assert!(
+        failures.is_empty(),
+        "{} wrong offsets, {} wrong destinations, e.g. {:?}",
+        failures.len(),
+        wrong.len(),
+        wrong.iter().find(|f| f.3 == 640)
+    );
+}
+
+// 50 * 1.2 is not exactly 60 in f32. Preserve the exact slot centre
+// and distinguish the representable pointer samples on either side.
+#[test]
+fn the_middle_of_a_slot_is_exact_at_fractional_scale() {
+    let mut wrong = Vec::new();
+    for (page, id, span, turn, x) in [
+        (0, 363, [4, 2], 0, 174.0f32),
+        (1, 97, [2, 2], 0, 426.),
+        (1, 1503, [1, 4], 3, 426.),
+    ] {
+        let y = 966.0f32;
+        for cx in [x.next_down(), x, x.next_up()] {
+            for cy in [y.next_down(), y, y.next_up()] {
+                let mut p = from_slot([1920, 1080], 1.2, page, id, span);
+                click_before_tick(&mut p, cx, cy);
+                let grab = p.drag.unwrap().grab;
+                for _ in 0..turn {
+                    p.key(KeyR, None, false);
+                }
+                click(&mut p, 678., 270.);
+                assert!(p.drag.is_none());
+                assert_eq!(p.state.gameplay_revision(), 1);
+                let pos = p.state.item(1).unwrap().place.unwrap();
+                assert_eq!((pos.page, pos.turn), (2, turn));
+                let want = if turn == 3 {
+                    [u32::from(cy < y), 1]
+                } else {
+                    [2 - span[0] / 2 + u32::from(cx < x), u32::from(cy < y)]
+                };
+                if pos.cell != want || (cx == x && cy == y && grab != span.map(|s| s as f32 * 0.5))
+                {
+                    wrong.push((id, [cx, cy], grab, pos.cell, want));
+                }
+            }
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:?}");
+}
+
+#[test]
+fn a_stationary_pointer_straddling_a_cell_boundary_does_not_move_the_item() {
+    for (scale, x, y, u, v) in [
+        (1.1, 539_f32, 193., 620., 506_f32),
+        (1.4, 686_f32, 245., 791., 644_f32),
+    ] {
+        let hands = Place {
+            turn: 1,
+            ..at(2, [0, 0])
+        };
+        let pack = at(3, [2, 0]);
+        for (source, axis, point) in [(hands, 0, [x, y]), (pack, 1, [u, v])] {
+            let seam = point[axis];
+            for (coordinate, side) in [(seam.next_down(), 0.), (seam, 1.), (seam.next_up(), 1.)] {
+                let mut p = inventory([1920, 1080], scale, source);
+                let mut cursor = point;
+                cursor[axis] = coordinate;
+                let [x, y] = cursor;
+                let before = p.state.clone();
+                click_before_tick(&mut p, x, y);
+                let d = p.drag.unwrap();
+                assert_eq!((d.id, d.turn), (MILK, source.turn));
+                assert_eq!(d.grab[axis].trunc(), side, "{source:?} at {cursor:?}");
+                click_before_tick(&mut p, x, y);
+                assert!(p.pending_item.is_none());
+                p.test_tick();
+                assert!(p.drag.is_none() && p.notice.is_none());
+                assert_eq!(p.state, before);
+                assert_eq!(
+                    p.sounds.events,
+                    [ItemEvent {
+                        kind: 462,
+                        cue: Cue::Inventory
+                    }; 2]
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_full_rotation_returns_to_the_first_grab_even_on_a_fractional_pixel() {
+    let edge = 240_f32;
+    let mut failures = Vec::new();
+    for (y, row) in [(edge.next_down(), 1), (edge, 1), (edge.next_up(), 0)] {
+        for turns in [0, 4, 8] {
+            let mut p = inventory([1920, 1080], 1.2, at(2, [0, 0]));
+            click_before_tick(&mut p, 558., y);
+            let start = p.drag.unwrap().grab;
+            for _ in 0..turns {
+                p.key(KeyR, None, false);
+                p.key(KeyR, None, true);
+            }
+            let d = p.drag.unwrap();
+            assert_eq!(d.turn, 0);
+            click(&mut p, 678., 270.);
+            let end = p.state.item(MILK).unwrap().place.unwrap();
+            if end != at(2, [2, row]) || d.grab != start {
+                failures.push((y, turns, start, d.grab, end.cell, row));
+            }
+            assert!(p.drag.is_none() && p.notice.is_none());
+            assert_eq!(p.state.gameplay_revision(), 1);
+            assert_eq!(p.sounds.events.len(), turns + 2);
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+fn returning_to_the_identical_cell_does_not_queue_an_edit() {
+    for turn in 0..4 {
+        let start = Place {
+            turn,
+            ..at(2, [0, 0])
+        };
+        let mut p = inventory([1920, 1080], 1., start);
+        let before = p.state.clone();
+        click_before_tick(&mut p, 465., 175.);
+        click_before_tick(&mut p, 465., 175.);
+        assert!(p.drag.is_none() && p.notice.is_none());
+        assert_eq!(p.state, before);
+        assert!(p.pending_item.is_none());
+        assert_eq!(
+            p.sounds.events,
+            [ItemEvent {
+                kind: 462,
+                cue: Cue::Inventory
+            }; 2]
+        );
+        // A rotation at that same origin is an actual request.
+        click_before_tick(&mut p, 465., 175.);
+        p.key(KeyR, None, false);
+        click_before_tick(&mut p, 465., 175.);
+        assert!(p.pending_item.is_some());
+        p.test_tick();
+        assert_eq!(
+            p.state.item(MILK).unwrap().place,
+            Some(Place {
+                turn: (turn + 1) % 4,
+                ..start
+            })
+        );
+        assert_eq!(p.state.gameplay_revision(), 1);
+    }
+}

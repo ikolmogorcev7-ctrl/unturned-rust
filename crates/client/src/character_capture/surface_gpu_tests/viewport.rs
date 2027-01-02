@@ -5,54 +5,13 @@ use super::*;
 const SIZE: [u32; 2] = [1024, 576];
 
 fn capture(dir: &Path, backend: &str) {
-    let (mut events, mut window, mut renderer) = renderer_at(backend, SIZE);
-    assert_eq!(renderer.dimensions(), SIZE);
-    let plan = CharacterPlan::new(
-        GENERATION,
-        &[CharacterMeshInput {
-            vertex_count: QUAD.len(),
-            indices: &INDICES,
-            tint: TINT,
-        }],
-    )
-    .unwrap();
-    let handle = renderer.install_character(Arc::new(plan)).unwrap();
-    // Move the scene quad out of view. These translucent controls need
-    // the same clear colour behind the full rectangle and its visible rows.
-    let offscreen = QUAD.map(|[x, y, z]| [x - 6., y, z]);
-    let positions = [offscreen.as_slice()];
-    let mut n = 0;
-    crate::dashboard::icon_probe::viewport::sweep(&mut renderer, |r, tag| {
-        events.pump_app_events(Some(Duration::ZERO), &mut window);
-        n += 1;
-        let frame = handle.frame(n, &positions, &[Affine::IDENTITY]).unwrap();
-        let path = dir.join(format!("{tag}.png"));
-        let outcome = r
-            .draw_with_character(None, EYE, Vec3::ZERO, Some(&path), &frame)
-            .unwrap();
-        assert!(outcome.presented && !outcome.needs_recreate);
-        r.finish_character().unwrap();
+    dashboard_frames::capture(dir, backend, SIZE, 29, |r, frame| {
+        crate::dashboard::icon_probe::viewport::sweep(r, |r, tag| frame(r, Some(&tag)));
     });
-    assert_eq!(n, 29);
-    renderer.remove_character().unwrap();
-    drop(renderer);
-    drop(window);
-    drop(events);
-    assert_eq!(validation(), [0; 3]);
 }
 
 fn read_pixels(dir: &Path, tag: &str) -> Vec<u8> {
-    let file = File::open(dir.join(format!("{tag}.png"))).unwrap();
-    let mut reader = png::Decoder::new(std::io::BufReader::new(file))
-        .read_info()
-        .unwrap();
-    let mut pixels = vec![0; SIZE[0] as usize * SIZE[1] as usize * 4];
-    let frame = reader.next_frame(&mut pixels).unwrap();
-    assert_eq!([frame.width, frame.height], SIZE);
-    assert_eq!(frame.buffer_size(), pixels.len());
-    assert_eq!(frame.color_type, png::ColorType::Rgba);
-    reader.finish().unwrap();
-    pixels
+    dashboard_frames::pixels(dir, tag, SIZE)
 }
 
 fn changed(a: &[u8], b: &[u8], x: usize, y: usize, w: usize, h: usize) -> usize {

@@ -1,6 +1,7 @@
 //! GPU-029. One live Renderer, one immutable mesh plan, three installations.
 //! Only the ignored test opens a window. Its supervisor keeps the GPU lock
 //! bounded even if a driver stalls during presentation or teardown.
+mod dashboard_frames;
 mod equipped;
 mod ground_steam;
 mod icons;
@@ -12,6 +13,7 @@ mod selection;
 mod steam;
 mod switching;
 mod viewport;
+mod visits;
 
 use crate::renderer::{
     CharacterHandle, CharacterMeshInput, CharacterPlan, CharacterSurfaceInput, Renderer,

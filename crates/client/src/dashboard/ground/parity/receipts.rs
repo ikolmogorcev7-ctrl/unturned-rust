@@ -39,10 +39,16 @@ struct Trial {
     seat: usize,
     feed: PanelFeed,
     observer: PanelFeed,
+    omit_next_view: bool,
 }
 
 impl Trial {
     fn new(seat: usize) -> Self {
+        Self::with_ids(seat, 1, 2)
+    }
+
+    fn with_ids(seat: usize, bag_id: ItemId, loose_id: ItemId) -> Self {
+        let (bx, lx) = if bag_id < loose_id { (0, 2) } else { (1, 0) };
         // No carried templates to renumber for the guest. Map spawns would
         // advance only one personal revision before the first release.
         let profile = json!({
@@ -55,8 +61,8 @@ impl Trial {
             ],
             "loot_seed":7,"spawns":[],"shortcuts":[null,null,null,null,null,null,null,null],
             "items":[
-                {"id":1,"kind":23,"quality":83,"fill_percent":91,"place":{"page":8,"cell":[0,0]}},
-                {"id":2,"kind":22,"quality":67,"fill_percent":43,"place":{"page":8,"cell":[2,0]}},
+                {"id":bag_id,"kind":23,"quality":83,"fill_percent":91,"place":{"page":8,"cell":[bx,0]}},
+                {"id":loose_id,"kind":22,"quality":67,"fill_percent":43,"place":{"page":8,"cell":[lx,0]}},
                 {"id":3,"kind":22,"quality":54,"fill_percent":26,"place":{"page":8,"cell":[3,0]}}
             ]
         });
@@ -78,9 +84,11 @@ impl Trial {
             .unwrap();
         panel.set_mode(Mode::Inventory);
         show_nearby(&mut panel);
-        for (id, kind, quality, fill, x) in
-            [(1, 23, 83, 91, 0), (2, 22, 67, 43, 2), (3, 22, 54, 26, 3)]
-        {
+        for (id, kind, quality, fill, x) in [
+            (bag_id, 23, 83, 91, bx),
+            (loose_id, 22, 67, 43, lx),
+            (3, 22, 54, 26, 3),
+        ] {
             let item = panel.state.item(id).unwrap();
             assert_eq!(
                 (item.kind, item.quality, item.fill_percent, item.place),
@@ -99,6 +107,7 @@ impl Trial {
             seat,
             feed: PanelFeed::default(),
             observer: PanelFeed::default(),
+            omit_next_view: false,
         };
         trial.present(&[], places(&trial.panel.state));
         trial.observe();
@@ -228,7 +237,9 @@ impl Trial {
             hands.equipment,
         )
         .unwrap();
-        show_nearby(p);
+        if !std::mem::take(&mut self.omit_next_view) {
+            show_nearby(p);
+        }
         assert_eq!(p.state.gameplay_revision(), tick);
         assert!(!p.pickup_gesture && p.mode == Mode::Inventory);
         let cues = std::mem::take(&mut p.sounds.events);
@@ -352,17 +363,79 @@ fn nearby(xs: [u32; 3]) -> [Option<Place>; 3] {
     xs.map(|x| Some(cell(8, x, 0)))
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum BagSpace {
+    Blocked,
+    Free,
+    FreeAfterReopen,
+}
+
+fn reopen(t: &mut Trial, expected: [Option<Place>; 3]) {
+    use winit::keyboard::KeyCode::Tab;
+    let image = t.feed.image().unwrap().clone();
+    let tick = image.local().tick;
+    let p = &mut t.panel;
+    p.key(Tab, None, false);
+    assert_eq!(p.mode, Mode::Closed);
+    show_nearby(p);
+    let hidden = t.feed.present(&image, None, |_, _| true).unwrap();
+    assert!(
+        hidden
+            .actor
+            .state
+            .items()
+            .iter()
+            .all(|i| i.place.is_none_or(|place| place.page != 8))
+    );
+    assert_eq!(
+        (hidden.notices().len(), hidden.missed(), hidden.suppressed()),
+        (0, 0, 0)
+    );
+    assert!(p.open_key(Tab));
+    show_nearby(p);
+    assert_eq!(p.mode, Mode::Inventory);
+    assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
+    assert_eq!(places(&p.state), expected);
+    assert_eq!(p.state.gameplay_revision(), tick);
+    let shown = show(&mut t.feed, &image, &[]);
+    t.check_bodies(&image);
+    t.compare(&shown, expected);
+}
+
 fn spill_and_drop(seat: usize, blocked: bool, gap: Gap) -> Trial {
+    spill_views(
+        seat,
+        if blocked {
+            BagSpace::Blocked
+        } else {
+            BagSpace::Free
+        },
+        gap,
+        false,
+    )
+}
+
+fn spill_views(seat: usize, space: BagSpace, gap: Gap, omit_local: bool) -> Trial {
+    let blocked = space == BagSpace::Blocked;
+    let moved = space == BagSpace::FreeAfterReopen;
     let mut t = Trial::new(seat);
     t.take(1, PickupTarget::Nearby, None, None);
     let inside = cell(3, 0, 0);
     t.take(2, PickupTarget::Cell(inside), Some(inside), None);
+    if moved {
+        assert_eq!(
+            places(&t.panel.state),
+            [None, Some(inside), Some(cell(8, 3, 0))]
+        );
+        reopen(&mut t, [None, Some(inside), Some(cell(8, 0, 0))]);
+    }
     let occupied = cell(2, 1, 1);
     if blocked {
         t.take(3, PickupTarget::Cell(occupied), Some(occupied), None);
     }
     let removed = if blocked { 4 } else { 3 };
     assert_eq!(t.panel.state.item(2).unwrap().place, Some(inside));
+    t.omit_next_view = omit_local;
     assert!(t.edit(Action::Remove(1)).is_empty());
     assert_eq!(t.world.tick, removed);
     let silent = Notice {
@@ -378,23 +451,26 @@ fn spill_and_drop(seat: usize, blocked: bool, gap: Gap) -> Trial {
         assert!(t.panel.state.ground_item(id).is_some());
         assert_eq!(t.observer.image().unwrap().ground()[&id].appeared, removed);
     }
-    // The local removal places the contents first. A simultaneous
-    // arrival in NearbyGrid places the lower ID (the bag) first.
-    let mut local = nearby([1, 0, 3]);
-    let mut peer = nearby([0, 2, 3]);
+    // Already listed items stay put. Slot order for new visible items
+    // must not depend on the order in which the equipment was emptied.
+    let mut layout = nearby([0, 2, 3]);
     let (id, kind) = if blocked {
-        local[2] = Some(occupied);
-        peer[2] = Some(occupied);
+        layout[2] = Some(occupied);
         (3, 22)
     } else {
-        local[0] = Some(cell(2, 0, 0));
-        peer = local;
+        layout[0] = Some(cell(2, 0, 0));
+        layout[1] = Some(cell(8, u32::from(moved), 0));
+        if moved {
+            layout[2] = Some(cell(8, 0, 0));
+        }
         (1, 23)
     };
-    assert_eq!(places(&t.panel.state), local);
+    if !omit_local {
+        assert_eq!(places(&t.panel.state), layout);
+    }
     let mut expected = Vec::new();
     match gap {
-        Gap::None => t.present(&[silent], peer),
+        Gap::None => t.present(&[silent], layout),
         Gap::SkipDisplay => {
             let unseen = t.pair.receive(seat);
             t.check_bodies(&unseen);
@@ -430,12 +506,25 @@ fn spill_and_drop(seat: usize, blocked: bool, gap: Gap) -> Trial {
         tick: removed + 1,
         effect: Effect::Ground { id, result },
     });
-    // A continuous view must preserve every other address across Drop.
-    let index = (id - 1) as usize;
-    local[index] = Some(cell(8, if blocked { 3 } else { 1 }, 0));
-    peer[index] = local[index];
-    assert_eq!(places(&t.panel.state), local);
-    t.present(&expected, peer);
+    // If the player saw the contents fall first, the separate bag
+    // release must keep that place. A single display of both starts
+    // with the lower ID. Neither choice changes the two receipts.
+    let ordered = |together| {
+        nearby(match (space, together) {
+            (BagSpace::FreeAfterReopen, true) => [1, 3, 0],
+            (BagSpace::FreeAfterReopen, false) => [2, 1, 0],
+            (BagSpace::Free, false) => [1, 0, 3],
+            _ => [0, 2, 3],
+        })
+    };
+    let offline = ordered(omit_local);
+    let received = ordered(!matches!(gap, Gap::None));
+    assert_eq!(places(&t.panel.state), offline);
+    t.present(&expected, received);
+    let stable = t.panel.state.clone();
+    show_nearby(&mut t.panel);
+    assert_eq!(t.panel.state, stable);
+    assert!(t.panel.sounds.events.is_empty() && !t.panel.pickup_gesture);
     let ground = t.feed.image().unwrap().ground();
     assert_eq!(ground[&id].appeared, removed + 1);
     for &loose in spilled {
@@ -452,46 +541,35 @@ fn only_the_contents_fall_when_the_bag_fits_in_hands() {
 }
 
 #[test]
-fn counterexample_simultaneous_spill_orders_the_bag_and_contents_differently() {
+fn simultaneous_spill_orders_the_same_visible_batch_on_both_panels() {
     for seat in 0..2 {
         spill_and_drop(seat, true, Gap::None);
     }
 }
 
 #[test]
-fn counterexample_reopening_keeps_the_offline_spill_order_on_the_same_tick() {
-    use winit::keyboard::KeyCode::Tab;
+fn reopening_the_same_tick_packs_both_displays_without_replaying_the_spill() {
     for seat in 0..2 {
-        let mut t = spill_and_drop(seat, true, Gap::None);
-        let image = t.feed.image().unwrap().clone();
-        assert_eq!(image.local().tick, 5);
-        let p = &mut t.panel;
-        p.key(Tab, None, false);
-        assert_eq!(p.mode, Mode::Closed);
-        show_nearby(p);
-        let hidden = t.feed.present(&image, None, |_, _| true).unwrap();
-        assert!(hidden.actor.state.items().is_empty());
-        assert_eq!(
-            (hidden.notices().len(), hidden.missed(), hidden.suppressed()),
-            (0, 0, 0)
-        );
-        assert!(p.open_key(Tab));
-        show_nearby(p);
-        assert_eq!(p.mode, Mode::Inventory);
-        assert!(p.sounds.events.is_empty() && !p.pickup_gesture);
-        assert_eq!(places(&p.state), nearby([1, 0, 3]));
-        let shown = show(&mut t.feed, &image, &[]);
-        t.check_bodies(&image);
-        t.compare(&shown, nearby([0, 2, 3]));
-        let first = PanelFeed::default()
-            .present(&image, Some(eyes()), |_, _| true)
-            .unwrap();
-        assert!(first.reset);
-        assert_eq!(
-            (first.notices().len(), first.missed(), first.suppressed()),
-            (0, 0, 5)
-        );
-        t.compare(&first, nearby([0, 2, 3]));
+        for blocked in [true, false] {
+            let mut t = spill_and_drop(seat, blocked, Gap::None);
+            let image = t.feed.image().unwrap().clone();
+            let turns = if blocked { 5 } else { 4 };
+            assert_eq!(image.local().tick, turns);
+            assert_eq!(
+                places(&t.panel.state),
+                nearby(if blocked { [0, 2, 3] } else { [1, 0, 3] })
+            );
+            reopen(&mut t, nearby([0, 2, 3]));
+            let first = PanelFeed::default()
+                .present(&image, Some(eyes()), |_, _| true)
+                .unwrap();
+            assert!(first.reset);
+            assert_eq!(
+                (first.notices().len(), first.missed(), first.suppressed()),
+                (0, 0, turns)
+            );
+            t.compare(&first, nearby([0, 2, 3]));
+        }
     }
 }
 
@@ -500,6 +578,68 @@ fn skipping_a_frame_or_delivery_preserves_order_without_replaying_the_spill() {
     for seat in 0..2 {
         for gap in [Gap::SkipDisplay, Gap::SkipDelivery] {
             spill_and_drop(seat, true, gap);
+        }
+    }
+}
+
+#[test]
+fn the_lower_id_can_belong_to_the_contents_instead_of_the_bag() {
+    for seat in 0..2 {
+        let mut t = Trial::with_ids(seat, 2, 1);
+        t.take(2, PickupTarget::Nearby, None, None);
+        for (id, to) in [(1, cell(3, 0, 0)), (3, cell(2, 1, 1))] {
+            t.take(id, PickupTarget::Cell(to), Some(to), None);
+        }
+        assert!(t.edit(Action::Remove(2)).is_empty());
+        let positions = [
+            Some(cell(8, 0, 0)),
+            Some(cell(8, 1, 0)),
+            Some(cell(2, 1, 1)),
+        ];
+        assert_eq!(places(&t.panel.state), positions);
+        t.present(
+            &[Notice {
+                tick: 4,
+                effect: Effect::Changed {
+                    id: 2,
+                    wear: None,
+                    draw_requested: false,
+                },
+            }],
+            positions,
+        );
+        let before = t.panel.state.clone();
+        show_nearby(&mut t.panel);
+        assert_eq!(t.panel.state, before);
+        assert_eq!(t.panel.state.gameplay_revision(), 4);
+        assert!(t.panel.sounds.events.is_empty());
+    }
+}
+
+#[test]
+fn the_same_display_history_places_distinct_releases_together_or_on_separate_turns() {
+    for seat in 0..2 {
+        for gap in [Gap::None, Gap::SkipDisplay, Gap::SkipDelivery] {
+            for space in [BagSpace::Free, BagSpace::Blocked] {
+                for skip_local in [true, false] {
+                    spill_views(seat, space, gap, skip_local);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn an_existing_item_at_the_front_stays_there_until_the_next_visit() {
+    for seat in 0..2 {
+        for gap in [Gap::None, Gap::SkipDisplay, Gap::SkipDelivery] {
+            let together = !matches!(gap, Gap::None);
+            let mut t = spill_views(seat, BagSpace::FreeAfterReopen, gap, together);
+            assert_eq!(
+                places(&t.panel.state),
+                nearby(if together { [1, 3, 0] } else { [2, 1, 0] })
+            );
+            reopen(&mut t, nearby([0, 2, 3]));
         }
     }
 }

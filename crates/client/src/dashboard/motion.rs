@@ -40,6 +40,14 @@ fn step(value: &mut f32, visible: bool, dt: f32) -> bool {
 }
 
 impl Motion {
+    // Chat and death hide every slide immediately. Tab still reopens
+    // the same page (PlayerDashboardUI.close).
+    pub fn hide(&mut self) {
+        *self = Self {
+            selected: self.selected,
+            ..Self::default()
+        };
+    }
     pub fn restart_clock(&mut self, now: Instant) {
         self.last = Some(now);
     }
@@ -81,6 +89,12 @@ impl Motion {
 
 impl Panel {
     pub(super) fn select(&mut self, index: usize) {
+        self.switch_page(index, None);
+    }
+    pub(super) fn select_recipe(&mut self, product: DefinitionId) {
+        self.switch_page(1, Some(product));
+    }
+    fn switch_page(&mut self, index: usize, recipe: Option<DefinitionId>) {
         self.keep_new_screen();
         if index == self.motion.selected {
             self.set_mode(Mode::Closed);
@@ -92,11 +106,8 @@ impl Panel {
             self.rotating = false;
             self.scrolling = None;
             self.item_hint = None;
-            if index == 1 {
-                self.craft.reset();
-                self.refresh_recipes();
-            }
             self.motion.selected = index;
+            self.enter_page(recipe);
             self.motion.restart_clock(Instant::now());
             self.dirty = true;
         }

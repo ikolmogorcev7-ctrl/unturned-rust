@@ -414,3 +414,88 @@ fn repeated_quick_recipe_is_one_request_without_conflict() {
     assert_eq!(p.sounds.events.len(), 1);
     assert_eq!(p.state.revision(), 1);
 }
+
+#[test]
+fn the_applied_search_and_unsubmitted_text_survive_another_visit() {
+    for exit in [Tab, KeyY, KeyG, Enter, Escape] {
+        let mut p = open_craft(2);
+        click(&mut p, 130., 95.);
+        for (k, c) in [(KeyB, "b"), (KeyO, "o"), (KeyX, "x")] {
+            p.key(k, Some(c), false);
+        }
+        p.key(Enter, None, false);
+        click(&mut p, 130., 95.);
+        p.key(KeyY, Some("y"), false);
+        p.key(Tab, None, false);
+        assert_eq!((&*p.craft.query, &*p.craft.search), ("box", "boxy"));
+        assert!(!p.craft.editing);
+        if exit == KeyG {
+            p.key(KeyG, None, false);
+            p.key(KeyY, None, false);
+        } else {
+            p.key(Tab, None, false);
+            if matches!(exit, Enter | Escape) {
+                assert!(p.open_key(Enter));
+                p.key(exit, None, false);
+            }
+            assert_eq!(p.mode, Mode::Closed);
+            assert!(p.open_key(if exit == KeyY { KeyY } else { Tab }));
+        }
+        assert_eq!(p.motion.selected, 1);
+        assert!(!p.craft.editing);
+        assert_eq!(
+            (&*p.craft.query, &*p.craft.search),
+            ("box", "boxy"),
+            "{exit:?}"
+        );
+        assert_eq!(p.craft.rows().len(), 1);
+        assert!(p.pending_item.is_none());
+        assert_eq!(p.state.revision(), 0);
+    }
+}
+
+#[test]
+fn a_recipe_card_overrides_search_only_until_craft_is_closed() {
+    let mut p = make(2);
+    p.key(KeyY, None, false);
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(2), true);
+    click(&mut p, 130., 95.);
+    p.key(KeyZ, Some("zzz"), false);
+    p.key(Enter, None, false);
+    assert_eq!(p.craft.query, "zzz");
+    assert!(p.craft.rows().is_empty());
+    p.key(KeyG, None, false);
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(2), true);
+    p.cursor = Some([665., 275.]);
+    right_click(&mut p);
+    press_action(&mut p);
+    assert_eq!(p.motion.selected, 1);
+    assert_eq!(p.craft.rows().len(), 1);
+    assert_eq!(p.craft.rows()[0].recipe.product, 22);
+    assert_eq!(p.craft.query, "zzz");
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(2), true);
+    click(&mut p, 840., 160.);
+    assert_eq!(p.craft.selected, Some(22));
+    p.key(KeyG, None, false);
+    p.motion
+        .advance(Instant::now() + Duration::from_secs(2), true);
+    p.cursor = Some([665., 275.]);
+    right_click(&mut p);
+    press_action(&mut p);
+    assert_eq!(p.motion.selected, 1);
+    assert_eq!(p.craft.rows().len(), 1);
+    assert_eq!(p.craft.selected, Some(22));
+    p.key(Tab, None, false);
+    assert!(p.open_key(Tab));
+    assert_eq!(p.motion.selected, 1);
+    assert!(p.craft.rows().is_empty());
+    assert_eq!(p.craft.selected, None);
+    assert_eq!((&*p.craft.query, &*p.craft.search), ("zzz", "zzz"));
+    p.craft_click(crate::dashboard::craft::Button::Clear);
+    assert_eq!(p.craft.rows().len(), 1);
+    assert!(p.pending_item.is_none());
+    assert_eq!(p.state.revision(), 0);
+}

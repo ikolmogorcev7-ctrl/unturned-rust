@@ -75,12 +75,6 @@ pub(super) enum Button {
 }
 
 impl Craft {
-    pub fn reset(&mut self) {
-        self.clear_filters();
-        self.editing = false;
-        self.selected = None;
-        self.first = 0;
-    }
     fn clear_filters(&mut self) {
         self.card = None;
         self.query.clear();
@@ -122,14 +116,31 @@ impl Craft {
 }
 
 impl Panel {
+    // PlayerDashboardCraftingUI.close only removes the temporary
+    // blueprint override. Keep the text being edited distinct from the
+    // applied query and refresh visible rows on every new visit.
+    pub(super) fn enter_craft(&mut self, recipe: Option<DefinitionId>) {
+        self.craft.editing = false;
+        self.craft.card = recipe;
+        // A card shortcut sets the override before refreshing. A temporary
+        // empty search would otherwise forget a still-visible selection.
+        self.update_offers();
+        self.filter_recipes();
+    }
     pub(super) fn refresh_recipes(&mut self) {
+        if self.update_offers() && self.mode == Mode::Inventory && self.motion.selected == 1 {
+            self.filter_recipes();
+        }
+    }
+    fn update_offers(&mut self) -> bool {
         let rev = self.state.gameplay_revision();
         if self.craft.revision == Some(rev) {
-            return;
+            return false;
         }
         self.craft.revision = Some(rev);
         if !self.actor.has_recipes() {
-            return;
+            self.craft.offers.clear();
+            return true;
         }
         self.craft.offers = self.actor.offers();
         let catalog = &self.catalog;
@@ -140,7 +151,7 @@ impl Panel {
                 o.recipe.product,
             )
         });
-        self.filter_recipes();
+        true
     }
     fn filter_recipes(&mut self) {
         let c = &mut self.craft;
@@ -149,17 +160,24 @@ impl Panel {
         for &offer in &c.offers {
             let r = offer.recipe;
             let pref = c.preference(r.product);
-            if c.card.is_some_and(|id| id != r.product)
-                || (!c.show_ignored && pref == Preference::Ignored)
-                || (c.favorites && pref != Preference::Favorited)
+            if (!c.show_ignored && pref == Preference::Ignored)
                 || (c.hide_unavailable && !offer.ready())
-                || (c.categories != 0 && c.categories & (1 << category(r)) == 0)
                 || (needle.is_empty() && !c.favorites && !offer.relevant())
-                || (!needle.is_empty()
-                    && ![r.product, r.material]
-                        .iter()
-                        .any(|id| self.catalog[id].name.to_ascii_lowercase().contains(&needle)))
             {
+                continue;
+            }
+            let matches = match c.card {
+                Some(id) => id == r.product,
+                None => {
+                    (!c.favorites || pref == Preference::Favorited)
+                        && (c.categories == 0 || c.categories & (1 << category(r)) != 0)
+                        && (needle.is_empty()
+                            || [r.product, r.material].iter().any(|id| {
+                                self.catalog[id].name.to_ascii_lowercase().contains(&needle)
+                            }))
+                }
+            };
+            if !matches {
                 continue;
             }
             c.visible.push(offer);
@@ -180,9 +198,7 @@ impl Panel {
             self.queue_recipe(r);
             self.context = None;
         } else {
-            self.select(1);
-            self.craft.card = Some(r.product);
-            self.filter_recipes();
+            self.select_recipe(r.product);
         }
     }
     fn queue_recipe(&mut self, r: Recipe) {

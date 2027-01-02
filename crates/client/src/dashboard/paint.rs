@@ -480,7 +480,7 @@ impl Canvas<'_> {
             }
         }
         let visible_keys = p.visible_keys();
-        for item in p.state.items() {
+        for item in p.grid_items() {
             if let Some(place) = item.place
                 && let Some(r) = p.layout.item(*item, &p.catalog)
                 && visible(inset(r, -s))

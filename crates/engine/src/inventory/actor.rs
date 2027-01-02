@@ -122,6 +122,33 @@ impl Actor {
     ) -> Result<bool, Reject> {
         self.view.state.project_ids(visible, |_| {})
     }
+
+    /// Begin a new visit to Nearby. Never change the gameplay revision
+    /// or the positions of world bodies while filling the visible cells.
+    pub fn reopen_nearby(
+        &mut self,
+        visible: &std::collections::BTreeSet<ItemId>,
+    ) -> Result<bool, Reject> {
+        self.view
+            .state
+            .project_cells(visible, super::ground::Arrivals::Reopen, |_| {})
+    }
+
+    /// The caller records the first body update after the previous display.
+    /// This does not depend on presentation of sounds or rendering frames.
+    pub fn project_releases(
+        &mut self,
+        visible: &std::collections::BTreeSet<ItemId>,
+        world: &crate::ground::Dynamics,
+        since: u64,
+    ) -> Result<bool, Reject> {
+        self.view.state.project_cells(
+            visible,
+            super::ground::Arrivals::Released { world, since },
+            |_| {},
+        )
+    }
+
     pub fn place_map_item(
         &mut self,
         world: &mut crate::ground::Dynamics,

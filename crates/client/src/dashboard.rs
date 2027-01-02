@@ -274,7 +274,9 @@ struct Drag {
     origin: Place,
     revision: u64,
     turn: u8,
-    // Grab point in cell units, independent of resolution.
+    // Keep the initial point in cell units. A rotation may round a point
+    // just below an internal cell boundary onto that boundary.
+    initial_grab: [f32; 2],
     grab: [f32; 2],
 }
 #[derive(Default)]
@@ -357,6 +359,7 @@ struct Panel {
     actor: native_engine::simulation::InventoryPlayer,
     animated: std::collections::BTreeSet<DefinitionId>,
     ground: Option<ground::Ground>,
+    reopen_nearby: bool,
     sounds: sounds::Pending,
     pickup_gesture: bool,
     pending_item: Option<QueuedItem>,
@@ -414,6 +417,7 @@ impl Panel {
             motion: motion::Motion::default(),
             portrait: None,
             ground: None,
+            reopen_nearby: false,
             sounds: Default::default(),
             pickup_gesture: false,
             pending_item: None,
@@ -477,12 +481,46 @@ impl Panel {
         };
         self.next_height += (target - self.next_height) * t;
     }
+    fn resize(&mut self, size: [u32; 2], scale: f32) {
+        // Swapchain recreation also discards the uploaded overlay.
+        self.dirty = true;
+        let open = self.mode == Mode::Inventory && self.motion.selected == 0;
+        if !self
+            .layout
+            .resize(size, scale, &self.actor.state, open, self.reopen_nearby)
+        {
+            return;
+        }
+        self.pointer.clear();
+        self.rotating = false;
+        self.scrolling = None;
+        self.stop_drag();
+        self.context = None;
+    }
+    // PlayerDashboardInventoryUI checks addresses and resets Nearby on
+    // entering the inventory tab, including from another dashboard tab.
+    fn enter_page(&mut self, recipe: Option<DefinitionId>) {
+        match self.motion.selected {
+            0 => {
+                self.addresses.refresh(&self.actor, None);
+                self.reopen_nearby = self.ground.is_some();
+                if self.reopen_nearby {
+                    self.layout.start_nearby(&self.actor.state);
+                } else {
+                    self.layout.rebuild(&self.actor.state);
+                }
+            }
+            1 => self.enter_craft(recipe),
+            _ => {}
+        }
+    }
+
     fn set_mode(&mut self, mode: Mode) {
         self.keep_new_screen();
         self.craft.editing = false;
         if mode == Mode::Chat {
             self.chat.caret_origin = None;
-            self.motion = motion::Motion::default();
+            self.motion.hide();
         } else if mode == Mode::Inventory || self.mode == Mode::Inventory {
             self.motion.restart_clock(Instant::now());
         }
@@ -490,8 +528,7 @@ impl Panel {
         self.scrolling = None;
         self.pointer.clear();
         if mode == Mode::Inventory && self.mode != Mode::Inventory {
-            self.addresses.refresh(&self.actor, None);
-            self.layout.rebuild(&self.actor.state);
+            self.enter_page(None);
         }
         self.mode = mode;
         self.item_hint = None;
@@ -537,7 +574,7 @@ impl Panel {
                 {
                     self.sounds.queue(id, Cue::Wear);
                 }
-                self.layout.rebuild(&self.actor.state);
+                self.refresh_item_layout();
                 self.dismiss_message(MessageScope::Inventory);
                 let name = &self.catalog[&id].name;
                 if grant.dropped == 0 {
@@ -622,6 +659,15 @@ impl Panel {
             self.stop_drag();
         }
     }
+    fn refresh_item_layout(&mut self) {
+        if self.mode != Mode::Inventory || self.motion.selected != 0 {
+            self.layout.rebuild(&self.actor.state);
+        } else if self.reopen_nearby {
+            self.layout.start_nearby(&self.actor.state);
+        } else {
+            self.layout.refresh_open(&self.actor.state);
+        }
+    }
     fn present_edit(&mut self, revision: u64, event: ItemEvents) {
         let Some(result) = event.response.edit else {
             return;
@@ -647,11 +693,7 @@ impl Panel {
             }
             Err(other) => Some(reason(other)),
         };
-        if self.mode == Mode::Inventory {
-            self.layout.refresh_open(&self.actor.state);
-        } else {
-            self.layout.rebuild(&self.actor.state);
-        }
+        self.refresh_item_layout();
         self.dirty = true;
     }
     // PlayerUI.message uses real time and survives pointer motion or closing Tab.
@@ -791,14 +833,22 @@ impl Panel {
         self.dirty |= visible != self.hint_visible;
         self.hint_visible = visible;
     }
+    // Two dashboard transitions may run between simulation ticks. The
+    // old ground cells cannot be painted or clicked on the new visit.
+    fn grid_items(&self) -> impl Iterator<Item = &Item> {
+        let pending = self.reopen_nearby;
+        let nearby = self.state.nearby().page;
+        self.state
+            .items()
+            .iter()
+            .filter(move |item| !pending || item.place.is_none_or(|place| place.page != nearby))
+    }
     fn hover(&self) -> Option<ItemId> {
         let cursor = self.inventory_cursor()?;
         if cursor[1] < self.layout.top() || cursor[1] >= self.layout.bottom() {
             return None;
         }
-        self.state
-            .items()
-            .iter()
+        self.grid_items()
             .find(|i| {
                 self.layout
                     .item(**i, &self.catalog)
@@ -1142,9 +1192,12 @@ impl Dashboard {
     }
     pub fn update_vitals(&mut self, snapshot: native_engine::life::Vitals) {
         if let Some((p, _)) = self.active.as_deref_mut() {
-            if snapshot.health == 0 && p.mode != Mode::Closed {
-                p.set_mode(Mode::Closed);
-                p.motion = motion::Motion::default();
+            if snapshot.health == 0 && (p.mode != Mode::Closed || p.motion.visible()) {
+                if p.mode != Mode::Closed {
+                    p.set_mode(Mode::Closed);
+                }
+                p.motion.hide();
+                p.dirty = true;
             }
             if let Some(current) = &mut p.vitals
                 && *current != snapshot
@@ -1225,13 +1278,7 @@ impl Dashboard {
     }
     pub fn resize(&mut self, size: [u32; 2], scale: f32) {
         if let Some((panel, _)) = self.active.as_deref_mut() {
-            panel.pointer.clear();
-            panel.rotating = false;
-            panel.scrolling = None;
-            panel.layout = Layout::new(size, scale, &panel.state);
-            panel.stop_drag();
-            panel.context = None;
-            panel.dirty = true;
+            panel.resize(size, scale);
         }
     }
 }

@@ -5,7 +5,7 @@ use native_engine::inventory::refill::Button;
 use std::cell::Cell;
 use winit::{
     event::MouseButton::{self, Right},
-    keyboard::KeyCode::{self, Digit3, Digit4, Escape, KeyG, KeyY, Tab},
+    keyboard::KeyCode::{self, Digit3, Digit4, Enter, Escape, KeyG, KeyY, Tab},
 };
 
 fn settle(p: &mut Panel, page: usize) {
@@ -96,27 +96,25 @@ fn take_remaining(p: &mut Panel, place: Place) {
     assert!(p.ground.as_ref().unwrap().bodies.get(1).is_some());
 }
 
-// Even a new visibility pass does not yet repack #2 into FIRST.
-// With no intervening projection the first pass itself is skipped.
 #[test]
-fn counterexample_two_tabs_leave_a_hole_with_or_without_a_closed_projection() {
+fn both_tab_paths_refill_nearby_from_the_first_cell() {
     for middle in [false, true] {
         let mut p = one_left();
         tab_twice(&mut p, middle);
-        assert_eq!(project(&mut p, true), if middle { 2 } else { 0 });
-        assert_eq!(revisions(&p), (4, 2));
-        take_remaining(&mut p, SECOND);
+        assert_eq!(project(&mut p, true), 2);
+        assert_eq!(revisions(&p), (5, 2));
+        take_remaining(&mut p, FIRST);
     }
 }
 
 #[test]
-fn counterexample_rapid_tabs_leave_a_newly_occluded_item_under_the_cursor() {
+fn rapid_tabs_cannot_leave_an_occluded_item_under_the_cursor() {
     let mut p = one_left();
     tab_twice(&mut p, false);
-    for _ in 0..2 {
-        assert_eq!(project(&mut p, false), 0);
-        assert_eq!(hover_pair(&mut p), [None, Some(2)]);
-        assert_eq!(revisions(&p), (4, 2));
+    for calls in [2, 0] {
+        assert_eq!(project(&mut p, false), calls);
+        assert_eq!(hover_pair(&mut p), [None, None]);
+        assert_eq!(revisions(&p), (5, 2));
     }
     cues(&p, 0, 0);
 }
@@ -140,7 +138,7 @@ fn a_closed_projection_allows_occlusion_to_remove_the_last_item_on_reentry() {
 }
 
 #[test]
-fn counterexample_returning_from_craft_skips_the_inventory_refresh() {
+fn returning_from_craft_refreshes_nearby_when_inventory_is_shown() {
     for remember in [false, true] {
         let mut p = one_left();
         press(&mut p, KeyY);
@@ -151,15 +149,14 @@ fn counterexample_returning_from_craft_skips_the_inventory_refresh() {
             assert_eq!(project(&mut p, true), 0);
             press(&mut p, Tab);
             settle(&mut p, 1);
-            // These two rays should run when G subsequently opens Inventory.
-            assert_eq!(project(&mut p, true), 2);
         }
+        assert_eq!(project(&mut p, true), 0);
         assert_eq!(hover_pair(&mut p), [None, None]);
         press(&mut p, KeyG);
         settle(&mut p, 0);
-        assert_eq!(project(&mut p, true), 0);
-        assert_eq!(revisions(&p), (4, 2));
-        take_remaining(&mut p, SECOND);
+        assert_eq!(project(&mut p, true), 2);
+        assert_eq!(revisions(&p), (5, 2));
+        take_remaining(&mut p, FIRST);
     }
 }
 
@@ -308,9 +305,8 @@ fn moved_three(keys: &[KeyCode], remembered: bool) {
                 for &key in keys {
                     press(p, key);
                     if p.mode == Mode::Inventory && p.motion.selected == 1 {
-                        // Entering Craft with Y keeps the address. Tab back to Craft
-                        // incorrectly clears it, although the grid is still hidden.
-                        assert_eq!(p.addresses.get(0).is_some(), key != Tab, "{keys:?}");
+                        // Tab can reopen Craft. The inventory grid is still hidden.
+                        assert!(p.addresses.get(0).is_some(), "{keys:?}");
                     }
                 }
                 settle(p, 0);
@@ -351,15 +347,13 @@ fn returning_an_item_restores_three_only_until_the_inventory_has_reopened() {
 }
 
 #[test]
-fn counterexample_tab_back_to_craft_clears_three_one_screen_too_soon() {
-    // The final result is correct only because the check ran on Craft before G.
+fn tab_back_to_craft_keeps_three_until_inventory_opens() {
     moved_three(&[KeyY, Tab, Tab, KeyG], false);
 }
 
 #[test]
-fn counterexample_returning_from_craft_with_g_keeps_three_at_the_vacated_address() {
-    // Inventory opened over an empty cell. Expect false after fixing the entry path.
-    moved_three(&[KeyY, KeyG], true);
+fn returning_with_g_clears_three_at_the_vacated_address() {
+    moved_three(&[KeyY, KeyG], false);
 }
 
 // Same two positions, use duration and draw as controls/addresses::pair(2).
@@ -368,6 +362,7 @@ fn press_four(
     open: KeyCode,
     visit_inventory: bool,
     refill: Option<u16>,
+    chat_exit: Option<KeyCode>,
 ) -> (Option<ItemId>, Option<&'static str>) {
     let kind = |id: u16| {
         json!({
@@ -383,6 +378,7 @@ fn press_four(
                  {"kind":22,"id":2,"place":{"page":2,"cell":[1,0]}}],
         "shortcuts":[1,2,null,null,null,null,null,null]
     }));
+    let refill_at = if chat_exit.is_some() { 36 } else { 32 };
     let at = if refill.is_some() { 60 } else { 40 };
     let mut shown = None;
     drive(&mut p, at + 12, |p, life, tick| {
@@ -411,7 +407,22 @@ fn press_four(
                 press(p, Tab);
                 assert_eq!(p.mode, Mode::Closed);
             }
-            32 => {
+            32 if chat_exit.is_some() => {
+                press(p, Enter);
+                assert_eq!(p.mode, Mode::Chat);
+                assert!(p.chat.text.is_empty());
+            }
+            33 if chat_exit.is_some() => {
+                press(p, chat_exit.unwrap());
+                assert_eq!(p.mode, Mode::Closed);
+            }
+            34 if chat_exit.is_some() => {
+                press(p, Tab);
+                settle(p, 1);
+                assert!(p.addresses.get(1).is_some());
+            }
+            35 if chat_exit.is_some() => press(p, Tab),
+            t if t == refill_at => {
                 if let Some(kind) = refill {
                     let revision = p.state.revision();
                     let grant = p.actor.inventory.grant(revision, kind, 1).unwrap();
@@ -438,7 +449,7 @@ fn reaching_inventory_clears_four_before_the_old_cell_refills() {
     for (open, visit) in [(KeyG, false), (Tab, false), (KeyY, true)] {
         for kind in [None, Some(22), Some(23)] {
             assert_eq!(
-                press_four(open, visit, kind),
+                press_four(open, visit, kind, None),
                 (None, None),
                 "{open:?} visit={visit} refill={kind:?}"
             );
@@ -447,11 +458,149 @@ fn reaching_inventory_clears_four_before_the_old_cell_refills() {
 }
 
 #[test]
-fn counterexample_opening_only_craft_invalidates_four_after_consumption() {
+fn opening_only_craft_preserves_the_previous_address_after_consumption() {
     // Y alone should leave #2 equipped at 40 or select #3 at 60. Only
     // kind 22 should show "4" (PlayerLifeUI.cs:459–474).
     assert_eq!(
-        [None, Some(22), Some(23)].map(|kind| press_four(KeyY, false, kind)),
-        [(None, None); 3]
+        [None, Some(22), Some(23)].map(|kind| press_four(KeyY, false, kind, None)),
+        [(Some(2), None), (Some(3), Some("4")), (Some(3), None)]
     );
 }
+
+#[test]
+fn the_nearby_header_and_tab_buttons_start_a_fresh_visit() {
+    for header in [false, true] {
+        let mut p = one_left();
+        if header {
+            // The right column's Nearby header closes the dashboard.
+            click(&mut p, Left, [1960., 110.]);
+            assert_eq!(p.mode, Mode::Closed);
+            press(&mut p, Tab);
+        } else {
+            for index in [1, 0] {
+                let b = p.motion.button(index, &p.layout);
+                click(&mut p, Left, [b.x + b.width * 0.5, b.y + b.height * 0.5]);
+                settle(&mut p, index);
+            }
+        }
+        settle(&mut p, 0);
+        assert_eq!(project(&mut p, true), 2);
+        assert_eq!(revisions(&p), (5, 2));
+        assert_eq!(hover_pair(&mut p), [Some(2), None]);
+        tab_twice(&mut p, false);
+        assert_eq!(project(&mut p, true), 2);
+        assert_eq!(revisions(&p), (5, 2));
+        take_remaining(&mut p, FIRST);
+    }
+}
+
+#[test]
+fn no_previous_ground_cell_can_commit_a_pickup_before_the_first_visibility_pass() {
+    for middle in [false, true] {
+        let mut p = one_left();
+        tab_twice(&mut p, middle);
+        click(&mut p, Left, [2010., 175.]);
+        click(&mut p, Left, [615., 225.]);
+        let queued = p.pending_item.is_some();
+        let player = Player::spawn([0.; 3]);
+        let applied = p.commit_item_input(2, true, &player, DropWorld::default());
+        let after = p.state.item(2).unwrap().place;
+        assert_eq!((queued, applied, after), (false, false, Some(SECOND)));
+        assert!(p.drag.is_none());
+        assert_eq!(hover_pair(&mut p), [None, None]);
+        assert_eq!(revisions(&p), (4, 2));
+        cues(&p, 0, 0);
+        assert_eq!(project(&mut p, true), 2);
+        take_remaining(&mut p, FIRST);
+    }
+}
+
+#[test]
+fn a_new_visit_cannot_open_a_card_on_the_previous_ground_layout() {
+    for held in [false, true] {
+        let mut p = one_left();
+        tab_twice(&mut p, false);
+        p.cursor = Some([2010., 175.]);
+        p.mouse(Right, true);
+        if !held {
+            p.mouse(Right, false);
+        }
+        assert_eq!(project(&mut p, true), 2);
+        if held {
+            p.mouse(Right, false);
+        }
+        assert!(p.context.is_none());
+        click(&mut p, Right, [1960., 175.]);
+        assert_eq!(p.context.map(|c| c.0), Some(2));
+        cues(&p, 0, 0);
+    }
+}
+
+#[test]
+fn an_already_submitted_pickup_survives_closing_and_reopening_the_inventory() {
+    let mut p = one_left();
+    grab(&mut p, SECOND);
+    release(&mut p, CHOSEN, true, |_| {});
+    assert!(p.pending_item.is_some());
+    tab_twice(&mut p, false);
+    picked(&mut p, CHOSEN, 2);
+    p.project_nearby(Vec3::Y * Player::spawn([0.; 3]).eye_height(), |_, _| false)
+        .unwrap();
+    assert_eq!(hover_pair(&mut p), [None, None]);
+    cues(&p, 2, 1);
+}
+
+#[test]
+fn private_cells_are_interactive_before_ground_is_reprojected() {
+    let (_, mut p, _) = setup(7, Some(2), false);
+    press(&mut p, KeyG);
+    settle(&mut p, 0);
+    click(&mut p, Right, [465., 175.]);
+    assert_eq!(p.context.map(|c| c.0), Some(1));
+    press(&mut p, Escape);
+    click(&mut p, Left, [465., 175.]);
+    assert_eq!(p.drag.map(|d| d.id), Some(1));
+    assert!(p.pending_item.is_none());
+}
+
+mod personal;
+
+#[test]
+fn closing_chat_reopens_craft_without_validating_the_vacant_address() {
+    for exit in [Escape, Enter] {
+        assert_eq!(
+            [None, Some(22), Some(23)].map(|kind| press_four(KeyY, false, kind, Some(exit))),
+            [(Some(2), None), (Some(3), Some("4")), (Some(3), None)]
+        );
+    }
+}
+
+#[test]
+fn chat_hides_the_overlay_without_forgetting_its_tab_or_opening_nearby() {
+    for (shortcut, index) in [(KeyY, 1), (KeyCode::KeyU, 2), (KeyCode::KeyM, 3)] {
+        for exit in [Escape, Enter] {
+            let mut p = one_left();
+            press(&mut p, shortcut);
+            settle(&mut p, index);
+            press(&mut p, Tab);
+            assert_eq!(p.mode, Mode::Closed);
+            press(&mut p, Enter);
+            assert_eq!(p.mode, Mode::Chat);
+            assert!(!p.motion.visible());
+            press(&mut p, exit);
+            assert_eq!(p.mode, Mode::Closed);
+            press(&mut p, Tab);
+            settle(&mut p, index);
+            assert_eq!(project(&mut p, true), 0);
+            assert_eq!(revisions(&p), (4, 2));
+            assert_eq!(hover_pair(&mut p), [None, None]);
+            press(&mut p, KeyG);
+            settle(&mut p, 0);
+            assert_eq!(project(&mut p, true), 2);
+            assert_eq!(revisions(&p), (5, 2));
+            take_remaining(&mut p, FIRST);
+        }
+    }
+}
+
+mod rows;

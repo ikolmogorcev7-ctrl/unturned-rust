@@ -45,6 +45,9 @@ pub(super) struct Layout {
     pub size: [f32; 2],
     pub sections: Vec<Section>,
     pub scroll: [f32; 2],
+    // Rescaling an already rounded pixel offset can move a grab across a
+    // cell boundary. Only scrolling or reaching a new limit changes this.
+    logical_scroll: [f64; 2],
     pub limit: [f32; 2],
     pub split: bool,
 }
@@ -63,7 +66,14 @@ impl Scrollbar {
 }
 
 impl Layout {
+    #[cfg(test)]
     pub fn new(size: [u32; 2], scale: f32, inv: &Inventory) -> Self {
+        let mut layout = Self::dimensions(size, scale, inv);
+        layout.rebuild(inv);
+        layout
+    }
+
+    fn dimensions(size: [u32; 2], scale: f32, inv: &Inventory) -> Self {
         let [w, h] = size.map(|x| x.max(1) as f32);
         let widest = inv
             .storage_grids()
@@ -75,15 +85,47 @@ impl Layout {
         // every column at once. Allow both vertical bars and their gaps
         // even before a pickup or a new garment makes a bar necessary.
         let split = w >= 1350. && w >= (470. + 2. * (grid + 30.)) * scale;
-        let mut layout = Self {
+        Self {
             scale,
             size: [w, h],
             cell: 50. * scale,
             split,
             ..Self::default()
-        };
-        layout.rebuild(inv);
-        layout
+        }
+    }
+
+    // Recreating the GPU surface alone does not reopen the dashboard.
+    // Preserve logical scroll units if both layouts use the same tracks.
+    pub fn resize(
+        &mut self,
+        size: [u32; 2],
+        scale: f32,
+        inv: &Inventory,
+        open: bool,
+        waiting: bool,
+    ) -> bool {
+        let mut next = Self::dimensions(size, scale, inv);
+        if self.size == next.size && self.scale == next.scale && self.split == next.split {
+            return false;
+        }
+        next.sections = std::mem::take(&mut self.sections);
+        if open {
+            if next.split == self.split && self.scale > 0. {
+                next.logical_scroll = self.logical_scroll;
+                next.scroll = next
+                    .logical_scroll
+                    .map(|s| (s * f64::from(next.scale)) as f32);
+            }
+            if waiting {
+                next.start_nearby(inv);
+            } else {
+                next.refresh_open(inv);
+            }
+        } else {
+            next.rebuild(inv);
+        }
+        *self = next;
+        true
     }
     pub fn visible(&self, r: Rect) -> bool {
         // Keep the original rectangle for UVs, rotation and the grab
@@ -160,15 +202,19 @@ impl Layout {
         self.size[1] - 20. * self.scale
     }
     pub fn rebuild(&mut self, inv: &Inventory) {
-        self.rebuild_with_margin(inv, 0);
+        self.rebuild_with_margin(inv, Some(0));
+    }
+    /// An opening starts with three rows, before any body is listed.
+    pub fn start_nearby(&mut self, inv: &Inventory) {
+        self.rebuild_with_margin(inv, None);
     }
     // PlayerDashboardInventoryUI preserves the grid and scroll position
     // while taking items. Only reopening Nearby resets the spare rows.
     pub fn refresh_open(&mut self, inv: &Inventory) {
         let rows = self.sections.last().map_or(0, |s| s.grid.size[1]);
-        self.rebuild_with_margin(inv, rows);
+        self.rebuild_with_margin(inv, Some(rows));
     }
-    fn rebuild_with_margin(&mut self, inv: &Inventory, previous: u32) {
+    fn rebuild_with_margin(&mut self, inv: &Inventory, previous: Option<u32>) {
         self.sections.clear();
         let s = self.scale;
         let width = if self.split {
@@ -203,22 +249,27 @@ impl Layout {
         // PlayerDashboardInventoryUI.cs:2444-2475 leaves three free rows
         // below nearby drops. Only occupied rows plus this margin are shown.
         let mut nearby = inv.nearby();
-        let used = inv
-            .items()
-            .iter()
-            .filter_map(|item| {
-                let p = item.place.filter(|p| p.page == nearby.page)?;
-                Some(p.cell[1] + inv.definition(item.kind)?.footprint(p.turn)[1])
-            })
-            .max()
-            .unwrap_or(0);
-        nearby.size[1] = nearby.size[1].min(used.saturating_add(3).max(previous));
+        let rows = previous.map_or(3, |minimum| {
+            let used = inv
+                .items()
+                .iter()
+                .filter_map(|item| {
+                    let p = item.place.filter(|p| p.page == nearby.page)?;
+                    Some(p.cell[1] + inv.definition(item.kind)?.footprint(p.turn)[1])
+                })
+                .max()
+                .unwrap_or(0);
+            used.saturating_add(3).max(minimum)
+        });
+        nearby.size[1] = nearby.size[1].min(rows);
         push(nearby, None, usize::from(self.split));
         // PlayerDashboardInventoryUI:1909-1910 removes only the final
         // ten-unit section gap. Keep the 30 units allocated by SleekItems.
         self.limit = cursor.map(|y| (y - self.bottom() - 10. * s).max(0.));
         for n in 0..2 {
-            self.scroll[n] = self.scroll[n].min(self.limit[n]);
+            if self.scroll[n] > self.limit[n] {
+                self.set_offset(n, self.limit[n]);
+            }
         }
         for sec in &mut self.sections {
             if self.limit[sec.column] > 0. {
@@ -289,16 +340,45 @@ impl Layout {
             }
         }
     }
+    fn set_offset(&mut self, col: usize, value: f32) {
+        self.scroll[col] = value;
+        self.logical_scroll[col] = f64::from(value) / f64::from(self.scale);
+    }
     fn scroll_to(&mut self, col: usize, value: f32) {
-        self.scroll[col] = value.clamp(0., self.limit[col]);
+        self.set_offset(col, value.clamp(0., self.limit[col]));
         for sec in self.sections.iter_mut().filter(|s| s.column == col) {
             sec.apply_scroll(self.scroll[col]);
         }
     }
+    // A tall weapon scales to fit. Its displayed centre is also the
+    // pivot of the unscaled item, even on a fractional UI scale.
+    fn slot_geometry(&self, p: Place, span: Size) -> Option<(Rect, f32)> {
+        let r = *self.slots().get(usize::from(p.page))?;
+        let [w, h] = span.map(|s| s as f32);
+        Some((r, self.cell.min(r.width / w).min(r.height / h)))
+    }
+    // Use the very same grid coordinates when picking up and placing.
+    // Subtracting the inset button origin introduces rounding at seams.
+    fn grid_coordinates(&self, s: &Section, cursor: [f32; 2]) -> [f32; 2] {
+        [
+            (cursor[0] - s.body.x) / self.cell,
+            (cursor[1] - s.body.y) / self.cell,
+        ]
+    }
+    pub fn grab(&self, p: Place, span: Size, cursor: [f32; 2]) -> Option<[f32; 2]> {
+        if let Some((r, cell)) = self.slot_geometry(p, span) {
+            let centre = [r.x + r.width * 0.5, r.y + r.height * 0.5];
+            return Some(std::array::from_fn(|i| {
+                span[i] as f32 * 0.5 + (cursor[i] - centre[i]) / cell
+            }));
+        }
+        let s = self.sections.iter().find(|s| s.grid.page == p.page)?;
+        let over = self.grid_coordinates(s, cursor);
+        Some(std::array::from_fn(|a| over[a] - p.cell[a] as f32))
+    }
     pub fn area(&self, p: Place, span: Size) -> Option<Rect> {
-        if let Some(r) = self.slots().get(usize::from(p.page)) {
+        if let Some((r, scale)) = self.slot_geometry(p, span) {
             let [w, h] = span.map(|s| s as f32);
-            let scale = self.cell.min(r.width / w).min(r.height / h);
             return Some(rect(
                 r.x + (r.width - w * scale) * 0.5 + self.scale,
                 r.y + (r.height - h * scale) * 0.5 + self.scale,
@@ -332,13 +412,13 @@ impl Layout {
             return None;
         }
         let s = self.sections.iter().find(|s| s.body.contains(cursor))?;
+        let pointer = self.grid_coordinates(s, cursor);
         let mut cell = [0; 2];
         for a in 0..2 {
             let last = s.grid.size[a].checked_sub(span[a])?;
-            let origin = [s.body.x, s.body.y][a];
             // SleekItems supplies an integer cell. PlayerDashboardInventoryUI
             // truncates the signed pivot separately before clamping the origin.
-            let over = ((cursor[a] - origin) / self.cell).floor();
+            let over = pointer[a].floor();
             cell[a] = (over - grab[a].trunc()).clamp(0., last as f32) as u32;
         }
         // The entire grid cell handles a drop, including the margin around

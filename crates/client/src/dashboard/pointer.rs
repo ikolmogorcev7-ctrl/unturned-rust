@@ -323,20 +323,20 @@ impl Panel {
             self.context = Some((id, screen));
         } else if let Some(c) = self.inventory_cursor()
             && let Some(item) = self.state.item(id)
-            && let Some(r) = self.layout.item(item, &self.catalog)
             && let Some(place) = item.place
+            && let Some(grab) = self.layout.grab(
+                place,
+                self.catalog[&item.kind].definition.footprint(place.turn),
+                c,
+            )
         {
-            let s = self.layout.scale;
-            let grab = [
-                (c[0] - r.x + s) / self.layout.cell,
-                (c[1] - r.y + s) / self.layout.cell,
-            ];
             self.sounds.queue(item.kind, Cue::Inventory);
             self.drag = Some(Drag {
                 id,
                 origin: place,
                 revision,
                 turn: place.turn,
+                initial_grab: grab,
                 grab,
             });
         }

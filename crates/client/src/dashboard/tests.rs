@@ -85,6 +85,7 @@ fn vanished_item_cannot_receive_a_late_rotation_drop_or_card_click() {
         },
         revision: p.state.revision(),
         turn: 0,
+        initial_grab: [0.; 2],
         grab: [0.; 2],
     });
     p.key(KeyR, None, false);

@@ -8,6 +8,30 @@ use std::collections::BTreeSet;
 mod observed;
 pub use observed::NearbyGrid;
 
+/// World edits can give a drop a provisional slot before its first display.
+/// A visible batch uses the same ID order as a receiving NearbyGrid.
+#[derive(Clone, Copy)]
+pub(super) enum Arrivals<'a> {
+    Continue,
+    Reopen,
+    Released {
+        world: &'a crate::ground::Dynamics,
+        since: u64,
+    },
+}
+
+impl Arrivals<'_> {
+    fn fresh(self, id: ItemId) -> bool {
+        match self {
+            Self::Continue => false,
+            Self::Reopen => true,
+            Self::Released { world, since } => {
+                world.get(id).is_some_and(|body| body.appeared >= since)
+            }
+        }
+    }
+}
+
 impl Inventory {
     pub(super) fn release_cell(
         &self,
@@ -179,6 +203,15 @@ impl Inventory {
     pub(super) fn project_ids(
         &mut self,
         ids: &BTreeSet<ItemId>,
+        visit: impl FnMut(ItemId),
+    ) -> Result<bool, Reject> {
+        self.project_cells(ids, Arrivals::Continue, visit)
+    }
+
+    pub(super) fn project_cells(
+        &mut self,
+        ids: &BTreeSet<ItemId>,
+        batch: Arrivals<'_>,
         mut visit: impl FnMut(ItemId),
     ) -> Result<bool, Reject> {
         let leaving: BTreeSet<_> = self
@@ -197,24 +230,54 @@ impl Inventory {
             // in the world for direct pickup without blocking their neighbors.
             .filter(|item| self.fits_nearby(item))
             .collect();
-        if leaving.is_empty() && arriving.is_empty() {
-            return Ok(false);
-        }
-        let next = self.next_revision(self.revision)?;
-        // Resolve every destination before moving any instance. A bounded
-        // profile can still run out of cells.
         let kept = self
             .items
             .iter()
             .filter(|item| self.is_ground(item) && !leaving.contains(&item.id));
-        let rebuilt = !arriving.is_empty() && self.place_arrivals(kept, &mut arriving)?;
+        // Try the fresh placement without disturbing held items or old
+        // visible cells. If this fixed grid cannot fit a different packing,
+        // fall back to the existing valid cells and only place missing ones.
+        let mut rebuilt = false;
+        let mut renewed = false;
+        if !matches!(batch, Arrivals::Continue) {
+            let recent = kept.clone().filter(|i| batch.fresh(i.id));
+            if recent.clone().next().is_some() {
+                let mut fresh: Vec<_> = recent
+                    .clone()
+                    .copied()
+                    .chain(arriving.iter().copied())
+                    .collect();
+                fresh.sort_unstable_by_key(|i| i.id);
+                let fixed = kept.clone().filter(|i| !batch.fresh(i.id));
+                match self.place_arrivals(fixed, &mut fresh) {
+                    Ok(all) => {
+                        if !all && leaving.is_empty() && arriving.is_empty() && recent.eq(&fresh) {
+                            return Ok(false);
+                        }
+                        arriving = fresh;
+                        rebuilt = all;
+                        renewed = true;
+                    }
+                    Err(Reject::Full) => (),
+                    Err(why) => return Err(why),
+                }
+            }
+        }
+        if leaving.is_empty() && arriving.is_empty() {
+            return Ok(false);
+        }
+        let next = self.next_revision(self.revision)?;
+        if !renewed && !arriving.is_empty() {
+            rebuilt = self.place_arrivals(kept, &mut arriving)?;
+        }
         let nearby = self.nearby.page;
         self.items.retain(|item| {
             if leaving.contains(&item.id) {
                 self.distant.insert(item.id, *item);
                 false
             } else {
-                !rebuilt || item.place.is_none_or(|p| p.page != nearby)
+                item.place.is_none_or(|p| p.page != nearby)
+                    || !(rebuilt || (renewed && batch.fresh(item.id)))
             }
         });
         for item in arriving {

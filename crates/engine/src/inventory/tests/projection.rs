@@ -1,6 +1,7 @@
 //! A large scrollable page can have plenty of rows free without having
 //! space for the next arrival in one piece.
 use super::*;
+use crate::inventory::ground::Arrivals;
 
 mod release;
 
@@ -189,5 +190,91 @@ fn rebuilding_the_large_visible_page_never_sorts_or_moves_a_carried_instance() {
             assert_eq!(rows(&world), [Some(0), Some(16), Some(32), Some(47)]);
             assert_eq!(world.items(), picture.items());
         }
+    }
+}
+
+#[test]
+fn reopening_packs_only_visible_ground_and_changes_the_view_once() {
+    let mut inv = seed([8, 3]).with_growing_nearby();
+    let carried = inv.items().to_vec();
+    let [a, b, c] =
+        [11, 22, 33].map(|quality| inv.spawn_ground(inv.revision(), 2, quality, 72).unwrap());
+    assert!(inv.refresh_nearby(|id| id != c).unwrap());
+    assert!(inv.refresh_nearby(|id| id == b).unwrap());
+    let saved = inv.clone();
+    assert_eq!(inv.item(b).unwrap().place, Some(at(8, 1, 0, 0)));
+    let ids = [b, c].into_iter().collect();
+    assert!(inv.project_cells(&ids, Arrivals::Reopen, |_| {}).unwrap());
+    assert_eq!(inv.revision(), saved.revision() + 1);
+    assert_eq!(inv.gameplay_revision(), saved.gameplay_revision());
+    assert_eq!(&inv.items()[..carried.len()], &carried);
+    assert!(inv.item(a).is_none());
+    assert_eq!(inv.ground_item(a), saved.ground_item(a));
+    for (id, x) in [(b, 0), (c, 1)] {
+        let old = saved.ground_item(id).unwrap();
+        assert_eq!(
+            inv.item(id),
+            Some(Item {
+                place: Some(at(8, x, 0, 0)),
+                ..old
+            })
+        );
+    }
+    let full = inv.clone();
+    assert!(!inv.project_cells(&ids, Arrivals::Reopen, |_| {}).unwrap());
+    assert_eq!(inv, full);
+}
+
+#[test]
+fn reopening_a_bounded_page_can_keep_an_existing_fit_and_reject_a_real_overflow() {
+    // In a 3x2 grid two single cells in the first row block the square.
+    // The square first leaves a full column, so the existing layout fits.
+    let mut inv = seed([3, 2]);
+    let [a, b, square, extra] =
+        [2, 2, 3, 2].map(|kind| inv.spawn_ground(inv.revision(), kind, 46, 15).unwrap());
+    let all = [a, b, square].into_iter().collect();
+    let mut empty = inv.clone();
+    assert_eq!(
+        empty.project_cells(&all, Arrivals::Reopen, |_| {}),
+        Err(Reject::Full)
+    );
+    assert_eq!(empty, inv);
+    assert!(inv.refresh_nearby(|id| id == square).unwrap());
+    assert!(inv.refresh_nearby(|id| id != extra).unwrap());
+    let saved = inv.clone();
+    assert!(!inv.project_cells(&all, Arrivals::Reopen, |_| {}).unwrap());
+    assert_eq!(inv, saved);
+    let mut overflow = all;
+    overflow.insert(extra);
+    assert_eq!(
+        inv.project_cells(&overflow, Arrivals::Reopen, |_| {}),
+        Err(Reject::Full)
+    );
+    assert_eq!(inv, saved);
+    let fewer = [b, square].into_iter().collect();
+    assert!(inv.project_cells(&fewer, Arrivals::Reopen, |_| {}).unwrap());
+    assert_eq!(inv.revision(), saved.revision() + 1);
+    assert_eq!(inv.item(b).unwrap().place, Some(at(8, 0, 0, 0)));
+    assert_eq!(inv.item(square).unwrap().place, Some(at(8, 1, 0, 0)));
+}
+
+#[test]
+fn a_new_visit_can_fit_a_square_that_would_not_fit_the_existing_gaps() {
+    let mut inv = seed([3, 2]);
+    let [square, a, b] =
+        [3, 2, 2].map(|kind| inv.spawn_ground(inv.revision(), kind, 46, 15).unwrap());
+    assert!(inv.refresh_nearby(|id| id != square).unwrap());
+    let saved = inv.clone();
+    let all = [square, a, b].into_iter().collect();
+    assert_eq!(
+        inv.project_cells(&all, Arrivals::Continue, |_| {}),
+        Err(Reject::Full)
+    );
+    assert_eq!(inv, saved);
+    assert!(inv.project_cells(&all, Arrivals::Reopen, |_| {}).unwrap());
+    assert_eq!(inv.revision(), saved.revision() + 1);
+    assert_eq!(inv.gameplay_revision(), saved.gameplay_revision());
+    for (id, x, y) in [(square, 0, 0), (a, 2, 0), (b, 2, 1)] {
+        assert_eq!(inv.item(id).unwrap().place, Some(at(8, x, y, 0)));
     }
 }

@@ -1,6 +1,7 @@
 //! Test fixture for the overlay supervisor. The catalog is deliberately
 //! loaded independently of equipment while held models are being integrated.
 pub(crate) mod viewport;
+pub(crate) mod visits;
 use super::*;
 use crate::{gesture_menu::paint::sprite, renderer::Renderer};
 use std::{fs, path::PathBuf};

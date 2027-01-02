@@ -87,6 +87,47 @@ impl Panel {
             Some(&self.actor),
         )
     }
+    // A click can have finished before the first visibility pass. Carry
+    // the exact edit over this one projection only. Never renew a stale
+    // request, a pickup, or a request that could swap a world instance.
+    pub(super) fn retain_personal_edit(&mut self, before: u64) {
+        let Some(QueuedItem {
+            request: PendingItem::Grid(cmd, _),
+            ..
+        }) = &mut self.pending_item
+        else {
+            return;
+        };
+        if cmd.revision() != before {
+            return;
+        }
+        let state = &self.actor.state;
+        let nearby = state.nearby().page;
+        let personal = |id| {
+            state
+                .item(id)
+                .is_some_and(|i| i.place.is_none_or(|p| p.page != nearby))
+        };
+        let current = state.revision();
+        match cmd {
+            GridCommand::Activate { revision, id } if personal(*id) => *revision = current,
+            GridCommand::Apply(edit, _) | GridCommand::Drag(edit) => {
+                let valid = match edit.action {
+                    Action::Move(id, to) => to.page != nearby && personal(id),
+                    Action::Swap { moving, other, .. } => personal(moving) && personal(other),
+                    Action::SlotWeapon(id)
+                    | Action::Transfer(id, _)
+                    | Action::Wear(id)
+                    | Action::Remove(id) => personal(id),
+                    Action::Pickup(_) | Action::Give(_) => false,
+                };
+                if valid {
+                    edit.revision = current;
+                }
+            }
+            _ => {}
+        }
+    }
     pub(super) fn keep_new_screen(&mut self) {
         if let Some(queued) = self.pending_item.as_mut() {
             queued.may_close = false;

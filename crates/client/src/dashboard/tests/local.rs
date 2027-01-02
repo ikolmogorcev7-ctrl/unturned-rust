@@ -118,6 +118,52 @@ fn local_respawn_after_inventory_or_chat_restores_capture_without_button_replay(
             assert!(!inputs.take_recapture(true));
         }
     }
+    // PlayerDashboardUI.close keeps the selected tab. Whether the
+    // dashboard was still open or sliding away cannot change that.
+    let mut stale = vec![];
+    for (key, index) in [(KeyG, 0), (KeyY, 1), (KeyU, 2), (KeyM, 3)] {
+        for close in [true, false] {
+            let mut player = Player::spawn([0.; 3]);
+            let mut life = Life::default();
+            let mut gestures = Default::default();
+            d.update_vitals(life.vitals());
+            let panel = &mut d.active.as_deref_mut().unwrap().0;
+            assert!(panel.open_key(key));
+            panel
+                .motion
+                .advance(Instant::now() + Duration::from_secs(1), true);
+            assert!(panel.motion.visible());
+            if close {
+                panel.key(Tab, None, false);
+            }
+            assert_eq!(panel.mode == Mode::Closed, close);
+            life.damage(100, false);
+            d.update_vitals(life.vitals());
+            assert!(!d.open());
+            assert!(
+                d.respawn(
+                    &mut player,
+                    &mut life,
+                    &mut gestures,
+                    [0.; 3],
+                    DropWorld::default()
+                )
+                .unwrap()
+            );
+            d.update_vitals(life.vitals());
+            let panel = &mut d.active.as_deref_mut().unwrap().0;
+            let visible = panel.motion.visible();
+            assert!(panel.open_key(Tab));
+            let opened = panel.motion.selected;
+            eprintln!("after respawn {key:?} closed={close} visible={visible} selected={opened}");
+            if visible || opened != index {
+                stale.push((key, close, visible, opened));
+            }
+            assert!(panel.actor.buttons.idle());
+            panel.key(Tab, None, false);
+        }
+    }
+    assert!(stale.is_empty(), "stale page or animation: {stale:?}");
 }
 
 #[test]
@@ -214,6 +260,192 @@ fn sync(d: &mut Dashboard, feet: Vec3) {
 
 fn loot(d: &Dashboard) -> Vec<Item> {
     d.drops().map(|b| d.ground_item(b.id).unwrap()).collect()
+}
+
+#[test]
+#[ignore = "requires the local Tutorial and Normal inventory profiles"]
+fn local_releasing_the_same_cell_keeps_the_loaded_items_in_place() {
+    let mut moved = Vec::new();
+    for profile in ["inventory/inventory.json", "normal/inventory.json"] {
+        for (scale, id, x, y, kind, source) in [
+            (1.1, 5, 539., 193., 462, (2, [0, 0], 1)),
+            (1.1, 12, 539., 303., 333, (2, [0, 2], 0)),
+            (1.1, 14, 649., 506., 337, (3, [2, 0], 0)),
+            (1.4, 5, 686., 245., 462, (2, [0, 0], 1)),
+            (1.4, 14, 826., 644., 337, (3, [2, 0], 0)),
+        ] {
+            let mut d = load(profile, 42);
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            p.layout = Layout::new([1920, 1080], scale, &p.state);
+            assert!(p.open_key(Tab));
+            p.motion
+                .advance(Instant::now() + Duration::from_secs(1), true);
+            sync(&mut d, Vec3::ZERO);
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            assert_eq!(p.layout.scale, scale);
+            let before = p.state.clone();
+            let item = before.item(id).unwrap();
+            let pos = item.place.unwrap();
+            assert_eq!((item.kind, (pos.page, pos.cell, pos.turn)), (kind, source));
+            p.cursor = Some([x, y]);
+            assert_eq!(p.hover(), Some(id));
+            click_before_tick(p, x, y);
+            let drag = p.drag.unwrap();
+            assert_eq!((drag.id, drag.turn), (id, pos.turn));
+            assert_eq!(p.state, before);
+            click_before_tick(p, x, y);
+            assert!(p.pending_item.is_none());
+            p.test_tick();
+            let after = p.state.item(id).unwrap().place.unwrap();
+            let versions = (before.gameplay_revision(), p.state.gameplay_revision());
+            println!(
+                "{profile} scale={scale} id={id} xy=({x},{y}) grab={:?} {:?} -> {:?} revision={versions:?}",
+                drag.grab, pos.cell, after.cell
+            );
+            assert!(p.drag.is_none() && p.notice.is_none());
+            assert_eq!(
+                p.sounds.events,
+                [ItemEvent {
+                    kind,
+                    cue: Cue::Inventory
+                }; 2]
+            );
+            if before != p.state {
+                moved.push((profile, scale, id, pos, after, versions));
+            }
+        }
+    }
+    assert!(moved.is_empty(), "{moved:?}");
+}
+
+#[test]
+#[ignore = "requires the local Tutorial and Normal inventory profiles"]
+fn local_a_full_turn_of_an_already_rotated_carton_returns_to_the_initial_grab() {
+    let mut failures = Vec::new();
+    let seam = 588_f32;
+    for profile in ["inventory/inventory.json", "normal/inventory.json"] {
+        for (x, col) in [(seam.next_down(), 2), (seam, 2), (seam.next_up(), 1)] {
+            for turns in [0, 4] {
+                let mut d = load(profile, 42);
+                let p = &mut d.active.as_deref_mut().unwrap().0;
+                p.layout = Layout::new([1920, 1080], 1.2, &p.state);
+                assert!(p.open_key(Tab));
+                p.motion
+                    .advance(Instant::now() + Duration::from_secs(1), true);
+                sync(&mut d, Vec3::ZERO);
+                let p = &mut d.active.as_deref_mut().unwrap().0;
+                let before = p.state.item(5).unwrap();
+                assert_eq!((before.kind, before.place.unwrap().turn), (462, 1));
+                let revision = p.state.gameplay_revision();
+                click_before_tick(p, x, 210.);
+                let start = p.drag.unwrap().grab;
+                for _ in 0..turns {
+                    p.key(KeyR, None, false);
+                }
+                let drag = p.drag.unwrap();
+                assert_eq!((drag.id, drag.turn), (5, 1));
+                click(p, 678., 270.);
+                assert!(p.drag.is_none() && p.notice.is_none());
+                assert_eq!(
+                    p.sounds.events,
+                    vec![
+                        ItemEvent {
+                            kind: 462,
+                            cue: Cue::Inventory
+                        };
+                        turns + 2
+                    ]
+                );
+                assert_eq!(p.state.gameplay_revision(), revision + 1);
+                let after = p.state.item(5).unwrap().place.unwrap();
+                assert_eq!((after.page, after.turn), (2, 1));
+                if start != drag.grab || after.cell != [col, 1] {
+                    failures.push((profile, x, turns, start, drag.grab, after.cell));
+                }
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{failures:?}");
+}
+
+#[test]
+#[ignore = "requires the local Tutorial and Normal inventory profiles"]
+fn local_maplestrike_rotates_over_three_rows_but_lands_in_its_original_orientation() {
+    for profile in ["inventory/inventory.json", "normal/inventory.json"] {
+        let mut d = load(profile, 42);
+        let old = d.drops().count();
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        p.layout = Layout::new([1920, 720], 1., &p.state);
+        assert!(p.open_key(Tab));
+        p.motion
+            .advance(Instant::now() + Duration::from_secs(1), true);
+        sync(&mut d, Vec3::ZERO);
+        let p = &mut d.active.as_deref_mut().unwrap().0;
+        let item = p.state.item(9).unwrap();
+        let revision = p.state.gameplay_revision();
+        assert_eq!((item.kind, item.place.unwrap().page), (363, 0));
+        assert_eq!(revision, 5);
+        assert_eq!(p.state.definition(item.kind).unwrap().footprint(1), [2, 4]);
+        let target = *p.layout.sections.last().unwrap();
+        assert_eq!((target.grid.page, target.grid.size), (8, [8, 3]));
+        // First weapon slot. The pointer copy becomes two by four.
+        p.cursor = Some([145., 625.]);
+        assert_eq!(p.hover(), Some(9));
+        click_before_tick(p, 145., 625.);
+        assert_eq!(p.drag.map(|d| d.grab), Some([2., 1.]));
+        p.key(KeyR, None, false);
+        assert_eq!(p.drag.map(|d| d.grab), Some([1., 2.]));
+        assert_eq!(p.drag.map(|v| (v.id, v.turn)), Some((9, 1)));
+        assert_eq!(p.state.item(9), Some(item));
+        assert_eq!([target.body.x + 25., target.body.y + 25.], [1200., 175.]);
+        click_before_tick(p, 1200., 175.);
+        assert!(p.drag.is_none());
+        assert_eq!(p.state.gameplay_revision(), revision);
+        sync(&mut d, Vec3::ZERO);
+        let anchor = d.drop_body(9).unwrap().anchor;
+        assert!(anchor.distance(Vec3::new(-4. / 48., 0., -21. / 48.)) < 1e-6);
+        assert_eq!(d.drops().count(), old + 1);
+        for repeat in 0..=2 {
+            let p = &mut d.active.as_deref_mut().unwrap().0;
+            let loose = p.state.item(9).unwrap();
+            let pos = loose.place.unwrap();
+            assert_eq!((pos.page, pos.cell, pos.turn), (8, [0, 0], 0));
+            assert_eq!(
+                loose,
+                Item {
+                    place: Some(pos),
+                    ..item
+                }
+            );
+            assert_eq!(p.state.gameplay_revision(), revision + 1);
+            assert_eq!(p.layout.sections.last().unwrap().grid.size, [8, 5]);
+            let sounds = std::mem::take(&mut p.sounds.events);
+            if repeat == 0 {
+                assert!(sounds.iter().all(|e| e.kind == 363));
+                assert_eq!(
+                    sounds.iter().map(|e| e.cue).collect::<Vec<_>>(),
+                    [
+                        Cue::Inventory,
+                        Cue::Inventory,
+                        Cue::Inventory,
+                        Cue::World(anchor)
+                    ]
+                );
+            } else {
+                assert!(sounds.is_empty());
+            }
+            assert!(!p.pickup_gesture);
+            if repeat < 2 {
+                p.key(Tab, None, false);
+                assert!(p.open_key(Tab));
+                sync(&mut d, Vec3::ZERO);
+                assert_eq!(d.drops().count(), old + 1);
+            }
+        }
+        println!(
+            "{profile} item 9 kind 363 slot 0, preview 2x4 over 8x3, placed 4x2 on 8x5 at {anchor:?}"
+        );
+    }
 }
 
 #[test]

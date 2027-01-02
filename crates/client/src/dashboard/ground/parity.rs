@@ -92,6 +92,7 @@ fn from_ground_profile(profile: serde_json::Value) -> (Scenario, Panel, Session)
         rebuild_pending: false,
         ground_revision: None,
         eyes: None,
+        releases_from: None,
     });
     (scenario, panel, host)
 }

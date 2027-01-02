@@ -182,6 +182,8 @@ pub(super) struct Ground {
     #[cfg(test)]
     ground_revision: Option<u64>,
     eyes: Option<Vec3>,
+    // The first committed ownership update since the last grid display.
+    releases_from: Option<u64>,
 }
 
 impl Ground {
@@ -348,6 +350,7 @@ impl Ground {
             updates: Vec::new(),
             rebuild_pending: false,
             eyes: None,
+            releases_from: None,
         })
     }
 
@@ -688,20 +691,36 @@ impl Panel {
         let Some(g) = self.ground.as_mut() else {
             return Ok(());
         };
-        // Do not raycast thousands of drops when the UI is hidden.
-        if self.mode != Mode::Inventory {
+        // The dashboard can still be open over Craft, Skills or Map.
+        if self.mode != Mode::Inventory || self.motion.selected != 0 {
             g.eyes = None;
-        } else if g.eyes != Some(eyes) {
+        } else if self.reopen_nearby || g.eyes != Some(eyes) {
             let seen = g.bodies.nearby(eyes, clear);
-            let changed = self
-                .actor
-                .inventory
-                .project_nearby(&seen)
-                .map_err(|why| format!("Nearby: {why:?}"))?;
+            let revision = self.actor.state.revision();
+            let scroll = self.layout.scroll;
+            let changed = if self.reopen_nearby {
+                self.actor.inventory.reopen_nearby(&seen)
+            } else if let Some(since) = g.releases_from {
+                self.actor
+                    .inventory
+                    .project_releases(&seen, &g.bodies, since)
+            } else {
+                self.actor.inventory.project_nearby(&seen)
+            }
+            .map_err(|why| format!("Nearby: {why:?}"))?;
+            let opening = self.reopen_nearby;
+            self.dirty |= opening;
+            self.reopen_nearby = false;
+            g.releases_from = None;
             g.eyes = Some(eyes);
+            if changed || opening {
+                self.layout.refresh_open(&self.actor.state);
+            }
             if changed {
-                self.layout.rebuild(&self.actor.state);
-                self.stop_drag();
+                // Only Nearby changed, including when the first projection
+                // arrived between the press and the release of a button.
+                self.retain_personal_click(revision, scroll);
+                self.retain_personal_edit(revision);
                 self.context = self
                     .context
                     .filter(|(id, _)| self.actor.state.item(*id).is_some());
@@ -817,6 +836,7 @@ mod tests {
             updates: Vec::new(),
             rebuild_pending: false,
             eyes: None,
+            releases_from: None,
         };
         let feet = Vec3::new(10., 4., -12.);
         let mut sounds = sounds::Pending::default();

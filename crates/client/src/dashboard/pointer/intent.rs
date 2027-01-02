@@ -82,6 +82,44 @@ impl Panel {
                 || press.intent == self.intent(press.widget))
     }
 
+    // Called only immediately across a successful local projection. The
+    // actor and personal inventory are unchanged. Keep the action from
+    // mouse down. A change of column scroll can move a grid cell under
+    // the pointer without changing the widget representing that page.
+    pub(in crate::dashboard) fn retain_personal_click(&mut self, before: u64, scroll: [f32; 2]) {
+        let state = &self.actor.state;
+        let nearby = state.nearby().page;
+        let revision = state.revision();
+        if let Some(drag) = &mut self.drag
+            && drag.revision == before
+            && drag.origin.page != nearby
+            && state.item(drag.id).and_then(|item| item.place) == Some(drag.origin)
+        {
+            drag.revision = revision;
+        }
+        for press in self.pointer.pending.iter_mut().flatten() {
+            if press.revision != before {
+                continue;
+            }
+            let keep = match press.widget {
+                Widget::Item(_, page) => page != nearby,
+                Widget::Action(id, _) | Widget::Dismiss(id) => state
+                    .item(id)
+                    .is_some_and(|i| i.place.is_none_or(|p| p.page != nearby)),
+                // A drop targets the whole area. The new contents do not
+                // matter, but mouse up must still land on the same widget.
+                Widget::Grid(page) => {
+                    page < 2 || page == nearby || scroll[0] == self.layout.scroll[0]
+                }
+                _ => true,
+            };
+            if keep {
+                press.revision = revision;
+            }
+        }
+        self.cancel_obsolete_drag();
+    }
+
     /// An obsolete press cannot become valid again if the hand switches
     /// back before release. Leave a still-valid logical drag on the cursor.
     pub(in crate::dashboard) fn reconcile_pointer(&mut self) {

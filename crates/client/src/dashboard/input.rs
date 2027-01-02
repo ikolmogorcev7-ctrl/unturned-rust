@@ -13,9 +13,18 @@ impl Panel {
                 self.drag = None;
                 return;
             };
-            let height = self.catalog[&item.kind].definition.footprint(d.turn)[1];
-            d.grab = [height as f32 - d.grab[1], d.grab[0]];
+            let [w, h] = self.catalog[&item.kind]
+                .definition
+                .footprint(d.origin.turn)
+                .map(|n| n as f32);
+            let [x, y] = d.initial_grab;
             d.turn = (d.turn + 1) % 4;
+            d.grab = match (d.turn + 4 - d.origin.turn) % 4 {
+                0 => [x, y],
+                1 => [h - y, x],
+                2 => [w - x, h - y],
+                _ => [y, w - x],
+            };
             self.sounds.queue(item.kind, Cue::Inventory);
         }
     }
@@ -115,6 +124,12 @@ impl Panel {
         let Some((to, plan)) = self.target() else {
             return;
         };
+        // Returning to the original place with the original rotation
+        // ends the drag locally, without consuming an input slot.
+        if from == to && d.turn == from.turn {
+            self.stop_drag();
+            return;
+        }
         let Some(rule) = self.actor.rules().get(item.kind) else {
             return;
         };
@@ -208,10 +223,6 @@ impl Panel {
             return false;
         };
         if let Some(page) = page {
-            if page == 1 {
-                self.craft.reset();
-                self.refresh_recipes();
-            }
             self.motion.selected = page;
         }
         self.set_mode(mode);

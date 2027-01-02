@@ -147,11 +147,7 @@ impl Panel {
             }
         }
         self.item_hint = None;
-        if self.mode == Mode::Inventory {
-            self.layout.refresh_open(&self.actor.state);
-        } else {
-            self.layout.rebuild(&self.actor.state);
-        }
+        self.refresh_item_layout();
         self.dirty = true;
     }
 
