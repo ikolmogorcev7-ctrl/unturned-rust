@@ -3,6 +3,8 @@ use super::*;
 use native_engine::simulation::{PlayerId, Roster};
 use winit::event::MouseButton::Left;
 
+mod reopen;
+
 const FIRST: Place = Place {
     page: 8,
     cell: [0, 0],
