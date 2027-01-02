@@ -213,18 +213,12 @@ impl Life {
         if v.revision == 0 {
             return required == 0 && v.remaining == 0 && self.timers.last_view == 0;
         }
-        // Each dose emits a notification and may expire once. One expiry
-        // is mandatory if the effect already ended. A use can first finish
-        // on sample two. The last expiry takes at least one full period.
-        let events = u128::from(v.revision) + u128::from(v.remaining != 0);
         let last = self.timers.last_view;
-        let cooldown = if v.remaining == 0 { VISION_PERIOD } else { 0 };
-        let available = last.saturating_sub(1 + cooldown).min(activations);
-        if required > available
-            || events < 1 + u128::from(required.max(1))
-            || events > 2 * u128::from(available)
-            || !self.vision_after_dose(2)
-        {
+        // This life began without any active timer. Reserve the last
+        // expiry, then try the largest possible number of applications.
+        // Replacing a dose with an internal expiry costs more time.
+        let doses = activations.min(v.revision.saturating_sub(u64::from(v.remaining == 0)));
+        if doses < required || !self.matches_doses(Vision::default(), 2, doses) {
             return false;
         }
         // A later click is possible. Only bound how many reductions
@@ -236,13 +230,40 @@ impl Life {
         })
     }
 
+    /// Test one specific positive dose count, even when other edits
+    /// prevent identifying the individual items that were consumed.
+    pub(crate) fn matches_doses(&self, prior: Vision, first: u64, doses: u64) -> bool {
+        let now = self.vision();
+        let events = now.revision.wrapping_sub(prior.revision);
+        // The last dose either remains active or has emitted a separate
+        // expiry notification. Other expiries precede a later dose.
+        let ended = u64::from(now.remaining == 0);
+        let Some(internal) = events.checked_sub(doses).and_then(|n| n.checked_sub(ended)) else {
+            return false;
+        };
+        // A previous active effect can account for one early expiry.
+        // Each further one must fit between a distinct pair of doses.
+        let between = internal.saturating_sub(u64::from(prior.remaining != 0));
+        if between >= doses {
+            return false;
+        }
+        // Each application needs its own sample. An internal expiry
+        // requires a period, but can coincide with the following dose.
+        // The last expiry has no such overlap.
+        let earliest = u128::from(first)
+            + u128::from(doses - 1)
+            + u128::from(between) * u128::from(VISION_PERIOD - 1)
+            + u128::from(ended * VISION_PERIOD);
+        u128::from(self.timers.last_view) >= earliest && self.vision_after_dose(first)
+    }
+
     fn may_have_skipped_exposure(&self) -> bool {
         !self.alive() && self.frame != 0 && self.phase < super::NATIVE_STEP
     }
 
     /// The dose rewrites the timer, even if a stronger one is still active.
     /// Do not impose this age bound on an arbitrary restored checkpoint.
-    pub(crate) fn vision_after_dose(&self, earliest: u64) -> bool {
+    fn vision_after_dose(&self, earliest: u64) -> bool {
         let last = self.timers.last_view;
         if last < earliest || last > self.frame {
             return false;

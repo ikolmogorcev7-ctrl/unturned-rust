@@ -226,14 +226,10 @@ impl LocalSeat {
                 );
             return activations == 1 && self.life.matches_one_dose(&old.life, amount, earliest);
         }
-        // Each activation can expire once, including a previous active dose.
-        let prior = old.life.vision();
-        let now = self.life.vision();
-        let ceiling = 2 * u128::from(activations) + u128::from(prior.remaining != 0);
-        let count = now.revision.wrapping_sub(prior.revision);
-        count >= activations
-            && u128::from(count) + u128::from(now.remaining != 0) <= ceiling
-            && self.life.vision_after_dose(old.life.input_frame() + 1)
+        // A new use needs a sample to start before it can finish.
+        let first = old.life.input_frame() + 1 + u64::from(old.actor().using.is_none());
+        self.life
+            .matches_doses(old.life.vision(), first, activations)
     }
 
     pub(super) fn orientation(&self) -> SeatView {

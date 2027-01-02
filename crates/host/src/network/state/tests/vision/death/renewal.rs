@@ -320,3 +320,98 @@ fn the_same_press_waiting_or_in_progress_can_renew_on_the_expiry_sample() {
         }
     }
 }
+
+// Two applications can either overlap (the second starts a new
+// countdown) or run out separately. Observe them on both seats with
+// and without a snapshot immediately before the final expiry.
+#[test]
+fn the_last_expiry_after_two_uses_needs_both_a_notification_and_enough_time() {
+    let sim = Simulator::new(1).unwrap();
+    let mut accepted = Vec::new();
+    for (second, finish, last, rev, early) in [
+        (65, 144, 30, 3, 14),
+        (76, 154, 32, 4, 26), // New dose on the exact expiry at sample 19.
+        (125, 202, 42, 4, 26),
+    ] {
+        for (start, continuous) in [(0, false), (0, true), (222, false)] {
+            let source = short_dose(1, 12);
+            let mut r = room(&source, 500);
+            let mut seats = [0, 1].map(|i| Peer::join(&mut r, &source, i));
+            if start != 0 {
+                through(&mut r, &sim, 222, 222);
+            }
+            for p in &mut seats {
+                assert_eq!(p.sync(&mut r).tick, start);
+            }
+            for tick in 1..=finish {
+                for (i, p) in seats.iter().enumerate() {
+                    if start != 0 && tick == 1 {
+                        p.play(&mut r, enter());
+                        continue;
+                    }
+                    let mut cmd = input(&r, i);
+                    if tick == 2 {
+                        cmd.slot = Some(2);
+                    }
+                    if tick == 11 || tick == second {
+                        let click = cmd.presses.as_mut().unwrap();
+                        assert!(click.hand.is_some());
+                        click.primary = true;
+                        click.primary_released = true;
+                    }
+                    p.play(&mut r, cmd);
+                }
+                r.step(&sim).unwrap();
+                if tick + 1 == finish && continuous {
+                    for p in &mut seats {
+                        assert_eq!(p.sync(&mut r).tick, start + tick);
+                        let v = p.m.local().unwrap().life.vision();
+                        assert_eq!((v.remaining, v.revision), (1, rev - 1));
+                    }
+                }
+            }
+            for (i, p) in seats.iter_mut().enumerate() {
+                let shown = if continuous {
+                    start + finish - 1
+                } else {
+                    start
+                };
+                let parts = p.parts(&mut r);
+                let image = unpack(&parts);
+                assert_eq!(image["doses"], 2);
+                let timer = &image["personal"]["life"]["timers"];
+                assert_eq!(timer["last_view"], last);
+                assert_eq!(timer["vision"]["remaining"], 0);
+                assert_eq!(timer["vision"]["revision"], rev);
+                // One copy omits the expiry. The other preserves its
+                // count but leaves too little time even if a new
+                // dose can arrive on the previous expiry sample.
+                let mut wrong = None;
+                for (events, when) in [(2, last), (rev, early + u64::from(start != 0))] {
+                    if validation::accepts_copy(p, &parts, |x| {
+                        let timers = &mut x["personal"]["life"]["timers"];
+                        timers["vision"]["revision"] = json!(events);
+                        timers["last_view"] = json!(when);
+                    }) {
+                        wrong = Some((i, shown, start + finish, events, when));
+                        break;
+                    }
+                    assert_eq!(p.m.local().unwrap().tick, shown);
+                }
+                if let Some(bad) = wrong {
+                    accepted.push(bad);
+                    continue;
+                }
+                assert_eq!(p.sync(&mut r).tick, start + finish);
+                let player = p.m.local().unwrap();
+                assert!(player.actor().state.items().is_empty());
+                assert_eq!(player.life.vision().revision, rev);
+                assert_eq!(player.life.vision().remaining, 0);
+            }
+        }
+    }
+    assert!(
+        accepted.is_empty(),
+        "impossible final expiration accepted: {accepted:?}"
+    );
+}
