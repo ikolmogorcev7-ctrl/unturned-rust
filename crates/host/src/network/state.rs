@@ -1,6 +1,8 @@
 //! State travels only on a confirmed local route. Keep one immutable
 //! response plus one acknowledged ground subset per link. The client
 //! controls how many missing datagrams to ask for in one frame.
+mod feedback;
+pub use feedback::{Effect, Notice, Transfer};
 mod motion;
 mod parts;
 mod replica;
@@ -53,6 +55,8 @@ struct Image {
     doses: Option<std::num::NonZeroU64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     shortcuts: Option<Box<shortcuts::Changes>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    effects: Option<feedback::Log>,
     changed: Vec<VisibleItem>,
     removed: Vec<ItemId>,
 }
@@ -73,6 +77,7 @@ pub(super) struct Publisher {
     doses: u64,
     shortcuts: Option<Box<shortcuts::History>>,
     proposal: Option<Box<shortcuts::Changes>>,
+    effects: feedback::Log,
 }
 
 fn new_dose(before: Option<native_engine::life::Vision>, now: native_engine::life::Vision) -> bool {
@@ -80,6 +85,22 @@ fn new_dose(before: Option<native_engine::life::Vision>, now: native_engine::lif
 }
 
 impl Publisher {
+    pub(super) fn committed(
+        &mut self,
+        game: &Roster,
+        player: PlayerId,
+        cmd: &native_engine::simulation::Command,
+        turn: &native_engine::simulation::Events,
+    ) {
+        // A newly opening seat starts in the present. The first frozen
+        // image may be unacknowledged, but newer actions already belong to it.
+        if (self.tick.is_some() || self.next.is_some())
+            && let Some(n) = Notice::committed(game, player, cmd, turn)
+        {
+            self.effects.push(n);
+        }
+    }
+
     pub(super) fn before_turn(
         &mut self,
         game: &Roster,
@@ -137,6 +158,7 @@ impl Publisher {
             shortcuts: self
                 .tick
                 .and_then(|tick| self.shortcuts.as_ref()?.since(tick)),
+            effects: self.effects.pending().cloned(),
             changed: ground
                 .iter()
                 .filter_map(|(id, s)| (self.ground.get(id) != Some(s)).then_some(*s))
@@ -159,6 +181,7 @@ impl Publisher {
             game.seat_inventory(player)
                 .ok_or_else(|| invalid("missing seat inventory"))?,
         );
+        self.effects.frozen();
         self.next = Some(Pending {
             stamp,
             tick,

@@ -7,7 +7,9 @@ use native_engine::{
     life::WaterKind,
     simulation::{LocalSeat, VisibleItem},
 };
-use native_host::network::{Applied, Change, PanelFeed, Participant, Progress, SeatImage};
+use native_host::network::{
+    Applied, Change, Effect, Notice, PanelFeed, Participant, Progress, SeatImage, Transfer,
+};
 use serde_json::json;
 use std::{collections::BTreeMap, sync::Arc};
 
@@ -47,7 +49,7 @@ fn rules(mode: Mode) -> Vec<u8> {
     })).unwrap()
 }
 
-fn present(feed: &mut PanelFeed, image: &SeatImage, reset: bool) -> Option<Ack> {
+fn present(feed: &mut PanelFeed, image: &SeatImage, reset: bool) -> (Option<Ack>, Vec<Notice>) {
     let panel = feed
         .present(image, None, |_, _| panic!("closed Nearby"))
         .unwrap();
@@ -59,7 +61,8 @@ fn present(feed: &mut PanelFeed, image: &SeatImage, reset: bool) -> Option<Ack> 
         image.local().actor().state.items()
     );
     assert_eq!(feed.bodies().values().len(), image.ground().len());
-    shown.local().ack
+    assert_eq!((panel.missed(), panel.suppressed()), (0, 0));
+    (shown.local().ack, panel.notices().copied().collect())
 }
 
 fn verify_items(
@@ -319,6 +322,7 @@ struct Trace {
     installs: Vec<(u64, u64)>,
     results: Vec<(u64, Ack)>,
     shown: Vec<(u64, Ack)>,
+    delivered: Vec<(u64, Notice)>,
     removed: Vec<(u64, Vec<u32>)>,
 }
 
@@ -381,8 +385,15 @@ impl Trace {
                     assert_eq!(delta.unwrap().removed, [X]);
                 }
             }
-            let shown = present(&mut self.feed, &image, now == 129 || fresh);
-            assert_eq!(present(&mut self.feed, &image, false), shown);
+            let (shown, effects) = present(&mut self.feed, &image, now == 129 || fresh);
+            // A repeated picture and the original full picture at rejoin
+            // never turn a previously obtained item into a new action.
+            if fresh || now == 129 {
+                assert!(effects.is_empty());
+            }
+            self.delivered
+                .extend(effects.into_iter().map(|event| (now, event)));
+            assert_eq!(present(&mut self.feed, &image, false), (shown, vec![]));
             record(&mut self.shown, now, shown);
             let frame = self.feed.image().unwrap();
             let revision = frame.local().actor().state.gameplay_revision();
@@ -440,6 +451,43 @@ impl Trace {
         if second.2 && mode != Mode::DelayParts {
             removals.push((last, vec![Y]));
         }
+        // Last-request still reports the final outcome. The separate
+        // history reaches even a slow display, including a refused second X.
+        let expected = [first, second]
+            .into_iter()
+            .enumerate()
+            .map(|(i, (tick, id, ok))| {
+                let now = match mode {
+                    Mode::SkipDisplay => 169,
+                    Mode::DelayParts => 168,
+                    _ => results[i].0,
+                };
+                let result = if ok {
+                    let (kind, z) = if id == X {
+                        (if mode == Mode::Rejoin { 337 } else { 13 }, -1.5)
+                    } else {
+                        (45, -3.)
+                    };
+                    Transfer::Pickup {
+                        kind,
+                        appeared: 0,
+                        anchor: [0., 0., z],
+                        gesture: mode != Mode::Rejoin,
+                        worn: false,
+                    }
+                } else {
+                    Transfer::Rejected(Reject::UnknownItem)
+                };
+                (
+                    now,
+                    Notice {
+                        tick,
+                        effect: Effect::Ground { id, result },
+                    },
+                )
+            })
+            .collect::<Vec<_>>();
+        assert_eq!(self.delivered, expected, "{mode:?}");
         assert_eq!(self.installs, dates);
         assert_eq!(self.removed, removals);
         assert_eq!(self.results, results);
@@ -483,6 +531,10 @@ fn exercise(active: usize, second_id: u32, mode: Mode) {
         }
     }
     println!(
+        "results {:?} {mode:?} {:?}",
+        pair.ids[active], trace.delivered
+    );
+    println!(
         "player {:?} {mode:?} host {first_ack:?} {second_ack:?} received {:?} shown {:?} removed {:?}",
         pair.ids[active], trace.results, trace.shown, trace.removed
     );
@@ -501,7 +553,7 @@ fn exercise(active: usize, second_id: u32, mode: Mode) {
 }
 
 #[test]
-fn delayed_parts_leave_only_the_last_result_even_when_both_items_are_carried() {
+fn delayed_parts_leave_only_the_last_result_in_ack_but_deliver_both_actions_once() {
     for active in 0..2 {
         for second in [X, Y] {
             for mode in [Mode::Continuous, Mode::SkipDisplay, Mode::DelayParts] {

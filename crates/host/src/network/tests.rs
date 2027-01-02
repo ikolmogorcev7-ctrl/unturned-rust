@@ -177,6 +177,14 @@ fn agreement_includes_identity_control_camera_and_both_inputs() {
         (
             a,
             Contract {
+                state: 7, // Layout and last request do not describe pickup history.
+                ..normal
+            },
+            Refusal::Format,
+        ),
+        (
+            a,
+            Contract {
                 state: 6, // Only the most recent binding receipt.
                 ..normal
             },

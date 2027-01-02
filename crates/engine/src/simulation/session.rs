@@ -237,6 +237,13 @@ pub struct Events {
     /// leaves movement and other valid intentions for this tick intact.
     pub inventory: Option<Result<crate::inventory::actor::MoveResult, Reject>>,
     pub pickup: Option<items::Pickup>,
+    /// A ground command processed on this turn, including rejection.
+    pub ground_request: Option<ItemId>,
+    /// Did the edit itself change the layout? A use can finish later on
+    /// the same turn, after a no-op drag or repeated wear was accepted.
+    pub edit_changed: bool,
+    pub stow: Option<Result<(), Reject>>,
+    pub draw_requested: bool,
     /// Camera heading after a possible manual ladder alignment, and pitch
     /// after both posture limits, in radians. A respawn has no look input.
     pub look: [f32; 2],
@@ -636,6 +643,10 @@ impl Session {
         let mut binding = None;
         let mut inventory = None;
         let mut pickup = None;
+        let mut ground_request = None;
+        let before_edit = self.actor.state.gameplay_revision();
+        let mut stow = None;
+        let mut draw_requested = false;
         let actions = TurnActions::new(
             self.life.alive(),
             respawned,
@@ -676,6 +687,8 @@ impl Session {
                 after_placement,
             );
             inventory = events.response.edit;
+            stow = events.response.stow;
+            draw_requested = events.response.draw_requested;
             binding = events.binding;
         }
         if actions.active() {
@@ -707,6 +720,7 @@ impl Session {
                     pickup = event.pickup;
                     event.response.edit
                 };
+                ground_request = Some(intent.id);
                 self.loose.ack = Some((tick, intent.id, matches!(inventory, Some(Ok(_)))));
             }
             if let Some(edit) = command.inventory {
@@ -736,6 +750,7 @@ impl Session {
                 );
             }
         }
+        let edit_changed = self.actor.state.gameplay_revision() != before_edit;
         let entry_yaw = if let (Some(index), Some(terrain), Some(triangles)) =
             (command.ladder_target, scene.terrain, scene.triangles)
         {
@@ -801,8 +816,12 @@ impl Session {
         let events = Events {
             look: [entry_yaw.unwrap_or(input.yaw), input.pitch.clamp(lo, hi)],
             pickup,
+            ground_request,
+            edit_changed,
             binding,
             inventory,
+            stow,
+            draw_requested,
             gesture,
             jumped: moved.jumped,
             fractured: moved.fractured,

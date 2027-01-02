@@ -21,9 +21,41 @@ pub struct PanelState {
     pub reset: bool,
     shortcuts: std::sync::Arc<super::History>,
     previous_tick: u64,
+    effects: std::sync::Arc<super::super::feedback::Log>,
+    after: u64,
+    muted: bool,
 }
 
 impl PanelState {
+    /// Only results which followed the previous presentation on this
+    /// particular display. No replay on repeated frames or a new life.
+    pub fn notices(&self) -> impl ExactSizeIterator<Item = &super::super::Notice> {
+        let after = if self.muted {
+            self.effects.total
+        } else {
+            self.after
+        };
+        self.effects.last(after)
+    }
+
+    /// The window missed these results because it was behind the bounded
+    /// delivery or display history. Never guess their sounds from the kit.
+    pub fn missed(&self) -> u64 {
+        if self.muted {
+            0
+        } else {
+            self.effects.total - self.after - self.notices().len() as u64
+        }
+    }
+    /// Earlier results deliberately suppressed on the first frame, while dead or after a life change.
+    pub fn suppressed(&self) -> u64 {
+        if self.muted {
+            self.effects.total - self.after
+        } else {
+            0
+        }
+    }
+
     /// Apply only writes newer than the previous *display*. A local Tab
     /// can remove an obsolete address without sending an edit to the
     /// host. Re-reading the same image must not resurrect that address.
@@ -78,12 +110,16 @@ impl SeatImage {
             history.grid = fresh;
         }
         let previous_tick = history.image().map_or(0, |old| old.seat.tick);
+        let after = history.image().map_or(0, |old| old.effects.total);
         history.previous = Some(self.clone());
         Ok(PanelState {
             actor,
             reset,
             shortcuts: self.shortcuts.clone(),
             previous_tick,
+            after,
+            muted: reset || !self.local().life.alive(),
+            effects: self.effects.clone(),
         })
     }
 }

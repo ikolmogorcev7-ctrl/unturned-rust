@@ -498,6 +498,20 @@ impl Roster {
             .then(|| &self.observation_seat(seat, player).actor.inventory)
     }
 
+    /// A manual release is placed after all seats finish. Its original
+    /// sound anchor is not the body's interpolated or resting position.
+    pub fn just_released(&self, id: ItemId) -> Option<VisibleItem> {
+        if !self.complete {
+            return None;
+        }
+        let body = self.game.loose.bodies.get(id)?;
+        if body.appeared != self.tick() {
+            return None;
+        }
+        let item = self.game.actor.state.ground_item(id)?;
+        Some(VisibleItem::from_body(item, body))
+    }
+
     /// The connection needs to observe each completed dose, even while
     /// an older image is in flight. No inventory or ground is copied here.
     pub fn seat_vision(&self, player: PlayerId) -> Option<crate::life::Vision> {

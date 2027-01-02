@@ -101,6 +101,8 @@ pub use grid::GridCommand;
 #[derive(Debug, PartialEq)]
 pub struct Pickup {
     pub id: ItemId,
+    /// Appearance of the actual body removed by this action.
+    pub appeared: u64,
     pub kind: DefinitionId,
     pub anchor: Vec3,
     pub gesture: bool,
@@ -205,6 +207,7 @@ impl InventoryPlayer {
                 {
                     events.pickup = Some(Pickup {
                         id: moved.id,
+                        appeared: body.appeared,
                         kind: item.kind,
                         anchor: body.anchor,
                         gesture,

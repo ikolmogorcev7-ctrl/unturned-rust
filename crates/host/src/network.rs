@@ -6,7 +6,8 @@ mod state;
 mod tests;
 mod wire;
 pub use state::{
-    Applied, GroundChanges, Mirror, PanelFeed, PanelHistory, PanelState, Progress, SeatImage,
+    Applied, Effect, GroundChanges, Mirror, Notice, PanelFeed, PanelHistory, PanelState, Progress,
+    SeatImage, Transfer,
 };
 pub use wire::{Contract, Link, Receipt, Refusal, Reply, Request, VERSION};
 mod client;
@@ -275,12 +276,20 @@ impl Room {
             .ok_or_else(|| io::Error::other("incomplete group before network step"))?;
             s.publisher.before_turn(game, s.player, tick, &batch[i]);
         }
-        self.active.step(sim, tick, &batch[..self.seats.len()])?;
-        for s in &mut self.seats {
+        let events = self
+            .active
+            .step_with_events(sim, tick, &batch[..self.seats.len()])?;
+        for (i, s) in self.seats.iter_mut().enumerate() {
             s.queue.take(tick);
             if s.joined.is_some() {
                 // No update during a failed attempt or a duplicate Confirm.
                 s.publisher.after_turn(self.active.game(), s.player, tick);
+                s.publisher.committed(
+                    self.active.game(),
+                    s.player,
+                    &batch[i],
+                    events[i].as_ref().expect("completed seat"),
+                );
                 s.publisher.observe(
                     self.active
                         .game()

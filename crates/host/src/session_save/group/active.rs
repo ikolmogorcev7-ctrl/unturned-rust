@@ -88,6 +88,15 @@ impl Active {
     }
 
     pub fn step(&mut self, sim: &Simulator, tick: u64, commands: &[Command]) -> io::Result<()> {
+        self.step_with_events(sim, tick, commands).map(drop)
+    }
+
+    pub(crate) fn step_with_events(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        commands: &[Command],
+    ) -> io::Result<[Option<native_engine::simulation::Events>; MAX_PLAYERS]> {
         let window = if let Some(source) = &mut self.regions {
             let mut points = [([0.; 3], [0.; 3]); MAX_PLAYERS];
             if !(1..=MAX_PLAYERS).contains(&commands.len()) {
@@ -109,7 +118,7 @@ impl Active {
             None
         };
         self.game
-            .step_in(sim, tick, commands, window)
+            .step_with_events(sim, tick, commands, window)
             .map_err(|e| invalid(&format!("Tick {tick} rejected {e:?}")))
     }
 

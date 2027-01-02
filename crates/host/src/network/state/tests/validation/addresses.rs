@@ -132,7 +132,22 @@ fn path(seat: usize, first: First, reassign: bool) -> (Value, Vec<u8>) {
             None
         ))
     );
-    (data["personal"].clone(), joined)
+    let without_results = |raw: &[u8]| {
+        let mut decoded: Value = serde_json::from_slice(raw).unwrap();
+        let log = decoded.as_object_mut().unwrap().remove("effects").unwrap();
+        assert_eq!(
+            log["entries"].as_array().unwrap().len(),
+            if first == First::Idle { 3 } else { 4 }
+        );
+        if first == First::Refuse {
+            assert_eq!(
+                log["entries"][0]["effect"]["binding"]["error"],
+                json!("UnknownItem")
+            );
+        }
+        serde_json::to_vec(&decoded).unwrap()
+    };
+    (data["personal"].clone(), without_results(&joined))
 }
 
 #[test]

@@ -62,6 +62,7 @@ pub struct SeatImage {
     ground: Arc<Ground>,
     delta: Option<Arc<GroundDelta>>,
     shortcuts: Arc<History>,
+    effects: Arc<super::feedback::Log>,
     doses: u64,
     link: Link,
 }
@@ -121,6 +122,7 @@ pub struct Mirror {
     ground: Arc<Ground>,
     delta: Option<Arc<GroundDelta>>,
     shortcuts: Arc<History>,
+    effects: Arc<super::feedback::Log>,
     doses: u64,
 }
 
@@ -151,6 +153,7 @@ impl Mirror {
             ground: Arc::default(),
             delta: None,
             shortcuts: Arc::default(),
+            effects: Arc::default(),
             doses: 0,
         })
     }
@@ -163,6 +166,7 @@ impl Mirror {
             ground: Arc::clone(&self.ground),
             delta: self.delta.clone(),
             shortcuts: Arc::clone(&self.shortcuts),
+            effects: Arc::clone(&self.effects),
             doses: self.doses,
             link: self.link,
         })
@@ -357,6 +361,7 @@ impl Mirror {
             personal,
             doses,
             shortcuts,
+            effects,
             changed,
             removed,
         } = image;
@@ -423,6 +428,17 @@ impl Mirror {
         }
         next.check_ground(replacement.as_ref().unwrap_or(&self.ground))
             .map_err(|_| invalid("invalid visible items"))?;
+        self.effects.check(
+            self.local.as_deref(),
+            &next,
+            &self.ground,
+            replacement.as_ref().unwrap_or(&self.ground),
+            effects.as_ref(),
+            self.scenario.geometry().is_some(),
+        )?;
+        if let Some(add) = effects {
+            Arc::make_mut(&mut self.effects).install(add);
+        }
         let tick = next.tick;
         if let Some(ground) = replacement {
             self.delta = Some(Arc::new(GroundDelta {

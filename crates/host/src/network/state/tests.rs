@@ -16,6 +16,7 @@ use native_engine::{
 use serde_json::{Value, json};
 use std::sync::Arc;
 
+mod feedback;
 mod loading;
 mod motion;
 mod overflow;

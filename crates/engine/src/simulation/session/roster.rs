@@ -207,6 +207,19 @@ impl Roster {
         commands: &[Command],
         window: Option<&crate::regions::Window>,
     ) -> Result<(), Reject> {
+        self.step_with_events(sim, tick, commands, window).map(drop)
+    }
+
+    /// The caller can present the committed results of each seat once.
+    /// No result escapes a failed turn, even if a previous seat succeeded.
+    pub fn step_with_events(
+        &mut self,
+        sim: &Simulator,
+        tick: u64,
+        commands: &[Command],
+        window: Option<&crate::regions::Window>,
+    ) -> Result<[Option<Events>; MAX_PLAYERS], Reject> {
+        let mut events = [const { None }; MAX_PLAYERS];
         if !self.complete
             || self.region.is_some() != window.is_some()
             || self.game.world.checked_end_tick(1) != Ok(tick)
@@ -239,7 +252,8 @@ impl Roster {
             let done = self.game.step(sim, tick, commands[0], &scene)?;
             self.commit_views(commands, &[done.look]);
             self.region = window.map(|w| w.centers());
-            return Ok(());
+            events[0] = Some(done);
+            return Ok(events);
         }
         // A later seat can fail to respawn. Check the shared destination
         // before any player changes state or lends out the ground.
@@ -270,10 +284,11 @@ impl Roster {
             drops: BTreeMap::new(),
         };
         let mut angles = [[0.; 2]; MAX_PLAYERS];
-        angles[0] = self
+        let first = self
             .game
-            .turn(sim, tick, commands[0], &scene, Driver::Group(&mut batch))?
-            .look;
+            .turn(sim, tick, commands[0], &scene, Driver::Group(&mut batch))?;
+        angles[0] = first.look;
+        events[0] = Some(first);
         for (i, (other, &cmd)) in self.others.iter_mut().zip(&commands[1..]).enumerate() {
             batch.last = i + 2 == commands.len();
             other.exchange(&mut self.game);
@@ -281,11 +296,13 @@ impl Roster {
                 .game
                 .turn(sim, tick, cmd, &scene, Driver::Group(&mut batch));
             other.exchange(&mut self.game);
-            angles[i + 1] = result?.look;
+            let done = result?;
+            angles[i + 1] = done.look;
+            events[i + 1] = Some(done);
         }
         self.commit_views(commands, &angles[..commands.len()]);
         self.complete = true;
-        Ok(())
+        Ok(events)
     }
 }
 
